@@ -58,8 +58,8 @@ describe("GET /api/internal/retention-exemptions/{exemptionId}", () => {
     mocks.can.mockResolvedValue(true);
     mocks.isEnabled.mockResolvedValue(true);
     mocks.resolveScope.mockResolvedValue(MEMBER_SCOPE);
-    mocks.confirmReadable.mockImplementation(
-      async (_userId: string, _scope: unknown, rows: unknown[]) => rows
+    mocks.confirmReadable.mockImplementation((_userId: string, _scope: unknown, rows: unknown[]) =>
+      Promise.resolve(rows)
     );
     mocks.getOrganizationId.mockResolvedValue(ORG_ID);
     mocks.find.mockResolvedValue({

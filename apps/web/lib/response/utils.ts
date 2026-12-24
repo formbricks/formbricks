@@ -31,6 +31,7 @@ import {
   TSurveyPictureSelectionElement,
   TSurveyRankingElement,
 } from "@formbricks/types/surveys/elements";
+import { listFormFieldAnswers } from "@formbricks/types/surveys/form-fields";
 import {
   findByLocalizedLabel,
   getLabelInLanguage,
@@ -47,6 +48,7 @@ import { processResponseData } from "../responses";
 import { getTodaysDateTimeFormatted } from "../time";
 import { getFormattedDateTimeString } from "../utils/datetime";
 import { sanitizeString } from "../utils/strings";
+import { getFormFieldColumnName } from "./form-fields";
 
 /**
  * Extracts choice IDs from response values for multiple choice elements
@@ -325,7 +327,10 @@ export const getResponseVariableFilterValues = (
   return Object.fromEntries(Object.entries(values).map(([key, set]) => [key, Array.from(set)]));
 };
 
-/** The export's element column headers, one row per element — two for the types that add an Option ID. */
+/**
+ * The export's element column headers, one row per element — two for the types that add an Option ID. A form
+ * has one per field, named by its field code.
+ */
 const exportElementHeadlines = (survey: TSurvey): string[][] => {
   const modifiedSurvey = replaceHeadlineRecall(survey, "default");
 
@@ -337,6 +342,8 @@ const exportElementHeadlines = (survey: TSurvey): string[][] => {
       return element.rows.map((row) => {
         return `${idx + 1}. ${headline} - ${getTextContent(getLocalizedValue(row.label, "default"))}`;
       });
+    } else if (element.type === TSurveyElementTypeEnum.FormFields) {
+      return element.fields.map((_, index) => getFormFieldColumnName(element, index));
     } else if (
       element.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||
       element.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
@@ -380,18 +387,44 @@ const FIXED_EXPORT_HEADERS = [
  * label that need not have been, while reserving in one caller and not the other would put a value
  * back under the wrong header.
  */
-export const reservedExportHeaders = (survey: TSurvey, responses: TResponse[]): ReadonlySet<string> =>
+export const reservedExportHeaders = (
+  survey: TSurvey,
+  userAttributes: readonly string[]
+): ReadonlySet<string> =>
   new Set([
     ...FIXED_EXPORT_HEADERS,
     ...getReservedExportEntries(survey).map(getReservedExportHeader),
     ...exportElementHeadlines(survey).flat(),
     ...getComputedEmbeddedFields(survey).map(({ field }) => field.name),
-    ...responses
-      .flatMap((response) => Object.keys(response.contactAttributes ?? {}))
-      .map((a) => `person.${a}`),
+    ...userAttributes.map((a) => `person.${a}`),
   ]);
 
-export const extractSurveyDetails = (survey: TSurvey, responses: TResponse[]) => {
+/**
+ * Adds the contact attribute keys of `responses` to `keys`, each key once, in the order first seen. The
+ * export reads them across every response it writes, a batch at a time, to settle its `person.*` columns
+ * before the first row goes out.
+ */
+export const addContactAttributeKeys = (
+  keys: Set<string>,
+  responses: readonly { contactAttributes: unknown }[]
+): void => {
+  for (const { contactAttributes } of responses) {
+    // A stored JSON value: only an object has keys to add.
+    if (
+      typeof contactAttributes !== "object" ||
+      contactAttributes === null ||
+      Array.isArray(contactAttributes)
+    )
+      continue;
+    for (const key of Object.keys(contactAttributes)) keys.add(key);
+  }
+};
+
+/**
+ * The export's column groups. `userAttributes` is every contact attribute key the matching responses
+ * carry, which the `person.*` columns are made of and which hidden-field labels are told apart from.
+ */
+export const extractSurveyDetails = (survey: TSurvey, userAttributes: readonly string[]) => {
   const metaDataFields = getReservedExportEntries(survey).map(getReservedExportHeader);
   const elements = exportElementHeadlines(survey);
 
@@ -400,14 +433,17 @@ export const extractSurveyDetails = (survey: TSurvey, responses: TResponse[]) =>
   // which stays the address `getResponsesJson` reads each cell from.
   const hiddenFields = labelEmbeddedFields(
     getIngestedEmbeddedFields(survey),
-    reservedExportHeaders(survey, responses)
+    reservedExportHeaders(survey, userAttributes)
   ).map(({ label }) => label);
-  const userAttributes = Array.from(
-    new Set(responses.map((response) => Object.keys(response.contactAttributes ?? {})).flat())
-  );
   const variables = getComputedEmbeddedFields(survey).map(({ field }) => field.name);
 
-  return { metaDataFields, elements, hiddenFields, variables, userAttributes };
+  return {
+    metaDataFields,
+    elements,
+    hiddenFields,
+    variables,
+    userAttributes: Array.from(new Set(userAttributes)),
+  };
 };
 
 /**
@@ -423,34 +459,44 @@ export const extractSurveyDetails = (survey: TSurvey, responses: TResponse[]) =>
  * Fixed here rather than by sanitizing each label: the label is legitimate data and should survive
  * into the file under the name its author gave it.
  *
- * Both writers stay happy — `convertToCsv` and `convertToXlsxBuffer` read cells as `row[header]`
+ * Both writers stay happy — `convertToCsv` and the Standard file writers read cells as `row[header]`
  * against the header list, and neither iterates the row nor calls `hasOwnProperty` on it.
  */
 const newExportRow = (fixedColumns: Record<string, string | number>): Record<string, string | number> =>
   Object.assign(Object.create(null) as Record<string, string | number>, fixedColumns);
 
+/**
+ * The rows of the Standard export for `responses`, one object per response keyed by column header.
+ *
+ * The export calls this once per batch as it streams, so every input the headers depend on is a
+ * parameter, not read off `responses`: `userAttributes` is the contact attribute keys of the whole
+ * export (the labels of hidden fields are told apart from them), and `firstRowNumber` is the `No.` of
+ * the first response, so the numbering carries on across batches.
+ */
 export const getResponsesJson = (
   survey: TSurvey,
   responses: TResponseWithQuotas[],
   elementsHeadlines: string[][],
-  userAttributes: string[],
+  userAttributes: readonly string[],
   isQuotasAllowed: boolean = false,
-  timeZone: string = "UTC"
+  timeZone: string = "UTC",
+  firstRowNumber: number = 1
 ): Record<string, string | number>[] => {
   const jsonData: Record<string, string | number>[] = [];
   const reservedEntries = getReservedExportEntries(survey);
   // Hoisted out of the per-response loop: the definitions are the survey's, not the response's.
   const ingestedFields = labelEmbeddedFields(
     getIngestedEmbeddedFields(survey),
-    reservedExportHeaders(survey, responses)
+    reservedExportHeaders(survey, userAttributes)
   );
   const computedFields = getComputedEmbeddedFields(survey);
+  const elements = getElementsFromBlocks(survey.blocks);
 
   responses.forEach((response, idx) => {
     // basic response details
     jsonData.push(
       newExportRow({
-        "No.": idx + 1,
+        "No.": firstRowNumber + idx,
         "Response ID": response.id,
         Timestamp: getFormattedDateTimeString(response.createdAt, timeZone),
         Finished: response.finished ? "Yes" : "No",
@@ -474,9 +520,7 @@ export const getResponsesJson = (
     });
 
     // survey response data
-    elementsHeadlines.forEach((elementHeadline) => {
-      const elementIndex = parseInt(elementHeadline[0]) - 1;
-      const elements = getElementsFromBlocks(survey.blocks);
+    elementsHeadlines.forEach((elementHeadline, elementIndex) => {
       const element = elements[elementIndex];
       const answer = response.data[element.id];
 
@@ -494,6 +538,10 @@ export const getResponsesJson = (
             const rowKey = row ? rowKeys.get(row) : undefined;
             jsonData[idx][headline] = rowKey ? rowAnswers[rowKey] : "";
           }
+        });
+      } else if (element.type === TSurveyElementTypeEnum.FormFields) {
+        listFormFieldAnswers(element, answer).forEach(({ value }, index) => {
+          jsonData[idx][elementHeadline[index]] = value ?? "";
         });
       } else if (
         element.type === TSurveyElementTypeEnum.MultipleChoiceMulti ||

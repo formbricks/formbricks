@@ -59,7 +59,7 @@ create table if not exists formbricks.responses (
     ```
   </Step>
   <Step title="Add the webhook in Formbricks">
-    Go to **Configuration** → **Integrations** → **Manage Webhooks** → **Add Webhook**. Enter your endpoint, select **Response Created**, **Response Updated** and **Response Finished**, and pick your surveys. Formbricks [retries](/platform/features/integrations/webhooks#delivery-and-retries) failed deliveries, and the `webhook-id` header lets you skip duplicates.
+    Go to **Settings → Workspace → Integrations** → **Manage webhooks** → **Add webhook**. Enter your endpoint, select **Response created**, **Response updated** and **Response finished**, and pick your surveys. Formbricks [retries](/platform/features/integrations/webhooks#delivery-and-retries) failed deliveries, and the `webhook-id` header lets you skip duplicates.
   </Step>
 </Steps>
 

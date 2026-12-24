@@ -42,6 +42,7 @@ export async function streamSurveyGeneration(
  * Hand each NDJSON event of an opened draft stream to `onEvent`, until the body ends. Shared by the
  * generation stream and the import stream, which differ only in how they open the request.
  */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- `TEvent` names the events the caller's stream sends, which the parser reads each NDJSON line as.
 export async function readSurveyDraftStream<TEvent extends { type: string }>(
   response: Response,
   onEvent: (event: TEvent) => void

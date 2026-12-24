@@ -39,7 +39,10 @@ describe("getWorkspacesByOrganizationId", () => {
     const error = new Prisma.PrismaClientKnownRequestError("fail", { code: "P2002", clientVersion: "1.0.0" });
     vi.mocked(prisma.workspace.findMany).mockRejectedValueOnce(error);
     await expect(getWorkspacesByOrganizationId("org1")).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith(error, "Error fetching workspaces by organization id");
+    expect(logger.error).toHaveBeenCalledWith(
+      { errName: error.name, errStack: expect.any(String) },
+      "Error fetching workspaces by organization id"
+    );
   });
 
   test("throws UnknownError on unknown error", async () => {

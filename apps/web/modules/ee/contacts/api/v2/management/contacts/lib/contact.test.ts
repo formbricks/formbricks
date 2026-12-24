@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
-import { TContactCreateRequest } from "@/modules/ee/contacts/types/contact";
+import { TContactCreateRequest } from "@/modules/ee/contacts/types/contact-api-requests";
 import { createContact } from "./contact";
 
 // Mock prisma
@@ -36,12 +36,27 @@ describe("contact.ts", () => {
     vi.clearAllMocks();
     workspaceOnDirectory(emailDirectory);
     // The created contact is read back in the transaction: what the insert returned.
-    vi.mocked(prisma.contact.findUniqueOrThrow).mockImplementation(
-      (async () => await vi.mocked(prisma.contact.create).mock.results.at(-1)?.value) as never
-    );
+    vi.mocked(prisma.contact.findUniqueOrThrow).mockImplementation(() => {
+      const insert = vi.mocked(prisma.contact.create).mock.results.at(-1);
+      if (insert?.type !== "return") throw new Error("Expected a created contact");
+      return insert.value;
+    });
   });
 
   describe("createContact", () => {
+    test("rejects a missing workspaceId", async () => {
+      const result = await createContact({ attributes: { email: "john@example.com" } }, emailDirectory);
+
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          type: "bad_request",
+          details: [{ field: "workspaceId", issue: "workspaceId must be provided" }],
+        },
+      });
+      expect(prisma.contact.findFirst).not.toHaveBeenCalled();
+    });
+
     test("checks for an existing contact across the whole directory", async () => {
       vi.mocked(prisma.contact.findFirst).mockResolvedValueOnce({ id: "from-other-workspace" } as Awaited<
         ReturnType<typeof prisma.contact.findFirst>
@@ -151,8 +166,8 @@ describe("contact.ts", () => {
         emailDirectory
       );
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.error.type).toBe("forbidden");
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("forbidden");
       expect(prisma.contact.create).not.toHaveBeenCalled();
     });
 
@@ -192,38 +207,15 @@ describe("contact.ts", () => {
       );
     });
 
-    test("returns bad_request error when email attribute is missing", async () => {
-      const contactData: TContactCreateRequest = {
-        workspaceId: "workspace123",
-        attributes: {
-          firstName: "John",
-        },
-      };
+    test.each([
+      ["missing", { firstName: "John" }],
+      ["empty", { email: "" }],
+    ] as const)("returns bad_request when the email attribute is %s", async (_, attributes) => {
+      const result = await createContact({ workspaceId: "workspace123", attributes }, emailDirectory);
 
-      const result = await createContact(contactData, emailDirectory);
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("bad_request");
-        expect(result.error.details).toEqual([{ field: "attributes", issue: "email attribute is required" }]);
-      }
-    });
-
-    test("returns bad_request error when email attribute value is empty", async () => {
-      const contactData: TContactCreateRequest = {
-        workspaceId: "workspace123",
-        attributes: {
-          email: "",
-        },
-      };
-
-      const result = await createContact(contactData, emailDirectory);
-
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("bad_request");
-        expect(result.error.details).toEqual([{ field: "attributes", issue: "email attribute is required" }]);
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("bad_request");
+      expect(result.error.details).toEqual([{ field: "attributes", issue: "email attribute is required" }]);
     });
 
     test("returns bad_request error when attribute keys do not exist", async () => {
@@ -241,13 +233,11 @@ describe("contact.ts", () => {
 
       const result = await createContact(contactData, emailDirectory);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("bad_request");
-        expect(result.error.details).toEqual([
-          { field: "attributes", issue: "attribute keys not found: nonExistentKey. " },
-        ]);
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("bad_request");
+      expect(result.error.details).toEqual([
+        { field: "attributes", issue: "attribute keys not found: nonExistentKey. " },
+      ]);
     });
 
     test("returns conflict error when contact with same email already exists", async () => {
@@ -268,13 +258,11 @@ describe("contact.ts", () => {
 
       const result = await createContact(contactData, emailDirectory);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("conflict");
-        expect(result.error.details).toEqual([
-          { field: "email", issue: "contact with this email already exists" },
-        ]);
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("conflict");
+      expect(result.error.details).toEqual([
+        { field: "email", issue: "contact with this email already exists" },
+      ]);
     });
 
     test("returns conflict error when contact with same userId already exists", async () => {
@@ -298,13 +286,11 @@ describe("contact.ts", () => {
 
       const result = await createContact(contactData, emailDirectory);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("conflict");
-        expect(result.error.details).toEqual([
-          { field: "userId", issue: "contact with this userId already exists" },
-        ]);
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("conflict");
+      expect(result.error.details).toEqual([
+        { field: "userId", issue: "contact with this userId already exists" },
+      ]);
     });
 
     test("successfully creates contact with existing attribute keys", async () => {
@@ -350,18 +336,16 @@ describe("contact.ts", () => {
 
       const result = await createContact(contactData, emailDirectory);
 
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({
-          id: "contact123",
-          createdAt: new Date("2023-01-01T00:00:00.000Z"),
-          workspaceId: "workspace123",
-          attributes: {
-            email: "john@example.com",
-            firstName: "John",
-          },
-        });
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toEqual({
+        id: "contact123",
+        createdAt: new Date("2023-01-01T00:00:00.000Z"),
+        workspaceId: "workspace123",
+        attributes: {
+          email: "john@example.com",
+          firstName: "John",
+        },
+      });
     });
 
     test("returns internal_server_error when contact creation returns null", async () => {
@@ -384,11 +368,9 @@ describe("contact.ts", () => {
 
       const result = await createContact(contactData, emailDirectory);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-        expect(result.error.details).toEqual([{ field: "contact", issue: expect.stringContaining("null") }]);
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("internal_server_error");
+      expect(result.error.details).toEqual([{ field: "contact", issue: expect.stringContaining("null") }]);
     });
 
     test("returns internal_server_error when database error occurs", async () => {
@@ -403,11 +385,9 @@ describe("contact.ts", () => {
 
       const result = await createContact(contactData, emailDirectory);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-        expect(result.error.details).toEqual([{ field: "contact", issue: "Database connection failed" }]);
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("internal_server_error");
+      expect(result.error.details).toEqual([{ field: "contact", issue: "Database connection failed" }]);
     });
 
     test("does not check for userId conflict when userId is not provided", async () => {
@@ -465,13 +445,11 @@ describe("contact.ts", () => {
 
       const result = await createContact(contactData, emailDirectory);
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("bad_request");
-        expect(result.error.details).toEqual([
-          { field: "attributes", issue: "attribute keys not found: nonExistentKey1, nonExistentKey2. " },
-        ]);
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("bad_request");
+      expect(result.error.details).toEqual([
+        { field: "attributes", issue: "attribute keys not found: nonExistentKey1, nonExistentKey2. " },
+      ]);
     });
 
     test("correctly handles userId extraction from attributes", async () => {

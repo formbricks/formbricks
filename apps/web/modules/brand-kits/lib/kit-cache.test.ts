@@ -35,7 +35,7 @@ describe("invalidateBrandKitCaches", () => {
     } as never);
     // Answers like Prisma: filters by organization, orders by id, starts at the cursor (inclusive), then
     // applies skip and take.
-    vi.mocked(prisma.workspace.findMany).mockImplementation((async (args: {
+    vi.mocked(prisma.workspace.findMany).mockImplementation(((args: {
       where: { organizationId: string };
       cursor?: { id: string };
       skip?: number;
@@ -46,7 +46,7 @@ describe("invalidateBrandKitCaches", () => {
         .sort((a, b) => a.id.localeCompare(b.id));
       const from = (args.cursor ? rows.findIndex(({ id }) => id === args.cursor?.id) : 0) + (args.skip ?? 0);
       const to = args.take === undefined ? undefined : from + args.take;
-      return rows.slice(from, to).map(({ id }) => ({ id }));
+      return Promise.resolve(rows.slice(from, to).map(({ id }) => ({ id })));
     }) as never);
 
     await invalidateBrandKitCaches("kit-1");
@@ -69,6 +69,7 @@ describe("invalidateBrandKitCaches", () => {
     await invalidateBrandKitCaches("kit-1");
 
     expect(prisma.workspace.findMany).not.toHaveBeenCalled();
+    // Which workspaces the query selects is read from PostgreSQL in `kit-cache.integration.test.ts`.
     expect(mocks.cacheDel).toHaveBeenCalledWith([...stateKeys("ws-a"), ...stateKeys("ws-b")]);
   });
 

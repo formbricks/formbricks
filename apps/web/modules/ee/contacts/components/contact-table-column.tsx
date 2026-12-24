@@ -48,6 +48,7 @@ export const generateContactTableColumns = (
       if (email) {
         return <HighlightedText value={email} searchValue={searchValue} />;
       }
+      return null;
     },
   };
 

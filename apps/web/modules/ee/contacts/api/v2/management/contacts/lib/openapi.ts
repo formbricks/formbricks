@@ -1,6 +1,6 @@
 import { ZodOpenApiOperationObject, ZodOpenApiPathsObject } from "zod-openapi";
-import { makePartialSchema } from "@/modules/api/v2/types/openapi-response";
-import { ZContactCreateRequest, ZContactResponse } from "@/modules/ee/contacts/types/contact";
+import { makePartialSchema, responseSchema } from "@/modules/api/v2/types/openapi-response";
+import { ZContactCreateRequest, ZContactResponse } from "@/modules/ee/contacts/types/contact-api-requests";
 
 export const createContactEndpoint: ZodOpenApiOperationObject = {
   operationId: "createContact",
@@ -34,16 +34,18 @@ export const createContactEndpoint: ZodOpenApiOperationObject = {
       description: "Contact created successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZContactResponse),
+          schema: responseSchema(makePartialSchema(ZContactResponse)),
           example: {
-            id: "ctc_01h2xce9q8p3w4x5y6z7a8b9c2",
-            createdAt: "2023-01-01T12:00:00.000Z",
-            workspaceId: "cm01h2xce9q8p3w4x5y6z7a8b9c0",
-            attributes: {
-              email: "john.doe@example.com",
-              firstName: "John",
-              lastName: "Doe",
-              userId: "h2xce9q8p3w4x5y6z7a8b9c1",
+            data: {
+              id: "cm01h2xce9q8p3w4x5y6z7a8b9c2",
+              createdAt: "2023-01-01T12:00:00.000Z",
+              workspaceId: "cm01h2xce9q8p3w4x5y6z7a8b9c0",
+              attributes: {
+                email: "john.doe@example.com",
+                firstName: "John",
+                lastName: "Doe",
+                userId: "h2xce9q8p3w4x5y6z7a8b9c1",
+              },
             },
           },
         },

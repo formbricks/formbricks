@@ -1,6 +1,33 @@
 import { describe, expect, test, vi } from "vitest";
 import { extractKeysFromContent, stripComments } from "./extract-keys";
 
+// Count the characters indexOf walks looking for the closing delimiter. Rescanning the rest of
+// the input from each unclosed opener makes this count quadratic, regardless of runner speed.
+function measureScan<T>(terminator: string, scan: () => T) {
+  const nativeIndexOf = Object.getOwnPropertyDescriptor(String.prototype, "indexOf")?.value as (
+    this: string,
+    search: string,
+    position?: number
+  ) => number;
+  let scanned = 0;
+  const spy = vi.spyOn(String.prototype, "indexOf").mockImplementation(function (
+    this: string,
+    search: string,
+    position?: number
+  ) {
+    const from = Math.min(Math.max(position ?? 0, 0), this.length);
+    const found = nativeIndexOf.call(this, search, from);
+    if (search === terminator) scanned += (found === -1 ? this.length : found) - from;
+    return found;
+  });
+  try {
+    const result = scan();
+    return { result, scanned };
+  } finally {
+    spy.mockRestore();
+  }
+}
+
 describe("stripComments", () => {
   test("removes single-line comments", () => {
     const content = `
@@ -183,43 +210,23 @@ describe("stripComments", () => {
     expect(stripComments('t("valid.key"); /* t("comment.key")')).toBe('t("valid.key"); ');
   });
 
-  test("runs in linear time on input built to make a backtracking regex explode", () => {
-    const hostile = `/*${"a/*".repeat(200_000)}`;
-    const started = performance.now();
-    expect(stripComments(hostile)).toBe("");
-    expect(performance.now() - started).toBeLessThan(1_000);
+  test("scans an unterminated block comment in linear time", () => {
+    const hostile = `/*${"a/*".repeat(2_000)}`;
+    const { result, scanned } = measureScan("*/", () => stripComments(hostile));
+
+    expect(result).toBe("");
+    // The lower bound fails if a different scanner bypasses the counter entirely.
+    expect(scanned).toBeGreaterThanOrEqual(hostile.length - "/*".length);
+    expect(scanned).toBeLessThanOrEqual(hostile.length * 2);
   });
 });
 
 describe("extractKeysFromContent", () => {
   test("runs in linear time on unclosed i18nKey blocks", () => {
-    // Counts the characters the block scan's `indexOf` walks rather than timing it, so a slow or
-    // instrumented runner cannot fail it (CODING_STANDARDS.md, Testing Guidelines). A linear scan walks
-    // the input about once; a quadratic one walks to the end again from every unclosed block.
     const hostile = "i18nKey={{a".repeat(20_000);
-    const nativeIndexOf = Object.getOwnPropertyDescriptor(String.prototype, "indexOf")?.value as (
-      this: string,
-      search: string,
-      position?: number
-    ) => number;
-    let scanned = 0;
-    const spy = vi.spyOn(String.prototype, "indexOf").mockImplementation(function (
-      this: string,
-      search: string,
-      position?: number
-    ) {
-      const from = Math.min(Math.max(position ?? 0, 0), this.length);
-      const found = nativeIndexOf.call(this, search, from);
-      scanned += (found === -1 ? this.length : found) - from;
-      return found;
-    });
-    try {
-      expect(extractKeysFromContent(hostile)).toEqual([]);
-    } finally {
-      spy.mockRestore();
-    }
-    // The lower bound keeps the counter honest: a scan that stops using `indexOf` (the lazy regex this
-    // replaced, say) would read 0 and pass the upper bound vacuously.
+    const { result, scanned } = measureScan("}", () => extractKeysFromContent(hostile));
+
+    expect(result).toEqual([]);
     expect(scanned).toBeGreaterThanOrEqual(hostile.length - "i18nKey={".length);
     expect(scanned).toBeLessThanOrEqual(hostile.length * 2);
   });

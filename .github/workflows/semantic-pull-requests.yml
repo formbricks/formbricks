@@ -1,7 +1,10 @@
 name: "Check PR"
 
+# PR Label Sync uses this hint to find the PR even when workflow_run.pull_requests is empty.
+run-name: "PR #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}"
+
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
@@ -14,16 +17,17 @@ jobs:
   validate-pr:
     name: PR title
     permissions:
-      pull-requests: write # post and update the title-lint comment
+      pull-requests: read
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
-      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
-        id: lint_pr_title
+      - name: Validate PR title
+        uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
@@ -40,20 +44,3 @@ jobs:
             ci
             revert
             ossgg
-
-      - uses: marocchino/sticky-pull-request-comment@ce9fea08e4be7d9049893dc16adce10d344b6b2c # v4.0.0
-        # When the previous steps fails, the workflow would stop. By adding this
-        # condition you can continue the execution with the populated error message.
-        if: always() && (steps.lint_pr_title.outputs.error_message != null)
-        with:
-          header: pr-title-lint-error
-          message: |
-            Hey there and thank you for opening this pull request! 👋🏼
-
-            We require pull request titles to follow the [Conventional Commits specification](https://www.conventionalcommits.org/en/v1.0.0/) and it looks like your proposed title needs to be adjusted.
-
-            Details:
-
-            ```
-            ${{ steps.lint_pr_title.outputs.error_message }}
-            ```

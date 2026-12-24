@@ -25,7 +25,6 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/contacts/{contactId}` | DELETE | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/route.ts` |
 | `/api/internal/contacts/{contactId}/activity` | GET | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/activity/route.ts` |
 | `/api/internal/contacts/{contactId}/attributes` | PUT | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/attributes/route.ts` |
-| `/api/internal/contacts/{contactId}/personal-links` | POST | session | dashboard | `/api/internal` | `app/api/internal/contacts/[contactId]/personal-links/route.ts` |
 | `/api/internal/contacts/imports` | POST | session | dashboard | `/api/internal` | `app/api/internal/contacts/imports/route.ts` |
 | `/api/internal/dashboards/{dashboardId}/access` | GET | session | dashboard | `/api/internal` | `app/api/internal/dashboards/[dashboardId]/access/route.ts` |
 | `/api/internal/dashboards/{dashboardId}/image-uploads` | POST | session | dashboard | `/api/internal` | `app/api/internal/dashboards/[dashboardId]/image-uploads/route.ts` |
@@ -125,20 +124,21 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/surveys/{surveyId}/content` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/content/route.ts` |
 | `/api/internal/surveys/{surveyId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/copies/route.ts` |
 | `/api/internal/surveys/{surveyId}/displays` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/displays/route.ts` |
+| `/api/internal/surveys/{surveyId}/distributions/{distributionId}/stats` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/distributions/[distributionId]/stats/route.ts` |
+| `/api/internal/surveys/{surveyId}/distributions/response-shares` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/distributions/response-shares/route.ts` |
 | `/api/internal/surveys/{surveyId}/draft` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/draft/route.ts` |
 | `/api/internal/surveys/{surveyId}/email-embed` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/email-embed/route.ts` |
 | `/api/internal/surveys/{surveyId}/example-responses` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/example-responses/route.ts` |
 | `/api/internal/surveys/{surveyId}/export` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/export/route.ts` |
-| `/api/internal/surveys/{surveyId}/personal-links` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/personal-links/route.ts` |
+| `/api/internal/surveys/{surveyId}/invite-contact-lookups` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/invite-contact-lookups/route.ts` |
 | `/api/internal/surveys/{surveyId}/preview-emails` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/preview-emails/route.ts` |
+| `/api/internal/surveys/{surveyId}/preview-survey` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/preview-survey/route.ts` |
 | `/api/internal/surveys/{surveyId}/resets` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/resets/route.ts` |
 | `/api/internal/surveys/{surveyId}/responses/counts` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/responses/counts/route.ts` |
 | `/api/internal/surveys/{surveyId}/responses/queries` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/responses/queries/route.ts` |
 | `/api/internal/surveys/{surveyId}/segment` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/segment/route.ts` |
+| `/api/internal/surveys/{surveyId}/segment-invites` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/segment-invites/route.ts` |
 | `/api/internal/surveys/{surveyId}/segment/resets` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/segment/resets/route.ts` |
-| `/api/internal/surveys/{surveyId}/single-use-links` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/single-use-links/route.ts` |
-| `/api/internal/surveys/{surveyId}/single-use-settings` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/single-use-settings/route.ts` |
-| `/api/internal/surveys/{surveyId}/slug` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/slug/route.ts` |
 | `/api/internal/surveys/{surveyId}/summary/queries` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/summary/queries/route.ts` |
 | `/api/internal/surveys/{surveyId}/translations/preview` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/translations/preview/route.ts` |
 | `/api/internal/surveys/generate/stream` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/generate/stream/route.ts` |

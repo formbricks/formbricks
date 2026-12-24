@@ -3,6 +3,7 @@ import { createClient } from "redis";
 import { logger } from "@formbricks/logger";
 import { getRedisTlsOptions } from "@formbricks/redis-config";
 import { env } from "@/lib/env";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getAuthRedisReconnectDelay } from "./redis-reconnect";
 
 /**
@@ -50,7 +51,9 @@ const getClient = (): Promise<RedisClient> => {
       pingInterval: 300_000,
     });
     activeClient = client;
-    client.on("error", (error) => logger.error(error, "Better Auth Redis secondary storage error"));
+    client.on("error", (error) =>
+      logger.error({ err: loggableError(error) }, "Better Auth Redis secondary storage error")
+    );
     clientPromise = client
       .connect()
       .then(() => client)

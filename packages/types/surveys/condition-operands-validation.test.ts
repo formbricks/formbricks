@@ -213,8 +213,49 @@ describe("block rule condition operands", () => {
       { leftOperand: { type: "hiddenField", value: "nope" }, operator: "equals", rightOperand: fixed("x") },
       `Conditional Logic: Hidden field ID nope does not exist ${where}`,
     ],
+    [
+      "a whole form compared with a text",
+      { leftOperand: element("account"), operator: "equals", rightOperand: fixed("x") },
+      `Conditional Logic: Invalid operator "equals" for element type "formFields" ${where}`,
+    ],
+    [
+      "a form field its form does not have",
+      { leftOperand: element("account", { fieldId: "nope" }), operator: "isSubmitted" },
+      `Conditional Logic: Form field "nope" does not exist in question "account" ${where}`,
+    ],
+    [
+      "a text operator on a number form field",
+      {
+        leftOperand: element("account", { fieldId: "account_seats" }),
+        operator: "contains",
+        rightOperand: fixed("x"),
+      },
+      `Conditional Logic: Invalid operator "contains" for form field "account_seats" ${where}`,
+    ],
   ])("refuses %s", (_, condition, message) => {
     expect(operandIssues(condition)).toContain(message);
+  });
+
+  test.each([
+    ["a whole form that was answered", { leftOperand: element("account"), operator: "isSubmitted" }],
+    [
+      "a text form field compared with a text",
+      {
+        leftOperand: element("account", { fieldId: "account_name" }),
+        operator: "contains",
+        rightOperand: fixed("Ada"),
+      },
+    ],
+    [
+      "a number form field compared with a number",
+      {
+        leftOperand: element("account", { fieldId: "account_seats" }),
+        operator: "isGreaterThan",
+        rightOperand: fixed(2),
+      },
+    ],
+  ])("accepts %s", (_, condition) => {
+    expect(operandIssues(condition)).toEqual([]);
   });
 
   test("refuses a whole-matrix condition with a right operand and a row operator", () => {
@@ -238,5 +279,20 @@ describe("block rule condition operands", () => {
     expect(operandIssues({ leftOperand: element("fav"), operator: "isSubmitted" }, 0)).toEqual([
       "Conditional Logic: Block 1 cannot refer to an element in block 5 that appears later in the survey",
     ]);
+  });
+});
+
+describe("a number compared with a scored question", () => {
+  const lastBlock = surveyFlowFixture.blocks.length - 1;
+
+  test.each(["csat", "ces", "concept"])("a number open text accepts %s on the right", (id) => {
+    const condition = { leftOperand: element("hours"), operator: "equals", rightOperand: element(id) };
+    expect(operandIssues(condition, lastBlock)).toEqual([]);
+  });
+
+  test.each(["csat", "ces", "concept"])("a number form field accepts %s on the right", (id) => {
+    const seats = element("account", { fieldId: "account_seats" });
+    const condition = { leftOperand: seats, operator: "equals", rightOperand: element(id) };
+    expect(operandIssues(condition, lastBlock)).toEqual([]);
   });
 });

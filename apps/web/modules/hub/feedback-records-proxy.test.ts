@@ -203,9 +203,9 @@ describe.each(handlerRequestShapes)("proxyFeedbackRecordsRequest with %s", (_sha
 
   test("gives the authorizer the request's cookies for session authentication", async () => {
     let sessionCookie: string | undefined;
-    mockAuthorizeGatewayRequest.mockImplementationOnce(async ({ request }: { request: NextRequest }) => {
+    mockAuthorizeGatewayRequest.mockImplementationOnce(({ request }: { request: NextRequest }) => {
       sessionCookie = request.cookies.get("formbricks.session_token")?.value;
-      return new Response(null, { status: 200 });
+      return Promise.resolve(new Response(null, { status: 200 }));
     });
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ data: [] })));
 

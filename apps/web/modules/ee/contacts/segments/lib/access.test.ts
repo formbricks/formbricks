@@ -41,8 +41,8 @@ const privateSegment: TSegmentWithSurveyRefs = {
   updatedAt: new Date(),
 };
 
-// The rule itself (shared segments, orphans, administrators) is covered in helper.test.ts; these prove the
-// attach and copy gate applies it.
+// The rule itself (shared segments, orphans, administrators) is covered in
+// helper.private-segments-and-locks.test.ts; these prove the attach and copy gate applies it.
 describe("assertCanTargetWithSegment", () => {
   beforeEach(() => {
     mockResolveSurveyActorContext.mockResolvedValue(member);

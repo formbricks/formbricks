@@ -1,11 +1,20 @@
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { getAnswerByFormFieldPath, toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 
-/** `{ Question ID: question code }` for the coded questions of a survey. */
+/**
+ * `{ Question ID: question code }` for the coded questions of a survey. A form is read field by field, so
+ * it is listed as `{ form field path: field code }` per field instead of under its own code.
+ */
 export const getQuestionCodes = (blocks: readonly TSurveyBlock[]): Record<string, string> => {
   const questionCodes: Record<string, string> = {};
   for (const element of getElementsFromBlocks(blocks as TSurveyBlock[])) {
-    if ("code" in element && element.code) {
+    if (element.type === TSurveyElementTypeEnum.FormFields) {
+      for (const field of element.fields) {
+        if (field.code) questionCodes[toFormFieldPath(element.id, field.id)] = field.code;
+      }
+    } else if ("code" in element && element.code) {
       questionCodes[element.id] = element.code;
     }
   }
@@ -23,8 +32,8 @@ export const buildDataByQuestionCode = (
   questionCodes: Record<string, string>
 ): Record<string, unknown> => {
   const byCode: Record<string, unknown> = Object.create(null);
-  for (const [elementId, code] of Object.entries(questionCodes)) {
-    byCode[code] = data[elementId] ?? null;
+  for (const [idOrPath, code] of Object.entries(questionCodes)) {
+    byCode[code] = data[idOrPath] ?? getAnswerByFormFieldPath(data, idOrPath) ?? null;
   }
   return byCode;
 };

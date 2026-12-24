@@ -1,14 +1,13 @@
 "use client";
 
-import { TrashIcon } from "lucide-react";
+import { SendIcon, TrashIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { TResponse } from "@formbricks/types/responses";
+import { TResponse, TResponseWithQuotas } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUser, TUserLocale } from "@formbricks/types/user";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import { timeSince } from "@/lib/time";
 import { getContactIdentifier } from "@/lib/utils/contact";
 import { ContactNotAvailable } from "@/modules/analysis/components/contact-not-available";
 import { OutcomeBadge } from "@/modules/analysis/response-outcome/components/outcome-badge";
@@ -20,11 +19,12 @@ import { Button } from "@/modules/ui/components/button";
 import { IdBadge } from "@/modules/ui/components/id-badge";
 import { StatusBadge } from "@/modules/ui/components/survey-status-indicator";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
-import { isSubmissionTimeMoreThan5Minutes } from "../util";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 
 interface SingleResponseCardHeaderProps {
+  readonly canResponseBeDeleted: boolean;
   readonly pageType: "people" | "response";
-  readonly response: TResponse;
+  readonly response: TResponse & Pick<TResponseWithQuotas, "distribution">;
   readonly survey: TSurvey;
   readonly user?: TUser;
   readonly isReadOnly: boolean;
@@ -34,6 +34,7 @@ interface SingleResponseCardHeaderProps {
 }
 
 export const SingleResponseCardHeader = ({
+  canResponseBeDeleted,
   pageType,
   response,
   survey,
@@ -48,11 +49,9 @@ export const SingleResponseCardHeader = ({
     : null;
 
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
   const { workspace } = useWorkspace();
   const workspaceBasePath = `/workspaces/${workspace?.id}`;
-  const canResponseBeDeleted = response.finished
-    ? true
-    : isSubmissionTimeMoreThan5Minutes(response.updatedAt);
 
   const deleteSubmissionToolTip = <>{t("workspace.surveys.responses.this_response_is_in_progress")}</>;
 
@@ -117,7 +116,16 @@ export const SingleResponseCardHeader = ({
 
         <div className="flex items-center gap-x-2 text-sm">
           {pageType !== "response" && <OutcomeBadge outcome={response.outcome} />}
-          <time className="text-slate-500" dateTime={timeSince(response.createdAt.toISOString(), locale)}>
+          {response.distribution && (
+            <span className="flex min-w-0 items-center gap-x-1 text-slate-500">
+              <SendIcon className="size-4 shrink-0" aria-hidden="true" />
+              <span className="sr-only">{t("common.distribution")}:</span>
+              <span className="max-w-48 truncate" title={response.distribution.name}>
+                {response.distribution.name}
+              </span>
+            </span>
+          )}
+          <time className="text-slate-500" dateTime={response.createdAt.toISOString()}>
             {timeSince(response.createdAt.toISOString(), locale)}
           </time>
           {user && !isReadOnly && outcomeActions && (

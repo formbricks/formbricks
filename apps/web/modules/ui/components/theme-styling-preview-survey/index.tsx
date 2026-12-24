@@ -21,6 +21,7 @@ import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
+import { LinkPreview, type LinkPreviewProps } from "@/modules/ui/components/link-preview";
 import { MediaBackground } from "@/modules/ui/components/media-background";
 import { Modal } from "@/modules/ui/components/preview-survey/components/modal";
 import {
@@ -31,9 +32,8 @@ import { ResetProgressButton } from "@/modules/ui/components/reset-progress-butt
 import { PreviewAppearanceSwitch } from "@/modules/ui/components/styling-appearance";
 import { SurveyInline } from "@/modules/ui/components/survey";
 import { BrowserTabTitle } from "./components/browser-tab-title";
-import { LinkPreview } from "./components/link-preview";
 import { PreviewTypeSwitch } from "./components/preview-type-switch";
-import type { TLinkPreviewCard, TThemePreviewType } from "./types";
+import type { TThemePreviewType } from "./types";
 
 interface ThemeStylingPreviewSurveyProps {
   survey: TSurvey;
@@ -66,7 +66,7 @@ interface ThemeStylingPreviewSurveyProps {
    * Adds a third option, Link preview (the brand kit editor, ENG-7400): the card a chat app shows for a
    * shared link and the browser tab. `onSelect` switches the caller's `previewType` to `"linkPreview"`.
    */
-  linkPreview?: { card: TLinkPreviewCard; onSelect: () => void };
+  linkPreview?: { card: LinkPreviewProps; onSelect: () => void };
   /**
    * Fills the container's width and height instead of the fixed 700px box at 5/6 width (the brand kit
    * editor, whose preview pane has the whole column). The container must have a height.
@@ -246,7 +246,7 @@ export const ThemeStylingPreviewSurvey = ({
           appearance={appearance}
           isBrandingEnabled={workspace.inAppSurveyBranding}
           isRedirectDisabled={true}
-          onFileUpload={async (file) => file.name}
+          onFileUpload={(file) => Promise.resolve(file.name)}
           styling={styling}
           pageFont={styling.pageFont === true}
           isCardBorderVisible={!highlightBorderColor}
@@ -296,7 +296,7 @@ export const ThemeStylingPreviewSurvey = ({
               survey={toJsWorkspaceStateSurvey({ ...survey, type: "link" })}
               isBrandingEnabled={workspace.linkSurveyBranding}
               isRedirectDisabled={true}
-              onFileUpload={async (file) => file.name}
+              onFileUpload={(file) => Promise.resolve(file.name)}
               responseCount={42}
               styling={styling}
               showCardlessPreviewLogoSlot={!workspace.styling?.isLogoHidden}
@@ -329,7 +329,7 @@ export const ThemeStylingPreviewSurvey = ({
               "relative z-10 flex rounded-lg border border-slate-300 bg-slate-50",
               previewSize.box
             )}>
-            <LinkPreview card={linkPreview.card} />
+            <LinkPreview {...linkPreview.card} />
           </div>
         ) : (
           <motion.div

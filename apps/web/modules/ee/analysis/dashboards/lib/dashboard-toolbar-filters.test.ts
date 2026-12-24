@@ -269,7 +269,7 @@ describe("buildToolbarProperties", () => {
     }
   });
 
-  test("emotions picks several of its labels with contains any of / none of, and no (No value)", () => {
+  test("emotions allows multiple labels and omits the empty option", () => {
     expect(byId(EMOTIONS)).toMatchObject({
       valueType: "enum",
       multiValueContains: true,
@@ -293,22 +293,24 @@ describe("buildToolbarProperties", () => {
     expect(await available?.load()).toEqual({ values: [] });
   });
 
-  test("a categorical field and an embedded-data key list their values, after (No value)", () => {
+  test("a categorical field and an embedded-data key list their values, after (no value)", () => {
     for (const id of [SOURCE, "FeedbackRecords.metadataDevice", "FeedbackRecords.ed_region"]) {
       expect(byId(id)).toMatchObject({ valueType: "enum", multiValueEquals: true });
       expect(byId(id)?.quick).toBeUndefined();
       expect(byId(id)?.options).toEqual([
-        { value: NO_VALUE_PICK, label: "workspace.analysis.dashboards.filter_no_value" },
+        { value: NO_VALUE_PICK, label: "workspace.analysis.charts.no_value" },
       ]);
       expect(byId(id)?.loadOptions).toBeTypeOf("function");
       expect(byId(id)?.ruleOperators?.length).toBeGreaterThan(0);
     }
   });
 
-  test("leaves out a record's question type and question id, which only a chart groups by", () => {
-    expect(byId("FeedbackRecords.fieldType")).toBeUndefined();
-    expect(byId("FeedbackRecords.fieldId")).toBeUndefined();
-  });
+  test.each(["FeedbackRecords.fieldType", "FeedbackRecords.fieldId"])(
+    "offers an is set filter for %s in the dashboard toolbar",
+    (field) => {
+      expect(byId(field)?.ruleOperators).toContain("isSet");
+    }
+  );
 
   test("a boolean is picked from yes and no (or no value), and is only is", () => {
     expect(byId(BOOLEAN)?.options?.map(({ value }) => value)).toEqual([NO_VALUE_PICK, "true", "false"]);
@@ -353,18 +355,18 @@ describe("buildToolbarProperties", () => {
       hasMore: false,
     });
     expect((await option?.loadOptions?.(""))?.options).toEqual([
-      { value: NO_VALUE_PICK, label: "workspace.analysis.dashboards.filter_no_value" },
+      { value: NO_VALUE_PICK, label: "workspace.analysis.charts.no_value" },
       { value: "late", label: "Late" },
       { value: "raw", label: "raw" },
     ]);
     expect(byId(SOURCE)?.labelledValues).toBe(false);
   });
 
-  test("Language's (No value) reads Default; every other field's (No value)", () => {
+  test("labels a missing language as Default and a missing source as (no value)", () => {
     expect(byId("FeedbackRecords.language")?.options).toEqual([
       { value: NO_VALUE_PICK, label: "workspace.analysis.dashboards.filter_no_value_language" },
     ]);
-    expect(byId(SOURCE)?.options?.[0]?.label).toBe("workspace.analysis.dashboards.filter_no_value");
+    expect(byId(SOURCE)?.options?.[0]?.label).toBe("workspace.analysis.charts.no_value");
   });
 
   test("the sentiment score's typed value hints at its range; other numbers keep the default", () => {
@@ -411,5 +413,56 @@ describe("disambiguateEmbeddedLabels", () => {
       (label) => `${label} · Embedded data`
     );
     expect(relabelled.map(({ label }) => label)).toEqual(["Channel", "Channel · Embedded data", "Plan"]);
+  });
+});
+
+describe("buildToolbarProperties: topic fields (ENG-6990)", () => {
+  const t = ((key: string) => key) as never;
+  const build = (topicFields?: readonly { name: string }[]) =>
+    buildToolbarProperties({
+      t,
+      embeddedFields: [],
+      topicFields,
+      dashboardId: "d1",
+      filters: [],
+      dateRange: null,
+    });
+
+  test("lists no topic field for a dashboard whose datasets have no taxonomy", () => {
+    expect(build().some(({ id }) => id.startsWith("FeedbackRecords.topic"))).toBe(false);
+    expect(build([]).some(({ id }) => id === "FeedbackRecords.responseTopic")).toBe(false);
+  });
+
+  test("lists the dashboard's topic fields under Topics, picking is / is not from their values", () => {
+    const properties = build([{ name: "FeedbackRecords.topic" }, { name: "FeedbackRecords.responseTopic" }]);
+    const topic = properties.find(({ id }) => id === "FeedbackRecords.topic");
+    expect(topic).toMatchObject({
+      label: "workspace.analysis.charts.field_label_topic",
+      group: "workspace.analysis.charts.topics",
+      multiValueEquals: true,
+    });
+    expect(topic?.loadOptions).toBeDefined();
+  });
+
+  test("a topic's empty pick reads Unclassified, not (no value)", () => {
+    const properties = build([
+      { name: "FeedbackRecords.topic" },
+      { name: "FeedbackRecords.responseSubtopic" },
+    ]);
+    for (const id of ["FeedbackRecords.topic", "FeedbackRecords.responseSubtopic"]) {
+      expect(properties.find((property) => property.id === id)?.options?.[0]).toEqual({
+        value: NO_VALUE_PICK,
+        label: "workspace.analysis.charts.topic_value_unclassified",
+      });
+    }
+  });
+
+  test("a response topic offers only is, is not set and is set", () => {
+    const properties = build([{ name: "FeedbackRecords.responseTopic" }]);
+    expect(properties.find(({ id }) => id === "FeedbackRecords.responseTopic")?.ruleOperators).toEqual([
+      "equals",
+      "isSet",
+      "isNotSet",
+    ]);
   });
 });

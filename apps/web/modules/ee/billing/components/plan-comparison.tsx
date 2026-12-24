@@ -230,7 +230,7 @@ export const PlanComparisonTable = ({ columns }: Readonly<{ columns: TPlanColumn
         {/* Plan header row — badges, name, price, aligned CTA */}
         {/* eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- a CSS grid with display: contents rows, which native table elements would lay out as a table */}
         <div role="row" className="contents">
-          {/* eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- a CSS grid with display: contents rows, which native table elements would lay out as a table */}
+          {/* eslint-disable-next-line jsx-a11y/prefer-tag-over-role, jsx-a11y/control-has-associated-label -- empty corner above the row labels in the CSS grid */}
           <div role="columnheader" className={LABEL_CELL} />
           {columns.map((col) => (
             <div

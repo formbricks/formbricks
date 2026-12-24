@@ -248,10 +248,13 @@ describe("DELETE /api/internal/responses/{responseId}", () => {
   });
 
   test("answers 429 when the workspace's write budget is spent", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
       if (config.namespace === rateLimitConfigs.actions.stateMutation.namespace) {
-        throw new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60);
+        return Promise.reject(
+          new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60)
+        );
       }
+      return Promise.resolve();
     });
 
     expect((await remove()).status).toBe(429);

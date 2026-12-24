@@ -91,6 +91,9 @@ model Survey {
   visibilityChangedAt        DateTime?
   visibilityChangedById      String?
 
+  // Maintained by the survey_question_number trigger. Read only on survey edits.
+  highestQuestionNumber Int @default(0)
+
   status              SurveyStatus            @default(draft)
   /// [SurveyWelcomeCard]
   welcomeCard         Json                    @default("{\"enabled\": false}")
@@ -166,6 +169,7 @@ model Survey {
   /// [SurveyLinkMetadata]
   metadata                    Json                              @default("{}")
   feedbackSourceMappings      FeedbackSourceFormbricksMapping[]
+  feedbackSourceScopes        FeedbackSourceSurveyScope[]
   retentionExemptions         RetentionExemption[]
   retentionNotices            RetentionNotice[]
   retentionRestore            RetentionSurveyRestore?
@@ -181,6 +185,9 @@ model Survey {
 
   /// Creatives whose Destination is this survey (ENG-3993).
   creatives Creative[]
+
+  /// The ways this link survey is shared, its Survey link among them.
+  distributions Distribution[]
 
   /// Background attachment ZIP exports of this survey (ENG-6862).
   attachmentExports AttachmentExport[]
@@ -229,7 +236,7 @@ model SurveyQuota {
   quotaLinks              ResponseQuotaLink[]
   countPartialSubmissions Boolean             @default(false)
   /// The quota's screened-in links whose response counts (`countPartialSubmissions`, or a finished response),
-  /// kept so fullness needn't count the links. Not read or written by the app yet (ENG-3784).
+  /// maintained on screening and setting changes. Enforcement still counts live links (ENG-3784).
   screenedInCount         Int                 @default(0)
 
   @@unique([surveyId, name])

@@ -25,7 +25,7 @@ vi.mock("./kit-storage", async (importOriginal) => ({
 // which runs in the delete's transaction after the steps moved.
 vi.mock("@formbricks/storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@formbricks/storage")>()),
-  getFileStream: vi.fn(async () => ({ ok: false, error: { code: "file_not_found_error" } })),
+  getFileStream: vi.fn(() => Promise.resolve({ ok: false, error: { code: "file_not_found_error" } })),
 }));
 
 /**
@@ -186,6 +186,7 @@ describe("workflows as brand kit usage", () => {
     // The saved kit, which the editor's saved toast counts.
     expect((await updateBrandKit({ organizationId, brandKitId: aeg, name: "AEG 2" })).kit).toMatchObject({
       surveyCount: 1,
+      popupCount: 0,
       workflowCount: 3,
     });
     expect(await getBrandKitWorkspaces(organizationId, aeg)).toEqual([
@@ -215,6 +216,8 @@ describe("workflows as brand kit usage", () => {
       surveyCount: 0,
       workflows: [{ id: draft.id, name: "Thanks", workspaceId: germany.id, workspaceName: "Germany" }],
       workflowCount: 1,
+      popups: [],
+      popupCount: 0,
       workspaces: [],
       isOrganizationDefault: false,
     });

@@ -187,12 +187,13 @@ describe("useTaxonomyRun", () => {
 
       // A fresh Response per call: a body can be read only once, and a reused one would make the later
       // polls fail while still counting as requests.
-      fetchMock.mockImplementation(
-        async () =>
+      fetchMock.mockImplementation(() =>
+        Promise.resolve(
           new Response(JSON.stringify({ data: { id: "run-1", status: "running" } }), {
             status: 200,
             headers: { "Content-Type": "application/json" },
           })
+        )
       );
       await act(async () => {
         focusManager.setFocused(false);
@@ -222,7 +223,7 @@ describe("useTaxonomyRun", () => {
     vi.useFakeTimers();
     try {
       const fetchMock = vi.mocked(global.fetch);
-      fetchMock.mockImplementation(async () => problemResponse(502));
+      fetchMock.mockImplementation(() => Promise.resolve(problemResponse(502)));
 
       const { result } = renderHook(
         () => useTaxonomyRun({ workspaceId: "w", directoryId: "d", runId: "run-1" }),

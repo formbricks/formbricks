@@ -11,6 +11,8 @@ properties:
     type: string
     minLength: 1
     maxLength: 120
+    pattern: '^\s*[^\s\u0000][^\u0000]*$'
+    description: The server trims leading and trailing whitespace. The 120-character limit includes this whitespace.
   description:
     type:
       - string

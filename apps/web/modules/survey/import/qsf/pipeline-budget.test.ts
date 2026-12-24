@@ -18,9 +18,11 @@ const budget = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 // The draft's name is looked up in the workspace and suffixed in the user's language (English here).
-vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: vi.fn(async () => "en-US") }));
+vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: vi.fn(() => Promise.resolve("en-US")) }));
 vi.mock("@/lingodotdev/server", () => import("../core/__fixtures__/lingodotdev-server-en-us"));
-vi.mock("@/modules/survey/lib/permission", () => ({ getExternalUrlsPermission: vi.fn(async () => true) }));
+vi.mock("@/modules/survey/lib/permission", () => ({
+  getExternalUrlsPermission: vi.fn(() => Promise.resolve(true)),
+}));
 // Every part of the prompt is bounded, so no fixture is over the budget at the tightest limits; the
 // refusals are reached by making the measurement report one that is.
 vi.mock("./prompt", async (importOriginal) => {
@@ -143,9 +145,9 @@ describe("a large, ordinary survey over the full prompt budget", () => {
       // two-condition display rule: over the budget at every tier that describes conditions.
       const prepared = prepareQsfImport(buildMatrixHeavyQsf(), "ratings.qsf");
       const prompts: string[] = [];
-      const generate: TQsfPlanGenerate = async (request) => {
+      const generate: TQsfPlanGenerate = (request) => {
         prompts.push(request.prompt);
-        return {
+        return Promise.resolve({
           object: {
             questions: refsInPrompt(request.prompt).map((ref) => ({
               ref,
@@ -168,7 +170,7 @@ describe("a large, ordinary survey over the full prompt budget", () => {
             skipped: [],
             pages: [],
           },
-        };
+        });
       };
 
       const result = await runQsfImport({
@@ -234,14 +236,14 @@ describe("the coarsest tier", () => {
     };
     // A model that names the text-entry choice it is shown as the other choice, as the prompt asks.
     const prompts: string[] = [];
-    const generate: TQsfPlanGenerate = async (request) => {
+    const generate: TQsfPlanGenerate = (request) => {
       prompts.push(request.prompt);
       const data = JSON.parse(
         /<qualtrics_questions>\n(.*)\n<\/qualtrics_questions>/s.exec(request.prompt)?.[1] ?? "{}"
       ) as {
         questions: { ref: string; choices?: { key: string; textEntry?: boolean }[] }[];
       };
-      return {
+      return Promise.resolve({
         object: {
           questions: data.questions.map((question) => ({
             ref: question.ref,
@@ -264,7 +266,7 @@ describe("the coarsest tier", () => {
           skipped: [],
           pages: [],
         },
-      };
+      });
     };
     budget.coarsest = true;
 

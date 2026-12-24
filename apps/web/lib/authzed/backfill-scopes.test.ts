@@ -69,9 +69,9 @@ describe("scope and observation completeness", () => {
     // read *before* the writes would be the exact opposite of a floor. Ordering is what is asserted here.
     vi.mocked(source.readOrganizationSource).mockResolvedValue({ ...emptySource, teamIds: ["team-1"] });
     let written = false;
-    apply.reconcileTeamWorkspace.mockImplementation(async () => {
+    apply.reconcileTeamWorkspace.mockImplementation(() => {
       written = true;
-      return PROJECTED;
+      return Promise.resolve(PROJECTED);
     });
     readRelationships.mockImplementation(() =>
       Promise.resolve({

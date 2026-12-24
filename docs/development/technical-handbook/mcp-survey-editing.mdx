@@ -68,8 +68,8 @@ caution the editor shows a person (mixed old and new responses), followed by "Pa
 the user agrees". The agent
 shows that to the user and retries with `confirm: true` only after they agree. Drafts and surveys
 without responses need nothing. The rule is MCP-only: the v3 HTTP API is unchanged, and an operation
-enforces it only when the tool passes `writeConfirmation`. `delete_survey` confirms every delete through
-the delete gate instead (see "Confirmation and untrusted text").
+enforces it only when the tool passes `writeConfirmation`. `archive_survey` confirms through the delete
+gate instead (see "Confirmation and untrusted text").
 
 `customCss` on `create_survey` and `patch_survey` is source only — `{ "light": "…", "dark": "…" }`, both
 keys, each a string or `null`; `null` clears it, and on a patch an omitted `customCss` is kept. Compiled
@@ -165,16 +165,16 @@ a different block. An `update` replaces the target block entirely, and the repla
 every language the survey has configured. An `insert` anchors at `start`, `end`, or `after` a block
 id — including one an earlier operation in the same request inserted.
 
-An `insert` is new throughout, so every id it omits is generated: the block's, its elements', options',
+An `insert` is new throughout, so every id it omits is generated: the block's, its elements', options', form fields',
 matrix rows' and columns', rules', conditions', actions' and validation rules'. The block's id comes
 back in the concise response's `applied` list for a later call; to anchor a later operation in the same
 call on this block, send the block's `id` explicitly. To have a condition inside the block name one of
 its elements, send that element's `id` too: a generated one is not written into the condition. The
 concise response lists inserted block ids only, so read generated element and option ids with
 `response_format: detailed` or `get_survey`.
-An `update` keeps its elements', options', matrix rows' and columns' ids, because collected answers are
+An `update` keeps its elements', options', form fields', matrix rows' and columns' ids, because collected answers are
 keyed by them: omit a rule's, condition's, action's or validation rule's id and it is generated; drop an
-existing element or option id and the call is refused.
+existing element, option or form field id and the call is refused.
 
 Removing a block orphans any answers already collected for its elements, and the API cannot undo
 that. The editor shows a human a caution before this, and the tool does the same: on a survey that is
@@ -318,15 +318,15 @@ Output mirrors `POST /api/v3/surveys/{surveyId}/visibility`: `id`, `visibility`,
 Archives (soft-deletes) one survey by ID: it leaves the default list, stops collecting responses (an
 in-progress survey is paused) and becomes read-only until restored. Formbricks permanently deletes an
 archived survey and its responses at least 30 days after it was archived, unless a data-retention
-exemption holds it longer. It confirms first through the delete gate, drafts included, like
-`delete_survey`: archiving pauses a live survey, responses that would have arrived meanwhile are lost, and
-the purge is permanent. `confirm` counts only where the client cannot show the prompt. Archiving is
-idempotent: a second call changes nothing and does not restart that clock. The tool is
-destructive because it removes the survey from default reads.
+exemption holds it longer. It confirms first through the delete gate, drafts included: archiving pauses
+a live survey, responses that would have arrived meanwhile are lost, and the purge is permanent.
+`confirm` counts only where the client cannot show the prompt. Archiving is idempotent: a second call
+changes nothing and does not restart that clock. The tool is destructive because it removes the survey
+from default reads.
 
-To find an archived survey again, list with `filter.status.in: ["archived"]`. Agents should archive
-rather than call the deprecated `delete_survey`, so a survey and its responses keep a 30-day recovery
-window.
+To find an archived survey again, list with `filter.status.in: ["archived"]`. Archiving keeps a survey
+and its responses recoverable for 30 days. Deleting a survey stays available in the app and through
+`DELETE /api/v3/surveys/{surveyId}`; the `delete_survey` MCP tool was removed in 7.0.
 
 Input:
 
@@ -361,32 +361,3 @@ so the tool is idempotent and is not destructive.
 
 Input is `{ "surveyId" }` alone (restoring does not confirm); output matches `archive_survey`, with
 `archivedAt` `null` in the acknowledgement.
-
-
-### delete_survey (deprecated)
-
-Deprecated in 6.3 and removed in 7.0: use `archive_survey`. Its description says so first, so an agent
-picks the reversible tool. Until then it keeps its 6.x behaviour, because the release policy forbids
-changing an integration's behaviour in a minor.
-
-Deletes one survey and all of its responses by ID. The tool is destructive, writes data, and is not
-idempotent. It confirms first through the delete gate, drafts included; `confirm` counts only on a
-client that cannot show the prompt.
-
-Input:
-
-```json
-{
-  "confirm": true,
-  "surveyId": "clsv1234567890123456789012"
-}
-```
-
-The v3 REST delete operation returns `204 No Content`. The MCP tool result contains the `requestId`
-so callers can correlate the audit trail:
-
-```json
-{
-  "requestId": "req_..."
-}
-```

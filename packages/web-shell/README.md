@@ -1,9 +1,12 @@
 # @formbricks/web-shell
 
 The web shell: the browser part of the Formbricks web SDK, with SDK Core's web build
-(`@formbricks/sdk-core/web`) inside. `pnpm build` writes `dist/index.umd.cjs` and, in a second pass, the
-debug panel `dist/index-debug.js`, and copies them to `apps/web/public/js/sdk/web.umd.cjs` and
-`web-debug.js`, which the Formbricks server serves. Terms are in `GLOSSARY.md` under "SDKs".
+(`@formbricks/sdk-core/web`) inside. `pnpm build` runs three passes: the Pop-up's drawing code
+(`dist/popup/index-popup.js`, published as `apps/web/public/js/sdk/web-popup.js`, ADR 0110), then the
+shell `dist/index.umd.cjs`, which inlines its content hash for the `?v=` it loads it with, then the debug
+panel `dist/index-debug.js`. The
+last two are copied to `apps/web/public/js/sdk/web.umd.cjs` and `web-debug.js`. The Formbricks server
+serves all three. Terms are in `GLOSSARY.md` under "SDKs".
 
 A site switches to it by changing its script URL from `/js/formbricks.umd.cjs` (the old JS Core, untouched
 until 7.0) to `/js/sdk/web.umd.cjs`. Both share the `formbricks-js` storage key in the same shape
@@ -34,6 +37,9 @@ browser, and talks to SDK Core only through the bridge (ADR 0070):
 | `src/lib/recaptcha.ts`      | reCAPTCHA for spam-protected surveys                                       |
 | `src/lib/debug-panel.ts`    | Loads `/js/sdk/web-debug.js` under `?formbricksDebug=true`                 |
 | `src/debug-panel/`          | The debug panel, its own file                                              |
+| `src/lib/popup.ts`          | `popup.show` / `close`: the Pop-up and the survey in its slot              |
+| `src/lib/popup-drawing.ts`  | Loads `/js/sdk/web-popup.js?v=<hash>` when a Pop-up is about to show       |
+| `src/popup-drawing/`        | The Pop-up's drawing code, its own file (`src/publish/` publishes it)      |
 | `src/lib/logger.ts`         | Console output                                                             |
 
 The rules about all of these (URL filters, show conditions, the visit, which creatives show and their
@@ -44,4 +50,4 @@ exchange are in its `src/web/messages.ts`.
 
 `pnpm test` runs the shell on jsdom pages with the real SDK Core web build inside, and
 `src/both-scripts.test.ts` runs the real built file beside the old JS Core's: both load orders, and the
-saved data going old → web shell → old. `src/bundle-size.test.ts` holds `web.umd.cjs` to its gzip budget.
+saved data going old → web shell → old. `src/bundle-size.test.ts` holds `web.umd.cjs` and the Pop-up's drawing file to their gzip budgets.

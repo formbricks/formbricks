@@ -115,12 +115,14 @@ export const exampleData = {
   inviteEmail: {
     inviteeName: "Jane Smith",
     inviterName: "John Doe",
+    organizationName: "Acme",
     verifyLink: "https://app.formbricks.com/invite?token=example-invite-token",
   },
 
   inviteAcceptedEmail: {
     inviterName: "John Doe",
     inviteeName: "Jane Smith",
+    organizationName: "Acme",
   },
 
   linkSurveyEmail: {

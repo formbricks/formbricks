@@ -51,7 +51,7 @@ vi.mock("@/modules/auth/lib/auth", () => ({
 }));
 vi.mock("next/headers", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/headers")>()),
-  headers: vi.fn(async () => new Headers()),
+  headers: vi.fn(() => Promise.resolve(new Headers())),
 }));
 vi.mock("@/modules/account/lib/better-auth-account-deletion-request", () => ({
   requestSsoAccountDeletionEmail: mocks.requestSsoAccountDeletionEmail,
@@ -117,7 +117,9 @@ beforeEach(() => {
   mocks.constants.PASSWORD_RESET_DISABLED = false;
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.getUser.mockResolvedValue(credentialUser);
-  mocks.updateUser.mockImplementation(async (_id: string, data: object) => ({ ...credentialUser, ...data }));
+  mocks.updateUser.mockImplementation((_id: string, data: object) =>
+    Promise.resolve({ ...credentialUser, ...data })
+  );
   mocks.verifyUserPassword.mockResolvedValue(true);
   mocks.getIsEmailUnique.mockResolvedValue(true);
   mocks.applyRateLimit.mockResolvedValue(undefined);
@@ -251,9 +253,13 @@ describe("PATCH /api/internal/users/me", () => {
   });
 
   test("answers 429 once the email-change rate limit is hit", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
-      if (config.namespace === "action:email")
-        throw new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 1800);
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
+      if (config.namespace === "action:email") {
+        return Promise.reject(
+          new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 1800)
+        );
+      }
+      return Promise.resolve();
     });
 
     const response = await patchProfile({ email: "new@example.com", password: "Correct-horse-1" });
@@ -362,9 +368,13 @@ describe("POST /api/internal/users/me/password-resets", () => {
   });
 
   test("answers 429 from its own budget, without sending the email", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
-      if (config.namespace === rateLimitConfigs.actions.passwordResetRequest.namespace)
-        throw new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 3600);
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
+      if (config.namespace === rateLimitConfigs.actions.passwordResetRequest.namespace) {
+        return Promise.reject(
+          new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 3600)
+        );
+      }
+      return Promise.resolve();
     });
 
     const response = await send(REQUEST_PASSWORD_RESET, "/password-resets", "POST");
@@ -407,8 +417,11 @@ describe("POST /api/internal/users/me/deletion-requests", () => {
   });
 
   test("answers 429 past the rate limit, sending nothing", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
-      if (config.namespace === "action:account-delete") throw new TooManyRequestsError("Too many requests");
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
+      if (config.namespace === "action:account-delete") {
+        return Promise.reject(new TooManyRequestsError("Too many requests"));
+      }
+      return Promise.resolve();
     });
     expect((await send(REQUEST_DELETION, "/deletion-requests", "POST")).status).toBe(429);
     expect(mocks.requestSsoAccountDeletionEmail).not.toHaveBeenCalled();

@@ -1,39 +1,11 @@
 /**
- * ENG-1228 — workflow `send_email` Follow-Ups RENDER-PARITY lock-in (integration).
- *
- * Sibling to `process-workflow-run-job.test.ts`, which mocks the HTML builder (`buildSurveyResponseEmailHtml`)
- * and asserts on the *arguments* handed to a mocked `sendEmail`. That unit test proves the wiring but, by
- * design, fakes the exact thing that must not regress: the branded HTML, recall expansion, sanitization,
- * response-data table, HTML-only shape, and the MAIL_FROM sender default.
- *
- * This test therefore drives the REAL `processWorkflowRunJob` end-to-end with the render/transport stack
- * left INTACT:
- *   - REAL `buildSurveyResponseEmailHtml` → `parseRecallInfo` + `sanitizeHtml` + `getElementResponseMapping`
- *     + `renderFollowUpEmail` (react-email) + real i18n (`getTranslate`).
- *   - REAL `resolveResponseRecipient` (Follow-Ups recipient resolution).
- *   - REAL `sendEmail` from `@/modules/email` — so the deployment `MAIL_FROM` default is applied by the
- *     production code path, not asserted against a stub.
- *
- * The ONLY mocked boundaries are:
- *   - the outermost transport: `nodemailer.createTransport().sendMail` — captured so we can assert on the
- *     fully-built message (from/subject/html) that would go on the wire.
- *   - the durable/data edges the runner reads: `prisma`, `getResponse`, `getSurvey`,
- *     `getOrganizationByWorkspaceId`, and `logger`. These are infra, not render logic.
- *
- * MAIL_FROM comes from the shared vitestSetup `@/lib/constants` mock:
- *   MAIL_FROM = "mock@mail.com", MAIL_FROM_NAME = "Mock Mail"  →  From: `Mock Mail <mock@mail.com>`.
- *
- * No external services: prisma and nodemailer are mocked, so this runs in CI with no DB and no SMTP server.
+ * ENG-1228 — exercise the real workflow email pipeline, including survey recall, sanitization,
+ * branded rendering and the deployment sender. Capture the message at the SMTP boundary.
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TWorkflowRunJobData } from "@formbricks/jobs";
 import { processWorkflowRunJob } from "./process-workflow-run-job";
 
-// ---------------------------------------------------------------------------
-// Mocks — ONLY the transport boundary and the durable/data edges. The whole
-// render pipeline (buildSurveyResponseEmailHtml, renderFollowUpEmail,
-// parseRecallInfo, sanitizeHtml, resolveResponseRecipient, getTranslate) is REAL.
-// ---------------------------------------------------------------------------
 const {
   mockSendMail,
   mockCreateTransport,
@@ -51,7 +23,7 @@ const {
   mockGetOrganizationByWorkspaceId,
   mockGetWorkspaceMemberEmails,
 } = vi.hoisted(() => {
-  const sendMail = vi.fn();
+  const sendMail = vi.fn<(message: TCapturedMessage) => Promise<{ messageId: string }>>();
   return {
     mockSendMail: sendMail,
     mockCreateTransport: vi.fn(() => ({ sendMail })),
@@ -105,7 +77,7 @@ vi.mock("@formbricks/database", () => ({
     // Better Auth 1.7's oauthProvider seeds its resources at plugin init (ENG-2343), and this module's
     // import graph reaches auth.ts. Seeding against a mock that does not declare `oauthResource` throws
     // an unhandled BetterAuthError which fails the run even though every test passes — same stub as the
-    // unit sibling in process-workflow-run-job.test.ts.
+    // unit sibling in __mocks__/process-workflow-run-job-setup.ts.
     oauthResource: {
       findMany: vi.fn().mockResolvedValue([]),
       findFirst: vi.fn().mockResolvedValue(null),
@@ -319,7 +291,7 @@ const baseContext = {
 const finalAttemptContext = { ...baseContext, attempt: baseContext.maxAttempts };
 
 /** The message object the REAL sendEmail built and handed to nodemailer's sendMail. */
-const capturedMessage = (): {
+type TCapturedMessage = {
   from?: string;
   to?: string;
   subject?: string;
@@ -327,7 +299,8 @@ const capturedMessage = (): {
   text?: string;
   replyTo?: string;
   messageId?: string;
-} => {
+};
+const capturedMessage = () => {
   expect(mockSendMail).toHaveBeenCalledTimes(1);
   return mockSendMail.mock.calls[0][0];
 };
@@ -353,6 +326,28 @@ describe("processWorkflowRunJob — send_email Follow-Ups render parity (integra
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  test.each([
+    ["adjacent attributes", `<p><a title="x"href="#recall:${NAME_ELEMENT_ID}/fallback:#">Open</a></p>`],
+    [
+      "an ignored nested form",
+      `<form><form href="https://example.com"><a href="#recall:${NAME_ELEMENT_ID}/fallback:#">Open</a></form>`,
+    ],
+  ])("Response completed rejects respondent-chosen links with %s", async (_, body) => {
+    mockWorkflowRunFindFirst.mockResolvedValue(makeRun(makeDefinition({ body })));
+    mockGetResponse.mockResolvedValue({
+      ...response,
+      data: { ...response.data, [NAME_ELEMENT_ID]: "https://example.com/answer" },
+    });
+
+    await processWorkflowRunJob(jobData, finalAttemptContext);
+
+    expect(mockSendMail.mock.calls).toHaveLength(0);
+    expect(mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0].data).toMatchObject({
+      status: "failed",
+      error: expect.stringMatching(/not executable/i),
+    });
   });
 
   describe("happy path — the actually-built message", () => {

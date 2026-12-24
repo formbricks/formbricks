@@ -15,6 +15,7 @@ import {
   ZResponseFilterCriteria,
 } from "@formbricks/types/responses";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { listFormFieldAnswers } from "@formbricks/types/surveys/form-fields";
 import { findByLocalizedLabel, matrixRowKeysOf } from "@formbricks/types/surveys/localized-label";
 import {
   type TNotShownRecordKey,
@@ -28,6 +29,7 @@ import {
   TSurveyElementSummaryContactInfo,
   TSurveyElementSummaryDate,
   TSurveyElementSummaryFileUpload,
+  TSurveyElementSummaryFormFields,
   TSurveyElementSummaryHiddenFields,
   TSurveyElementSummaryMultipleChoice,
   TSurveyElementSummaryOpenText,
@@ -179,10 +181,12 @@ const createMetaAccumulator = (survey: TSurvey) => {
       blockTimes: Record<string, number> = getBlockTimesForResponse(response, survey)
     ) => {
       responseCount++;
-      if (response.finished) completedResponses++;
+      if (!response.finished) return;
+
+      completedResponses++;
 
       const responseBlockTtcTotal = Object.values(blockTimes).reduce((sum, ttc) => sum + ttc, 0);
-      // Fallback to _total for malformed surveys with no block mappings.
+      // Fall back to _total without block mappings.
       const responseTtcTotal =
         responseBlockTtcTotal > 0 ? responseBlockTtcTotal : (response.ttc?._total ?? 0);
       if (responseTtcTotal > 0) {
@@ -300,22 +304,15 @@ const createDropOffAccumulator = (
 
       const dropOffPercentageArr = new Array(elements.length).fill(0) as number[];
 
-      // When the welcome card is disabled, the first element's impressions should equal displayCount
-      // because every survey display is an impression of the first element
-      if (!survey.welcomeCard.enabled) {
-        dropOffArr[0] = displayCount - impressionsArr[0];
-
-        dropOffPercentageArr[0] =
-          impressionsArr[0] - displayCount >= 0
-            ? 0
-            : ((displayCount - impressionsArr[0]) / displayCount) * 100 || 0;
-
-        impressionsArr[0] = displayCount;
-      } else {
-        dropOffPercentageArr[0] = impressionsArr[0] > 0 ? (dropOffArr[0] / impressionsArr[0]) * 100 : 0;
+      // Without a welcome card, include displays that left before interacting with the first question.
+      if (!survey.welcomeCard.enabled && elements.length > 0) {
+        const firstQuestionDisplays = displayCount - notShownArr[0];
+        const additionalImpressions = Math.max(0, firstQuestionDisplays - impressionsArr[0]);
+        dropOffArr[0] += additionalImpressions;
+        impressionsArr[0] += additionalImpressions;
       }
 
-      for (let i = 1; i < elements.length; i++) {
+      for (let i = 0; i < elements.length; i++) {
         if (impressionsArr[i] !== 0) {
           dropOffPercentageArr[i] = (dropOffArr[i] / impressionsArr[i]) * 100;
         }
@@ -622,7 +619,6 @@ const createNPSAccumulator = (
     passives: 0,
     detractors: 0,
     dismissed: 0,
-    total: 0,
   };
 
   // Track individual score counts (0-10)
@@ -631,14 +627,13 @@ const createNPSAccumulator = (
     scoreCountMap[i] = 0;
   }
 
-  const percentageOf = (count: number) =>
-    data.total > 0 ? convertFloatTo2Decimal((count / data.total) * 100) : 0;
+  const percentageOf = (count: number, total: number) =>
+    total > 0 ? convertFloatTo2Decimal((count / total) * 100) : 0;
 
   return {
     add: (response) => {
       const value = response.data[element.id];
       if (typeof value === "number") {
-        data.total++;
         // A score outside 0..10 still counts in the total and its group, as before, but gets no bucket.
         if (Object.hasOwn(scoreCountMap, value)) scoreCountMap[value]++;
         if (value >= 9) {
@@ -649,28 +644,30 @@ const createNPSAccumulator = (
           data.detractors++;
         }
       } else if (response.ttc && response.ttc[element.id] > 0) {
-        data.total++;
         data.dismissed++;
       }
     },
-    finish: () => ({
-      type: element.type,
-      element,
-      responseCount: data.total,
-      total: data.total,
-      score:
-        data.total > 0 ? convertFloatTo2Decimal(((data.promoters - data.detractors) / data.total) * 100) : 0,
-      promoters: { count: data.promoters, percentage: percentageOf(data.promoters) },
-      passives: { count: data.passives, percentage: percentageOf(data.passives) },
-      detractors: { count: data.detractors, percentage: percentageOf(data.detractors) },
-      dismissed: { count: data.dismissed, percentage: percentageOf(data.dismissed) },
-      // Build choices array with individual score breakdown
-      choices: Object.entries(scoreCountMap).map(([rating, count]) => ({
-        rating: Number.parseInt(rating),
-        count,
-        percentage: percentageOf(count),
-      })),
-    }),
+    finish: () => {
+      const answered = data.promoters + data.passives + data.detractors;
+      const total = answered + data.dismissed;
+
+      return {
+        type: element.type,
+        element,
+        responseCount: total,
+        total,
+        score: percentageOf(data.promoters - data.detractors, answered),
+        promoters: { count: data.promoters, percentage: percentageOf(data.promoters, answered) },
+        passives: { count: data.passives, percentage: percentageOf(data.passives, answered) },
+        detractors: { count: data.detractors, percentage: percentageOf(data.detractors, answered) },
+        dismissed: { count: data.dismissed, percentage: percentageOf(data.dismissed, total) },
+        choices: Object.entries(scoreCountMap).map(([rating, count]) => ({
+          rating: Number.parseInt(rating),
+          count,
+          percentage: percentageOf(count, answered),
+        })),
+      };
+    },
   };
 };
 
@@ -1039,6 +1036,33 @@ const createContactInfoAccumulator = (
   };
 };
 
+const createFormFieldsAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.FormFields }>
+): TElementSummaryAccumulator => {
+  const values = createSampleList<TSurveyElementSummaryFormFields["samples"][number]>();
+  return {
+    add: (response) => {
+      const filled = listFormFieldAnswers(element, response.data[element.id]).flatMap(({ field, value }) =>
+        value === undefined ? [] : [[field.id, value] as const]
+      );
+      if (filled.length === 0) return;
+      values.add(() => ({
+        id: response.id,
+        updatedAt: response.updatedAt,
+        value: Object.fromEntries(filled),
+        contact: response.contact,
+        contactAttributes: response.contactAttributes,
+      }));
+    },
+    finish: () => ({
+      type: TSurveyElementTypeEnum.FormFields,
+      element,
+      responseCount: values.count,
+      samples: values.samples,
+    }),
+  };
+};
+
 const createRankingAccumulator = (
   survey: TSurvey,
   element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Ranking }>
@@ -1167,6 +1191,8 @@ const createElementAccumulator = (
       return createAddressAccumulator(element);
     case TSurveyElementTypeEnum.ContactInfo:
       return createContactInfoAccumulator(element);
+    case TSurveyElementTypeEnum.FormFields:
+      return createFormFieldsAccumulator(element);
     case TSurveyElementTypeEnum.Ranking:
       return createRankingAccumulator(survey, element);
     default:
@@ -1233,12 +1259,12 @@ const createElementSummariesAccumulator = (
   };
 };
 
-export const getElementSummary = async (
+export const getElementSummary = (
   survey: TSurvey,
   elements: TSurveyElement[],
   allResponses: TSurveySummaryResponse[],
   dropOff: TSurveySummary["dropOff"]
-): Promise<TSurveySummary["summary"]> => {
+): TSurveySummary["summary"] => {
   const summaries = createElementSummariesAccumulator(survey, elements);
   allResponses.forEach((response) => summaries.add(response));
   return summaries.finish(dropOff);

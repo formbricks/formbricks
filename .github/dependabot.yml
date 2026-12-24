@@ -3,6 +3,16 @@
 # Security updates for the npm workspace are configured separately in the repository settings and routed to
 # Linear by dependabot-to-linear.yml.
 version: 2
+# Dependabot's proxy answers 403 for a host off its egress allowlist, and declaring a registry here allows its
+# host. The other chart repositories (Docker Hub) are allowed by default. This one is public, but GitHub rejects
+# the whole file over a helm-registry without a username and password, so it gets placeholders.
+registries:
+  vllm-production-stack:
+    type: helm-registry
+    url: https://vllm-project.github.io/production-stack
+    username: anonymous
+    password: anonymous
+
 updates:
   - package-ecosystem: github-actions
     # "/" covers .github/workflows; composite actions are only scanned when listed explicitly.
@@ -52,6 +62,13 @@ updates:
     directory: "/docker/cube-image"
     schedule:
       interval: monthly
+    # This folder is a standalone npm project, but Dependabot looks for pnpm files in parent folders too. It would
+    # add the root catalog to this job and fail on each of those packages. Not an `allow` for
+    # "@cubejs-backend/*": that also stops security updates for the other packages in package-lock.json. `**/`
+    # matches the parent folders; GitHub rejects a path with `..`.
+    exclude-paths:
+      - "**/pnpm-lock.yaml"
+      - "**/pnpm-workspace.yaml"
     groups:
       cube:
         patterns:
@@ -75,10 +92,15 @@ updates:
 
   # Version PRs complement Trivy: they do not detect CVEs inside an image.
   # Keep review required for datastore majors and chart/image compatibility changes.
+  # Every chart update rebuilds Chart.lock, which reads all of the chart's repositories, so a single blocked host
+  # fails them all: declare each https:// repository under the top-level `registries` and list it below.
+  # The errors logged for the file:// spicedb-operator chart are harmless.
   - package-ecosystem: helm
     directories:
       - "/charts/formbricks"
       - "/charts/spicedb-operator"
+    registries:
+      - vllm-production-stack
     schedule:
       interval: daily
     open-pull-requests-limit: 15
@@ -94,6 +116,14 @@ updates:
     schedule:
       interval: daily
     open-pull-requests-limit: 15
+    # Cube moves through the "/docker/cube-image" npm group above: its version, native checksums, REVISION
+    # and every bundled image reference change in one PR (docker/cube-image/README.md, "Bumping Cube"). A compose
+    # bump alone fails the lockstep test in docker/__tests__/formbricks-script.test.ts, so ignore both images.
+    # Docker names drop the registry host (ghcr.io). The ignore also stops security updates, which these images
+    # never get: Cube's own dependencies keep theirs under the npm entry, and Trivy scans the built image.
+    ignore:
+      - dependency-name: cubejs/cube
+      - dependency-name: formbricks/cube
     labels:
       - dependencies
     commit-message:
@@ -117,8 +147,8 @@ updates:
       prefix: "chore(docker)"
 
   # Patch and minor releases of the workspace's npm dependencies, one grouped PR a week, so fixes land
-  # before they become advisories. Majors need a deliberate migration and get a ticket instead. `allow`
-  # narrows version updates only, so security updates for a major still arrive.
+  # before they become advisories. Majors need a deliberate migration and get a ticket instead. The
+  # `update-types` in `allow` narrow version updates only, so security updates for a major still arrive.
   # The cooldown matches pnpm's minimumReleaseAge (2880 minutes), so a PR never proposes a version that
   # `pnpm install` would refuse.
   - package-ecosystem: npm
@@ -128,12 +158,12 @@ updates:
       day: monday
     cooldown:
       default-days: 2
-    # Four package PRs can sit here at once (see the exclusion below) and stay open until someone bumps the
-    # package and re-checks its patch by hand, so the default limit of 5 would let them crowd out the weekly
-    # group PR they are deliberately kept out of.
-    open-pull-requests-limit: 10
+    # `direct` keeps out the 1,500 transitive packages: Dependabot re-resolves the lockfile for every outdated
+    # package it considers, and GitHub stops a run after 55 minutes. Security updates still cover them: their
+    # jobs do not apply this type.
     allow:
       - dependency-name: "*"
+        dependency-type: direct
         update-types:
           - version-update:semver-minor
           - version-update:semver-patch
@@ -141,20 +171,20 @@ updates:
       npm-minor-and-patch:
         patterns:
           - "*"
-        # Every package carrying a version-pinned patch in pnpm-workspace.yaml (`patchedDependencies`) is
-        # held out of the group, so Dependabot opens one PR per package instead of batching them. A bump the
-        # patch does not match makes `pnpm install` fail — this repo does not set `allowUnusedPatches` — and
-        # riding in the group with 50 unrelated updates would block all of them. Alone, the red PR is the
-        # signal to bump the package and re-check its patch by hand; each entry in `patchedDependencies`
-        # names the ticket behind it.
+        # Packages tied to a version-pinned patch in pnpm-workspace.yaml (`patchedDependencies`) are held out of
+        # the group, so they cannot block the unrelated updates in it. Each entry there names its ticket.
+        # `next` and `better-auth` are patched themselves. A bump leaves the patch unused, `pnpm install` fails
+        # (this repo does not set `allowUnusedPatches`) and Dependabot opens no PR, only an error in its run
+        # log: bump them by hand, together with the patch. `@better-auth/oauth-provider` moves with `better-auth`.
+        # `pg` brings in the patched `pg-pool`, which an override pins for the current `pg` only. Its bump does
+        # get a PR, which scripts/patched-dependencies.test.ts keeps red until the patch and override move.
         # Deliberately not an `ignore`: a bare one suppresses security updates too, for exactly the packages
-        # sitting under a hand-applied mitigation, and with no PR raised nothing would ask for the patch to
-        # be re-checked when Next moves.
+        # sitting under a hand-applied mitigation.
         exclude-patterns:
           - "next"
           - "better-auth"
           - "@better-auth/oauth-provider"
-          - "pg-pool"
+          - "pg"
     labels:
       - dependencies
       - javascript

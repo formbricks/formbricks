@@ -56,7 +56,7 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
     return constants.passwordResetDisabled;
   },
 }));
-vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
+vi.mock("@/lingodotdev/server", () => ({ getTranslate: () => Promise.resolve((key: string) => key) }));
 vi.mock("@/lib/jwt", () => ({
   createToken: () => "token",
   createEmailToken: () => "token",
@@ -65,33 +65,34 @@ vi.mock("@/lib/jwt", () => ({
   createTokenForLinkSurvey: () => "token",
 }));
 vi.mock("@/lib/responses", () => ({ getElementResponseMapping: () => [] }));
-vi.mock("@/modules/brand-kits/lib/team-email-logo", () => ({
-  getTeamEmailLogo: async () => ({ logoUrl: undefined, hideLogo: false }),
+vi.mock("@/lib/organization/service", () => ({
+  getOrganization: () => Promise.resolve({ id: "organization", name: "Northwind https://spam.example" }),
 }));
 vi.mock("@/modules/email/lib/survey-response-email", () => ({
-  buildSurveyResponseEmailHtml: async () => "<p>Body</p>",
+  buildSurveyResponseEmailHtml: () => Promise.resolve("<p>Body</p>"),
 }));
+const renderEmail = vi.hoisted(() => () => Promise.resolve("html"));
 vi.mock("@formbricks/email", () => ({
-  renderAccountDeletedEmail: async () => "html",
-  renderAccountDeletionEmail: async () => "html",
-  renderAttachmentExportFailedEmail: async () => "html",
-  renderAttachmentExportReadyEmail: async () => "html",
-  renderEmbedSurveyPreviewEmail: async () => "html",
-  renderForgotPasswordEmail: async () => "html",
-  renderInviteAcceptedEmail: vi.fn(async () => "html"),
-  renderInviteEmail: async () => "html",
-  renderLinkSurveyEmail: async () => "html",
-  renderNewEmailVerification: async () => "html",
-  renderPasswordResetNotifyEmail: async () => "html",
-  renderResponseFinishedEmail: async () => "html",
-  renderSsoRecoveryFactorsRemovedEmail: vi.fn(async () => "html"),
-  renderSsoSignInHintEmail: async () => "html",
-  renderSsoIdentityLinkedEmail: async () => "html",
-  renderSsoRecoveryEmail: async () => "html",
-  renderTwoFactorChangedEmail: vi.fn(async () => "html"),
-  renderSurveyRetentionNoticeEmail: async () => "html",
-  renderMemberRetentionNoticeEmail: async () => "html",
-  renderVerificationEmail: async () => "html",
+  renderAccountDeletedEmail: renderEmail,
+  renderAccountDeletionEmail: renderEmail,
+  renderAttachmentExportFailedEmail: renderEmail,
+  renderAttachmentExportReadyEmail: renderEmail,
+  renderEmbedSurveyPreviewEmail: renderEmail,
+  renderForgotPasswordEmail: renderEmail,
+  renderInviteAcceptedEmail: vi.fn(renderEmail),
+  renderInviteEmail: renderEmail,
+  renderLinkSurveyEmail: renderEmail,
+  renderNewEmailVerification: renderEmail,
+  renderPasswordResetNotifyEmail: renderEmail,
+  renderResponseFinishedEmail: renderEmail,
+  renderSsoRecoveryFactorsRemovedEmail: vi.fn(renderEmail),
+  renderSsoSignInHintEmail: renderEmail,
+  renderSsoIdentityLinkedEmail: renderEmail,
+  renderSsoRecoveryEmail: renderEmail,
+  renderTwoFactorChangedEmail: vi.fn(renderEmail),
+  renderSurveyRetentionNoticeEmail: renderEmail,
+  renderMemberRetentionNoticeEmail: renderEmail,
+  renderVerificationEmail: renderEmail,
 }));
 
 const email = "recipient@example.com";
@@ -177,7 +178,6 @@ const senders: [string, () => Promise<unknown>][] = [
       sendMemberRetentionNoticeEmail({
         email,
         locale,
-        organizationId: "organization",
         organizationName: "Acme",
         deactivateDate: "Dec 7, 2026",
       }),
@@ -219,15 +219,7 @@ const senders: [string, () => Promise<unknown>][] = [
   ],
   [
     "response_notification",
-    () =>
-      sendResponseFinishedEmail(
-        { email, locale },
-        "workspace",
-        { id: "org", logo: { logoUrl: undefined, hideLogo: false } },
-        survey,
-        response,
-        1
-      ),
+    () => sendResponseFinishedEmail({ email, locale }, "workspace", "org", survey, response, 1),
   ],
   [
     "survey_preview",
@@ -347,7 +339,11 @@ describe("email source attribution", () => {
       "organization"
     );
     expect(renderInviteAcceptedEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ inviterName: "Inviter", inviteeName: "Win at" })
+      expect.objectContaining({
+        inviterName: "Inviter",
+        inviteeName: "Win at",
+        organizationName: "Northwind",
+      })
     );
   });
 

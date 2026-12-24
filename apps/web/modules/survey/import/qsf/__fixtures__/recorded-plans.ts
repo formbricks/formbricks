@@ -27,6 +27,32 @@ export const refsInPrompt = (prompt: string): string[] => {
   return (JSON.parse(data) as { questions: { ref: string }[] }).questions.map((question) => question.ref);
 };
 
+export const answerAsMultipleChoice: TQsfPlanGenerate = (request) =>
+  Promise.resolve({
+    object: {
+      questions: refsInPrompt(request.prompt).map((ref) => ({
+        ref,
+        type: "multipleChoiceSingle",
+        required: false,
+        choicesFrom: "choices",
+        rowsFrom: null,
+        columnsFrom: null,
+        otherChoiceKey: null,
+        noneChoiceKey: null,
+        labelKey: null,
+        excludedKeys: [],
+        contactFields: [],
+        inputType: null,
+        scale: null,
+        range: null,
+        format: null,
+        logicNotes: [],
+      })),
+      skipped: [],
+      pages: [],
+    },
+  });
+
 /** The part of a recorded plan one call is about: what a model asked about those questions returns. */
 export const planForRefs = (plan: TRecordedPlan, refs: readonly string[]): TRecordedPlan => {
   const wanted = new Set(refs);

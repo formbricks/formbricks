@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { getSurvey } from "../surveys";
 
@@ -46,10 +46,8 @@ describe("getSurvey", () => {
       },
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.data).toEqual(mockSurvey);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual(mockSurvey);
   });
 
   test("should return not_found error when survey doesn't exist", async () => {
@@ -68,13 +66,11 @@ describe("getSurvey", () => {
       },
     });
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "not_found",
-        details: [{ field: "survey", issue: "not found" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "not_found",
+      details: [{ field: "survey", issue: "not found" }],
+    });
   });
 
   test("should return internal_server_error when database throws an error", async () => {
@@ -84,12 +80,10 @@ describe("getSurvey", () => {
     const result = await getSurvey(mockSurveyId);
 
     expect(prisma.survey.findUnique).toHaveBeenCalled();
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error).toStrictEqual({
-        type: "internal_server_error",
-        details: [{ field: "survey", issue: "Database connection failed" }],
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toStrictEqual({
+      type: "internal_server_error",
+      details: [{ field: "survey", issue: "Database connection failed" }],
+    });
   });
 });

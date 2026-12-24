@@ -32,6 +32,15 @@ const survey: TSurveyInviteSurvey = {
   archived: false,
   embeddedFields: [field("plan"), field("region"), field("tier", true)],
   elementIds: new Set(["q1"]),
+  surveyLinkId: "surveyLink0000000000001",
+};
+
+/** The status the `survey_invite_status` trigger stores for these timestamps (ADR 0115). */
+const storedStatus = (invite: Partial<TSurveyInviteRecord>): TSurveyInviteRecord["status"] => {
+  if (invite.completedAt) return "completed";
+  if (invite.revokedAt) return "revoked";
+  if (invite.startedAt) return "started";
+  return invite.openedAt ? "opened" : "created";
 };
 
 const record = (overrides: Partial<TSurveyInviteRecord> = {}): TSurveyInviteRecord => ({
@@ -46,6 +55,8 @@ const record = (overrides: Partial<TSurveyInviteRecord> = {}): TSurveyInviteReco
   startedAt: null,
   completedAt: null,
   revokedAt: null,
+  status: storedStatus(overrides),
+  distributionId: "surveyLink0000000000001",
   source: "api",
   workflowId: null,
   createdAt: PAST,
@@ -70,7 +81,9 @@ describe("updateSurveyInvite", () => {
       $queryRaw: vi.fn().mockResolvedValue(before ? [{ id: before.id }] : []),
       surveyInvite: {
         findUniqueOrThrow: vi.fn().mockResolvedValue(before),
-        update: vi.fn(async ({ data }: { data: Partial<TSurveyInviteRecord> }) => ({ ...before, ...data })),
+        update: vi.fn(({ data }: { data: Partial<TSurveyInviteRecord> }) =>
+          Promise.resolve({ ...before, ...data })
+        ),
       },
     };
     prisma.$transaction.mockImplementation(((run: (client: typeof tx) => unknown) => run(tx)) as never);

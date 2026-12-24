@@ -1,25 +1,25 @@
 ---
 title: "Creatives"
-description: "How feedback buttons and banners get from the editor to a visitor's page and back, and why they render in js-core, count with counters and derive their status."
+description: "How feedback buttons, banners and Pop-ups get from the editor to a visitor's page and back, and why they render in the SDK, count with counters and derive their status."
 icon: "megaphone"
 ---
 
 ## Context
 
 <Note>
-  Creatives are part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite), on self-hosted
+  Creatives are part of the [Experience Suite](https://formbricks.com/pricing), on self-hosted
   instances whose license includes Creatives. On Formbricks Cloud, a plan with the `creatives` feature has them, as
   long as the instance license allows them too (`isEntitlementIncludedWithLicenseGuard`): a Cloud instance with a license
   key that lacks Creatives, or a refused one, turns them off for every plan.
 </Note>
 
-A creative is a feedback button or a banner that the web SDK draws on the customer's site and that opens a survey or a link when pressed. The customer-facing behavior lives in [Creatives](/surveys/creatives/overview); this page is for engineers who meet the code later. Each decision below has a short ADR in [`docs/adr/`](https://github.com/formbricks/formbricks/tree/main/docs/adr) (0003–0014); this page connects them.
+A creative is a feedback button, a banner or a Pop-up that the web SDK draws on the customer's site. A feedback button or a banner opens a survey, a link or a Pop-up when pressed; a Pop-up holds a survey that runs inside it, or a button that opens a survey or a link. The customer-facing behavior lives in [Creatives](/surveys/creatives/overview); this page is for engineers who meet the code later. Each decision below has a short ADR in [`docs/adr/`](https://github.com/formbricks/formbricks/tree/main/docs/adr) (0003–0014, and 0107–0110 for Pop-ups); this page connects them.
 
 A creative has three parts:
 
 - **What it shows:** type-specific `content` and `styling` (JSON, validated per type).
 - **When it shows:** `showOn` (page view or actions, through `CreativeTrigger`), `showConditions`, `displayPercentage`, `startAt` and `endAt`.
-- **Its Destination:** a survey (`surveyId`) or a link (`linkUrl`). A banner without a button has neither.
+- **Its Destination:** a survey (`surveyId`), a link (`linkUrl`) or, for a feedback button or a banner, a Pop-up (`popupId`). A banner without a button has none, and neither has a Pop-up without a Button. The survey a Pop-up holds (also `surveyId`) is not a Destination; see [Pop-ups](#pop-ups).
 
 ## How The Pieces Connect
 
@@ -56,7 +56,7 @@ ADR [0005](https://github.com/formbricks/formbricks/blob/main/docs/adr/0005-rend
 
 **Decision.**
 
-- A tiny DOM renderer, `@formbricks/creatives`, is bundled into js-core. `packages/js-core/src/bundle-size.test.ts` holds it to 6,250 B gzipped and js-core to 21,000 B.
+- A tiny DOM renderer, `@formbricks/creatives`, is bundled into js-core and the web shell. `packages/js-core/src/bundle-size.test.ts` holds the part every page loads to 7,300 B gzipped (at most 10,250 B for Pop-ups) and js-core to 21,750 B; `packages/web-shell/src/bundle-size.test.ts` holds `web.umd.cjs` to 37,300 B (at most 38,800 B) and the Pop-up's lazily loaded drawing file to its own 6,000 B.
 - `resolve` decides from the cached environment state and the page context what to show; `render` draws it. Neither touches the network.
 - Each creative sits in an open Shadow DOM whose `:host` starts from `all: initial`, with px units. Host-page CSS can't reach in; with **Page font** on, `font-family` inherits through it.
 - Styles arrive as server-resolved values per appearance (light, dark) and device (desktop, phone), so the renderer holds no theme logic. They go into a `<style>` element in the shadow root carrying the nonce from `setNonce()`, so strict CSPs work; insets use `style.setProperty`, which a CSP without `'unsafe-inline'` allows.
@@ -117,6 +117,30 @@ ADR [0004](https://github.com/formbricks/formbricks/blob/main/docs/adr/0004-stor
 - A new reason a creative can't show only adds a row to the derivation and its SQL twin.
 - A save that would turn a creative that isn't Active into Active stores `paused` instead, so editing never takes a creative live.
 
+## Pop-ups
+
+ADRs [0107](https://github.com/formbricks/formbricks/blob/main/docs/adr/0107-a-pop-ups-survey-sits-in-the-page-and-shows-through-a-slot.md), [0108](https://github.com/formbricks/formbricks/blob/main/docs/adr/0108-pop-ups-travel-in-their-own-fields-and-unknown-creatives-are-skipped.md), [0109](https://github.com/formbricks/formbricks/blob/main/docs/adr/0109-a-pop-up-stores-its-own-brand-kit.md) and [0110](https://github.com/formbricks/formbricks/blob/main/docs/adr/0110-a-pop-ups-drawing-code-loads-when-a-pop-up-shows.md). The customer-facing page is [Pop-up](/surveys/creatives/pop-up).
+
+<Warning>
+  Existing code already says "popup" for a survey that opens in the website survey card: `destination.opensAs: "popup"` and `getPopupSurveyIds`. Those are a shipped contract and keep their names. The creative is `type: "popup"`; new code names things after it (`TPopupPayload`, `renderPopup`, `popups`).
+</Warning>
+
+**Data.** `CreativeType` has `popup` and `CreativeShowOn` has `creative` ("Only when a creative opens it", Pop-ups only). Three nullable columns on `Creative`: `brandKitId` (Pop-ups only), `popupId` (the Pop-up a feedback button or banner opens, a self-relation on `[popupId, workspaceId]` with `onDelete: NoAction`, as the survey relation), and `delaySeconds`. A Pop-up's `content` holds Sections with content items (`image`, `headline`, `text`, `survey`, `button`); the API's Survey item carries `surveyId` (and a read-only `surveyName`), stored in `Creative.surveyId`, so attribution and the foreign key stay as they are. Its Button's survey or link goes to `surveyId` or `linkUrl` as any Destination. Types, limits and the upload checks live in `modules/ee/creatives/lib/popup.ts`, `popup-limits.ts`, `popup-uploads.ts` (whose URLs are allowed) and `popup-upload-type.ts` (each new file's type and its 5 MB, read from storage before the write; storage failing answers 502); the caps are in the OpenAPI schemas, so the generated validators answer 400 for them, and only the Text total is a 422 from `popup-write-rules.ts`. Deleting a Pop-up that live creatives open answers 409 `popup_has_linked_creatives`; a creative that opens a Pop-up shows as paused (`popupNotActive`) while the Pop-up isn't Active.
+
+**The brand kit** (ADR 0109). A Pop-up stores its own kit in `brandKitId`, defaulting to the Workspace default kit on create and never moving on its own. A kit's usage counts its Pop-ups: deleting it with a replacement moves them to that kit with its surveys (`moveUsesToReplacement`), narrowing its workspaces is refused while one of them has Pop-ups on it, and a bare `DELETE` without a replacement answers 409. The relation is `onDelete: NoAction`, so a use that lands after the check is refused too. The kit dresses the Pop-up's frame and the survey inside it: the server resolves both into `style` and `survey.look` (`lib/style.ts`, `lib/popup-look.ts`, shared with the editor preview).
+
+**Delivery** (ADR 0108). Pop-ups travel in the Targeting list (`GET /api/v2/client/{workspaceId}/targeting`) in `data.popups`, and creatives that open one in `data.popupOpeners`, in today's payload shape with `destination: { type: "popup", popupId }` (`lib/popup-delivery.ts`). Neither is ever put in `data.creatives` or sent by `/api/v1/client/{id}/environment`, which the old script reads, so `/js/formbricks.umd.cjs` shows neither. Both fields are present only when they hold something, at most 100 each, newest first. A survey a Pop-up holds is always in the list's surveys, beyond its cap and without a trigger. `resolve` in `@formbricks/creatives`, which both scripts bundle, skips a creative whose `type` or `destination.type` it doesn't know; `getPopupView`, which only the web shell carries (through `resolvePopups` and `resolvePopupOpeners`), skips a Pop-up with a section background or content item it doesn't know, whole. From this release a new creative type can travel in `data.creatives`; Pop-ups still need their own fields because older script copies keep the Banner fallback.
+
+**Show rules.** SDK Core decides (`packages/sdk-core/src/web/popups.ts`): `resolvePopups` applies a banner's show rules, then a held survey's Display options, cooldown and segment (`getSurveyExclusionReason`); its triggers, show conditions, share, delay and overlay don't apply. Of the candidates on a page view the newest starts its `delaySeconds` in the TimeoutStack and fetches its survey meanwhile; when the delay ends it shows only if the survey slot (`isSurveyRunning`) is free, otherwise it is skipped, not queued. A Pop-up never opens from the cached state before setup. A press on an opener goes through `openPopupForCreative`, which skips all of that (ADR 0006) and closes what is open first. Without a survey, a close is remembered for the visit as a banner's.
+
+**The slot** (ADR 0107). `renderPopup` draws the Pop-up in its own shadow root (root class `fb-creative-popup`, the class list in [Pop-up](/surveys/creatives/pop-up#styling)) with a `<slot name="survey">` where the Survey item sits. The web shell (`packages/web-shell/src/lib/popup.ts`) mounts the survey in the page's DOM, as a child of the host with `slot="survey"` and `id="formbricks-popup-survey"`, because the survey's CSS is document-global and scoped by `#fbjs` and `renderSurveyInline` finds its container by id. The renderer runs it with `embedded: true` and the Pop-up's `look`: no card frame, no X of its own, no auto-close. `renderPopup` owns focus across its shadow tree and the slotted survey (`popup-focus.ts`). The Display it creates carries the Pop-up in `creativeId`, and its responses the Pop-up as `openedByCreativeId`.
+
+**The drawing file** (ADR 0110). `renderPopup`, its stylesheet, focus handling and image wait are built from the web shell into their own file, `/js/sdk/web-popup.js`, served from the same build as `web.umd.cjs` under that one name. The shell loads it with its content hash as `?v=` (the survey renderer's pattern) when a Pop-up is about to show (during its delay, or on the show itself), with the page's nonce; a file that fails or takes over 10 s skips the Pop-up. A `web.umd.cjs` the CDN still caches from an earlier release loads the newest file, so the drawing contract (`renderPopup`, `loadPopupImages`, `TPopupView` and `TPopupStyle`) changes add-only: new fields optional, nothing renamed or removed. The editor preview imports `renderPopup` directly.
+
+**Survey side.** `lib/survey-side.ts` has a `shownByPopup` mode that keeps the survey's Display & Recontact card editable. A survey a Pop-up holds can be published without a trigger, can't be deleted (409), and can't become a link survey: `updateSurveyInternal` refuses that with 409 (`SurveyLinkedCreativesError`) while a non-archived Pop-up holds it, which covers the survey editor and `PUT /api/v1/management/surveys/{id}`.
+
+**Size budgets.** `packages/js-core/src/bundle-size.test.ts` holds the creatives renderer every page loads to 7,200 B gzipped, measured without the Pop-up's drawing modules (`popup-render`, `popup-images`), which load only on a page that shows a Pop-up (ADR 0110); the Pop-up project's ceiling on it stays 10,250 B. It holds js-core to 21,750 B and checks js-core carries no Pop-up drawing code (no `fb-creative-popup`). `packages/web-shell/src/bundle-size.test.ts` holds `web.umd.cjs` to 37,000 B (the project's ceiling is 38,800 B), checks the drawing code stays out of it, and holds the drawing file (`web-popup.js`) to its own 6,000 B, raised by what a change measures plus the usual margin.
+
 ## Other Decisions
 
 | Decision | ADR |
@@ -129,16 +153,20 @@ ADR [0004](https://github.com/formbricks/formbricks/blob/main/docs/adr/0004-stor
 | MCP tools reuse `surveys:read` and `surveys:write` | [0011](https://github.com/formbricks/formbricks/blob/main/docs/adr/0011-reuse-survey-scopes-for-mcp.md) |
 | The Destination is a composite FK `[surveyId, workspaceId]` with `onDelete: NoAction`; the app answers 409 first | [0012](https://github.com/formbricks/formbricks/blob/main/docs/adr/0012-destination-fk-no-action.md) |
 | A missing translation falls back to the default language, unless the popup survey would be skipped | [0013](https://github.com/formbricks/formbricks/blob/main/docs/adr/0013-default-language-fallback.md) |
-| Only the creative's own CSS, scoped to `.fb-creative-button` or `.fb-creative-banner` | [0014](https://github.com/formbricks/formbricks/blob/main/docs/adr/0014-own-css-only.md) |
+| Only the creative's own CSS, scoped to `.fb-creative-button`, `.fb-creative-banner` or `.fb-creative-popup` | [0014](https://github.com/formbricks/formbricks/blob/main/docs/adr/0014-own-css-only.md) |
+| A Pop-up's survey sits in the page's DOM and shows through a slot in the Pop-up's shadow root | [0107](https://github.com/formbricks/formbricks/blob/main/docs/adr/0107-a-pop-ups-survey-sits-in-the-page-and-shows-through-a-slot.md) |
+| Pop-ups and their openers travel in their own Targeting list fields; creatives a script doesn't know are skipped | [0108](https://github.com/formbricks/formbricks/blob/main/docs/adr/0108-pop-ups-travel-in-their-own-fields-and-unknown-creatives-are-skipped.md) |
+| A Pop-up stores its own brand kit | [0109](https://github.com/formbricks/formbricks/blob/main/docs/adr/0109-a-pop-up-stores-its-own-brand-kit.md) |
+| A Pop-up's drawing code loads when a Pop-up shows | [0110](https://github.com/formbricks/formbricks/blob/main/docs/adr/0110-a-pop-ups-drawing-code-loads-when-a-pop-up-shows.md) |
 
 **License gate.** `getCreativesAccess` (`modules/ee/creatives/lib/access.ts`) returns `full` when the license includes `creatives` (on Cloud: the plan includes it and the instance license guard allows it), and `none` otherwise. Only `full` delivers creatives, counts events and shows the pages; with `none` the pages answer not found, the navigation hides Creatives, and every API v3 and MCP operation answers 403 `creatives_not_entitled`, also in a workspace that still has creatives. Losing the license writes nothing to creatives, so they come back as they were when the license includes Creatives again. The 3-day license grace period keeps them available while a lapsed or unreachable license is sorted out. See [License Check](/development/technical-handbook/license-check).
 
 ## How To Add A Creative Type
 
-No new columns (ADR 0003). The one schema change is a new value in the PostgreSQL `CreativeType` enum behind `Creative.type`, which needs an additive migration before the type can be stored. A type needs:
+Usually no new columns (ADR 0003); the Pop-up is the exception, with `brandKitId`, `popupId` and `delaySeconds`. The one schema change a type always needs is a new value in the PostgreSQL `CreativeType` enum behind `Creative.type`, which needs an additive migration before the type can be stored. A type needs:
 
 1. **A payload variant:** add the value to `CreativeType` in `packages/database/schema/creatives.prisma` and create its migration with `pnpm fb-migrate-dev`. Add its `content` and `styling` schemas to the API v3 spec under `docs/api-v3-reference/src/`, then run `pnpm api:v3:sync`. Add the variant to `TCreativePayload` in `packages/creatives/src/types.ts`.
-2. **A renderer module** in `packages/creatives/src/render.ts`, and its rules in `resolve.ts` if it shows differently. Mind the bundle budget in `bundle-size.test.ts`.
+2. **A renderer module** in `packages/creatives/src/render.ts`, and its rules in `resolve.ts` if it shows differently: `resolve` skips a type it doesn't know, so add the type to its switch. A large renderer goes in its own lazily loaded file, as the Pop-up's did (ADR 0110). Mind the bundle budgets in `packages/js-core/src/bundle-size.test.ts` and `packages/web-shell/src/bundle-size.test.ts`.
 3. **Style resolution** in `modules/ee/creatives/lib/style.ts`: which workspace Look & Feel tokens it starts from and which overrides it allows.
 4. **The editor:** its Content and Styling cards (`components/editor/content-tab.tsx`, `styling-tab.tsx`), its publish checks (`lib/publish-check.ts`) and its placement in the overlap check (`lib/overlap.ts`) and the SDK layout (`packages/js-core/src/lib/creatives/layout.ts`).
 
@@ -148,4 +176,5 @@ No new columns (ADR 0003). The one schema change is a new value in the PostgreSQ
 - **Schedules** run on SDK timers to the minute, for visitors whose state already holds the creative. The server's `serverTime` corrects device clocks that are behind by more than 2 minutes or ahead by more than 5; smaller skews are left alone.
 - **Layout shift.** An In page banner shifts the page down when it appears. On a multi-page site that can be every page load: the snippet loads js-core asynchronously, so the page can paint before the banner, however early the cached draw runs. A `[data-formbricks-slot="banner-top"]` element with a min-height reserves its place.
 - **Stale SDK after a deploy.** js-core is served from an unversioned URL, cached for an hour by browsers and up to 30 days by a CDN. Until visitors get the new file, they run the old SDK, which ignores `creatives`. Purge the CDN as in the [Custom CSS rollout](/development/technical-handbook/custom-css-rollout#deployment-order).
+- **Pop-ups need the current website script.** Sites on `/js/formbricks.umd.cjs` never get `data.popups` or `data.popupOpeners`. The customer-facing note names the release (6.4).
 - **Web only.** The mobile SDKs ignore `creatives`, and old SDKs never show the trigger-less surveys that only creatives open: those go out with `triggers: []`.

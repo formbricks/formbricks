@@ -4,6 +4,7 @@ import { SearchIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
+import { useTypedValueReplay } from "@/modules/ui/lib/replay-typed-value";
 import { AdvancedFilterDialog } from "./components/advanced-filter-dialog";
 import { FilterChipRow } from "./components/filter-chip-row";
 import { FilterMenu } from "./components/filter-menu";
@@ -26,6 +27,7 @@ const ToolbarSearch = ({
 }: Readonly<{ value: string; onChange: (value: string) => void; placeholder?: string }>) => {
   const { t } = useTranslation();
   const [text, setText] = useState(value);
+  const searchRef = useTypedValueReplay<HTMLInputElement>(undefined, text);
   const [lastValue, setLastValue] = useState(value);
 
   // An outside change (Clear all, back navigation) replaces what is in the box. Adjusted while
@@ -37,7 +39,7 @@ const ToolbarSearch = ({
   }
 
   useEffect(() => {
-    if (isSameSearch(text, value)) return;
+    if (isSameSearch(text, value)) return undefined;
     const timeout = setTimeout(() => onChange(text), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of the typed text schedules a write
@@ -47,6 +49,7 @@ const ToolbarSearch = ({
     <div className="flex h-8 w-44 items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 focus-within:ring-1 focus-within:ring-slate-400 sm:w-56">
       <SearchIcon className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
       <input
+        ref={searchRef}
         type="search"
         value={text}
         onChange={(event) => setText(event.target.value)}

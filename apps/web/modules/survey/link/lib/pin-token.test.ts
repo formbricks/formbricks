@@ -96,3 +96,26 @@ describe("secret resolution", () => {
     );
   });
 });
+
+describe("a PIN token names the Link it was typed on", () => {
+  const NEWSLETTER = { id: "newsletterlink00000000001", isSurveyLink: false };
+  const SURVEY_LINK = { id: "surveylink000000000000001", isSurveyLink: true };
+
+  test("it unlocks the Link it was typed on", () => {
+    const token = createLinkSurveyPinToken(SURVEY_ID, NEWSLETTER.id);
+    expect(verifyLinkSurveyPinToken(token, SURVEY_ID, NEWSLETTER)).toBe(true);
+  });
+
+  test("it doesn't unlock another Link of the same survey", () => {
+    const token = createLinkSurveyPinToken(SURVEY_ID, NEWSLETTER.id);
+    expect(verifyLinkSurveyPinToken(token, SURVEY_ID, SURVEY_LINK)).toBe(false);
+  });
+
+  test("a token made before distributions names no Link, and unlocks only the Survey link", () => {
+    const token = jwt.sign({ surveyId: SURVEY_ID, purpose: "link_survey_pin" }, TEST_SECRET, {
+      algorithm: "HS256",
+    });
+    expect(verifyLinkSurveyPinToken(token, SURVEY_ID, SURVEY_LINK)).toBe(true);
+    expect(verifyLinkSurveyPinToken(token, SURVEY_ID, NEWSLETTER)).toBe(false);
+  });
+});

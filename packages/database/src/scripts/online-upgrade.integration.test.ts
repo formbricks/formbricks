@@ -23,7 +23,7 @@ beforeAll(async () => {
   client = new Client(getPgConnectionConfig(url));
   await client.connect();
   await client.query(`CREATE SCHEMA "${schema}"`);
-  await client.query(`CREATE TABLE "Response" (id text, created_at timestamp, "surveyId" text, "contactId" text, "inviteId" text);
+  await client.query(`CREATE TABLE "Response" (id text, created_at timestamp, "surveyId" text, "contactId" text, "inviteId" text, "distributionId" text);
     CREATE TABLE "User" ("isBootstrapAdmin" boolean);
     CREATE TABLE "Survey" ("workspaceId" text, "ownerId" text, "visibilityPending" boolean, "brandKitId" text);
     CREATE TABLE "Contact" (id text, created_at timestamp, "directoryId" text);
@@ -31,7 +31,8 @@ beforeAll(async () => {
     CREATE TABLE "Segment" ("directoryId" text, "title" text);
     CREATE TABLE "Workspace" ("contactDirectoryId" text, "defaultBrandKitId" text, "knowledgeGraphId" text, "organizationId" text);
     CREATE TABLE "SurveyFollowUp" ("surveyId" text);
-    CREATE TABLE "Display" ("surveyId" text, created_at timestamp);
+    CREATE TABLE "Display" ("surveyId" text, created_at timestamp, "distributionId" text);
+    CREATE TABLE "SurveyInvite" (id text, created_at timestamp, "distributionId" text, "status" text);
     CREATE TABLE "FeedbackDirectory" ("knowledgeGraphId" text, "organizationId" text);
     CREATE TABLE _prisma_migrations (id text, checksum text, migration_name text, started_at timestamp, finished_at timestamp, rolled_back_at timestamp, applied_steps_count integer)`);
 });

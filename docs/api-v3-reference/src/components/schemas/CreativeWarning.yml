@@ -1,9 +1,10 @@
 type: object
 description: >
   Something about the creative that needs attention; the list marks such rows with a warning icon.
-  `destinationMissing`: it needs a Destination (a feedback button, or a banner with a button) and has
-  none, for example after its survey was unlinked. `destinationNotAllowed`: its survey can no longer
-  be a Destination (it became Restricted, single-use or PIN-protected), so pressing it would fail.
+  `destinationMissing`: it needs a Destination (a feedback button, a banner with a button, or a Pop-up
+  with a button) and has none, or a Pop-up's survey item has no survey, for example after its survey
+  was unlinked. `destinationNotAllowed`: its survey (for a Pop-up, also the survey it holds) can no
+  longer be a Destination (it became Restricted, single-use or PIN-protected), so it would fail.
   `actionMissing`: it shows on an action but has none, so it never shows. New codes may be added.
 required:
   - code

@@ -400,10 +400,15 @@ patch:
         Forbidden — no write access, missing external URL permission, missing
         Contacts entitlement for app-survey targeting, targeting (filters or a saved segment) in a
         workspace with no contact directory, or survey does not exist
-        (404 not used; avoids existence leak). Adding or editing `customCss` on an
-        organization without the Scale plan (Formbricks Cloud) is refused with
+        (404 not used; avoids existence leak). Adding or editing `customCss` on a
+        Cloud plan without that feature is refused with
         `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not.
         A new `brandKitId` not available in the survey's workspace is a 403.
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
       content:
         application/problem+json:
           schema:
@@ -445,7 +450,8 @@ patch:
         2. The patched document passed schema validation but failed a
         cross-reference check that requires stored state to detect: an undeclared locale key used in
         content, a duplicate stable id, an immutable element-id change on a published survey, a
-        change to a question code, answer code, question type or option text of a published survey, or
+        new `q<number>` at or below a published survey's saved maximum (omit the code to assign it
+        automatically), a change to a question code, answer code, question type or option text, or
         the deletion of an option that existed at launch (`immutable_question_code`,
         `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`,
         `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the
@@ -540,7 +546,7 @@ delete:
     Deletes a survey by id. `x-api-key` or a Bearer token.
 
 
-    Refused with **409** (`survey_has_linked_creatives`) while non-archived creatives open the survey;
+    Refused with **409** (`survey_has_linked_creatives`) while non-archived creatives open or show the survey (a Pop-up shows the survey it holds);
     `details.creatives` names them. Archived creatives don't block the delete: they are unlinked with it, and
     each unlink is audited as an update of that creative.
   tags:

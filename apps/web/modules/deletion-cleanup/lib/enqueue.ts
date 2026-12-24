@@ -2,7 +2,12 @@ import "server-only";
 import type { DeletionCleanupCreateManyInput, Prisma } from "@formbricks/database/prisma";
 import { EMAIL_SEND_AUDIT_BUCKET, IS_STORAGE_CONFIGURED } from "@/lib/constants";
 import type { TDeletedSurveyResponses } from "@/lib/response/delete-responses";
-import { CLEANUP_SETTLE_MS, STORAGE_CLEANUP_CHUNK_SIZE } from "./constants";
+import {
+  CLEANUP_SETTLE_MS,
+  DELETION_CLEANUPS_PER_INSERT,
+  HUB_RESPONSE_IDS_PER_CLEANUP,
+  STORAGE_CLEANUP_CHUNK_SIZE,
+} from "./constants";
 
 export type TSurveyDeletionCleanupInput = {
   organizationId: string;
@@ -42,7 +47,7 @@ export const enqueueSurveyDeletionCleanups = async (
       data: { erasureRequestedAt: new Date() },
     });
   }
-  const tenantIds = await readTenantIds(tx, organizationId);
+  const tenantIds = await readHubTenantIds(tx, organizationId);
   const scope = { organizationId, workspaceId, surveyId };
   const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
 
@@ -62,11 +67,32 @@ export const enqueueSurveyDeletionCleanups = async (
 export type TResponsesDeletionCleanupInput = {
   organizationId: string;
   workspaceId: string;
-  /**
-   * The deleted responses, per survey (`deleteResponsesInTransaction`'s `bySurvey`), with their files. At
-   * most a batch, so each Hub listing's `submission_id` filter stays short.
-   */
+  /** The deleted responses, per survey (`deleteResponsesInTransaction`'s `bySurvey`), with their files. */
   surveys: readonly TDeletedSurveyResponses[];
+};
+
+/**
+ * The Hub cleanup rows for deleted responses: one `hubResponses` row per 100 response ids, because a Hub
+ * listing takes at most 100 `submission_id` filter values. Chunked here, inside the enqueue, so every
+ * caller is covered whatever batch size it deletes with.
+ */
+const hubResponseRows = (
+  scope: Pick<DeletionCleanupCreateManyInput, "organizationId" | "workspaceId" | "surveyId">,
+  tenantIds: string[],
+  responseIds: readonly string[],
+  nextAttemptAt: Date
+): DeletionCleanupCreateManyInput[] => {
+  const rows: DeletionCleanupCreateManyInput[] = [];
+  for (let i = 0; i < responseIds.length; i += HUB_RESPONSE_IDS_PER_CLEANUP) {
+    rows.push({
+      ...scope,
+      kind: "hubResponses",
+      tenantIds,
+      responseIds: responseIds.slice(i, i + HUB_RESPONSE_IDS_PER_CLEANUP),
+      nextAttemptAt,
+    });
+  }
+  return rows;
 };
 
 /**
@@ -81,13 +107,7 @@ export const enqueueResponsesDeletionCleanups = async (
 ): Promise<{ drainNowIds: string[] }> => {
   const deleted = surveys.filter((survey) => survey.responseIds.length > 0);
   if (deleted.length === 0) return { drainNowIds: [] };
-  if (EMAIL_SEND_AUDIT_BUCKET) {
-    await tx.outboundEmailAudit.updateMany({
-      where: { responseId: { in: deleted.flatMap((survey) => survey.responseIds) } },
-      data: { erasureRequestedAt: new Date() },
-    });
-  }
-  const tenantIds = await readTenantIds(tx, organizationId);
+  const tenantIds = await readHubTenantIds(tx, organizationId);
   const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
 
   const drainNow: DeletionCleanupCreateManyInput[] = [];
@@ -96,16 +116,44 @@ export const enqueueResponsesDeletionCleanups = async (
     const scope = { organizationId, workspaceId, surveyId };
     if (IS_STORAGE_CONFIGURED) drainNow.push(...storageFileRows(scope, fileUrls));
     if (tenantIds.length > 0) {
-      drainLater.push({
-        ...scope,
-        kind: "hubResponses",
-        tenantIds,
-        responseIds: [...responseIds],
-        nextAttemptAt: settledAt,
-      });
+      drainLater.push(...hubResponseRows(scope, tenantIds, responseIds, settledAt));
     }
   }
   return insertCleanups(tx, drainNow, drainLater);
+};
+
+export type TWorkspaceDeletionCleanupInput = {
+  organizationId: string;
+  workspaceId: string;
+  /** The workspace's surveys, read before the delete. */
+  surveyIds: readonly string[];
+};
+
+/**
+ * Queue the Hub cleanup of a deleted workspace's surveys: one `hubSurvey` row per survey, due after
+ * `CLEANUP_SETTLE_MS`, in the delete's transaction. A workspace delete cascades its surveys and responses
+ * in Postgres, and Hub records carry no workspace id, so each survey's records are listed by its own id.
+ * The workspace delete removes storage itself and marks its email audit.
+ */
+export const enqueueWorkspaceDeletionCleanups = async (
+  tx: Prisma.TransactionClient,
+  { organizationId, workspaceId, surveyIds }: TWorkspaceDeletionCleanupInput
+): Promise<void> => {
+  if (surveyIds.length === 0) return;
+  const tenantIds = await readHubTenantIds(tx, organizationId);
+  if (tenantIds.length === 0) return;
+  const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
+  await createManyInChunks(
+    tx,
+    surveyIds.map((surveyId) => ({
+      organizationId,
+      workspaceId,
+      surveyId,
+      kind: "hubSurvey" as const,
+      tenantIds,
+      nextAttemptAt: settledAt,
+    }))
+  );
 };
 
 export type TResponseFilesDeletionCleanupInput = {
@@ -163,7 +211,7 @@ export const enqueueResponseOutcomeCleanups = async (
   { organizationId, workspaceId, changes }: TResponseOutcomeCleanupInput
 ): Promise<{ drainNowIds: string[] }> => {
   if (changes.length === 0) return { drainNowIds: [] };
-  const tenantIds = await readTenantIds(tx, organizationId);
+  const tenantIds = await readHubTenantIds(tx, organizationId);
   if (tenantIds.length === 0) return { drainNowIds: [] };
 
   await tx.deletionCleanup.deleteMany({
@@ -221,10 +269,14 @@ export const enqueueOrganizationDeletionCleanups = async (
 };
 
 /** Every feedback directory of the organisation: a Hub tenant that may hold the deleted data's records. */
-const readTenantIds = async (tx: Prisma.TransactionClient, organizationId: string): Promise<string[]> =>
-  (await tx.feedbackDirectory.findMany({ where: { organizationId }, select: { id: true } })).map(
-    (directory) => directory.id
-  );
+const readHubTenantIds = async (tx: Prisma.TransactionClient, organizationId: string): Promise<string[]> =>
+  (
+    await tx.feedbackDirectory.findMany({
+      where: { organizationId },
+      select: { id: true },
+      orderBy: { id: "asc" },
+    })
+  ).map((directory) => directory.id);
 
 const storageFileRows = (
   scope: Pick<DeletionCleanupCreateManyInput, "organizationId" | "workspaceId" | "surveyId">,
@@ -241,15 +293,34 @@ const storageFileRows = (
   return rows;
 };
 
+/** Insert rows that wait for the drain, `DELETION_CLEANUPS_PER_INSERT` per statement. */
+const createManyInChunks = async (
+  tx: Prisma.TransactionClient,
+  rows: DeletionCleanupCreateManyInput[]
+): Promise<void> => {
+  for (let i = 0; i < rows.length; i += DELETION_CLEANUPS_PER_INSERT) {
+    await tx.deletionCleanup.createMany({ data: rows.slice(i, i + DELETION_CLEANUPS_PER_INSERT) });
+  }
+};
+
+/**
+ * Insert both sets, `DELETION_CLEANUPS_PER_INSERT` rows per statement, returning the ids of the rows to
+ * drain straight after commit. Chunked because a survey reset queues a row per 100 of its responses and
+ * per 100 of their files, which one statement could not bind.
+ */
 const insertCleanups = async (
   tx: Prisma.TransactionClient,
   drainNow: DeletionCleanupCreateManyInput[],
   drainLater: DeletionCleanupCreateManyInput[]
 ): Promise<{ drainNowIds: string[] }> => {
-  const created =
-    drainNow.length > 0
-      ? await tx.deletionCleanup.createManyAndReturn({ data: drainNow, select: { id: true } })
-      : [];
-  if (drainLater.length > 0) await tx.deletionCleanup.createMany({ data: drainLater });
-  return { drainNowIds: created.map((row) => row.id) };
+  const drainNowIds: string[] = [];
+  for (let i = 0; i < drainNow.length; i += DELETION_CLEANUPS_PER_INSERT) {
+    const created = await tx.deletionCleanup.createManyAndReturn({
+      data: drainNow.slice(i, i + DELETION_CLEANUPS_PER_INSERT),
+      select: { id: true },
+    });
+    for (const { id } of created) drainNowIds.push(id);
+  }
+  await createManyInChunks(tx, drainLater);
+  return { drainNowIds };
 };

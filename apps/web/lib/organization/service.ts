@@ -10,7 +10,6 @@ import { ZId, ZOptionalNumber, ZString } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import {
   TOrganization,
-  TOrganizationBilling,
   TOrganizationCreateInput,
   TOrganizationUpdateInput,
   ZOrganizationCreateInput,
@@ -19,80 +18,28 @@ import { TUserNotificationSettings } from "@formbricks/types/user";
 import { lookupAuthorizedOrganizationIds } from "@/lib/authorization/resource-list";
 import { reconcileApiKeyRelationships } from "@/lib/authzed/api-key";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
-import { deleteOrganizationRelationships } from "@/lib/authzed/organization-membership";
+import {
+  deleteOrganizationRelationships,
+  reconcileOrganizationMembership,
+} from "@/lib/authzed/organization-membership";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { cache } from "@/lib/cache";
 import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
+import { getDefaultOrganizationBilling, mapOrganization, select } from "@/lib/organization/organization-row";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getWorkspaces } from "@/lib/workspace/service";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
-import { CLOUD_FREE_PLAN_LIMITS } from "@/modules/ee/billing/lib/cloud-plan";
 import { cleanupStripeCustomer } from "@/modules/ee/billing/lib/organization-billing";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { countOrganizationResponses } from "@/modules/organization/usage/lib/response-count";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 import { validateInputs } from "../utils/validate";
 
-export const select = {
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-  name: true,
-  billing: {
-    select: {
-      stripeCustomerId: true,
-      limits: true,
-      usageCycleAnchor: true,
-      stripe: true,
-    },
-  },
-  isAISmartToolsEnabled: true,
-  whitelabel: true,
-  displayTimeZone: true,
-} satisfies Prisma.OrganizationSelect;
-
-type TOrganizationWithBilling = Prisma.OrganizationGetPayload<{ select: typeof select }>;
-
-const getDefaultOrganizationBilling = (): TOrganizationBilling => ({
-  limits: {
-    workspaces: IS_FORMBRICKS_CLOUD ? CLOUD_FREE_PLAN_LIMITS.workspaces : 3,
-    monthly: {
-      responses: IS_FORMBRICKS_CLOUD ? CLOUD_FREE_PLAN_LIMITS.monthlyResponses : 1500,
-      workflowRuns: null,
-    },
-  },
-  stripeCustomerId: null,
-  usageCycleAnchor: null,
-});
-
-const mapOrganizationBilling = (billing: TOrganizationWithBilling["billing"]): TOrganizationBilling => {
-  const defaultBilling = getDefaultOrganizationBilling();
-
-  if (!billing) {
-    return defaultBilling;
-  }
-
-  return {
-    stripeCustomerId: billing.stripeCustomerId,
-    limits: billing.limits,
-    usageCycleAnchor: billing.usageCycleAnchor,
-    ...(billing.stripe == null ? {} : { stripe: billing.stripe }),
-  };
-};
-
-const mapOrganization = (organization: TOrganizationWithBilling): TOrganization => ({
-  id: organization.id,
-  createdAt: organization.createdAt,
-  updatedAt: organization.updatedAt,
-  name: organization.name,
-  billing: mapOrganizationBilling(organization.billing),
-  isAISmartToolsEnabled: organization.isAISmartToolsEnabled,
-  whitelabel: organization.whitelabel as TOrganization["whitelabel"],
-  displayTimeZone: organization.displayTimeZone,
-});
+export { select } from "@/lib/organization/organization-row";
 
 export const getOrganizationsTag = (organizationId: string) => `organizations-${organizationId}`;
 export const getOrganizationsByUserIdCacheTag = (userId: string) => `users-${userId}-organizations`;
@@ -146,7 +93,7 @@ export const getOrganizationByWorkspaceId = reactCache(
       return organization ? mapOrganization(organization) : null;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error getting organization by workspace id");
+        logger.error(loggableError(error), "Error getting organization by workspace id");
         throw new DatabaseError(error.message);
       }
 
@@ -175,13 +122,26 @@ export const getOrganization = reactCache(async (organizationId: string): Promis
   }
 });
 
+// Serialize changes without blocking the key-share locks that concurrent survey inserts take on the creator.
+const lockNotificationSettings = async (tx: Prisma.TransactionClient, userId: string) => {
+  const [user] = await tx.$queryRaw<{ notificationSettings: Partial<TUserNotificationSettings> | null }[]>`
+    SELECT "notificationSettings" FROM "User" WHERE id = ${userId} AND "isActive" = true FOR NO KEY UPDATE
+  `;
+  if (!user) throw new ResourceNotFoundError("User", userId);
+  return user.notificationSettings;
+};
+
+// With an owner, keep the membership and opt-out in the same transaction as the organization.
+// Otherwise a failed settings write could consume a single-organization instance's only claim.
 const insertOrganization = async (
-  client: Prisma.TransactionClient | typeof prisma,
-  organizationInput: TOrganizationCreateInput
+  client: Prisma.TransactionClient,
+  organizationInput: TOrganizationCreateInput,
+  ownerId?: string
 ): Promise<TOrganization> => {
   const organization = await client.organization.create({
     data: {
       ...organizationInput,
+      ...(ownerId && { memberships: { create: { userId: ownerId, role: "owner", accepted: true } } }),
       billing: {
         create: getDefaultOrganizationBilling(),
       },
@@ -189,24 +149,44 @@ const insertOrganization = async (
     select,
   });
 
+  if (ownerId) {
+    const settings = await lockNotificationSettings(client, ownerId);
+    await updateUser(
+      ownerId,
+      {
+        notificationSettings: {
+          ...settings,
+          alert: settings?.alert ?? {},
+          unsubscribedOrganizationIds: [
+            ...new Set([...(settings?.unsubscribedOrganizationIds ?? []), organization.id]),
+          ],
+        },
+      },
+      client
+    );
+  }
   return mapOrganization(organization);
 };
 
-/** The security trail for a created organization; written once the row is committed. */
-const logOrganizationCreated = (organization: TOrganization): void => {
+/** Log the creation and project owner access only after the transaction commits. */
+const afterOrganizationCreated = async (organization: TOrganization, ownerId?: string): Promise<void> => {
   logger.warn(
     { securityEvent: "organization.created", organizationId: organization.id },
     "Organization created"
   );
+  if (ownerId) await reconcileOrganizationMembership(organization.id, ownerId);
 };
 
 export const createOrganization = async (
-  organizationInput: TOrganizationCreateInput
+  organizationInput: TOrganizationCreateInput,
+  ownerId?: string
 ): Promise<TOrganization> => {
   try {
     validateInputs([organizationInput, ZOrganizationCreateInput]);
-    const organization = await insertOrganization(prisma, organizationInput);
-    logOrganizationCreated(organization);
+    const organization = ownerId
+      ? await prisma.$transaction((tx) => insertOrganization(tx, organizationInput, ownerId))
+      : await insertOrganization(prisma, organizationInput);
+    await afterOrganizationCreated(organization, ownerId);
     return organization;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -226,16 +206,17 @@ const FIRST_ORGANIZATION_LOCK = "instance:first-organization";
  * instance cannot both pass an "are there no organizations yet?" check and leave it with two (ENG-7313).
  */
 export const createOrganizationIfNoneExists = async (
-  organizationInput: TOrganizationCreateInput
+  organizationInput: TOrganizationCreateInput,
+  ownerId?: string
 ): Promise<TOrganization | null> => {
   try {
     validateInputs([organizationInput, ZOrganizationCreateInput]);
     const organization = await prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${FIRST_ORGANIZATION_LOCK}))`;
       if (await tx.organization.findFirst({ select: { id: true } })) return null;
-      return insertOrganization(tx, organizationInput);
+      return insertOrganization(tx, organizationInput, ownerId);
     });
-    if (organization) logOrganizationCreated(organization);
+    if (organization) await afterOrganizationCreated(organization, ownerId);
     return organization;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -332,6 +313,20 @@ export const deleteOrganization = async (organizationId: string) => {
   try {
     const { deletedOrganization, drainNowIds } = await prisma.$transaction(
       async (tx) => {
+        // The organization first, as knowledge-graph reassignment does before it locks workspaces; then
+        // workspaces and surveys, which a survey reset's FOR KEY SHARE waits on, before the audit rows.
+        await tx.$queryRaw`SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR UPDATE`;
+        await tx.$queryRaw`
+          SELECT "id" FROM "Workspace" WHERE "organizationId" = ${organizationId} ORDER BY "id" FOR UPDATE
+        `;
+        await tx.$queryRaw`
+          SELECT s."id"
+          FROM "Survey" s
+          JOIN "Workspace" w ON w."id" = s."workspaceId"
+          WHERE w."organizationId" = ${organizationId}
+          ORDER BY s."id"
+          FOR UPDATE OF s
+        `;
         await requestEmailAuditErasureRequired({ organizationId }, tx);
         const deleted = await tx.organization.delete({
           where: {
@@ -424,12 +419,18 @@ export const deleteOrganization = async (organizationId: string) => {
       await cleanupStripeCustomer(stripeCustomerId);
     }
 
-    // Never thrown: what isn't done stays queued. Lazy: the drain imports this module via the response service.
+    // Never thrown, and bounded: what isn't done stays queued for the drain job. Lazy: the drain imports this
+    // module via the response service.
+    const logDeferredPurge = (error: unknown) =>
+      logger.error(
+        { err: loggableError(error), organizationId },
+        "Deferred a deleted organization's Hub purge"
+      );
     try {
-      const { drainDeletionCleanups } = await import("@/modules/deletion-cleanup/lib/drain");
-      await drainDeletionCleanups({ ids: drainNowIds });
+      const { drainAfterCommit } = await import("@/modules/deletion-cleanup/lib/drain-after-commit");
+      await drainAfterCommit(drainNowIds, logDeferredPurge);
     } catch (error) {
-      logger.error({ err: error, organizationId }, "Deferred a deleted organization's Hub purge");
+      logDeferredPurge(error);
     }
 
     // Best-effort: remove each workspace's uploaded files (survey media, logos, response
@@ -531,38 +532,26 @@ export const getMonthlyOrganizationWorkflowRunCount = reactCache(
 export const subscribeOrganizationMembersToSurveyResponses = async (
   surveyId: string,
   createdBy: string,
-  organizationId: string
+  organizationId: string,
+  transaction?: Prisma.TransactionClient
 ): Promise<void> => {
-  const surveyCreator = await prisma.user.findUnique({
-    where: {
-      id: createdBy,
-    },
-  });
+  const subscribe = async (tx: Prisma.TransactionClient) => {
+    const settings = await lockNotificationSettings(tx, createdBy);
+    if (settings?.unsubscribedOrganizationIds?.includes(organizationId)) return;
 
-  if (!surveyCreator) {
-    throw new ResourceNotFoundError("User", createdBy);
-  }
-
-  // A Prisma JSON column, so `any` until the PrismaJson declarations reach apps/web (ENG-7897).
-  const creatorNotificationSettings: TUserNotificationSettings | null = surveyCreator.notificationSettings;
-  if (creatorNotificationSettings?.unsubscribedOrganizationIds?.includes(organizationId)) {
-    return;
-  }
-
-  const defaultSettings = { alert: {} as NonNullable<TUserNotificationSettings["alert"]> };
-  const updatedNotificationSettings: TUserNotificationSettings = {
-    ...defaultSettings,
-    ...creatorNotificationSettings,
-    alert: creatorNotificationSettings?.alert
-      ? { ...creatorNotificationSettings.alert }
-      : defaultSettings.alert,
+    await updateUser(
+      createdBy,
+      {
+        notificationSettings: {
+          ...settings,
+          alert: { ...settings?.alert, [surveyId]: true },
+        },
+      },
+      tx
+    );
   };
 
-  updatedNotificationSettings.alert[surveyId] = true;
-
-  await updateUser(surveyCreator.id, {
-    notificationSettings: updatedNotificationSettings,
-  });
+  return transaction ? subscribe(transaction) : prisma.$transaction(subscribe);
 };
 
 export const getOrganizationsWhereUserIsSingleOwner = reactCache(

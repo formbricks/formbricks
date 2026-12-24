@@ -25,10 +25,12 @@ vi.mock("@/modules/survey-invites/lib/link", () => ({
 // Which fields the survey's logic or recall reads is `field-use`'s subject; here it is `plan` alone.
 vi.mock("@/modules/survey/lib/field-use", () => ({ getBrowserReadStorageKeys: () => new Set(["plan"]) }));
 vi.mock("@/modules/survey/link/lib/workspace", () => ({
-  getWorkspaceContextForLinkSurvey: vi.fn(async () => ({
-    customCss: null,
-    workspace: { styling: { allowStyleOverwrite: true } },
-  })),
+  getWorkspaceContextForLinkSurvey: vi.fn(() =>
+    Promise.resolve({
+      customCss: null,
+      workspace: { styling: { allowStyleOverwrite: true } },
+    })
+  ),
 }));
 vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
   getLinkSurveyCustomCss: vi.fn(),

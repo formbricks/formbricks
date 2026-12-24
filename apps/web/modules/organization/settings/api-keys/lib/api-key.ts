@@ -3,7 +3,6 @@ import { randomBytes } from "node:crypto";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
 import { ApiKeyPermission, Prisma } from "@formbricks/database/prisma";
-import { logger } from "@formbricks/logger";
 import { TOrganizationAccess } from "@formbricks/types/api-key";
 import { ZId } from "@formbricks/types/common";
 import { DatabaseError, OperationNotAllowedError } from "@formbricks/types/errors";
@@ -11,6 +10,7 @@ import { reconcileApiKeyRelationships } from "@/lib/authzed/api-key";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { hashSecret, hashSha256, isApiKeyLookupHashMatch, parseApiKeyV2 } from "@/lib/crypto";
 import { validateInputs } from "@/lib/utils/validate";
+import { touchApiKeyLastUsed } from "@/modules/organization/settings/api-keys/lib/api-key-usage";
 import { getWorkspacesByOrganizationId } from "@/modules/organization/settings/api-keys/lib/workspaces";
 import {
   TApiKeyCreateInput,
@@ -38,8 +38,31 @@ const apiKeyClientSelect = {
   },
 } satisfies Prisma.ApiKeySelect;
 
+/**
+ * What the settings list shows: the client fields, plus who created the key and when it last
+ * authenticated a request (ENG-7393). The creator's membership is looked up in the key's own
+ * organization only, so the list can mark a creator who has left it; at most one row per key.
+ */
+const getApiKeyListSelect = (organizationId: string) =>
+  ({
+    ...apiKeyClientSelect,
+    lastUsedAt: true,
+    creator: {
+      select: {
+        name: true,
+        memberships: { where: { organizationId }, select: { userId: true }, take: 1 },
+      },
+    },
+  }) satisfies Prisma.ApiKeySelect;
+
+/** A key as `getApiKeyListSelect` reads it; `memberships` is empty once the creator has left. */
+export type TApiKeyListItem = TApiKeyWithEnvironmentPermission & {
+  lastUsedAt: Date | null;
+  creator: { name: string; memberships: { userId: string }[] } | null;
+};
+
 export const getApiKeysWithEnvironmentPermissions = reactCache(
-  async (organizationId: string): Promise<TApiKeyWithEnvironmentPermission[]> => {
+  async (organizationId: string): Promise<TApiKeyListItem[]> => {
     validateInputs([organizationId, ZId]);
 
     try {
@@ -47,7 +70,7 @@ export const getApiKeysWithEnvironmentPermissions = reactCache(
         where: {
           organizationId,
         },
-        select: apiKeyClientSelect,
+        select: getApiKeyListSelect(organizationId),
         // Oldest first, so a rename or a new key doesn't reshuffle the list the page refetches.
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       });
@@ -115,18 +138,7 @@ export const getApiKeyWithPermissions = reactCache(
         if (!apiKeyData) return null;
       }
 
-      if (!apiKeyData.lastUsedAt || apiKeyData.lastUsedAt <= new Date(Date.now() - 1000 * 30)) {
-        // Fire-and-forget: update lastUsedAt in the background without blocking the response
-        // Update on first use (null) or if last used more than 30 seconds ago
-        prisma.apiKey
-          .update({
-            where: { id: apiKeyData.id },
-            data: { lastUsedAt: new Date() },
-          })
-          .catch((error) => {
-            logger.error({ error }, "Failed to update API key usage");
-          });
-      }
+      touchApiKeyLastUsed(apiKeyData);
 
       return apiKeyData as TApiKeyWithEnvironmentAndWorkspace;
     } catch (error) {
@@ -174,7 +186,7 @@ export const createApiKey = async (
     }>;
     organizationAccess: TOrganizationAccess;
   }
-): Promise<TApiKeyWithEnvironmentPermission & { actualKey: string }> => {
+): Promise<TApiKeyListItem & { actualKey: string }> => {
   validateInputs([organizationId, ZId], [apiKeyData, ZApiKeyCreateInput]);
   try {
     // ENG-1749: an API key is created at the organization level but carries per-workspace
@@ -211,7 +223,7 @@ export const createApiKey = async (
         label,
         hashedKey,
         lookupHash,
-        createdBy: userId,
+        creator: { connect: { id: userId } },
         organization: { connect: { id: organizationId } },
         organizationAccess,
         ...(workspacePermissions && workspacePermissions.length > 0
@@ -225,7 +237,7 @@ export const createApiKey = async (
             }
           : {}),
       },
-      select: apiKeyClientSelect,
+      select: getApiKeyListSelect(organizationId),
     });
 
     await runPostCommitProjection("api_key_create_relationship_reconciliation", () =>
@@ -243,13 +255,15 @@ export const createApiKey = async (
 };
 
 /**
- * Rename a key. Returns the fields the settings page shows — never the stored hashes, which have no
- * business leaving this module (they used to reach the caller and, through it, the audit log).
+ * Rename a key. `organizationId` is the key's own, as the caller authorized it. Returns the fields the
+ * settings page shows — never the stored hashes, which have no business leaving this module (they used to
+ * reach the caller and, through it, the audit log).
  */
 export const updateApiKey = async (
   apiKeyId: string,
+  organizationId: string,
   data: TApiKeyUpdateInput
-): Promise<TApiKeyWithEnvironmentPermission> => {
+): Promise<TApiKeyListItem> => {
   try {
     const updatedApiKey = await prisma.apiKey.update({
       where: {
@@ -258,7 +272,7 @@ export const updateApiKey = async (
       data: {
         label: data.label,
       },
-      select: apiKeyClientSelect,
+      select: getApiKeyListSelect(organizationId),
     });
 
     return updatedApiKey;

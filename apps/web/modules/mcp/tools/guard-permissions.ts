@@ -24,13 +24,18 @@ import {
   isMcpDashboardViewerOnly,
 } from "../auth";
 import { MCP_API_ROUTE } from "../constants";
-import { mcpOutsideGrantResult, responseToMcpToolResult } from "../errors";
+import { mcpOutsideGrantResult, responseToMcpToolResult, withApiKeyAccessHint } from "../errors";
 import { describeMcpPermissionRequirement, mcpGrantAllows } from "../grant";
 import {
   type TMcpPermissionRequirement,
   getMcpPermissionScope,
   isMcpPermissionRequirement,
 } from "../permissions";
+
+const isApiKeyAuth = (authInfo: AuthInfo | undefined): boolean => {
+  const authentication = getMcpAuthentication(authInfo);
+  return authentication !== null && "apiKeyId" in authentication;
+};
 
 /**
  * The scopes the requirements map to, in declaration order and each once — Surveys and Survey styling
@@ -67,8 +72,8 @@ const DASHBOARD_VIEWER_READS: ReadonlySet<string> = new Set([
  * Private on purpose (ENG-2119): reachable only through `registerMcpTool`, so a tool module can't gate
  * by hand and diverge from the shared behaviour. That doesn't make an unguarded registration impossible —
  * `server.registerTool(...)` is always one call away — so tests catch it: `tool-permissions.test.ts`
- * pins every registered tool's permissions, and `feedback-records.test.ts` drives all ten tools with the
- * opposite scope.
+ * pins every registered tool's permissions, and
+ * `feedback-records.update-and-delete.test.ts` drives all ten tools with the opposite scope.
  */
 async function guardScopes(
   toolName: string,
@@ -93,8 +98,7 @@ async function guardScopes(
     );
   }
 
-  const authentication = getMcpAuthentication(authInfo);
-  if (authentication && "apiKeyId" in authentication) {
+  if (isApiKeyAuth(authInfo)) {
     const scopes = toScopes(missing).join(", ");
     return await responseToMcpToolResult(
       problemForbidden(
@@ -213,8 +217,7 @@ const guardGrant = async (
   authInfo: AuthInfo | undefined,
   requestId: string
 ): Promise<CallToolResult | null> => {
-  const authentication = getMcpAuthentication(authInfo);
-  if (authentication && "apiKeyId" in authentication) return null;
+  if (isApiKeyAuth(authInfo)) return null;
 
   const grant = (authInfo as TMcpAuthInfo | undefined)?.extra?.grant;
   const missing = grant
@@ -311,6 +314,8 @@ type McpToolConfig<
    * the guard's to record because the tool's own runner never runs.
    */
   audit?: TMcpToolAudit;
+  /** Access the API key needs beyond the tool's scope, shown only on a generic v3 refusal. */
+  apiKeyAccess?: string;
 };
 
 /**
@@ -347,9 +352,8 @@ export function registerMcpTool<
 ): void {
   assertDeclaresPermissions(name, permissions);
 
-  // `audit` is the guard's, not the SDK's. Stripped only when present, so a plain config still reaches
-  // `registerTool` as the very object the caller built.
-  const { audit, ...toolConfig } = config;
+  // Keep guard-only fields out of the SDK's tool config.
+  const { audit, apiKeyAccess, ...toolConfig } = config;
 
   const guardedHandler = (async (input: unknown, ctx: TMcpToolContext) => {
     const authInfo = getMcpToolAuthInfo(ctx);
@@ -369,10 +373,13 @@ export function registerMcpTool<
     const { result, reach } = await runRecordingMcpReach(() =>
       (handler as (input: unknown, ctx: unknown) => Promise<CallToolResult>)(input, ctx)
     );
+    if (apiKeyAccess && result.isError && isApiKeyAuth(authInfo)) {
+      return withApiKeyAccessHint(result, apiKeyAccess);
+    }
     // ADR-0042: what the grant doesn't reach doesn't exist. The guard's "Not permitted" above is about
     // levels, not reach, and stays.
     return isOutsideMcpGrant(result, authInfo, reach) ? mcpOutsideGrantResult(requestId) : result;
   }) as ToolCallback<InputSchema>;
 
-  server.registerTool(name, audit ? toolConfig : config, guardedHandler);
+  server.registerTool(name, audit || apiKeyAccess ? toolConfig : config, guardedHandler);
 }

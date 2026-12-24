@@ -67,6 +67,40 @@ BETTER_AUTH_URL=https://admin.formbricks.example.com
 PUBLIC_URL=https://surveys.example.com
 ```
 
+### On Kubernetes
+
+With the Helm chart, set both URLs under `formbricks` and route both hosts to the app:
+
+```yaml
+formbricks:
+  webappUrl: https://admin.formbricks.example.com
+  publicUrl: https://surveys.example.com
+
+ingress:
+  enabled: true
+  ingressClassName: nginx
+  hosts:
+    - host: admin.formbricks.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          serviceName: formbricks
+    - host: surveys.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+          serviceName: formbricks
+```
+
+The chart writes `publicUrl` to the app Secret it generates, as `PUBLIC_URL`. If you set `secret.enabled: false`,
+`publicUrl` has no effect: add `PUBLIC_URL` to your own Secret or to `deployment.env`.
+
+Running pods don't pick up a changed Secret by themselves. After `helm upgrade`, restart the app:
+
+```sh
+kubectl rollout restart deployment/formbricks -n formbricks
+```
+
 ### How It Works
 
 When PUBLIC_URL is configured:
@@ -86,14 +120,15 @@ When PUBLIC_URL is configured, the following routes are automatically served fro
 
 - `/s/{surveyId}` - Individual survey access
 - `/c/{jwt}` - Personalized link survey access (JWT-based access)
+- `/i/{token}` - Survey invite pages
 - `/p/{survey-slug}` - Pretty URL survey access
-- Embedded survey endpoints
 
 #### API Routes
 
 - `/api/v1/client/{workspaceId}/*` - Client API endpoints (v1)
 - `/api/v2/client/{workspaceId}/*` - Client API endpoints (v2)
 - `POST /api/v3/workflows/{workflowId}/webhook/{token}` - Workflow Webhook Secret URL receiver
+- `/api/internal/link-survey-verification-emails`, `/api/internal/link-survey-pin-verifications` and `/api/internal/survey-invite-opens` - Calls the survey and invite pages make
 
 #### Static Assets & Next.js Routes
 
@@ -109,7 +144,7 @@ When PUBLIC_URL is configured, the following routes are automatically served fro
 
 #### Storage Routes
 
-- `/storage/{workspaceId}/{accessType}/{fileName}` - Public file storage access
+- `/storage/{workspaceId}/public/{fileName}` - Public file storage access. Private files are served only from the private domain
 
 #### Health & Monitoring
 
@@ -117,11 +152,9 @@ When PUBLIC_URL is configured, the following routes are automatically served fro
 
 #### Sharing & Embed Routes
 
-- Survey sharing endpoints
-- Embed widget routes
-- Social sharing endpoints
+Shared and embedded surveys use the survey routes above.
 
-All other routes are restricted to the private domain (`WEBAPP_URL`) for security purposes. The admin domain can access the health endpoint (/health) and public file storage (`/storage/{workspaceId}/{accessType}/{fileName}`), while all other public routes are exclusively accessible on the public domain (`PUBLIC_URL`) and will return a 404 error if accessed from the admin domain.
+All other routes are restricted to the private domain (`WEBAPP_URL`) for security purposes. The admin domain can access the health endpoint (/health) and file storage (`/storage/{workspaceId}/{accessType}/{fileName}`), while all other public routes are exclusively accessible on the public domain (`PUBLIC_URL`) and will return a 404 error if accessed from the admin domain.
 
 A workflow's [Webhook Secret URL](/workflows/webhook-trigger) uses `PUBLIC_URL` when configured and otherwise falls back to `WEBAPP_URL`. Only the receiver is public: fetching or regenerating the Secret URL and all other workflow management operations stay on `WEBAPP_URL`. With domain split enabled, calls to the receiver on the admin domain return `404`. See [Workflow Webhook trigger behind a reverse proxy](/self-hosting/configuration/environment-variables#workflow-webhook-trigger-behind-a-reverse-proxy) for the headers and logging your proxy needs.
 

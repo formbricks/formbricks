@@ -20,30 +20,28 @@ Embedding Formbricks surveys directly into your web pages & emails allows you to
 
 ## Embedding Surveys in Web Pages
 
-<TellaVideo tellaVideoIdentifier="clvavyy2f00000fjr0mple922" />
+1. Open your link survey's **Distributions** tab.
+2. Click **New distribution** and pick **Website embed**.
+3. Change its [settings](/surveys/link-surveys/link-settings) if you need to, then click **Publish**.
+4. Click **Copy code** below the preview.
+5. Paste the code into the HTML of your web page where you want the survey to appear.
 
-1. Create and activate a link survey.
-
-2. Open survey summary page and click **Distribute** on the top right.
-
-3. In the Distribute modal, click on **Embed survey** button.
-
-4. Navigate to **Embed in a Web Page** tab and click on Copy code
-
-5. Paste the copied iframe code into the HTML of your web page where you want the survey to appear.
+Each Website embed is its own [distribution](/surveys/link-surveys/distributions), with its own numbers. Add one per
+site or page you want to count apart. Until it is published, or while it is paused, the embed says so instead of showing the survey.
 
 ### Example of Embedding a Survey on a Web Page
 
 ```html Example Embedding Code
-<div style="position: relative; height:100vh; max-height:100vh; overflow:auto;">
+<div style="position: relative; height:80dvh; overflow:auto;">
   <iframe
-    src="https://app.formbricks.com/s/<your-surveyId>"
-    frameborder="0"
-    style="position: absolute; left:0; top:0; width:100%; height:100%; border:0;"
-  >
+    src="https://app.formbricks.com/s/<distributionId>?embed=true"
+    frameborder="0" style="position: absolute; left:0; top:0; width:100%; height:100%; border:0;">
   </iframe>
 </div>
 ```
+
+Embeds you pasted before distributions existed point at the survey's own address, `/s/<surveyId>`. They keep
+working and count under the survey's Survey link.
 
 ## Iframe Events
 
@@ -86,21 +84,7 @@ Embed your survey with a minimalist design, disregarding padding and background.
 
 ### How to enable Embed Mode
 
-It can be enabled by simply appending **?embed=true** to your survey link or from UI
-
-1. Open Website embed tab in the Distribute modal
-
-2. Toggle **Embed mode**
-
-   ![Toggle embed mode](/images/surveys/link-surveys/embed-surveys/embed-mode-toggle.webp)
-
-   With Embed mode enabled:
-
-   ![Toggle embed mode](/images/surveys/link-surveys/embed-surveys/embed-mode-enabled.webp)
-
-   With Embed mode disabled:
-
-   ![Toggle embed mode](/images/surveys/link-surveys/embed-surveys/embed-mode-disabled.webp)
+The code a Website embed gives you already has embed mode on. For any other link, add **?embed=true** to it.
 
 ## Embedding Surveys in Emails
 
@@ -108,14 +92,16 @@ Embedding Formbricks surveys directly into your emails allows you to collect val
 
 ## Generate an Embed Code
 
-To embed a Formbricks survey in an email, first, create a survey and activate it. Follow these steps to generate the embed code:
+To embed a Formbricks survey in an email:
 
-1. **Create and Activate a Survey**: Start by creating a link survey and activate it once ready.
-2. **Open the Distribute Options**: Go to the survey summary page and click **Distribute** (see below).
-3. **Get the Embed Code**: Click on Embed Survey at the bottom of the Distribute modal, navigate to the `Embed in an Email` tab, and click `Copy Code`.
-4. **Preview and Test**: Before sending it to your users, click on Send Preview to receive a test email. This helps ensure the survey appears correctly.
+1. Open your link survey's **Distributions** tab.
+2. Click **New distribution** and pick **Email embed**.
+3. Click **Publish**.
+4. Click **Send preview** to get a test email at your own address, and check that the survey looks right.
+5. Click **Copy code** and paste the code into your email.
 
-<TellaVideo tellaVideoIdentifier="clvex3puw05oi0gl4bp1qgc3s" />
+The email shows the survey's first question. A click on an answer opens the survey through the Email embed's own
+link, so its opens and responses count under it.
 
 ## Embedding the Survey in Emails
 
@@ -136,20 +122,20 @@ Gmail does not support HTML embedding natively. It's a WYSIWYG (What You See Is 
 - Open Gmail and compose a new email.
 - Write your email content after which you want to embed the survey.
 
-  ![Choose a link survey template](/images/surveys/link-surveys/embed-surveys/email-content-without-survey.webp)
+  ![An email draft in Gmail before the survey is added](/images/surveys/link-surveys/embed-surveys/email-content-without-survey.webp)
 
 - Right next to the Send button you will see a new button called **HTML Editor**. Click on it.
 - This will open a new window with the **Design** tab active. Switch to the **Source** tab.
 
-  ![Choose a link survey template](/images/surveys/link-surveys/embed-surveys/plugin-source-tab.webp)
+  ![The Source tab of the HTML editor plugin](/images/surveys/link-surveys/embed-surveys/plugin-source-tab.webp)
 
 - Now paste the copied HTML code from Formbricks into this window. On the right, you will see a preview of how the email will look.
 
-  ![Choose a link survey template](/images/surveys/link-surveys/embed-surveys/plugin-add-survey.webp)
+  ![The survey embed code pasted into the HTML editor plugin](/images/surveys/link-surveys/embed-surveys/plugin-add-survey.webp)
 
 - Click on the **Close Editor** button to save the changes & close the editor.
 
-  ![Choose a link survey template](/images/surveys/link-surveys/embed-surveys/email-content-with-survey.webp)
+  ![The email draft in Gmail with the survey embedded](/images/surveys/link-surveys/embed-surveys/email-content-with-survey.webp)
 
 - Voila! You have successfully embedded the survey in your email.
 
@@ -183,7 +169,7 @@ Nodemailer is a Node.js module that allows you to send emails with HTML content.
 
 Embed a survey link in your email signature to collect feedback subtly yet effectively. Here’s how:
 
-![Choose a link survey template](/images/surveys/link-surveys/embed-surveys/jo-signature.webp)
+![An email signature with survey links](/images/surveys/link-surveys/embed-surveys/jo-signature.webp)
 
 1. Create a Survey: Adjust an existing survey or create a new one.
 2. Scroll down to the **Embedded Data** card and choose **Add field**, then **Create new field**.
@@ -197,7 +183,7 @@ Was our conversation helpful?
 <a href="<Link-Survey-URL>?helpful=No">No 👎</a>
 ```
 
-Replace `YOUR_SURVEY_LINK` with the actual survey link.
+Replace `<Link-Survey-URL>` with the actual survey link.
 
 PS: If you do not see any signature settings, just use one of the methods we've mentioned above to embed the HTML code in your email.
 

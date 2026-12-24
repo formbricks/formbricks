@@ -23,10 +23,12 @@ export class BrandKitNameRequiredError extends Error {
   }
 }
 
-/** Every plan has one kit; another needs Scale on Cloud or an Enterprise licence self-hosted (ENG-7130). */
+/** Every plan has one kit; another needs the brand-kits feature (ENG-7130). */
 export class BrandKitsPlanRequiredError extends Error {
   constructor() {
-    super("More than one brand kit needs the Scale plan on Formbricks Cloud or an Enterprise licence");
+    super(
+      "Every plan has one brand kit. More brand kits need Formbricks Pro on Cloud or a Formbricks license when self-hosting."
+    );
     this.name = "BrandKitsPlanRequiredError";
   }
 }
@@ -78,22 +80,25 @@ export class BrandKitImageLocationError extends Error {
 }
 
 /**
- * What still uses a kit: its surveys and its workflows (the first few of each, and how many), its
- * Workspace defaults, the org default. A workflow uses the kit through its draft or its live version;
- * an archived one doesn't (ADR 0097).
+ * What still uses a kit: its surveys, its workflows and its Pop-ups (the first few of each, and how
+ * many), its Workspace defaults, the org default. A workflow uses the kit through its draft or its live
+ * version; an archived one doesn't (ADR 0097). A Pop-up uses it whatever its status, archived too: its
+ * row names the kit (ADR 0109).
  */
 export type TBrandKitUsage = {
   surveys: { id: string; name: string; workspaceId: string; workspaceName: string }[];
   surveyCount: number;
   workflows: { id: string; name: string; workspaceId: string; workspaceName: string }[];
   workflowCount: number;
+  popups: { id: string; name: string; workspaceId: string; workspaceName: string }[];
+  popupCount: number;
   workspaces: { id: string; name: string }[];
   isOrganizationDefault: boolean;
 };
 
 /**
- * A kit is deleted only when nothing uses it: no survey, no workflow, no Workspace default, not the org
- * default.
+ * A kit is deleted only when nothing uses it: no survey, no workflow, no Pop-up, no Workspace default,
+ * not the org default.
  */
 export class BrandKitInUseError extends Error {
   readonly usage: TBrandKitUsage;

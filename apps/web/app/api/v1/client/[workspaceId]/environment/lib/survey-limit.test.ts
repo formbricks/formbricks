@@ -16,7 +16,7 @@ vi.mock("@formbricks/database", () => ({
   prisma: {
     workspace: { findUnique: vi.fn() },
     survey: { findMany: vi.fn() },
-    creative: { findMany: vi.fn(async () => []) },
+    creative: { findMany: vi.fn(() => Promise.resolve([])) },
     segment: { findMany: vi.fn() },
   },
 }));
@@ -30,13 +30,15 @@ vi.mock("@/lib/constants", () => ({
 vi.mock("@/lib/getPublicUrl", () => ({ getPublicDomain: () => "https://surveys.example.com" }));
 vi.mock("@/lib/utils/validate", () => ({ validateInputs: vi.fn() }));
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  getWorkspaceContactDirectory: vi.fn(async () => ({ id: "directory-1", matchingKey: "email" })),
+  getWorkspaceContactDirectory: vi.fn(() => Promise.resolve({ id: "directory-1", matchingKey: "email" })),
 }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsCreativesEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsCreativesEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("@/modules/storage/utils", () => ({ resolveStorageUrlsInObject: vi.fn((value: unknown) => value) }));
 vi.mock("@/modules/survey/lib/utils", () => ({ transformPrismaSurvey: vi.fn((survey: unknown) => survey) }));
 vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
-  resolveRespondentCustomCss: vi.fn(async () => ({ surveys: new Map(), kits: new Map() })),
+  resolveRespondentCustomCss: vi.fn(() => Promise.resolve({ surveys: new Map(), kits: new Map() })),
 }));
 
 const workspaceId = "cjld2cjxh0000qzrmn831i7rn";

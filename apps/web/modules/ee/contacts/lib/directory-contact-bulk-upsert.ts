@@ -17,7 +17,7 @@ import {
   groupContactsByIdentity,
 } from "@/modules/ee/contacts/lib/contact-identity";
 import { lockMatchedContacts, lockUniqueValues } from "@/modules/ee/contacts/lib/directory-contact-writes";
-import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
+import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact-api-requests";
 import {
   collectValuesByKey,
   newKeysRefusal,

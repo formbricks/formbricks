@@ -72,7 +72,7 @@ const seedSurvey = async (legacy?: {
 };
 
 const loadSurvey = async (surveyId: string): Promise<TSurvey> =>
-  transformPrismaSurvey<TSurvey>(
+  transformPrismaSurvey(
     await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: selectSurvey })
   );
 

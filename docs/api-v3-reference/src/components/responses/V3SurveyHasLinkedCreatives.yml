@@ -1,5 +1,5 @@
 description: >-
-  Conflict — non-archived creatives open this survey (code `survey_has_linked_creatives`).
+  Conflict — non-archived creatives open or show this survey (code `survey_has_linked_creatives`).
   `details.creatives` lists them. Delete them, then retry: pausing or closing a creative keeps it linked.
   Archived creatives never block: they are unlinked with the survey.
 headers:
@@ -22,7 +22,7 @@ content:
     example:
       title: Conflict
       status: 409
-      detail: Delete the creatives that open this survey before deleting it
+      detail: Delete the creatives that open or show this survey before deleting it
       code: survey_has_linked_creatives
       requestId: req_01j8z5
       details:

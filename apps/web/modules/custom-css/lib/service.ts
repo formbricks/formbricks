@@ -14,6 +14,7 @@ import {
 } from "@formbricks/types/custom-css";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { invalidateBrandKitCaches } from "@/modules/brand-kits/lib/kit-cache";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -122,7 +123,7 @@ const runProcessor = (scope: TCustomCssScope, source: TCustomCssInput, root?: TC
     const args = { scope, input: source };
     return root ? processCustomCss(args, { root }) : processCustomCss(args);
   } catch (error) {
-    logger.error({ error, scope }, "Custom CSS processor threw");
+    logger.error({ err: loggableError(error), scope }, "Custom CSS processor threw");
     return {
       ok: false as const,
       errors: [
@@ -166,7 +167,7 @@ export const previewCustomCss = (
  *
  * - Unchanged normalized source: the existing value back, with no plan check and no reprocessing.
  * - Removal of one field or all CSS: allowed on every plan, without reprocessing.
- * - Addition or edit: the Scale plan on Cloud, then one unit of `principal`'s custom CSS budget, then
+ * - Addition or edit: plan access on Cloud, then one unit of `principal`'s custom CSS budget, then
  *   the shared processor. Nothing a caller supplied beyond the two source strings is ever trusted.
  */
 export const resolveCustomCssWrite = async (args: {

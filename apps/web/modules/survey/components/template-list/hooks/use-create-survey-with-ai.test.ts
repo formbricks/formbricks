@@ -13,7 +13,10 @@ import { createV3Survey } from "@/modules/survey/list/lib/v3-surveys-client";
 import { useCreateSurveyWithAI } from "./use-create-survey-with-ai";
 
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string, options?: { seconds?: number }) =>
+      options?.seconds ? `${key} ${options.seconds}` : key,
+  }),
 }));
 
 vi.mock("@/modules/survey/list/lib/v3-surveys-client", () => ({
@@ -40,8 +43,9 @@ const questionSnapshot = (headline: string) => ({
 
 /** Drive the hook with a scripted event sequence, as the real stream would. */
 const emitEvents = (events: TSurveyGenerationStreamEvent[]) => {
-  vi.mocked(streamSurveyGeneration).mockImplementation(async (_body, { onEvent }) => {
+  vi.mocked(streamSurveyGeneration).mockImplementation((_body, { onEvent }) => {
     events.forEach(onEvent);
+    return Promise.resolve();
   });
 };
 
@@ -69,9 +73,7 @@ const submitWithPrompt = async (
   prompt = "  create an onboarding survey  "
 ) => {
   act(() => result.current.setPrompt(prompt));
-  await act(async () => {
-    result.current.handleGenerate(submitEvent);
-  });
+  await act(() => Promise.resolve(result.current.handleGenerate(submitEvent)));
 };
 
 beforeEach(() => {
@@ -158,6 +160,30 @@ describe("useCreateSurveyWithAI", () => {
     );
   });
 
+  test("shows the quota wait instead of planning only until the SDK retries", async () => {
+    const { result } = renderAiHook();
+    await submitWithPrompt(result);
+    const { onEvent } = vi.mocked(streamSurveyGeneration).mock.calls[0][1];
+
+    act(() => onEvent({ type: "quota_wait", seconds: 30 }));
+    expect(result.current.statusIndex).toBe(0);
+    expect(result.current.generatingMessages).toEqual(["workspace.surveys.ai_create.status_quota_wait 30"]);
+
+    act(() => onEvent({ type: "quota_wait", seconds: null }));
+    expect(result.current.generatingMessages).toContain("workspace.surveys.ai_create.status_planning");
+    expect(result.current.statusIndex).toBeUndefined();
+  });
+
+  test("a terminal quota error tells the user how long to wait before trying again", async () => {
+    emitEvents([{ type: "error", code: "ai_quota_exceeded", detail: "Busy", retryAfter: 60 }]);
+    const { result } = renderAiHook();
+
+    await submitWithPrompt(result);
+
+    expect(result.current.status).toBe("idle");
+    expect(result.current.errorMessage).toBe("workspace.surveys.import.errors.ai_busy 60");
+  });
+
   test("builds the draft from partial events and lands on review", async () => {
     emitEvents([
       { type: "start", requestId: "req_1" },
@@ -196,7 +222,7 @@ describe("useCreateSurveyWithAI", () => {
     await submitWithPrompt(result);
     await waitFor(() => expect(result.current.status).toBe("review"));
 
-    await act(async () => {
+    act(() => {
       result.current.handleOpenInEditor();
     });
 
@@ -232,15 +258,17 @@ describe("useCreateSurveyWithAI", () => {
     expect(result.current.prompt).toBe("  create an onboarding survey  ");
   });
 
-  test("stop keeps a partial draft so it can still be opened", async () => {
+  test("Stop discards the first partial draft and keeps the original prompt", async () => {
     emitEvents([{ type: "partial", seq: 1, draft: questionSnapshot("How was onboarding?") as never }]);
     const { result } = renderAiHook();
 
     await submitWithPrompt(result);
     act(() => result.current.handleStop());
 
-    expect(result.current.status).toBe("review");
-    expect(result.current.draft.questions).toHaveLength(1);
+    expect(result.current.status).toBe("idle");
+    expect(result.current.draft.questions).toHaveLength(0);
+    expect(result.current.prompt).toBe("  create an onboarding survey  ");
+    expect(result.current.canCreate).toBe(true);
   });
 });
 

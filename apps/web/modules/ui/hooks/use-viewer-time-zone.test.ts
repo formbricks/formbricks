@@ -32,8 +32,9 @@ describe("useViewerTimeZone", () => {
     container.innerHTML = renderToString(createElement(Probe));
     const onRecoverableError = vi.fn();
 
-    await act(async () => {
+    await act(() => {
       hydrateRoot(container, createElement(Probe), { onRecoverableError });
+      return Promise.resolve();
     });
 
     expect(onRecoverableError).not.toHaveBeenCalled();

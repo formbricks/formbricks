@@ -31,12 +31,13 @@ const transaction = ({
 }) => {
   const tx = {
     $executeRaw: vi.fn().mockResolvedValue(1),
-    $queryRaw: vi.fn(async (...args: unknown[]) => {
+    $queryRaw: vi.fn((...args: unknown[]) => {
       const { text } = statement(args);
-      if (text.includes('AS "byPolicy"')) return [{ byPolicy }];
-      if (text.includes('FROM "RetentionPolicy"')) return policy ? [policy] : [];
-      if (text.includes('INSERT INTO "RetentionExemption"')) return inserted ? [inserted] : [];
-      return [];
+      if (text.includes('AS "byPolicy"')) return Promise.resolve([{ byPolicy }]);
+      if (text.includes('FROM "RetentionPolicy"')) return Promise.resolve(policy ? [policy] : []);
+      if (text.includes('INSERT INTO "RetentionExemption"'))
+        return Promise.resolve(inserted ? [inserted] : []);
+      return Promise.resolve([]);
     }),
   };
   return tx;

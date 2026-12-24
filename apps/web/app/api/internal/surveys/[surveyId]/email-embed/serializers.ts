@@ -1,6 +1,8 @@
-/** A survey rendered as the HTML body of an email, as the share modal's Email tab previews and copies it. */
+/** A survey rendered as the HTML body of an email, as an Email embed previews and copies it. */
 export type TSurveyEmailEmbedResource = {
   surveyId: string;
-  /** The email body fragment. The tab sanitizes it before previewing it, and shows it as code to copy. */
+  /** The email body fragment with preview links, for the preview frame. It is sanitized before previewing. */
   html: string;
+  /** The same fragment with links that collect responses: the code to paste into an email tool. */
+  code: string;
 };

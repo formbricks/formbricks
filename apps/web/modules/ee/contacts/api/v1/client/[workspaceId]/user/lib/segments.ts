@@ -8,6 +8,7 @@ import { DatabaseError } from "@formbricks/types/errors";
 import { TBaseFilters } from "@formbricks/types/segment";
 import { cache } from "@/lib/cache";
 import { effectivelyRestrictedWhere } from "@/lib/survey/visibility/predicate";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { segmentFilterToPrismaQuery } from "@/modules/ee/contacts/segments/lib/filter/prisma-query";
@@ -114,7 +115,7 @@ const loadInteractionData = async (
     );
   } catch (error) {
     logger.warn(
-      { workspaceId, contactId, error },
+      { workspaceId, contactId, ...loggableError(error) },
       "Failed to classify interaction rows, evaluating interaction segments through the DB"
     );
     return null;
@@ -138,7 +139,7 @@ const evaluateInMemory = (
     return tryEvaluateSurveyInteractionSegmentInMemory(filters, interactionData, now);
   } catch (error) {
     logger.warn(
-      { segmentId, workspaceId, error },
+      { segmentId, workspaceId, ...loggableError(error) },
       "Failed to evaluate segment in memory, falling back to DB query"
     );
     return null;
@@ -191,6 +192,9 @@ export const getPersonSegmentIds = async (
     //   unmigrated-row checks), so building all concurrently would saturate the pool.
     const alwaysMatchIds: string[] = [];
     const inMemoryMatchIds: string[] = [];
+    // All segments here belong to one directory. Only the presence of legacy rows is shared,
+    // never the result of comparing a particular value or anything from another identify.
+    const identify = { contactId, unmigratedByKey: new Map<string, boolean>() };
     const dbChecks: { segmentId: string; whereClause: Prisma.ContactWhereInput }[] = [];
 
     for (const segment of segments) {
@@ -215,7 +219,8 @@ export const getPersonSegmentIds = async (
         filters,
         directoryId,
         workspaceId,
-        deviceType
+        deviceType,
+        identify
       );
 
       if (!queryResult.ok) {

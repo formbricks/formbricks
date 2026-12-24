@@ -6,10 +6,10 @@ import { useTranslation } from "react-i18next";
 import { TSurvey, TSurveyElementSummaryFileUpload } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import { timeSince } from "@/lib/time";
 import { getOriginalFileNameFromUrl } from "@/modules/storage/url-helpers";
 import { Button } from "@/modules/ui/components/button";
 import { EmptyState } from "@/modules/ui/components/empty-state";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 import { ElementSummaryHeader } from "./ElementSummaryHeader";
 import { SummaryResponseContact } from "./SummaryResponseContact";
 
@@ -22,6 +22,7 @@ interface FileUploadSummaryProps {
 export const FileUploadSummary = ({ elementSummary, survey, locale }: FileUploadSummaryProps) => {
   const [visibleResponses, setVisibleResponses] = useState(10);
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
   const { workspace } = useWorkspace();
   const handleLoadMore = () => {
     // Increase the number of visible responses by 10, not exceeding the total number of responses
@@ -65,12 +66,15 @@ export const FileUploadSummary = ({ elementSummary, survey, locale }: FileUpload
 
                         return (
                           <div className="relative m-2 rounded-lg bg-slate-200" key={fileUrl}>
-                            <a href={fileUrl} key={fileUrl} target="_blank" rel="noopener noreferrer">
-                              <div className="absolute top-0 right-0 m-2">
-                                <div className="flex size-8 items-center justify-center rounded-lg bg-slate-50 hover:bg-white">
-                                  <DownloadIcon className="h-6 text-slate-500" />
-                                </div>
-                              </div>
+                            <a
+                              aria-label={
+                                fileName ? t("common.download_file", { fileName }) : t("common.download")
+                              }
+                              href={fileUrl}
+                              className="absolute top-0 right-0 m-2 flex size-8 items-center justify-center rounded-lg bg-slate-50 hover:bg-white"
+                              target="_blank"
+                              rel="noopener noreferrer">
+                              <DownloadIcon className="h-6 text-slate-500" />
                             </a>
 
                             <div className="flex flex-col items-center justify-center p-2">

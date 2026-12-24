@@ -36,8 +36,8 @@ const visit = async (workspaceId: string) => {
 
 describe("useWorkspaceCustomCssEditor: unsaved drafts across visits", () => {
   beforeEach(() => {
-    vi.mocked(getWorkspaceCustomCss).mockImplementation(async ({ workspaceId }) =>
-      resource(workspaceId, saved)
+    vi.mocked(getWorkspaceCustomCss).mockImplementation(({ workspaceId }) =>
+      Promise.resolve(resource(workspaceId, saved))
     );
   });
 

@@ -58,14 +58,41 @@ describe("removeStyleAttributes", () => {
   });
 
   // A run of whitespace inside a tag, followed by something that is not an attribute name, used to be
-  // rescanned from every position: n spaces cost n squared steps (1.9 s at 40,000 on a fast machine).
+  // rescanned from every position: n spaces cost n squared steps (1.9 s at 40,000 on a fast machine). One
+  // whitespace character at most belongs to the attribute, so the rest of the run is still there after it.
   test.each([
-    ["spaces then >", `<p${" ".repeat(60_000)}>`],
-    ["spaces then /", `<p${" ".repeat(60_000)}/>`],
-    ["tabs then =", `<p${"\t".repeat(60_000)}=>`],
-  ])("stays fast on a long run of whitespace: %s", (_, html) => {
-    const start = performance.now();
-    removeStyleAttributes(html);
-    expect(performance.now() - start).toBeLessThan(1000);
+    ["spaces", " "],
+    ["tabs", "\t"],
+  ])("takes one whitespace character with the attribute, not a whole run: %s", (_, space) => {
+    const run = space.repeat(1_000);
+
+    expect(removeStyleAttributes(`<p${space}${run}style="color: red;">Hi</p>`)).toBe(`<p${run}>Hi</p>`);
+  });
+
+  // One run of 64,000 against 16 of 4,000: as long when linear, 16 times as long when each position rescans
+  // the run. Both run here in turns and the fastest round counts. While the ratio looks too high, more rounds
+  // follow, because a busy runner may leave no quiet one in five; a quadratic scan stays at 16.
+  test.each([
+    ["spaces then >", " ", ">"],
+    ["spaces then /", " ", "/>"],
+    ["tabs then =", "\t", "=>"],
+  ])("scans a long run of whitespace in linear time: %s", (_, space, end) => {
+    const time = (length: number, times: number) => {
+      const html = `<p${space.repeat(length)}${end}`;
+      const started = performance.now();
+      for (let call = 0; call < times; call += 1) removeStyleAttributes(html);
+      return performance.now() - started;
+    };
+    const fastest = { large: Infinity, small: Infinity };
+    const until = performance.now() + 1000;
+    for (
+      let round = 0;
+      round < 5 || (fastest.large / fastest.small >= 4 && performance.now() < until);
+      round += 1
+    ) {
+      fastest.large = Math.min(fastest.large, time(64_000, 1));
+      fastest.small = Math.min(fastest.small, time(4_000, 16));
+    }
+    expect(fastest.large / fastest.small).toBeLessThan(4);
   });
 });

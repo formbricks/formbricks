@@ -8,7 +8,7 @@ import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { upsertBulkContacts } from "@/modules/ee/contacts/api/v2/management/contacts/bulk/lib/contact";
 import { upsertDirectoryContactsBulk } from "@/modules/ee/contacts/lib/directory-contact-bulk-upsert";
-import type { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact";
+import type { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact-api-requests";
 
 /**
  * Bulk contact upload against real Postgres (ENG-3549, ENG-7494).

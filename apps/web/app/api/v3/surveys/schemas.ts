@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zCreativeType } from "@formbricks/api-v3-schemas";
 import { ZCustomCssInput, ZCustomCssScope } from "@formbricks/types/custom-css";
 import { ZSegmentFilters } from "@formbricks/types/segment";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
@@ -18,9 +19,14 @@ import {
   ZSurveyVisibility,
   ZSurveyWelcomeCard,
 } from "@formbricks/types/surveys/types";
+import { expandUnionIssues } from "@formbricks/workflows";
 import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { boundedSchema } from "@/app/api/v3/lib/bounded-parse";
-import { BoundedInvalidParams, referenceDetailOf } from "@/app/api/v3/lib/invalid-params";
+import {
+  BoundedInvalidParams,
+  V3_INVALID_PARAMS_MAX,
+  referenceDetailOf,
+} from "@/app/api/v3/lib/invalid-params";
 import { type InvalidParam, isInvalidParamCode } from "@/app/api/v3/lib/response";
 import { ELEMENT_REQUIRED_KEYS, getAllowedElementKeys } from "./element-keys";
 import { V3_EMBEDDED_FIELD_KEYS, ZV3SurveyEmbeddedField } from "./embedded-fields";
@@ -208,6 +214,7 @@ const ELEMENT_I18N_KEYS = [
   "ctaButtonLabel",
   "html",
 ] as const;
+const FORM_FIELD_I18N_KEYS = ["label", "placeholder"] as const;
 const TOGGLE_INPUT_I18N_KEYS = [
   "addressLine1",
   "addressLine2",
@@ -258,6 +265,11 @@ function normalizeElement(
     }
   }
 
+  if (Array.isArray(normalized.fields)) {
+    normalized.fields = normalized.fields.map((field) =>
+      normalizePublicI18nFields(field, defaultLanguage, FORM_FIELD_I18N_KEYS, options)
+    );
+  }
   if (Array.isArray(normalized.choices)) {
     normalized.choices = normalized.choices.map((choice) =>
       normalizeChoice(choice, defaultLanguage, options)
@@ -497,6 +509,16 @@ const ENDING_REQUIRED_KEYS = ["id", "type"] as const;
 const LABEL_CHOICE_KEYS = new Set(["id", "label", "code", "showIf", "hidden", "earlierLabels"]);
 const PICTURE_CHOICE_KEYS = new Set(["id", "code", "imageUrl", "imageAltText", "showIf", "hidden"]);
 const TOGGLE_INPUT_KEYS = new Set(["show", "required", "placeholder"]);
+const FORM_FIELD_KEYS = new Set([
+  "id",
+  "label",
+  "placeholder",
+  "required",
+  "inputType",
+  "longAnswer",
+  "code",
+  "validation",
+]);
 const CHAR_LIMIT_KEYS = new Set(["enabled", "min", "max"]);
 const VALIDATION_KEYS = new Set(["rules", "logic"]);
 const VALIDATION_RULE_KEYS = new Set(["id", "type", "params", "field"]);
@@ -747,6 +769,24 @@ function validateValidation(
   });
 }
 
+function validateFormField(
+  value: unknown,
+  path: string,
+  issues: SurveyDocumentProblems,
+  defaultLanguage: string | null,
+  options?: TV3LanguageCompatibilityOptions
+): void {
+  addUnknownKeyIssues(value, FORM_FIELD_KEYS, path, issues, "form field");
+  if (!isPlainObject(value)) {
+    return;
+  }
+  FORM_FIELD_I18N_KEYS.forEach((key) =>
+    validateTranslatableField(value[key], `${path}.${key}`, issues, defaultLanguage, options)
+  );
+  // A form field takes the rules of the open text question it amounts to.
+  validateValidation(value.validation, "openText", `${path}.validation`, issues);
+}
+
 function validateDynamicReference(value: unknown, path: string, issues: SurveyDocumentProblems): void {
   addUnknownKeyIssues(value, DYNAMIC_REFERENCE_KEYS, path, issues);
 }
@@ -913,6 +953,12 @@ function validateElement(
 
   if (value.showIf !== undefined) {
     validateConditionGroup(value.showIf, `${path}.showIf`, issues);
+  }
+
+  if (Array.isArray(value.fields)) {
+    value.fields.forEach((field, index) =>
+      validateFormField(field, `${path}.fields.${index}`, issues, defaultLanguage, options)
+    );
   }
 
   if (Array.isArray(value.choices)) {
@@ -1753,7 +1799,7 @@ export const ZV3SurveyCustomCssValidationRequest = z
     workspaceId: z.cuid2(),
     scope: ZCustomCssScope,
     surveyId: z.cuid2().optional(),
-    creativeType: z.enum(["feedbackButton", "banner"]).optional(),
+    creativeType: zCreativeType.optional(),
     data: z.object({ customCss: ZV3SurveyCustomCss }).strict(),
   })
   .strict()
@@ -1814,7 +1860,7 @@ function toV3InvalidParamReason(message: string): string {
 export function formatV3ZodInvalidParams(error: z.ZodError, fallbackName: string): InvalidParam[] {
   const invalidParams = new BoundedInvalidParams();
 
-  for (const issue of error.issues) {
+  for (const issue of expandUnionIssues(error.issues, V3_INVALID_PARAMS_MAX, fallbackName)) {
     invalidParams.push(() => {
       const params = "params" in issue && isPlainObject(issue.params) ? issue.params : {};
       const code = isInvalidParamCode(params.code) ? params.code : undefined;

@@ -1,0 +1,11 @@
+oneOf:
+  - $ref: ./PopupSectionBackgroundNone.yml
+  - $ref: ./PopupSectionBackgroundColor.yml
+  - $ref: ./PopupSectionBackgroundPhoto.yml
+discriminator:
+  propertyName: type
+  mapping:
+    none: ./PopupSectionBackgroundNone.yml
+    color: ./PopupSectionBackgroundColor.yml
+    photo: ./PopupSectionBackgroundPhoto.yml
+description: "A Section's background: none, a colour or a photo."

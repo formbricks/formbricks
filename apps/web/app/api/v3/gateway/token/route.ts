@@ -10,7 +10,7 @@ export const POST = withV3ApiWrapper({
       service: ZGatewayAuthService,
     }),
   },
-  handler: async ({ authentication, parsedInput }) => {
+  handler: ({ authentication, parsedInput }) => {
     return createGatewayServiceTokenResponse(authentication, parsedInput.body.service);
   },
 });

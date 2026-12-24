@@ -10,9 +10,11 @@ vi.mock("@/lingodotdev/language", () => ({ getLocale: vi.fn() }));
 vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 vi.mock("@/lib/getPublicUrl", () => ({ getPublicDomain: () => "https://surveys.example.com" }));
 vi.mock("@/lib/cache", () => ({ cache: { withCache: (fn: () => Promise<unknown>) => fn() } }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsCreativesEnabled: vi.fn(async () => false) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsCreativesEnabled: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  getWorkspaceContactDirectory: vi.fn(async () => ({ id: "directory-1", matchingKey: "email" })),
+  getWorkspaceContactDirectory: vi.fn(() => Promise.resolve({ id: "directory-1", matchingKey: "email" })),
 }));
 // Storage keys become absolute URLs, so the test sees that both paths resolve them.
 vi.mock("@/modules/storage/utils", () => ({
@@ -23,7 +25,7 @@ vi.mock("@/modules/storage/utils", () => ({
 // Compiles each stored CSS to a marker naming whose it is, so the test sees which CSS reaches which survey.
 vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
   resolveRespondentCustomCss: vi.fn(
-    async ({
+    ({
       workspaceCustomCss,
       surveys,
       kits = [],
@@ -31,15 +33,16 @@ vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
       workspaceCustomCss: unknown;
       surveys: { id: string; customCss?: unknown }[];
       kits?: { id: string; customCss: unknown }[];
-    }) => ({
-      ...(workspaceCustomCss ? { workspace: { light: "workspace-css" } } : {}),
-      surveys: new Map(
-        surveys
-          .filter((survey) => survey.customCss)
-          .map((survey) => [survey.id, { light: `${survey.id}-css` }])
-      ),
-      kits: new Map(kits.filter((kit) => kit.customCss).map((kit) => [kit.id, { light: `${kit.id}-css` }])),
-    })
+    }) =>
+      Promise.resolve({
+        ...(workspaceCustomCss ? { workspace: { light: "workspace-css" } } : {}),
+        surveys: new Map(
+          surveys
+            .filter((survey) => survey.customCss)
+            .map((survey) => [survey.id, { light: `${survey.id}-css` }])
+        ),
+        kits: new Map(kits.filter((kit) => kit.customCss).map((kit) => [kit.id, { light: `${kit.id}-css` }])),
+      })
   ),
 }));
 
@@ -156,9 +159,12 @@ type TFindUniqueArgs = { select: { surveys: { where: { id?: string } } } };
 
 /** Serves the workspace with the surveys its query asks for, the way the database would. */
 const serveWorkspace = (surveys: Record<string, unknown>[]) => {
-  prisma.workspace.findUnique.mockImplementation((async (args: TFindUniqueArgs) => {
+  prisma.workspace.findUnique.mockImplementation(((args: TFindUniqueArgs) => {
     const { id } = args.select.surveys.where;
-    return { ...workspaceRow, surveys: id ? surveys.filter((survey) => survey.id === id) : surveys };
+    return Promise.resolve({
+      ...workspaceRow,
+      surveys: id ? surveys.filter((survey) => survey.id === id) : surveys,
+    });
   }) as never);
   prisma.survey.findMany.mockResolvedValue(
     surveys.map((survey) => ({ id: survey.id, segment: survey.segment })) as never

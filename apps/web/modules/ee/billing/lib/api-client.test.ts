@@ -20,7 +20,13 @@ import {
   waitForBillingPlan,
 } from "./api-client";
 
-const fetchMock = vi.fn();
+const fetchMock =
+  vi.fn<
+    (
+      url: string,
+      init: { method: string; body?: string; headers?: Record<string, string> }
+    ) => Promise<Response>
+  >();
 const ORG = "clorg11111111111111111111";
 const BASE = `/api/internal/organizations/${ORG}/billing`;
 
@@ -41,7 +47,11 @@ afterEach(() => {
   fetchMock.mockReset();
 });
 
-const sentKey = (call: number) => fetchMock.mock.calls[call][1].headers["Idempotency-Key"];
+const sentKey = (call: number) => {
+  const key = fetchMock.mock.calls[call][1].headers?.["Idempotency-Key"];
+  if (!key) throw new Error("Expected an idempotency key");
+  return key;
+};
 
 describe("intent writes", () => {
   test.each([
@@ -83,7 +93,7 @@ describe("intent writes", () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(`${BASE}/${resource}`);
     expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body)).toEqual(body);
+    expect(JSON.parse(init.body ?? "")).toEqual(body);
     expect(init.headers).toEqual({ "Content-Type": "application/json", "Idempotency-Key": '"k-1"' });
     expect(init).not.toHaveProperty("signal");
   });
@@ -97,7 +107,7 @@ describe("intent writes", () => {
     expect(result).toEqual({ mode: "added", effectiveAt: null });
     expect(url).toBe(`${BASE}/extra-workspaces`);
     expect(init.method).toBe("PUT");
-    expect(JSON.parse(init.body)).toEqual({ quantity: 2 });
+    expect(JSON.parse(init.body ?? "")).toEqual({ quantity: 2 });
     expect(init.headers).toEqual({ "Content-Type": "application/json", "Idempotency-Key": '"k-1"' });
   });
 

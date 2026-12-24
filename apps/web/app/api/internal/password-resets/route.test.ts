@@ -31,7 +31,7 @@ vi.mock("@/modules/core/rate-limit/helpers", () => ({
   applyIPRateLimit: mocks.applyIPRateLimit,
   applyRateLimit: mocks.applyRateLimit,
 }));
-vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
+vi.mock("next/headers", () => ({ headers: vi.fn(() => Promise.resolve(new Headers())) }));
 vi.mock("@/modules/auth/lib/session-revocation", () => ({
   retrySessionCacheCleanup: mocks.retrySessionCacheCleanup,
 }));
@@ -137,9 +137,9 @@ describe("POST /api/internal/password-resets", () => {
 
   describe("when the reset committed but Better Auth's session-cache cleanup then failed", () => {
     beforeEach(() => {
-      mocks.resetPassword.mockImplementation(async () => {
+      mocks.resetPassword.mockImplementation(() => {
         recordPostCommit({ kind: "password-reset", userId: "user_1" });
-        throw new Error("Socket closed unexpectedly");
+        return Promise.reject(new Error("Socket closed unexpectedly"));
       });
     });
 

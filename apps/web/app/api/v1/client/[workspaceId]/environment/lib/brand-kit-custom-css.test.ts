@@ -14,14 +14,14 @@ vi.mock("@formbricks/database", () => ({
   prisma: {
     workspace: { findUnique: vi.fn(), update: vi.fn() },
     segment: { findMany: vi.fn() },
-    creative: { findMany: vi.fn(async () => []) },
+    creative: { findMany: vi.fn(() => Promise.resolve([])) },
   },
 }));
 vi.mock("@formbricks/logger", () => ({ logger: { debug: vi.fn(), error: vi.fn(), warn: vi.fn() } }));
 vi.mock("@/lib/cache", () => ({
   cache: {
-    get: vi.fn(async () => ({ ok: true, data: null })),
-    set: vi.fn(async () => ({ ok: true })),
+    get: vi.fn(() => Promise.resolve({ ok: true, data: null })),
+    set: vi.fn(() => Promise.resolve({ ok: true })),
     withCache: vi.fn((fn: () => Promise<unknown>) => fn()),
   },
 }));
@@ -33,18 +33,22 @@ vi.mock("@/lib/constants", () => ({
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn() }));
 vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromWorkspaceId: vi.fn() }));
 vi.mock("@/lib/utils/validate", () => ({ validateInputs: vi.fn() }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsCreativesEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsCreativesEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("@/modules/storage/utils", () => ({ resolveStorageUrlsInObject: vi.fn((value: unknown) => value) }));
 vi.mock("@/modules/survey/lib/utils", () => ({ transformPrismaSurvey: vi.fn((survey: unknown) => survey) }));
 // Stored output at the current processor version is delivered as stored.
 vi.mock("@/modules/custom-css/lib/delivery", () => ({
-  toDeliveredCustomCss: vi.fn(async (stored: TCustomCssStored | null) =>
-    stored
-      ? {
-          ...(stored.light ? { light: stored.light.compiled } : {}),
-          ...(stored.dark ? { dark: stored.dark.compiled } : {}),
-        }
-      : undefined
+  toDeliveredCustomCss: vi.fn((stored: TCustomCssStored | null) =>
+    Promise.resolve(
+      stored
+        ? {
+            ...(stored.light ? { light: stored.light.compiled } : {}),
+            ...(stored.dark ? { dark: stored.dark.compiled } : {}),
+          }
+        : undefined
+    )
   ),
 }));
 

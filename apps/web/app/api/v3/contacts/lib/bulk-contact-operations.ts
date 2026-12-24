@@ -19,7 +19,7 @@ import {
   findBulkContactRowsRefusal,
   upsertDirectoryContactsBulk,
 } from "@/modules/ee/contacts/lib/directory-contact-bulk-upsert";
-import { getContactIdentityValueIssue } from "@/modules/ee/contacts/types/contact";
+import { getContactIdentityValueIssue } from "@/modules/ee/contacts/types/contact-api-requests";
 import {
   type TV3ContactOperationContext,
   authorizeV3ContactWrite as authorize,

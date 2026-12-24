@@ -21,7 +21,7 @@ describe("getFilterValuesQuery", () => {
   });
 
   test("hands the query's abort signal to the loader, so a superseded search is cancelled", async () => {
-    const loadOptions = vi.fn(async () => page);
+    const loadOptions = vi.fn().mockResolvedValue(page);
     const property: TFilterProperty = { id: "f", label: "F", valueType: "enum", loadOptions };
     const controller = new AbortController();
 

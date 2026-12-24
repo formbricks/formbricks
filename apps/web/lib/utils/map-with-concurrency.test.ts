@@ -18,6 +18,6 @@ describe("mapWithConcurrency", () => {
   });
 
   test("returns an empty list for no items", async () => {
-    await expect(mapWithConcurrency([], 4, async (item: number) => item)).resolves.toEqual([]);
+    await expect(mapWithConcurrency([], 4, (item: number) => Promise.resolve(item))).resolves.toEqual([]);
   });
 });

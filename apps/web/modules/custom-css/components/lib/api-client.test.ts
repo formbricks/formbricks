@@ -92,8 +92,8 @@ describe("validateCustomCss", () => {
   test("names the creative type for a creative's own CSS, and only then", async () => {
     const fetchMock = vi
       .fn()
-      .mockImplementation(async () =>
-        jsonResponse({ data: { valid: true, customCss: { light: "c", dark: null } } })
+      .mockImplementation(() =>
+        Promise.resolve(jsonResponse({ data: { valid: true, customCss: { light: "c", dark: null } } }))
       );
     vi.stubGlobal("fetch", fetchMock);
 

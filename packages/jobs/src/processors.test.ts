@@ -163,7 +163,7 @@ describe("@formbricks/jobs processor registry", () => {
     await expect(
       processJob({
         attemptsMade: 0,
-        data,
+        data: { ...data, configRevision: "a".repeat(64) },
         id: "job-import",
         name: JOB_NAMES.feedbackSourceImport,
         opts: { attempts: 3 },
@@ -181,7 +181,11 @@ describe("@formbricks/jobs processor registry", () => {
     await expect(
       processJob({
         attemptsMade: 0,
-        data: { feedbackSourceId: "cm8cmpnjj000108jfdr9fsrc1", surveyId: "cm8cmpnjj000108jfdr9srvy1" },
+        data: {
+          configRevision: "a".repeat(64),
+          feedbackSourceId: "cm8cmpnjj000108jfdr9fsrc1",
+          surveyId: "cm8cmpnjj000108jfdr9srvy1",
+        },
         id: "job-import",
         name: JOB_NAMES.feedbackSourceImport,
         opts: { attempts: 3 },

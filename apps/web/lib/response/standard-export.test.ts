@@ -1,178 +1,18 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { createInMemoryResponseFindMany } from "./__mocks__/response-find-many.mock";
+import { defaultLanguageRow, readCalls, stubFindMany } from "./__mocks__/standard-export-setup";
+import { prisma } from "@/lib/__mocks__/database";
+import { describe, expect, test, vi } from "vitest";
 import * as xlsx from "xlsx";
-import { prisma } from "@formbricks/database";
-import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
-import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { TSurvey } from "@formbricks/types/surveys/types";
-import { getOrganization } from "../organization/service";
 import { getSurvey } from "../survey/service";
-import { getResponseDownloadFile } from "./service";
+import { ExportCancelledError } from "../utils/export-cancelled";
+import { writeStandardExport } from "./__fixtures__/standard-file";
+import { openStandardExport } from "./standard-export";
 
-/**
- * Pins the Standard export end to end: `getResponseDownloadFile` with the real header assembly, row
- * builder and CSV/XLSX writers. Only the database and the survey/organization lookups are stubbed, so a
- * change to any header, the encoding, the line endings or the sheet name fails here.
- *
- * The later export work (Analysis export, recoding) must leave this file byte-identical; these
- * assertions are the safety net for that.
- */
-
-vi.mock("@formbricks/database", () => ({
-  prisma: { response: { findMany: vi.fn() } },
-}));
-
-vi.mock("@/lib/utils/validate", () => ({ validateInputs: vi.fn() }));
-
-vi.mock("../survey/service", () => ({ getSurvey: vi.fn() }));
-
-vi.mock("../organization/service", () => ({ getOrganization: vi.fn() }));
-
-vi.mock("@/modules/survey/lib/organization", () => ({
-  getOrganizationIdFromWorkspaceId: vi.fn(() => Promise.resolve("org-123")),
-}));
-
-vi.mock("@/modules/survey/lib/survey", () => ({
-  getOrganizationBilling: vi.fn(() => Promise.resolve({ limits: {} })),
-}));
-
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getIsQuotasEnabled: vi.fn(() => Promise.resolve(false)),
-}));
-
-const language = (code: string, isDefault: boolean) => ({
-  default: isDefault,
-  enabled: true,
-  language: {
-    id: `lang-${code}`,
-    code,
-    alias: null,
-    workspaceId: "ws-1",
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  },
-});
-
-const buildSurvey = (): TSurvey => {
-  const survey = {
-    id: "survey-123",
-    name: "Standard Export Survey",
-    workspaceId: "ws-1",
-    type: "link",
-    isVerifyEmailEnabled: false,
-    languages: [language("en", true), language("ar", false)],
-    questions: [],
-    hiddenFields: { enabled: false, fieldIds: [] },
-    blocks: [
-      {
-        id: "block-1",
-        name: "Block 1",
-        elements: [
-          {
-            id: "q-text",
-            type: TSurveyElementTypeEnum.OpenText,
-            headline: { default: "Your name", ar: "اسمك" },
-            required: false,
-          },
-          {
-            id: "q-single",
-            type: TSurveyElementTypeEnum.MultipleChoiceSingle,
-            headline: { default: "Favourite colour" },
-            required: false,
-            shuffleOption: "none",
-            choices: [
-              { id: "red", label: { default: "Red", ar: "أحمر" } },
-              { id: "blue", label: { default: "Blue", ar: "أزرق" } },
-            ],
-          },
-          {
-            id: "q-multi",
-            type: TSurveyElementTypeEnum.MultipleChoiceMulti,
-            headline: { default: "Fruits" },
-            required: false,
-            shuffleOption: "none",
-            choices: [
-              { id: "apple", label: { default: "Apple", ar: "تفاح" } },
-              { id: "pear", label: { default: "Pear", ar: "كمثرى" } },
-            ],
-          },
-          {
-            id: "q-rank",
-            type: TSurveyElementTypeEnum.Ranking,
-            headline: { default: "Rank these" },
-            required: false,
-            shuffleOption: "none",
-            choices: [
-              { id: "first", label: { default: "First", ar: "الأول" } },
-              { id: "second", label: { default: "Second", ar: "الثاني" } },
-            ],
-          },
-          {
-            id: "q-matrix",
-            type: TSurveyElementTypeEnum.Matrix,
-            headline: { default: "Rate us" },
-            required: false,
-            shuffleOption: "none",
-            rows: [
-              { id: "speed", label: { default: "Speed", ar: "السرعة" } },
-              { id: "quality", label: { default: "Quality", ar: "الجودة" } },
-            ],
-            columns: [
-              { id: "good", label: { default: "Good", ar: "جيد" } },
-              { id: "great", label: { default: "Great", ar: "ممتاز" } },
-            ],
-          },
-        ],
-      },
-    ],
-  };
-  return { ...survey, embeddedFields: embeddedFieldsFromLegacyInput(survey) } as unknown as TSurvey;
+/** The file as the route sends it: CSV as text, Excel as base64 (which `parseSheet` reads back). */
+const download = async (format: "csv" | "xlsx") => {
+  const bytes = await writeStandardExport(await openStandardExport({ surveyId: "survey-123" }), format);
+  return { fileContents: bytes.toString(format === "csv" ? "utf8" : "base64") };
 };
-
-const baseRow = {
-  surveyId: "survey-123",
-  updatedAt: new Date("2026-03-01T10:00:00.000Z"),
-  finished: true,
-  endingId: null,
-  meta: {},
-  ttc: {},
-  variables: {},
-  contactAttributes: {},
-  singleUseId: null,
-  displayId: null,
-  contact: null,
-  tags: [],
-  quotaLinks: [],
-};
-
-const defaultLanguageRow = {
-  ...baseRow,
-  id: "response-en",
-  createdAt: new Date("2026-03-01T10:00:00.000Z"),
-  language: "default",
-  data: {
-    "q-text": "Alice",
-    "q-single": "Red",
-    "q-multi": ["Apple", "Pear"],
-    "q-rank": ["Second", "First"],
-    "q-matrix": { Speed: "Good", Quality: "Great" },
-  },
-};
-
-const arabicRow = {
-  ...baseRow,
-  id: "response-ar",
-  createdAt: new Date("2026-03-01T09:00:00.000Z"),
-  language: "ar",
-  data: {
-    "q-text": "ليلى",
-    "q-single": "أزرق",
-    "q-multi": ["تفاح"],
-    "q-rank": ["الثاني", "الأول"],
-    "q-matrix": { السرعة: "جيد", الجودة: "ممتاز" },
-  },
-};
-
-const download = (format: "csv" | "xlsx") => getResponseDownloadFile("survey-123", format);
 
 const parseSheet = (base64: string) => {
   const wb = xlsx.read(Buffer.from(base64, "base64"), { type: "buffer" });
@@ -185,13 +25,6 @@ const parseSheet = (base64: string) => {
     }),
   };
 };
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  vi.mocked(getSurvey).mockResolvedValue(buildSurvey());
-  vi.mocked(getOrganization).mockResolvedValue({ displayTimeZone: "UTC" } as never);
-  vi.mocked(prisma.response.findMany).mockResolvedValue([defaultLanguageRow, arabicRow] as never);
-});
 
 describe("Standard export file shape", () => {
   test("CSV has no byte-order mark, uses LF line endings and quotes every header", async () => {
@@ -288,5 +121,107 @@ describe("Standard export matrix", () => {
     const lines = (await download("csv")).fileContents.split("\n");
 
     expect(lines[2].endsWith('"جيد","ممتاز"')).toBe(true);
+  });
+});
+
+describe("openStandardExport", () => {
+  const readRows = async (exported: Awaited<ReturnType<typeof openStandardExport>>) => {
+    const rows: Record<string, string | number>[] = [];
+    for await (const batch of exported.rows()) rows.push(...batch);
+    return rows;
+  };
+
+  /** `count` responses, newest first, read the way Prisma pages them (the key pass 5,000 a query, the rows 1,000). */
+  const manyResponses = (count: number) => {
+    const all = Array.from({ length: count }, (_, i) => ({
+      ...defaultLanguageRow,
+      id: `response-${String(i).padStart(5, "0")}`,
+      createdAt: new Date(Date.UTC(2026, 2, 1) - i * 1000),
+      contactAttributes: i === count - 1 ? { plan: "pro" } : {},
+    }));
+    vi.mocked(prisma.response.count).mockResolvedValue(count);
+    stubFindMany(createInMemoryResponseFindMany(all));
+    return all;
+  };
+
+  test("reports the response count and the header row before it reads a single row", async () => {
+    const exported = await openStandardExport({ surveyId: "survey-123" });
+
+    expect(exported.responseCount).toBe(2);
+    expect(exported.headers.slice(0, 3)).toEqual(["No.", "Response ID", "Timestamp"]);
+    // The pass over the contact attributes reads; the rows come only when asked for.
+    expect(readCalls()).toHaveLength(1);
+    expect(readCalls()[0][0]).toMatchObject({
+      select: { id: true, createdAt: true, contactAttributes: true },
+    });
+  });
+
+  test("a contact attribute of any response, however far down, is a person column", async () => {
+    manyResponses(1500);
+
+    const exported = await openStandardExport({ surveyId: "survey-123" });
+
+    expect(exported.headers).toContain("person.plan");
+  });
+
+  test("with the person columns switched off, the pass over the contact attributes is skipped", async () => {
+    const exported = await openStandardExport({ surveyId: "survey-123", excludedColumns: ["person"] });
+
+    expect(readCalls()).toHaveLength(0);
+    expect(exported.headers.some((header) => header.startsWith("person."))).toBe(false);
+  });
+
+  test("rows number the responses across batches, 1 to N, each response once", async () => {
+    manyResponses(2300);
+
+    const exported = await openStandardExport({ surveyId: "survey-123" });
+    const batchSizes: number[] = [];
+    const rows: Record<string, string | number>[] = [];
+    for await (const batch of exported.rows()) {
+      batchSizes.push(batch.length);
+      rows.push(...batch);
+    }
+
+    expect(batchSizes).toEqual([1000, 1000, 300]);
+    expect(rows.map((row) => row["No."])).toEqual(Array.from({ length: 2300 }, (_, i) => i + 1));
+    expect(new Set(rows.map((row) => row["Response ID"])).size).toBe(2300);
+    expect(rows.at(-1)?.["person.plan"]).toBe("pro");
+  });
+
+  test("an export with no responses has its header row and no rows", async () => {
+    vi.mocked(prisma.response.count).mockResolvedValue(0);
+    stubFindMany(() => Promise.resolve([]));
+
+    const exported = await openStandardExport({ surveyId: "survey-123" });
+
+    expect(await readRows(exported)).toEqual([]);
+    const csv = (await writeStandardExport(exported, "csv")).toString("utf8");
+    expect(csv).toBe(exported.headers.map((header) => `"${header}"`).join(","));
+  });
+
+  test("a request that is aborted stops the read before the next query", async () => {
+    manyResponses(2300);
+    const controller = new AbortController();
+    const exported = await openStandardExport({ surveyId: "survey-123", signal: controller.signal });
+    vi.mocked(prisma.response.findMany).mockClear();
+
+    const batches = exported.rows();
+    await batches.next();
+    expect(vi.mocked(prisma.response.findMany)).toHaveBeenCalledTimes(1);
+    controller.abort();
+
+    await expect(batches.next()).rejects.toBeInstanceOf(ExportCancelledError);
+    expect(vi.mocked(prisma.response.findMany)).toHaveBeenCalledTimes(1);
+  });
+
+  test("a request that is already aborted stops before the first query", async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(
+      openStandardExport({ surveyId: "survey-123", signal: controller.signal })
+    ).rejects.toBeInstanceOf(ExportCancelledError);
+    expect(vi.mocked(getSurvey)).not.toHaveBeenCalled();
+    expect(vi.mocked(prisma.response.findMany)).not.toHaveBeenCalled();
   });
 });

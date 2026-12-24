@@ -45,19 +45,17 @@ import { filterComboboxOption } from "./lib/search";
  * is what keeps a long menu inside the viewport.
  */
 const POPOVER_MAX_HEIGHT = "min(20rem, var(--radix-dropdown-menu-content-available-height, 20rem))";
+/** How long the pointer may cross other options on its way into an open submenu: the same as Radix. */
+const SUBMENU_GRACE_MS = 300;
 /** The popover's own `p-1`, top and bottom. */
 const POPOVER_PADDING = "0.5rem";
 
 /**
- * Cap the option list at the popover's height minus its chrome, so the list is the only thing that
- * can scroll. Sized any taller — it used to be a flat `400px` against a 320px popover — the list
- * scrolls internally *and* overflows the popover, which then scrolls too, and the dropdown renders
- * two nested scrollbars. The search row is `h-8` plus its 1px bottom border.
+ * Cap the menu's content at the popover's height, so the list, the only part that shrinks, is the only
+ * thing that can scroll. Any taller, the list scrolls internally *and* overflows the popover, which then
+ * scrolls too, and the dropdown renders two nested scrollbars.
  */
-const getOptionListMaxHeight = (showSearch: boolean): string =>
-  showSearch
-    ? `calc(${POPOVER_MAX_HEIGHT} - ${POPOVER_PADDING} - 2rem - 1px)`
-    : `calc(${POPOVER_MAX_HEIGHT} - ${POPOVER_PADDING})`;
+const MENU_CONTENT_MAX_HEIGHT = `calc(${POPOVER_MAX_HEIGHT} - ${POPOVER_PADDING})`;
 
 export interface TComboboxOption {
   icon?: ForwardRefExoticComponent<Omit<LucideProps, "ref"> & RefAttributes<SVGSVGElement>>;
@@ -70,6 +68,10 @@ export interface TComboboxOption {
   disabled?: boolean;
   /** A short mark before the icon in the list, such as a block's number. Not shown once picked. */
   leading?: string;
+  /** A second line under the label in the list, such as a member's attributes. Not searched. */
+  description?: string;
+  /** Extra words the search matches besides the label, such as a member's email. */
+  keywords?: string[];
   /**
    * An operator's symbol ("+", "×", ">="), drawn as a pill before the label, in the list and once
    * picked, so pickers match how a rule reads elsewhere.
@@ -113,7 +115,19 @@ export interface InputComboboxProps {
   readonly allowMultiSelect?: boolean;
   readonly showCheckIcon?: boolean;
   readonly comboboxClasses?: string;
-  readonly emptyDropdownText?: string;
+  /** Shown when no option is listed; `null` shows nothing, such as next to a `notice` that says why. */
+  readonly emptyDropdownText?: string | null;
+  /** Shown above the list whether or not it has options: a failed load, with a button to retry. */
+  readonly notice?: React.ReactNode;
+  /**
+   * Opens the list from this element (a `Button`) instead of the select-style box, for a list that
+   * runs an action rather than holding a value.
+   */
+  readonly trigger?: React.ReactElement;
+  /** Which edge of the trigger the list lines up with. */
+  readonly dropdownAlign?: "start" | "center" | "end";
+  /** Called as the list opens and closes, to load its options on first open, say. */
+  readonly onOpenChange?: (open: boolean) => void;
   /**
    * Hands the search to the caller, which filters `options` itself — on the server, for a list too
    * long to load whole. The built-in filter is off then, and the search resets to "" on close.
@@ -199,7 +213,7 @@ function getOptionKeywords(option: TComboboxOption): string[] {
   // name (ENG-1853), and the spelling on screen has to be one the search box matches — the recall
   // picker already matches on it. cmdk searches `value` (the storage key) and these keywords, and the
   // library key is neither by default.
-  return option.meta?.hint ? [option.label, option.meta.hint] : [option.label];
+  return [option.label, ...(option.meta?.hint ? [option.meta.hint] : []), ...(option.keywords ?? [])];
 }
 
 function hasOptionDetails(option: TComboboxOption): boolean {
@@ -208,6 +222,56 @@ function hasOptionDetails(option: TComboboxOption): boolean {
 
 function getOptionItemClassName(wrap = false): string {
   return wrap ? "px-2" : "truncate px-2";
+}
+
+/**
+ * A menu swallows Tab, so a button in the empty state (Retry) could not be reached from the search box:
+ * Tab moves to it instead.
+ */
+const focusNoticeButton = (event: React.KeyboardEvent<HTMLInputElement>) => {
+  if (event.key !== "Tab") return;
+  event.currentTarget
+    .closest("[data-slot=command]")
+    ?.querySelector<HTMLElement>("[data-slot=combobox-notice] button")
+    ?.focus();
+};
+
+const ComboboxNotice = ({
+  children,
+  onLeave,
+}: Readonly<{ children: React.ReactNode; onLeave: () => void }>) => {
+  if (!children) return null;
+  return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- keeps the keys pressed on a button in here from reaching the option list around it
+    <div
+      role="alert"
+      data-slot="combobox-notice"
+      className="shrink-0 border-b border-slate-100 px-3 py-2 text-xs font-medium text-slate-500"
+      onKeyDown={(event) => {
+        // The list would take Enter and Space for picking an option, not for a button in here.
+        if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+        if (event.key === "Tab") onLeave();
+      }}>
+      {children}
+    </div>
+  );
+};
+
+/** What the list says when it has no option to show; `null` says nothing. */
+const ComboboxEmpty = ({ text }: Readonly<{ text?: string | null }>) => {
+  const { t } = useTranslation();
+  if (text === null) return null;
+  return (
+    <CommandEmpty className="mx-2 my-0 text-xs font-semibold text-slate-500">
+      {text ?? t("workspace.surveys.edit.no_option_found")}
+    </CommandEmpty>
+  );
+};
+
+function getDropdownWidthClassName(wide: boolean): string {
+  return wide
+    ? "w-max max-w-[min(36rem,calc(100vw-2rem))] min-w-(--radix-dropdown-menu-trigger-width)"
+    : "w-(--radix-dropdown-menu-trigger-width)";
 }
 
 /**
@@ -239,6 +303,32 @@ function ComboboxOptionLabel({
   const labelClassName = wrap
     ? "min-w-0 break-words whitespace-normal text-slate-900"
     : "truncate text-slate-900";
+  const label = hasOptionDetails(option) ? (
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      <span className={labelClassName}>{option.label}</span>
+      {option.meta?.badge && (
+        <span className="shrink-0 rounded-sm bg-slate-100 px-1.5 py-0.5 text-xs font-normal text-slate-500">
+          {option.meta.badge}
+        </span>
+      )}
+      {/*
+        The hint sits at the end of the row rather than under the label so a column of them lines
+        up and can be scanned on its own. It is what an identifier looks like where it is used —
+        a URL parameter, an integration payload key — so it is set in mono, and `ml-auto` pins it
+        right even when the label is short. `min-w-0` on both halves keeps the truncation on
+        whichever one is actually too long.
+      */}
+      {option.meta?.hint && (
+        <span className="ml-auto max-w-[45%] truncate font-mono text-xs font-normal text-slate-500">
+          {option.meta.hint}
+        </span>
+      )}
+    </span>
+  ) : (
+    <span className={option.symbolOnly && option.symbol !== undefined ? "sr-only" : labelClassName}>
+      {option.label}
+    </span>
+  );
   return (
     <>
       {/* Every row keeps the check's room, so picked and unpicked labels line up (jobenjada #28). */}
@@ -265,31 +355,15 @@ function ComboboxOptionLabel({
           unoptimized={isExternalImageSrc(option.imgSrc)}
         />
       )}
-      {hasOptionDetails(option) ? (
-        <span className="flex min-w-0 flex-1 items-center gap-2">
-          <span className={labelClassName}>{option.label}</span>
-          {option.meta?.badge && (
-            <span className="shrink-0 rounded-sm bg-slate-100 px-1.5 py-0.5 text-xs font-normal text-slate-500">
-              {option.meta.badge}
-            </span>
-          )}
-          {/*
-            The hint sits at the end of the row rather than under the label so a column of them lines
-            up and can be scanned on its own. It is what an identifier looks like where it is used —
-            a URL parameter, an integration payload key — so it is set in mono, and `ml-auto` pins it
-            right even when the label is short. `min-w-0` on both halves keeps the truncation on
-            whichever one is actually too long.
-          */}
-          {option.meta?.hint && (
-            <span className="ml-auto max-w-[45%] truncate font-mono text-xs font-normal text-slate-500">
-              {option.meta.hint}
-            </span>
-          )}
+      {option.description ? (
+        <span className="min-w-0 flex-1">
+          <span className="flex min-w-0">{label}</span>
+          <span className={cn("block text-xs text-slate-500", !wrap && "truncate")}>
+            {option.description}
+          </span>
         </span>
       ) : (
-        <span className={option.symbolOnly && option.symbol !== undefined ? "sr-only" : labelClassName}>
-          {option.label}
-        </span>
+        label
       )}
     </>
   );
@@ -330,7 +404,7 @@ function SelectedChips({ options }: Readonly<{ options: TComboboxOption[] }>) {
   useLayoutEffect(() => {
     const box = boxRef.current;
     const measure = measureRef.current;
-    if (!box || !measure || typeof ResizeObserver === "undefined") return;
+    if (!box || !measure || typeof ResizeObserver === "undefined") return undefined;
     // A ResizeObserver reports once as soon as it observes, so this also runs on mount.
     const observer = new ResizeObserver(() => {
       const widths = Array.from(measure.children).map((chip) => (chip as HTMLElement).offsetWidth);
@@ -417,10 +491,14 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
   showCheckIcon = false,
   comboboxClasses,
   emptyDropdownText,
+  notice,
   onSearchChange,
   iconClassName = "h-5 w-5 text-slate-400",
   wideDropdown = false,
   dropdownClassName,
+  trigger,
+  dropdownAlign = "start",
+  onOpenChange,
   disabled = false,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
@@ -432,6 +510,9 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
   const [isClearing, setIsClearing] = useState(false);
   const [open, setOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const isReturningFocusToSearch = useRef(false);
+  const [openSubmenu, setOpenSubmenu] = useState<TComboboxOption["value"] | null>(null);
+  const submenuCloseTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const listRef = useRef<HTMLDivElement>(null);
 
   const resetListScroll = () => {
@@ -455,8 +536,16 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
     withInput
   );
 
+  const keepSubmenuOpen = () => clearTimeout(submenuCloseTimer.current);
+  // The other options are cmdk items, which Radix does not know: hovering one closes no submenu by itself.
+  const closeSubmenuSoon = () => {
+    keepSubmenuOpen();
+    submenuCloseTimer.current = setTimeout(() => setOpenSubmenu(null), SUBMENU_GRACE_MS);
+  };
+
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
+    onOpenChange?.(next);
     // The search box unmounts with the menu, so the caller's search has to start over with it.
     if (!next) onSearchChange?.("");
   };
@@ -542,6 +631,221 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
   const isSelected = (option: TComboboxOption) =>
     Array.isArray(localValue) ? localValue.includes(option.value as string) : localValue === option.value;
 
+  const menu = (
+    <DropdownMenu open={disabled ? false : open} onOpenChange={disabled ? undefined : handleOpenChange}>
+      <DropdownMenuTrigger asChild>
+        {trigger ?? (
+          <div
+            id={id}
+            // eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- the trigger of a searchable, multi-select dropdown, which a native <select> cannot be
+            role="combobox"
+            tabIndex={disabled ? -1 : 0}
+            aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
+            aria-describedby={ariaDescribedBy}
+            aria-invalid={ariaInvalid}
+            aria-controls="options"
+            aria-expanded={open}
+            aria-disabled={disabled || undefined}
+            // Next to the input or date picker the trigger is a fixed 40px chevron, and they take the
+            // rest. It must not also grow: a `flex-1` (basis 0) here squeezed it to nothing beside a
+            // full-width input, which hid the picker (jobenjada review #21), and split the row in half
+            // beside the date picker (#29).
+            className={cn(
+              "z-10 flex h-full w-full min-w-0 flex-1 cursor-pointer items-center overflow-hidden bg-white pr-2 text-sm",
+              {
+                "w-10 flex-none justify-center pr-0": withInput && inputType !== "dropdown",
+                "pointer-events-none": isClearing || disabled,
+                "cursor-not-allowed bg-transparent": disabled,
+              }
+            )}>
+            {inputType === "dropdown" ? (
+              <div className="min-w-0 flex-1 truncate px-2 text-sm">{renderDisplayValue()}</div>
+            ) : (
+              placeholder && (
+                <span className="min-w-0 flex-1 truncate px-2 text-sm text-slate-400">{placeholder}</span>
+              )
+            )}
+            {clearable && inputType === "dropdown" ? (
+              <XIcon
+                className={cn("size-5 shrink-0 text-slate-300 hover:text-slate-400", {
+                  "pointer-events-auto": isClearing,
+                })}
+                onMouseEnter={() => setIsClearing(true)}
+                onMouseLeave={() => setIsClearing(false)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleClear();
+                }}
+              />
+            ) : (
+              <ChevronDownIcon
+                className={cn(
+                  "size-5 shrink-0 text-slate-300 group-hover/icon:text-slate-400",
+                  // Pin the chevron to the right even when there's no value/placeholder to render a
+                  // leading flex-1 element — otherwise it collapses to the left and looks broken.
+                  // Skip in the centered icon-only (withInput) variant so it stays centered.
+                  !(withInput && inputType !== "dropdown") && "ml-auto"
+                )}
+              />
+            )}
+          </div>
+        )}
+      </DropdownMenuTrigger>
+
+      <DropdownMenuContent
+        side="bottom"
+        align={dropdownAlign}
+        className={cn(
+          "min-w-52 overflow-y-hidden",
+          getDropdownWidthClassName(wideDropdown),
+          dropdownClassName
+        )}
+        // Radix focuses the menu itself on open, and inside a dialog's focus trap that wins over
+        // the search's `autoFocus`. Hand that focus to the search, so typing right after opening
+        // filters the list.
+        onFocus={(event) => {
+          if (!showSearch || event.target !== event.currentTarget) return;
+          searchRef.current?.focus({ preventScroll: true });
+        }}
+        data-testid="dropdown-menu-content">
+        <Command
+          className="flex h-full w-full flex-col overflow-hidden"
+          style={{ maxHeight: MENU_CONTENT_MAX_HEIGHT }}
+          filter={filterComboboxOption}
+          shouldFilter={!onSearchChange}>
+          {showSearch ? (
+            <div className="shrink-0 border-b border-slate-100">
+              <CommandInput
+                placeholder={resolvedSearchPlaceholder}
+                className="h-8 border-none placeholder-slate-300 outline-hidden"
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- Radix DropdownMenu exposes no onOpenAutoFocus; the menu's search field takes focus when the user opens it
+                autoFocus
+                ref={searchRef}
+                onKeyDown={focusNoticeButton}
+                onValueChange={(search) => {
+                  resetListScroll();
+                  onSearchChange?.(search);
+                }}
+              />
+            </div>
+          ) : (
+            // eslint-disable-next-line jsx-a11y/no-autofocus, jsx-a11y/no-aria-hidden-on-focusable -- an invisible focus target that parks focus inside the opened menu when it has no search field, so the keyboard reaches the option list
+            <button autoFocus className="sr-only" aria-hidden type="button" />
+          )}
+
+          <ComboboxNotice onLeave={() => searchRef.current?.focus()}>{notice}</ComboboxNotice>
+
+          <CommandList
+            ref={listRef}
+            className="subtle-scrollbar max-h-none min-h-0 overflow-y-auto border-0 p-1">
+            <ComboboxEmpty text={emptyDropdownText} />
+
+            {options && options.length > 0 && (
+              <CommandGroup className="p-0">
+                {options.map((opt) => (
+                  <CommandItem
+                    key={opt.value}
+                    value={String(opt.value)}
+                    keywords={getOptionKeywords(opt)}
+                    disabled={opt.disabled}
+                    onSelect={() => handleSelect(opt)}
+                    className={getOptionItemClassName(wideDropdown)}>
+                    <ComboboxOptionLabel
+                      option={opt}
+                      iconClassName={iconClassName}
+                      showCheckIcon={showCheckIcon}
+                      selected={isSelected(opt)}
+                      wrap={wideDropdown}
+                    />
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+
+            {groupedOptions?.map((group, gi) => (
+              <Fragment key={gi}>
+                {gi > 0 && <CommandSeparator className="my-1 bg-slate-200" />}
+                {/* A group without a label draws no heading: a lone entry above the others. */}
+                <CommandGroup
+                  heading={group.label || undefined}
+                  className="p-0 [&_[cmdk-group-heading]]:text-slate-500 **:[[cmdk-group-heading]]:pt-0 **:[[cmdk-group-heading]]:pb-2"
+                  tabIndex={0}>
+                  {group.options.map((opt) =>
+                    opt.children ? (
+                      <CommandItem
+                        key={opt.value}
+                        value={String(opt.value)}
+                        keywords={getOptionKeywords(opt)}
+                        className="flex w-full items-center justify-center p-0">
+                        <DropdownMenuSub
+                          key={opt.value}
+                          open={openSubmenu === opt.value}
+                          onOpenChange={(next) => setOpenSubmenu(next ? opt.value : null)}>
+                          <DropdownMenuSubTrigger
+                            className="w-full"
+                            onPointerEnter={keepSubmenuOpen}
+                            onFocus={(e) => {
+                              if (e.relatedTarget === searchRef.current) {
+                                isReturningFocusToSearch.current = true;
+                                searchRef.current?.focus();
+                                isReturningFocusToSearch.current = false;
+                              }
+                            }}>
+                            {/* The option's badge too: a matrix says it is one (jobenjada review #27). */}
+                            <div className="flex w-full min-w-0 items-center gap-2">
+                              <ComboboxOptionLabel
+                                option={opt}
+                                iconClassName={iconClassName}
+                                showCheckIcon={showCheckIcon}
+                                selected={isSelected(opt)}
+                              />
+                            </div>
+                          </DropdownMenuSubTrigger>
+                          {/* Wide enough for "Editor (grid · …)" on one line; the chosen one is checked. */}
+                          <DropdownMenuSubContent
+                            alignOffset={4}
+                            className="w-max max-w-80 min-w-48 p-1"
+                            onPointerEnter={keepSubmenuOpen}
+                            // Hovering the row hands focus straight back to the search. Radix reads that
+                            // as focus leaving the submenu and would close it under the pointer.
+                            onFocusOutside={(event) => {
+                              if (isReturningFocusToSearch.current) event.preventDefault();
+                            }}>
+                            {opt.children.map((child) => renderSubmenuChild(child, handleSelect, isSelected))}
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                      </CommandItem>
+                    ) : (
+                      <CommandItem
+                        key={opt.value}
+                        value={String(opt.value)}
+                        keywords={getOptionKeywords(opt)}
+                        disabled={opt.disabled}
+                        onSelect={() => handleSelect(opt)}
+                        onPointerEnter={closeSubmenuSoon}
+                        className={getOptionItemClassName(wideDropdown)}>
+                        <ComboboxOptionLabel
+                          option={opt}
+                          iconClassName={iconClassName}
+                          showCheckIcon={showCheckIcon}
+                          selected={isSelected(opt)}
+                          wrap={wideDropdown}
+                        />
+                      </CommandItem>
+                    )
+                  )}
+                </CommandGroup>
+              </Fragment>
+            ))}
+          </CommandList>
+        </Command>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  if (trigger) return menu;
+
   return (
     // The height lives on this wrapper rather than on the trigger below: the wrapper clips its children
     // (overflow-hidden), so a fixed-height trigger inside a shorter wrapper (comboboxClasses="h-9") gets
@@ -604,202 +908,7 @@ export const InputCombobox: React.FC<InputComboboxProps> = ({
         />
       )}
 
-      <DropdownMenu open={disabled ? false : open} onOpenChange={disabled ? undefined : handleOpenChange}>
-        <DropdownMenuTrigger asChild>
-          <div
-            id={id}
-            // eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- the trigger of a searchable, multi-select dropdown, which a native <select> cannot be
-            role="combobox"
-            tabIndex={disabled ? -1 : 0}
-            aria-label={ariaLabel}
-            aria-labelledby={ariaLabelledBy}
-            aria-describedby={ariaDescribedBy}
-            aria-invalid={ariaInvalid}
-            aria-controls="options"
-            aria-expanded={open}
-            aria-disabled={disabled || undefined}
-            // Next to the input or date picker the trigger is a fixed 40px chevron, and they take the
-            // rest. It must not also grow: a `flex-1` (basis 0) here squeezed it to nothing beside a
-            // full-width input, which hid the picker (jobenjada review #21), and split the row in half
-            // beside the date picker (#29).
-            className={cn(
-              "z-10 flex h-full w-full min-w-0 flex-1 cursor-pointer items-center overflow-hidden bg-white pr-2 text-sm",
-              {
-                "w-10 flex-none justify-center pr-0": withInput && inputType !== "dropdown",
-                "pointer-events-none": isClearing || disabled,
-                "cursor-not-allowed bg-transparent": disabled,
-              }
-            )}>
-            {inputType === "dropdown" ? (
-              <div className="min-w-0 flex-1 truncate px-2 text-sm">{renderDisplayValue()}</div>
-            ) : (
-              placeholder && (
-                <span className="min-w-0 flex-1 truncate px-2 text-sm text-slate-400">{placeholder}</span>
-              )
-            )}
-            {clearable && inputType === "dropdown" ? (
-              <XIcon
-                className={cn("size-5 shrink-0 text-slate-300 hover:text-slate-400", {
-                  "pointer-events-auto": isClearing,
-                })}
-                onMouseEnter={() => setIsClearing(true)}
-                onMouseLeave={() => setIsClearing(false)}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleClear();
-                }}
-              />
-            ) : (
-              <ChevronDownIcon
-                className={cn(
-                  "size-5 shrink-0 text-slate-300 group-hover/icon:text-slate-400",
-                  // Pin the chevron to the right even when there's no value/placeholder to render a
-                  // leading flex-1 element — otherwise it collapses to the left and looks broken.
-                  // Skip in the centered icon-only (withInput) variant so it stays centered.
-                  !(withInput && inputType !== "dropdown") && "ml-auto"
-                )}
-              />
-            )}
-          </div>
-        </DropdownMenuTrigger>
-
-        <DropdownMenuContent
-          side="bottom"
-          align="start"
-          className={cn(
-            "min-w-52 overflow-y-hidden",
-            wideDropdown
-              ? "w-max max-w-[min(36rem,calc(100vw-2rem))] min-w-(--radix-dropdown-menu-trigger-width)"
-              : "w-(--radix-dropdown-menu-trigger-width)",
-            dropdownClassName
-          )}
-          // Radix focuses the menu itself on open, and inside a dialog's focus trap that wins over
-          // the search's `autoFocus`. Hand that focus to the search, so typing right after opening
-          // filters the list.
-          onFocus={(event) => {
-            if (!showSearch || event.target !== event.currentTarget) return;
-            searchRef.current?.focus({ preventScroll: true });
-          }}
-          data-testid="dropdown-menu-content">
-          <Command
-            className="flex h-full w-full flex-col overflow-hidden"
-            filter={filterComboboxOption}
-            shouldFilter={!onSearchChange}>
-            {showSearch ? (
-              <div className="border-b border-slate-100">
-                <CommandInput
-                  placeholder={resolvedSearchPlaceholder}
-                  className="h-8 border-none placeholder-slate-300 outline-hidden"
-                  // eslint-disable-next-line jsx-a11y/no-autofocus -- Radix DropdownMenu exposes no onOpenAutoFocus; the menu's search field takes focus when the user opens it
-                  autoFocus
-                  ref={searchRef}
-                  onValueChange={(search) => {
-                    resetListScroll();
-                    onSearchChange?.(search);
-                  }}
-                />
-              </div>
-            ) : (
-              // eslint-disable-next-line jsx-a11y/no-autofocus, jsx-a11y/no-aria-hidden-on-focusable -- an invisible focus target that parks focus inside the opened menu when it has no search field, so the keyboard reaches the option list
-              <button autoFocus className="sr-only" aria-hidden type="button" />
-            )}
-
-            <CommandList
-              ref={listRef}
-              className="subtle-scrollbar max-h-none overflow-y-auto border-0 p-1"
-              style={{ maxHeight: getOptionListMaxHeight(showSearch) }}>
-              <CommandEmpty className="mx-2 my-0 text-xs font-semibold text-slate-500">
-                {emptyDropdownText ?? t("workspace.surveys.edit.no_option_found")}
-              </CommandEmpty>
-
-              {options && options.length > 0 && (
-                <CommandGroup className="p-0">
-                  {options.map((opt) => (
-                    <CommandItem
-                      key={opt.value}
-                      value={String(opt.value)}
-                      keywords={getOptionKeywords(opt)}
-                      disabled={opt.disabled}
-                      onSelect={() => handleSelect(opt)}
-                      className={getOptionItemClassName(wideDropdown)}>
-                      <ComboboxOptionLabel
-                        option={opt}
-                        iconClassName={iconClassName}
-                        showCheckIcon={showCheckIcon}
-                        selected={isSelected(opt)}
-                        wrap={wideDropdown}
-                      />
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-
-              {groupedOptions?.map((group, gi) => (
-                <Fragment key={gi}>
-                  {gi > 0 && <CommandSeparator className="my-1 bg-slate-200" />}
-                  <CommandGroup className="p-0" tabIndex={0}>
-                    {/* A group without a label draws no heading: a lone entry above the others. */}
-                    {group.label !== "" && (
-                      <div className="px-2 pb-2 text-xs font-medium text-slate-500">{group.label}</div>
-                    )}
-                    {group.options.map((opt) =>
-                      opt.children ? (
-                        <CommandItem
-                          key={opt.value}
-                          value={String(opt.value)}
-                          keywords={getOptionKeywords(opt)}
-                          className="flex w-full items-center justify-center p-0">
-                          <DropdownMenuSub key={opt.value}>
-                            <DropdownMenuSubTrigger
-                              className="w-full"
-                              onFocus={(e) => {
-                                if (e.relatedTarget === searchRef.current) {
-                                  searchRef.current?.focus();
-                                }
-                              }}>
-                              {/* The option's badge too: a matrix says it is one (jobenjada review #27). */}
-                              <div className="flex w-full min-w-0 items-center gap-2">
-                                <ComboboxOptionLabel
-                                  option={opt}
-                                  iconClassName={iconClassName}
-                                  showCheckIcon={showCheckIcon}
-                                  selected={isSelected(opt)}
-                                />
-                              </div>
-                            </DropdownMenuSubTrigger>
-                            {/* Wide enough for "Editor (grid · …)" on one line; the chosen one is checked. */}
-                            <DropdownMenuSubContent alignOffset={4} className="w-max max-w-80 min-w-48 p-1">
-                              {opt.children.map((child) =>
-                                renderSubmenuChild(child, handleSelect, isSelected)
-                              )}
-                            </DropdownMenuSubContent>
-                          </DropdownMenuSub>
-                        </CommandItem>
-                      ) : (
-                        <CommandItem
-                          key={opt.value}
-                          value={String(opt.value)}
-                          keywords={getOptionKeywords(opt)}
-                          disabled={opt.disabled}
-                          onSelect={() => handleSelect(opt)}
-                          className={getOptionItemClassName(wideDropdown)}>
-                          <ComboboxOptionLabel
-                            option={opt}
-                            iconClassName={iconClassName}
-                            showCheckIcon={showCheckIcon}
-                            selected={isSelected(opt)}
-                            wrap={wideDropdown}
-                          />
-                        </CommandItem>
-                      )
-                    )}
-                  </CommandGroup>
-                </Fragment>
-              ))}
-            </CommandList>
-          </Command>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {menu}
     </div>
   );
 };

@@ -198,8 +198,8 @@ describe("GET /api/internal/feedback-datasets/{datasetId}", () => {
 
   test("checks the caller against the dataset's own organization, and answers a missing dataset the same", async () => {
     mocks.getOrganizationIdFromDirectoryId.mockResolvedValue(OTHER_ORG_ID);
-    mocks.can.mockImplementation(
-      async (_actor: unknown, _action: string, resource: { id: string }) => resource.id === ORG_ID
+    mocks.can.mockImplementation((_actor: unknown, _action: string, resource: { id: string }) =>
+      Promise.resolve(resource.id === ORG_ID)
     );
     const otherOrganization = await read();
 
@@ -272,16 +272,16 @@ describe("dataset input limits", () => {
     ["update", 200, (body: unknown) => update(body)],
   ])(
     "%s: takes a 255-character name and 500 workspaces, and answers 400 naming the field one past either",
-    async (_label, ok, send) => {
+    async (_label, ok, sendRequest) => {
       expect(
-        (await send({ name: "a".repeat(255), workspaceIds: workspaceIds(PICKED_ITEMS_MAX) })).status
+        (await sendRequest({ name: "a".repeat(255), workspaceIds: workspaceIds(PICKED_ITEMS_MAX) })).status
       ).toBe(ok);
 
       for (const [field, body] of [
         ["name", { name: "a".repeat(256) }],
         ["workspaceIds", { name: "Support", workspaceIds: workspaceIds(PICKED_ITEMS_MAX + 1) }],
       ] as const) {
-        const response = await send(body);
+        const response = await sendRequest(body);
         expect(response.status).toBe(400);
         expect((await response.json()).invalid_params).toEqual([expect.objectContaining({ name: field })]);
       }

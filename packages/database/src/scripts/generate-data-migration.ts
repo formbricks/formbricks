@@ -4,6 +4,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -118,6 +119,6 @@ export const ${migrationName}: MigrationScript = {
 }
 
 createMigration().catch((error: unknown) => {
-  logger.fatal(error, "An error occurred while creating the migration");
+  logger.fatal(loggableError(error), "An error occurred while creating the migration");
   process.exit(1);
 });

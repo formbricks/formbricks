@@ -35,10 +35,25 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
     file: "app/api/v3/surveys/no-conditional-expect.test.ts",
     severity: "error",
   },
-  "app/api/v3/surveys, a backlog file (ENG-8249)": {
-    file: "app/api/v3/surveys/schemas.test.ts",
-    severity: undefined,
-  },
+  ...Object.fromEntries(
+    [
+      "parse-v3-surveys-list-query",
+      "prepare",
+      "prepare.invalid-stored-survey",
+      "prepare.patch",
+      "reference-validation",
+      "schemas",
+      "schemas.app-surveys",
+      "schemas.block-operations",
+      "schemas.bounds",
+      "schemas.patch",
+      "serializers.language-selectors",
+      "targeting.filter-references",
+    ].map((name) => {
+      const file = `app/api/v3/surveys/${name}.test.ts`;
+      return [file, { file, severity: "error" as const }];
+    })
+  ),
   "app/api/v1": { file: "app/api/v1/management/no-conditional-expect.test.ts", severity: "error" },
   "app/api/v2": { file: "app/api/v2/no-conditional-expect.test.ts", severity: "error" },
   "app/(app)": { file: "app/(app)/workspaces/no-conditional-expect.test.tsx", severity: "error" },
@@ -76,6 +91,12 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
   "modules/api source file": { file: "modules/api/lib/no-conditional-expect.ts", severity: undefined },
   ...Object.fromEntries(
     [
+      "modules/ee/ai-translation",
+      "modules/ee/audit-logs",
+      "modules/ee/auth",
+      "modules/ee/billing",
+      "modules/ee/contacts",
+      "modules/ee/creatives",
       "modules/ee/dashboard-access",
       "modules/ee/data-retention",
       "modules/ee/feedback-directory",
@@ -94,6 +115,14 @@ const cases: Record<string, { file: string; severity: "error" | undefined }> = {
       "modules/organization",
     ].map((dir) => [dir, { file: `${dir}/lib/no-conditional-expect.test.ts`, severity: "error" as const }])
   ),
+  "modules/ee/analysis": {
+    file: "modules/ee/analysis/lib/no-conditional-expect.integration.test.ts",
+    severity: "error",
+  },
+  "modules/ee/contacts source file": {
+    file: "modules/ee/contacts/lib/no-conditional-expect.ts",
+    severity: undefined,
+  },
   "EE source file": { file: "modules/ee/workflows/lib/no-conditional-expect.ts", severity: undefined },
   "unlisted EE module": {
     file: "modules/ee/knowledge-graphs/no-conditional-expect.test.ts",

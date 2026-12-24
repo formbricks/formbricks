@@ -86,7 +86,11 @@ describe("authenticateGatewayRequest", () => {
 
     expect(result).toEqual({ status: "invalid" });
     expect(mockLoggerWarn).toHaveBeenCalledWith(
-      { error: verifyError, hasToken: true, reason: "token_verification_failed" },
+      {
+        err: { errName: "Error", errStack: expect.any(String) },
+        hasToken: true,
+        reason: "token_verification_failed",
+      },
       "Gateway authentication failed"
     );
   });
@@ -134,7 +138,7 @@ describe("authorizeGatewayRequest", () => {
     workspacePermissions: [],
   };
 
-  const allow = async () => ({ status: "allow" as const });
+  const allow = () => Promise.resolve({ status: "allow" as const });
 
   const runAuthorization = ({
     authorize = vi.fn(allow),

@@ -19,31 +19,36 @@ const fixture = () => {
   let paused = false;
   let clock = 1000;
   const deps: QueueHandoffDependencies = {
-    read: async () => state,
-    save: vi.fn(async (patch) => {
+    read: () => Promise.resolve(state),
+    save: vi.fn((patch) => {
       Object.assign(state, patch);
+      return Promise.resolve();
     }),
     assertLock: vi.fn(async () => {}),
     queue: {
-      pause: vi.fn(async () => {
+      pause: vi.fn(() => {
         paused = true;
+        return Promise.resolve();
       }),
-      resume: vi.fn(async () => {
+      resume: vi.fn(() => {
         paused = false;
+        return Promise.resolve();
       }),
-      isPaused: async () => paused,
-      active: vi.fn(async () => 0),
+      isPaused: () => Promise.resolve(paused),
+      active: vi.fn().mockResolvedValue(0),
       close: vi.fn(),
     },
-    retireSourceConsumers: vi.fn(async () => {
+    retireSourceConsumers: vi.fn(() => {
       expect(paused).toBe(true);
       expect(state.phase).toBe("retiring_consumers");
+      return Promise.resolve();
     }),
     verifySourceConsumersAbsent: vi.fn(async () => {}),
     timeoutSeconds: 1,
     now: () => new Date(clock),
-    wait: async () => {
+    wait: () => {
       clock += 500;
+      return Promise.resolve();
     },
   };
   return { state, deps };
@@ -96,9 +101,7 @@ test("retirement interruption retains the queue pause and resumes from its check
 
 test("lock loss blocks termination and a later retry can finish draining", async () => {
   const { deps } = fixture();
-  deps.wait = async () => {
-    throw new Error("coordinator_killed");
-  };
+  deps.wait = () => Promise.reject(new Error("coordinator_killed"));
   vi.mocked(deps.queue.active).mockResolvedValueOnce(1).mockResolvedValue(0);
   await expect(handoffJobs(deps)).rejects.toThrow("coordinator_killed");
   vi.mocked(deps.assertLock).mockRejectedValueOnce(new Error("lock_lost"));
@@ -154,9 +157,7 @@ test("each source mutation rechecks queue activity under the coordinator lock", 
 
 test("a retry after the previous drain deadline gets a fresh bounded attempt", async () => {
   const { state, deps } = fixture();
-  deps.wait = async () => {
-    throw new Error("coordinator_killed");
-  };
+  deps.wait = () => Promise.reject(new Error("coordinator_killed"));
   vi.mocked(deps.queue.active).mockResolvedValueOnce(1).mockResolvedValue(0);
   await expect(handoffJobs(deps)).rejects.toThrow("coordinator_killed");
   expect(state.phase).toBe("draining_jobs");

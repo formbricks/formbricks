@@ -42,9 +42,9 @@ export const parseFileName = (contentDisposition: string | null): string | null 
   /filename="([^"]+)"/.exec(contentDisposition ?? "")?.[1] ?? null;
 
 /**
- * Requests the file and reads it to the end. The server streams CSV and zip, so `onProgress` follows the
- * bytes as they arrive and, with `rowOutput`, `onRows` the rows written so far; Excel is built whole on the
- * server and arrives in one go. The file is held as a Blob in the tab, which the browser backs with disk past
+ * Requests the file and reads it to the end. The server streams everything but an Analysis export in Excel,
+ * so `onProgress` follows the bytes as they arrive and, with `rowOutput`, `onRows` the rows written so far;
+ * that workbook is built whole on the server and arrives in one go. The file is held as a Blob in the tab, which the browser backs with disk past
  * a threshold.
  */
 export const requestExport = async ({

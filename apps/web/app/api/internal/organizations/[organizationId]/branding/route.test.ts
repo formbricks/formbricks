@@ -74,10 +74,12 @@ beforeEach(() => {
   mocks.getOrganization.mockResolvedValue({ id: ORG_ID });
   mocks.getRemoveBrandingPermission.mockResolvedValue(true);
   mocks.getOrganizationBranding.mockResolvedValue(shown);
-  mocks.updateOrganizationBranding.mockImplementation(async (_id: string, body: object) => ({
-    ...shown,
-    ...body,
-  }));
+  mocks.updateOrganizationBranding.mockImplementation((_id: string, body: object) =>
+    Promise.resolve({
+      ...shown,
+      ...body,
+    })
+  );
 });
 
 describe("PATCH /api/internal/organizations/{organizationId}/branding", () => {
@@ -192,10 +194,13 @@ describe("PATCH /api/internal/organizations/{organizationId}/branding", () => {
   });
 
   test("answers 429 once the organization's settings-write budget is spent, and changes nothing", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
       if (config.namespace === rateLimitConfigs.actions.stateMutation.namespace) {
-        throw new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60);
+        return Promise.reject(
+          new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60)
+        );
       }
+      return Promise.resolve();
     });
 
     const response = await patch({ linkSurveyBranding: false });

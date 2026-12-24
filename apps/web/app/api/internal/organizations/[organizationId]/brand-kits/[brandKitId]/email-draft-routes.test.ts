@@ -22,7 +22,7 @@ vi.mock("@/modules/email", () => ({ sendEmail: mocks.sendEmail }));
 vi.mock("@/modules/brand-kits/lib/respondent-email-branding", () => ({
   getShowFormbricksBrandingInRespondentEmails: mocks.showBranding,
 }));
-vi.mock("@/lingodotdev/server", () => ({ getTranslate: vi.fn(async () => (key: string) => key) }));
+vi.mock("@/lingodotdev/server", () => ({ getTranslate: vi.fn(() => Promise.resolve((key: string) => key)) }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({

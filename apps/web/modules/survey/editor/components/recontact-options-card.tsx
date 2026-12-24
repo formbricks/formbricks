@@ -1,12 +1,13 @@
 "use client";
 
 import { RepeatIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type Dispatch, type SetStateAction, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import type { TCreativeOpenedMode } from "@/modules/ee/creatives/lib/survey-side";
 import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
+import { formatRecontactOptions } from "@/modules/survey/editor/lib/recontact-summary-text";
 import { getRecontactSummary } from "@/modules/survey/editor/lib/settings-cards";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
@@ -29,10 +30,11 @@ interface WaitingTimeOption {
 
 interface RecontactOptionsCardProps {
   localSurvey: TSurvey;
-  setLocalSurvey: (survey: TSurvey) => void;
+  setLocalSurvey: Dispatch<SetStateAction<TSurvey>>;
   /**
    * How creatives open the survey, if any. A click ignores these settings (ENG-3579): they are
-   * switched off when only creatives open it, and noted as popup-only when it has actions too.
+   * switched off when only creatives open it, and noted as popup-only when it has actions too. A Pop-up
+   * that shows the survey follows them, so they stay on whatever else opens it.
    */
   creativeOpenedMode?: TCreativeOpenedMode | null;
 }
@@ -47,6 +49,7 @@ export const RecontactOptionsCard = ({
   const creativeNote: Record<TCreativeOpenedMode, string> = {
     creativesOnly: t("workspace.creatives.survey_side.recontact_creatives_only"),
     creativesAndActions: t("workspace.creatives.survey_side.recontact_creatives_and_actions"),
+    shownByPopup: t("workspace.creatives.survey_side.recontact_shown_by_popup"),
   };
 
   const waitingTimeOptions: WaitingTimeOption[] = useMemo(
@@ -113,17 +116,11 @@ export const RecontactOptionsCard = ({
     return "overwrite";
   };
 
-  // Auto animate
-
   const handleWaitingTimeChange = (optionId: string) => {
     const option = waitingTimeOptions.find((opt) => opt.id === optionId);
     if (option) {
-      let newRecontactDays = option.value;
-      if (optionId === "overwrite") {
-        newRecontactDays = inputDays;
-      }
-      const updatedSurvey = { ...localSurvey, recontactDays: newRecontactDays };
-      setLocalSurvey(updatedSurvey);
+      const recontactDays = option.id === "overwrite" ? inputDays : option.value;
+      setLocalSurvey((survey) => ({ ...survey, recontactDays }));
     }
   };
 
@@ -136,8 +133,7 @@ export const RecontactOptionsCard = ({
     }
     setInputDays(value);
 
-    const updatedSurvey = { ...localSurvey, recontactDays: value };
-    setLocalSurvey(updatedSurvey);
+    setLocalSurvey((survey) => ({ ...survey, recontactDays: value }));
   };
 
   const handleDisplayLimitChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -147,8 +143,7 @@ export const RecontactOptionsCard = ({
     }
     setDisplayLimit(value);
 
-    const updatedSurvey = { ...localSurvey, displayLimit: value } satisfies TSurvey;
-    setLocalSurvey(updatedSurvey);
+    setLocalSurvey((survey) => ({ ...survey, displayLimit: value }));
   };
 
   // Switching to a link survey collapses the card. Adjusted during render.
@@ -165,17 +160,7 @@ export const RecontactOptionsCard = ({
   const getSummary = () => {
     const summary = getRecontactSummary(localSurvey, creativeOpenedMode === "creativesOnly");
     if (summary.kind === "creativesOnly") return t("workspace.surveys.edit.card_summary.opened_by_creatives");
-    const display = {
-      displayOnce: t("workspace.surveys.edit.card_summary.shown_once"),
-      displaySome: t("workspace.surveys.edit.card_summary.shown_up_to", { count: summary.displayLimit ?? 1 }),
-      displayMultiple: t("workspace.surveys.edit.card_summary.until_they_respond"),
-      respondMultiple: t("workspace.surveys.edit.card_summary.while_conditions_match"),
-    }[summary.displayOption];
-    let cooldown = t("workspace.surveys.edit.card_summary.workspace_cooldown");
-    if (summary.cooldown.kind === "none") cooldown = t("workspace.surveys.edit.card_summary.no_cooldown");
-    if (summary.cooldown.kind === "days")
-      cooldown = t("workspace.surveys.edit.card_summary.cooldown_days", { count: summary.cooldown.days });
-    return `${display} · ${cooldown}`;
+    return formatRecontactOptions(summary, t);
   };
 
   return (
@@ -189,7 +174,8 @@ export const RecontactOptionsCard = ({
       attention={hasIssue ? "error" : undefined}
       description={t("workspace.surveys.edit.visibility_and_recontact_description")}>
       {creativeOpenedMode && (
-        <Alert variant="info" size="small" alertRole="status">
+        // The default size wraps: the small one cuts the sentence off at one line.
+        <Alert variant="info" alertRole="status">
           <AlertDescription>{creativeNote[creativeOpenedMode]}</AlertDescription>
         </Alert>
       )}
@@ -230,27 +216,25 @@ export const RecontactOptionsCard = ({
               </Label>
               {option.id === "overwrite" && getWaitingTimeOption() === "overwrite" && (
                 <div className="border-t-none -mt-1.5 w-full rounded-b-lg border bg-slate-50 p-4">
-                  <label htmlFor="overwriteDays">
-                    <p className="text-sm text-slate-700">
-                      <Trans
-                        i18nKey="workspace.surveys.edit.wait_n_days_before_showing_this_survey_again"
-                        components={{
-                          daysInput: (
-                            <Input
-                              type="number"
-                              min="1"
-                              max="365"
-                              id="overwriteDays"
-                              disabled={isDisabled}
-                              value={inputDays}
-                              onChange={handleOverwriteDaysChange}
-                              className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
-                            />
-                          ),
-                        }}
-                      />
-                    </p>
-                  </label>
+                  <Label htmlFor="overwriteDays" className="block leading-5 font-normal text-slate-700">
+                    <Trans
+                      i18nKey="workspace.surveys.edit.wait_n_days_before_showing_this_survey_again"
+                      components={{
+                        daysInput: (
+                          <Input
+                            type="number"
+                            min="1"
+                            max="365"
+                            id="overwriteDays"
+                            disabled={isDisabled}
+                            value={inputDays}
+                            onChange={handleOverwriteDaysChange}
+                            className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
+                          />
+                        ),
+                      }}
+                    />
+                  </Label>
                 </div>
               )}
             </div>
@@ -277,15 +261,9 @@ export const RecontactOptionsCard = ({
           disabled={isDisabled}
           onValueChange={(v) => {
             if (v === "displayOnce" || v === "displayMultiple" || v === "respondMultiple") {
-              const updatedSurvey: TSurvey = { ...localSurvey, displayOption: v };
-              setLocalSurvey(updatedSurvey);
+              setLocalSurvey((survey) => ({ ...survey, displayOption: v }));
             } else if (v === "displaySome") {
-              const updatedSurvey: TSurvey = {
-                ...localSurvey,
-                displayOption: v,
-                displayLimit,
-              };
-              setLocalSurvey(updatedSurvey);
+              setLocalSurvey((survey) => ({ ...survey, displayOption: v, displayLimit }));
             }
           }}>
           {displayOptions.map((option) => (
@@ -311,26 +289,24 @@ export const RecontactOptionsCard = ({
               </Label>
               {option.id === "displaySome" && localSurvey.displayOption === "displaySome" && (
                 <div className="border-t-none -mt-1.5 w-full rounded-b-lg border bg-slate-50 p-4">
-                  <label htmlFor="displayLimit">
-                    <p className="text-sm text-slate-700">
-                      <Trans
-                        i18nKey="workspace.surveys.edit.show_survey_maximum_of_n_times"
-                        components={{
-                          displayLimitInput: (
-                            <Input
-                              type="number"
-                              min="1"
-                              id="displayLimit"
-                              disabled={isDisabled}
-                              value={displayLimit.toString()}
-                              onChange={(e) => handleDisplayLimitChange(e)}
-                              className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
-                            />
-                          ),
-                        }}
-                      />
-                    </p>
-                  </label>
+                  <Label htmlFor="displayLimit" className="block leading-5 font-normal text-slate-700">
+                    <Trans
+                      i18nKey="workspace.surveys.edit.show_survey_maximum_of_n_times"
+                      components={{
+                        displayLimitInput: (
+                          <Input
+                            type="number"
+                            min="1"
+                            id="displayLimit"
+                            disabled={isDisabled}
+                            value={displayLimit.toString()}
+                            onChange={(e) => handleDisplayLimitChange(e)}
+                            className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
+                          />
+                        ),
+                      }}
+                    />
+                  </Label>
                 </div>
               )}
             </div>

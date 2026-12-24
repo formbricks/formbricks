@@ -38,9 +38,9 @@ describe("sso-recovery", () => {
     // reconciliation issued inside it would survive a rollback and delete relationships for keys that
     // still exist.
     let reconciledAfterCommit: boolean | null = null;
-    vi.mocked(reconcileApiKeyRelationships).mockImplementation(async () => {
+    vi.mocked(reconcileApiKeyRelationships).mockImplementation(() => {
       reconciledAfterCommit = commitTracking.transactionCommitted;
-      return { status: "projected" } as never;
+      return Promise.resolve({ passes: 1, status: "projected" });
     });
 
     const callbackUrl = await completeWithValidProof({
@@ -270,10 +270,10 @@ describe("sso-recovery", () => {
     } as Awaited<ReturnType<typeof prisma.user.findUnique>>);
     // The first completion deletes the record, so a later open reads nothing and stops at the read. The
     // claim gate, which also answers `spent` here, is pinned by the claim table below.
-    mocks.consumeSsoRecoveryIntent.mockImplementation(async () => {
+    mocks.consumeSsoRecoveryIntent.mockImplementation(() => {
       mocks.readSsoRecoveryIntent.mockResolvedValue(null);
       mocks.claimSsoRecoveryIntent.mockResolvedValue({ kind: "spent" });
-      return true;
+      return Promise.resolve(true);
     });
     await completeWithValidProof({ stateId: "test-state", sessionUserId: "user_1" });
     vi.mocked(prisma.$transaction).mockClear();

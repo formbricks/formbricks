@@ -33,6 +33,8 @@ Why: _one line on why it is, or is not, breaking_
 
 **Migrations & env:** none
 
+**Performance:** touches a list, export or batch path? Name the count test that covers it.
+
 ## Evidence
 
 Rerun: `one command covering the table`

@@ -87,11 +87,11 @@ describe("retention runs service (real Postgres)", () => {
         })
       )
     );
-    const itemsFor = (runId: string, count: number) =>
+    const itemsFor = (retentionRunId: string, count: number) =>
       Array.from({ length: count }, (_, index) => ({
-        runId,
+        runId: retentionRunId,
         targetType: "user" as const,
-        targetId: `user_${runId.slice(-4)}_${index}`,
+        targetId: `user_${retentionRunId.slice(-4)}_${index}`,
         action: "notified" as const,
         recipient: `member${index}@example.test`,
       }));

@@ -5,7 +5,7 @@ import Image from "next/image";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TCodeIssue } from "@formbricks/types/surveys/codes";
-import { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import { getLocalizedValue } from "@/lib/i18n/utils";
@@ -16,7 +16,8 @@ import { describeCodeIssue, getCodeClashLabel } from "@/modules/survey/editor/li
 import { getCopiedOptionsSource } from "@/modules/survey/editor/lib/copied-options-editing";
 import {
   TCodeDraft,
-  TOptionListKey,
+  TCodeKind,
+  TCodeListKey,
   getCodeChangedNote,
   getElementCodeIssues,
   getOptionCodeLists,
@@ -29,6 +30,7 @@ import {
 } from "@/modules/survey/editor/lib/element-codes";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
+import { getFormFieldName } from "@/modules/survey/lib/form-field-name";
 import { Button } from "@/modules/ui/components/button";
 import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { Input } from "@/modules/ui/components/input";
@@ -40,7 +42,7 @@ interface CodeFieldProps {
   issue: TCodeIssue | undefined;
   /** What a duplicate code clashes with, for the message ("Hip Hop"). */
   clashLabel?: string;
-  kind: "question" | "answer";
+  kind: TCodeKind;
   /** The published lock: the field is read-only and a lock icon inside it says why. */
   locked?: boolean;
   /**
@@ -147,7 +149,7 @@ interface RecodeSectionProps {
 
 /**
  * The Recode section of a question's Settings tab: the question code, the answer code of each option
- * (matrix rows and columns, picture selection) and "Reset all". Issues are derived from
+ * (matrix rows and columns, picture selection), the field code of each form field and "Reset all". Issues are derived from
  * `localSurvey` on every render, so a clash with a question in another block shows as you type.
  */
 export const RecodeSection = ({
@@ -169,7 +171,10 @@ export const RecodeSection = ({
   }
 
   const issues = getElementCodeIssues(localSurvey).get(element.id);
-  const lists = getOptionCodeLists(element).filter(({ options }) => options.length > 0);
+  // Each form field gets an input of its own under its label, not a row in a list of answers.
+  const lists = getOptionCodeLists(element).filter(
+    ({ key, options }) => key !== "fields" && options.length > 0
+  );
   const isRecodeLocked = lock.isActive && lock.isCodeLocked;
   const copied = getCopiedOptionsSource(localSurvey, element);
 
@@ -209,9 +214,42 @@ export const RecodeSection = ({
           value={"code" in element ? element.code : undefined}
           issue={issues?.question}
           clashLabel={issues?.question ? getCodeClashLabel(localSurvey, issues.question, t) : undefined}
-          onChange={(value) => updateElement(elementIdx, setElementCode(value))}
+          onChange={(value) => updateElement(elementIdx, setElementCode(element, value))}
         />
       </div>
+
+      {element.type === TSurveyElementTypeEnum.FormFields && (
+        <div className="flex flex-col gap-2">
+          {element.fields.map((field, fieldIdx) => {
+            const name = getFormFieldName(field, fieldIdx, t);
+            const issue = issues?.options.get(optionIssueKey("fields", field.id));
+            return (
+              <div key={field.id} className="flex flex-col gap-1">
+                <CodeField
+                  id={`code-${element.id}-${fieldIdx}`}
+                  kind="field"
+                  rowClassName="grid max-w-[600px] grid-cols-[minmax(0,1fr)_204px] items-center gap-x-2"
+                  leading={
+                    <TruncationTooltip
+                      content={name}
+                      className="block h-9 min-w-0 truncate text-sm leading-9">
+                      {name}
+                    </TruncationTooltip>
+                  }
+                  ariaLabel={name}
+                  locked={lock.isAnswerCodeLocked("fields", field.id)}
+                  value={field.code}
+                  issue={issue}
+                  clashLabel={issue ? getCodeClashLabel(localSurvey, issue, t) : undefined}
+                  onChange={(value) =>
+                    updateElement(elementIdx, setOptionCode(element, "fields", field.id, value))
+                  }
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {lists.map(({ key, options }) => (
         <div key={key} className="flex flex-col gap-2">
@@ -290,7 +328,7 @@ export const RecodeSection = ({
 };
 
 const optionFallbackLabel = (
-  key: TOptionListKey,
+  key: TCodeListKey,
   optionIdx: number,
   t: ReturnType<typeof useTranslation>["t"]
 ): string => {
@@ -299,7 +337,7 @@ const optionFallbackLabel = (
   return t("common.choice_n", { n: optionIdx + 1 });
 };
 
-const optionListTitle = (key: TOptionListKey, t: ReturnType<typeof useTranslation>["t"]): string => {
+const optionListTitle = (key: TCodeListKey, t: ReturnType<typeof useTranslation>["t"]): string => {
   if (key === "rows") return t("workspace.surveys.edit.rows");
   if (key === "columns") return t("workspace.surveys.edit.columns");
   return t("workspace.surveys.edit.recode_options");

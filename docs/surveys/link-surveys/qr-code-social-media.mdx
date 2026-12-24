@@ -1,0 +1,63 @@
+---
+title: "QR Code & Social Media"
+description: "Download a QR code for a link survey, or share it on a social network with the source already filled in."
+icon: "qrcode"
+---
+
+A **QR code** and a **Social post** are two types of [distribution](/surveys/link-surveys/distributions). Use a QR code for print, slides and screens, where people can't click a link. Use a Social post to share the survey on a network and see which responses came from it.
+
+Each one has its own link and its own numbers, so you can add one QR code per poster or flyer and compare them. Both work on Formbricks Cloud and self-hosted instances. Adding or editing one needs edit access to the survey.
+
+## Download a QR code
+
+<Steps>
+  <Step title="Add a QR code">
+    Open the survey's **Distributions** tab, click **New distribution** and pick **QR code**.
+  </Step>
+
+  <Step title="Download the image">
+    Click **Download QR code** above the preview. The file is named after the distribution.
+  </Step>
+
+  <Step title="Publish it">
+    Click **Publish**. You can print the code before that, but until then its link doesn't open the survey.
+  </Step>
+</Steps>
+
+To download it again later, edit the QR code from its page or its **⋯** menu.
+
+The image is a PNG of 500 × 500 pixels, black on white. There are no other formats, sizes or colors to choose from. It has no white border, so leave some white space around it when you place it on a colored background, and scan it once before you print it.
+
+Everyone who scans the code opens the same link, so responses are not tied to a contact. To know who answered, use [invite links](/surveys/link-surveys/invite-links).
+
+## Share on social media
+
+<Steps>
+  <Step title="Add a Social post">
+    Open the survey's **Distributions** tab, click **New distribution** and pick **Social post**. Change its [share card](/surveys/link-surveys/link-settings#share-card) if you want to, then click **Publish**.
+  </Step>
+
+  <Step title="Choose a network">
+    Open the Social post's page and click a network. Its own share page opens in a new window with the link filled in. Formbricks never posts for you.
+  </Step>
+
+  <Step title="Check the text and post">
+    Formbricks passes the survey's name to every network except Facebook as the suggested title or text. The name is often an internal one, so check it before you post.
+  </Step>
+</Steps>
+
+### The source each network sets
+
+Formbricks adds the network to the link, so you don't have to:
+
+| Button   | Added to the link |
+| -------- | ----------------- |
+| LinkedIn | `source=linkedin` |
+| Threads  | `source=threads`  |
+| Facebook | `source=facebook` |
+| Reddit   | `source=reddit`   |
+| X        | `source=x`        |
+
+The value is stored with each response and shows in the **Source** column of the Responses table. See [Source tracking](/surveys/link-surveys/source-tracking). The Social post's page also splits its opens and responses **By network**.
+
+The source belongs to the link, not to the network. If someone copies the link from your LinkedIn post into a chat, those responses count as `linkedin` too. For a network without a button, add `?source=` to the link yourself.

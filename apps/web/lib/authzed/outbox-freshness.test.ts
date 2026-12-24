@@ -70,6 +70,17 @@ describe("AuthZed projection freshness guard", () => {
     expect(hasStaleAuthzedRevocation).toHaveBeenCalledTimes(2);
   });
 
+  test("re-reads inside the memo window after the test seam resets it", async () => {
+    // The query-count tests (ENG-3802) measure every call cold, so they must not inherit an answer.
+    vi.mocked(hasStaleAuthzedRevocation).mockResolvedValue(false);
+    const { assertAuthzedProjectionFreshness, resetAuthzedFreshnessMemo } = await loadGuard();
+
+    await assertAuthzedProjectionFreshness();
+    resetAuthzedFreshnessMemo();
+    await assertAuthzedProjectionFreshness();
+    expect(hasStaleAuthzedRevocation).toHaveBeenCalledTimes(2);
+  });
+
   test("tells the operator how to recover once when the guard arms, and once when it clears", async () => {
     // Every authenticated request fails while the guard holds (formbricks#9697), so the log line has to
     // carry the remedy — and has to be one line, not one per denied check.

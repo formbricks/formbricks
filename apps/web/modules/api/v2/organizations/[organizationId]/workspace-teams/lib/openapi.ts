@@ -7,12 +7,16 @@ import {
   ZGetWorkspaceTeamsFilter,
   ZWorkspaceTeamInput,
 } from "@/modules/api/v2/organizations/[organizationId]/workspace-teams/types/workspace-teams";
-import { makePartialSchema, responseWithMetaSchema } from "@/modules/api/v2/types/openapi-response";
+import {
+  makePartialSchema,
+  responseSchema,
+  responseWithMetaSchema,
+} from "@/modules/api/v2/types/openapi-response";
 
 export const getWorkspaceTeamsEndpoint: ZodOpenApiOperationObject = {
   operationId: "getWorkspaceTeams",
   summary: "Get workspace teams",
-  description: "Gets workspaceTeams from the database.",
+  description: "Gets workspace teams from the database.",
   requestParams: {
     query: ZGetWorkspaceTeamsFilter,
     path: z.object({
@@ -34,8 +38,8 @@ export const getWorkspaceTeamsEndpoint: ZodOpenApiOperationObject = {
 
 export const createWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
   operationId: "createWorkspaceTeam",
-  summary: "Create a workspaceTeam",
-  description: "Creates a workspace team in the database.",
+  summary: "Create a workspace team",
+  description: "Creates a workspace team in the database. Provide either workspaceId or projectId.",
   requestParams: {
     path: z.object({
       organizationId: ZOrganizationIdSchema,
@@ -56,7 +60,7 @@ export const createWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
       description: "Workspace team created successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZWorkspaceTeam),
+          schema: responseSchema(makePartialSchema(ZWorkspaceTeam)),
         },
       },
     },
@@ -66,10 +70,11 @@ export const createWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
 export const deleteWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
   operationId: "deleteWorkspaceTeam",
   summary: "Delete a workspace team",
-  description: "Deletes a workspace team from the database.",
+  description:
+    "Deletes a workspace team from the database. Provide either workspaceId or projectId in the query.",
   tags: ["Organizations API - Workspace Teams"],
   requestParams: {
-    query: ZGetWorkspaceTeamUpdateFilter.required(),
+    query: ZGetWorkspaceTeamUpdateFilter,
     path: z.object({
       organizationId: ZOrganizationIdSchema,
     }),
@@ -79,7 +84,7 @@ export const deleteWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
       description: "Workspace team deleted successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZWorkspaceTeam),
+          schema: responseSchema(makePartialSchema(ZWorkspaceTeam)),
         },
       },
     },
@@ -89,7 +94,7 @@ export const deleteWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
 export const updateWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
   operationId: "updateWorkspaceTeam",
   summary: "Update a workspace team",
-  description: "Updates a workspace team in the database.",
+  description: "Updates a workspace team in the database. Provide either workspaceId or projectId.",
   tags: ["Organizations API - Workspace Teams"],
   requestParams: {
     path: z.object({
@@ -110,7 +115,7 @@ export const updateWorkspaceTeamEndpoint: ZodOpenApiOperationObject = {
       description: "Workspace team updated successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZWorkspaceTeam),
+          schema: responseSchema(makePartialSchema(ZWorkspaceTeam)),
         },
       },
     },

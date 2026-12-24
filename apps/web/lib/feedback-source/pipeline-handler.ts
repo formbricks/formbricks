@@ -2,11 +2,12 @@ import "server-only";
 import { logger } from "@formbricks/logger";
 import { TFeedbackSourceWithMappings } from "@formbricks/types/feedback-source";
 import { TResponse } from "@formbricks/types/responses";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { FeedbackRecordCreateParams } from "@/modules/hub";
+import { isHubNotConfigured } from "@/modules/hub/utils";
 import { type TReconcileFailure, isTransientReconcileFailure, reconcileFeedbackRecords } from "./reconcile";
 import { getFeedbackSourcesBySurveyId, updateFeedbackSource } from "./service";
 import { type TFeedbackRecordSurvey, transformResponseToFeedbackRecords } from "./transform";
-import { getErrorMessage } from "./utils";
 
 /**
  * Waits before each re-send of records that failed transiently; its length bounds the retries (ENG-3884).
@@ -117,12 +118,15 @@ const logFailedRecords = (feedbackSourceId: string, failures: TReconcileFailure[
   }
 };
 
+type TFeedbackSourceOutcome = "success" | "failure" | "skipped";
+
+/** Sends one source's records to Hub: `skipped` when the response maps to no record, `failure` when one did not land (logged here). */
 const processFeedbackSource = async (
   feedbackSource: TFeedbackSourceWithMappings,
   response: TResponse,
   survey: TFeedbackRecordSurvey,
   workspaceId: string
-): Promise<void> => {
+): Promise<TFeedbackSourceOutcome> => {
   const feedbackRecords = transformResponseToFeedbackRecords(
     response,
     survey,
@@ -131,7 +135,7 @@ const processFeedbackSource = async (
   );
 
   if (feedbackRecords.length === 0) {
-    return;
+    return "skipped";
   }
 
   // Reconciling rather than blind-creating: a response already ingested as a partial (historical
@@ -179,6 +183,10 @@ const processFeedbackSource = async (
   if (successes > 0) {
     await updateFeedbackSource(feedbackSource.id, workspaceId, { lastSyncAt: new Date() });
   }
+
+  if (failures.length === 0) return "success";
+  // With no HUB_API_KEY the client answers with its sentinel and sends nothing, so no delivery failed.
+  return failures.every(({ error }) => isHubNotConfigured(error)) ? "skipped" : "failure";
 };
 
 /**
@@ -190,42 +198,50 @@ const processFeedbackSource = async (
  * @param response - The survey response
  * @param survey - The survey
  * @param workspaceId - The workspace ID (access-control context; the Hub tenant is feedbackSource.feedbackDirectoryId)
+ * @returns `skipped` when no source got a record, `failure` when a record did not reach Hub (logged here)
  */
 export const handleFeedbackSourcePipeline = async (
   response: TResponse,
   survey: TFeedbackRecordSurvey,
   workspaceId: string
-): Promise<void> => {
+): Promise<TFeedbackSourceOutcome> => {
   try {
     const feedbackSources = await getFeedbackSourcesBySurveyId(survey.id);
 
     if (feedbackSources.length === 0) {
-      return;
+      return "skipped";
     }
 
+    let outcome: TFeedbackSourceOutcome = "skipped";
     for (const feedbackSource of feedbackSources) {
       try {
-        await processFeedbackSource(feedbackSource, response, survey, workspaceId);
+        const sourceOutcome = await processFeedbackSource(feedbackSource, response, survey, workspaceId);
+        if (sourceOutcome === "failure" || (sourceOutcome === "success" && outcome === "skipped")) {
+          outcome = sourceOutcome;
+        }
       } catch (error) {
+        outcome = "failure";
         logger.error(
           {
             feedbackSourceId: feedbackSource.id,
             surveyId: survey.id,
             responseId: response.id,
-            error: getErrorMessage(error),
+            error: loggableError(error),
           },
           "FeedbackSource pipeline: Failed to process feedbackSource"
         );
       }
     }
+    return outcome;
   } catch (error) {
     logger.error(
       {
         surveyId: survey.id,
         responseId: response.id,
-        error: getErrorMessage(error),
+        error: loggableError(error),
       },
       "FeedbackSource pipeline: Failed to handle feedbackSources"
     );
+    return "failure";
   }
 };

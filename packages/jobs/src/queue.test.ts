@@ -19,6 +19,7 @@ import { backgroundJobDefinitions } from "./definitions";
 import {
   createJobsQueue,
   enqueueAttachmentExportJob,
+  enqueueFeedbackSourceImportJob,
   enqueueResponsePipelineJob,
   enqueueTestLogJob,
   enqueueTwoFactorSessionRevocationJob,
@@ -77,8 +78,28 @@ describe("@formbricks/jobs queue helpers", () => {
     errorListener(queueError);
 
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: queueError, queueName: JOBS_QUEUE_NAME }),
+      expect.objectContaining({
+        errName: "Error",
+        errStack: expect.any(String) as string,
+        queueName: JOBS_QUEUE_NAME,
+      }),
       "BullMQ queue error"
+    );
+  });
+
+  test("rethrows enqueue failures without logging the job payload echoed by Redis", async () => {
+    const failure = new Error("cannot enqueue private payload");
+    mockQueueAdd.mockRejectedValueOnce(failure);
+
+    await expect(enqueueTestLogJob({ message: "private payload" })).rejects.toBe(failure);
+
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      {
+        jobName: JOB_NAMES.testLog,
+        errName: "Error",
+        errStack: expect.not.stringContaining("private payload") as string,
+      },
+      "Failed to enqueue BullMQ test log job"
     );
   });
 
@@ -150,6 +171,29 @@ describe("@formbricks/jobs queue helpers", () => {
 
     expect(job).toBe(mockJob);
     expect(mockQueueAdd).toHaveBeenCalledWith(JOB_NAMES.responsePipeline, responsePipelineJobData, undefined);
+  });
+
+  test("deduplicates pending feedback imports per source, survey and configuration while keeping the queue's job id", async () => {
+    const data = {
+      configRevision: "a".repeat(64),
+      feedbackSourceId: "clsrc11111111111111111111",
+      surveyId: "clsurv1111111111111111111",
+      workspaceId: "clwork1111111111111111111",
+    };
+    mockQueueAdd.mockResolvedValue({
+      id: "42",
+      name: JOB_NAMES.feedbackSourceImport,
+      queueName: JOBS_QUEUE_NAME,
+    });
+
+    const job = await enqueueFeedbackSourceImportJob(data);
+
+    expect(job.jobId).toBe("42");
+    expect(mockQueueAdd).toHaveBeenCalledWith(JOB_NAMES.feedbackSourceImport, data, {
+      deduplication: {
+        id: `feedback-source-import-${data.feedbackSourceId}-${data.surveyId}-${data.configRevision}`,
+      },
+    });
   });
 
   test("enqueues the workflow run job with a deterministic jobId and the shared retry policy", async () => {
@@ -393,11 +437,24 @@ describe("@formbricks/jobs queue helpers", () => {
     expect(mockQueueClose).toHaveBeenCalledTimes(JOBS_QUEUE_NAMES.length);
     expect(mockCloseRedisConnection).toHaveBeenCalledWith(mockConnection);
     expect(mockLoggerError).toHaveBeenCalledTimes(1);
-    const loggerCalls = mockLoggerError.mock.calls as [{ err: Error; queueName: string }, string][];
-    const [context, message] = loggerCalls[0];
-    expect(context.err).toBeInstanceOf(Error);
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) as string, queueName: expect.any(String) as string },
+      "Failed to close BullMQ producer queue"
+    );
+    const [context] = mockLoggerError.mock.calls[0] as [{ queueName: string }, string];
     expect(JOBS_QUEUE_NAMES).toContain(context.queueName);
-    expect(message).toBe("Failed to close BullMQ producer queue");
+  });
+
+  test("resets the producer even when Redis rejects close with a non-Error value", async () => {
+    await getJobsQueue();
+    mockCloseRedisConnection.mockRejectedValueOnce("private connection detail");
+
+    await expect(resetJobsQueueFactory()).resolves.toBeUndefined();
+
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      { errType: "string" },
+      "Failed to close BullMQ producer connection during reset"
+    );
   });
 
   test("clears memoized state after reset so a new queue can be created", async () => {

@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import {
   type TWorkflowCondition,
   type TWorkflowDefinition,
@@ -12,6 +13,8 @@ import {
   isConditionStepNode,
 } from "@formbricks/workflows";
 import { formatStepDuration } from "@/modules/ee/workflows/lib/run-display";
+import { withStepVariables } from "./definition-to-flow";
+import type { TVariableLabels } from "./variable-name";
 
 /**
  * Run detail as rows (ENG-7182, mock screens 7–9): the trigger first, then each step the run walked,
@@ -20,8 +23,8 @@ import { formatStepDuration } from "@/modules/ee/workflows/lib/run-display";
  * request reads) lives here.
  *
  * The definition supplies what the run does not record: step labels, condition texts, case names
- * and the branch a step not taken sits on. It is the workflow's current one, so a run of an older version
- * may name a condition that is gone; that condition keeps its result without a text.
+ * and the branch a step not taken sits on. When only the current draft is available, a condition
+ * may be gone. It keeps its result without a text.
  */
 
 /**
@@ -66,6 +69,7 @@ export interface TRunDetailConditionResult {
   matched: boolean;
   /** The condition as the definition has it, or null when it is no longer there. */
   condition: TWorkflowCondition | null;
+  variableLabels: TVariableLabels;
 }
 
 export interface TRunDetailIfElseRow extends TRunDetailStepRowBase {
@@ -81,19 +85,19 @@ export interface TRunDetailFilterRow extends TRunDetailStepRowBase {
   conditions: TRunDetailConditionResult[];
 }
 
-/**
- * A Switch branch as run detail names it: Default, or a case by its name. A case without a name reads
- * by its 1-based number; `number` is null for a case the definition no longer has.
- */
-export type TRunDetailSwitchBranch =
-  | { isDefault: true }
-  | { isDefault: false; name: string | null; number: number | null };
+interface TRunDetailSwitchCase {
+  name: string | null;
+  /** The 1-based position, used to label unnamed cases. Null when the case cannot be found. */
+  number: number | null;
+  /** Only a loaded Switch can tell us whether a recorded case was removed. */
+  definitionUnavailable?: true;
+}
 
-export interface TRunDetailSwitchCaseResult {
+export type TRunDetailSwitchBranch = { isDefault: true } | ({ isDefault: false } & TRunDetailSwitchCase);
+
+export interface TRunDetailSwitchCaseResult extends TRunDetailSwitchCase {
   id: string;
   matched: boolean;
-  name: string | null;
-  number: number | null;
 }
 
 export interface TRunDetailSwitchRow extends TRunDetailStepRowBase {
@@ -203,12 +207,18 @@ const formatResponseBody = (body: unknown): string => {
   return JSON.stringify(body, null, 2);
 };
 
-const describeSwitchBranch = (node: TWorkflowSwitchNode, handle: string): TRunDetailSwitchBranch => {
-  if (handle === WORKFLOW_SWITCH_DEFAULT_BRANCH) return { isDefault: true };
-  const index = node.config.cases.findIndex((switchCase) => switchCase.id === handle);
-  if (index === -1) return { isDefault: false, name: null, number: null };
-  return { isDefault: false, name: node.config.cases[index].name.trim() || null, number: index + 1 };
+const describeSwitchCase = (node: TWorkflowSwitchNode | null, id: string): TRunDetailSwitchCase => {
+  if (!node) return { name: null, number: null, definitionUnavailable: true };
+  const cases = node.config.cases;
+  const index = cases.findIndex((switchCase) => switchCase.id === id);
+  if (index === -1) return { name: null, number: null };
+  return { name: cases[index].name.trim() || null, number: index + 1 };
 };
+
+const describeSwitchBranch = (node: TWorkflowSwitchNode | null, handle: string): TRunDetailSwitchBranch =>
+  handle === WORKFLOW_SWITCH_DEFAULT_BRANCH
+    ? { isDefault: true }
+    : { isDefault: false, ...describeSwitchCase(node, handle) };
 
 /** The branch a step sits on: the handle of the nearest If/else or Switch edge above it. */
 const findBranchOfStep = (
@@ -259,10 +269,16 @@ const findConditionsOf = (
 const withConditionTexts = (
   results: ReadonlyArray<{ id: string; matched: boolean }>,
   definition: TWorkflowDefinition | null,
-  stepId: string
+  stepId: string,
+  variableLabels: TVariableLabels
 ): TRunDetailConditionResult[] => {
   const conditions = findConditionsOf(definition, stepId);
-  return results.map(({ id, matched }) => ({ id, matched, condition: conditions.get(id) ?? null }));
+  return results.map(({ id, matched }) => ({
+    id,
+    matched,
+    condition: conditions.get(id) ?? null,
+    variableLabels,
+  }));
 };
 
 /**
@@ -280,7 +296,8 @@ const toStepRow = (
   step: TWorkflowRunStep,
   position: number,
   run: TWorkflowRunResource,
-  definition: TWorkflowDefinition | null
+  definition: TWorkflowDefinition | null,
+  variableLabels: TVariableLabels
 ): TRunDetailStepRow => {
   const base: TRunDetailStepRowBase = {
     position,
@@ -307,30 +324,22 @@ const toStepRow = (
         ...base,
         kind: "if_else",
         branch: detail.branch,
-        conditions: withConditionTexts(detail.conditions, definition, step.stepId),
+        conditions: withConditionTexts(detail.conditions, definition, step.stepId, variableLabels),
       };
     case "filter":
       return {
         ...base,
         kind: "filter",
         passed: detail.passed,
-        conditions: withConditionTexts(detail.conditions, definition, step.stepId),
+        conditions: withConditionTexts(detail.conditions, definition, step.stepId, variableLabels),
       };
     case "switch": {
       const node = findSwitchOf(definition, step.stepId);
       return {
         ...base,
         kind: "switch",
-        taken: node && detail.branch ? describeSwitchBranch(node, detail.branch) : null,
-        cases: detail.cases.map(({ id, matched }) => {
-          const named = node ? describeSwitchBranch(node, id) : null;
-          return {
-            id,
-            matched,
-            name: named && !named.isDefault ? named.name : null,
-            number: named && !named.isDefault ? named.number : null,
-          };
-        }),
+        taken: detail.branch ? describeSwitchBranch(node, detail.branch) : null,
+        cases: detail.cases.map(({ id, matched }) => ({ id, matched, ...describeSwitchCase(node, id) })),
       };
     }
     case "send_email":
@@ -384,7 +393,8 @@ export const getRunContentDeletedDays = (run: TWorkflowRunResource): number | nu
 
 export const toRunDetailRows = (
   run: TWorkflowRunResource,
-  definition: TWorkflowDefinition | null
+  definition: TWorkflowDefinition | null,
+  t: TFunction
 ): TRunDetailRow[] => {
   const contentDeleted = Boolean(run.contentDeletedAt);
   const trigger: TRunDetailTriggerRow = {
@@ -406,5 +416,6 @@ export const toRunDetailRows = (
   if (run.status === "skipped") return [];
   // A run whose details were deleted shows the notice instead of its steps.
   if (contentDeleted) return [trigger];
-  return [trigger, ...run.steps.map((step, index) => toStepRow(step, index + 2, run, definition))];
+  const labels = definition ? withStepVariables(definition, t).labels : new Map<string, string>();
+  return [trigger, ...run.steps.map((step, index) => toStepRow(step, index + 2, run, definition, labels))];
 };

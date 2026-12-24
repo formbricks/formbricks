@@ -115,12 +115,7 @@ You can add and change show-if, and hide options, on a survey that is already li
 
 ## Carry forward
 
-A single select, multi select or ranking can offer only the options picked in an earlier one, such as "Which of the brands you know is your favourite?". Under the question, pick the earlier question in **Carry forward picked options from**.
-
-- The options picked there come first, each tagged **From** and the earlier question's code, and each shown only if it was picked. You change them in the earlier question: added, renamed or removed options follow it.
-- Add your own options, such as "None of these" or "Other", below them.
-- When the earlier question has "Other" and the respondent typed text there, that text takes the place of this question's own "Other", ready to pick. Picking it stores the text, so results read it as Other plus that text.
-- Choose **Don’t carry forward** to stop: the options stay, as the question's own, shown always.
+A single select, multi select or ranking can offer only the options picked in an earlier one. Each carried option is shown only if it was picked. See [Carry forward](/surveys/general-features/carry-forward).
 
 ## In results
 
@@ -128,4 +123,4 @@ Each response records what show-if kept from its respondent, at the moment they 
 
 ## Through the API
 
-In the survey document, a show-if is an optional `showIf` on a block, an element, a choice, or a matrix row or column. It uses the condition-group format of logic rules. A Hidden option carries `hidden: true`. A question that carries options forward names its source in `optionsCopiedFrom`, and its carried options carry the source's `id` and `code` and a `showIf` "picked in the source"; a code sent for a copy is replaced by the source option's. When the source has an `other` option and the question has its own, the text typed into the source's "Other" takes the place of the question's "Other" as an option ready to pick. A v3 response carries what its respondent was not shown as a read-only `notShown`. See the [Management API](/api-v3-reference/introduction) and [MCP](/platform/mcp/overview).
+In the survey document, a show-if is an optional `showIf` on a block, an element, a choice, or a matrix row or column. It uses the condition-group format of logic rules. A Hidden option carries `hidden: true`. For carried options, see [Carry forward](/surveys/general-features/carry-forward#through-the-api). A v3 response carries what its respondent was not shown as a read-only `notShown`. See the [Management API](/api-v3-reference/introduction) and [MCP](/platform/mcp/overview).

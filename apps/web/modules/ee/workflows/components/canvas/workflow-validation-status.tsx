@@ -21,6 +21,7 @@ import {
   workflowAtom,
   workflowDefinitionAtom,
   workflowValidationProblemsAtom,
+  workflowValidityAtom,
 } from "@/modules/ee/workflows/state/editor";
 import { isRestrictedSurveyPick } from "@/modules/survey/visibility/lib/outbound";
 import { WorkflowValidationProblemsDialog } from "../workflow-validation-problems-dialog";
@@ -40,10 +41,11 @@ export const WorkflowValidationStatus = () => {
   const { t } = useTranslation();
   const workflow = useAtomValue(workflowAtom);
   const definition = useAtomValue(workflowDefinitionAtom);
+  const validity = useAtomValue(workflowValidityAtom);
   const atomProblems = useAtomValue(workflowValidationProblemsAtom);
   const [isProblemsDialogOpen, setIsProblemsDialogOpen] = useState(false);
 
-  // The ending-cards check is the one readiness rule that needs server data (the bound survey's
+  // The ending-cards check needs server data (the bound survey's
   // current endings), so it is merged here at the component level — query results stay in the
   // TanStack cache, never mirrored into Jotai. Consequence: the header's Enable gate
   // (workflowValidityAtom.isReady) deliberately excludes ending problems; the server's enable
@@ -68,8 +70,8 @@ export const WorkflowValidationStatus = () => {
     ...createInviteProblems.filter((problem) => !atomProblems.some((other) => other.field === problem.field)),
   ];
 
-  // Nothing to report until the editor is hydrated.
-  if (!workflow) return null;
+  // Show known problems immediately, but wait for the expected payload check before saying "Valid".
+  if (!workflow || (!validity.isReady && problems.length === 0)) return null;
 
   return (
     // Polite live region so validity flips are announced without interrupting the user's editing.

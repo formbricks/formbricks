@@ -29,6 +29,8 @@ import { StackedCardsContainer } from "@/modules/ui/components/stacked-cards-con
 
 interface VerifyEmailProps {
   readonly survey: TSurvey;
+  /** The Link the page is on: the emailed link comes back to it. */
+  readonly distributionId?: string;
   readonly isErrorComponent?: boolean;
   readonly singleUseId?: string;
   readonly singleUseToken?: string;
@@ -44,6 +46,7 @@ type TVerifyEmailInput = z.infer<typeof ZVerifyEmailInput>;
 
 export const VerifyEmail = ({
   survey,
+  distributionId,
   isErrorComponent,
   singleUseId,
   singleUseToken,
@@ -84,6 +87,7 @@ export const VerifyEmail = ({
 
     const data = {
       surveyId: localSurvey.id,
+      distributionId,
       email: email,
       suId: singleUseId ?? "",
       suToken: singleUseToken,

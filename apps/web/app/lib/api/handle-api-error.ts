@@ -15,6 +15,15 @@ export interface ApiErrorResult {
   error?: unknown;
 }
 
+// Like isExpectedError, support errors from another module instance where instanceof can fail.
+export const rateLimitErrorResponse = (error: unknown, message: string, cors: boolean): Response => {
+  const retryAfter =
+    error instanceof Error && "retryAfter" in error && typeof error.retryAfter === "number"
+      ? error.retryAfter
+      : undefined;
+  return responses.tooManyRequestsResponse(message, cors, undefined, retryAfter);
+};
+
 interface HandleApiErrorOptions {
   /** Pass `true` for public/client routes so the error response carries CORS headers. */
   cors?: boolean;
@@ -63,7 +72,7 @@ export const handleApiError = (
         case 409:
           return { response: responses.conflictResponse(error.message, undefined, cors) };
         case 429:
-          return { response: responses.tooManyRequestsResponse(error.message, cors) };
+          return { response: rateLimitErrorResponse(error, error.message, cors) };
       }
     }
   }

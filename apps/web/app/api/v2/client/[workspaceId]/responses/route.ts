@@ -25,6 +25,10 @@ import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { formatValidationErrorsForV1Api, validateResponseData } from "@/modules/api/lib/validation";
 import { validateOtherOptionLengthForMultipleChoice } from "@/modules/api/v2/lib/element";
+import {
+  type TWriteDistributionCheck,
+  checkWriteDistribution,
+} from "@/modules/distributions/lib/write-distribution";
 import { getOpenedByCreativeMeta } from "@/modules/ee/creatives/lib/attribution";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { createQuotaFullObject } from "@/modules/ee/quotas/lib/helpers";
@@ -111,10 +115,12 @@ const validateResponseSubmission = async (
   responseInputData: TResponseInputV2,
   survey: TResponseSurvey,
   invalidCalElementId: string | undefined,
-  viaSurveyInvite: boolean
+  viaSurveyInvite: boolean,
+  distributionCheck: TWriteDistributionCheck
 ): Promise<Response | null> => {
   const surveyCheckResult = await checkSurveyValidity(survey, workspaceId, responseInputData, {
     viaSurveyInvite,
+    distributionCheck,
   });
   if (surveyCheckResult) {
     return surveyCheckResult;
@@ -256,6 +262,23 @@ const createResponseForRequest = async ({
 type TSurveyInviteCheck = Awaited<ReturnType<typeof checkSurveyInviteCreate>>;
 type TAllowedSurveyInviteCheck = Exclude<TSurveyInviteCheck, { response: Response }>;
 
+/**
+ * The distribution the response goes through (ADR 0113): an invite's own, else the one the browser names.
+ * `checkSurveyValidity` refuses it when it isn't open.
+ */
+const checkResponseDistribution = (
+  survey: TResponseSurvey,
+  inviteCheck: TAllowedSurveyInviteCheck | null,
+  responseInputData: TResponseInputV2
+) =>
+  checkWriteDistribution({
+    survey,
+    distributionId: inviteCheck ? inviteCheck.invite.distributionId : responseInputData.distributionId,
+  });
+
+const getCheckedDistributionId = (check: TWriteDistributionCheck) =>
+  check.refused ? null : (check.distribution?.id ?? null);
+
 /** The gate's decision for a create that carries an invite token (ADR 0094), or null without one. */
 const getSurveyInviteCheck = async (
   inviteToken: string | undefined,
@@ -336,7 +359,7 @@ const foldDuplicateSubmission = async (
   return responses.successResponse({ id: duplicate.id, ...createQuotaFullObject() }, true);
 };
 
-export const OPTIONS = async (): Promise<Response> => {
+export const OPTIONS = (): Response => {
   return responses.successResponse(
     {},
     true,
@@ -386,6 +409,8 @@ export const POST = async (request: Request, context: Context): Promise<Response
     const inviteCheck = await getSurveyInviteCheck(inviteToken, survey, workspaceId, responseInputData);
     if (inviteCheck && "response" in inviteCheck) return inviteCheck.response;
 
+    const distributionCheck = await checkResponseDistribution(survey, inviteCheck, responseInputData);
+
     // The Embedded Data ingest contract (ENG-1845), re-run server-side because this endpoint is
     // public and the renderer's filtering is never trusted. It has to precede
     // `validateResponseSubmission` on both counts: `validateResponseData` should see the values that
@@ -409,11 +434,14 @@ export const POST = async (request: Request, context: Context): Promise<Response
       responseInputData,
       survey,
       ingestResult.invalidCalElementId,
-      inviteCheck !== null
+      inviteCheck !== null,
+      distributionCheck
     );
     if (validationResponse) {
       return validationResponse;
     }
+    // Only the checked distribution is stored, never the browser's claim.
+    responseInputData.distributionId = getCheckedDistributionId(distributionCheck);
 
     const continueInvite = (invite: { id: string }, responseId: string) =>
       continueSurveyInviteResponse({

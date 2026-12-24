@@ -12,6 +12,7 @@ export { putJobBackFirst, putJobBackLater } from "./contracts";
 export {
   ONE_SHOT_JOB_NAMES,
   enqueueAttachmentExportJob,
+  enqueueFeedbackSourceImportJob,
   enqueueResponsePipelineJob,
   enqueueTestLogJob,
   enqueueTwoFactorSessionRevocationJob,

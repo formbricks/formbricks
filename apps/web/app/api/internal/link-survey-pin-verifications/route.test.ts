@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { PRE_LOGIN_BODY_LIMIT_BYTES } from "@/app/api/internal/lib/limits";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
@@ -15,6 +16,7 @@ import { getResponseBySingleUseId, getSurveyWithMetadata } from "@/modules/surve
 import { createLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 import { getLinkSurveyCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
 import { recordSingleUseLinkValidation } from "@/modules/survey/link/lib/single-use-link-metrics";
+import { SURVEY_LINK_ID, surveyLinkOf } from "@/modules/survey/link/lib/test-utils";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { POST } from "./route";
 
@@ -59,6 +61,8 @@ vi.mock("@/modules/auth/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: vi.fn() }));
 vi.mock("server-only", () => ({}));
+// The link entry decision finds the Survey link the trigger keeps for the mocked survey (see below).
+vi.mock("@formbricks/database", () => ({ prisma: { distribution: { findMany: vi.fn() } } }));
 
 const surveyId = "clsurvey00000000000000000";
 
@@ -95,7 +99,7 @@ const validatePin = (pin = "1234") => validatePinWith(pin);
 
 const singleUse = (isEncrypted = false) => ({ singleUse: { enabled: true, isEncrypted } });
 const answeredWith = (finished: boolean) =>
-  vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => ({ id: "r1", finished }));
+  vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve({ id: "r1", finished }));
 
 const notOpen = [
   ["a draft survey", { status: "draft" }],
@@ -147,8 +151,17 @@ beforeEach(() => {
   } as never);
   vi.mocked(getLinkSurveyCustomCss).mockResolvedValue(undefined);
   vi.mocked(createLinkSurveyPinToken).mockReturnValue("pin-token");
-  vi.mocked(getResponseBySingleUseId).mockReturnValue(async () => null);
+  vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve(null));
   mockSurvey();
+  // Each survey has its Survey link, with the survey's link settings, as the trigger keeps it. Read through
+  // the loader's implementation, not the mock, so the loader's calls stay the route's own.
+  vi.mocked(prisma.distribution.findMany).mockImplementation((async () => {
+    const survey = await vi
+      .mocked(getSurveyWithMetadata)
+      .getMockImplementation()?.(surveyId)
+      .catch(() => null);
+    return survey ? [surveyLinkOf(survey)] : [];
+  }) as never);
 });
 
 describe("POST /api/internal/link-survey-pin-verifications — rate limiting", () => {
@@ -233,7 +246,38 @@ describe("POST /api/internal/link-survey-pin-verifications", () => {
     const data = await dataOf(await validatePin("1234"));
 
     expect(data).toMatchObject({ survey: { id: surveyId }, pinAuthToken: "pin-token" });
-    expect(createLinkSurveyPinToken).toHaveBeenCalledWith(surveyId);
+    expect(createLinkSurveyPinToken).toHaveBeenCalledWith(surveyId, SURVEY_LINK_ID);
+  });
+
+  describe("on another Link of the survey", () => {
+    const NEWSLETTER_ID = "newsletterlink00000000001";
+    const newsletter = (overrides: Record<string, unknown> = {}) =>
+      vi.mocked(prisma.distribution.findMany).mockResolvedValue([
+        {
+          ...surveyLinkOf({ id: surveyId }),
+          id: NEWSLETTER_ID,
+          isSurveyLink: false,
+          pin: "9999",
+          ...overrides,
+        },
+      ] as never);
+
+    test("the Link's own PIN unlocks it, not the survey's, and its token names the Link", async () => {
+      mockSurvey({ pin: "1234" });
+      newsletter();
+
+      await expectInvalidPin(await post({ surveyId, distributionId: NEWSLETTER_ID, pin: "1234" }));
+      const data = await dataOf(await post({ surveyId, distributionId: NEWSLETTER_ID, pin: "9999" }));
+
+      expect(data).toMatchObject({ pinAuthToken: "pin-token" });
+      expect(createLinkSurveyPinToken).toHaveBeenCalledWith(surveyId, NEWSLETTER_ID);
+    });
+
+    test("a paused Link is not found, whatever the PIN", async () => {
+      newsletter({ status: "paused" });
+
+      await expectSurveyGone(await post({ surveyId, distributionId: NEWSLETTER_ID, pin: "9999" }));
+    });
   });
 
   test("an unlocked survey comes back without its PIN or its stored CSS source, like the one the page renders", async () => {

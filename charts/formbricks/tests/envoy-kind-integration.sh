@@ -193,7 +193,7 @@ check_application() {
   kubectl_test -n "$NAMESPACE" rollout status deployment/formbricks-cube --timeout=10m
   kubectl_test -n "$NAMESPACE" rollout status statefulset/formbricks-postgresql --timeout=10m
   kubectl_test -n "$NAMESPACE" rollout status statefulset/formbricks-redis-master --timeout=10m
-  kubectl_test -n "$NAMESPACE" rollout status statefulset/formbricks-envoy-redis-master --timeout=10m
+  kubectl_test -n "$NAMESPACE" rollout status deployment/formbricks-envoy-redis --timeout=10m
   kubectl_test -n "$NAMESPACE" rollout status deployment/formbricks-spicedb-spicedb --timeout=10m
   kubectl_test -n "$NAMESPACE" wait --for=condition=complete --timeout=10m job/formbricks-migration
   for attempt in {1..60}; do
@@ -266,10 +266,31 @@ check_envoy() {
     fi
     sleep 2
   done
+  # The token callback allows 10 POSTs an hour per client address. The app itself answers this empty POST
+  # with 415, so a 429 is Envoy's, and Envoy refuses only when its rate-limit service can count in the
+  # backend: with the backend away it lets every request through. The first requests after an install can
+  # go uncounted while the rate-limit service starts, and the hour can turn mid-run, so keep asking for a while.
+  local limited=false status=none
+  if [[ "$success" == true ]]; then
+    for attempt in {1..60}; do
+      status="$(curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' \
+        --request POST "http://127.0.0.1:${local_port}/api/auth/callback/token" || true)"
+      if [[ "$status" == 429 ]]; then
+        limited=true
+        break
+      fi
+      if (( attempt > 11 )); then sleep 1; fi
+    done
+  fi
   stop_port_forward
   if [[ "$success" != true ]]; then
     cat "${temp_dir}/port-forward.log" >&2
     echo 'No successful /health response through the Envoy proxy' >&2
+    return 1
+  fi
+  if [[ "$limited" != true ]]; then
+    printf 'Envoy never rate limited the token callback (last status %s): is the rate-limit backend reachable?\n' \
+      "$status" >&2
     return 1
   fi
 }

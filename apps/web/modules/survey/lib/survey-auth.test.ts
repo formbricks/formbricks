@@ -41,7 +41,9 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 
 vi.mock("@/modules/workspaces/lib/utils", () => ({
   getWorkspaceAuth: vi.fn(),

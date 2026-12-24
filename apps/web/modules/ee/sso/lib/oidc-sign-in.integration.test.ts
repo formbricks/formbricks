@@ -34,7 +34,7 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 // The SSO license gate (`ssoLicenseGateBefore`) re-checks the feature on every callback.
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsSsoEnabled: vi.fn(async () => true),
+  getIsSsoEnabled: vi.fn().mockResolvedValue(true),
 }));
 
 const PINNED_CALLBACK_PATH = "/api/auth/oauth2/callback/openid";

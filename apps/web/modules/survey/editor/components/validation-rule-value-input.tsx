@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ALLOWED_FILE_EXTENSIONS, TAllowedFileExtension } from "@formbricks/types/storage";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { TValidationRule, TValidationRuleType } from "@formbricks/types/surveys/validation-rules";
+import type { getFieldErrorAria } from "@/modules/ui/components/field-error";
 import { Input } from "@/modules/ui/components/input";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
 import {
@@ -21,6 +22,7 @@ interface ValidationRuleValueInputProps {
   ruleType: TValidationRuleType;
   config: (typeof RULE_TYPE_CONFIG)[TValidationRuleType];
   currentValue: number | string | undefined;
+  errorAria: ReturnType<typeof getFieldErrorAria>;
   onChange: (value: string) => void;
   onFileExtensionChange: (extensions: TAllowedFileExtension[]) => void;
   onParamsChange: (params: TValidationRule["params"]) => void;
@@ -32,6 +34,7 @@ export const ValidationRuleValueInput = ({
   ruleType,
   config,
   currentValue,
+  errorAria,
   onChange,
   onFileExtensionChange,
   onParamsChange,
@@ -106,6 +109,7 @@ export const ValidationRuleValueInput = ({
     <Input
       type={htmlInputType}
       value={currentValue ?? ""}
+      {...errorAria}
       onChange={(e) => onChange(e.target.value)}
       // Browsers accept scientific notation in a number field, so `1e5` would silently store
       // 100000 and a bare `e` would store 0 while the field still shows the typed text. `.` and

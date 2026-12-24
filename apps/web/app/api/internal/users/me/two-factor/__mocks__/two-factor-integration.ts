@@ -22,14 +22,14 @@ vi.mock("next/server", async (importOriginal) =>
 // The licence is a deployment fact the suite doesn't set up; turning 2FA off never asks for it anyway.
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsTwoFactorAuthEnabled: vi.fn(async () => true),
+  getIsTwoFactorAuthEnabled: vi.fn().mockResolvedValue(true),
 }));
 // The real sender and template, with the transport replaced: what reaches it is what would be mailed.
-vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail: vi.fn(async () => true) }));
+vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail: vi.fn().mockResolvedValue(true) }));
 // The route's audit entry, as the wrapper hands it over.
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>()),
-  queueAuditEvent: vi.fn(async () => undefined),
+  queueAuditEvent: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/modules/email/lib/account-security-emails", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/email/lib/account-security-emails")>();

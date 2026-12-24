@@ -2,6 +2,7 @@ import type { TI18nString } from "@formbricks/types/i18n";
 import type { TResponseData, TResponseDataValue } from "@formbricks/types/responses";
 import { OTHER_OPTION_ID } from "@formbricks/types/surveys/codes";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { hasFormFieldAnswer } from "@formbricks/types/surveys/form-fields";
 import { findByLocalizedLabel } from "@formbricks/types/surveys/localized-label";
 
 /**
@@ -100,6 +101,8 @@ export const answerFitsElement = (
       return fitsPictureSelection(element, value);
     case TSurveyElementTypeEnum.Matrix:
       return fitsMatrix(element, value, language);
+    case TSurveyElementTypeEnum.FormFields:
+      return hasFormFieldAnswer(value);
     case TSurveyElementTypeEnum.NPS:
       return isIntegerBetween(value, 0, NPS_MAX);
     case TSurveyElementTypeEnum.Rating:

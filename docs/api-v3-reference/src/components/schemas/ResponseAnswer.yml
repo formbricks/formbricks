@@ -9,6 +9,7 @@ oneOf:
   - $ref: ./ResponseAnswerBooking.yml
   - $ref: ./ResponseAnswerMatrix.yml
   - $ref: ./ResponseAnswerComposite.yml
+  - $ref: ./ResponseAnswerFormFields.yml
 discriminator:
   propertyName: elementType
   mapping:
@@ -30,6 +31,7 @@ discriminator:
     matrix: ./ResponseAnswerMatrix.yml
     address: ./ResponseAnswerComposite.yml
     contactInfo: ./ResponseAnswerComposite.yml
+    formFields: ./ResponseAnswerFormFields.yml
 description: >
   One answer, carrying the element's id, its label, its type and its value. `elementType` selects the
   shape: switch on it rather than probing for which value field is present.
@@ -43,7 +45,7 @@ description: >
 
 
   Several element types share a value shape and therefore a schema — the four numeric scales, the
-  four choice styles, the two composites. All eighteen element types are covered.
+  four choice styles, the two composites. All nineteen element types are covered.
 
 
   Only elements the respondent actually reached appear here. Data whose element has since been

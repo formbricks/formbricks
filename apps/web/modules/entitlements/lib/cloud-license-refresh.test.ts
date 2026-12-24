@@ -9,25 +9,25 @@ import { getCacheKeys } from "@/modules/ee/license-check/lib/license";
 import { hasOrganizationEntitlementWithLicenseGuard } from "./checks";
 
 const { store, cache } = vi.hoisted(() => {
-  const store = new Map<string, { value: unknown; expiresAt: number }>();
+  const entries = new Map<string, { value: unknown; expiresAt: number }>();
   const read = (key: string) => {
-    const entry = store.get(key);
+    const entry = entries.get(key);
     if (!entry || entry.expiresAt <= Date.now()) return undefined;
     return entry;
   };
-  const cache = {
-    get: async (key: string) => ({ ok: true, data: read(key)?.value ?? null }),
-    set: async (key: string, value: unknown, ttl: number) => {
-      store.set(key, { value, expiresAt: Date.now() + ttl });
-      return { ok: true, data: undefined };
+  const mockCache = {
+    get: (key: string) => Promise.resolve({ ok: true, data: read(key)?.value ?? null }),
+    set: (key: string, value: unknown, ttl: number) => {
+      entries.set(key, { value, expiresAt: Date.now() + ttl });
+      return Promise.resolve({ ok: true, data: undefined });
     },
-    tryLock: async (key: string, value: unknown, ttl: number) => {
-      if (read(key)) return { ok: true, data: false };
-      store.set(key, { value, expiresAt: Date.now() + ttl });
-      return { ok: true, data: true };
+    tryLock: (key: string, value: unknown, ttl: number) => {
+      if (read(key)) return Promise.resolve({ ok: true, data: false });
+      entries.set(key, { value, expiresAt: Date.now() + ttl });
+      return Promise.resolve({ ok: true, data: true });
     },
   };
-  return { store, cache };
+  return { store: entries, cache: mockCache };
 });
 
 vi.mock("server-only", () => ({}));
@@ -40,15 +40,16 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
   E2E_TESTING: false,
 }));
 vi.mock("@/lib/cache", () => ({ cache }));
-vi.mock("@/lib/instance", () => ({ getInstanceId: async () => "instance-1" }));
+vi.mock("@/lib/instance", () => ({ getInstanceId: () => Promise.resolve("instance-1") }));
 vi.mock("@/modules/ee/billing/lib/organization-billing", () => ({
   getDefaultOrganizationBilling: vi.fn(),
-  getOrganizationBillingWithReadThroughSync: async () => ({
-    stripeCustomerId: "cus_1",
-    limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } },
-    usageCycleAnchor: null,
-    stripe: { plan: "custom", subscriptionStatus: "active", features: ["contacts"] },
-  }),
+  getOrganizationBillingWithReadThroughSync: () =>
+    Promise.resolve({
+      stripeCustomerId: "cus_1",
+      limits: { workspaces: null, monthly: { responses: null, workflowRuns: null } },
+      usageCycleAnchor: null,
+      stripe: { plan: "custom", subscriptionStatus: "active", features: ["contacts"] },
+    }),
 }));
 
 const LICENSE_FEATURES = {

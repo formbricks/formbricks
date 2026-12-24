@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { TCreativeType } from "@formbricks/creatives";
+import type { CreativeTypeZodType as TCreativeType } from "@formbricks/api-v3-schemas";
 import {
   type TCustomCssCompiled,
   type TCustomCssError,
@@ -192,7 +192,8 @@ export const deriveCustomCssValidationState = (
     errors,
   });
 
-  switch (check.kind) {
+  const { kind } = check;
+  switch (kind) {
     case "empty":
       return { status: "empty", previewCss: null, isPreviewBehind: false, warnings: [], errors: [] };
     case "pending":
@@ -216,6 +217,7 @@ export const deriveCustomCssValidationState = (
       }
       return behind("invalid", check.result.errors);
   }
+  throw new Error("Unhandled custom CSS check", { cause: kind satisfies never });
 };
 
 /**

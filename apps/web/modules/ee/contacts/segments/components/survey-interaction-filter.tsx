@@ -115,6 +115,7 @@ export function SurveyInteractionFilter({
           ? t("workspace.segments.time_unit_month")
           : t("workspace.segments.time_unit_months");
     }
+    throw new Error("Unhandled survey interaction time unit", { cause: unit satisfies never });
   };
 
   // ENG-7539: a Restricted survey is offered only where it may be named (`getSelectableRuleSurveys`).

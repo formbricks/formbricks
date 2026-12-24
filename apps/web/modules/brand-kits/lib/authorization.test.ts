@@ -79,9 +79,10 @@ const grant = { id: GRANT_ID, userId: user.id } as never;
 /** `lookupResources` answers by subject (and resource type for grant lookups). */
 const lookups = (answers: Record<string, string[]>) =>
   authzed.lookupResources.mockImplementation(
-    async ({ resourceType, subject }: { resourceType: string; subject: { objectId: string } }) => ({
-      resourceIds: answers[`${resourceType}:${subject.objectId}`] ?? [],
-    })
+    ({ resourceType, subject }: { resourceType: string; subject: { objectId: string } }) =>
+      Promise.resolve({
+        resourceIds: answers[`${resourceType}:${subject.objectId}`] ?? [],
+      })
   );
 
 beforeEach(() => {
@@ -186,8 +187,9 @@ describe("assertCanSetWorkspaceDefaultBrandKit", () => {
   test("needs use and workspace.manage", async () => {
     await expect(assertCanSetWorkspaceDefaultBrandKit(use)).resolves.toBeUndefined();
 
-    vi.mocked(assertCan).mockImplementation(async (_actor, permission) => {
-      if (permission === "workspace.manage") throw new AuthorizationError("no");
+    vi.mocked(assertCan).mockImplementation((_actor, permission) => {
+      if (permission === "workspace.manage") return Promise.reject(new AuthorizationError("no"));
+      return Promise.resolve();
     });
     await expect(assertCanSetWorkspaceDefaultBrandKit(use)).rejects.toBeInstanceOf(AuthorizationError);
   });
@@ -325,9 +327,9 @@ describe("resolveBrandKitMcpReach", () => {
   test("a failed lookup of the all-workspaces kits is an operational list error", async () => {
     authzed.checkPermissionBatch.mockResolvedValue([false, false]);
     authzed.lookupResources.mockImplementation(
-      async ({ subject }: { subject: { objectId: string; objectType: string } }) => {
-        if (subject.objectType === "organization") throw new Error("unavailable");
-        return { resourceIds: [WORKSPACE_ID] };
+      ({ subject }: { subject: { objectId: string; objectType: string } }) => {
+        if (subject.objectType === "organization") return Promise.reject(new Error("unavailable"));
+        return Promise.resolve({ resourceIds: [WORKSPACE_ID] });
       }
     );
     vi.mocked(prisma.workspace.findMany).mockResolvedValue([{ id: WORKSPACE_ID }] as never);

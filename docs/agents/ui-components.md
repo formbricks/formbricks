@@ -19,7 +19,7 @@ A feature-local component composes these; it holds no hand-rolled `<button>`, `<
 `<textarea>`, `<table>`, `<dialog>`, modal, popover, tooltip or spinner. The pre-commit hook fails a new raw
 element of those six (`formbricks/shared-ui-control`); `<input type="hidden">` passes unless a spread after it
 can change the type. A file that has to hold one is added, with the reason,
-to `RAW_CONTROL_FILES` in `apps/web/oxlint.config.ts`. Icons come from
+to `RAW_CONTROL_FILES` in `apps/web/oxlint.ui.config.ts`. Icons come from
 `lucide-react`; third-party brand marks from `icons`. A view has one primary (default-variant) button; the
 destructive variant is for the confirm step of a delete, and the two AI variants are for actions that call a
 model.
@@ -41,6 +41,11 @@ every rule, including the ones no check can see, such as one primary button per 
 - **Dialogs.** Footer buttons are default size: Cancel `secondary` on the left, the confirm on the right,
   repeating the trigger's verb ("Delete response"). A confirmation title is a question ("Delete this
   response?"). `confirmation-modal` and `delete-dialog` draw this; a custom dialog footer copies it.
+- **Linked items.** When other items depend on what a dialog changes, such as the creatives that open a
+  survey or a Pop-up, the dialog names them in `linked-items-alert`: a title saying what links them
+  ("Creatives open this Pop-up"), what happens to them or what to do first, then their names. When they
+  block the action, check before the confirmation and show a "can't be" dialog instead ("This Pop-up can't
+  be deleted") whose button opens the first of them; a refusal from the server (409) opens the same dialog.
 - **Tooltips.** `tooltip` and `info-tooltip` are dark and open after 500 ms; no call site passes
   `delayDuration`. An icon-only button gets a tooltip, never a native `title`. A disabled control stays in
   place with a lock icon, and the reason is its tooltip, not a line of text.
@@ -65,6 +70,8 @@ every rule, including the ones no check can see, such as one primary button per 
 
 Deliberate exceptions, each for its reason:
 
+- The Knowledge Graph dialog uses `FieldError` for Name and Import JSON so their errors match the section
+  and item errors.
 - The integration edit modals (Notion, Airtable, Google Sheets, Slack) keep a `destructive` Delete in the
   footer: it deletes at once, with no confirm step.
 - A warning title that explains a consequence stays a statement ("This survey can't be deleted").
@@ -109,15 +116,16 @@ disagree, the code is right.
 
 ### Lists and tables
 
-| Need                                                                     | Use                                                           |
-| ------------------------------------------------------------------------ | ------------------------------------------------------------- |
-| List page: search, filters, sort, column settings and the table under it | `table-toolbar` (`TableToolbar`, `ListTable`, `TableNoMatch`) |
-| Settings list with fixed columns, loading skeleton and empty message     | `settings-table`                                              |
-| Bare table markup for anything else                                      | `table`                                                       |
-| Row selection column and bulk-action bar for a TanStack table            | `data-table`, `control-bar`                                   |
-| Nothing to show yet                                                      | `empty-state`                                                 |
-| Loading                                                                  | `skeleton`, `skeleton-loader`, `loading-spinner`              |
-| CSV preview                                                              | `csv-table`                                                   |
+| Need                                                                            | Use                                                           |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| List page: search, filters, sort, column settings and the table under it        | `table-toolbar` (`TableToolbar`, `ListTable`, `TableNoMatch`) |
+| Settings list with fixed columns, loading skeleton and empty message            | `settings-table`                                              |
+| Bare table markup for anything else                                             | `table`                                                       |
+| Row selection column and bulk-action bar for a TanStack table                   | `data-table`, `control-bar`                                   |
+| Stacked content in Sections: rows open in place, reorder, drag between Sections | `content-list`                                                |
+| Nothing to show yet                                                             | `empty-state`                                                 |
+| Loading                                                                         | `skeleton`, `skeleton-loader`, `loading-spinner`              |
+| CSV preview                                                                     | `csv-table`                                                   |
 
 ### Actions and status
 
@@ -148,6 +156,7 @@ disagree, the code is right.
 | Several of many                                                                   | `multi-select`                                                                                                                 |
 | Number with step buttons, range                                                   | `number-stepper`, `slider`                                                                                                     |
 | Date, date range, date with time                                                  | `date-picker`, `date-time-picker`, `calendar`                                                                                  |
+| Stats period: preset ranges or a custom range, for numbers over time              | `stats-range-filter`                                                                                                           |
 | Time zone (IANA name, searchable, UTC first)                                      | `time-zone-combobox`                                                                                                           |
 | Colour                                                                            | `color-picker`                                                                                                                 |
 | Colour dot in a summary; kit's email colors as a tiny email in a picker option    | `Swatch`, `EmailLookSwatch` in `modules/brand-kits/components/editor/style-panel.tsx` (not a shared directory)                 |
@@ -165,6 +174,7 @@ disagree, the code is right.
 | Modal                                                                           | `dialog`; with tabs `modal-with-tabs`                                                                    |
 | Confirm an action                                                               | `confirmation-modal`, `alert-dialog`                                                                     |
 | Confirm a delete                                                                | `delete-dialog`                                                                                          |
+| Name what a confirmation affects or what blocks it (creatives that open it)     | `linked-items-alert` in the dialog body                                                                  |
 | Side panel                                                                      | `sheet`                                                                                                  |
 | Anchored panel, menu                                                            | `popover`, `dropdown-menu`                                                                               |
 | One button for a few variants of an action, each with icon tile and description | `action-menu-button`                                                                                     |
@@ -183,6 +193,7 @@ disagree, the code is right.
 | Headings and prose                     | `typography`                                                      |
 | Code snippet, highlighted search match | `code-block`, `highlighted-text`                                  |
 | Email preview in a mail-client frame   | `email-preview-frame`                                             |
+| How a shared survey link unfurls       | `link-preview`                                                    |
 | Chart                                  | `chart`                                                           |
 | Formbricks logo, customer logo         | `logo`, `formbricks-logo`, `client-logo`, `cardless-preview-logo` |
 | Third-party brand marks                | `icons`                                                           |

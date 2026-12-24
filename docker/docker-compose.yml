@@ -9,6 +9,35 @@ x-hub-runtime-environment: &hub-runtime-environment
   TAXONOMY_ORGANIZATION_POLICY_URL: ${TAXONOMY_ORGANIZATION_POLICY_URL:-http://formbricks:3000/api/v1/hub/taxonomy-policy}
   TAXONOMY_ORGANIZATION_POLICY_TOKEN: ${TAXONOMY_ORGANIZATION_POLICY_TOKEN:-}
   HUB_INTERNAL_API_TOKEN: ${HUB_INTERNAL_API_TOKEN:-}
+  # Note 90. Leave unset values to Hub, including its embedding defaults.
+  EMBEDDING_PROVIDER:
+  EMBEDDING_MODEL:
+  EMBEDDING_PROVIDER_API_KEY:
+  EMBEDDING_BASE_URL:
+  EMBEDDING_MAX_CONCURRENT:
+  EMBEDDING_MAX_ATTEMPTS:
+  EMBEDDING_NORMALIZE:
+  EMBEDDING_GOOGLE_CLOUD_PROJECT:
+  EMBEDDING_GOOGLE_CLOUD_LOCATION:
+  SENTIMENT_PROVIDER:
+  SENTIMENT_MODEL:
+  SENTIMENT_PROVIDER_API_KEY:
+  SENTIMENT_BASE_URL:
+  SENTIMENT_GOOGLE_CLOUD_PROJECT:
+  SENTIMENT_GOOGLE_CLOUD_LOCATION:
+  EMOTIONS_PROVIDER:
+  EMOTIONS_MODEL:
+  EMOTIONS_PROVIDER_API_KEY:
+  EMOTIONS_BASE_URL:
+  EMOTIONS_GOOGLE_CLOUD_PROJECT:
+  EMOTIONS_GOOGLE_CLOUD_LOCATION:
+  TRANSLATION_PROVIDER:
+  TRANSLATION_MODEL:
+  TRANSLATION_PROVIDER_API_KEY:
+  TRANSLATION_DEFAULT_LANGUAGE:
+  TRANSLATION_BASE_URL:
+  TRANSLATION_GOOGLE_CLOUD_PROJECT:
+  TRANSLATION_GOOGLE_CLOUD_LOCATION:
 
 x-environment: &environment
   environment: &app-environment
@@ -41,13 +70,17 @@ x-environment: &environment
     CRON_SECRET:
 
     # Note 11.
-    REDIS_URL: redis://redis:6379
+    REDIS_URL: ${REDIS_URL:-redis://redis:6379}
 
     # Note 12.
     HUB_API_KEY: ${HUB_API_KEY:-}
     TAXONOMY_ORGANIZATION_POLICY_TOKEN: ${TAXONOMY_ORGANIZATION_POLICY_TOKEN:-}
 
     # Note 13.
+    SENTIMENT_PROVIDER_API_KEY: ""
+    EMOTIONS_PROVIDER_API_KEY: ""
+    TRANSLATION_PROVIDER_API_KEY: ""
+    EMBEDDING_PROVIDER_API_KEY: ""
     TAXONOMY_SERVICE_URL: ""
     TAXONOMY_SERVICE_TOKEN: ""
     HUB_INTERNAL_API_TOKEN: ""
@@ -92,13 +125,13 @@ x-environment: &environment
     ############################################## OPTIONAL (APP CONFIGURATION) ##############################################
 
     # Note 26.
-    EMAIL_VERIFICATION_DISABLED: 1
+    EMAIL_VERIFICATION_DISABLED: ${EMAIL_VERIFICATION_DISABLED:-1}
 
     # Formbricks Cloud only. Ignored on self-hosted instances.
     # SIGNUP_BLOCKED_DOMAINS: ""
 
     # Note 27.
-    PASSWORD_RESET_DISABLED: 1
+    PASSWORD_RESET_DISABLED: ${PASSWORD_RESET_DISABLED:-1}
 
     # Note 28.
 
@@ -145,6 +178,12 @@ x-environment: &environment
     # Note 49.
 
     ############################################# OPTIONAL (OAUTH CONFIGURATION) #############################################
+
+    # Note 96.
+    MCP_CIMD_ALLOWED_CLIENT_IDS: ${MCP_CIMD_ALLOWED_CLIENT_IDS:-}
+
+    # Note 97.
+    MCP_CIMD_ENABLED: ${MCP_CIMD_ENABLED:-}
 
     # Note 51.
 
@@ -252,7 +291,7 @@ services:
         condition: service_healthy
 
   spicedb-migrate:
-    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.57.1}
+    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.58.0}
     restart: "no"
     command: datastore migrate head
     environment:
@@ -263,7 +302,7 @@ services:
         condition: service_completed_successfully
 
   spicedb:
-    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.57.1}
+    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.58.0}
     restart: always
     command: serve
     mem_limit: 512m
@@ -543,7 +582,7 @@ services:
   # Note 94.
   cube:
     restart: always
-    image: ghcr.io/formbricks/cube:1.8.40-2
+    image: ghcr.io/formbricks/cube:1.8.45-1
     depends_on:
       hub-migrate:
         condition: service_completed_successfully

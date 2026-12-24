@@ -70,13 +70,13 @@ vi.mock("@formbricks/database", () => {
     },
     workflowVersion: { findFirst: mocks.versionFindFirst },
     workflowSecret: {
-      create: vi.fn(async ({ data }: { data: TRow }) => {
+      create: vi.fn(({ data }: { data: TRow }) => {
         const id = `sec_new_${(mocks.secrets.size + 1).toString()}`;
         mocks.secrets.set(id, data);
-        return { id };
+        return Promise.resolve({ id });
       }),
       updateMany: vi.fn(
-        async ({ where, data }: { where: TWhere; data: { value: string; boundOrigin: string } }) => {
+        ({ where, data }: { where: TWhere; data: { value: string; boundOrigin: string } }) => {
           let count = 0;
           for (const [id, row] of mocks.secrets) {
             if (matches(id, row, where)) {
@@ -84,17 +84,19 @@ vi.mock("@formbricks/database", () => {
               count += 1;
             }
           }
-          return { count };
+          return Promise.resolve({ count });
         }
       ),
-      findFirst: vi.fn(async ({ where }: { where: TWhere }) => {
+      findFirst: vi.fn(({ where }: { where: TWhere }) => {
         const found = [...mocks.secrets].find(([id, row]) => matches(id, row, where));
-        return found ? { id: found[0] } : null;
+        return Promise.resolve(found ? { id: found[0] } : null);
       }),
-      findMany: vi.fn(async ({ where }: { where: TWhere }) =>
-        [...mocks.secrets]
-          .filter(([id, row]) => matches(id, row, where))
-          .map(([id, row]) => ({ id, value: row.value, boundOrigin: row.boundOrigin }))
+      findMany: vi.fn(({ where }: { where: TWhere }) =>
+        Promise.resolve(
+          [...mocks.secrets]
+            .filter(([id, row]) => matches(id, row, where))
+            .map(([id, row]) => ({ id, value: row.value, boundOrigin: row.boundOrigin }))
+        )
       ),
     },
   };
@@ -210,7 +212,7 @@ beforeEach(() => {
     return row?.versions?.[0] ?? null;
   });
   mocks.workflowUpdateMany.mockResolvedValue({ count: 1 });
-  mocks.workflowFindFirst.mockImplementation(async () => mocks.workflowFindUnique());
+  mocks.workflowFindFirst.mockImplementation(() => mocks.workflowFindUnique());
 });
 
 describe("PUT /api/internal/workflows/{workflowId}/steps/{stepId}/secret-headers/{headerName}", () => {

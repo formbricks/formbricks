@@ -1,0 +1,50 @@
+allOf:
+  - $ref: ./ResponseAnswerBase.yml
+  - type: object
+    required:
+      - fields
+    properties:
+      elementType:
+        type: string
+        enum:
+          - formFields
+      fields:
+        type: array
+        description: >-
+          One entry per form field the respondent filled in, in the order of the current definition. A
+          field left empty has no entry, as it has none in the stored map. Values under a field id the
+          element no longer has come last, with `match: unmatched`.
+        items:
+          type: object
+          required:
+            - fieldId
+            - fieldCode
+            - fieldLabel
+            - valueText
+            - match
+          properties:
+            fieldId:
+              type: string
+              description: >-
+                The stored key, verbatim: the form field's id. Rebuild the stored value as an object of
+                `fieldId` to `valueText`.
+            fieldCode:
+              type:
+                - string
+                - "null"
+              description: >-
+                The field code, the name of the field's export column and webhook key. `null` when the
+                field has none or no longer exists.
+            fieldLabel:
+              type: string
+              description: Field label in the resolved language. Falls back to `fieldId` when the field no longer exists.
+            valueText:
+              type: string
+              description: The submitted text, verbatim, including for a `number` field.
+            match:
+              $ref: ./ResponseValueMatch.yml
+          additionalProperties: false
+unevaluatedProperties: false
+description: >-
+  Answer to a `formFields` element. Stored as an object keyed by form field id, so reordering or relabelling
+  a field never moves an answer. `match` is `exact` or `unmatched`.

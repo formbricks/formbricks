@@ -52,18 +52,17 @@ const apiUserSelect = (organizationId: string) =>
 type TApiUserRow = Prisma.UserGetPayload<{ select: ReturnType<typeof apiUserSelect> }>;
 
 /** Field by field, so a column added to a query never reaches the response by accident. */
-const toApiUser = (user: TApiUserRow, teams: string[]): TUser =>
-  ({
-    id: user.id,
-    createdAt: user.createdAt,
-    updatedAt: user.updatedAt,
-    email: user.email,
-    name: user.name,
-    lastLoginAt: user.lastLoginAt,
-    isActive: user.isActive,
-    role: user.memberships[0]?.role,
-    teams,
-  }) as TUser;
+const toApiUser = (user: TApiUserRow, teams: string[]): TUser => ({
+  id: user.id,
+  createdAt: user.createdAt,
+  updatedAt: user.updatedAt,
+  email: user.email,
+  name: user.name,
+  lastLoginAt: user.lastLoginAt,
+  isActive: user.isActive,
+  role: user.memberships[0]?.role,
+  teams,
+});
 
 export const getUsers = async (
   organizationId: string,
@@ -134,6 +133,7 @@ export const createUser = async (
       name,
       email,
       isActive: isActive,
+      notificationSettings: { alert: {}, unsubscribedOrganizationIds: [organizationId] },
       memberships: {
         create: {
           accepted: true, // auto accept because there is no invite

@@ -84,6 +84,8 @@ export interface TQsfQuestion {
   contentType: string | null;
   /** `ValidDateType` of a date-validated text entry, e.g. `DateWithFormat`. */
   dateFormat: string | null;
+  /** A form's choices by the id its pipes name them with (`${q://QID8/ChoiceTextEntryValue/4}`). */
+  formChoiceKeys?: ReadonlyMap<string, TQsfTextKey>;
   slider: TQsfSlider | null;
   randomized: boolean;
   logic: TQsfLogicRule[];

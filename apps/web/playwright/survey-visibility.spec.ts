@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { type UsersFixture, login } from "./fixtures/users";
 import { test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
-import { seedOpenTextSurvey } from "./utils/link-survey";
+import { answerBox, seedOpenTextSurvey } from "./utils/link-survey";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 import { seedResponse } from "./utils/seed";
 import { openSeededSurveyInEditor } from "./utils/seeded-editor";
@@ -130,7 +130,8 @@ test.describe("Restricted surveys", () => {
         markedName("E2E Seed Survey", VISIBLE_TO_WORKSPACE)
       );
 
-      await row.getByTestId("survey-dropdown-trigger").click();
+      // The first click can land before hydration. Retry opening the menu, then check its contents once.
+      await clickUntilVisible(row.getByTestId("survey-dropdown-trigger"), page.getByRole("menu"));
       await expect(page.getByRole("menuitem", { name: "Collaborate" })).toBeVisible();
       await page.keyboard.press("Escape");
     });
@@ -214,7 +215,7 @@ test.describe("Restricted surveys", () => {
       await expect(activateButton).toBeDisabled();
       await activate.getByRole("radio", { name: /^Restricted/ }).check();
       await Promise.all([
-        page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/summary(\?.*)?$/),
+        page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/distributions(\?.*)?$/),
         activateButton.click(),
       ]);
 
@@ -243,7 +244,7 @@ test.describe("Restricted surveys", () => {
 const surveyActions = (page: Page) => ({
   edit: page.getByRole("link", { name: "Edit", exact: true }),
   pause: page.getByTestId("survey-status-action-pause"),
-  remove: page.getByRole("button", { name: "Delete", exact: true }),
+  remove: page.getByRole("menuitem", { name: "Delete", exact: true }),
 });
 
 test("read-only members can see results, while writers can edit, publish and delete", async ({
@@ -285,10 +286,13 @@ test("read-only members can see results, while writers can edit, publish and del
       // Leave room for the storage warning on local installations without an S3 endpoint.
       await writerPage.setViewportSize({ width: 1600, height: 900 });
       await openSeededSurveyInEditor(writerPage, { workspaceId, surveyId: id });
+      // The name and Activate button render before hydration. The preview mounts only once the
+      // editor can handle both the rename and the click.
+      await answerBox(writerPage, question).waitFor();
       await writerPage.getByRole("textbox", { name: "Survey name" }).fill(name);
       // The draft is already workspace-visible, so activation needs no visibility choice.
       await writerPage.getByRole("button", { name: "Activate", exact: true }).click();
-      await writerPage.waitForURL(`**${survey}/summary*`);
+      await writerPage.waitForURL((url) => url.pathname === `${survey}/distributions`);
       await expect
         .poll(() =>
           prisma.survey.findUnique({

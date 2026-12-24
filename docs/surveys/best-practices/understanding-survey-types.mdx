@@ -23,7 +23,7 @@ icon: "road-circle-check"
 | **Delivery** | Email, SMS, push, or webview | Triggered in-app by SDK |
 | **Segmentation** | You control externally | Built-in via Formbricks |
 | **Survey fatigue prevention** | You control externally | Automatic |
-| **User identification** | [Personal Links](/surveys/link-surveys/personal-links) | [SDK user attributes](/surveys/website-app-surveys/user-identification) |
+| **User identification** | [Invite links](/surveys/link-surveys/invite-links) | [SDK user attributes](/surveys/website-app-surveys/user-identification) |
 
 ## Link Surveys
 
@@ -43,7 +43,7 @@ Also known as **invitation-based surveys**. No SDK needed. You control when and 
 
 - **[Passed-in Fields](/surveys/general-features/hidden-fields)**: Pass user ID, order ID, or any identifier
 - **[Data prefilling](/surveys/link-surveys/data-prefilling)**: Pre-populate answers and optionally skip prefilled questions
-- **[Personal Links](/surveys/link-surveys/personal-links)**: Generate unique survey links for individual contacts
+- **[Invite links](/surveys/link-surveys/invite-links)**: Make a unique survey link for each contact
 
 ### Webview with Embed mode
 
@@ -67,7 +67,7 @@ window.addEventListener("message", (event) => {
 
 This approach gives you full control:
 - **When**: Your app opens the webview at the right moment (after purchase, case closed, etc.)
-- **Who**: Personal links allow you to have unique links for identified contacts.
+- **Who**: Invite links give each identified contact their own link.
 - **Display**: Survey renders inside your app
 - **Dismissal**: Close the webview on completion or user exit
 
@@ -100,7 +100,7 @@ formbricks.track("action_name");
 
 **Built-in survey cooldown**
 
-- Global waiting time (e.g., show max 1 survey every 7 days per user)
+- Workspace-wide [Cooldown Period](/surveys/website-app-surveys/cooldown-period) (e.g., show max 1 survey every 7 days per user)
 - Per-survey overrides for high-priority surveys
 
 **[Attribute-based Targeting](/surveys/website-app-surveys/attribute-based-targeting)**
@@ -122,7 +122,7 @@ Surveys appear inside your app as modals or slide-ins.
 
 <AccordionGroup>
   <Accordion title="Do you control survey triggering externally?">
-    Use **Link-based Surveys**. Send the URL when the moment is right, even for in-app surveys.Pass context via Passed-in Fields.
+    Use **Link-based Surveys**. Send the URL when the moment is right, even for in-app surveys. Pass context via Passed-in Fields.
   </Accordion>
 
   <Accordion title="Should surveys trigger based on in-app behavior?">

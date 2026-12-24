@@ -39,8 +39,8 @@ register the OAuth app yourself and hand its credentials to your instance.
 ## What each integration needs
 
 The integrations fall into two groups. The first four need credentials from an OAuth app you register with
-the third-party service. The last three connect from the other side — through a Formbricks API key or your
-instance URL — and need no server configuration at all.
+the third-party service. The last four connect from the other side, through a Formbricks
+webhook or an API key and your instance URL, and need no server configuration at all.
 
 | Integration                                                             | What you register                                      | Environment variables                                                                  |
 | ----------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------- |
@@ -48,9 +48,10 @@ instance URL — and need no server configuration at all.
 | [Google Sheets](/self-hosting/configuration/integrations/google-sheets) | An OAuth client in a Google Cloud project              | `GOOGLE_SHEETS_CLIENT_ID`, `GOOGLE_SHEETS_CLIENT_SECRET`, `GOOGLE_SHEETS_REDIRECT_URL` |
 | [Notion](/self-hosting/configuration/integrations/notion)               | A public Notion integration                            | `NOTION_OAUTH_CLIENT_ID`, `NOTION_OAUTH_CLIENT_SECRET`                                 |
 | [Slack](/self-hosting/configuration/integrations/slack)                 | A Slack app with bot scopes and public distribution    | `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`                                               |
-| [n8n](/platform/features/integrations/n8n)                     | Nothing — n8n authenticates with a Formbricks API key  | None                                                                                   |
+| [n8n](/platform/features/integrations/n8n)                     | Nothing — add a Formbricks webhook that points at n8n  | None                                                                                   |
+| [Make](/platform/features/integrations/make)                   | Nothing — Make uses your instance URL and an API key   | None                                                                                   |
 | [Zapier](/platform/features/integrations/zapier)               | Nothing — Zapier authenticates with a Formbricks API key | None                                                                                 |
-| [ActivePieces](/platform/features/integrations/activepieces)   | Nothing — point the connection at your instance URL    | None                                                                                   |
+| [ActivePieces](/platform/features/integrations/activepieces)   | Nothing — ActivePieces uses your instance URL and an API key | None                                                                                   |
 
 ## Configuration guides
 
@@ -91,6 +92,27 @@ Formbricks Cloud. Follow the matching [Cloud guide](/platform/features/integrati
   For automations that stay inside Formbricks — without a third-party tool — use
   [Workflows](/workflows/overview) to trigger actions such as sending an email when a response is completed.
 </Note>
+
+## Add new users to Brevo
+
+If you use Brevo for email, Formbricks can keep a Brevo contact for each person with an account on your instance. This
+covers Formbricks users, not survey respondents or contacts. Set these environment variables and recreate the app
+container:
+
+```env
+BREVO_API_KEY=your-brevo-api-key
+BREVO_LIST_ID=12 # Optional: the ID of the list new users are added to
+```
+
+| When | What happens in Brevo |
+| --- | --- |
+| A user signs up via SSO, or confirms their email address after signing up with a password | A contact is created with the email address and the Formbricks user ID (`ext_id`), and added to the list if you set one. |
+| A user changes their email address | The contact's email address is updated. |
+| A user deletes their account | The contact with that email address is deleted, even if you had added it to Brevo yourself. |
+
+Users who signed up before you set the key aren't added. If Brevo already has a contact with the address, it stays as it is and isn't added to the list. With `EMAIL_VERIFICATION_DISABLED=1`, password users can sign
+in without confirming their address, and they only reach Brevo if they confirm it. Requests to Brevo that fail are
+logged and not retried, and they never block the user. The app needs outbound HTTPS access to `api.brevo.com`.
 
 Still struggling or something not working as expected? [Join our GitHub
 Discussions](https://github.com/formbricks/formbricks/discussions) and we'd be glad to assist you!

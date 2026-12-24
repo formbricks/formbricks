@@ -124,6 +124,9 @@ export const createCacheKey = {
     // it share one Hub count (ENG-8010). Never invalidated: it expires within the client's poll interval.
     enrichmentStatus: (workspaceId: string): CacheKey =>
       makeCacheKey("hub", workspaceId, "enrichment_status"),
+    // The topic labels of a Feedback Directory's active taxonomy, as chart fields offer them (ENG-6989).
+    directoryTopicLabels: (directoryId: string): CacheKey =>
+      makeCacheKey("hub", directoryId, "directory_topic_labels"),
   },
 
   // PostHog (ENG-3790): a feature flag's evaluated variant, cached for a few minutes so a page render that

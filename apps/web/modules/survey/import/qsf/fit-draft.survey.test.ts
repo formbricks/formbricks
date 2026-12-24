@@ -5,8 +5,8 @@ import { describe, expect, test } from "vitest";
 import { checkImportDraft } from "../core/final-gate";
 import { measureDraftBytes } from "../core/fit-draft";
 import { SURVEY_IMPORT_MAX_DRAFT_BYTES } from "../limits";
-import { refsInPrompt } from "./__fixtures__/recorded-plans";
-import { type TQsfPlanGenerate, planQsfImport } from "./ai-plan";
+import { answerAsMultipleChoice } from "./__fixtures__/recorded-plans";
+import { planQsfImport } from "./ai-plan";
 import { assembleQsfDraft } from "./assemble";
 import { DEFAULT_ENDING_TEXT_BYTES, fitQsfSurveyToCreateLimit } from "./fit-draft";
 import { readQsf } from "./read-qsf";
@@ -88,31 +88,6 @@ describe("fitQsfSurveyToCreateLimit", () => {
     };
   };
 
-  const asMultipleChoice: TQsfPlanGenerate = async (request) => ({
-    object: {
-      questions: refsInPrompt(request.prompt).map((ref) => ({
-        ref,
-        type: "multipleChoiceSingle",
-        required: false,
-        choicesFrom: "choices",
-        rowsFrom: null,
-        columnsFrom: null,
-        otherChoiceKey: null,
-        noneChoiceKey: null,
-        labelKey: null,
-        excludedKeys: [],
-        contactFields: [],
-        inputType: null,
-        scale: null,
-        range: null,
-        format: null,
-        logicNotes: [],
-      })),
-      skipped: [],
-      pages: [],
-    },
-  });
-
   /** Read, sanitize and fit the survey, then plan and assemble what is left. */
   const fitAndAssemble = async (qsf: Record<string, unknown>, maxBytes: number) => {
     const survey = readQsf(qsf);
@@ -121,7 +96,7 @@ describe("fitQsfSurveyToCreateLimit", () => {
     const { plan, issues: planIssues } = await planQsfImport({
       survey,
       texts,
-      generate: asMultipleChoice,
+      generate: answerAsMultipleChoice,
       signal: new AbortController().signal,
       deadline: performance.now() + 120_000,
     });

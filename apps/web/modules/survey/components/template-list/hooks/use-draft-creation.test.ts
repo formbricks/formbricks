@@ -28,8 +28,9 @@ type TInput = { fileName: string };
 type TReport = { source: { kind: string; fileName: string }; issues: unknown[] };
 
 const scripted = (events: TDraftStreamEvent<TReport>[]) =>
-  vi.fn(async (_input: TInput, { onEvent }: { onEvent: (event: TDraftStreamEvent<TReport>) => void }) => {
+  vi.fn((_input: TInput, { onEvent }: { onEvent: (event: TDraftStreamEvent<TReport>) => void }) => {
     events.forEach(onEvent);
+    return Promise.resolve();
   });
 
 type TCreate = (payload: TV3CreateSurveyBody) => Promise<{ id: string }>;
@@ -42,7 +43,7 @@ const renderDraftHook = (
   } = {}
 ) => {
   const stream = overrides.stream ?? scripted([]);
-  const create = overrides.create ?? vi.fn<TCreate>(async () => ({ id: "survey1" }));
+  const create = overrides.create ?? vi.fn<TCreate>().mockResolvedValue({ id: "survey1" });
   const onSuccess = vi.fn();
   const hook = renderHook(
     () =>
@@ -56,7 +57,8 @@ const renderDraftHook = (
       }),
     { wrapper }
   );
-  return { ...hook, stream, create, onSuccess };
+  const submit = () => act(() => Promise.resolve(hook.result.current.submit({ fileName: "survey.qsf" })));
+  return { ...hook, stream, create, onSuccess, submit };
 };
 
 beforeEach(() => {
@@ -70,10 +72,10 @@ beforeEach(() => {
 
 describe("useDraftCreation", () => {
   test("the injected canSubmit gates submit and regenerate", async () => {
-    const { result, stream } = renderDraftHook({ canSubmit: false });
+    const { result, stream, submit } = renderDraftHook({ canSubmit: false });
 
     expect(result.current.canCreate).toBe(false);
-    await act(async () => result.current.submit({ fileName: "survey.qsf" }));
+    await submit();
     act(() => result.current.regenerate({ fileName: "survey.qsf" }));
 
     expect(stream).not.toHaveBeenCalled();
@@ -92,9 +94,9 @@ describe("useDraftCreation", () => {
       },
       { type: "done", payload, report },
     ]);
-    const { result } = renderDraftHook({ stream });
+    const { result, submit } = renderDraftHook({ stream });
 
-    await act(async () => result.current.submit({ fileName: "survey.qsf" }));
+    await submit();
 
     await waitFor(() => expect(result.current.status).toBe("review"));
     expect(result.current.sourceLabel).toBe("survey.qsf");
@@ -105,12 +107,12 @@ describe("useDraftCreation", () => {
 
   test("creating hands the payload to the injected create and reports success", async () => {
     const stream = scripted([{ type: "done", payload }]);
-    const create = vi.fn<TCreate>(async () => ({ id: "survey42" }));
-    const { result, onSuccess } = renderDraftHook({ stream, create });
+    const create = vi.fn<TCreate>().mockResolvedValue({ id: "survey42" });
+    const { result, onSuccess, submit } = renderDraftHook({ stream, create });
 
-    await act(async () => result.current.submit({ fileName: "survey.qsf" }));
+    await submit();
     await waitFor(() => expect(result.current.status).toBe("review"));
-    await act(async () => result.current.handleOpenInEditor());
+    await act(() => Promise.resolve(result.current.handleOpenInEditor()));
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith("survey42"));
     expect(create).toHaveBeenCalledWith(payload);
@@ -118,11 +120,11 @@ describe("useDraftCreation", () => {
 
   test("regenerate without an argument replays the last input", async () => {
     const stream = scripted([{ type: "done", payload }]);
-    const { result } = renderDraftHook({ stream });
+    const { result, submit } = renderDraftHook({ stream });
 
-    await act(async () => result.current.submit({ fileName: "survey.qsf" }));
+    await submit();
     await waitFor(() => expect(result.current.status).toBe("review"));
-    await act(async () => result.current.regenerate());
+    await act(() => Promise.resolve(result.current.regenerate()));
 
     expect(stream).toHaveBeenCalledTimes(2);
     expect(stream.mock.calls[1][0]).toEqual({ fileName: "survey.qsf" });
@@ -130,11 +132,11 @@ describe("useDraftCreation", () => {
 
   test("regenerate keeps the source kind it was given", async () => {
     const stream = scripted([{ type: "done", payload }]);
-    const { result } = renderDraftHook({ stream });
+    const { result, submit } = renderDraftHook({ stream });
 
-    await act(async () => result.current.submit({ fileName: "survey.qsf" }));
+    await submit();
     await waitFor(() => expect(result.current.status).toBe("review"));
-    await act(async () => result.current.regenerate());
+    await act(() => Promise.resolve(result.current.regenerate()));
 
     await waitFor(() => expect(result.current.status).toBe("review"));
     expect(stream).toHaveBeenCalledTimes(2);
@@ -173,11 +175,11 @@ describe("useDraftCreation", () => {
         fail(onEvent);
       }
     );
-    const { result } = renderDraftHook({ stream });
+    const { result, submit } = renderDraftHook({ stream });
 
-    await act(async () => result.current.submit({ fileName: "survey.qsf" }));
+    await submit();
     await waitFor(() => expect(result.current.status).toBe("idle"));
-    await act(async () => result.current.submit({ fileName: "survey.qsf" }));
+    await submit();
     act(() => frames.forEach((frame) => frame(0)));
 
     expect(result.current.status).toBe("generating");
@@ -209,9 +211,9 @@ describe("useDraftCreation", () => {
         return new Promise<void>(() => undefined);
       }
     );
-    const { result } = renderDraftHook({ stream });
+    const { result, submit } = renderDraftHook({ stream });
 
-    await act(async () => result.current.submit({ fileName: "survey.qsf" }));
+    await submit();
     expect(frames).toHaveLength(1);
     act(() => frames.forEach((frame) => frame(0)));
 
@@ -220,9 +222,9 @@ describe("useDraftCreation", () => {
 
   test("an in-band error event maps to a message and returns to idle", async () => {
     const stream = scripted([{ type: "error", code: "ai_quota_exceeded" }]);
-    const { result } = renderDraftHook({ stream });
+    const { result, submit } = renderDraftHook({ stream });
 
-    await act(async () => result.current.submit({ fileName: "survey.qsf" }));
+    await submit();
 
     await waitFor(() =>
       expect(result.current.errorMessage).toBe("workspace.surveys.ai_create.ai_rate_limited")

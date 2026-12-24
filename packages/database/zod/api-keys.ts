@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ZOrganizationAccess } from "../../types/api-key";
-import { type ApiKey, ApiKeyPermission, type ApiKeyWorkspace } from "../src/prisma";
+import type { ApiKey, ApiKeyWorkspace } from "../src/prisma";
+import { ApiKeyPermission } from "./enums";
 
 export const ZApiKeyPermission = z.enum(ApiKeyPermission);
 

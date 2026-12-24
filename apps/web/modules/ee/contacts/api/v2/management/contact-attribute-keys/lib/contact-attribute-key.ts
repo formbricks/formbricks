@@ -9,7 +9,7 @@ import { formatSnakeCaseToTitleCase } from "@formbricks/types/safe-identifier";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { getContactAttributeKeysQuery } from "@/modules/ee/contacts/api/v2/management/contact-attribute-keys/lib/utils";
 import {
-  TContactAttributeKeyInput,
+  TContactAttributeKeyCreateInput,
   TGetContactAttributeKeysFilter,
 } from "@/modules/ee/contacts/api/v2/management/contact-attribute-keys/types/contact-attribute-keys";
 import {
@@ -68,7 +68,7 @@ export const getContactAttributeKeys = reactCache(
 );
 
 export const createContactAttributeKey = async (
-  contactAttributeKey: TContactAttributeKeyInput
+  contactAttributeKey: TContactAttributeKeyCreateInput
 ): Promise<Result<TContactAttributeKey, ApiErrorResponseV2>> => {
   const { workspaceId, name, description, key, dataType } = contactAttributeKey;
 

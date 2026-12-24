@@ -28,6 +28,20 @@ const createMockFile = (name: string, type: string, size: number) => {
   return file;
 };
 
+const presignedUploadResponse = () => ({
+  ok: true,
+  json: () =>
+    Promise.resolve({
+      data: {
+        signedUrl: "https://s3.example.com/upload",
+        fileUrl: "/storage/test-env/public/file.jpg",
+        presignedFields: {
+          key: "value",
+        },
+      },
+    }),
+});
+
 describe("fileUpload", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -82,11 +96,12 @@ describe("fileUpload", () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
       status: 500,
-      json: async () => ({
-        code: "internal_server_error",
-        message: "File storage is not configured correctly. Please check your file upload settings.",
-        details: { storage_error_code: STORAGE_ERROR_CODES.S3_CREDENTIALS_ERROR },
-      }),
+      json: () =>
+        Promise.resolve({
+          code: "internal_server_error",
+          message: "File storage is not configured correctly. Please check your file upload settings.",
+          details: { storage_error_code: STORAGE_ERROR_CODES.S3_CREDENTIALS_ERROR },
+        }),
     });
 
     const result = await fileUploadModule.handleFileUpload(file, "test-env");
@@ -101,7 +116,7 @@ describe("fileUpload", () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
       status: 400,
-      json: async () => ({ details: { fileName: "Invalid file name" } }),
+      json: () => Promise.resolve({ details: { fileName: "Invalid file name" } }),
     });
 
     const result = await fileUploadModule.handleFileUpload(file, "test-env");
@@ -113,19 +128,7 @@ describe("fileUpload", () => {
   test("should handle successful file upload with presigned fields", async () => {
     const file = createMockFile("test.jpg", "image/jpeg", 1000);
 
-    // Mock successful API response - now returns relative path
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        data: {
-          signedUrl: "https://s3.example.com/upload",
-          fileUrl: "/storage/test-env/public/file.jpg",
-          presignedFields: {
-            key: "value",
-          },
-        },
-      }),
-    });
+    mockFetch.mockResolvedValueOnce(presignedUploadResponse());
 
     // Mock successful upload response
     mockFetch.mockResolvedValueOnce({
@@ -144,19 +147,7 @@ describe("fileUpload", () => {
 
   test("should handle upload error with presigned fields", async () => {
     const file = createMockFile("test.jpg", "image/jpeg", 1000);
-    // Mock successful API response - now returns relative path
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        data: {
-          signedUrl: "https://s3.example.com/upload",
-          fileUrl: "/storage/test-env/public/file.jpg",
-          presignedFields: {
-            key: "value",
-          },
-        },
-      }),
-    });
+    mockFetch.mockResolvedValueOnce(presignedUploadResponse());
 
     global.atob = vi.fn(() => {
       throw new Error("Failed to decode base64 string");
@@ -175,19 +166,7 @@ describe("fileUpload", () => {
   test("should handle upload error", async () => {
     const file = createMockFile("test.jpg", "image/jpeg", 1000);
 
-    // Mock successful API response - now returns relative path
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        data: {
-          signedUrl: "https://s3.example.com/upload",
-          fileUrl: "/storage/test-env/public/file.jpg",
-          presignedFields: {
-            key: "value",
-          },
-        },
-      }),
-    });
+    mockFetch.mockResolvedValueOnce(presignedUploadResponse());
 
     // Mock failed upload response
     mockFetch.mockResolvedValueOnce({
@@ -207,18 +186,7 @@ describe("fileUpload", () => {
   test("should return STORAGE_UPLOAD_FAILED when storage upload request throws", async () => {
     const file = createMockFile("test.jpg", "image/jpeg", 1000);
 
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        data: {
-          signedUrl: "https://s3.example.com/upload",
-          fileUrl: "/storage/test-env/public/file.jpg",
-          presignedFields: {
-            key: "value",
-          },
-        },
-      }),
-    });
+    mockFetch.mockResolvedValueOnce(presignedUploadResponse());
 
     mockFetch.mockRejectedValueOnce(new Error("Network error"));
 

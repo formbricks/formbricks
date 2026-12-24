@@ -11,6 +11,7 @@ export const useCreativeStatusReasonText = (): Record<NonNullable<TCreativeDispl
   const { t } = useTranslation();
   return {
     surveyNotActive: t("workspace.creatives.status_reason_survey_not_active"),
+    popupNotActive: t("workspace.creatives.status_reason_popup_not_active"),
     scheduleEnded: t("workspace.creatives.status_reason_schedule_ended"),
     destinationMissing: t("workspace.creatives.status_reason_destination_missing"),
     actionMissing: t("workspace.creatives.status_reason_action_missing"),

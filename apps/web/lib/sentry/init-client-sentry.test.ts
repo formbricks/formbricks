@@ -3,11 +3,13 @@ import { SENTRY_CLIENT_RUNTIME_CONFIG_KEY } from "@/lib/sentry/client-runtime-co
 
 const mockInit = vi.hoisted(() => vi.fn());
 const mockAddIntegration = vi.hoisted(() => vi.fn());
+const mockAddEventProcessor = vi.hoisted(() => vi.fn());
 const mockReplayIntegration = vi.hoisted(() => vi.fn(() => ({ name: "Replay" })));
 
 vi.mock("@sentry/nextjs", () => ({
   init: mockInit,
   addIntegration: mockAddIntegration,
+  addEventProcessor: mockAddEventProcessor,
   replayIntegration: mockReplayIntegration,
 }));
 
@@ -22,7 +24,10 @@ describe("initClientSentryFromRuntimeConfig", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
-    vi.stubGlobal("window", { origin: "https://app.example.com" });
+    vi.stubGlobal("window", {
+      origin: "https://app.example.com",
+      location: { href: "https://app.example.com/auth/login" },
+    });
     // An already-loaded page unless a test says otherwise.
     vi.stubGlobal("document", { readyState: "complete" });
   });
@@ -124,7 +129,7 @@ describe("initClientSentryFromRuntimeConfig", () => {
       new NodeClient({
         integrations: [],
         stackParser: defaultStackParser,
-        transport: () => ({ send: async () => ({}), flush: async () => true }),
+        transport: () => ({ send: () => Promise.resolve({}), flush: () => Promise.resolve(true) }),
         ...options,
       }).getDataCollectionOptions();
 
@@ -150,7 +155,9 @@ describe("initClientSentryFromRuntimeConfig", () => {
     runIdle();
 
     await vi.waitFor(() => expect(mockAddIntegration).toHaveBeenCalledWith({ name: "Replay" }));
-    expect(mockReplayIntegration).toHaveBeenCalledWith({ maskAllText: true, blockAllMedia: true });
+    expect(mockReplayIntegration).toHaveBeenCalledWith(
+      expect.objectContaining({ maskAllText: true, blockAllMedia: true })
+    );
   });
 
   test("still adds Replay where requestIdleCallback is missing", async () => {
@@ -185,6 +192,35 @@ describe("initClientSentryFromRuntimeConfig", () => {
     await vi.waitFor(() => expect(mockAddIntegration).toHaveBeenCalledWith({ name: "Replay" }));
   });
 
+  test("does not download Replay on a page whose URL can hold a credential", async () => {
+    const loadChunk = vi.fn(() => ({ replayIntegration: mockReplayIntegration }));
+    vi.doMock("@/lib/sentry/replay-integration", loadChunk);
+    window.location.href = "https://app.example.com/invite?token=x";
+    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+
+    (await importInit())();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(loadChunk).not.toHaveBeenCalled();
+    vi.doUnmock("@/lib/sentry/replay-integration");
+  });
+
+  test("does not add Replay when the page moved to a credential URL during the download", async () => {
+    const loadChunk = vi.fn(() => {
+      window.location.href = "https://app.example.com/invite?token=x";
+      return { replayIntegration: mockReplayIntegration };
+    });
+    vi.doMock("@/lib/sentry/replay-integration", loadChunk);
+    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+
+    (await importInit())();
+    await vi.waitFor(() => expect(loadChunk).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(mockAddIntegration).not.toHaveBeenCalled();
+    vi.doUnmock("@/lib/sentry/replay-integration");
+  });
+
   test("does not add Replay when Sentry is disabled", async () => {
     window.requestIdleCallback = vi.fn();
 
@@ -204,8 +240,34 @@ describe("initClientSentryFromRuntimeConfig", () => {
 
     const notFound = Object.assign(new Error("not found"), { digest: "NEXT_NOT_FOUND" });
     expect(beforeSend(event, { originalException: notFound })).toBeNull();
-    expect(beforeSend(event, { originalException: new Error("boom") })).toBe(event);
-    expect(beforeSend(event, {})).toBe(event);
+    expect(beforeSend(event, { originalException: new Error("boom") })).toEqual(event);
+    expect(beforeSend(event, {})).toEqual(event);
+  });
+
+  test("drops the Chrome for iOS stack overflow on link surveys (ENG-3679)", async () => {
+    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+
+    (await importInit())();
+
+    const { beforeSend }: { beforeSend: (event: unknown, hint: object) => unknown } =
+      mockInit.mock.calls[0][0];
+    const event = {
+      exception: {
+        values: [
+          {
+            type: "RangeError",
+            value: "Maximum call stack size exceeded.",
+            stacktrace: { frames: [{ filename: "app:///s/abc", function: "Ck" }] },
+          },
+        ],
+      },
+      request: {
+        url: "https://app.formbricks.com/s/abc",
+        headers: { "User-Agent": "Mozilla/5.0 (iPhone) CriOS/158.0.8127 Mobile/15E148" },
+      },
+    };
+
+    expect(beforeSend(event, {})).toBeNull();
   });
 
   test("does nothing on the server where there is no window", async () => {

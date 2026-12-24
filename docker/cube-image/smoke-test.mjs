@@ -4,9 +4,23 @@
 // It reads `docker compose config --format json` output, so every container the smoke test starts gets
 // the image, environment, mounts, entrypoint, command and healthcheck docker/docker-compose.yml
 // declares, rather than a hand-kept copy that could drift from it.
+//
+// The taxonomy topic checks live in smoke-test-topics.mjs, and the helpers both files use in
+// smoke-test-lib.mjs.
 import { spawnSync } from "node:child_process";
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import {
+  createToken,
+  fail,
+  load,
+  pass,
+  readService,
+  serviceEnvironment,
+  sqlRows,
+  sqlString,
+  unescapeCompose,
+} from "./smoke-test-lib.mjs";
+import { checkTopics, printTopicSeedSql } from "./smoke-test-topics.mjs";
 
 // Tenant a queries as a user, tenant b as an API key: the token names exactly one of the two actors.
 const TENANTS = {
@@ -34,7 +48,6 @@ const ANSWER_MEMBER_NAME = "FeedbackRecords.answer";
 const BENCH_QUESTIONS = 25;
 const BENCH_OPTIONS = 4;
 const BENCH_DEFAULT_SUBMISSIONS = 20_000;
-const CONTINUE_WAIT_ATTEMPTS = 60;
 // Correctness against hand-written SQL: a generated tenant whose every submission answers an NPS
 // question, a single-select delivery question (skipped by every seventh), a multi-select (option a on
 // even submissions, b on every third) and five single-selects, and carries three embedded keys. Each
@@ -48,29 +61,6 @@ const TRUTH_KEYS = {
   tier: "Kundenstufe",
   seats: "Seats (licensed)",
 };
-
-const fail = (message) => {
-  console.error(`FAIL: ${message}`);
-  process.exit(1);
-};
-
-const pass = (message) => console.log(`PASS: ${message}`);
-
-// Compose output escapes a literal `$` as `$$`; compose itself unescapes it before starting a container.
-const unescapeCompose = (value) => String(value).replaceAll("$$", "$");
-
-const readService = (composeJsonPath, serviceName) => {
-  const service = JSON.parse(readFileSync(composeJsonPath, "utf8")).services?.[serviceName];
-  if (!service) fail(`service "${serviceName}" is missing from the rendered compose file`);
-  return service;
-};
-
-const serviceEnvironment = (service) =>
-  Object.fromEntries(
-    Object.entries(service.environment ?? {})
-      .filter(([, value]) => value !== null && value !== undefined)
-      .map(([name, value]) => [name, unescapeCompose(value)])
-  );
 
 const docker = (args) => {
   const result = spawnSync("docker", args, { stdio: "inherit" });
@@ -118,8 +108,6 @@ const runHealthcheck = (composeJsonPath, serviceName, container) => {
   if (status !== 0) fail(`the ${serviceName} compose healthcheck exited ${status} inside ${container}`);
   pass(`the ${serviceName} compose healthcheck exits 0 inside the container`);
 };
-
-const sqlString = (value) => `'${String(value).replaceAll("'", "''")}'`;
 
 const printSeedSql = () => {
   const rows = Object.entries(TENANTS).flatMap(([tenantId, { sourceName, npsValues }]) =>
@@ -191,44 +179,6 @@ const embeddedMember = (key) => {
     .replace(/_+$/, "");
   const hash = createHash("sha256").update(key, "utf8").digest("hex").slice(0, 8);
   return `FeedbackRecords.ed_${slug ? `${slug}_` : ""}${hash}`;
-};
-
-const base64Url = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
-
-// Mirrors createCubeApiToken in apps/web/modules/ee/analysis/api/lib/cube-config.ts.
-const createToken = (environment, tenantId, actor, extraClaims = {}) => {
-  const now = Math.floor(Date.now() / 1000);
-  const header = base64Url({ alg: "HS256", typ: "JWT" });
-  const payload = base64Url({
-    tenantId,
-    feedbackDirectoryId: tenantId,
-    workspaceId: `${tenantId}-workspace`,
-    organizationId: `${tenantId}-organization`,
-    ...actor,
-    scope: "xm:cube:query",
-    source: "v3.charts.preview",
-    iat: now,
-    exp: now + 5 * 60,
-    aud: environment.CUBEJS_JWT_AUDIENCE,
-    iss: environment.CUBEJS_JWT_ISSUER,
-    jti: randomUUID(),
-    ...extraClaims,
-  });
-  const signature = createHmac("sha256", environment.CUBEJS_API_SECRET)
-    .update(`${header}.${payload}`)
-    .digest("base64url");
-  return `${header}.${payload}.${signature}`;
-};
-
-const load = async (baseUrl, token, query) => {
-  const url = `${baseUrl}/cubejs-api/v1/load?query=${encodeURIComponent(JSON.stringify(query))}`;
-  for (let attempt = 1; attempt <= CONTINUE_WAIT_ATTEMPTS; attempt++) {
-    const response = await fetch(url, { headers: { Authorization: token } });
-    const body = await response.json();
-    if (body.error !== "Continue wait") return { status: response.status, body };
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  fail(`Cube still answered "Continue wait" after ${CONTINUE_WAIT_ATTEMPTS} attempts`);
 };
 
 const checkQueries = async (composeJsonPath, baseUrl) => {
@@ -470,35 +420,6 @@ const printTruthSeedSql = (submissions) => {
   console.log("ANALYZE feedback_records;");
 };
 
-/** Rows of a plain SQL query against the smoke Postgres, as arrays of strings. */
-const sqlRows = (postgresContainer, sql) => {
-  const result = spawnSync(
-    "docker",
-    [
-      "exec",
-      "-i",
-      postgresContainer,
-      "psql",
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-At",
-      "-F",
-      "|",
-      "-U",
-      "postgres",
-      "-d",
-      "formbricks",
-    ],
-    { input: sql, encoding: "utf8" }
-  );
-  if (result.status !== 0) fail(`ground-truth SQL failed: ${result.stderr}`);
-  return result.stdout
-    .trim()
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => line.split("|"));
-};
-
 const checkCorrectness = async (composeJsonPath, baseUrl, postgresContainer) => {
   const environment = serviceEnvironment(readService(composeJsonPath, "cube"));
   const answerKinds = {
@@ -738,6 +659,12 @@ switch (command) {
     break;
   case "check-correctness":
     await checkCorrectness(args[0], args[1], args[2]);
+    break;
+  case "topic-seed-sql":
+    printTopicSeedSql();
+    break;
+  case "check-topics":
+    await checkTopics(args[0], args[1], args[2]);
     break;
   case "bench-seed-sql":
     printBenchSeedSql(Number(args[0] ?? BENCH_DEFAULT_SUBMISSIONS));

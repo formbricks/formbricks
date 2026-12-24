@@ -44,7 +44,7 @@ vi.mock("@/lib/utils/helper", () => ({
   getOrganizationIdFromWorkspaceId: mocks.getOrganizationIdFromWorkspaceId,
 }));
 vi.mock("@/lib/cache", () => ({ cache: { set: mocks.cacheSet } }));
-vi.mock("@/modules/ee/license-check/lib/license", async () => {
+vi.mock("@/modules/ee/license-check/lib/license", () => {
   class LicenseApiError extends Error {
     constructor(
       message: string,
@@ -197,7 +197,7 @@ describe("POST /api/internal/license-checks", () => {
     ["a member who can't manage the organization", (action: string) => action === "organization.read"],
     ["someone outside the organization", () => false],
   ])("refuses %s with the same 403, and checks nothing", async (_label, allow) => {
-    mocks.can.mockImplementation(async (_actor: unknown, action: string) => allow(action));
+    mocks.can.mockImplementation((_actor: unknown, action: string) => Promise.resolve(allow(action)));
     const response = await recheck();
 
     expect(response.status).toBe(403);

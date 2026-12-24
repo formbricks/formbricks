@@ -1,8 +1,9 @@
 import { defineConfig } from "oxlint";
 import { compose, denyWarnings, jsPlugins, prismaClientRestriction } from "@formbricks/config-oxlint/base";
 import next, { nextCacheRestriction } from "@formbricks/config-oxlint/next";
-import { TEST_FILES, stagedSeverity } from "@formbricks/config-oxlint/sonar-parity";
+import { TEST_FILES } from "@formbricks/config-oxlint/sonar-parity";
 import { typescriptOverrides } from "./oxlint.typescript.config.ts";
+import { sharedUiControl, uiRules } from "./oxlint.ui.config.ts";
 
 /*
  * Environment access goes through the validated env module (ENG-1685).
@@ -98,88 +99,6 @@ const noDirectProcessEnv = [
   },
 ];
 
-/*
- * Feature code composes the shared components in `modules/ui/components`; a raw control there is a second
- * implementation of one. The rule has a backlog (193 elements in 142 files when it landed), so it rides
- * the staged-lines mechanism (packages/config-oxlint/sonar-parity.mjs): the pre-commit hook fails a new
- * raw control, and the whole-repo lint leaves the rule out.
- *
- * A file that has to hold a raw control goes into RAW_CONTROL_FILES with its reason. An inline disable
- * comment does not work here: the whole-repo lint, where the rule is off, reports it as unused.
- */
-const RAW_CONTROL_FILES: string[] = [
-  // Rendered into survey emails (modules/email/components/preview-email-template.tsx), where Gmail needs a
-  // table layout with inline styles, not the app's Tailwind-classed Table.
-  "modules/analysis/components/RatingSmiley/index.tsx",
-  // The Upload translations button opens a hidden file picker: no shared component is a button that opens
-  // a file dialog (`FileInput` uploads to storage, `FileDropZone` is a drop target only).
-  "modules/survey/multi-language-surveys/components/translations-workbook-actions.tsx",
-];
-
-const SHARED_UI_COMPONENTS = {
-  button: "`Button` (@/modules/ui/components/button)",
-  input: "`Input`, `Checkbox`, `RadioGroup`, `Switch` or `FileInput` (@/modules/ui/components/<name>)",
-  select: "`Select` (@/modules/ui/components/select)",
-  textarea: "`Textarea` (@/modules/ui/components/textarea)",
-  table:
-    "`Table` (@/modules/ui/components/table), `SettingsTable` (@/modules/ui/components/settings-table) or `ListTable` (@/modules/ui/components/table-toolbar)",
-  dialog: "`Dialog` (@/modules/ui/components/dialog)",
-};
-
-/*
- * The lines of docs/agents/ui-components.md "Rules" that one file can show (formbricks/ui-rules): dialog
- * footer buttons, destructive only on a dialog's confirm, tooltips on icon-only buttons, toast actions.
- * The shared components, which draw these on purpose, and stories and tests are outside it. A file that
- * departs from a rule for a reason the guide names goes into UI_RULE_EXCEPTIONS with that reason.
- */
-const UI_RULE_EXCEPTIONS: string[] = [];
-
-const uiRules = () => [
-  {
-    files: ["app/**/*.{ts,tsx}", "modules/**/*.{ts,tsx}"],
-    excludeFiles: [
-      "modules/ui/**",
-      "modules/email/**",
-      "app/api/**",
-      "**/stories.tsx",
-      ...TEST_FILES,
-      ...UI_RULE_EXCEPTIONS,
-    ],
-    rules: { "formbricks/ui-rules": "error" as const },
-  },
-];
-
-const sharedUiControl = () => {
-  const severity = stagedSeverity();
-  if (severity === "off") return [];
-  // Typed as a tuple: an inferred array has no severity at a fixed position.
-  const options: [typeof severity, { components: Record<string, string>; guide: string }] = [
-    severity,
-    {
-      components: SHARED_UI_COMPONENTS,
-      guide: "docs/agents/ui-components.md maps each need to its component.",
-    },
-  ];
-  return [
-    {
-      files: ["app/**/*.tsx", "modules/**/*.tsx"],
-      // The shared components themselves, and emails and API routes (Open Graph images), which render
-      // to HTML outside the app.
-      excludeFiles: [
-        "modules/ui/**",
-        "modules/email/**",
-        "app/api/**",
-        "**/stories.tsx",
-        ...TEST_FILES,
-        ...RAW_CONTROL_FILES,
-      ],
-      rules: {
-        "formbricks/shared-ui-control": options,
-      },
-    },
-  ];
-};
-
 // Files that legitimately read process.env: the env modules themselves, everything that runs
 // before (or outside) the Next.js runtime the module is built for, and tests, which set up the
 // environment they exercise.
@@ -191,6 +110,7 @@ const PROCESS_ENV_EXEMPT_FILES = [
   "instrumentation.ts",
   "instrumentation-*.ts",
   "sentry.*.config.ts",
+  "vitestRunner.ts",
   "scripts/**",
   "integration/**",
   "*.config.{ts,mts,mjs}",
@@ -251,14 +171,6 @@ export default defineConfig(
           // there with `useWatch`, and start a table child with the `"use no memo"` directive.
           "react/incompatible-library": "off",
 
-          // On in every other workspace. apps/web's source turns it on in an override below (ENG-7868); its
-          // tests keep it off until ENG-7869.
-          "eslint/no-shadow": "off",
-
-          // On in every other workspace, and in apps/web outside `modules/` through an override below
-          // (ENG-7872). `modules/` keeps it off until ENG-7871 fixes its sites.
-          "typescript/consistent-return": "off",
-
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
           // it fails lint (ENG-7329). A deliberate omission carries an inline disable with its reason.
           "react/exhaustive-deps": "error",
@@ -281,26 +193,32 @@ export default defineConfig(
         overrides: [
           ...typescriptOverrides,
           {
-            // A shadowed name makes a closure read a different variable than it appears to (ENG-7868).
-            // Tests still have a backlog (ENG-7869), so they keep the "off" set for apps/web above. The
-            // Playwright specs are in ignorePatterns above anyway.
-            files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
-            excludeFiles: [...TEST_FILES, "**/playwright/**"],
-            rules: { "eslint/no-shadow": "error" },
+            // Enforce require-await in module tests as each group reaches zero (ENG-8005).
+            files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
+              (pattern) =>
+                `modules/{brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations}/${pattern}`
+            ),
+            rules: { "typescript/require-await": "error" },
           },
           {
-            // Outside modules/, only six survey tests remain (ENG-8249).
+            // Enforce require-await in module tests (ENG-8006). workspaces and survey/formbricks-file remain.
+            files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
+              (pattern) =>
+                `modules/{organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui}/${pattern}`
+            ),
+            excludeFiles: ["modules/survey/formbricks-file/**"],
+            rules: { "typescript/require-await": "error" },
+          },
+          {
             files: TEST_FILES,
-            excludeFiles: [
-              "modules/**",
-              "app/api/v3/surveys/{parse-v3-surveys-list-query,prepare,reference-validation,schemas,serializers,targeting}.test.ts",
-            ],
+            excludeFiles: ["modules/**"],
             rules: { "vitest/no-conditional-expect": "error" },
           },
           {
-            // Tests in selected modules (ENG-7986, ENG-7988, ENG-7989, ENG-7992).
+            // Tests in selected modules (ENG-7986, ENG-7987, ENG-7988, ENG-7989, ENG-7992).
             files: TEST_FILES.flatMap((pattern) => [
               `modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui,workspaces}/${pattern}`,
+              `modules/ee/{ai-translation,analysis,audit-logs,auth,billing,contacts,creatives}/${pattern}`,
               `modules/ee/{dashboard-access,data-retention,feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel,workflows}/${pattern}`,
             ]),
             excludeFiles: ["modules/api/v2/{organizations,roles}/**"],

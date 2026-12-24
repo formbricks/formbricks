@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { invalidateDatasetTopics } from "@/modules/ee/analysis/lib/dataset-topics";
 import { createTaxonomyRun, removeTaxonomyNode, renameTaxonomyNode } from "@/modules/hub/service";
 import { getSessionUserId, requireUnifyDirectoryAccess, requireUnifyDirectoryMutationAccess } from "./access";
 import { removeV3TaxonomyNode, renameV3TaxonomyNode, triggerV3TaxonomyRun } from "./operations";
@@ -14,6 +15,7 @@ import {
 } from "./operations-test-fixtures";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/modules/ee/analysis/lib/dataset-topics", () => ({ invalidateDatasetTopics: vi.fn() }));
 vi.mock("@/modules/ee/unify-feedback/topics-subtopics/lib/organization-ai", () => ({
   requireTopicOrganizationAI: vi.fn().mockResolvedValue(null),
 }));
@@ -198,6 +200,8 @@ describe("renameV3TaxonomyNode", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ data: renamed });
+    // Charts offer the new label at once (ENG-6989).
+    expect(invalidateDatasetTopics).toHaveBeenCalledWith(directoryId);
   });
 
   test("returns 404, not 502, when the node was already removed", async () => {
@@ -206,6 +210,7 @@ describe("renameV3TaxonomyNode", () => {
     const response = await renameV3TaxonomyNode({ ...base, nodeId: node.id, label: "Copilot" });
     const body = await response.json();
 
+    expect(invalidateDatasetTopics).not.toHaveBeenCalled();
     expect(response.status).toBe(404);
     expect(body.details).toEqual({ resource_type: "Taxonomy node", resource_id: node.id });
     expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
@@ -217,6 +222,7 @@ describe("renameV3TaxonomyNode", () => {
     const response = await renameV3TaxonomyNode({ ...base, nodeId: node.id, label: "Copilot" });
     const body = await response.json();
 
+    expect(invalidateDatasetTopics).not.toHaveBeenCalled();
     expect(response.status).toBe(502);
     expect(body.detail).toBe("Failed to rename taxonomy node");
     expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
@@ -241,6 +247,7 @@ describe("removeV3TaxonomyNode", () => {
     const response = await removeV3TaxonomyNode({ ...base, nodeId: node.id });
 
     expect(response.status).toBe(204);
+    expect(invalidateDatasetTopics).toHaveBeenCalledWith(directoryId);
   });
 
   test("returns 404, not 502, when the node was already removed", async () => {
@@ -249,6 +256,7 @@ describe("removeV3TaxonomyNode", () => {
     const response = await removeV3TaxonomyNode({ ...base, nodeId: node.id });
     const body = await response.json();
 
+    expect(invalidateDatasetTopics).not.toHaveBeenCalled();
     expect(response.status).toBe(404);
     expect(body.details).toEqual({ resource_type: "Taxonomy node", resource_id: node.id });
     expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);
@@ -260,6 +268,8 @@ describe("removeV3TaxonomyNode", () => {
     const response = await removeV3TaxonomyNode({ ...base, nodeId: node.id });
     const body = await response.json();
 
+    // A refused remove changed no labels, so the cached ones stay.
+    expect(invalidateDatasetTopics).not.toHaveBeenCalled();
     expect(response.status).toBe(502);
     expect(body.detail).toBe("Failed to remove taxonomy node");
     expect(JSON.stringify(body)).not.toContain(HUB_INTERNAL_MARKER);

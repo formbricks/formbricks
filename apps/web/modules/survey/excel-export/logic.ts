@@ -8,6 +8,7 @@ import type {
 } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { getConditionFieldId } from "@formbricks/types/surveys/form-fields";
 import type {
   TConditionGroup,
   TDynamicLogicFieldValue,
@@ -23,6 +24,7 @@ import {
   formatFormula,
   getFormulaReferences,
 } from "@/modules/survey/editor/lib/expression-formula";
+import { getFormFieldName } from "@/modules/survey/lib/form-field-name";
 import { toReadableText } from "./cell-text";
 import { EXCEL_EXPORT_LOGIC_QUESTION_LABEL_CHARS } from "./limits";
 
@@ -100,6 +102,7 @@ const fieldName = (ctx: TLogicContext, storageKey: string, source: "computed" | 
   const linked = ctx.embeddedFields.find(
     ({ field, link }) => link.storageKey === storageKey && field.source === source
   );
+  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- A blank field name falls back to its storage key.
   return linked?.field.name.trim() || storageKey;
 };
 
@@ -134,6 +137,23 @@ const questionPhrase = (ctx: TLogicContext, elementId: string): string => {
     : ctx.t("workspace.surveys.export.logic.question", { id: elementId });
 };
 
+/** One form field of a Form fields question, when the operand names one the question has. */
+const formFieldPhrase = (
+  ctx: TLogicContext,
+  element: TSurveyElement | undefined,
+  operand: Extract<TDynamicLogicFieldValue, { type: "element" }>
+): string | null => {
+  if (element?.type !== TSurveyElementTypeEnum.FormFields) return null;
+  const fieldId = getConditionFieldId(operand.meta);
+  const index = element.fields.findIndex(({ id }) => id === fieldId);
+  if (index === -1) return null;
+  const field = getFormFieldName(element.fields[index], index, ctx.t);
+  const name = ctx.questionLabels.get(element.id);
+  return name
+    ? ctx.t("workspace.surveys.export.logic.question_field_named", { name, field })
+    : ctx.t("workspace.surveys.export.logic.question_field", { id: element.id, field });
+};
+
 /** A field a condition reads or a calculation uses: a question, a variable, a hidden field or a reserved field. */
 const fieldPhrase = (ctx: TLogicContext, operand: TDynamicLogicFieldValue): string => {
   switch (operand.type) {
@@ -148,7 +168,7 @@ const fieldPhrase = (ctx: TLogicContext, operand: TDynamicLogicFieldValue): stri
           ? ctx.t("workspace.surveys.export.logic.question_row_named", { name, row: rowLabel })
           : ctx.t("workspace.surveys.export.logic.question_row", { id: operand.value, row: rowLabel });
       }
-      return questionPhrase(ctx, operand.value);
+      return formFieldPhrase(ctx, element, operand) ?? questionPhrase(ctx, operand.value);
     }
     case "variable":
       return ctx.t("workspace.surveys.export.logic.variable", {
@@ -161,6 +181,7 @@ const fieldPhrase = (ctx: TLogicContext, operand: TDynamicLogicFieldValue): stri
     case "reserved":
       return formatFieldNameToTitleCase(operand.value);
   }
+  throw new Error("Unhandled logic operand", { cause: operand satisfies never });
 };
 
 /**
@@ -282,6 +303,7 @@ const calculationPhrase = (ctx: TLogicContext, action: TActionCalculate): string
     case "divide":
       return ctx.t("workspace.surveys.export.logic.calculate_divide", operands);
   }
+  throw new Error("Unhandled calculation operator", { cause: action satisfies never });
 };
 
 const actionPhrase = (ctx: TLogicContext, action: TSurveyBlockLogicAction): string => {
@@ -311,6 +333,7 @@ const actionPhrase = (ctx: TLogicContext, action: TSurveyBlockLogicAction): stri
       });
     }
   }
+  throw new Error("Unhandled logic action", { cause: action satisfies never });
 };
 
 /** Reads a survey's logic in plain words; build it once per export, then call it for each block. */

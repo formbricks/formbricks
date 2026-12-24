@@ -1,6 +1,12 @@
 export const CasualCardArrangementIcon: React.FC<React.SVGProps<SVGSVGElement>> = () => {
   return (
-    <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" fill="none" viewBox="0 0 17 17">
+    <svg
+      aria-hidden="true"
+      xmlns="http://www.w3.org/2000/svg"
+      width="17"
+      height="17"
+      fill="none"
+      viewBox="0 0 17 17">
       <g fill="#1E293B" clipPath="url(#clip0_604_1310)">
         <rect
           width="13.92"

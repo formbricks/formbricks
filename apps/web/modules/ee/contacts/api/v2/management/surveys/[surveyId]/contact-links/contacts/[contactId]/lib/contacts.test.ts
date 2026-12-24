@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { getContact } from "./contacts";
 
@@ -38,27 +38,25 @@ describe("getContact", () => {
         id: true,
       },
     });
-    if (result.ok) {
-      expect(result.data).toEqual(mockContact);
-    }
+    assert.isTrue(result.ok);
+    expect(result.data).toEqual(mockContact);
   });
 
-  test("returns null when contact not found", async () => {
+  test("returns not_found when the contact is missing", async () => {
     vi.mocked(prisma.contact.findUnique).mockResolvedValue(null);
 
     const result = await getContact(mockContactId, mockWorkspaceId);
 
     expect(prisma.contact.findUnique).toHaveBeenCalled();
-    if (!result.ok) {
-      expect(result.error).toEqual({
-        details: [
-          {
-            field: "contact",
-            issue: "not found",
-          },
-        ],
-        type: "not_found",
-      });
-    }
+    assert.isFalse(result.ok);
+    expect(result.error).toEqual({
+      details: [
+        {
+          field: "contact",
+          issue: "not found",
+        },
+      ],
+      type: "not_found",
+    });
   });
 });

@@ -63,7 +63,7 @@ describe("checkImportDraft", () => {
     const document = translatedDraft({ "en-US": "Red", "fr-FR": "" });
 
     expect(checkImportDraft(document)).toEqual([]);
-    expect(await checkImportDraftInSlices(document, async () => undefined)).toEqual([]);
+    expect(await checkImportDraftInSlices(document, () => Promise.resolve())).toEqual([]);
   });
 
   test("still requires default text, locale keys and unique translated choices", () => {
@@ -152,12 +152,12 @@ describe("elementsAtFault", () => {
 
 describe("checkImportDraftInSlices", () => {
   test("runs the same three checks, yielding between them", async () => {
-    const between = vi.fn(async () => undefined);
+    const between = vi.fn().mockResolvedValue(undefined);
     const document = draft([openText("q1", "Hello #recall:q2/fallback:...#"), openText("q2", "Later")]);
 
     expect(await checkImportDraftInSlices(draft([openText("q1", "Hello")]), between)).toEqual([]);
     expect(between).toHaveBeenCalledTimes(2);
-    expect(await checkImportDraftInSlices(document, async () => undefined)).toEqual(
+    expect(await checkImportDraftInSlices(document, () => Promise.resolve())).toEqual(
       checkImportDraft(document)
     );
     expect(checkImportDraft(document)).not.toEqual([]);

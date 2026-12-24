@@ -6,6 +6,7 @@ import { verifyContactSurveyToken } from "@/modules/ee/contacts/lib/contact-surv
 import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
 import { getExistingContactResponse, getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
+import { getSurveyLinkPauseReason } from "@/modules/survey/link/lib/link-entry";
 import { getLinkSurveyResponseCount } from "@/modules/survey/link/lib/response-count";
 import { getServableLinkSurvey } from "@/modules/survey/link/lib/servable-survey";
 import { getLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-link";
@@ -27,6 +28,7 @@ vi.mock("@/modules/survey/link/lib/data", () => ({
   getExistingContactResponse: vi.fn(),
   getResponseBySingleUseId: vi.fn(),
 }));
+vi.mock("@/modules/survey/link/lib/link-entry", () => ({ getSurveyLinkPauseReason: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/servable-survey", () => ({ getServableLinkSurvey: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/single-use-link", () => ({ getLinkSurveySingleUseAccess: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/workspace", () => ({
@@ -43,16 +45,15 @@ vi.mock("@/modules/survey/link/metadata", async (importOriginal) => ({
 describe("ContactSurveyPage single-use response handoff", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(getResponseBySingleUseId).mockReturnValue(
-      async () =>
-        ({
-          id: "response-1",
-          finished: false,
-          data: { answer: "private answer" },
-          createdAt: new Date("2026-01-01T00:00:00.000Z"),
-        }) as never
+    vi.mocked(getResponseBySingleUseId).mockReturnValue(() =>
+      Promise.resolve({
+        id: "response-1",
+        finished: false,
+        data: { answer: "private answer" },
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      })
     );
-    vi.mocked(getExistingContactResponse).mockReturnValue(async () => undefined);
+    vi.mocked(getExistingContactResponse).mockReturnValue(() => Promise.resolve(undefined));
     vi.mocked(getServableLinkSurvey).mockResolvedValue({
       id: "survey-1",
       status: "inProgress",
@@ -71,6 +72,39 @@ describe("ContactSurveyPage single-use response handoff", () => {
     vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({ workspace: {} } as never);
     vi.mocked(findMatchingLocale).mockResolvedValue("en-US");
     vi.mocked(getAcceptedLanguages).mockResolvedValue([]);
+    vi.mocked(getSurveyLinkPauseReason).mockResolvedValue(null);
+  });
+
+  test("shows the closed screen while the Survey link isn't active, as /s/ does", async () => {
+    for (const pauseReason of ["paused", "draft"] as const) {
+      vi.mocked(getSurveyLinkPauseReason).mockResolvedValueOnce(pauseReason);
+
+      const result = await ContactSurveyPage({
+        params: Promise.resolve({ jwt: "contact-token" }),
+        searchParams: Promise.resolve({}),
+      });
+
+      expect(result).toMatchObject({ type: SurveyInactive, props: { status: "paused", pauseReason } });
+    }
+    expect(getSurveyLinkPauseReason).toHaveBeenCalledWith("survey-1");
+    expect(renderSurvey).not.toHaveBeenCalled();
+  });
+
+  test("a paused or completed survey shows its own screen first, which the renderer shows", async () => {
+    vi.mocked(getServableLinkSurvey).mockResolvedValue({
+      id: "survey-1",
+      status: "completed",
+      workspaceId: "workspace-1",
+      welcomeCard: { showResponseCount: false },
+    } as never);
+    vi.mocked(getSurveyLinkPauseReason).mockResolvedValue("paused");
+
+    await ContactSurveyPage({
+      params: Promise.resolve({ jwt: "contact-token" }),
+      searchParams: Promise.resolve({}),
+    });
+
+    expect(renderSurvey).toHaveBeenCalled();
   });
 
   test("passes an unfinished response id to the renderer so the respondent can resume it", async () => {
@@ -91,10 +125,12 @@ describe("ContactSurveyPage single-use response handoff", () => {
   });
 
   test("does not reject an unfinished contact response before checking the single-use response", async () => {
-    vi.mocked(getExistingContactResponse).mockReturnValue(async () => ({
-      id: "response-1",
-      finished: false,
-    }));
+    vi.mocked(getExistingContactResponse).mockReturnValue(() =>
+      Promise.resolve({
+        id: "response-1",
+        finished: false,
+      })
+    );
 
     await ContactSurveyPage({
       params: Promise.resolve({ jwt: "contact-token" }),
@@ -107,7 +143,9 @@ describe("ContactSurveyPage single-use response handoff", () => {
   });
 
   test("keeps the submitted response screen for a finished contact response", async () => {
-    vi.mocked(getExistingContactResponse).mockReturnValue(async () => ({ id: "response-1", finished: true }));
+    vi.mocked(getExistingContactResponse).mockReturnValue(() =>
+      Promise.resolve({ id: "response-1", finished: true })
+    );
 
     const result = await ContactSurveyPage({
       params: Promise.resolve({ jwt: "contact-token" }),
@@ -120,10 +158,12 @@ describe("ContactSurveyPage single-use response handoff", () => {
 
   test("resumes the contact's own unfinished response when the link is not single-use", async () => {
     vi.mocked(getLinkSurveySingleUseAccess).mockReturnValue({ allowed: true });
-    vi.mocked(getExistingContactResponse).mockReturnValue(async () => ({
-      id: "contact-response-1",
-      finished: false,
-    }));
+    vi.mocked(getExistingContactResponse).mockReturnValue(() =>
+      Promise.resolve({
+        id: "contact-response-1",
+        finished: false,
+      })
+    );
 
     await ContactSurveyPage({
       params: Promise.resolve({ jwt: "contact-token" }),

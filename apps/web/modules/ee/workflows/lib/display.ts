@@ -5,9 +5,9 @@ import {
   type TWorkflowRunStatus,
   type TWorkflowRunSummary,
   type TWorkflowTriggerType,
-  getBlankSendEmailContentFields,
 } from "@formbricks/workflows";
 import { getNodeRegistryEntry } from "@/modules/ee/workflows/lib/node-registry";
+import { getFirstBlankStepField } from "@/modules/ee/workflows/lib/workflow-steps";
 import {
   type TWorkflowNodeFieldFocusRequest,
   type TWorkflowValidationProblem,
@@ -141,23 +141,11 @@ const TRIGGER_CONFIG_FIELD_TARGETS: Record<string, string> = {
   [workflowProblemFields.triggerScheduleDays]: "schedule.days",
 };
 
-/**
- * The field an unfinished step's problem lands on: the email step's first blank required field (or
- * its body, when a link or a fixed body's Variable is refused there), an
- * HTTP request's URL while it has none, otherwise the step's panel itself (an If/else or Switch
- * condition, or a field the step can't name), which opens with nothing focused.
- */
 const getStepProblemField = (node: TWorkflowDefinition["nodes"][number]): string => {
-  if (node.type === "action" && node.actionType === "send_email") {
-    const blankField = getBlankSendEmailContentFields(node.config)[0];
-    if (blankField) return blankField;
-    return getEmailBodyProblem(node.config) ? "body" : WORKFLOW_STEP_PANEL_FIELD;
-  }
-  if (node.type === "action" && node.actionType === "http_request" && !node.config.url.trim()) {
-    return "url";
-  }
-  if (node.type === "action" && node.actionType === "create_invite" && !node.config.surveyId) {
-    return "surveyId";
+  const blankField = getFirstBlankStepField(node);
+  if (blankField) return blankField;
+  if (node.type === "action" && node.actionType === "send_email" && getEmailBodyProblem(node.config)) {
+    return "body";
   }
   return WORKFLOW_STEP_PANEL_FIELD;
 };

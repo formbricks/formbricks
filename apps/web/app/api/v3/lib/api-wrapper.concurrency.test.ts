@@ -9,7 +9,7 @@ import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { withV3ApiWrapper } from "./api-wrapper";
 
 // The slot is taken before the body is read (ENG-8055), and held under a read deadline. The rest of the
-// per-route concurrency behaviour is in `api-wrapper.test.ts`.
+// per-route concurrency behaviour is in `api-wrapper.body-limit.test.ts`.
 
 const { mockGetSession } = vi.hoisted(() => ({ mockGetSession: vi.fn() }));
 

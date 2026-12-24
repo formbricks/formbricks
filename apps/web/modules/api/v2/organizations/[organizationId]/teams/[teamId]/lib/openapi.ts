@@ -4,7 +4,7 @@ import { ZTeam } from "@formbricks/database/zod/teams";
 import { ZTeamIdSchema } from "@/modules/api/v2/organizations/[organizationId]/teams/[teamId]/types/teams";
 import { ZTeamInput } from "@/modules/api/v2/organizations/[organizationId]/teams/types/teams";
 import { ZOrganizationIdSchema } from "@/modules/api/v2/organizations/[organizationId]/types/organizations";
-import { makePartialSchema } from "@/modules/api/v2/types/openapi-response";
+import { makePartialSchema, responseSchema } from "@/modules/api/v2/types/openapi-response";
 
 export const getTeamEndpoint: ZodOpenApiOperationObject = {
   operationId: "getTeam",
@@ -22,7 +22,7 @@ export const getTeamEndpoint: ZodOpenApiOperationObject = {
       description: "Team retrieved successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZTeam),
+          schema: responseSchema(makePartialSchema(ZTeam)),
         },
       },
     },
@@ -45,7 +45,7 @@ export const deleteTeamEndpoint: ZodOpenApiOperationObject = {
       description: "Team deleted successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZTeam),
+          schema: responseSchema(makePartialSchema(ZTeam)),
         },
       },
     },
@@ -77,7 +77,7 @@ export const updateTeamEndpoint: ZodOpenApiOperationObject = {
       description: "Team updated successfully.",
       content: {
         "application/json": {
-          schema: makePartialSchema(ZTeam),
+          schema: responseSchema(makePartialSchema(ZTeam)),
         },
       },
     },

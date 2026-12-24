@@ -40,6 +40,7 @@ export const validateOtherOptionLength = (
   if (!matchingChoice && value.length > MAX_OTHER_OPTION_LENGTH) {
     return questionId;
   }
+  return undefined;
 };
 
 export const validateOtherOptionLengthForMultipleChoice = ({

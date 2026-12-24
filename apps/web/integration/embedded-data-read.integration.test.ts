@@ -49,7 +49,7 @@ const loadSurvey = async (surveyId: string): Promise<TSurvey> => {
     where: { id: surveyId },
     select: selectSurvey,
   });
-  return transformPrismaSurvey<TSurvey>(surveyPrisma);
+  return transformPrismaSurvey(surveyPrisma);
 };
 
 beforeEach(async () => {

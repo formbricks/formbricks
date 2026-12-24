@@ -228,6 +228,58 @@ describe("the dashboard's locked filters", () => {
   });
 });
 
+describe("a pick on the response's topic (ENG-6989)", () => {
+  const TOPIC: TDashboardFilter = {
+    id: "f3",
+    field: "FeedbackRecords.responseTopic",
+    operator: "equals",
+    label: "Response topic",
+  };
+  const savedForPayments = () =>
+    vi.mocked(getDashboardChartsRow).mockResolvedValue({
+      id: "cldb000000000000000000001",
+      workspaceId: "clws000000000000000000001",
+      updatedAt: new Date(),
+      widgets: [
+        {
+          chart: {
+            id: chartId,
+            type: "bar",
+            query: {
+              measures: ["FeedbackRecords.npsScore"],
+              filters: [{ member: TOPIC.field, operator: "equals", values: ["Payments"] }],
+            },
+            feedbackDirectoryId: "clds000000000000000000001",
+            updatedAt: new Date(),
+          },
+        },
+      ],
+    } as never);
+  const pick = (value: string) =>
+    read({ [`filter[${TOPIC.id}]`]: encodeFilterRule(TOPIC), [`picks[${TOPIC.id}]`]: value });
+
+  test("is unfilterable when it clashes with the topic the chart is saved for, and nothing runs", async () => {
+    savedForPayments();
+
+    const response = await pick("Login");
+
+    expect(response.status).toBe(200);
+    expect(
+      ((await response.json()) as { data: { unfilterableFilters: unknown } }).data.unfilterableFilters
+    ).toEqual([expect.objectContaining({ id: TOPIC.id })]);
+    expect(runV3ChartQuery).not.toHaveBeenCalled();
+  });
+
+  test("narrows the chart when its topic is the chart's own", async () => {
+    savedForPayments();
+
+    expect((await pick("Payments")).status).toBe(200);
+    expect(vi.mocked(runV3ChartQuery).mock.calls[0][0].extraFilters).toEqual([
+      { member: TOPIC.field, operator: "equals", values: ["Payments"] },
+    ]);
+  });
+});
+
 describe("a refusal of the chart's embedded-data fields", () => {
   test.each([
     ["rare keys of several buckets", new RareEmbeddedKeysConflictError(), "Remove one of them"],

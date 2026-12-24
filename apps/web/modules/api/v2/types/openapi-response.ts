@@ -14,7 +14,15 @@ export function responseWithMetaSchema<T extends z.ZodType>(contentSchema: T, me
   });
 }
 
+/** A single-resource response wrapped in the shared `{ data, meta }` envelope. */
+export function responseSchema<T extends z.ZodType>(contentSchema: T) {
+  return z.object({
+    data: contentSchema,
+    meta: ZListMeta.optional(),
+  });
+}
+
 // We use the partial method to make all properties optional so we don't show the response fields as required in the OpenAPI documentation
-export function makePartialSchema<T extends z.ZodObject>(schema: T) {
+export function makePartialSchema(schema: z.ZodObject) {
   return schema.partial();
 }

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { callsOf } from "@/lib/__fixtures__/work";
 import { createLabelMatcher } from "./label-matcher";
 
 /** What the matcher must answer, the slow way: each label tried at each position. */
@@ -61,8 +62,12 @@ describe("createLabelMatcher", () => {
     // Every position starts a near-match of every label: what makes a per-label search quadratic.
     const labels = Array.from({ length: 64 }, (_, index) => `${"@".repeat(500)}${index}`);
     const text = "@".repeat(32_767);
-    const started = performance.now();
-    createLabelMatcher(labels)(text);
-    expect(performance.now() - started).toBeLessThan(1_000);
+    const matcher = createLabelMatcher(labels);
+    const lookups = callsOf(Map.prototype, "has", () => matcher(text));
+
+    // Each character steps the trie forward once, and every fallback undoes an earlier step. Trying each
+    // label from each position would compare 64 × 500 characters per position.
+    expect(lookups.length).toBeGreaterThanOrEqual(text.length - 1);
+    expect(lookups.length).toBeLessThanOrEqual(2 * text.length);
   });
 });

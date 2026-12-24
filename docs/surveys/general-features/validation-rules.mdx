@@ -12,9 +12,9 @@ By adding validation rules to your questions, you can improve data quality, redu
 
 Validation rules are evaluated when a respondent submits their answer. If the answer doesn't meet the validation criteria, an error message is displayed and the respondent must correct their input before proceeding.
 
-You can combine multiple validation rules using **All are true** or **Any is true** logic:
+You can combine multiple validation rules using **All are true** or **any is true** logic:
 - **All are true**: All rules must pass for the response to be valid
-- **Any is true**: At least one rule must pass for the response to be valid
+- **any is true**: At least one rule must pass for the response to be valid
 
 ## Available Validation Rules by Question Type
 
@@ -28,7 +28,7 @@ Free text questions support different validation rules based on the input type:
 |------|-------------|---------|
 | At least (characters) | Requires at least N characters | At least 10 characters for detailed feedback |
 | At most (characters) | Limits response to N characters | At most 500 characters for short answers |
-| Matches Regex Pattern | Matches a regular expression pattern | Custom format validation |
+| Matches regex pattern | Matches a regular expression pattern | Custom format validation |
 | Is | Exact match required | Must equal "CONFIRM" |
 | Is not | Must not match the value | Cannot be "N/A" |
 | Contains | Must include the substring | Must contain "@company.com" |
@@ -38,21 +38,21 @@ Free text questions support different validation rules based on the input type:
 
 Email input automatically validates email format. Additional rules available:
 - At least, At most (characters)
-- Matches Regex Pattern, Is, Is not
+- Matches regex pattern, Is, Is not
 - Contains, Does not contain
 
 #### URL Input Type
 
 URL input automatically validates URL format. Additional rules available:
 - At least, At most (characters)
-- Matches Regex Pattern, Is, Is not
+- Matches regex pattern, Is, Is not
 - Contains, Does not contain
 
 #### Phone Input Type
 
 Phone input automatically validates phone number format. Additional rules available:
 - At least, At most (characters)
-- Matches Regex Pattern, Is, Is not
+- Matches regex pattern, Is, Is not
 - Contains, Does not contain
 
 #### Number Input Type
@@ -72,6 +72,8 @@ Phone input automatically validates phone number format. Additional rules availa
 | At most (options selected) | Limit to N selections | At most 3 options selected |
 
 ### Picture Selection Questions
+
+These rules are available when respondents can select more than one picture.
 
 | Rule | Description | Example |
 |------|-------------|---------|
@@ -130,7 +132,7 @@ Each date rule has a **Date mode** that decides how its bounds are set:
 
 Each address field (Address Line 1, Address Line 2, City, State, ZIP, Country) can have its own validation rules:
 - At least, At most (characters)
-- Matches Regex Pattern
+- Matches regex pattern
 - Is, Is not
 - Contains, Does not contain
 
@@ -140,21 +142,25 @@ Each contact field can have specific validation rules:
 
 **First Name, Last Name, Company**:
 - At least, At most (characters)
-- Matches Regex Pattern, Is, Is not
+- Matches regex pattern, Is, Is not
 - Contains, Does not contain
 
 **Email**: Automatically validates email format, plus text rules above
 
 **Phone**: Automatically validates phone format, plus text rules above
 
+### Form fields Questions
+
+Each field of a [Form fields](/surveys/question-type/form-fields) question has its own validation rules: those of a [free text question](#free-text-questions) with the same input type. **All are true** or **Any is true** is chosen per field.
+
 ## Adding Validation Rules
 
 <Steps>
   <Step title="Open the Question Settings">
-    Click on the question you want to validate to open its settings panel.
+    Click on the question you want to validate to open it.
   </Step>
   <Step title="Navigate to Validation rules">
-    Find the **Validation rules** switch in the question's settings and turn it on. The first rule appears with it.
+    Open the question's **Settings** tab, find the **Validation rules** switch and turn it on. The first rule appears with it.
   </Step>
   <Step title="Add another rule">
     The `+` at the end of a rule row adds one below it; the bin removes one.
@@ -163,7 +169,7 @@ Each contact field can have specific validation rules:
     Select the rule type from the dropdown and enter the required value (if applicable).
   </Step>
   <Step title="Set Logic (Optional)">
-    If you have multiple rules, choose whether they should be combined with "All are true" or "Any is true" logic.
+    If you have multiple rules, choose whether they should be combined with "All are true" or "any is true" logic.
   </Step>
   <Step title="Save Your Survey">
     Click "Save" to apply the validation rules to your survey.
@@ -175,10 +181,10 @@ Each contact field can have specific validation rules:
 Formbricks automatically generates user-friendly error messages based on your validation rules. Error messages are displayed below the input field when validation fails.
 
 Example error messages:
-- "Must be at least 10 characters"
-- "Must be a valid email address"
+- "Please enter at least 10 characters"
+- "Please enter a valid email address"
 - "Please select at least 2 options"
-- "Date must be after 2025-01-01"
+- "Please select a date later than 2025-01-01"
 
 ## Multi-Language Support
 
@@ -191,5 +197,5 @@ When using multiple validation rules:
 **All are true**: Use when all conditions must be met.
 - Example: Text must be at least 10 characters AND contain "@email.com"
 
-**Any is true**: Use when any condition is acceptable.
+**any is true**: Use when any condition is acceptable.
 - Example: Date is earlier than 2025-01-01 OR is later than 2025-12-31

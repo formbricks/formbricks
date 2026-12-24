@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { getSurveyLinkId, seedDistribution, setDistributionStatus } from "@/integration/distribution-fixture";
 import { resetDb } from "@/integration/reset-db";
 import {
   INVITE_FIXTURE_QUESTIONS,
@@ -45,6 +46,7 @@ type TOpenBody = {
     survey: { id: string; pin: string | null };
     embeddedData: Record<string, unknown>;
     continuedResponse?: Record<string, unknown>;
+    distributionId?: string;
   };
 };
 
@@ -83,6 +85,46 @@ describe("the first open is the call that fetches the survey", () => {
     const opened = await opening;
     expect(opened?.status).toBe(200);
     expect(opened?.body.data.embeddedData).toEqual({ agent: "Lee" });
+  });
+
+  test("returns the invite's Link, which the page sends with its display (ADR 0113)", async () => {
+    const fixture = await seedInviteSurvey();
+    const link = await seedDistribution(fixture);
+    const onLink = await seedInvite(fixture);
+    await prisma.surveyInvite.update({ where: { id: onLink.id }, data: { distributionId: link } });
+    // Written without a distribution, as the previous release's pods do: the trigger gives it the Survey link.
+    const older = await seedInvite(fixture);
+
+    expect((await openInvite(onLink.token)).body.data.distributionId).toBe(link);
+    expect((await openInvite(older.token)).body.data.distributionId).toBe(
+      await getSurveyLinkId(fixture.surveyId)
+    );
+  });
+
+  test("the survey carries the invite's Link settings: its reCAPTCHA and share card, not the Survey link's", async () => {
+    const fixture = await seedInviteSurvey();
+    const link = await seedDistribution(fixture);
+    await prisma.distribution.update({
+      where: { id: link },
+      data: {
+        recaptcha: { enabled: true, threshold: 0.5 },
+        metadata: { title: { default: "Newsletter card" } },
+      },
+    });
+    const invite = await seedInvite(fixture);
+    await prisma.surveyInvite.update({ where: { id: invite.id }, data: { distributionId: link } });
+
+    const opened = (await openInvite(invite.token)).body.data.survey as TOpenBody["data"]["survey"] & {
+      recaptcha: { enabled: boolean } | null;
+      metadata: { title?: Record<string, string> };
+    };
+    expect(opened.recaptcha).toEqual({ enabled: true, threshold: 0.5 });
+    expect(opened.metadata.title).toEqual({ default: "Newsletter card" });
+
+    // The page's own read, which decides the page's reCAPTCHA and its share card, sees the same.
+    const page = await getSurveyInviteLink(invite.token, "invite_page");
+    expect(page.survey?.recaptcha).toEqual({ enabled: true, threshold: 0.5 });
+    expect(page.survey?.metadata.title).toEqual({ default: "Newsletter card" });
   });
 
   test("returns the survey without its PIN, and with a PIN-protected survey no PIN is asked", async () => {
@@ -205,6 +247,33 @@ describe("what a link that can't be answered gets", () => {
       expect((await openInvite(invite.token)).status).toBe(404);
       expect((await inviteTimestamps(invite.id)).openedAt).toBeNull();
     }
+  });
+
+  test("an invite whose Link is paused or a draft shows the paused screen, and neither opens nor sets openedAt", async () => {
+    const fixture = await seedInviteSurvey();
+    const link = await seedDistribution(fixture);
+    const onLink = await seedInvite(fixture);
+    await prisma.surveyInvite.update({ where: { id: onLink.id }, data: { distributionId: link } });
+    const onSurveyLink = await seedInvite(fixture);
+
+    await setDistributionStatus(link, "paused");
+    expect((await getSurveyInviteLink(onLink.token, "invite_page")).access).toEqual({
+      decision: "link_inactive",
+      pauseReason: "paused",
+    });
+    expect((await openInvite(onLink.token)).status).toBe(404);
+    expect((await inviteTimestamps(onLink.id)).openedAt).toBeNull();
+    // Another Link of the survey is untouched.
+    expect((await openInvite(onSurveyLink.token)).status).toBe(200);
+
+    await prisma.distribution.update({ where: { id: link }, data: { status: "draft" } });
+    expect((await getSurveyInviteLink(onLink.token, "invite_page")).access).toEqual({
+      decision: "link_inactive",
+      pauseReason: "draft",
+    });
+
+    await setDistributionStatus(link, "active");
+    expect((await openInvite(onLink.token)).status).toBe(200);
   });
 
   test("a finished response with an empty completedAt reads as completed, and the next open writes it", async () => {

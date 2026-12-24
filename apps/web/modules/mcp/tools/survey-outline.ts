@@ -4,6 +4,7 @@
  * needs ids, types, codes and how much logic hangs where, not every label in every language.
  */
 import { getTextContent } from "@formbricks/types/surveys/validation";
+import { isUnknownArray } from "@/lib/utils/object";
 import { mapJsonResponseBody } from "./json-response";
 
 type TRecord = Record<string, unknown>;
@@ -33,7 +34,7 @@ const countConditions = (group: unknown): number => {
   while (open.length > 0) {
     const item = open.pop();
     if (!isRecord(item)) continue;
-    if (Array.isArray(item.conditions)) open.push(...item.conditions);
+    if (isUnknownArray(item.conditions)) open.push(...item.conditions);
     else count += 1;
   }
   return count;
@@ -57,6 +58,9 @@ const headlineText = (headline: unknown, defaultLanguage: unknown): string | und
 const withDefined = (entries: Record<string, unknown>): TRecord =>
   Object.fromEntries(Object.entries(entries).filter(([, value]) => value !== undefined));
 
+const ruleCount = (validation: unknown): number =>
+  isRecord(validation) ? (lengthOf(validation.rules) ?? 0) : 0;
+
 const outlineElement = (element: TRecord, defaultLanguage: unknown): TRecord =>
   withDefined({
     id: element.id,
@@ -67,9 +71,14 @@ const outlineElement = (element: TRecord, defaultLanguage: unknown): TRecord =>
     choiceCount: lengthOf(element.choices),
     rowCount: lengthOf(element.rows),
     columnCount: lengthOf(element.columns),
+    fieldCount: lengthOf(element.fields),
     optionsCopiedFrom: element.optionsCopiedFrom,
     showIfConditionCount: countConditions(element.showIf),
-    validationRuleCount: isRecord(element.validation) ? (lengthOf(element.validation.rules) ?? 0) : 0,
+    // A form's rules sit on its fields.
+    validationRuleCount: [element, ...records(element.fields)].reduce(
+      (count, owner) => count + ruleCount(owner.validation),
+      0
+    ),
   });
 
 const outlineBlock = (block: TRecord, defaultLanguage: unknown): TRecord => {

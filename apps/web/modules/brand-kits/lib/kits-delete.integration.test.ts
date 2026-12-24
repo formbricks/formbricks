@@ -52,6 +52,8 @@ describe("brand kit delete", () => {
       surveyCount: 1,
       workflows: [],
       workflowCount: 0,
+      popups: [],
+      popupCount: 0,
       workspaces: [{ id: germany.id, name: "Germany" }],
       isOrganizationDefault: false,
     });
@@ -65,6 +67,44 @@ describe("brand kit delete", () => {
     expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith(spare, []);
     expect(await getBrandKit(organizationId, spare)).toBeNull();
     expect(await getBrandKit(organizationId, aeg)).not.toBeNull();
+  });
+
+  test("a kit only a Pop-up wears can't be deleted; a replacement takes the Pop-up over", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const { id: popupKit } = await createBrandKit({
+      organizationId,
+      name: "Pop-up kit",
+      isMultipleKitsAllowed: true,
+    });
+    const { id: spare } = await createBrandKit({
+      organizationId,
+      name: "Spare",
+      isMultipleKitsAllowed: true,
+    });
+    // ADR 0109: the kit is a column of the Pop-up's row; an archived Pop-up still wears it.
+    const popup = await prisma.creative.create({
+      data: {
+        name: "Beta pop-up",
+        type: "popup",
+        workspaceId: germany.id,
+        brandKitId: popupKit,
+        archivedAt: new Date(),
+        content: { accessibleName: null, sections: [] },
+        styling: {},
+      },
+    });
+
+    const inUse = await deleteBrandKit(organizationId, popupKit).catch((error: unknown) => error);
+    expect(inUse).toBeInstanceOf(BrandKitInUseError);
+    expect((inUse as BrandKitInUseError).usage).toMatchObject({
+      popups: [{ id: popup.id, name: "Beta pop-up", workspaceId: germany.id, workspaceName: "Germany" }],
+      popupCount: 1,
+      surveyCount: 0,
+    });
+
+    const result = await deleteBrandKit(organizationId, popupKit, spare);
+    expect(result.replacement).toMatchObject({ popupsMoved: 1 });
+    expect((await prisma.creative.findUniqueOrThrow({ where: { id: popup.id } })).brandKitId).toBe(spare);
   });
 
   test("a kit in use is deleted when a replacement takes over its surveys, defaults and availability", async () => {
@@ -89,6 +129,7 @@ describe("brand kit delete", () => {
       surveysMoved: 2,
       workflowsMoved: 0,
       workspacesMoved: 1,
+      popupsMoved: 0,
       organizationDefaultMoved: true,
     });
     expect(await getBrandKit(organizationId, germanKit)).toBeNull();

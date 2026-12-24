@@ -36,8 +36,9 @@ const deferredFetch = () => {
     return new Promise<Response>((resolve) => pending.set(light, resolve));
   });
   const respond = async (light: string, data: unknown) => {
-    await act(async () => {
+    await act(() => {
       pending.get(light)?.(jsonResponse(data));
+      return Promise.resolve();
     });
   };
   return { fetchMock, pending, respond };

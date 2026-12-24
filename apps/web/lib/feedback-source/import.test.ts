@@ -308,10 +308,10 @@ describe("importHistoricalResponses", () => {
     /** Runs `change` once, right after the import has published its first page. */
     const afterFirstPage = (change: () => void) => {
       let pages = 0;
-      reconcileFeedbackRecords.mockImplementation(async (records) => {
+      reconcileFeedbackRecords.mockImplementation((records) => {
         pages += 1;
         if (pages === 1) change();
-        return { created: records.length, reconciled: 0, superseded: 0, failures: [] };
+        return Promise.resolve({ created: records.length, reconciled: 0, superseded: 0, failures: [] });
       });
     };
 
@@ -451,6 +451,14 @@ describe("importHistoricalResponses", () => {
     // The healthy response is still imported; the throwing one is contained and logged.
     expect(result.successes).toBe(1);
     expect(reconcileFeedbackRecords).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(logger.error)).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledTimes(1);
+    expect(logger.error).toHaveBeenCalledWith(
+      {
+        surveyId: mockSurvey.id,
+        responseId: "r1",
+        error: { errName: "TypeError", errStack: expect.any(String) },
+      },
+      "Historical import: failed to transform response, skipping"
+    );
   });
 });

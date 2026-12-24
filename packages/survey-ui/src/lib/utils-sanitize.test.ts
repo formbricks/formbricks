@@ -1,9 +1,30 @@
+// @vitest-environment jsdom
 import { describe, expect, test } from "vitest";
 // Kept out of `utils.test.ts`, which mocks isomorphic-dompurify away — these cases need
 // the real sanitizer to prove what survives it.
 import { sanitizeSurveyHtml, stripInlineStyles } from "./utils";
 
 describe("sanitizeSurveyHtml", () => {
+  test("keeps bare text, links and line breaks in one paragraph for headlines and descriptions", () => {
+    const html = 'Hello <a href="https://formbricks.com">link</a><br>world';
+
+    const fragment = new DOMParser().parseFromString(sanitizeSurveyHtml(html), "text/html").body;
+    const paragraph = fragment.querySelector("p");
+    expect(fragment.childNodes).toHaveLength(1);
+    expect(paragraph?.firstChild?.textContent).toBe("Hello ");
+    expect(paragraph?.querySelector('a[href="https://formbricks.com"]')?.textContent).toBe("link");
+    expect(paragraph?.querySelector("a + br")?.nextSibling?.textContent).toBe("world");
+  });
+
+  test("wraps inline runs separately around existing blocks without adding empty paragraphs", () => {
+    const html = "Before <strong>one</strong><h2>Heading</h2>\n<ul><li>Item</li></ul>After<br>two";
+
+    const fragment = new DOMParser().parseFromString(sanitizeSurveyHtml(html), "text/html").body;
+    expect(Array.from(fragment.children, (element) => element.tagName)).toEqual(["P", "H2", "UL", "P"]);
+    expect(fragment.firstElementChild?.textContent).toBe("Before one");
+    expect(fragment.lastElementChild?.textContent).toBe("Aftertwo");
+  });
+
   test("opens a link pasted as plain text in a new tab", () => {
     const sanitized = sanitizeSurveyHtml('<p>Read the <a href="https://example.com">policy</a></p>');
 

@@ -15,6 +15,7 @@ import {
   isSentimentValue,
   isValueBandValue,
 } from "@/modules/ee/analysis/lib/schema-definition";
+import { TOPIC_PATH_SEPARATOR } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TChartDataRow, TChartType } from "@/modules/ee/analysis/types/analysis";
 import { ZChartType } from "@/modules/ee/analysis/types/analysis";
 
@@ -409,7 +410,7 @@ export function formatCellValue(value: unknown): string {
 /** Approximate advance width (px) of one character at `text-xs`, for sizing a gutter to the text
  * that will sit in it. Errs narrow on purpose: over-estimating the gutter steals plot width from
  * the bars, and the cap below is what a long label really lands on anyway. */
-const AXIS_CHAR_WIDTH = 6.5;
+export const AXIS_CHAR_WIDTH = 6.5;
 
 /** The same advance width for deciding how much text *fits* a box, where the bias has to run the
  * other way: measured against the rendered ui-sans-serif at 12px, a mixed-case question label
@@ -509,7 +510,38 @@ export const getCategoryLabelBoxHeight = (band?: number): number => {
 export const getCategoryLabelLineClamp = (): number => CATEGORY_AXIS_LABEL_LINES;
 
 /** Marks where the middle of a label was dropped. One character wide for the capacity arithmetic. */
-const ELLIPSIS = "…";
+export const ELLIPSIS = "…";
+
+/** Whether a character written as two UTF-16 units (an emoji) starts at `index`. */
+const startsPair = (text: string, index: number): boolean => (text.codePointAt(index) ?? 0) > 0xffff;
+
+/**
+ * The first `end` UTF-16 units of `text`, moved by one where the cut would split a character written as
+ * two (an emoji): back, or forward when going back would leave nothing.
+ */
+export const headOf = (text: string, end: number): string => {
+  if (end <= 0 || end >= text.length || !startsPair(text, end - 1)) return text.slice(0, end);
+  return text.slice(0, end > 1 ? end - 1 : end + 1);
+};
+
+/** `text` from UTF-16 unit `start`, one unit later where the cut would split a character written as two. */
+export const tailFrom = (text: string, start: number): string =>
+  text.slice(start > 0 && start < text.length && startsPair(text, start - 1) ? start + 1 : start);
+
+/**
+ * A "Topic › Subtopic" label cut to `capacity` characters by shortening the topic and keeping the
+ * subtopic whole: a cut through the middle can drop the separator and read as one run-on word. Undefined
+ * when the label is no path, or the subtopic leaves the topic too little room to say anything.
+ */
+const truncateTopicPath = (label: string, capacity: number): string | undefined => {
+  const at = label.indexOf(TOPIC_PATH_SEPARATOR);
+  if (at <= 0) return undefined;
+  const tail = label.slice(at); // the separator and the subtopic
+  const topicRoom = capacity - tail.length;
+  // Keep at least two characters of the topic besides the mark.
+  if (topicRoom < ELLIPSIS.length + 2) return undefined;
+  return headOf(label, topicRoom - ELLIPSIS.length) + ELLIPSIS + tail;
+};
 
 /**
  * A category label cut to what its box can show, from the middle.
@@ -530,12 +562,15 @@ export const truncateLabelToBox = (label: string, boxWidth: number, lines: numbe
   if (label.length <= capacity) return label;
   // Too little room to say anything from both ends: one end plus the mark reads better than two
   // single characters around it.
-  if (capacity <= ELLIPSIS.length + 1) return label.slice(0, capacity - ELLIPSIS.length) + ELLIPSIS;
+  if (capacity <= ELLIPSIS.length + 1) return headOf(label, capacity - ELLIPSIS.length) + ELLIPSIS;
+
+  const topicPathCut = truncateTopicPath(label, capacity);
+  if (topicPathCut) return topicPathCut;
 
   const kept = capacity - ELLIPSIS.length;
   const head = Math.ceil(kept / 2);
   const tail = kept - head;
-  return label.slice(0, head) + ELLIPSIS + label.slice(label.length - tail);
+  return headOf(label, head) + ELLIPSIS + tailFrom(label, label.length - tail);
 };
 
 /** Ceiling (px) for the value-label gutter — enough for a grouped number like "1,234,567". */

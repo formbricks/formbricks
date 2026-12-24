@@ -37,7 +37,9 @@ A Signature is required by default. A required Signature that is left empty bloc
 
 ### Allow typed signature
 
-On by default. The respondent sees a **Draw** and **Type** switch above the signature pad. In **Type**, they enter their name with the keyboard, up to 60 characters, and it is shown in a cursive script that fits the pad. Switching between the two keeps what was entered until the respondent selects **Clear**. When both a drawing and a typed name exist, the tab that is visible when the respondent selects **Next** (**Draw** or **Type**) is the signature that is saved.
+On by default. The respondent sees a **Draw** and **Type** switch above the signature pad. In **Type**, they enter their name with the keyboard, up to 60 characters. Names in Latin script usually appear in a cursive font sized to fit the pad. For characters the font lacks, including those in Cyrillic, Greek, Arabic, Chinese, Japanese or Korean, the pad uses a font from the respondent's device that may not be cursive.
+
+Switching between **Draw** and **Type** keeps what was entered until the respondent selects **Clear**. When both a drawing and a typed name exist, the tab that is visible when the respondent selects **Next** (**Draw** or **Type**) is the signature that is saved.
 
 Turn the setting off to hide the switch, so respondents can only draw.
 
@@ -66,7 +68,7 @@ Use a Signature in [logic](/surveys/general-features/conditional-logic) with the
 
 Each signature is stored as one PNG image, always 900 by 450 pixels, with an opaque white background and near-black ink, whichever way the respondent signed and on whichever device. Signatures collected before this size changed are 900 by 300 pixels. Formbricks does not store whether the signature was drawn or typed, and it does not store the typed name as text. A signature image is about 40 KB, and Formbricks accepts at most 1 MB per signature, whatever the file size limit for file uploads is on your plan.
 
-Typed names use the Dancing Script font. It covers Latin and Latin Extended-A characters. A name in another script, such as Cyrillic or Chinese, is shown in the browser's own cursive font, so how it looks depends on the respondent's device.
+Typed names use a cursive font called Dancing Script. It covers most Latin and Latin Extended-A characters. For characters the font lacks, the pad uses a font from the respondent's device that may not be cursive.
 
 <Note>
   A signature is an image plus the response timestamp. Formbricks does not add an audit trail or tamper
@@ -89,7 +91,7 @@ Only a PNG named `signature.png` up to 1 MB is accepted. The endpoint refuses an
 - **Responses**: the response card shows the signature image with a **Download PNG** button. The downloaded file is named `signature-<response ID>.png`, so several downloads stay apart and each one traces back to its response. In the responses table, the signature column shows a small thumbnail that opens the full image in a new tab.
 - **Summary**: the question shows how many respondents signed and how many skipped it, and thumbnails of the latest signatures, 10 at first and up to 50 with **Load more**. Select a thumbnail to open its response.
 - **CSV and Excel export**: the column named after the question holds the full image URL, or nothing for a skipped question.
-- **Attachments**: **All attachments (ZIP)** in the download menu includes the signature images next to any file uploads, as `signature.png` inside a folder per response and question.
+- **Attachments**: click **Export**, then **Download attachments**. The ZIP includes the signature images next to any file uploads, as `signature.png` inside a folder per response and question.
 - **API and webhooks**: the answer is the image URL as a string. In the v3 API a signature answer has the shape `{ "elementType": "signature", "imageUrl": "..." }`. Webhooks and integrations such as Google Sheets, Airtable, Slack and Notion receive the URL as well.
 
 ## Privacy and retention

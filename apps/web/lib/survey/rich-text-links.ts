@@ -2,6 +2,7 @@ import DOMPurify from "isomorphic-dompurify";
 import { removeStyleAttributes, sanitizeSurveyHtml, stripInlineStyles } from "@formbricks/survey-ui/sanitize";
 import type { TI18nString } from "@formbricks/types/i18n";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { SURVEY_RECALL_ID_SOURCE } from "@formbricks/types/surveys/form-fields";
 import type { TSurveyEnding, TSurveyVariable, TSurveyWelcomeCard } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { escapeHtml } from "@/lib/utils/escape-html";
@@ -48,9 +49,9 @@ const collectLinksFromRendered = (html: string, links: Set<string>): void => {
 
 // `replaceRecallInfo` in `@formbricks/surveys` resolves these before the text is parsed: a variable's
 // value, else the respondent's answer or hidden field, else the fallback (`nbsp` read as a space).
-// The id class is that function's exactly — a survey headline never resolves a workflow Variable path
-// (`payload.…`), so a token the renderer leaves as literal text must not be scanned here as resolved.
-const RECALL_TOKEN = /#recall:([A-Za-z0-9_-]+)\/fallback:([^#]*)#/;
+// Both read the id with the same pattern: a token only one of them resolves could hide a link from this check
+// or report one respondents never get.
+const RECALL_TOKEN = new RegExp(`#recall:(${SURVEY_RECALL_ID_SOURCE})/fallback:([^#]*)#`);
 const RECALL_TOKENS = new RegExp(RECALL_TOKEN.source, "g");
 // Elements whose text the parser never turns into markup and the browser does not show as survey text
 // (raw text and RCDATA). A token here is not plain text either.
