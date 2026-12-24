@@ -68,7 +68,7 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 ## Explanation 13
 
 ```yaml
-# Taxonomy service credentials are consumed by Hub/taxonomy only. Keep these
+# Only Hub and taxonomy use these credentials. Keep these
 # empty here so a shared docker/.env file cannot leak them into the web app.
 ```
 
@@ -571,6 +571,9 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 ## Explanation 90
 
 ```yaml
+# In the .env beside docker-compose.yml, set the SENTIMENT_*, EMOTIONS_*, TRANSLATION_* or EMBEDDING_*
+# variables listed under x-hub-runtime-environment. Both hub and hub-worker read them. Leave providers unset unless
+# their models and credentials are configured. Missing credentials can prevent both services from starting.
 # Formbricks Hub API (ghcr.io/formbricks/hub). Set HUB_API_KEY. By default shares the Formbricks database; set HUB_DATABASE_URL to use a separate DB.
 ```
 

@@ -135,7 +135,7 @@ describe("processResponsePipelineJob", () => {
     expect(mockEnqueueWebhookDeliveryJob).toHaveBeenCalledTimes(1);
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
-        err: auditError,
+        err: { errName: "Error", errStack: expect.any(String) },
         event: "responseFinished",
         jobId: "job_123",
       }),
@@ -168,7 +168,7 @@ describe("processResponsePipelineJob", () => {
     expect(mockEnqueueWebhookDeliveryJob).toHaveBeenCalledTimes(1);
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
-        err: responseCountError,
+        err: { errName: "Error", errStack: expect.any(String) },
         event: "responseFinished",
         jobId: "job_123",
       }),
@@ -345,7 +345,7 @@ describe("processResponsePipelineJob", () => {
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
         workspaceId: "workspace_123",
-        err: expect.any(Error),
+        err: { errName: "UnrecoverableError", errStack: expect.any(String) },
         jobId: "job_123",
         responseId: "response_123",
         surveyId: "survey_123",
@@ -364,7 +364,7 @@ describe("processResponsePipelineJob", () => {
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
         workspaceId: "workspace_123",
-        err: expect.any(Error),
+        err: { errName: "UnrecoverableError", errStack: expect.any(String) },
         jobId: "job_123",
         responseId: "response_123",
         surveyId: "survey_123",
@@ -382,7 +382,7 @@ describe("processResponsePipelineJob", () => {
     expect(mockLoggerWarn).toHaveBeenCalledWith(
       expect.objectContaining({
         workspaceId: "workspace_123",
-        err: poolExhaustionError,
+        err: { errName: "Error", errStack: expect.any(String) },
         jobId: "job_123",
         responseId: "response_123",
         surveyId: "survey_123",
@@ -391,7 +391,7 @@ describe("processResponsePipelineJob", () => {
     );
     expect(mockLoggerError).not.toHaveBeenCalledWith(
       expect.objectContaining({
-        err: poolExhaustionError,
+        err: { errName: "Error", errStack: expect.any(String) },
       }),
       "Response pipeline job failed"
     );

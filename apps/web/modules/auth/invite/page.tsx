@@ -3,6 +3,7 @@ import { logger } from "@formbricks/logger";
 import { WEBAPP_URL } from "@/lib/constants";
 import { verifyInviteToken } from "@/lib/jwt";
 import { getUser } from "@/lib/user/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getTranslate } from "@/lingodotdev/server";
 import { FormWrapper } from "@/modules/auth/components/form-wrapper";
 import { getInvite } from "@/modules/auth/invite/lib/invite";
@@ -81,7 +82,7 @@ const getInviteScreen = async (searchParams: Awaited<InvitePageProps["searchPara
     // Nothing is joined on a GET: the user accepts explicitly, and the route checks everything again.
     return <AcceptInvitation token={searchParams.token} />;
   } catch (e) {
-    logger.error(e, "Error in InvitePage");
+    logger.error({ err: loggableError(e) }, "Error in InvitePage");
     return (
       <ContentLayout
         headline={t("auth.invite.invite_not_found")}

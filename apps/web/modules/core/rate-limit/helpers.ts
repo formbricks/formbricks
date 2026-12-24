@@ -2,6 +2,7 @@ import { logger } from "@formbricks/logger";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { hashString } from "@/lib/hash-string";
 import { UNTRUSTED_CLIENT_IP, getClientIpFromHeaders } from "@/lib/utils/client-ip";
+import { loggableError } from "@/lib/utils/loggable-error";
 import {
   type TRateLimitReservation,
   checkRateLimit,
@@ -17,7 +18,7 @@ const hashClientIp = (ip: string): string => {
     return hashString(ip);
   } catch (error) {
     const errorMessage = "Failed to hash IP";
-    logger.error({ error }, errorMessage);
+    logger.error({ err: loggableError(error) }, errorMessage);
     throw new Error(errorMessage, { cause: error });
   }
 };

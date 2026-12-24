@@ -6,6 +6,7 @@ import { logger } from "@formbricks/logger";
 import { DatabaseError } from "@formbricks/types/errors";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import {
   type TOrganizationBranding,
@@ -68,7 +69,7 @@ export const getWorkspaceWithTeamIds = reactCache(
       };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error fetching workspace by id");
+        logger.error({ err: loggableError(error) }, "Error fetching workspace by id");
         throw new DatabaseError(error.message);
       }
       throw error;
