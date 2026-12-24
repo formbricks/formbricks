@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { ZUserLocale } from "@formbricks/types/user";
 import {
   combineDayAndTime,
   formatTimeText,
@@ -15,23 +16,7 @@ import {
 } from "./date-time";
 
 // The locales the app ships (apps/web/locales). Typed entry has to accept what the picker itself shows.
-const APP_LOCALES = [
-  "de-DE",
-  "en-US",
-  "es-ES",
-  "fr-FR",
-  "hu-HU",
-  "ja-JP",
-  "nl-NL",
-  "pt-BR",
-  "pt-PT",
-  "ro-RO",
-  "ru-RU",
-  "sv-SE",
-  "tr-TR",
-  "zh-Hans-CN",
-  "zh-Hant-TW",
-];
+const APP_LOCALES = ZUserLocale.options;
 
 describe("parseTimeText", () => {
   const markers = getDayPeriodMarkers("en-US");
