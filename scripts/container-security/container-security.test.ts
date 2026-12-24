@@ -76,6 +76,38 @@ describe("image inventory", () => {
       ).toBe(true);
     }
   });
+
+  describe("Formbricks image", () => {
+    const pod = (reference: string) =>
+      `kind: Pod\nspec:\n  containers:\n  - image: ghcr.io/formbricks/formbricks${reference}\n`;
+    // Resolves the tag like the chart's formbricks.deploymentImage helper: the value, else appVersion.
+    const renderChart = (_command: string, args: string[]) => {
+      const tag = args.find((arg) => arg.startsWith("deployment.image.tag="))?.split("=")[1] ?? "6.2.7";
+      return pod(`:${tag}`);
+    };
+
+    test("scans the latest release for the chart too, not the committed appVersion", () => {
+      const entries: { image: string; sources: string[] }[] = inventory(renderChart);
+      const formbricks = entries.filter(
+        ({ image }) => imageRepository(image) === "ghcr.io/formbricks/formbricks"
+      );
+      expect(formbricks.map(({ image }) => image)).toEqual(["ghcr.io/formbricks/formbricks:latest"]);
+      expect(formbricks[0].sources).toEqual(
+        expect.arrayContaining([
+          "docker/docker-compose.yml#formbricks",
+          "charts/formbricks#default",
+          "charts/formbricks#optional",
+        ])
+      );
+    });
+
+    test.each([":6.2.7", `@sha256:${"a".repeat(64)}`])(
+      "fails when the chart renders %s instead",
+      (reference) => {
+        expect(() => inventory(() => pod(reference))).toThrow(`ghcr.io/formbricks/formbricks${reference}`);
+      }
+    );
+  });
 });
 
 describe("immutable image selection", () => {

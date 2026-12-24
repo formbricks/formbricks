@@ -82,7 +82,7 @@ describe(RULE, () => {
   // The allowlist only shrinks: adding a file means changing this snapshot, which a reviewer sees.
   test("the allowlist is frozen", () => {
     expect(Object.keys(LOOSE_SCHEMA_ALLOWLIST).toSorted()).toEqual([
-      "apps/web/app/api/v3/lib/bounded-parse.test.ts",
+      "apps/web/app/api/v3/lib/bounded-parse.refusals-and-intersections.test.ts",
       "apps/web/modules/mcp/tools/output-schemas.ts",
       "apps/web/modules/mcp/tools/survey-output-schemas.ts",
       "apps/web/modules/mcp/tools/tag-output-schemas.ts",

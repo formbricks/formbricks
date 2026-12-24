@@ -33,6 +33,13 @@ const feedbackButton = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+const popup = (extra: Record<string, unknown> = {}) => ({
+  workspaceId: WORKSPACE_ID,
+  name: "Pop-up",
+  type: "popup",
+  ...extra,
+});
+
 const link = (url: string) => ({ destination: { type: "link", url } });
 
 const bannerWithHref = (href: string) =>
@@ -67,6 +74,10 @@ describe("web links in the creative write bodies", () => {
       schema: ZV3CreateCreativeBody,
       input: feedbackButton(link(UNDERSCORE_HOST)),
     },
+    "CreateCreativeRequest $|type=popup.destination|type=link.url format": {
+      schema: ZV3CreateCreativeBody,
+      input: popup(link(UNDERSCORE_HOST)),
+    },
     "CreateCreativeRequestBase $.destination|type=link.url format": {
       schema: ZV3CreateCreativeBody,
       input: feedbackButton(link("https://example.c0m")),
@@ -74,6 +85,10 @@ describe("web links in the creative write bodies", () => {
     "CreateFeedbackButtonCreativeRequest $.destination|type=link.url format": {
       schema: ZV3CreateCreativeBody,
       input: feedbackButton(link(BAD_OCTET)),
+    },
+    "CreatePopupCreativeRequest $.destination|type=link.url format": {
+      schema: ZV3CreateCreativeBody,
+      input: popup(link(BAD_OCTET)),
     },
     "CreativeDestinationInput $|type=link.url format": {
       schema: ZV3PatchCreativeBody,

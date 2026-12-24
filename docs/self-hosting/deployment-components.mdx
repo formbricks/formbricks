@@ -43,6 +43,11 @@ The Formbricks and Cube images are signed. To check a signature before you deplo
 <Info>
   `latest` is a moving tag. Keep the versions selected by your deployment files when mirroring images;
   PostgreSQL major versions and other dependencies must remain compatible with your release.
+  The Helm chart pins Hub, Valkey and the default Text Embeddings Inference image by digest; Compose pins
+  Valkey, and Hub too if you set `HUB_IMAGE_REF` to a digest. Copy digest-pinned images with a tool that
+  keeps the multi-platform index and its digest, such as `crane copy` or `skopeo copy --all --preserve-digests`.
+  `docker pull` and `docker push` may not keep either, and the pinned reference would then not resolve
+  in your mirror.
 </Info>
 
 <Tabs>

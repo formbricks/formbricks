@@ -192,3 +192,50 @@ describe("findCreativeOverlaps · Show when", () => {
     expect(sameSpot(sprawling, all(url("equals", "https://site.com/help")))).toBe(true);
   });
 });
+
+describe("Pop-ups", () => {
+  const popup = (
+    id: string,
+    extra: { showOn?: "pageView" | "action" | "creative"; conditions?: TGroup | null; active?: boolean } = {}
+  ): TOverlapCreative => ({
+    id,
+    displayStatus: extra.active === false ? "paused" : "active",
+    type: "popup",
+    distribution: { showOn: extra.showOn ?? "pageView", conditions: extra.conditions ?? null },
+  });
+
+  test("two Active Pop-ups that open on their own and can match the same page are flagged", () => {
+    const overlaps = findCreativeOverlaps([popup("a"), popup("b", { showOn: "action" })]);
+
+    expect(overlaps.get("a")).toEqual(["b"]);
+    expect(overlaps.get("b")).toEqual(["a"]);
+  });
+
+  test("two Pop-ups whose Show when rules each other out are not", () => {
+    const plans = all(url("equals", "https://site.com/plans"));
+    const help = all(url("equals", "https://site.com/help"));
+
+    expect(
+      findCreativeOverlaps([popup("a", { conditions: plans }), popup("b", { conditions: help })]).size
+    ).toBe(0);
+    expect(
+      findCreativeOverlaps([popup("a", { conditions: plans }), popup("b", { conditions: plans })]).has("a")
+    ).toBe(true);
+  });
+
+  test("a Pop-up only a creative opens, or one that isn't Active, competes with nothing", () => {
+    expect(findCreativeOverlaps([popup("a"), popup("b", { showOn: "creative" })]).size).toBe(0);
+    expect(findCreativeOverlaps([popup("a"), popup("b", { active: false })]).size).toBe(0);
+  });
+
+  test("a Pop-up never overlaps a feedback button or a banner", () => {
+    const overlaps = findCreativeOverlaps([
+      popup("popup"),
+      button("tab", "right", 50),
+      banner("bar", "top", "overlay"),
+    ]);
+
+    expect(overlaps.has("popup")).toBe(false);
+    expect(overlaps.has("tab")).toBe(false);
+  });
+});

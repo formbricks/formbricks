@@ -1,28 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, assert, describe, expect, test, vi } from "vitest";
+import { afterAll, afterEach, assert, beforeAll, describe, expect, test, vi } from "vitest";
 import { cache } from "@/lib/cache";
+import { env } from "@/lib/env";
 import { applyRateLimit } from "./helpers";
 import { checkRateLimit, reserveRateLimit, settleRateLimit } from "./rate-limit";
 import { TRateLimitConfig } from "./types/rate-limit";
-
-async function checkRedisAvailability() {
-  try {
-    const redis = await cache.getRedisClient();
-    if (redis === null) {
-      console.log("Redis client is null - Redis not available");
-      return false;
-    }
-
-    await redis.ping();
-    return true;
-  } catch (error) {
-    console.error("Error checking Redis availability:", error);
-    return false;
-  }
-}
-
-// Decided at collection time, so a missing Redis reports the suite as skipped rather than passed.
-const isRedisAvailable = await checkRedisAvailability();
 
 /**
  * Rate Limiter Load Tests - Race Condition Detection
@@ -30,7 +12,7 @@ const isRedisAvailable = await checkRedisAvailability();
  * This suite verifies that the Redis Lua script admits exactly `allowedPerInterval` requests per fixed
  * window under high concurrency, and that windows roll over and expire correctly.
  *
- * Prerequisites: a reachable Redis/Valkey in REDIS_URL. Without one the suite is reported as skipped.
+ * Only an unset REDIS_URL skips the suite. A configured but unreachable Redis fails setup.
  *
  * Running the tests:
  * Local development: cd apps/web && npx vitest run modules/core/rate-limit/rate-limit-load.test.ts
@@ -146,7 +128,13 @@ const expectExactlyAdmitted = (results: TCheckResult[], limit: number) => {
   expect(denied).toBe(results.length - limit);
 };
 
-describe.skipIf(!isRedisAvailable)("Rate Limiter Load Tests - Race Conditions", () => {
+describe.runIf(env.REDIS_URL)("Rate Limiter Load Tests - Race Conditions", () => {
+  beforeAll(async () => {
+    const redis = await cache.getRedisClient();
+    if (!redis) throw new Error("REDIS_URL is set but the rate limiter cannot reach Redis");
+    await redis.ping();
+  });
+
   afterEach(() => {
     vi.useRealTimers();
   });

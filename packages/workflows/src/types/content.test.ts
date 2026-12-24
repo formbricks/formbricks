@@ -41,13 +41,12 @@ describe("isBlankWorkflowRichText", () => {
     expect(isBlankWorkflowRichText("<p>a <b c</p>")).toBe(false);
   });
 
-  test("strips tags in linear time", () => {
+  test("ends each try at a tag at the next `<`, so a run of unclosed ones is read once", () => {
     // Guards the `[^<>]*` tag body against regressing to `[^>]*`, which rescans to end-of-string
-    // from every `<` and turns this input into ~28s of blocked event loop. The budget is four orders
-    // of magnitude above the ~1ms this takes, so it fails only on a genuine complexity regression.
-    const start = performance.now();
-    expect(isBlankWorkflowRichText("<A".repeat(100_000))).toBe(false);
-    expect(performance.now() - start).toBeLessThan(1000);
+    // from every `<` and turns 100,000 of them into ~28s of blocked event loop. That body would also
+    // take the whole run below as one tag and call it blank.
+    expect(isBlankWorkflowRichText(`${"<A".repeat(1_000)}>`)).toBe(false);
+    expect(isBlankWorkflowRichText("<A".repeat(1_000))).toBe(false);
   });
 
   test("treats a recall-token-only body as filled", () => {

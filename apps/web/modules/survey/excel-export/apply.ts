@@ -4,13 +4,15 @@ import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { type TSurveyElement, ZSurveyElement, ZSurveyElementId } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { V3_SURVEY_MAX_BLOCKS } from "@/app/api/v3/surveys/schemas";
-import { addBlock, renumberAutoNamedBlocks, withFilledCodes } from "@/modules/survey/editor/lib/blocks";
+import { addBlockWithoutFillingCodes, renumberAutoNamedBlocks } from "@/modules/survey/editor/lib/blocks";
 import { SurveyImportInputError } from "@/modules/survey/import/core/errors";
 import { createSlicer } from "@/modules/survey/import/core/event-loop";
+import { questionCodeFromLabel } from "@/modules/survey/import/core/import-codes";
 import type { TSurveyImportPipelineIssue } from "@/modules/survey/import/core/report";
 import type { TSurveyImportSheetRowSkipCause } from "@/modules/survey/import/types";
 import { type TSurveyText, walkSurveyTexts } from "@/modules/survey/lib/survey-texts";
 import { getRecallLabels, toLines, toParagraphs, toPlainText } from "./cell-to-text";
+import { fillSheetCodes } from "./fill-codes";
 import { RECALL_LABELS_MAX } from "./label-matcher";
 import { CHOICE_TYPES, type TExcelExportField, type TExcelExportLabels, UNADDABLE_TYPES } from "./labels";
 import type { TExcelExportRead, TExcelExportRow } from "./read";
@@ -25,8 +27,9 @@ import { getExportedCell } from "./write";
  *   export would write it now replaces it; an empty cell leaves it alone.
  * - **A row without a key** was added in the sheet. One whose Type names a question type adds that
  *   question, in a block of its own after the question above it, with the editor's defaults for the type
- *   and no logic; its Question ID is used when it is free. One whose Type names a field ("Choice 4",
- *   "Row 3", "Lower label") adds it to the question its Question ID names, or else to the question above.
+ *   and no logic. Its Question ID names it in the sheet and supplies its code when valid and free.
+ *   One whose Type names a field ("Choice 4", "Row 3", "Lower label") adds it to the question its
+ *   Question ID names, or else to the question above.
  * - **Rows deleted from the sheet** change nothing: the sheet never removes a question, an option or a
  *   text. Whether a missing row was deleted on purpose can't be told from a sheet.
  *
@@ -52,9 +55,6 @@ export const excelExportOtherSurvey = (): SurveyImportInputError =>
 
 // Inline formatting a plain cell cannot carry: a text that had any of it loses it when edited.
 const FORMATTING_TAG = /<(?:a|b|strong|i|em|u|s|strike|del|code|mark|sub|sup|ul|ol|li|h[1-6]|blockquote)\b/i;
-
-// A row's Question ID becomes a new question's id when the element schema takes it.
-const isNewElementId = (id: string): boolean => ZSurveyElementId.safeParse(id).success;
 
 /** The element id a text key names, for texts that belong to an element: `element.<id>.…`. */
 const elementIdOfKey = (key: string): string | null => {
@@ -110,6 +110,8 @@ class ExcelExportApplication {
   /** Each question a row created or added to, with those rows, checked once all rows are read. */
   private readonly changedElements = new Map<string, number[]>();
   private readonly createdElements = new Set<string>();
+  /** Existing Question IDs resolve to themselves. Added rows name the fresh ID by their sheet reference. */
+  private readonly elementIdBySheetId = new Map<string, string>();
   private readonly textKeys: Map<string, string | null>;
   /** The sheet's language columns left out, and the survey's languages it has none for. */
   private readonly languageIssues: TSurveyImportPipelineIssue[];
@@ -118,7 +120,7 @@ class ExcelExportApplication {
    * Where each stored text of the copy is written: the text object itself, not its index path. A question
    * or option the sheet adds moves the ones after it, so a path taken before would land on the addition;
    * the object moves with its question. Holds while every change to the copy keeps its text objects:
-   * additions copy shallowly (`addBlock`) and a refused addition is undone in place (`addField`).
+   * additions copy shallowly (`addBlockWithoutFillingCodes`) and a refused addition is undone in place (`addField`).
    */
   private readonly writeTargets: Map<string, TI18nString>;
   /** Each distinct plain text as it is shown; see `toPlainText`. */
@@ -129,6 +131,9 @@ class ExcelExportApplication {
     private readonly context: TExcelExportApplyContext
   ) {
     this.survey = structuredClone(source);
+    for (const block of source.blocks) {
+      for (const element of block.elements) this.elementIdBySheetId.set(element.id, element.id);
+    }
     const textKeys = getTextKeys(context.read, source);
     this.textKeys = textKeys.keys;
     this.languageIssues = textKeys.issues;
@@ -163,7 +168,7 @@ class ExcelExportApplication {
     // Codes for what the sheet added, as the editor gives a question or option it adds; a sheet that only
     // changes texts leaves the survey's codes as they are.
     return {
-      survey: this.changedElements.size > 0 ? withFilledCodes(this.survey) : this.survey,
+      survey: this.changedElements.size > 0 ? fillSheetCodes(this.survey, this.createdElements) : this.survey,
       issues: this.issues,
     };
   }
@@ -321,27 +326,29 @@ class ExcelExportApplication {
     // A survey holds at most this many blocks, and each new question takes one: past it, the rest of the
     // sheet's new questions would be refused on save anyway, after costing a block each to build here.
     if (this.survey.blocks.length >= V3_SURVEY_MAX_BLOCKS) return this.skip(row.row, "survey_full");
-    if (row.questionId && !isNewElementId(row.questionId)) return this.skip(row.row, "id_invalid");
-    if (row.questionId && findElement(this.survey, row.questionId)) return this.skip(row.row, "id_taken");
+    if (row.questionId) {
+      if (!ZSurveyElementId.safeParse(row.questionId).success) return this.skip(row.row, "id_invalid");
+      if (this.elementIdBySheetId.has(row.questionId)) return this.skip(row.row, "id_taken");
+    }
     const headline = this.toI18n(row, true);
     if (!headline) return this.skip(row.row, "no_text");
 
-    const element = {
-      ...this.context.newElement(type),
-      ...(row.questionId ? { id: row.questionId } : {}),
-      headline,
-    };
+    const element = { ...this.context.newElement(type), headline };
     // Options come from the rows below, not from the editor's empty placeholders.
     if (CHOICE_TYPES.has(type)) Object.assign(element, { choices: [] });
     if (type === TSurveyElementTypeEnum.Matrix) Object.assign(element, { rows: [], columns: [] });
 
+    const code = questionCodeFromLabel(row.questionId);
+    if (code && element.type !== TSurveyElementTypeEnum.CTA) element.code = code;
+
     const index = this.anchorBlockIndex === null ? 0 : this.anchorBlockIndex + 1;
-    const added = addBlock(this.context.t, this.survey, { elements: [element] }, index);
+    const added = addBlockWithoutFillingCodes(this.context.t, this.survey, { elements: [element] }, index);
     if (!added.ok) return this.skip(row.row, "invalid_question");
 
     this.survey = added.data;
     this.anchorBlockIndex = index;
     this.currentElementId = element.id;
+    if (row.questionId) this.elementIdBySheetId.set(row.questionId, element.id);
     this.createdElements.add(element.id);
     this.markChanged(element.id, row.row);
     this.issues.push({ code: "sheet_question_added", severity: "info", params: { row: row.row } });
@@ -349,7 +356,7 @@ class ExcelExportApplication {
 
   /** A field of a question: an option, a matrix row or column, or a text the question had none of. */
   private addField(row: TExcelExportRow, field: TExcelExportField): void {
-    const elementId = row.questionId || this.currentElementId;
+    const elementId = row.questionId ? this.elementIdBySheetId.get(row.questionId) : this.currentElementId;
     const found = elementId ? findElement(this.survey, elementId) : null;
     if (!found) return this.skip(row.row, "no_question");
     const element = found.element as TSurveyElement & Record<string, unknown>;

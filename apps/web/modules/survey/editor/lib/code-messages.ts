@@ -10,6 +10,7 @@ import {
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLocalizedValue } from "@/lib/i18n/utils";
+import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 import { getElementTypeLabel } from "@/modules/survey/lib/element-type-labels";
 import { type TOptionListKey, getElementCodeIssues, optionIssueKey } from "./element-codes";
 
@@ -63,6 +64,7 @@ export const describeCodeIssue = (
           return t("workspace.surveys.edit.code_error_characters");
       }
   }
+  throw new Error("Unhandled code issue", { cause: issue.kind satisfies never });
 };
 
 /**
@@ -184,6 +186,9 @@ export const describeCodeIssueAtPath = (
   );
 };
 
+export const describeReservedQuestionCode = (highest: number, t: TFunction): string =>
+  t("workspace.surveys.edit.code_error_retired", { highest: `q${highest}` });
+
 /**
  * The published lock's refusal, in the editor's words: what the lock keeps, grouped by kind and naming the
  * questions it was about (headline, else code, else id), instead of the server's English sentence with its
@@ -195,7 +200,10 @@ export const describeLockRefusal = (
   t: TFunction
 ): string => {
   const explanation: Record<TPublishedLockViolationKind, (violation: TPublishedLockViolation) => string> = {
-    question_code_changed: () => t("workspace.surveys.edit.lock_explanation_code"),
+    question_code_changed: ({ highestQuestionNumber }) =>
+      highestQuestionNumber === undefined
+        ? t("workspace.surveys.edit.lock_explanation_code")
+        : describeReservedQuestionCode(highestQuestionNumber, t),
     answer_code_changed: () => t("workspace.surveys.edit.lock_explanation_code"),
     question_type_changed: () => t("workspace.surveys.edit.lock_explanation_type"),
     option_text_changed: () => t("workspace.surveys.edit.lock_explanation_option_text"),
@@ -217,8 +225,7 @@ export const describeLockRefusal = (
     for (const block of survey.blocks) {
       const element = block.elements.find((candidate) => candidate.id === elementId);
       if (!element) continue;
-      const code = "code" in element ? element.code : undefined;
-      return getTextContent(getLocalizedValue(element.headline, "default")) || code || element.id;
+      return getTextContent(getLocalizedValue(element.headline, "default")) || getElementBadgeText(element);
     }
     return elementId;
   };

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TActionClass } from "@formbricks/types/action-classes";
 import { AuthorizationError } from "@formbricks/types/errors";
@@ -39,7 +40,7 @@ const actor = { type: "user", id: "user-1" } as const;
 const withPrivateSegment = {
   ...mockSurveyOutput,
   segment: { id: "clsegment0000000000000001", isPrivate: true, surveys: [], filters: [] },
-} as unknown as typeof mockSurveyOutput;
+};
 const kitChange = { ...updateSurveyInput, type: "link", brandKitId: OTHER_KIT } as TSurvey;
 
 beforeEach(() => {
@@ -47,8 +48,8 @@ beforeEach(() => {
   vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([]);
   vi.mocked(prisma.survey.update).mockResolvedValue(mockSurveyOutput);
   vi.mocked(prisma.survey.updateMany).mockResolvedValue({ count: 1 });
-  vi.mocked(prisma.survey.findUnique).mockResolvedValue(withPrivateSegment);
-  vi.mocked(prisma.survey.findUniqueOrThrow).mockResolvedValue(withPrivateSegment);
+  mockedPrisma(prisma).survey.findUnique.mockResolvedValue(withPrivateSegment);
+  mockedPrisma(prisma).survey.findUniqueOrThrow.mockResolvedValue(withPrivateSegment);
   vi.mocked(getActionClasses).mockResolvedValue([mockActionClass] as TActionClass[]);
   vi.mocked(assertCanUseBrandKit).mockResolvedValue(undefined);
   vi.mocked(lockBrandKitForUse).mockReset();
@@ -74,18 +75,14 @@ describe("updateSurvey with a new brand kit", () => {
   test("saves the survey with the new kit when PostgreSQL still makes it available", async () => {
     // The re-read at the end of the transaction returns what the write stored, so the returned kit is
     // the one the save connected, not a fixture value.
-    let storedKitId: string | null = withPrivateSegment.brandKitId ?? null;
-    vi.mocked(prisma.survey.update).mockImplementation(((args: {
-      data: { brandKit?: { connect?: { id: string } } };
-    }) => {
+    let storedKitId = withPrivateSegment.brandKitId ?? undefined;
+    mockedPrisma(prisma).survey.update.mockImplementation((args) => {
       storedKitId = args.data.brandKit?.connect?.id ?? storedKitId;
       return Promise.resolve(mockSurveyOutput);
-    }) as never);
-    vi.mocked(prisma.survey.findUniqueOrThrow).mockImplementation((() =>
-      Promise.resolve({
-        ...withPrivateSegment,
-        brandKitId: storedKitId,
-      })) as never);
+    });
+    mockedPrisma(prisma).survey.findUniqueOrThrow.mockImplementation(() =>
+      Promise.resolve({ ...withPrivateSegment, brandKitId: storedKitId })
+    );
 
     const saved = await updateSurvey(kitChange, { actor });
 

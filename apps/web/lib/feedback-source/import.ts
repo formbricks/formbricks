@@ -6,12 +6,12 @@ import {
   TFeedbackSourceWithMappings,
 } from "@formbricks/types/feedback-source";
 import { TSurvey } from "@formbricks/types/surveys/types";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { hashString } from "../hash-string";
 import { TResponseCursor } from "../response/pagination";
 import { getResponses } from "../response/service";
 import { isRetryableOnLaterImportRun, reconcileFeedbackRecords } from "./reconcile";
 import { transformResponseToFeedbackRecords } from "./transform";
-import { getErrorMessage } from "./utils";
 
 const IMPORT_BATCH_SIZE = 50;
 
@@ -52,7 +52,7 @@ const processBatch = async (
       // entire historical import (the live pipeline path already isolates per response). The
       // response yields no records and is counted under `skipped`; the cause is logged.
       logger.error(
-        { surveyId: survey.id, responseId: response.id, error: getErrorMessage(error) },
+        { surveyId: survey.id, responseId: response.id, error: loggableError(error) },
         "Historical import: failed to transform response, skipping"
       );
       return [];

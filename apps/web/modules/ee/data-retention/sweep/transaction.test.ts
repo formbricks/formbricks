@@ -144,7 +144,12 @@ describe("actOnTarget", () => {
     ).resolves.toBeUndefined();
     expect(onTargetFailure).toHaveBeenCalledOnce();
     expect(logger.error).toHaveBeenCalledWith(
-      { err: failure, organizationId: "clorg", entity: "surveys", targetId: "clsrv" },
+      {
+        err: { errName: "Error", errStack: expect.any(String) },
+        organizationId: "clorg",
+        entity: "surveys",
+        targetId: "clsrv",
+      },
       "Data retention action failed for one target; the run goes on"
     );
   });

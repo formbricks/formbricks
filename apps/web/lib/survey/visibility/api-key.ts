@@ -13,7 +13,7 @@ import { buildVisibleSurveyWhere } from "./predicate";
 export const API_KEY_SURVEY_ACTOR: TSurveyActorContext = { enforced: true, kind: "apiKey" };
 
 /** The `Survey` clause every list an API key reads must carry. `{}` while the marker is off. */
-export const getApiKeyVisibleSurveyWhere = async (): Promise<Prisma.SurveyWhereInput> =>
+export const getApiKeyVisibleSurveyWhere = (): Prisma.SurveyWhereInput =>
   buildVisibleSurveyWhere(API_KEY_SURVEY_ACTOR);
 
 /**

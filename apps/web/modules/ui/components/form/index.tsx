@@ -53,7 +53,7 @@ const useFormField = () => {
     id,
     name: fieldContext.name,
     formItemId: `${id}-form-item`,
-    formDescriptionId: `${id}-form-item-description`,
+    formDescriptionId: itemContext.formDescriptionId,
     formMessageId: `${id}-form-item-message`,
     ...fieldState,
   };
@@ -61,6 +61,7 @@ const useFormField = () => {
 
 type FormItemContextValue = {
   id: string;
+  formDescriptionId: string;
 };
 
 const FormItemContext = React.createContext<FormItemContextValue>({} as FormItemContextValue);
@@ -70,7 +71,7 @@ const FormItem = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivEl
     const id = React.useId();
 
     return (
-      <FormItemContext.Provider value={{ id }}>
+      <FormItemContext.Provider value={{ id, formDescriptionId: `${id}-form-item-description` }}>
         <div ref={ref} className={cn("space-y-2", className)} {...props} />
       </FormItemContext.Provider>
     );
@@ -105,7 +106,7 @@ const FormControl = React.forwardRef<
     <Slot
       ref={ref}
       id={formItemId}
-      aria-describedby={!error ? `${formDescriptionId}` : `${formDescriptionId} ${formMessageId}`}
+      aria-describedby={!error ? formDescriptionId : `${formDescriptionId} ${formMessageId}`}
       aria-invalid={!!error}
       {...props}
     />
@@ -115,7 +116,8 @@ FormControl.displayName = "FormControl";
 
 const FormDescription = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLParagraphElement>>(
   ({ className, ...props }, ref) => {
-    const { formDescriptionId } = useFormField();
+    // Standalone controls can supply their own id without a React Hook Form provider.
+    const { formDescriptionId } = React.useContext(FormItemContext);
 
     // Its own id, which FormControl's aria-describedby points at. It used to take the control's id, so a
     // description above its control was what the label named, and the control had no description.

@@ -150,6 +150,154 @@ describe("setUserId", () => {
   });
 });
 
+describe("Identify write reconciliation (ENG-3728)", () => {
+  test("surfaces a conflict and sends only the caller's reconciled values on the next call", async () => {
+    const harness = await setUp();
+    await harness.run("setUserId", { userId: "user-1" });
+    harness.route(isUserRequest, () => ({ status: 409, body: JSON.stringify({ message: "Conflict" }) }));
+    const first = harness.command("setAttributes", { attributes: { plan: "pro" } });
+    const second = harness.command("setAttributes", { attributes: { team: "old" } });
+
+    await harness.advance(1_000);
+    expect(harness.resultOf(first)).toMatchObject({ error: { code: "network_error", status: 409 } });
+    expect(harness.resultOf(second)).toMatchObject({ error: { code: "network_error", status: 409 } });
+    expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { plan: "pro", team: "old" } });
+
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30))),
+    }));
+    expect(await harness.run("setAttributes", { attributes: { plan: "max" } })).toMatchObject({ ok: true });
+    expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { plan: "max" } });
+  });
+
+  test.each(["user-1", "x".repeat(256)])(
+    "a no-op identity command stays successful during a failed attribute update",
+    async (userId) => {
+      const harness = await setUp();
+      await harness.run("setUserId", { userId: "user-1" });
+      harness.route(isUserRequest, () => ({ status: 409, body: "{}" }));
+
+      const update = harness.command("setAttributes", { attributes: { plan: "pro" } });
+      const noOp = harness.command("setUserId", { userId });
+      await harness.advance(1_000);
+
+      expect(harness.resultOf(noOp)).toMatchObject({ ok: true });
+      expect(harness.resultOf(update)).toMatchObject({ error: { status: 409 } });
+      expect(userCalls(harness)).toHaveLength(2);
+    }
+  );
+
+  test("an identity switch cancels the unsent batch instead of sharing the replacement's result", async () => {
+    const harness = await setUp();
+    await harness.run("setUserId", { userId: "user-1" });
+    harness.route(isUserRequest, () => ({ status: 409, body: "{}" }));
+
+    const update = harness.command("setAttributes", { attributes: { plan: "pro" } });
+    await harness.advance(0);
+    const replacement = harness.command("setUserId", { userId: "user-2" });
+    await harness.advance(1_000);
+
+    expect(harness.resultOf(update)).toMatchObject({
+      error: { message: "The user update was cancelled before sending." },
+    });
+    expect(harness.resultOf(replacement)).toMatchObject({ error: { status: 409 } });
+    expect(userCalls(harness).slice(1)).toEqual([{ userId: "user-2", attributes: {} }]);
+  });
+
+  test("reports a forbidden attribute update as a terminal refusal", async () => {
+    const harness = await setUp();
+    await harness.run("setUserId", { userId: "user-1" });
+    harness.route(isUserRequest, () => ({ status: 403, body: "{}" }));
+
+    expect(await harness.run("setAttributes", { attributes: { plan: "pro" } })).toMatchObject({
+      error: { code: "forbidden", status: 403 },
+    });
+    expect(userCalls(harness)).toHaveLength(2);
+  });
+
+  test("a later successful batch cannot hide the conflict from a command in the first batch", async () => {
+    const harness = await setUp();
+    await harness.run("setUserId", { userId: "user-1" });
+    harness.route(isUserRequest, () => "hang");
+
+    const first = harness.command("setAttributes", { attributes: { plan: "pro" } });
+    await harness.advance(500);
+    const request = harness.requests(isUserRequest).at(-1);
+    if (!request) throw new Error("Identify did not send the first batch");
+
+    const later = harness.command("setAttributes", { attributes: { seat: 2 } });
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30))),
+    }));
+    harness.respond(request.id, { status: 409, body: "{}" });
+    await harness.advance(1_000);
+
+    expect(harness.resultOf(first)).toMatchObject({ error: { code: "network_error", status: 409 } });
+    expect(harness.resultOf(later)).toMatchObject({ ok: true });
+    expect(userCalls(harness).slice(1)).toEqual([
+      { userId: "user-1", attributes: { plan: "pro" } },
+      { userId: "user-1", attributes: { seat: 2 } },
+    ]);
+  });
+
+  test.each(["{}", "not JSON"])(
+    "a 200 with an invalid response (%s) does not confirm a write",
+    async (body) => {
+      const harness = await setUp();
+      await harness.run("setUserId", { userId: "user-1" });
+      harness.route(isUserRequest, () => ({ status: 200, body }));
+
+      expect(await harness.run("setAttributes", { attributes: { plan: "pro" } })).toMatchObject({
+        error: { code: "network_error", message: "The user update could not be confirmed." },
+      });
+      expect(userCalls(harness)).toHaveLength(2);
+    }
+  );
+
+  test.each([
+    ["a conflict", { status: 409, body: "{}" }],
+    ["a server error", { status: 503, body: "{}" }],
+    ["a timeout", "hang" as const],
+  ])("after %s on the sign-in batch, later attributes still go to that user", async (_, failure) => {
+    const harness = await setUp();
+    harness.route(isUserRequest, () => failure);
+    harness.command("setUserId", { userId: "user-1" });
+    harness.command("setAttributes", { attributes: { plan: "pro" } });
+    await harness.advance(15_000);
+    expect(userCalls(harness)).toEqual([{ userId: "user-1", attributes: { plan: "pro" } }]);
+
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30))),
+    }));
+    expect(await harness.run("setAttributes", { attributes: { seat: 2 } })).toMatchObject({ ok: true });
+
+    expect(userCalls(harness).slice(1)).toEqual([{ userId: "user-1", attributes: { seat: 2 } }]);
+    expect(harness.lastSaved()).toMatchObject({ user: { data: { userId: "user-1" } } });
+  });
+
+  test("a timed-out write is neither retried nor replayed on the next user request", async () => {
+    const harness = await setUp();
+    await harness.run("setUserId", { userId: "user-1" });
+    const requestCount = userCalls(harness).length;
+    harness.route(isUserRequest, () => "hang");
+    const command = harness.command("setAttributes", { attributes: { plan: "pro" } });
+
+    await harness.advance(15_000);
+    expect(harness.resultOf(command)).toMatchObject({ error: { code: "network_error" } });
+    expect(userCalls(harness)).toHaveLength(requestCount + 1);
+
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30))),
+    }));
+    await harness.run("setAttributes", { attributes: { seat: 2 } });
+    expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { seat: 2 } });
+  });
+});
+
 describe("logout", () => {
   test("resets the user to anonymous, with or without a userId", async () => {
     const harness = await setUp();

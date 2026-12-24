@@ -3,6 +3,7 @@ import { createCacheKey } from "@formbricks/cache";
 import * as hub from "@formbricks/hub";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import { getHubClient } from "./hub-client";
 import { assertSerializableHubQuery } from "./hub-query-guard";
@@ -46,6 +47,12 @@ export type HubFeedbackRecordResult = {
   error: HubError | null;
 };
 
+const loggableHubError = (error: unknown) => ({
+  err: loggableError(error),
+  status: getErrorStatus(error),
+  hint: getHubErrorHint(error),
+});
+
 /**
  * Create a single feedback record in the Hub.
  * Returns a result shape with data or error; logs failures.
@@ -63,10 +70,7 @@ export const createFeedbackRecord = async (
     const { data } = await hub.createFeedbackRecord({ client, body: input, throwOnError: true });
     return { data, error: null };
   } catch (err) {
-    logger.warn(
-      { err, fieldId: input.field_id, hint: getHubErrorHint(err) },
-      "Hub: createFeedbackRecord failed"
-    );
+    logger.warn({ ...loggableHubError(err), fieldId: input.field_id }, "Hub: createFeedbackRecord failed");
     return createHubResultFromError(err);
   }
 };
@@ -84,7 +88,7 @@ export const retrieveFeedbackRecord = async (id: string): Promise<HubFeedbackRec
     const { data } = await hub.getFeedbackRecord({ client, path: { id }, throwOnError: true });
     return { data, error: null };
   } catch (err) {
-    logger.warn({ err, id, hint: getHubErrorHint(err) }, "Hub: retrieveFeedbackRecord failed");
+    logger.warn({ ...loggableHubError(err), id }, "Hub: retrieveFeedbackRecord failed");
     return createHubResultFromError(err);
   }
 };
@@ -110,7 +114,7 @@ export const updateFeedbackRecord = async (
     });
     return { data, error: null };
   } catch (err) {
-    logger.warn({ err, id, hint: getHubErrorHint(err) }, "Hub: updateFeedbackRecord failed");
+    logger.warn({ ...loggableHubError(err), id }, "Hub: updateFeedbackRecord failed");
     return createHubResultFromError(err);
   }
 };
@@ -133,7 +137,7 @@ export const deleteFeedbackRecord = async (id: string): Promise<HubFeedbackRecor
     await hub.deleteFeedbackRecord({ client, path: { id }, throwOnError: true });
     return { data: { deleted: true }, error: null };
   } catch (err) {
-    logger.warn({ err, id, hint: getHubErrorHint(err) }, "Hub: deleteFeedbackRecord failed");
+    logger.warn({ ...loggableHubError(err), id }, "Hub: deleteFeedbackRecord failed");
     // Via the shared helper so callers also get the Hub's problem members — an in-progress tenant purge
     // arrives as a relayable, retryable 409 instead of an opaque failure.
     return createHubResultFromError(err);
@@ -180,7 +184,7 @@ export const deleteHubTenantData = async (tenantId: string): Promise<HubTenantDa
       error: null,
     };
   } catch (err) {
-    logger.warn({ err, tenantId, hint: getHubErrorHint(err) }, "Hub: deleteHubTenantData failed");
+    logger.warn({ ...loggableHubError(err), tenantId }, "Hub: deleteHubTenantData failed");
     // Via the shared helper so callers get the Hub's problem members (`code`, `problemDetail`)
     // rather than an opaque message — same reasoning as `deleteFeedbackRecord`.
     return createHubResultFromError(err);
@@ -218,7 +222,7 @@ export const purgeHubFeedbackRecords = async (tenantId: string): Promise<HubFeed
     });
     return { data: { tenantId: data.tenant_id, status: data.status }, error: null };
   } catch (err) {
-    logger.warn({ err, tenantId, hint: getHubErrorHint(err) }, "Hub: purgeHubFeedbackRecords failed");
+    logger.warn({ ...loggableHubError(err), tenantId }, "Hub: purgeHubFeedbackRecords failed");
     return createHubResultFromError(err);
   }
 };
@@ -277,7 +281,7 @@ export const listFeedbackRecords = async (
     });
     return { data, error: null };
   } catch (err) {
-    logger.warn({ err, hint: getHubErrorHint(err) }, "Hub: listFeedbackRecords failed");
+    logger.warn(loggableHubError(err), "Hub: listFeedbackRecords failed");
     // Via the shared helper so callers also get the Hub's problem members (e.g. an invalid cursor or
     // malformed since/until arrives as a relayable 400 rather than an opaque failure).
     return createHubResultFromError(err);
@@ -307,10 +311,7 @@ export const countFeedbackRecords = async (
     const { data } = await hub.countFeedbackRecords({ client, query: params, throwOnError: true });
     return { data, error: null };
   } catch (err) {
-    logger.warn(
-      { err, tenantId: params.tenant_id, hint: getHubErrorHint(err) },
-      "Hub: countFeedbackRecords failed"
-    );
+    logger.warn({ ...loggableHubError(err), tenantId: params.tenant_id }, "Hub: countFeedbackRecords failed");
     return createHubResultFromError(err);
   }
 };
@@ -341,7 +342,7 @@ export const semanticSearchFeedbackRecords = async (
     return { data, error: null };
   } catch (err) {
     logger.warn(
-      { err, tenantId: input.tenant_id, hint: getHubErrorHint(err) },
+      { ...loggableHubError(err), tenantId: input.tenant_id },
       "Hub: semanticSearchFeedbackRecords failed"
     );
     // Via the shared helper so the Hub's problem members survive — most importantly the 503 that says
@@ -386,7 +387,7 @@ export const findSimilarFeedbackRecords = async (
     if (getErrorStatus(err) === 404) {
       logger.debug({ id }, "Hub: no embedding for feedback record yet");
     } else {
-      logger.warn({ err, id, hint: getHubErrorHint(err) }, "Hub: findSimilarFeedbackRecords failed");
+      logger.warn({ ...loggableHubError(err), id }, "Hub: findSimilarFeedbackRecords failed");
     }
     return createHubResultFromError(err);
   }
@@ -414,7 +415,7 @@ export const getFeedbackRecordTenant = async (recordId: string): Promise<Feedbac
 
     return { data, error: null };
   } catch (err) {
-    logger.warn({ err, recordId, hint: getHubErrorHint(err) }, "Hub: getFeedbackRecordTenant failed");
+    logger.warn({ ...loggableHubError(err), recordId }, "Hub: getFeedbackRecordTenant failed");
     const status = getErrorStatus(err);
     const message = getErrorMessage(err);
     return { data: null, error: { status, message, detail: message } };
@@ -453,7 +454,7 @@ export const createFeedbackRecordsBatch = async (
         return { data, error: null };
       } catch (err) {
         logger.warn(
-          { err, fieldId: input.field_id, hint: getHubErrorHint(err) },
+          { ...loggableHubError(err), fieldId: input.field_id },
           "Hub: createFeedbackRecord failed"
         );
         return createHubResultFromError<FeedbackRecordData>(err);
@@ -483,7 +484,7 @@ export const getEnrichmentStatus = async (tenantId: string): Promise<HubResult<E
     });
     return { data, error: null };
   } catch (err) {
-    logger.warn({ err, tenantId, hint: getHubErrorHint(err) }, "Hub: getEnrichmentStatus failed");
+    logger.warn({ ...loggableHubError(err), tenantId }, "Hub: getEnrichmentStatus failed");
     return createHubResultFromError(err);
   }
 };
@@ -502,7 +503,7 @@ export const listTaxonomyFields = async (tenantId: string): Promise<HubResult<Ta
     });
     return { data, error: null };
   } catch (err) {
-    logger.warn({ err, tenantId, hint: getHubErrorHint(err) }, "Hub: listTaxonomyFields failed");
+    logger.warn({ ...loggableHubError(err), tenantId }, "Hub: listTaxonomyFields failed");
     return createHubResultFromError(err);
   }
 };
@@ -521,12 +522,11 @@ export const createTaxonomyRun = async (
   } catch (err) {
     logger.warn(
       {
-        err,
+        ...loggableHubError(err),
         tenantId: input.tenant_id,
         sourceType: input.source_type,
         sourceId: input.source_id,
         fieldId: input.field_id,
-        hint: getHubErrorHint(err),
       },
       "Hub: createTaxonomyRun failed"
     );
@@ -546,10 +546,7 @@ export const listTaxonomyRuns = async (
     const { data } = await hub.listTaxonomyRuns({ client, query: params, throwOnError: true });
     return { data, error: null };
   } catch (err) {
-    logger.warn(
-      { err, tenantId: params.tenant_id, hint: getHubErrorHint(err) },
-      "Hub: listTaxonomyRuns failed"
-    );
+    logger.warn({ ...loggableHubError(err), tenantId: params.tenant_id }, "Hub: listTaxonomyRuns failed");
     return createHubResultFromError(err);
   }
 };
@@ -575,7 +572,7 @@ export const getTaxonomyRun = async (runId: string, tenantId: string): Promise<H
     if (getErrorStatus(err) === 404) {
       logger.debug({ runId, tenantId }, "Hub: taxonomy run not found");
     } else {
-      logger.warn({ err, runId, tenantId, hint: getHubErrorHint(err) }, "Hub: getTaxonomyRun failed");
+      logger.warn({ ...loggableHubError(err), runId, tenantId }, "Hub: getTaxonomyRun failed");
     }
     return createHubResultFromError(err);
   }
@@ -597,7 +594,7 @@ export const getActiveTaxonomyTree = async (
       logger.debug({ tenantId: scope.tenant_id }, "Hub: no active taxonomy tree yet");
     } else {
       logger.warn(
-        { err, tenantId: scope.tenant_id, hint: getHubErrorHint(err) },
+        { ...loggableHubError(err), tenantId: scope.tenant_id },
         "Hub: getActiveTaxonomyTree failed"
       );
     }
@@ -623,7 +620,7 @@ export const getTaxonomyTree = async (
     });
     return { data, error: null };
   } catch (err) {
-    logger.warn({ err, runId, tenantId, hint: getHubErrorHint(err) }, "Hub: getTaxonomyTree failed");
+    logger.warn({ ...loggableHubError(err), runId, tenantId }, "Hub: getTaxonomyTree failed");
     return createHubResultFromError(err);
   }
 };
@@ -647,7 +644,7 @@ export const renameTaxonomyNode = async (
     return { data, error: null };
   } catch (err) {
     logger.warn(
-      { err, nodeId, tenantId: input.tenant_id, hint: getHubErrorHint(err) },
+      { ...loggableHubError(err), nodeId, tenantId: input.tenant_id },
       "Hub: renameTaxonomyNode failed"
     );
     return createHubResultFromError(err);
@@ -673,7 +670,7 @@ export const removeTaxonomyNode = async (
     return { data, error: null };
   } catch (err) {
     logger.warn(
-      { err, nodeId, tenantId: params.tenant_id, hint: getHubErrorHint(err) },
+      { ...loggableHubError(err), nodeId, tenantId: params.tenant_id },
       "Hub: removeTaxonomyNode failed"
     );
     return createHubResultFromError(err);
@@ -699,7 +696,7 @@ export const listTaxonomyNodeRecords = async (
     return { data, error: null };
   } catch (err) {
     logger.warn(
-      { err, nodeId, tenantId: params.tenant_id, hint: getHubErrorHint(err) },
+      { ...loggableHubError(err), nodeId, tenantId: params.tenant_id },
       "Hub: listTaxonomyNodeRecords failed"
     );
     return createHubResultFromError(err);
@@ -728,10 +725,7 @@ export const listTaxonomyNodeRecordCounts = async (
     });
     return { data, error: null };
   } catch (err) {
-    logger.warn(
-      { err, runId, tenantId, hint: getHubErrorHint(err) },
-      "Hub: listTaxonomyNodeRecordCounts failed"
-    );
+    logger.warn({ ...loggableHubError(err), runId, tenantId }, "Hub: listTaxonomyNodeRecordCounts failed");
     return createHubResultFromError(err);
   }
 };

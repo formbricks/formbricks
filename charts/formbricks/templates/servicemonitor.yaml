@@ -1,4 +1,7 @@
 {{- if and (.Values.serviceMonitor).enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1") }}
+{{- /* Match the web container's rendered flag. Helm cannot resolve valueFrom or envFrom. */ -}}
+{{- $exporter := include "formbricks.envVarValue" (dict "value" .Values.deployment.env.PROMETHEUS_ENABLED "context" .) | fromYaml -}}
+{{- if eq $exporter.value "1" }}
 ---
 apiVersion: "monitoring.coreos.com/v1"
 kind: ServiceMonitor
@@ -23,4 +26,5 @@ spec:
       - {{ include "formbricks.namespace" . }}
   endpoints:
 {{ toYaml .Values.serviceMonitor.endpoints | indent 4 }}
+{{- end }}
 {{- end }}

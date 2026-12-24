@@ -36,10 +36,15 @@ export default defineConfig({
   test: {
     environment: "node",
     globals: true,
+    // Exercise the isolation check even when the host has no AI settings.
+    env: { AI_TEST_SENTINEL: "present" },
+    setupFiles: ["./src/__mocks__/environment.ts"],
+    unstubEnvs: true,
     // Let wire tests replace only authentication while exercising the real Vertex serializer.
     server: { deps: { inline: ["@ai-sdk/google-vertex"] } },
     coverage: {
       reporter: ["text", "json", "html", "lcov"],
+      exclude: ["**/__mocks__/**"],
     },
   },
 });

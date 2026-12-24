@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { DEFAULT_CREATIVE_STYLE } from "@formbricks/creatives";
-import type { TCreativeEditorForm } from "./editor-form";
-import { toPreviewView } from "./preview-view";
+import type { TCreativeEditorForm, TPopupForm } from "./editor-form";
+import { DEFAULT_POPUP_STYLING } from "./popup";
+import { getPopupLook } from "./popup-look";
+import { toPopupPreviewView, toPreviewView } from "./preview-view";
 
 const schedule = { startAt: null, endAt: null };
 const languages = { defaultLanguage: "en-US", others: [], texts: {}, autoSelectLanguage: null };
@@ -10,6 +12,7 @@ const distribution = {
   actionClassIds: [],
   conditions: null,
   displayPercentage: null,
+  delaySeconds: 0,
 };
 const theme = {
   customStyles: false,
@@ -97,5 +100,111 @@ describe("preview view", () => {
     );
 
     expect(view).toMatchObject({ buttonLabel: null, destination: null, accessibleName: "Service notice" });
+  });
+});
+
+describe("Pop-up preview view", () => {
+  const style = getPopupLook({ styling: DEFAULT_POPUP_STYLING, kitStyling: {}, sections: [] }).style;
+  const surveyLook = { styling: {}, customCss: null };
+  const content: TPopupForm = {
+    type: "popup",
+    accessibleName: { "en-US": "Offer" },
+    sections: [
+      {
+        id: "s1",
+        background: { type: "photo", url: "/storage/w/public/hero.png" },
+        contentPosition: "left",
+        contentBackground: null,
+        items: [
+          {
+            id: "logo",
+            type: "image",
+            source: "brandKitLogo",
+            url: null,
+            width: "small",
+            alt: { "en-US": "Acme" },
+          },
+          { id: "up", type: "image", source: "upload", url: null, width: "full", alt: null },
+          { id: "h1", type: "headline", text: { "en-US": "Join", "de-DE": "Mach mit" } },
+          { id: "sv", type: "survey", surveyId: "clsurvey0000000000000001" },
+        ],
+      },
+    ],
+  };
+  const build = (logoUrl: string | null, overlay: "none" | "dark" = "dark") =>
+    toPopupPreviewView({
+      id: "clpopup",
+      content,
+      styling: { type: "popup", brandKitId: "clkit", ...DEFAULT_POPUP_STYLING, overlay },
+      language: "en-US",
+      style,
+      surveyLook,
+      closeLabel: "Schließen",
+      logoUrl,
+    });
+
+  test("draws the default language's texts, the kit's logo, and the survey in the look it is given", () => {
+    const view = build("https://cdn.example.com/logo.png");
+
+    expect(view.sections[0].items).toEqual([
+      {
+        id: "logo",
+        type: "image",
+        url: "https://cdn.example.com/logo.png",
+        width: "small",
+        alt: "Acme",
+        logo: true,
+      },
+      { id: "h1", type: "headline", text: "Join" },
+      { id: "sv", type: "survey" },
+    ]);
+    expect(view.survey).toEqual({ surveyId: "clsurvey0000000000000001", look: surveyLook });
+    expect(view).toMatchObject({
+      closeLabel: "Schließen",
+      accessibleName: "Offer",
+      closeOnClickOutside: true,
+    });
+    expect(view.destination).toBeNull();
+  });
+
+  test("previews localized rich text and gives the button a safe destination", () => {
+    const view = toPopupPreviewView({
+      id: "preview",
+      content: {
+        ...content,
+        sections: [
+          {
+            ...content.sections[0],
+            items: [
+              {
+                id: "text",
+                type: "text",
+                text: { "en-US": [{ text: "Offer" }], "de-DE": [{ text: "Angebot", bold: true }] },
+              },
+              { id: "button", type: "button", label: { "en-US": "Open", "de-DE": "Öffnen" } },
+            ],
+          },
+        ],
+      },
+      styling: { type: "popup", brandKitId: "kit", ...DEFAULT_POPUP_STYLING },
+      language: "de-DE",
+      style,
+      surveyLook,
+      closeLabel: "Schließen",
+      logoUrl: null,
+    });
+
+    expect(view.sections[0].items).toEqual([
+      { id: "text", type: "text", runs: [{ text: "Angebot", bold: true }] },
+      { id: "button", type: "button", label: "Öffnen" },
+    ]);
+    expect(view.destination).toEqual({ type: "link", url: "about:blank" });
+  });
+
+  test("leaves out an Image with nothing to show, and without a backdrop nothing closes on a click outside", () => {
+    const view = build(null, "none");
+
+    expect(view.sections[0].items.map(({ id }) => id)).toEqual(["h1", "sv"]);
+    expect(view.closeOnClickOutside).toBe(false);
   });
 });

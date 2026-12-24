@@ -279,13 +279,13 @@ const getContactPreviewFields = (
     defaultLanguageCode
   );
 
-export async function PreviewEmailTemplate({
+export function PreviewEmailTemplate({
   survey,
   surveyUrl,
   styling,
   locale,
   t,
-}: PreviewEmailTemplateProps): Promise<React.JSX.Element> {
+}: PreviewEmailTemplateProps): React.JSX.Element {
   const previewSurveyUrl = getPreviewSurveyUrl(surveyUrl);
   const defaultLanguageCode = "default";
 
@@ -311,7 +311,8 @@ export async function PreviewEmailTemplate({
   );
   const styleTokens = getPreviewEmailStyleTokens(styling);
 
-  switch (firstQuestion.type) {
+  const { type } = firstQuestion;
+  switch (type) {
     case TSurveyElementTypeEnum.OpenText: {
       const openTextPlaceholder = firstQuestion.placeholder
         ? getLocalizedValue(firstQuestion.placeholder, defaultLanguageCode)
@@ -742,6 +743,7 @@ export async function PreviewEmailTemplate({
         </PreviewQuestionCard>
       );
   }
+  throw new Error("Unhandled email preview element type", { cause: type satisfies never });
 }
 
 function PreviewQuestionCard({

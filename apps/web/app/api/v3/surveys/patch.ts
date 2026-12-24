@@ -166,7 +166,8 @@ export async function executeV3SurveyPatch(params: {
         currentSurvey,
         carryOverCodes(currentSurvey.blocks, stripIsDraftFromBlocks(document.blocks))
       ),
-      declared
+      declared,
+      currentSurvey
     ),
     endings: document.endings,
     // ENG-6932: the merged document always carries the rules (omitted keeps the stored ones); none is
@@ -329,16 +330,17 @@ export async function executeV3SurveyPatch(params: {
           // `selectSurvey`'s deep select — enough to approach Prisma's 5s default on a large survey.
           SURVEY_WRITE_TRANSACTION_OPTIONS
         );
-    const patchedSurvey = transformPrismaSurvey<TSurvey>(persistedSurvey);
+    const patchedSurvey = transformPrismaSurvey(persistedSurvey);
 
     const finishAfterCommit = async (): Promise<TSurvey> => {
       // ENG-2064: this route writes blocks directly rather than going through updateSurveyInternal, so
       // it needs the same feedback-source reconciliation — it is the surface an automation would use to
       // change a survey's questions. Best-effort; failures log without failing the patch.
+      const persistedBlocks: TSurvey["blocks"] = persistedSurvey.blocks;
       await scheduleFeedbackSourceReconciliation(
         currentSurvey.id,
         currentSurvey.workspaceId,
-        persistedSurvey.blocks
+        persistedBlocks
       );
 
       // The environment state carries each survey's CSS and its kit's look, so either change drops it.

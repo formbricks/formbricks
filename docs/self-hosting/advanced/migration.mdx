@@ -13,6 +13,13 @@ Patch-level changes are listed on each minor's page under **patch actions**, and
 
 <span id="detailed-changes-and-recovery" /><span id="if-a-migration-fails" /><span id="open-a-sql-session" /><span id="1-find-the-failed-migration" /><span id="2-find-the-real-error" /><span id="3-check-what-the-migration-left-behind" /><span id="4-mark-it-rolled-back-and-run-the-migrations-again" /><span id="data-migrations" />
 
+## Before adopting the updated Docker Compose file
+
+The updated file reads `EMAIL_VERIFICATION_DISABLED`, `PASSWORD_RESET_DISABLED` and `REDIS_URL` from
+`.env`. Exported shell values take precedence. Before upgrading, check that [SMTP works](/self-hosting/configuration/smtp)
+if either flag is `0` and that the Redis URL points to the intended instance. Remove stale overrides to
+keep both features off and use bundled Valkey. Updating the image alone keeps your existing Compose file.
+
 ## 6.x
 
 - <span id="v6" /><span id="changes-in-environment-variables" /><span id="bundled-cube-image-action-required-for-some-deployments" />[6.0: Upgrade guide](/self-hosting/upgrade/versions/6.0)
@@ -39,6 +46,7 @@ Patch-level changes are listed on each minor's page under **patch actions**, and
   - <span id="session-cookie-writes-need-the-formbricks-app-action-required-only-for-scripts-using-a-session-cookie" />[6.3: Session-cookie writes need the Formbricks app](/self-hosting/upgrade/versions/session-cookie-writes)
 - 6.4 (not released yet)
   - [6.4: Envoy rate-limit backend: Bitnami Redis to Valkey](/self-hosting/upgrade/versions/envoy-valkey)
+  - [6.4: Embeddings image pinned by digest](/self-hosting/upgrade/versions/embeddings-image)
 
 ## 5.x
 
@@ -125,3 +133,10 @@ the new migrations or resume traffic while only part of the service set has upgr
 Schema additions alone do not establish feature readiness. Keep backups until the coordinated smoke
 checks pass. Rolling back images requires stopping new workers first and restoring compatible schema,
 authorization state and queue handling; do not drop additive columns under running new pods.
+
+## A CDN in front of Formbricks
+
+If a CDN caches `/js/*` in front of Formbricks, purge `/js/sdk/*` once an upgrade's rollout has
+finished. During the rollout a page can get the new website script from a new pod and the Pop-up drawing
+file (`/js/sdk/web-popup.js`) from an old one, and the CDN can keep that older copy for up to 30 days. It
+keeps working, but draws Pop-ups without what the newer release added to them.

@@ -187,7 +187,7 @@ describe("/api/auth route surface", () => {
   test.each([
     ["./[...all]/route.ts", "oauth2/authorize"],
     ["./saml/token/route.ts", "saml/token"],
-  ])("%s refuses a Content-Type listing several media types before any handler", async (file, path) => {
+  ])("%s refuses a Content-Type listing several media types before any handler", async (file, routePath) => {
     const { POST } = (await loadRoute(file)) as { POST: (request: Request) => Promise<Response> };
     const fields = Array.from({ length: AUTH_REQUEST_MAX_ENTRIES + 1 }, (_, index) => `k${index}=1`).join(
       "&"
@@ -198,7 +198,7 @@ describe("/api/auth route surface", () => {
       "application/x-www-form-urlencoded; a=b, multipart/form-data; boundary=x",
     ]) {
       const response = await POST(
-        new Request(`http://localhost/api/auth/${path}`, {
+        new Request(`http://localhost/api/auth/${routePath}`, {
           method: "POST",
           headers: { "content-type": contentType },
           body: fields,

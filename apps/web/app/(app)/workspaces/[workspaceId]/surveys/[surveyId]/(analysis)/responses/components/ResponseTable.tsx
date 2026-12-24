@@ -183,8 +183,8 @@ export const ResponseTable = ({
       )
     );
 
-    if (savedExpandedSettings !== null) {
-      setIsExpanded(JSON.parse(savedExpandedSettings));
+    if (savedExpandedSettings === "true" || savedExpandedSettings === "false") {
+      setIsExpanded(savedExpandedSettings === "true");
     }
   }, [survey.id, defaultColumnOrder, isOpenedByCreatives]);
 

@@ -3,6 +3,7 @@ import { isUniqueConstraintError } from "@formbricks/database/errors";
 import { logger } from "@formbricks/logger";
 import { type TWorkflowTriggerRunPayload, ZWorkflowTriggerRunPayload } from "@formbricks/workflows";
 import { isDatabasePoolExhaustionError } from "@/lib/jobs/pool-exhaustion";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { recordWorkflowRunCreatedMeterEvent } from "@/modules/ee/billing/lib/metering";
 import { getIsWorkflowsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { type DispatchWorkflowRun } from "./dispatch";
@@ -64,7 +65,8 @@ const loadEnabledWorkflowCandidates = async (
       );
       continue;
     }
-    if (!readResponseCompletedTriggerConfig(publishedVersion.definition)) {
+    const definition: WorkflowMatchCandidate["definition"] = publishedVersion.definition;
+    if (!readResponseCompletedTriggerConfig(definition)) {
       logger.warn(
         { ...logContext, workflowId: workflow.id, workspaceId, workflowVersionId: publishedVersion.id },
         "Published workflow version has no usable response.completed trigger; skipping workflow run enqueue"
@@ -74,7 +76,7 @@ const loadEnabledWorkflowCandidates = async (
     candidates.push({
       workflowId: workflow.id,
       publishedVersionId: publishedVersion.id,
-      definition: publishedVersion.definition,
+      definition,
     });
   }
 
@@ -142,7 +144,13 @@ const persistQueuedRun = async ({
       throw error;
     }
     logger.error(
-      { ...logContext, workflowId: match.workflowId, workspaceId, responseId: response.id, err: error },
+      {
+        ...logContext,
+        workflowId: match.workflowId,
+        workspaceId,
+        responseId: response.id,
+        err: loggableError(error),
+      },
       "Failed to persist workflow run"
     );
     return null;
@@ -215,7 +223,7 @@ const createAndDispatchWorkflowRun = async ({
         workspaceId,
         responseId: response.id,
         workflowRunId,
-        err: error,
+        err: loggableError(error),
       },
       "Workflow run persisted but dispatch failed; queued run is orphaned until the reconciler re-dispatches it"
     );

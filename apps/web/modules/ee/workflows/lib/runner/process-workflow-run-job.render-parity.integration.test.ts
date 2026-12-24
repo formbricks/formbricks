@@ -77,7 +77,7 @@ vi.mock("@formbricks/database", () => ({
     // Better Auth 1.7's oauthProvider seeds its resources at plugin init (ENG-2343), and this module's
     // import graph reaches auth.ts. Seeding against a mock that does not declare `oauthResource` throws
     // an unhandled BetterAuthError which fails the run even though every test passes — same stub as the
-    // unit sibling in process-workflow-run-job.test.ts.
+    // unit sibling in __mocks__/process-workflow-run-job-setup.ts.
     oauthResource: {
       findMany: vi.fn().mockResolvedValue([]),
       findFirst: vi.fn().mockResolvedValue(null),

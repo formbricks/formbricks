@@ -60,8 +60,8 @@ export const getRunCanvasBadges = (
 export type TRunGraphSource = "version" | "test_run" | "unknown";
 
 /**
- * The definition to draw a run on: the one the run executed when known, else (a Test run made before
- * Test runs saved their draft) the workflow's current draft, flagged so the view can say so.
+ * Use the graph the run executed when available. A null source means the graph hasn't loaded.
+ * Only "unknown" confirms that neither a version nor a saved Test run draft is available.
  */
 export const pickRunGraph = ({
   runDefinition,
@@ -72,8 +72,8 @@ export const pickRunGraph = ({
   source: TRunGraphSource | null;
   draft: TWorkflowDefinition | null;
 }): { definition: TWorkflowDefinition | null; isCurrentDraft: boolean } => {
-  if (runDefinition && source !== "unknown") return { definition: runDefinition, isCurrentDraft: false };
-  return { definition: draft, isCurrentDraft: draft !== null };
+  if (source === "unknown") return { definition: draft, isCurrentDraft: draft !== null };
+  return { definition: runDefinition, isCurrentDraft: false };
 };
 
 /**

@@ -113,7 +113,10 @@ describe("getWorkspace", () => {
     vi.mocked(prisma.workspace.findUnique).mockRejectedValue(prismaError);
 
     await expect(getWorkspace(mockWorkspaceId)).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith(prismaError, "Error fetching workspace");
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { errName: prismaError.name, errStack: expect.any(String) } },
+      "Error fetching workspace"
+    );
   });
 
   test("should re-throw error if a generic error occurs", async () => {

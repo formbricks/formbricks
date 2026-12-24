@@ -25,17 +25,12 @@ import { isSurveyOutboundAllowed, surveyOutboundVisibilitySelect } from "@/lib/s
 import { sendTelemetryEvents } from "@/lib/telemetry/usage-update";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { getTeamEmailLogo } from "@/modules/brand-kits/lib/team-email-logo";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { type TAuditStatus, UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
 import { recordResponseCreatedMeterEvent } from "@/modules/ee/billing/lib/metering";
 import { dispatchWorkflowRunViaJobs } from "@/modules/ee/workflows/lib/runner/dispatch";
 import { enqueueResponseCompletedWorkflowRuns } from "@/modules/ee/workflows/lib/runner/enqueue-response-completed-runs";
-import {
-  type TResponseFinishedEmailOrganization,
-  sendResponseFinishedEmail,
-  withPooledSmtpTransport,
-} from "@/modules/email";
+import { sendResponseFinishedEmail, withPooledSmtpTransport } from "@/modules/email";
 import { captureSurveyResponsePostHogEvent } from "@/modules/response-pipeline/lib/posthog";
 import { countSurveyResponseForPostHog } from "@/modules/response-pipeline/lib/posthog-response-count";
 import { sendFollowUpsForResponse } from "@/modules/survey/follow-ups/lib/follow-ups";
@@ -140,7 +135,7 @@ const getPipelineLogContext = (
 const toError = (error: unknown, fallbackMessage: string): Error =>
   error instanceof Error ? error : new Error(fallbackMessage);
 
-const toUserLocale = (locale: string): TUserLocale => {
+const toUserLocale = (locale: unknown): TUserLocale => {
   const parsedLocale = ZUserLocale.safeParse(locale);
   return parsedLocale.success ? parsedLocale.data : DEFAULT_NOTIFICATION_LOCALE;
 };
@@ -265,7 +260,7 @@ const enqueueWebhookDeliveryJobs = async ({
           // A permanently rejected webhook must not make the entire response job unrecoverable.
           if (!(error instanceof UnrecoverableError)) throw error;
           logger.error(
-            { ...logContext, err: error, webhookId: payload.webhookId },
+            { ...logContext, err: loggableError(error), webhookId: payload.webhookId },
             "Inline webhook delivery failed permanently; continuing response processing"
           );
         }
@@ -319,7 +314,7 @@ const enqueueWebhookDeliveryJobs = async ({
       ...logContext,
       // The cause only reaches the operator on the earlier attempts, via the error this throws above.
       // The final attempt is the one that drops the deliveries, so it has to carry the reason itself.
-      err: failedResults[0].reason,
+      err: loggableError(failedResults[0].reason),
       failedWebhookCount: failedResults.length,
     },
     "Response pipeline webhook delivery enqueue exhausted retries; continuing with remaining side effects"
@@ -339,7 +334,7 @@ const loadIntegrationsSafely = async ({
     logger.error(
       {
         ...logContext,
-        err: error,
+        err: loggableError(error),
       },
       "Response pipeline integration lookup failed"
     );
@@ -367,7 +362,7 @@ const loadResponseCountSafely = async ({
     logger.error(
       {
         ...logContext,
-        err: error,
+        err: loggableError(error),
       },
       failureMessage
     );
@@ -482,7 +477,7 @@ const getUsersWithNotifications = async ({
     logger.error(
       {
         ...logContext,
-        err: error,
+        err: loggableError(error),
       },
       "Response pipeline notification recipient lookup failed"
     );
@@ -549,7 +544,7 @@ const handleFollowUpsSafely = async ({
     logger.error(
       {
         ...logContext,
-        err: error,
+        err: loggableError(error),
       },
       "Response pipeline follow-up delivery failed"
     );
@@ -635,23 +630,6 @@ const sendNotificationEmailsSafely = async ({
 
   if (usersWithNotifications.length === 0) return;
 
-  // ENG-7964: resolved once for every recipient, not once per recipient.
-  let organization: TResponseFinishedEmailOrganization;
-  try {
-    organization = { id: organizationId, logo: await getTeamEmailLogo(organizationId) };
-  } catch (error) {
-    // Transient pool exhaustion retries the job, as the workflow runner's does; anything else only costs
-    // this response's alerts, like a failed per-recipient send.
-    if (isDatabasePoolExhaustionError(error)) {
-      throw error;
-    }
-    logger.error(
-      { ...logContext, err: loggableError(error), notificationRecipientCount: usersWithNotifications.length },
-      "Response pipeline notification emails skipped because the email logo could not be loaded"
-    );
-    return;
-  }
-
   // ENG-7965: one pooled SMTP transport for every alert of this job, closed when the step ends.
   await measurePipelineSink(
     "notification_emails",
@@ -664,7 +642,7 @@ const sendNotificationEmailsSafely = async ({
               await sendResponseFinishedEmail(
                 user,
                 workspaceId,
-                organization,
+                organizationId,
                 survey,
                 data.response,
                 responseCount,
@@ -740,7 +718,7 @@ const handleSurveyAutoCompleteSafely = async ({
     logger.error(
       {
         ...logContext,
-        err: error,
+        err: loggableError(error),
       },
       "Response pipeline survey auto-complete update failed"
     );
@@ -768,7 +746,7 @@ const handleSurveyAutoCompleteSafely = async ({
       {
         ...logContext,
         auditStatus: logStatus,
-        err: error,
+        err: loggableError(error),
       },
       "Response pipeline survey auto-complete audit log failed"
     );
@@ -780,9 +758,9 @@ const isLowQuality = async (responseId: string): Promise<boolean> =>
   "lowQuality";
 
 /**
- * Waits for every sink, then rethrows the first one that threw. Sinks catch their own failures and throw
- * only to retry the job (database pool exhaustion), so waiting first keeps a retry from starting while
- * another sink of the failed attempt is still talking to its provider.
+ * Waits for every sink, then rethrows the first one that threw. Sinks catch their own failures, so a
+ * throw is unexpected and retries the job; waiting first keeps that retry from starting while another sink
+ * of the failed attempt is still talking to its provider.
  */
 const settleAllThenRethrow = async (sinks: Promise<void>[]): Promise<void> => {
   const results = await Promise.allSettled(sinks);
@@ -981,7 +959,10 @@ const runResponseFinishedSideEffects = async ({
     if (isDatabasePoolExhaustionError(error)) {
       throw error;
     }
-    logger.error({ ...logContext, err: error }, "Response pipeline workflow run enqueue failed");
+    logger.error(
+      { ...logContext, err: loggableError(error) },
+      "Response pipeline workflow run enqueue failed"
+    );
   }
 };
 
@@ -1156,7 +1137,7 @@ export const processResponsePipelineJob: JobHandler<TResponsePipelineJobData> = 
       logger.warn(
         {
           ...logContext,
-          err: error,
+          err: loggableError(error),
         },
         "Response pipeline job hit database pool exhaustion and will be retried"
       );
@@ -1166,7 +1147,7 @@ export const processResponsePipelineJob: JobHandler<TResponsePipelineJobData> = 
     logger.error(
       {
         ...logContext,
-        err: error,
+        err: loggableError(error),
       },
       "Response pipeline job failed"
     );

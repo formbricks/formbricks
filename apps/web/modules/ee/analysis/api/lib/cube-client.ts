@@ -6,6 +6,7 @@ import type { TChartQuery } from "@formbricks/types/analysis";
 import { AUDIT_LOG_ENABLED } from "@/lib/constants";
 import { getReportingTimeZone } from "@/lib/date-ranges";
 import { getOrganization } from "@/lib/organization/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getAnswerQuestions } from "@/modules/ee/analysis/charts/lib/answer-questions";
 import { withResponseBaseMeasure } from "@/modules/ee/analysis/charts/lib/response-base";
 import { type TAnswerKind, collectAnswerQuestionIds } from "@/modules/ee/analysis/lib/answer-filter";
@@ -130,7 +131,7 @@ const queueCubeQueryAuditEvent = ({
     },
     requestMetadata,
   }).catch((auditError) => {
-    logger.error(auditError, "Failed to queue Cube query audit event");
+    logger.error(loggableError(auditError), "Failed to queue Cube query audit event");
   });
 };
 
@@ -240,7 +241,7 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
     validateCubeQueryMembers(input.query);
   } catch (error) {
     queueCubeQueryAuditEvent({ error, input, requestMetadata, requestId: randomUUID(), status: "failure" });
-    logger.warn(error, "Cube query validation failed");
+    logger.warn(loggableError(error), "Cube query validation failed");
     throw error;
   }
 
@@ -280,7 +281,7 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
     }));
   } catch (error) {
     queueCubeQueryAuditEvent({ error, input, requestMetadata, requestId: randomUUID(), status: "failure" });
-    logger.error(error, "Cube query configuration failed");
+    logger.error(loggableError(error), "Cube query configuration failed");
     throw error;
   }
 
@@ -292,7 +293,7 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
     timeZone = getReportingTimeZone(organization?.displayTimeZone);
   } catch (error) {
     queueCubeQueryAuditEvent({ error, input, requestMetadata, requestId, status: "failure" });
-    logger.error(error, "Cube query time zone lookup failed");
+    logger.error(loggableError(error), "Cube query time zone lookup failed");
     throw error;
   }
 
@@ -326,7 +327,7 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
       // rejection earns a retry: a timeout or a failure in the chart's own members would fail again
       // and merely double the load on a Cube that is already struggling.
       if (!isInjectedMemberRejection(error, executedQuery, plainQuery)) throw error;
-      logger.warn(error, "Cube rejected the response base measure; retrying without it");
+      logger.warn(loggableError(error), "Cube rejected the response base measure; retrying without it");
       executedQuery = plainQuery;
       resultSet = await load(executedQuery);
     }
@@ -367,7 +368,7 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
   } catch (error) {
     const timedOut = deadline.aborted;
     queueCubeQueryAuditEvent({ error, input, requestMetadata, requestId, status: "failure" });
-    logger.error({ err: error, timedOut, source: input.source }, "Cube query failed");
+    logger.error({ err: loggableError(error), timedOut, source: input.source }, "Cube query failed");
 
     throw new CubeQueryError(timedOut);
   }

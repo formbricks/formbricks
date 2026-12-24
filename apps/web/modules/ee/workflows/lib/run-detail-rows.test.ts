@@ -1,73 +1,10 @@
+import { t } from "./__mocks__/definition-to-flow-fixtures";
+import { buildRun, definition, step } from "./__mocks__/run-detail-rows-fixtures";
 import { describe, expect, test } from "vitest";
-import type { TWorkflowDefinition, TWorkflowRunResource, TWorkflowRunStep } from "@formbricks/workflows";
-import { type TRunDetailRow, getRunContentDeletedDays, toRunDetailRows } from "./run-detail-rows";
+import type { TWorkflowDefinition, TWorkflowRunResource } from "@formbricks/workflows";
+import { type TRunDetailRow, toRunDetailRows } from "./run-detail-rows";
 
 const badgeOf = (row: TRunDetailRow) => (row.kind === "trigger" ? null : row.badge);
-
-// A Webhook workflow: If/else "Enterprise customer?" → Then: Send email, Else: HTTP request.
-const definition = {
-  schemaVersion: 1,
-  entryNodeId: "trigger",
-  trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
-  nodes: [
-    {
-      id: "branch",
-      type: "if_else",
-      label: "Enterprise customer?",
-      config: {
-        condition: {
-          id: "group",
-          connector: "and",
-          conditions: [
-            { id: "c1", left: { path: "payload.channel" }, operator: "equals", right: "call" },
-            {
-              id: "nested",
-              connector: "or",
-              conditions: [
-                { id: "c2", left: { path: "payload.resolved" }, operator: "equals", right: false },
-              ],
-            },
-          ],
-        },
-      },
-    },
-    { id: "email", type: "action", actionType: "send_email", config: {} },
-    { id: "http", type: "action", actionType: "http_request", label: "Data layer", config: {} },
-    { id: "after-http", type: "action", actionType: "send_email", config: {} },
-  ],
-  edges: [
-    { id: "e0", source: "trigger", target: "branch" },
-    { id: "e1", source: "branch", sourceHandle: "then", target: "email" },
-    { id: "e2", source: "branch", sourceHandle: "else", target: "http" },
-    { id: "e3", source: "http", target: "after-http" },
-  ],
-} as unknown as TWorkflowDefinition;
-
-const step = (overrides: Partial<TWorkflowRunStep> & Pick<TWorkflowRunStep, "stepId">): TWorkflowRunStep => ({
-  stepType: "send_email",
-  status: "succeeded",
-  error: null,
-  startedAt: null,
-  finishedAt: null,
-  outcomeUnknown: false,
-  detail: null,
-  ...overrides,
-});
-
-const buildRun = (overrides: Partial<TWorkflowRunResource> = {}): TWorkflowRunResource =>
-  ({
-    id: "run_1",
-    isDryRun: false,
-    triggerType: "webhook",
-    triggerPayload: {
-      type: "webhook",
-      workspaceId: "ws",
-      payload: { channel: "call" },
-      triggeredAt: "2026-11-12T09:31:12.000Z",
-    },
-    steps: [],
-    ...overrides,
-  }) as TWorkflowRunResource;
 
 describe("toRunDetailRows for a Schedule run", () => {
   const schedulePayload = {
@@ -82,7 +19,8 @@ describe("toRunDetailRows for a Schedule run", () => {
   test("the trigger row carries the scheduled time and date the steps read", () => {
     const [trigger] = toRunDetailRows(
       buildRun({ triggerType: "schedule", triggerPayload: schedulePayload }),
-      definition
+      definition,
+      t
     );
     expect(trigger).toMatchObject({
       kind: "trigger",
@@ -107,7 +45,8 @@ describe("toRunDetailRows for a Schedule run", () => {
             },
           },
         }),
-        definition
+        definition,
+        t
       )
     ).toEqual([]);
   });
@@ -130,7 +69,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(rows.map((row) => [row.position, row.kind, row.stepId])).toEqual([
@@ -161,7 +101,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(ifElse).toMatchObject({
@@ -193,7 +134,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      null
+      null,
+      t
     );
 
     expect(ifElse).toMatchObject({ conditions: [{ id: "gone", matched: true, condition: null }] });
@@ -208,7 +150,8 @@ describe("toRunDetailRows", () => {
           step({ stepId: "after-http", status: "not_taken" }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(
@@ -223,7 +166,8 @@ describe("toRunDetailRows", () => {
   test("without the definition a step not taken has no branch", () => {
     const [, notTaken] = toRunDetailRows(
       buildRun({ steps: [step({ stepId: "http", status: "not_taken" })] }),
-      null
+      null,
+      t
     );
     expect(notTaken).toMatchObject({ kind: "not_taken", branch: null, label: null });
   });
@@ -266,7 +210,8 @@ describe("toRunDetailRows", () => {
           step({ stepId: "default-email", status: "not_taken" }),
         ],
       }),
-      routing
+      routing,
+      t
     );
     expect(silver).toMatchObject({
       kind: "switch",
@@ -286,7 +231,8 @@ describe("toRunDetailRows", () => {
           step({ stepId: "gold-email", status: "not_taken" }),
         ],
       }),
-      routing
+      routing,
+      t
     );
     expect(byDefault).toMatchObject({ kind: "switch", taken: { isDefault: true } });
     expect(onGold).toMatchObject({ switchBranch: { isDefault: false, name: "Gold", number: 1 } });
@@ -307,7 +253,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(email).toMatchObject({
@@ -329,7 +276,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(email).toMatchObject({ kind: "send_email", brandKitName: null });
@@ -345,7 +293,8 @@ describe("toRunDetailRows", () => {
           step({ stepId: "after-http", status: "failed", error: "No recipient" }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(rows.slice(1).map((row) => badgeOf(row))).toEqual(["would_send", "would_call", "failed"]);
@@ -366,7 +315,8 @@ describe("toRunDetailRows", () => {
     };
     const [, invite] = toRunDetailRows(
       buildRun({ steps: [step({ stepId: "invite", stepType: "create_invite", detail })] }),
-      definition
+      definition,
+      t
     );
     expect(invite).toMatchObject({
       kind: "create_invite",
@@ -379,7 +329,8 @@ describe("toRunDetailRows", () => {
 
     const [, testRun] = toRunDetailRows(
       buildRun({ isDryRun: true, steps: [step({ stepId: "invite", stepType: "create_invite", detail })] }),
-      definition
+      definition,
+      t
     );
     expect(badgeOf(testRun)).toBe("would_create");
   });
@@ -412,7 +363,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(http).toMatchObject({
@@ -445,7 +397,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(http).toMatchObject({
@@ -473,7 +426,7 @@ describe("toRunDetailRows", () => {
       });
 
     const badges = (["sending", "sent", "failed"] as const).map((delivery) =>
-      badgeOf(toRunDetailRows(buildRun({ steps: [dontWait(delivery)] }), definition)[1])
+      badgeOf(toRunDetailRows(buildRun({ steps: [dontWait(delivery)] }), definition, t)[1])
     );
 
     expect(badges).toEqual(["sending", "sent", "delivery_failed"]);
@@ -500,7 +453,8 @@ describe("toRunDetailRows", () => {
           }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(http).toMatchObject({ badge: "would_call", testSample: "missing", response: null });
@@ -518,7 +472,8 @@ describe("toRunDetailRows", () => {
           triggeredAt: "2026-11-12T09:31:12.000Z",
         } as TWorkflowRunResource["triggerPayload"],
       }),
-      null
+      null,
+      t
     );
 
     expect(trigger).toMatchObject({ kind: "trigger", triggerType: "response.completed", payload: null });
@@ -534,7 +489,8 @@ describe("toRunDetailRows", () => {
           step({ stepId: "http", stepType: "http_request", status: "skipped" }),
         ],
       }),
-      definition
+      definition,
+      t
     );
 
     expect(rows.slice(1).map((row) => badgeOf(row))).toEqual(["outcome_unknown", "skipped"]);
@@ -544,90 +500,9 @@ describe("toRunDetailRows", () => {
   test("a step type without a detail is shown with its status only", () => {
     const [, other] = toRunDetailRows(
       buildRun({ steps: [step({ stepId: "x", stepType: "future_step", status: "skipped" })] }),
-      null
+      null,
+      t
     );
     expect(other).toMatchObject({ kind: "other", stepType: "future_step", badge: "skipped" });
-  });
-});
-
-describe("a Filter in run detail (ADR 0056)", () => {
-  // trigger → gate (Filter) → after
-  const filtered = {
-    schemaVersion: 1,
-    entryNodeId: "trigger",
-    trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
-    nodes: [
-      {
-        id: "gate",
-        type: "filter",
-        label: "Gold customers only",
-        config: {
-          condition: {
-            id: "group",
-            connector: "and",
-            conditions: [{ id: "c1", left: { path: "payload.tier" }, operator: "equals", right: "gold" }],
-          },
-        },
-      },
-      { id: "after", type: "action", actionType: "send_email", config: {} },
-    ],
-    edges: [
-      { id: "e0", source: "trigger", target: "gate" },
-      { id: "e1", source: "gate", target: "after" },
-    ],
-  } as unknown as TWorkflowDefinition;
-
-  test("says the run ended at the Filter and marks the steps after it not taken, on no branch", () => {
-    const [, gate, after] = toRunDetailRows(
-      buildRun({
-        steps: [
-          step({
-            stepId: "gate",
-            stepType: "filter",
-            detail: { kind: "filter", passed: false, conditions: [{ id: "c1", matched: false }] },
-          }),
-          step({ stepId: "after", status: "not_taken" }),
-        ],
-      }),
-      filtered
-    );
-
-    expect(gate).toMatchObject({
-      kind: "filter",
-      label: "Gold customers only",
-      passed: false,
-      conditions: [{ id: "c1", matched: false, condition: { left: { path: "payload.tier" } } }],
-    });
-    expect(after).toMatchObject({ kind: "not_taken", branch: null, switchBranch: null });
-  });
-});
-
-describe("a run whose details were deleted", () => {
-  const deleted = buildRun({
-    triggerPayload: {
-      type: "webhook",
-      workspaceId: "ws",
-      payload: {},
-      triggeredAt: "2026-08-01T09:31:12.000Z",
-    },
-    steps: [step({ stepId: "email", status: "failed" })],
-    contentDeletedAt: "2026-11-01T09:31:12.000Z",
-    contentRetentionDays: 90,
-  });
-
-  test("shows only the trigger, without a payload, instead of its steps", () => {
-    expect(toRunDetailRows(deleted, definition)).toEqual([
-      { kind: "trigger", position: 1, stepId: null, triggerType: "webhook", payload: null, schedule: null },
-    ]);
-  });
-
-  test("says after how many days the details were deleted", () => {
-    expect(getRunContentDeletedDays(deleted)).toBe(90);
-  });
-
-  test("a run whose details are kept has no deletion notice", () => {
-    expect(
-      getRunContentDeletedDays(buildRun({ contentDeletedAt: null, contentRetentionDays: null }))
-    ).toBeNull();
   });
 });

@@ -3,6 +3,7 @@
 import { CircleAlert } from "lucide-react";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
@@ -12,6 +13,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/modules/ui/components/dialog";
 
 interface SecondaryButtonProps {
@@ -23,7 +25,10 @@ interface SecondaryButtonProps {
 }
 
 interface ConfirmationModalProps {
+  readonly trigger?: React.ReactElement;
+  readonly dismissible?: boolean;
   readonly title: string;
+  readonly wrapTitle?: boolean;
   readonly open: boolean;
   readonly setOpen: React.Dispatch<React.SetStateAction<boolean>>;
   readonly onConfirm: () => void;
@@ -42,7 +47,10 @@ interface ConfirmationModalProps {
 }
 
 export const ConfirmationModal = ({
+  trigger,
+  dismissible = true,
   title,
+  wrapTitle = false,
   open,
   setOpen,
   onConfirm,
@@ -100,7 +108,7 @@ export const ConfirmationModal = ({
   );
 
   const renderCancelButton = () => (
-    <Button variant="secondary" onClick={handleCancelAction}>
+    <Button variant="secondary" disabled={!dismissible} onClick={handleCancelAction}>
       {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty label falls back to the default */}
       {cancelButtonText || t("common.cancel")}
     </Button>
@@ -108,9 +116,10 @@ export const ConfirmationModal = ({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
-        hideCloseButton={hideCloseButton}
-        disableCloseOnOutsideClick={!closeOnOutsideClick}
+        hideCloseButton={!dismissible || hideCloseButton}
+        disableCloseOnOutsideClick={!dismissible || !closeOnOutsideClick}
         className="max-w-[540px]">
         <DialogHeader className="flex justify-center gap-2">
           {Icon ? (
@@ -119,7 +128,10 @@ export const ConfirmationModal = ({
             <CircleAlert className="size-4 text-slate-500" />
           )}
           <div className="flex flex-col gap-1">
-            <DialogTitle className="w-full truncate text-left">{title}</DialogTitle>
+            <DialogTitle
+              className={cn("w-full text-left", wrapTitle ? "pr-6 leading-snug wrap-anywhere" : "truncate")}>
+              {title}
+            </DialogTitle>
             <DialogDescription className="w-full text-left">
               <span className="whitespace-pre-wrap">
                 {description ?? t("workspace.general.this_action_cannot_be_undone")}

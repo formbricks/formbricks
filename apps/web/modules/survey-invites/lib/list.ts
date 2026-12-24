@@ -36,6 +36,7 @@ const statusWhere = (status: TSurveyInviteStatus, now: Date): SurveyInviteWhereI
     case "created":
       return { ...live, ...notExpired, startedAt: null, openedAt: null };
   }
+  throw new Error("Unhandled survey invite status", { cause: status satisfies never });
 };
 
 const listWhere = (filter: TSurveyInviteListFilter, now: Date): SurveyInviteWhereInput => ({

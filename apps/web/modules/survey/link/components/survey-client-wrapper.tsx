@@ -15,6 +15,7 @@ import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
 import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
 import { getSurveyCardLogo } from "@/modules/brand-kits/lib/logo-placement";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { hasVisibleSurveyLogo } from "@/modules/survey/lib/survey-look";
 import { CustomScriptsInjector } from "@/modules/survey/link/components/custom-scripts-injector";
 import { LinkSurveyWrapper } from "@/modules/survey/link/components/link-survey-wrapper";
 import { OfflineAlert } from "@/modules/survey/link/components/offline-alert";
@@ -222,7 +223,7 @@ export const SurveyClientWrapper = ({
   };
   const jsSurvey = useMemo(() => toJsWorkspaceStateSurvey(survey), [survey]);
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
-  const hasLogo = !styling.isLogoHidden && !!(styling.logo?.url || workspace.logo?.url);
+  const hasLogo = hasVisibleSurveyLogo(styling, workspace.logo);
   // The kit's logo placement (ENG-7668): "On the card" hands the logo to the survey card. Embedded surveys
   // show no logo, as before.
   const cardLogo = isEmbed

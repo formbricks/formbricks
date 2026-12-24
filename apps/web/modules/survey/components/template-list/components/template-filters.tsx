@@ -36,7 +36,7 @@ export const TemplateFilters = ({
     <div className="mb-6 gap-3">
       {allFilters.map((filters, index) => {
         return (
-          <div key={filters[0]?.value || index} className="mt-2 flex flex-wrap gap-1 last:border-r-0">
+          <div key={filters[0]?.value ?? index} className="mt-2 flex flex-wrap gap-1 last:border-r-0">
             <button
               type="button"
               onClick={() => handleFilterSelect(null, index)}

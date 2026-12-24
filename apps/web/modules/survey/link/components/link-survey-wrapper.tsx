@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { getFooterLinkStyle } from "@/lib/styling/footer-link-color";
 import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
 import { getLinkSurveyLogoLayout } from "@/modules/brand-kits/lib/logo-placement";
+import { hasVisibleSurveyLogo } from "@/modules/survey/lib/survey-look";
 import { LegalFooter } from "@/modules/survey/link/components/legal-footer";
 import { SurveyLoadingAnimation } from "@/modules/survey/link/components/survey-loading-animation";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
@@ -72,7 +73,7 @@ export const LinkSurveyWrapper = ({
   const footerLinkBackdropColor = explicitFooterLinkColor ? undefined : footerLinkStyle.backdropColor;
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
   const linkSurveyCardMaxWidth = getLinkSurveyCardMaxWidth(styling.linkSurveyCardWidth);
-  const hasLogo = !styling.isLogoHidden && !!(workspace.logo?.url || styling.logo?.url);
+  const hasLogo = hasVisibleSurveyLogo(styling, workspace.logo);
   const showCardlessLogo = isCardless && hasLogo;
   // The kit's logo placement (ENG-7668). On the card, the survey card shows the logo instead.
   const logoLayout = getLinkSurveyLogoLayout(workspace.logoPlacement, { isCardless });

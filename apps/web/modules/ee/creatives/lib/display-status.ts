@@ -5,7 +5,8 @@ import type {
 } from "@formbricks/api-v3-schemas";
 
 // The status a creative shows is derived, never stored: the author's own status, narrowed by
-// archiving, its schedule, what delivery needs (a Destination, an action) and the survey it opens. Nothing writes a status when a schedule ends or a
+// archiving, its schedule, what delivery needs (a Destination, an action), the survey it opens or holds and
+// the Pop-up it opens. Nothing writes a status when a schedule ends or a
 // survey pauses, so the list, the editor, the API and the SDK can't disagree. `creativeDisplayStatusSql`
 // (display-status-sql.ts) is the SQL twin the list filter uses; `display-status-cases.ts` holds both to
 // one case table.
@@ -37,10 +38,14 @@ export const getCreativeDeliveryGap = ({
   showOn,
   triggerCount,
 }: Readonly<{
-  /** A feedback button, or a banner with a button. */
+  /**
+   * A feedback button, a banner or a Pop-up with a button, or a Pop-up with a Survey item (which needs
+   * the survey it holds).
+   */
   needsDestination: boolean;
+  /** It has that Destination, or that held survey. */
   hasDestination: boolean;
-  showOn: "pageView" | "action";
+  showOn: "pageView" | "action" | "creative";
   triggerCount: number;
 }>): TCreativeDeliveryGap | null => {
   if (needsDestination && !hasDestination) return "destinationMissing";
@@ -57,6 +62,11 @@ export interface TCreativeStatusInput {
   destinationSurvey: TCreativeDestinationSurveyState | null;
   /** What it lacks to be delivered at all; `null` when nothing. */
   deliveryGap: TCreativeDeliveryGap | null;
+  /**
+   * The derived status of the Pop-up a feedback button or a banner opens; `null` (or absent) when it
+   * opens no Pop-up. Anything but `active` pauses it ("Paused with its Pop-up").
+   */
+  destinationPopupStatus?: TCreativeDisplayStatus | null;
 }
 
 export interface TCreativeDisplayState {
@@ -68,7 +78,15 @@ export const isDestinationSurveyActive = (survey: TCreativeDestinationSurveyStat
   survey.status === "inProgress" && survey.archivedAt === null;
 
 export const getCreativeDisplayState = (
-  { status, archivedAt, startAt, endAt, destinationSurvey, deliveryGap }: TCreativeStatusInput,
+  {
+    status,
+    archivedAt,
+    startAt,
+    endAt,
+    destinationSurvey,
+    deliveryGap,
+    destinationPopupStatus,
+  }: TCreativeStatusInput,
   now: Date
 ): TCreativeDisplayState => {
   if (archivedAt) return { status: "archived", reason: null };
@@ -81,6 +99,9 @@ export const getCreativeDisplayState = (
   if (startAt && startAt > now) return { status: "scheduled", reason: null };
   if (destinationSurvey && !isDestinationSurveyActive(destinationSurvey)) {
     return { status: "paused", reason: "surveyNotActive" };
+  }
+  if (destinationPopupStatus && destinationPopupStatus !== "active") {
+    return { status: "paused", reason: "popupNotActive" };
   }
   return { status: "active", reason: null };
 };

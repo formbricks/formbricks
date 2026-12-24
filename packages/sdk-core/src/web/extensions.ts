@@ -10,6 +10,7 @@ import {
   showCachedCreatives,
 } from "@/web/creatives";
 import { sendClickActions } from "@/web/no-code";
+import { closePopup, forgetPopupTurns, sendPopupSurveyShow } from "@/web/popups";
 import { extendSurveyProps } from "@/web/survey-props";
 import { passesShowConditions, startVisitTracking } from "@/web/visit";
 
@@ -29,6 +30,12 @@ export const webExtensions: TWebExtensions = {
   },
   onWorkspaceRefreshed: reconcileCreatives,
   onActionTracked: recordCreativeAction,
+  // Logout, a user switch or a forced setup: the Pop-up was opened for the user that just left.
+  onSurveysClosed: closePopup,
+  // The Pop-up a logout or user switch called off may start again for whoever comes next.
+  onUserReset: forgetPopupTurns,
+  // A Pop-up's survey shows inside it (`popup.show`), not in the website survey card.
+  sendSurveyShow: sendPopupSurveyShow,
   // A survey a creative's press opened is not held to its show conditions: the click wins.
   passesShowConditions: (survey, action, stage) =>
     (stage === "beforeShow" && isOpenedByCreative(survey.id)) || passesShowConditions(survey, action, stage),

@@ -12,7 +12,8 @@
  *
  * The comparison is against the STORED survey, matched by element id and option id. The client's
  * `isDraft` flag is never read: it is the caller's claim, and the server only believes the stored rows.
- * Adding questions and options stays free, and a code or translation that was never set can be set.
+ * Adding questions and options stays free. A new numeric question code must exceed the saved
+ * maximum, since a gap may belong to a deleted question.
  * A code that is omitted is not a change (the write paths carry the stored one over by id).
  * The lock prevents accidents; it is not a security control (an API caller can revert to draft).
  *
@@ -32,6 +33,7 @@ import {
   nextEarlierLabels,
   normalizeOptionText,
 } from "./earlier-labels";
+import { type TQuestionCodeHistory, questionCodeNumber } from "./fill-missing-codes";
 
 export type TPublishedLockViolationKind =
   | "question_code_changed"
@@ -49,6 +51,8 @@ export type TPublishedLockViolation = {
   /** Path in the NEXT survey, e.g. `["blocks", 0, "elements", 1, "choices", 2, "code"]`. A deleted option is reported at its list. */
   path: (string | number)[];
   elementId: string;
+  /** Only for a new question code in the range reserved by a published survey. */
+  highestQuestionNumber?: number;
   /** The option, row or column the violation is about. */
   optionId?: string;
   /** Only for the option text kinds: the language key (`default`, `de`, ...) whose text changed. */
@@ -68,8 +72,7 @@ export type TPublishedLockViolation = {
  */
 export const PUBLISHED_SURVEY_LOCKED_ERROR_CODE = "published_survey_locked";
 
-export type TPublishedLockStoredSurvey = {
-  status: string;
+export type TPublishedLockStoredSurvey = TQuestionCodeHistory & {
   blocks: readonly unknown[];
 };
 
@@ -351,6 +354,30 @@ const checkOptionList = (
   return violations;
 };
 
+const checkNewQuestionCodes = (
+  storedElements: ReadonlyMap<string, TLocatedElement>,
+  nextElements: ReadonlyMap<string, TLocatedElement>,
+  highest: number
+): TPublishedLockViolation[] => {
+  const violations: TPublishedLockViolation[] = [];
+  for (const { id, raw, blockIndex, elementIndex } of nextElements.values()) {
+    // Existing codes are checked below. An older question with no code still needs a fresh one.
+    if (codeOf(storedElements.get(id)?.raw.code) !== undefined) continue;
+    const number = questionCodeNumber(raw.code);
+    if (number !== undefined && number <= highest) {
+      violations.push({
+        kind: "question_code_changed",
+        path: ["blocks", blockIndex, "elements", elementIndex, "code"],
+        elementId: id,
+        highestQuestionNumber: highest,
+        message: `Question "${id}" needs a question code above q${highest} or a custom name. Omit the code to assign it automatically.`,
+      });
+    }
+  }
+
+  return violations;
+};
+
 /**
  * Every way `next` breaks the published lock of `stored`. Empty when the stored survey is a draft.
  * Matches by element id and option id, so reordering and moving between blocks are not violations.
@@ -365,9 +392,10 @@ export const getPublishedLockViolations = (
   const unlocked = new Set((options.unlockedOptionTexts ?? []).map((entry) => unlockKey(entry)));
 
   const nextElements = collectElements(next.blocks);
-  const violations: TPublishedLockViolation[] = [];
+  const storedElements = collectElements(stored.blocks);
+  const violations = checkNewQuestionCodes(storedElements, nextElements, stored.highestQuestionNumber ?? 0);
 
-  for (const storedElement of collectElements(stored.blocks).values()) {
+  for (const storedElement of storedElements.values()) {
     const nextElement = nextElements.get(storedElement.id);
     // A deleted question takes its options with it; deleting questions stays allowed.
     if (!nextElement) continue;

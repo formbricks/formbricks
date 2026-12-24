@@ -3,6 +3,8 @@ import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
+import { getKitContrastWarnings } from "./contrast";
+import { toFormStyling } from "./editor-form";
 import {
   BrandKitChangedError,
   BrandKitImageLocationError,
@@ -32,6 +34,15 @@ describe("brand kits CRUD", () => {
     await resetDb();
     organizationId = (await prisma.organization.create({ data: { name: "Electrolux" } })).id;
   }, 120_000);
+
+  test("a workspace without an organization default gets the same readable styling as New brand kit", async () => {
+    const workspace = await createWorkspace(organizationId, { name: "First" }, { workspaceLimit: null });
+    const { id } = await createBrandKit({ organizationId, name: "Second", isMultipleKitsAllowed: true });
+
+    const manual = await getBrandKit(organizationId, id);
+    expect(getKitContrastWarnings(toFormStyling(workspace.styling))).toEqual([]);
+    expect(workspace.styling).toEqual(manual?.styling);
+  });
 
   test("lists each kit with where it is the default and how many surveys use it", async () => {
     const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });

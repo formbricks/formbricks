@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { status } from "@grpc/grpc-js";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { reconcileBrandKitRelationships } from "./brand-kit";
@@ -33,7 +34,7 @@ const edge = (
 });
 
 const kitRow = (id: string, workspaceIds: ReadonlyArray<string>) => ({
-  availability: "workspaces",
+  availability: "workspaces" as const,
   id,
   organizationId: "org-1",
   workspaces: workspaceIds.map((workspaceId) => ({ workspace: { organizationId: "org-1" }, workspaceId })),
@@ -72,7 +73,7 @@ describe("reconcileBrandKitRelationships (ADR-0068)", () => {
   test("swaps 500 selected workspaces for 500 others in one write, leaving the organization edge alone", async () => {
     const before = workspaceIds("old", 500);
     const after = workspaceIds("new", 500);
-    vi.mocked(prisma.brandKit.findMany).mockResolvedValue([kitRow("kit-1", after)] as never);
+    mockedPrisma(prisma).brandKit.findMany.mockResolvedValue([kitRow("kit-1", after)]);
     setGraph([
       edge("kit-1", "organization", "organization", "org-1"),
       ...before.map((id) => edge("kit-1", "workspace", "workspace", id)),
@@ -92,7 +93,7 @@ describe("reconcileBrandKitRelationships (ADR-0068)", () => {
 
   test("reads the kits' relationships concurrently, at most ten at a time", async () => {
     const kitIds = Array.from({ length: 25 }, (_, index) => `kit-${String(index).padStart(2, "0")}`);
-    vi.mocked(prisma.brandKit.findMany).mockResolvedValue(kitIds.map((id) => kitRow(id, ["ws-1"])) as never);
+    mockedPrisma(prisma).brandKit.findMany.mockResolvedValue(kitIds.map((id) => kitRow(id, ["ws-1"])));
     let inFlight = 0;
     let maxInFlight = 0;
     clientMocks.readRelationships.mockImplementation(async () => {
@@ -113,7 +114,7 @@ describe("reconcileBrandKitRelationships (ADR-0068)", () => {
   });
 
   test("deletes a deleted kit's edges without reading them", async () => {
-    vi.mocked(prisma.brandKit.findMany).mockResolvedValue([] as never);
+    mockedPrisma(prisma).brandKit.findMany.mockResolvedValue([]);
 
     await reconcileBrandKitRelationships({ brandKitIds: ["kit-gone"] });
 
@@ -132,10 +133,10 @@ describe("reconcileBrandKitRelationships (ADR-0068)", () => {
 
   test("fails as unstable while the kit's row keeps moving", async () => {
     let read = 0;
-    vi.mocked(prisma.brandKit.findMany).mockImplementation((() => {
+    mockedPrisma(prisma).brandKit.findMany.mockImplementation(() => {
       read += 1;
       return Promise.resolve([kitRow("kit-1", [`ws-${read}`])]);
-    }) as never);
+    });
 
     await expect(reconcileBrandKitRelationships({ brandKitIds: ["kit-1"] })).resolves.toMatchObject({
       code: "authzed_projection_unstable",
@@ -157,7 +158,7 @@ describe("reconcileBrandKitRelationships (ADR-0068)", () => {
     beforeEach(() => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(NOW);
-      vi.mocked(prisma.brandKit.findMany).mockResolvedValue([kitRow("kit-1", ["ws-1"])] as never);
+      mockedPrisma(prisma).brandKit.findMany.mockResolvedValue([kitRow("kit-1", ["ws-1"])]);
     });
     afterEach(() => {
       vi.useRealTimers();

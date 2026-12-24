@@ -1,5 +1,5 @@
 import DOMPurify from "isomorphic-dompurify";
-import { SURVEY_HTML_SANITIZE_CONFIG, sanitizeSurveyHtml } from "@formbricks/survey-ui/sanitize";
+import { SURVEY_HTML_SANITIZE_CONFIG, sanitizeSurveyBody } from "@formbricks/survey-ui/sanitize";
 import { getLegacyTextContent, isValidHTML } from "@formbricks/types/surveys/validation";
 import { isTextWithinImportLimits, sanitizeText } from "@/modules/survey/import/core/sanitize-text";
 import type { TTranslationsIssue, TTranslationsIssueCode } from "./types";
@@ -122,14 +122,11 @@ const sanitizeRichTextCell = (
   raw: string,
   allowExternalUrls: boolean
 ): { value: string; issues: TTranslationsIssue[] } => {
-  // The survey renderer's allowlist, applied directly so DOMPurify's `removed` list names what it took
-  // out. The renderer runs the same pass again at render time; `sanitizeSurveyHtml` also rewrites link
-  // targets and adds `rel`, so the stored value is the renderer's canonical form rather than a variant
-  // the renderer would change later. Without `RETURN_TRUSTED_TYPE` the sanitizer returns a string.
+  // Read DOMPurify's removals before the link pass resets them. Paragraph wrapping belongs
+  // to rendering, so importing a translation keeps its original block structure.
   let value: string = DOMPurify.sanitize(raw, RICH_CONFIG);
   const issues = richTextIssues();
-  // Only a cell with a link needs the renderer's link hook; a cell without one is already canonical.
-  if (HAS_LINK.test(value)) value = sanitizeSurveyHtml(value);
+  if (HAS_LINK.test(value)) value = sanitizeSurveyBody(value).innerHTML;
   if (!allowExternalUrls && HAS_LINK.test(value)) {
     value = DOMPurify.sanitize(value, NO_LINKS_CONFIG);
     issues.push(warning("link_stripped", { reason: "external_urls_not_allowed" }));

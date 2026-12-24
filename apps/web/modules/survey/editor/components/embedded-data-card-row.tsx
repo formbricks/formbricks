@@ -99,6 +99,7 @@ export const EmbeddedDataCardRow = ({
       case "lockedWithoutDefault":
         return t("workspace.embedded_data.locked_without_default");
     }
+    throw new Error("Unhandled embedded field warning", { cause: warning satisfies never });
   };
 
   /** Where the browser reads the field, as the tooltip's sentence names it. Literal `t()` calls, as above. */
@@ -118,6 +119,7 @@ export const EmbeddedDataCardRow = ({
       case "recallEnding":
         return t("workspace.embedded_data.public_value_in_recall_ending");
     }
+    throw new Error("Unhandled browser field use", { cause: use satisfies never });
   };
 
   return (

@@ -4,6 +4,9 @@ import { WorkflowEditorHeader } from "@/modules/ee/workflows/components/workflow
 import { WorkflowEditorProvider } from "@/modules/ee/workflows/components/workflow-editor-provider";
 import { WorkflowEditorToolbar } from "@/modules/ee/workflows/components/workflow-editor-toolbar";
 import { getWorkflowsRouteAuth } from "@/modules/ee/workflows/lib/auth";
+import { workspaceFeatureMetadata } from "@/modules/entitlements/lib/feature-metadata";
+
+export const generateMetadata = workspaceFeatureMetadata("workflows");
 
 const WorkflowDetailLayout = async (
   props: Readonly<{

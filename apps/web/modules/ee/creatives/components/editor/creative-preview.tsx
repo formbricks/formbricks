@@ -7,9 +7,14 @@ import { cn } from "@/lib/cn";
 import { useCspNonce } from "@/lib/csp/nonce";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { PreviewModeSwitches } from "@/modules/ui/components/preview-survey/components/preview-frame";
-import { PREVIEW_BOUNDARY_CLASS_NAME } from "@/modules/ui/components/preview-survey/lib/containment";
+import {
+  PREVIEW_BOUNDARY_CLASS_NAME,
+  previewBoundaryProps,
+} from "@/modules/ui/components/preview-survey/lib/containment";
 import type { TCreativeDevice } from "../../lib/styling-form";
 import { PhoneViewport } from "./phone-viewport";
+import type { TPopupPreview } from "./popup/use-popup-editor-look";
+import { usePopupPreviewMount } from "./popup/use-popup-preview-mount";
 
 /** The wireframe's colours per appearance: a Dark preview shows the creative on a dark site. */
 const SITE_TONES = {
@@ -90,6 +95,8 @@ export interface TPreviewActions {
   onDismiss: () => void;
   /** A link in the banner's text. */
   onLinkPress: (href: string) => void;
+  /** A Pop-up's X, or a click on its backdrop. */
+  onClose: () => void;
 }
 
 /** The `href` of a link pressed inside the creative's shadow root, if the press was on one. */
@@ -108,12 +115,14 @@ const getPressedLink = (event: MouseEvent): string | null => {
  */
 const CreativeMount = ({
   view,
+  popup,
   device,
   appearance,
   siteName,
   actions,
 }: Readonly<{
-  view: TCreativeView;
+  view: TCreativeView | null;
+  popup: TPopupPreview | null;
   device: TCreativeDevice;
   appearance: TStylingAppearance;
   siteName: string;
@@ -131,7 +140,7 @@ const CreativeMount = ({
   const viewKey = JSON.stringify(view);
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root || viewKey === "null") return undefined;
     const host = render(JSON.parse(viewKey) as TCreativeView, {
       root,
       device,
@@ -144,10 +153,19 @@ const CreativeMount = ({
     return () => host.remove();
   }, [viewKey, device, appearance, nonce]);
 
+  usePopupPreviewMount({
+    rootRef,
+    popup,
+    device,
+    appearance,
+    nonce,
+    actions: { onActivate: () => handlers.current.onActivate(), onClose: () => handlers.current.onClose() },
+  });
+
   // A link in a banner's text would leave the editor; it says where it goes instead.
   useEffect(() => {
     const root = rootRef.current;
-    if (!root) return;
+    if (!root) return undefined;
     const onClick = (event: MouseEvent) => {
       const href = getPressedLink(event);
       if (href === null) return;
@@ -159,7 +177,10 @@ const CreativeMount = ({
   }, []);
 
   return (
-    <div className={cn("h-full w-full", SITE_TONES[appearance].page, PREVIEW_BOUNDARY_CLASS_NAME)}>
+    // The boundary the survey's dropdowns and date pickers portal into in preview mode (ENG-3552).
+    <div
+      className={cn("h-full w-full", SITE_TONES[appearance].page, PREVIEW_BOUNDARY_CLASS_NAME)}
+      {...previewBoundaryProps}>
       <div className="h-full overflow-y-auto">
         <div ref={rootRef} />
         <SiteWireframe siteName={siteName} compact={device === "phone"} appearance={appearance} />
@@ -170,6 +191,7 @@ const CreativeMount = ({
 
 export const CreativePreview = ({
   view,
+  popup = null,
   siteName,
   device,
   onDeviceChange,
@@ -177,7 +199,10 @@ export const CreativePreview = ({
   onAppearanceChange,
   actions,
 }: Readonly<{
-  view: TCreativeView;
+  /** `null`: the site alone, or a Pop-up (`popup`). */
+  view: TCreativeView | null;
+  /** A Pop-up and its survey, drawn with `renderPopup`; `null` while its kit loads. */
+  popup?: TPopupPreview | null;
   siteName: string;
   device: TCreativeDevice;
   onDeviceChange: (device: TCreativeDevice) => void;
@@ -186,9 +211,12 @@ export const CreativePreview = ({
   actions: TPreviewActions;
 }>) => {
   const { t } = useTranslation();
+  // With the kit's Page font the site draws it in the page's own font, which the preview can't know.
+  const usesPageFont = popup ? popup.view.style.pageFont : (view?.style.pageFont ?? false);
   const mount = (
     <CreativeMount
       view={view}
+      popup={popup}
       device={device}
       appearance={appearance}
       siteName={siteName}
@@ -199,6 +227,11 @@ export const CreativePreview = ({
   return (
     <div className="flex h-full w-full flex-col items-center p-2 py-4">
       <div className="relative flex h-[95%] w-full items-center justify-center overflow-hidden rounded-lg border border-slate-300">
+        {usesPageFont && (
+          <p className="absolute bottom-0 left-0 z-10 m-2 rounded-sm bg-slate-100 px-2 py-1 text-xs text-slate-600">
+            {t("workspace.creatives.editor.preview_page_font")}
+          </p>
+        )}
         {device === "phone" ? (
           <>
             <p className="absolute top-0 left-0 m-2 rounded-sm bg-slate-100 px-2 py-1 text-xs text-slate-600">

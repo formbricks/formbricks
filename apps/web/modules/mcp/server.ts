@@ -4,6 +4,7 @@ import type { MCPAnalyticsOptions } from "@posthog/mcp";
 import { createMcpHandler } from "mcp-handler";
 import { logger } from "@formbricks/logger";
 import { instrumentMcpServerWithTracing } from "@/lib/posthog/mcp-tracing";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getMcpAuthentication } from "./auth";
 import { MCP_SERVER_INSTRUCTIONS, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "./constants";
 import { MCP_REQUEST_MAX_ELEMENTS } from "./request-budget";
@@ -47,6 +48,7 @@ import { registerWorkspaceTools } from "./tools/workspaces";
 // callers (and tests) can invoke this directly.
 type TMcpIdentifyFn = Extract<NonNullable<MCPAnalyticsOptions["identify"]>, CallableFunction>;
 
+// oxlint-disable-next-line typescript/require-await -- @posthog/mcp types `identify` as returning a promise
 export const identifyMcpUser: TMcpIdentifyFn = async (_request, extra) => {
   try {
     // Read BOTH locations, deliberately. @posthog/mcp hands us its own compat context, where SDK v2's
@@ -70,7 +72,7 @@ export const identifyMcpUser: TMcpIdentifyFn = async (_request, extra) => {
 
     return { distinctId: authentication.user.id };
   } catch (error) {
-    logger.warn({ error }, "Failed to identify MCP user for PostHog tracing");
+    logger.warn({ err: loggableError(error) }, "Failed to identify MCP user for PostHog tracing");
     return null;
   }
 };

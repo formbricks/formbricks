@@ -1,0 +1,20 @@
+type: object
+description: >-
+  Formatted text, as a banner's message: bold, italic, underline and links. At most 2 000 characters
+  per language across all its runs (**422** otherwise).
+required:
+  - id
+  - type
+  - text
+properties:
+  id:
+    type: string
+    minLength: 1
+    maxLength: 64
+  type:
+    type: string
+    enum:
+      - text
+  text:
+    $ref: ./CreativeRichText.yml
+additionalProperties: false

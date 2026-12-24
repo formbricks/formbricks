@@ -353,6 +353,7 @@ export const FollowUpModal = ({
           textClass: "overflow-hidden text-ellipsis whitespace-nowrap",
         };
     }
+    throw new Error("Unhandled follow-up recipient type", { cause: type satisfies never });
   };
 
   const renderSelectItem = (option: EmailSendToOption) => {
@@ -501,6 +502,7 @@ export const FollowUpModal = ({
                                       );
                                     }
 
+                                    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- Skip empty redirect labels and URLs in the ending picker.
                                     return ending.label || ending.url || "Ending";
                                   };
 

@@ -41,7 +41,7 @@ contact-attribute-key and workflow lists report it only when asked with
 `includeTotalCount=true`. There is no `offset` in this contract.
 
 The page-size **maximum is 250** for responses, surveys, action classes, contact attribute
-keys, contacts and segments; only the *default* varies by resource (20 for surveys, 50 for the workspace reference
+keys, contacts, segments and survey invites; only the *default* varies by resource (20 for surveys, 50 for survey invites and the workspace reference
 lists). **The workflows and workflow-run lists remain at 100** — their bound lives in the
 `packages/workflows` contracts and moves with that package, so each documents the value it
 actually enforces. A `limit` above an endpoint's maximum is rejected with **400** rather than
@@ -72,6 +72,7 @@ rather than guaranteed.
 
 JSON bodies must use well-formed UTF-8; malformed byte sequences return **400**.
 A request body may be at most **2 MB**; a larger one is refused with **413** before it is read.
+Creating survey invites takes up to **8 MB**.
 Inside a body, **no array may hold more than 1 000 items, and all arrays together may hold at
 most 50 000 elements**, at any depth — a body that exceeds either bound is refused with **400**
 and a single `invalid_params` entry naming the offending array, before any field is validated.
@@ -203,7 +204,7 @@ the feedback store — not by the application routes that serve the rest of v3. 
 the payload is the store's own, so members and filters are **`snake_case`** (`tenant_id`,
 `value_text`) rather than v3's camelCase; the dataset is named **`tenant_id`** on the wire and is
 required on every collection operation (it is the feedback dataset id, which the MCP
-`list_feedback_datasets` tool reports as `dataset_id`); and errors come in two shapes — gateway
+`list_feedback_datasets` tool returns as `id`); and errors come in two shapes — gateway
 refusals (**400**, **401**, **403**, **413**, **429**, **503**) are `text/plain`, while the store's own
 problems are `application/problem+json` with a stable `code`. The gateway shares the `api.v3` rate
 limit (100 requests per minute per API key or user), so a **429** has the body `Too Many Requests`
@@ -228,10 +229,9 @@ when the bundle is stale.
 Workflows are a follow-up extension of the existing v3 Survey API work. The
 Survey API establishes API-first survey authoring; Workflows build on that
 same v3 style to automate actions around survey responses through
-workspace-scoped JSON definitions. Scope 1 models the existing Follow-ups
-capability as workflows: one `response.completed` trigger with an optional
-`endingCardIds` filter, and `send_email` actions with Follow-up email field
-parity. The definition and run shapes mirror the shared Zod schemas in
+workspace-scoped JSON definitions. A workflow has one trigger: a completed
+response, a Webhook or a Schedule. Its steps are the flow controls if/else, filter and
+switch, and the actions send email, HTTP request and create survey invite. The definition and run shapes mirror the shared Zod schemas in
 `packages/workflows` (ENG-1100), which are the implementation source of
 truth for this contract.
 
@@ -248,13 +248,6 @@ directly. `POST .../test-runs` is a Test run: it runs the draft at once with
 fake effects (nothing is sent or called), saves it as a dry run with no
 version, and returns the finished run. Real runs execute asynchronously and are polled via
 `GET /api/v3/workflows/runs/{runId}`.
-
-
-**Overview migration note**
-
-The v3-backed survey overview page intentionally removes actions that are
-not yet exposed by this contract: `Created by` filtering, `Duplicate`,
-`Copy...`, `Preview`, and `Copy link`.
 
 
 **Next steps (out of scope for this spec)**

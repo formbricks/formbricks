@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import {
   DOWNLOAD_FILE_NAME_MAX_BYTES,
   buildAttachmentContentDisposition,
@@ -52,14 +53,12 @@ describe("buildDownloadFileName", () => {
 
   test("trims in time linear in the name, however many dots and spaces it holds", () => {
     // A backtracking `[.\s]+$` retries from every dot and space of a run that never reaches the end.
-    const name = `a${". ".repeat(100_000)}b`;
+    const dotted = (length: number) => `a${". ".repeat(length / 2)}b`;
+    const download = (name: string) => buildDownloadFileName(name, EXTENSION, FALLBACK);
 
-    const started = performance.now();
-    const fileName = buildDownloadFileName(name, EXTENSION, FALLBACK);
-
-    expect(performance.now() - started).toBeLessThan(250);
     // Cut inside the run, whose dots and spaces are then trimmed from the end.
-    expect(fileName).toBe("a.formbricks.json");
+    expect(download(dotted(200_000))).toBe("a.formbricks.json");
+    expect(costGrowth(dotted, download, 32_000)).toBeLessThan(LINEAR_COST_GROWTH);
   });
 
   test("escapes the device names Windows reserves, whatever their case or extension", () => {

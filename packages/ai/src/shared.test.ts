@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  getAIEnvironment,
   getCredentialFingerprint,
   isValidHttpUrl,
   normalizeValue,
@@ -10,6 +11,11 @@ import {
 } from "./shared";
 
 describe("packages/ai shared helpers", () => {
+  test("tests start without AI settings inherited from the host", () => {
+    const inherited = Object.keys(getAIEnvironment()).filter((key) => key.startsWith("AI_"));
+    expect(inherited).toEqual([]);
+  });
+
   describe("normalizeValue", () => {
     test("trims surrounding whitespace", () => {
       expect(normalizeValue("  value  ")).toBe("value");

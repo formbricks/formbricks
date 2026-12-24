@@ -23,6 +23,7 @@ export const useTypeLabel = () => {
       case "unsupported":
         return t("workspace.workflows.variable_not_supported");
     }
+    throw new Error("Unhandled variable type label", { cause: label satisfies never });
   };
 };
 
@@ -43,6 +44,7 @@ export const usePasteErrorMessage = () => {
       case "null_byte":
         return t("workspace.workflows.webhook_paste_null_byte");
     }
+    throw new Error("Unhandled webhook payload refusal", { cause: reason satisfies never });
   };
 };
 

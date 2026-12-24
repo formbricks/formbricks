@@ -1,6 +1,6 @@
 # formbricks
 
-![Version: 6.2.7](https://img.shields.io/badge/Version-6.2.7-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.2.7](https://img.shields.io/badge/AppVersion-6.2.7-informational?style=flat-square)
+![Version: 6.3.1](https://img.shields.io/badge/Version-6.3.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 6.3.1](https://img.shields.io/badge/AppVersion-6.3.1-informational?style=flat-square)
 
 A Helm chart for Formbricks with PostgreSQL, Valkey
 
@@ -422,6 +422,12 @@ hub:
     servedModelName: Alibaba-NLP/gte-multilingual-base
 ```
 
+The default TEI image (`ghcr.io/huggingface/text-embeddings-inference:cpu-1.10`) renders with the
+digest the chart was tested with, so nodes cannot drift onto a rebuilt tag under `IfNotPresent`. Any other
+`hub.embeddings.image.repository` or `tag`, including a mirror of the same image, renders as given with no
+digest. To pin it, set `hub.embeddings.image.digest` to its `sha256:` digest; the chart renders
+`repository:tag@digest`. Don't put a digest in `tag` as well.
+
 The generated Hub embedding configuration is:
 
 - `EMBEDDING_PROVIDER=openai`
@@ -530,6 +536,11 @@ Each deliberate run requires a new `runId`; start with `countOnly: true`, then u
 `maxRecords` to limit canary waves before an unlimited run. The selected Hub image must include
 `/app/backfill-embeddings` (a release containing [formbricks/hub#121](https://github.com/formbricks/hub/pull/121));
 older images cannot run this Job.
+
+The Job name uses the first 20 characters of the normalized `runId`. Use a
+distinct value after lowercasing and replacing runs outside `a-z`, `0-9`, and `-`
+with a hyphen. The chart rejects IDs that would be truncated when
+`hub.embeddingBackfill.extraVolumeMounts` is set.
 
 Hub exports the durable missing-record count as
 `hub_enrichment_pending_records{enrichment="taxonomy_embedding"}`. Alert when it remains above zero
@@ -1109,9 +1120,10 @@ These don't, and need a namespace exemption or a less strict level:
 | hub.embeddings.huggingFace.existingSecret                          | string | `""`                                                                        |                                                           |
 | hub.embeddings.huggingFace.token                                   | string | `""`                                                                        |                                                           |
 | hub.embeddings.huggingFace.tokenKey                                | string | `"HF_TOKEN"`                                                                |                                                           |
+| hub.embeddings.image.digest                                        | string | `""`                                                                        | Optional sha256 digest; renders repository:tag@digest.    |
 | hub.embeddings.image.pullPolicy                                    | string | `"IfNotPresent"`                                                            |                                                           |
 | hub.embeddings.image.repository                                    | string | `"ghcr.io/huggingface/text-embeddings-inference"`                           |                                                           |
-| hub.embeddings.image.tag                                           | string | `"cpu-1.10"`                                                                |                                                           |
+| hub.embeddings.image.tag                                           | string | `"cpu-1.10"`                                                                | Default tag is pinned to its tested digest.               |
 | hub.embeddings.maxConcurrent                                       | string | `"5"`                                                                       |                                                           |
 | hub.embeddings.model                                               | string | `"Alibaba-NLP/gte-multilingual-base"`                                       |                                                           |
 | hub.embeddings.persistence.enabled                                 | bool   | `true`                                                                      |                                                           |
@@ -1131,6 +1143,7 @@ These don't, and need a namespace exemption or a less strict level:
 | hub.env                                                            | object | `{}`                                                                        |                                                           |
 | hub.embeddingBackfill.countOnly                                    | bool   | `true`                                                                      | Preview missing records without enqueueing.               |
 | hub.embeddingBackfill.enabled                                      | bool   | `false`                                                                     |                                                           |
+| hub.embeddingBackfill.extraVolumeMounts                            | list   | `[]`                                                                        | Mounts from `hub.extraVolumes` for the backfill Job.       |
 | hub.embeddingBackfill.maxRecords                                   | int    | `0`                                                                         | Zero means unlimited.                                     |
 | hub.embeddingBackfill.runId                                        | string | `""`                                                                        | Required unique identifier for each enabled Job run.      |
 | hub.embeddingBackfill.taxonomy                                     | bool   | `false`                                                                     | Use taxonomy-translated embedding input.                  |
@@ -1162,8 +1175,10 @@ These don't, and need a namespace exemption or a less strict level:
 | hub.image.tag                                                      | string | `"0.15.0"`                                                                  | Fallback when digest is empty.                            |
 | hub.migration.activeDeadlineSeconds                                | int    | `3600`                                                                      | All attempts together; Helm's `--timeout` also applies.   |
 | hub.migration.backoffLimit                                         | int    | `3`                                                                         |                                                           |
+| hub.migration.extraVolumeMounts                                    | list   | `[]`                                                                        | Mounts from `hub.extraVolumes` for Hub migrations.        |
 | hub.migration.ttlSecondsAfterFinished                              | int    | `300`                                                                       |                                                           |
 | hub.migration.waitForFormbricksMigration.enabled                   | bool   | `true`                                                                      |                                                           |
+| hub.migration.waitForFormbricksMigration.extraVolumeMounts          | list   | `[]`                                                                        | Mounts from `hub.extraVolumes` for the wait container.     |
 | hub.migration.waitForFormbricksMigration.intervalSeconds           | int    | `5`                                                                         |                                                           |
 | hub.migration.waitForFormbricksMigration.maxAttempts               | int    | `180`                                                                       |                                                           |
 | hub.migration.waitForFormbricksMigration.missingJobMaxAttempts     | int    | `12`                                                                        | Consecutive missing Job reads before using DB markers.    |
@@ -1238,6 +1253,7 @@ These don't, and need a namespace exemption or a less strict level:
 | postgresql.auth.existingSecret                                     | string | `"formbricks-app-secrets"`                                                  |                                                           |
 | postgresql.auth.secretKeys.adminPasswordKey                        | string | `"POSTGRES_ADMIN_PASSWORD"`                                                 |                                                           |
 | postgresql.auth.secretKeys.userPasswordKey                         | string | `"POSTGRES_USER_PASSWORD"`                                                  |                                                           |
+| postgresql.auth.usePasswordFiles                                   | bool   | `false`                                                                     | Keep disabled with a shared Secret. Password files mount all its keys on the database pod. |
 | postgresql.auth.username                                           | string | `"formbricks"`                                                              |                                                           |
 | postgresql.commonAnnotations                                       | object | `{"argocd.argoproj.io/sync-wave":"-2"}`                                   | Order bundled PostgreSQL before migration hooks in Argo.  |
 | postgresql.enabled                                                 | bool   | `true`                                                                      |                                                           |

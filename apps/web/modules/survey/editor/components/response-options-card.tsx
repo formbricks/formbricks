@@ -81,7 +81,7 @@ export const ResponseOptionsCard = ({
   locale,
   linkedCreatives = NO_CREATIVES,
 }: Readonly<ResponseOptionsCardProps>) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toCalendarDate, getMinimumSurveySchedulingCalendarDate } = useMemo(
     () => createSurveySchedulingDateUtils(surveySchedulingConfig),
     [surveySchedulingConfig]
@@ -142,7 +142,10 @@ export const ResponseOptionsCard = ({
     //check if pin only contains numbers
     const validation = /^\d+$/;
     const isValidPin = validation.test(pin);
-    if (!isValidPin) return toast.error(t("workspace.surveys.edit.pin_can_only_contain_numbers"));
+    if (!isValidPin) {
+      toast.error(t("workspace.surveys.edit.pin_can_only_contain_numbers"));
+      return;
+    }
     setLocalSurvey({ ...localSurvey, pin });
   };
 
@@ -150,7 +153,7 @@ export const ResponseOptionsCard = ({
     if (!localSurvey.pin) return setVerifyProtectWithPinError(null);
 
     const regexPattern = /^\d{4}$/;
-    const isValidPin = regexPattern.test(`${localSurvey.pin}`);
+    const isValidPin = regexPattern.test(localSurvey.pin);
 
     if (!isValidPin)
       return setVerifyProtectWithPinError(t("workspace.surveys.edit.pin_must_be_a_four_digit_number"));
@@ -629,7 +632,7 @@ export const ResponseOptionsCard = ({
               description={
                 isPinLocked
                   ? t("workspace.creatives.survey_side.pin_locked", {
-                      creatives: joinCreativeNames(linkedCreatives),
+                      creatives: joinCreativeNames(linkedCreatives, i18n.language),
                     })
                   : t("workspace.surveys.edit.protect_survey_with_pin_description")
               }
@@ -647,7 +650,8 @@ export const ResponseOptionsCard = ({
                   name="pin"
                   placeholder={t("workspace.surveys.edit.add_a_four_digit_pin")}
                   onBlur={handleProtectSurveyPinBlurEvent}
-                  defaultValue={localSurvey.pin ? localSurvey.pin : undefined}
+                  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- A cleared PIN leaves the input without a default.
+                  defaultValue={localSurvey.pin || undefined}
                   onKeyDown={handleSurveyPinInputKeyDown}
                   onChange={(e) => handleProtectSurveyPinChange(e.target.value)}
                   maxLength={4}

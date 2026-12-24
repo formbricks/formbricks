@@ -23,13 +23,14 @@ import { logger } from "@formbricks/logger";
 import type { TSurveyStatus } from "@formbricks/types/surveys/types";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { cn } from "@/lib/cn";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { SurveyStatusChangeDialog } from "@/modules/ee/creatives/components/survey-side/survey-status-change-dialog";
 import {
   useSurveyLinkedCreatives,
   useSurveyStatusChangeWithCreatives,
 } from "@/modules/ee/creatives/hooks/use-survey-linked-creatives";
-import { getLinkedCreativesBlockers, joinCreativeNames } from "@/modules/ee/creatives/lib/survey-side";
+import { getLinkedCreativesBlockers } from "@/modules/ee/creatives/lib/survey-side";
 import { ArchiveSurveyRetentionWarning } from "@/modules/ee/data-retention/components/survey/archive-survey-retention-warning";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import { useExportSurvey } from "@/modules/survey/export/hooks/use-export-survey";
@@ -51,7 +52,6 @@ import { TSurveyListItem } from "@/modules/survey/list/types/survey-overview";
 import { CollaborateModal } from "@/modules/survey/visibility/components/collaborate-modal";
 import { type TSurveyVisibilityUiGate, showVisibilityControls } from "@/modules/survey/visibility/lib/state";
 import type { TSurveyVisibilityBlocker } from "@/modules/survey/visibility/types";
-import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
 import {
@@ -59,11 +59,13 @@ import {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
+import { LinkedItemsAlert } from "@/modules/ui/components/linked-items-alert";
 
 interface SurveyDropDownMenuProps {
   survey: TSurveyListItem;
@@ -220,7 +222,7 @@ export const SurveyDropDownMenu = ({
       await navigator.clipboard.writeText(surveyLink);
       toast.success(t("common.copied_to_clipboard"));
     } catch (error) {
-      logger.error(error);
+      logger.error({ err: loggableError(error) });
       toast.error(t("common.something_went_wrong_please_try_again"));
     }
   };
@@ -255,7 +257,7 @@ export const SurveyDropDownMenu = ({
       if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
       await queryClient.invalidateQueries({ queryKey: surveyKeys.lists() });
     } catch (error) {
-      logger.error(error);
+      logger.error({ err: loggableError(error) });
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
     } finally {
       setIsDuplicating(false);
@@ -314,6 +316,7 @@ export const SurveyDropDownMenu = ({
               </DropdownMenuItem>
             )}
             {isArchived && exportMenu}
+            {isArchived && canManageSurvey && <DropdownMenuSeparator />}
             {isArchived && canManageSurvey && (
               <DropdownMenuItem
                 data-testid="delete-survey-forever"
@@ -446,24 +449,8 @@ export const SurveyDropDownMenu = ({
             )}
             {!isArchived && exportMenu}
             {!isArchived && canManageSurvey && (
-              <DropdownMenuItem>
-                <button
-                  type="button"
-                  className="flex w-full items-center"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setIsDropDownOpen(false);
-                    setDeleteDialogOpen(true);
-                  }}>
-                  <TrashIcon className="mr-2 size-4" />
-                  {t("common.delete")}
-                </button>
-              </DropdownMenuItem>
-            )}
-            {!isArchived && canManageSurvey && (
               <DropdownMenuItem
                 data-testid="archive-survey"
-                className="text-red-600 focus:text-red-600"
                 icon={<ArchiveIcon className="size-4" />}
                 onSelect={(e) => {
                   e.preventDefault();
@@ -471,6 +458,20 @@ export const SurveyDropDownMenu = ({
                   setArchiveDialogOpen(true);
                 }}>
                 {t("workspace.surveys.archive")}
+              </DropdownMenuItem>
+            )}
+            {!isArchived && canManageSurvey && <DropdownMenuSeparator />}
+            {!isArchived && canManageSurvey && (
+              <DropdownMenuItem
+                data-testid="delete-survey"
+                className="text-red-600 focus:text-red-600"
+                icon={<TrashIcon className="size-4" />}
+                onSelect={(e) => {
+                  e.preventDefault();
+                  setIsDropDownOpen(false);
+                  setDeleteDialogOpen(true);
+                }}>
+                {t("common.delete")}
               </DropdownMenuItem>
             )}
           </DropdownMenuGroup>
@@ -502,16 +503,11 @@ export const SurveyDropDownMenu = ({
             <div className="space-y-3 whitespace-normal">
               {/* Dialog content mounts only while open, so the retention request waits for the dialog. */}
               <ArchiveSurveyRetentionWarning surveyId={survey.id} />
-              {archiveLinkedCreatives.length > 0 && (
-                <Alert variant="warning" alertRole="status">
-                  <AlertTitle>{t("workspace.creatives.survey_side.archive_note_title")}</AlertTitle>
-                  <AlertDescription>
-                    {t("workspace.creatives.survey_side.archive_note", {
-                      creatives: joinCreativeNames(archiveLinkedCreatives),
-                    })}
-                  </AlertDescription>
-                </Alert>
-              )}
+              <LinkedItemsAlert
+                title={t("workspace.creatives.survey_side.archive_note_title")}
+                description={t("workspace.creatives.survey_side.archive_note")}
+                names={archiveLinkedCreatives.map(({ name }) => name)}
+              />
             </div>
           }
           buttonText={isInProgress ? t("workspace.surveys.stop_and_archive") : t("common.archive")}
@@ -560,7 +556,7 @@ export const SurveyDropDownMenu = ({
           open={isCautionDialogOpen}
           setOpen={setIsCautionDialogOpen}
           isLoading={loading}
-          primaryButtonAction={async () => {
+          primaryButtonAction={() => {
             setIsCautionDialogOpen(false);
             router.push(editHref);
           }}

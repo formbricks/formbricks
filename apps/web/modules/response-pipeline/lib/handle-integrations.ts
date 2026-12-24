@@ -96,18 +96,18 @@ const toIntegrationFieldSelection = (config: {
   includeContactAttributes: Boolean(config.includeContactAttributes),
 });
 
-const processDataForIntegration = async (
+const processDataForIntegration = (
   integrationType: TIntegrationType,
   data: TIntegrationPipelineData,
   survey: TPipelineIntegrationSurvey,
   selection: TIntegrationFieldSelection,
   displayTimeZone: string = "UTC"
-): Promise<{
+): {
   responses: string[];
   elements: string[];
   /** `elements` as labelled before ENG-3682, same length and order; see `extractResponses`. */
   legacyElements: string[];
-}> => {
+} => {
   const {
     elementIds,
     includeCreatedAt,
@@ -122,7 +122,7 @@ const processDataForIntegration = async (
     responses,
     elements,
     legacyElements: elementLegacyLabels,
-  } = await extractResponses(integrationType, data, ids, survey);
+  } = extractResponses(integrationType, data, ids, survey);
 
   if (includeMetadata) {
     responses.push(convertMetaObjectToString(data.response.meta));
@@ -149,7 +149,7 @@ const processDataForIntegration = async (
   }
   if (includeCreatedAt) {
     const date = new Date(data.response.createdAt);
-    responses.push(`${getFormattedDateTimeString(date, displayTimeZone)}`);
+    responses.push(getFormattedDateTimeString(date, displayTimeZone));
     elements.push("Created At");
   }
   if (includeContactAttributes && data.response.contactAttributes) {
@@ -269,7 +269,7 @@ const handleAirtableIntegration = async (
   writeEachMapping(
     integration.config.data.filter((element) => element.surveyId === data.surveyId),
     async (element) => {
-      const values = await processDataForIntegration(
+      const values = processDataForIntegration(
         "airtable",
         data,
         survey,
@@ -295,7 +295,7 @@ const handleGoogleSheetsIntegration = async (
   writeEachMapping(
     integration.config.data.filter((element) => element.surveyId === data.surveyId),
     async (element) => {
-      const values = await processDataForIntegration(
+      const values = processDataForIntegration(
         "googleSheets",
         data,
         survey,
@@ -326,7 +326,7 @@ const handleSlackIntegration = async (
   writeEachMapping(
     integration.config.data.filter((element) => element.surveyId === data.surveyId),
     async (element) => {
-      const values = await processDataForIntegration(
+      const values = processDataForIntegration(
         "slack",
         data,
         survey,
@@ -385,12 +385,12 @@ const createEmptyResponseObject = (responseData: Record<string, unknown>): Recor
   );
 };
 
-const extractResponses = async (
+const extractResponses = (
   integrationType: TIntegrationType,
   pipelineData: TIntegrationPipelineData,
   elementIds: string[],
   survey: TPipelineIntegrationSurvey
-): Promise<{
+): {
   responses: string[];
   elements: string[];
   /**
@@ -399,7 +399,7 @@ const extractResponses = async (
    * use it to keep filling a column an existing integration created under that label.
    */
   legacyElements: string[];
-}> => {
+} => {
   const responses: string[] = [];
   const elements: string[] = [];
   const legacyElements: string[] = [];
@@ -704,7 +704,7 @@ const getValue = (colType: string, value: TNotionValueInput) => {
         return null;
     }
   } catch (error) {
-    logger.error(error, "Payload build failed!");
+    logger.error({ err: loggableError(error) }, "Payload build failed!");
     throw new Error("Payload build failed!", { cause: error });
   }
 };

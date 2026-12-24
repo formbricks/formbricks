@@ -8,6 +8,8 @@ import { readAttributeValue } from "@/modules/ee/contacts/lib/attribute-storage"
  * them (ENG-7955).
  */
 export type TStoredContactAttribute = {
+  id: string;
+  updatedAt: Date;
   attributeKeyId: string;
   key: string;
   dataType: TContactAttributeDataType;
@@ -25,7 +27,7 @@ export const toContactAttributes = (storedAttributes: TStoredContactAttribute[])
   );
 
 /** Whether a write would set exactly the typed columns already stored. */
-const isStoredUnchanged = (stored: TTypedColumns | undefined, columns: TTypedColumns): boolean =>
+export const hasSameAttributeValue = (stored: TTypedColumns | undefined, columns: TTypedColumns): boolean =>
   // `value` is never undefined on a write, so a missing stored row fails the first comparison.
   stored?.value === columns.value &&
   stored.valueNumber === columns.valueNumber &&
@@ -42,6 +44,6 @@ export const selectChangedWrites = <TWrite extends { attributeKeyId: string; col
   if (!storedAttributes) return writes;
   const storedByKeyId = new Map(storedAttributes.map((attribute) => [attribute.attributeKeyId, attribute]));
   return writes.filter(
-    ({ attributeKeyId, columns }) => !isStoredUnchanged(storedByKeyId.get(attributeKeyId), columns)
+    ({ attributeKeyId, columns }) => !hasSameAttributeValue(storedByKeyId.get(attributeKeyId), columns)
   );
 };

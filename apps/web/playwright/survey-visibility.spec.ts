@@ -244,7 +244,7 @@ test.describe("Restricted surveys", () => {
 const surveyActions = (page: Page) => ({
   edit: page.getByRole("link", { name: "Edit", exact: true }),
   pause: page.getByTestId("survey-status-action-pause"),
-  remove: page.getByRole("button", { name: "Delete", exact: true }),
+  remove: page.getByRole("menuitem", { name: "Delete", exact: true }),
 });
 
 test("read-only members can see results, while writers can edit, publish and delete", async ({

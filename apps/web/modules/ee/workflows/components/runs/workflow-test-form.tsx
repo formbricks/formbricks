@@ -122,7 +122,7 @@ export const WorkflowTestForm = ({
   // The header's Test opened the form: once it shows, "Run test" takes the focus, with its focus
   // ring. A focus moved by script after a mouse click isn't `:focus-visible` unless asked for.
   useEffect(() => {
-    if (focusRequest === 0) return;
+    if (focusRequest === 0) return undefined;
     const handle = requestAnimationFrame(() => runTestRef.current?.focus(SHOW_FOCUS_RING));
     return () => cancelAnimationFrame(handle);
   }, [focusRequest]);

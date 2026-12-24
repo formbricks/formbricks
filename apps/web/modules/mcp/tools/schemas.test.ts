@@ -147,17 +147,29 @@ const allExports: [string, unknown][] = Object.entries({
 
 const allSchemas = allExports.filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType);
 
+const popupTextMapPaths = (content: string): string[] => [
+  `${content}.accessibleName.anyOf|0`,
+  `${content}.sections[].items[].oneOf|0.alt.anyOf|0`,
+  `${content}.sections[].items[].oneOf|1.text`,
+  `${content}.sections[].items[].oneOf|2.text`,
+  `${content}.sections[].items[].oneOf|4.label`,
+];
+
 /**
  * The locale-keyed text maps of a creative's `content` (`CREATIVE_TEXTS`): `content` is `anyOf` the types'
  * shapes in that list's order, and a step that can be null is itself an `anyOf` whose first branch it is.
  */
-const creativeTextMapPaths = (content: string): string[] =>
-  Object.values(CREATIVE_TEXTS).flatMap((texts: readonly TCreativeTextSpec[], typeIndex) =>
+const creativeTextMapPaths = (content: string): string[] => [
+  ...Object.values(CREATIVE_TEXTS).flatMap((texts: readonly TCreativeTextSpec[], typeIndex) =>
     texts.map(({ path }) => {
       const steps = path.map(({ key, nullable }) => (nullable ? `${key}.anyOf|0` : key));
       return `${content}.anyOf|${typeIndex}.${steps.join(".")}`;
     })
-  );
+  ),
+  // A Pop-up's content, third in the union: its accessible name and each item type's text map, in the
+  // order of `PopupItem` (image alt, headline, text, survey has none, button label).
+  ...popupTextMapPaths(`${content}.anyOf|${Object.keys(CREATIVE_TEXTS).length}`),
+];
 
 /**
  * A workflow definition's builder `ui` metadata (`.catchall(z.unknown())`): the builder stores its own

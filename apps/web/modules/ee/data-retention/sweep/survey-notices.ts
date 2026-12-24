@@ -2,6 +2,7 @@ import "server-only";
 import type { TRetentionNoticeArchivedSurvey, TRetentionNoticeResponseDeletion } from "@formbricks/email";
 import { logger } from "@formbricks/logger";
 import { WEBAPP_URL } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { sendSurveyRetentionNoticeEmail } from "@/modules/email";
 import { formatRetentionDate } from "../lib/display";
 import { RETENTION_NOTICES_PER_RUN, RETENTION_SWEEP_BATCH_SIZE } from "./constants";
@@ -201,7 +202,7 @@ const emailRecipient = async (
     });
   } catch (error) {
     logger.error(
-      { err: error, surveyCount: notices.length },
+      { err: loggableError(error), surveyCount: notices.length },
       "Data retention notice email failed; the notices stay unsent"
     );
     return null;

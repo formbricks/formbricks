@@ -33,7 +33,7 @@ export function problemVisibilityBlocked(
 }
 
 /**
- * A survey delete refused while non-archived creatives open the survey; lists them so the caller
+ * A survey delete refused while non-archived creatives open or show the survey; lists them so the caller
  * can delete each one (pausing or closing a creative keeps its link).
  */
 export function problemSurveyHasLinkedCreatives(
@@ -44,10 +44,32 @@ export function problemSurveyHasLinkedCreatives(
   return problemResponse(
     409,
     "Conflict",
-    "Delete the creatives that open this survey before deleting it",
+    "Delete the creatives that open or show this survey before deleting it",
     requestId,
     {
       code: "survey_has_linked_creatives",
+      details: { creatives: creatives.map(({ id, name }) => ({ id, name })) },
+      instance,
+    }
+  );
+}
+
+/**
+ * A Pop-up delete refused while non-archived feedback buttons or banners open it; lists them, in the
+ * shape `problemSurveyHasLinkedCreatives` uses, so the caller can delete each one or point it elsewhere.
+ */
+export function problemPopupHasLinkedCreatives(
+  requestId: string,
+  creatives: ReadonlyArray<Readonly<{ id: string; name: string }>>,
+  instance?: string
+): Response {
+  return problemResponse(
+    409,
+    "Conflict",
+    "Delete the creatives that open this Pop-up before deleting it",
+    requestId,
+    {
+      code: "popup_has_linked_creatives",
       details: { creatives: creatives.map(({ id, name }) => ({ id, name })) },
       instance,
     }

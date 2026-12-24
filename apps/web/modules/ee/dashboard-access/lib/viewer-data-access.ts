@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { TCubeQueryActor } from "@/modules/ee/analysis/api/lib/cube-config";
 import { runChartQuery } from "@/modules/ee/analysis/lib/run-chart-query";
 import { getMemberAttributeValuesByKey } from "@/modules/ee/member-attributes/lib/service";
@@ -163,7 +164,7 @@ const probeMatchingRecord = async (
     return matched;
   } catch (error) {
     logger.warn(
-      { error, datasetId, organizationId: reader.organizationId },
+      { ...loggableError(error), datasetId, organizationId: reader.organizationId },
       "Dashboard Viewer access probe failed; treating the dataset as matched"
     );
     return true;

@@ -1,0 +1,73 @@
+---
+title: "QR Code & Social Media"
+description: "Download a QR code for a link survey, or share it on a social network with the source already filled in."
+icon: "qrcode"
+---
+
+The **Distribute** dialog of a link survey has a tab for each. Use the **QR code** for print, slides and screens, where people can't click a link. Use **Social media** to post the survey on a network and see which responses came from it.
+
+Both work on Formbricks Cloud and self-hosted instances, for everyone who can open the survey, read-only members included.
+
+<Note>
+  Both tabs are disabled while [single-use links](/surveys/link-surveys/single-use-links) are on: every visitor would open the same link. For app surveys, Distribute doesn't show these tabs.
+</Note>
+
+## Download a QR code
+
+<Steps>
+  <Step title="Open the Distribute dialog">
+    Open the survey and click **Distribute** at the top right.
+  </Step>
+
+  <Step title="Go to the QR code tab">
+    Select **QR code** under **Distribute via**.
+
+    ![The QR code tab of the Distribute dialog, with a preview of the code and the Download QR code button](/images/surveys/link-surveys/qr-code-social-media/qr-code-tab.webp)
+  </Step>
+
+  <Step title="Download the image">
+    Click **Download QR code**. You get `survey-qr-code.png`.
+  </Step>
+</Steps>
+
+The image is a PNG of 500 × 500 pixels, black on white. There are no other formats, sizes or colors to choose from. It has no white border, so leave some white space around it when you place it on a colored background, and scan it once before you print it.
+
+The code opens the survey's multi-use link, so responses are not tied to a contact. To know who answered, use [personal links](/surveys/link-surveys/personal-links).
+
+**One language.** In a multi-language survey, choose a language next to the link in the **Anonymous links** tab, then switch to **QR code** without closing the dialog. The code now opens the survey in that language.
+
+**No source.** The code doesn't set a source. To tell a poster from a flyer, add your own `?source=` to the survey link, as described in [Source tracking](/surveys/link-surveys/source-tracking), and create the code with another QR code tool.
+
+## Share on social media
+
+<Steps>
+  <Step title="Go to the Social media tab">
+    Open **Distribute** and select **Social media** under **Distribute via**.
+
+    ![The Social media tab of the Distribute dialog, with buttons for LinkedIn, Threads, Facebook, Reddit and X](/images/surveys/link-surveys/qr-code-social-media/social-media-tab.webp)
+  </Step>
+
+  <Step title="Choose a network">
+    Click a network. Its own share page opens in a new window with the survey link filled in. Formbricks never posts for you.
+  </Step>
+
+  <Step title="Check the text and post">
+    Formbricks passes the survey's name to every network except Facebook as the suggested title or text. The name is often an internal one, so check it before you post.
+  </Step>
+</Steps>
+
+### The source each network sets
+
+Formbricks adds the network to the link, so you don't have to:
+
+| Button   | Added to the link |
+| -------- | ----------------- |
+| LinkedIn | `source=linkedin` |
+| Threads  | `source=threads`  |
+| Facebook | `source=facebook` |
+| Reddit   | `source=reddit`   |
+| X        | `source=x`        |
+
+The value is stored with each response and shows in the **Source** column of the Responses table. See [Source tracking](/surveys/link-surveys/source-tracking).
+
+The source belongs to the link, not to the network. If someone copies the link from your LinkedIn post into a chat, those responses count as `linkedin` too. For a network without a button, add `?source=` to the survey link yourself.

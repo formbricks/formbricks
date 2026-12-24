@@ -328,9 +328,19 @@ const createMinParams = (value?: number | string, defaultValue = 0) => ({
   min: Number(value) || defaultValue,
 });
 
-const createMaxParams = (value?: number | string, defaultValue = 100) => ({
-  max: Number(value) || defaultValue,
-});
+const createMaxParams = (
+  ruleType: TValidationRuleType,
+  value?: number | string
+): TValidationRule["params"] => {
+  const max = Number(value);
+  const defaultValue = ruleType === "maxSelections" || ruleType === "maxRanked" ? 3 : 100;
+  if (ruleType === "maxRanked") {
+    // A cleared field has no maximum. Keep zero and fractions for the inline warning.
+    if (value === "") return {};
+    return { max: Number.isFinite(max) ? max : defaultValue };
+  }
+  return { max: max || defaultValue };
+};
 
 const createDateParams = (value?: number | string) => ({
   date: value === undefined || value === null ? "" : String(value),
@@ -408,8 +418,7 @@ export const createRuleParams = (
     ruleType === "maxSelections" ||
     ruleType === "maxRanked"
   ) {
-    const defaultValue = ruleType === "maxSelections" || ruleType === "maxRanked" ? 3 : 100;
-    return createMaxParams(value, defaultValue);
+    return createMaxParams(ruleType, value);
   }
 
   // Rules that use date params
@@ -461,4 +470,5 @@ export const getMaxRankedRuleMessage = (
     case "aboveOptionCount":
       return t("workspace.surveys.edit.validation.max_ranked_above_option_count", { count: optionCount });
   }
+  throw new Error("Unhandled max ranked issue", { cause: found.issue satisfies never });
 };

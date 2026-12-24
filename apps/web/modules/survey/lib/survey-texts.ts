@@ -107,6 +107,7 @@ const ownerKey = (owner: TSurveyTextOwner): string => {
     case "ending":
       return keyOf("ending", encodeKeySegment(owner.endingId));
   }
+  throw new Error("Unhandled survey text owner", { cause: owner satisfies never });
 };
 
 const fieldKey = (field: TSurveyTextField): string => {
@@ -122,6 +123,7 @@ const fieldKey = (field: TSurveyTextField): string => {
     case "subField":
       return keyOf(field.subField, "placeholder");
   }
+  throw new Error("Unhandled survey text field", { cause: field satisfies never });
 };
 
 /** Whether a text holds anything a respondent would read in the default language. */
@@ -317,6 +319,7 @@ export const getSurveyTextFieldLabel = (field: TSurveyTextField, t: TFunction): 
     case "property":
       return getPropertyLabel(field.property, t);
   }
+  throw new Error("Unhandled survey text field", { cause: field satisfies never });
 };
 
 /** An address or contact info field's name, as the editor's element forms label it. */
@@ -345,6 +348,7 @@ const getSubFieldLabel = (subField: TSurveyTextSubField, t: TFunction): string =
     case "company":
       return t("workspace.surveys.edit.company");
   }
+  throw new Error("Unhandled survey text subfield", { cause: subField satisfies never });
 };
 
 const getPropertyLabel = (property: TSurveyTextProperty, t: TFunction): string => {
@@ -374,4 +378,5 @@ const getPropertyLabel = (property: TSurveyTextProperty, t: TFunction): string =
     case "otherOptionPlaceholder":
       return t("common.other_placeholder");
   }
+  throw new Error("Unhandled survey text property", { cause: property satisfies never });
 };
