@@ -2,11 +2,13 @@ import { CheckCheckIcon, MousePointerClickIcon, PhoneIcon } from "lucide-react";
 import React from "react";
 import { TResponseDataValue } from "@formbricks/types/responses";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { listFormFieldAnswers } from "@formbricks/types/surveys/form-fields";
 import { matrixRowKeysOf } from "@formbricks/types/surveys/localized-label";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
 import { getLanguageCode, getLocalizedValue } from "@/lib/i18n/utils";
+import { getFormFieldLabel } from "@/lib/response/form-fields";
 import { getChoiceIdByValue } from "@/lib/response/utils";
 import { processResponseData } from "@/lib/responses";
 import { formatStoredDateForDisplay } from "@/lib/utils/date-display";
@@ -92,6 +94,25 @@ const renderMatrixResponse = (
     </>
   );
 };
+
+/** A Form fields answer: each filled field under its label, in the response's language. */
+const renderFormResponse = (
+  element: TElementOfType<TSurveyElementTypeEnum.FormFields>,
+  responseData: TResponseDataValue,
+  languageCode: string,
+  isExpanded: boolean
+) => (
+  <div className="space-y-2">
+    {listFormFieldAnswers(element, responseData).map(({ field, value }) =>
+      value === undefined ? null : (
+        <div key={field.id}>
+          <p className="text-sm text-slate-500">{getFormFieldLabel(field, languageCode)}</p>
+          {renderTextParagraph(renderHyperlinkedContent(value), isExpanded)}
+        </div>
+      )
+    )}
+  </div>
+);
 
 /** A single-value answer (Cal, Consent, CTA) as one badge with the element's icon. */
 const renderIconBadgeResponse = (
@@ -231,6 +252,13 @@ export const RenderResponse: React.FC<RenderResponseProps> = ({
       break;
     case TSurveyElementTypeEnum.Matrix:
       return renderMatrixResponse(element, responseData, survey, language);
+    case TSurveyElementTypeEnum.FormFields:
+      return renderFormResponse(
+        element,
+        responseData,
+        getLanguageCode(survey.languages, language),
+        isExpanded
+      );
     case TSurveyElementTypeEnum.Address:
     case TSurveyElementTypeEnum.ContactInfo:
       if (Array.isArray(responseData)) {

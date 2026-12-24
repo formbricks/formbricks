@@ -1,5 +1,5 @@
 import { type TUnlockedOptionText, isSameUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
-import type { TOptionListKey } from "./element-codes";
+import type { TCodeListKey, TOptionListKey } from "./element-codes";
 
 /**
  * What the editor locks on a published survey (ADR 0020, GLOSSARY "Published").
@@ -30,7 +30,8 @@ export type TElementLock = {
   isOptionLocked: (list: TOptionListKey, optionId: string) => boolean;
   /** The option's text in this language existed at launch, is not empty and was not unlocked. */
   isOptionTextLocked: (list: TOptionListKey, optionId: string, languageCode: string) => boolean;
-  isAnswerCodeLocked: (list: TOptionListKey, optionId: string) => boolean;
+  /** A code of an answer, or of a form field. */
+  isAnswerCodeLocked: (list: TCodeListKey, optionId: string) => boolean;
 };
 
 const isRecord = (value: unknown): value is TRecord =>
@@ -45,7 +46,7 @@ const findStoredElement = (survey: TPersistedSurveyForLock, elementId: string): 
   return undefined;
 };
 
-const findStoredOption = (element: TRecord, list: TOptionListKey, optionId: string): TRecord | undefined => {
+const findStoredOption = (element: TRecord, list: TCodeListKey, optionId: string): TRecord | undefined => {
   const options: unknown = element[list];
   if (!Array.isArray(options)) return undefined;
   const found = options.find((option) => isRecord(option) && option.id === optionId);

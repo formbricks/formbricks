@@ -294,6 +294,11 @@ error, along with the `./formbricks.sh logs <service>` command for each. Fix the
 
 If you encounter any issues, consider the following steps:
 
+- **Email or file uploads don't work after installing with 6.3.0 or 6.3.1**: those installers reported success but did
+  not pass your answers to Formbricks. Add your [email settings](/self-hosting/configuration/smtp#required-environment-variables)
+  to `formbricks/.env` and run `sudo docker compose up -d` in `formbricks/`. For file uploads, see
+  [file uploads](/self-hosting/configuration/file-uploads#option-1-one-click-setup-script).
+
 - **Inbound Rules**: Make sure you have added inbound rules for ports 80 and 443 in your VM's Security Group and
   host firewall: for IPv4 if your domain has an A record, and for IPv6 if it has an AAAA record. Some cloud
   firewalls, such as AWS Security Groups, need a separate IPv6 rule (source `::/0`).

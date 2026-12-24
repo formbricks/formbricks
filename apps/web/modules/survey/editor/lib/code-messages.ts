@@ -12,7 +12,13 @@ import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 import { getElementTypeLabel } from "@/modules/survey/lib/element-type-labels";
-import { type TOptionListKey, getElementCodeIssues, optionIssueKey } from "./element-codes";
+import {
+  CODE_MAX_LENGTH,
+  type TCodeKind,
+  type TCodeListKey,
+  getElementCodeIssues,
+  optionIssueKey,
+} from "./element-codes";
 
 /**
  * The text under a code field that fails the check. One message per way a code can be wrong, chosen
@@ -23,7 +29,7 @@ import { type TOptionListKey, getElementCodeIssues, optionIssueKey } from "./ele
  */
 export const describeCodeIssue = (
   issue: TCodeIssue,
-  kind: "question" | "answer",
+  kind: TCodeKind,
   t: TFunction,
   clashLabel?: string
 ): string => {
@@ -33,6 +39,7 @@ export const describeCodeIssue = (
     // already has.
     case "duplicate_question_code":
     case "duplicate_answer_code":
+    case "duplicate_field_code":
     case "clashes_export_column":
       return t("workspace.surveys.edit.code_error_used_by", { code, name: clashLabel ?? issue.clashesWith });
     case "clashes_embedded_data":
@@ -55,7 +62,7 @@ export const describeCodeIssue = (
         case "trailing_underscore":
           return t("workspace.surveys.edit.code_error_trailing_underscore");
         case "too_long":
-          return t("workspace.surveys.edit.code_error_too_long", { max: kind === "question" ? 30 : 20 });
+          return t("workspace.surveys.edit.code_error_too_long", { max: CODE_MAX_LENGTH[kind] });
         case "spss_reserved_word":
           return t("workspace.surveys.edit.code_error_spss_reserved", { code });
         case "export_column_name":
@@ -64,6 +71,7 @@ export const describeCodeIssue = (
           return t("workspace.surveys.edit.code_error_characters");
       }
   }
+  throw new Error("Unhandled code issue", { cause: issue.kind satisfies never });
 };
 
 /**
@@ -123,6 +131,13 @@ const describeQuestionById = (survey: TSurvey, elementId: string, t: TFunction):
   return undefined;
 };
 
+/** The clashes with a question: its code, a column its export has, or the code of one of its form fields. */
+const QUESTION_CLASH_KINDS: ReadonlySet<TCodeIssue["kind"]> = new Set([
+  "duplicate_question_code",
+  "duplicate_field_code",
+  "clashes_export_column",
+]);
+
 /**
  * What a duplicate code clashes with, as a reader would name it: a question by its text and block
  * ("“How are you?” in Block 1", or "an untitled Multi-Select in Block 3" without text), an answer by its label, the question whose ID a code equals by its code and text
@@ -132,7 +147,7 @@ export const getCodeClashLabel = (survey: TSurvey, issue: TCodeIssue, t: TFuncti
   if (!issue.clashesWith) return undefined;
   const [, blockIdx, , elementIdx, listKey] = issue.path;
 
-  if (issue.kind === "duplicate_question_code" || issue.kind === "clashes_export_column") {
+  if (QUESTION_CLASH_KINDS.has(issue.kind)) {
     for (const block of survey.blocks) {
       const element = block.elements.find((candidate) => candidate.id === issue.clashesWith);
       if (element) return describeQuestionInBlock(block, element, t);
@@ -155,7 +170,7 @@ export const getCodeClashLabel = (survey: TSurvey, issue: TCodeIssue, t: TFuncti
 
 /**
  * The message of the code issue a schema error points at, in the editor's own words: `path` is the Zod issue's
- * path (`blocks.<b>.elements.<e>.code`, or `...<list>.<i>.code` for an answer code). `undefined` when the path
+ * path (`blocks.<b>.elements.<e>.code`, or `...<list>.<i>.code` for an answer or field code). `undefined` when the path
  * is not a code or no issue is found there.
  */
 export const describeCodeIssueAtPath = (
@@ -169,7 +184,7 @@ export const describeCodeIssueAtPath = (
   if (!element || !entry) return undefined;
 
   const isAnswerCode = path.length === 7;
-  const listKey = path[4] as TOptionListKey;
+  const listKey = path[4] as TCodeListKey;
   const option = isAnswerCode
     ? (element as unknown as Record<string, { id: string }[] | undefined>)[listKey]?.[path[5] as number]
     : undefined;
@@ -177,13 +192,17 @@ export const describeCodeIssueAtPath = (
     ? option && entry.options.get(optionIssueKey(listKey, option.id))
     : entry.question;
   if (!issue) return undefined;
+  const optionKind = listKey === "fields" ? "field" : "answer";
   return describeCodeIssue(
     issue,
-    isAnswerCode ? "answer" : "question",
+    isAnswerCode ? optionKind : "question",
     t,
     getCodeClashLabel(survey, issue, t)
   );
 };
+
+export const describeReservedQuestionCode = (highest: number, t: TFunction): string =>
+  t("workspace.surveys.edit.code_error_retired", { highest: `q${highest}` });
 
 /**
  * The published lock's refusal, in the editor's words: what the lock keeps, grouped by kind and naming the
@@ -196,7 +215,11 @@ export const describeLockRefusal = (
   t: TFunction
 ): string => {
   const explanation: Record<TPublishedLockViolationKind, (violation: TPublishedLockViolation) => string> = {
-    question_code_changed: () => t("workspace.surveys.edit.lock_explanation_code"),
+    question_code_changed: ({ highestQuestionNumber }) =>
+      highestQuestionNumber === undefined
+        ? t("workspace.surveys.edit.lock_explanation_code")
+        : describeReservedQuestionCode(highestQuestionNumber, t),
+    field_code_changed: () => t("workspace.surveys.edit.lock_explanation_code"),
     answer_code_changed: () => t("workspace.surveys.edit.lock_explanation_code"),
     question_type_changed: () => t("workspace.surveys.edit.lock_explanation_type"),
     option_text_changed: () => t("workspace.surveys.edit.lock_explanation_option_text"),

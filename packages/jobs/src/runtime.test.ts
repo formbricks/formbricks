@@ -83,13 +83,19 @@ describe("@formbricks/jobs runtime", () => {
     });
 
     expect(mockLogger.error).toHaveBeenCalledWith(
-      { err: workerError, queueName: JOBS_QUEUE_NAME, workerNumber: 1 },
+      {
+        errName: "Error",
+        errStack: expect.any(String) as string,
+        queueName: JOBS_QUEUE_NAME,
+        workerNumber: 1,
+      },
       "BullMQ worker error"
     );
     expect(mockLogger.error).toHaveBeenCalledWith(
       expect.objectContaining({
         attemptsMade: 2,
-        err: failedError,
+        errName: "Error",
+        errStack: expect.any(String) as string,
         jobId: "job-2",
         jobName: JOB_NAMES.testLog,
         queueName: JOBS_QUEUE_NAME,
@@ -211,7 +217,12 @@ describe("@formbricks/jobs runtime", () => {
     workerErrorHandler?.(workerError);
 
     expect(mockLogger.error).toHaveBeenCalledWith(
-      { err: workerError, queueName: AUTHZED_PROJECTION_QUEUE_NAME, workerNumber: 1 },
+      {
+        errName: "Error",
+        errStack: expect.any(String) as string,
+        queueName: AUTHZED_PROJECTION_QUEUE_NAME,
+        workerNumber: 1,
+      },
       "BullMQ worker error"
     );
 

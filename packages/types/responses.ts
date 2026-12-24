@@ -177,6 +177,8 @@ export const ZResponseTableData = z.object({
   tags: z.array(ZTag),
   language: z.string().nullable(),
   responseData: ZResponseData,
+  /** Form fields answers by element id: `responseData` also holds matrix answers under their row labels. */
+  formAnswers: ZResponseData,
   variables: ZResponseVariables,
   person: ZResponseContact.nullable(),
   contactAttributes: ZResponseContactAttributes,

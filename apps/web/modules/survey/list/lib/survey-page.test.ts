@@ -394,7 +394,10 @@ describe("getSurveyListPage", () => {
         sortBy: "updatedAt",
       })
     ).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith(prismaError, "Error getting paginated surveys");
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { errName: prismaError.name, errStack: expect.any(String) } },
+      "Error getting paginated surveys"
+    );
   });
 
   test("rethrows InvalidInputError unchanged", async () => {

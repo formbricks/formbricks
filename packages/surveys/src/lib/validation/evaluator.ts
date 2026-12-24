@@ -1,7 +1,16 @@
 import type { TFunction } from "i18next";
 import type { TResponseData, TResponseDataValue } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
-import type { TSurveyElement } from "@formbricks/types/surveys/elements";
+import type {
+  TSurveyElement,
+  TSurveyFormFieldsElement,
+  TSurveyOpenTextElement,
+} from "@formbricks/types/surveys/elements";
+import {
+  getFormFieldAnswer,
+  isFormRequired,
+  listFormFieldAnswers,
+} from "@formbricks/types/surveys/form-fields";
 import { getElementOptionsNotShownFromRecord } from "@formbricks/types/surveys/not-shown-record";
 import {
   type TElementOptionsNotShown,
@@ -594,6 +603,70 @@ const dropNotOfferedAnswers = (
 };
 
 /**
+ * The browser only takes digits in a number field; a prefilled link or an API caller can send any text. The
+ * smallest and largest number rules read it with `parseFloat`, so text the two read differently (`0x10` is
+ * 16 or 0) is refused as well.
+ */
+const isWrongNumber = (field: TSurveyOpenTextElement, answer: string): boolean => {
+  if (field.inputType !== "number" || answer.trim() === "") return false;
+  const number = Number(answer);
+  return !Number.isFinite(number) || number !== Number.parseFloat(answer);
+};
+
+/**
+ * With "any is true", the input type is checked first and on its own: a passing length rule must not let
+ * a wrong email address through.
+ */
+const validateFormField = (
+  field: TSurveyOpenTextElement,
+  answer: string,
+  languageCode: string,
+  options?: TValidationOptions
+): TValidationError[] => {
+  const check = (element: TSurveyOpenTextElement) =>
+    validateElementResponse(element, answer, languageCode, options).errors;
+  if (isWrongNumber(field, answer)) {
+    const t = getTranslations(languageCode);
+    // `ruleType` is structural only, as it is for "required": a number has no rule of its own.
+    return [{ ruleId: "__implicit_number__", ruleType: "minValue", message: t("errors.invalid_format") }];
+  }
+  if (field.validation?.logic !== "or") return check(field);
+
+  const typeErrors = check({ ...field, validation: undefined });
+  return typeErrors.length > 0 ? typeErrors : check({ ...field, inputType: "text" });
+};
+
+/**
+ * Each form field is checked as the open text question it amounts to, with its own rules and its own
+ * All / Any switch; the form is valid when every field is. A form with only optional fields that a rule made
+ * required (`requireAnswer`) requires all of them, which is what the form then shows.
+ */
+const validateFormFields = (
+  element: TSurveyFormFieldsElement,
+  value: TResponseDataValue,
+  languageCode: string,
+  options?: TValidationOptions
+): TValidationResult => {
+  const requiresAll = element.required && !isFormRequired(element.fields);
+  const errors = listFormFieldAnswers(element, value).flatMap(({ field, value: answer }) => {
+    const asOpenText: TSurveyOpenTextElement = {
+      id: element.id,
+      type: TSurveyElementTypeEnum.OpenText,
+      headline: field.label,
+      required: field.required || requiresAll,
+      inputType: field.inputType,
+      charLimit: { enabled: false },
+      validation: field.validation,
+    };
+    return validateFormField(asOpenText, answer ?? "", languageCode, options).map((error) => ({
+      ...error,
+      fieldId: field.id,
+    }));
+  });
+  return { valid: errors.length === 0, errors };
+};
+
+/**
  * Single entrypoint for validating an element's response value.
  * Called by block-conditional.tsx during form submission.
  *
@@ -609,6 +682,10 @@ export const validateElementResponse = (
   languageCode: string,
   options?: TValidationOptions
 ): TValidationResult => {
+  if (element.type === TSurveyElementTypeEnum.FormFields) {
+    return validateFormFields(element, value, languageCode, options);
+  }
+
   const errors: TValidationError[] = [];
   // Always create translation function from surveys package's i18n instance
   const t: TFunction = getTranslations(languageCode);
@@ -619,24 +696,13 @@ export const validateElementResponse = (
     errors.push(requiredError);
   }
 
-  const singleSelectOtherError = validateSingleSelectOtherValue(element, value, languageCode, t);
-  if (singleSelectOtherError) {
-    errors.push(singleSelectOtherError);
-  }
-
-  const multiSelectOtherError = validateMultiSelectOtherValue(element, value, t);
-  if (multiSelectOtherError) {
-    errors.push(multiSelectOtherError);
-  }
-
-  const rankingOtherError = validateRankingOtherValue(element, value, t);
-  if (rankingOtherError) {
-    errors.push(rankingOtherError);
-  }
-
-  const invalidOptionError = validateChoiceMembership(element, value, t);
-  if (invalidOptionError) {
-    errors.push(invalidOptionError);
+  for (const error of [
+    validateSingleSelectOtherValue(element, value, languageCode, t),
+    validateMultiSelectOtherValue(element, value, t),
+    validateRankingOtherValue(element, value, t),
+    validateChoiceMembership(element, value, t),
+  ]) {
+    if (error) errors.push(error);
   }
 
   // Validation rules apply to matrix elements regardless of required status
@@ -737,3 +803,27 @@ export const getFirstErrorMessage = (
   const errors = errorMap[elementId];
   return errors?.[0]?.message;
 };
+
+/** The first error of each form field, by field id: a Form fields element shows each next to its field. */
+export const getFormFieldErrorMessages = (
+  errorMap: TValidationErrorMap,
+  elementId: string
+): Record<string, string> => {
+  const messages = Object.create(null) as Record<string, string>;
+  for (const { fieldId, message } of errorMap[elementId] ?? []) {
+    if (fieldId !== undefined) messages[fieldId] ??= message;
+  }
+  return messages;
+};
+
+/** The errors about form fields whose answer is the same as before: editing one field leaves the others' errors. */
+export const getUnchangedFieldErrors = (
+  errors: TValidationError[] | undefined,
+  previousAnswer: TResponseDataValue,
+  answer: TResponseDataValue
+): TValidationError[] =>
+  (errors ?? []).filter(
+    ({ fieldId }) =>
+      fieldId !== undefined &&
+      getFormFieldAnswer(previousAnswer, fieldId) === getFormFieldAnswer(answer, fieldId)
+  );

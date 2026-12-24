@@ -104,3 +104,29 @@ describe("mapResponsesToTableData", () => {
     expect(row.variables).toEqual({ score: 7 });
   });
 });
+
+describe("mapResponsesToTableData: form fields", () => {
+  const form = {
+    id: "form",
+    type: TSurveyElementTypeEnum.FormFields,
+    headline: { default: "About you" },
+    fields: [{ id: "company", label: { default: "Company" } }],
+  };
+  const matrix = { id: "matrix", type: TSurveyElementTypeEnum.Matrix };
+
+  test.each([
+    ["before", [form, matrix]],
+    ["after", [matrix, form]],
+  ])("keeps a form %s a matrix apart from a row label equal to its id", (_, elements) => {
+    const survey = {
+      id: "survey1",
+      embeddedFields: [],
+      blocks: [{ id: "b1", elements }],
+    } as unknown as TSurvey;
+    const data = { form: { company: "Acme" }, matrix: { form: "Good" } };
+    const [row] = mapResponsesToTableData([{ ...response("r1"), data, variables: {} }], survey, "en-US");
+
+    expect(row.formAnswers.form).toEqual({ company: "Acme" });
+    expect(row.responseData.form).toBe("Good");
+  });
+});

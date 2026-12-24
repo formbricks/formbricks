@@ -54,6 +54,14 @@ describe("dataHeaderCells with Display questions", () => {
     expect(headers[0]).toBe("response_id");
   });
 
+  test("a form field's column asks the question and names its field", () => {
+    const formField = { id: "site", label: "Website" };
+    const column = { ...questionColumn, option: undefined, formField };
+    expect(dataHeaderCells([column], "codes", "codes", "text")).toEqual([
+      `${column.question?.headline} – Website`,
+    ]);
+  });
+
   test("Text and code joins the name and the text, the same in the labels and the codes table", () => {
     const index = columns.indexOf(questionColumn);
     const expected = `${questionColumn.name}; ${questionColumn.question?.headline} – ${questionColumn.option?.label}`;

@@ -77,7 +77,7 @@ export const sendVerificationNewEmail = async (
       html,
     });
   } catch (error) {
-    logger.error(error, "Error in sendVerificationNewEmail");
+    logger.error({ err: loggableError(error) }, "Error in sendVerificationNewEmail");
     throw error;
   }
 };
@@ -154,7 +154,7 @@ export const sendVerificationEmail = async (
       html,
     });
   } catch (error) {
-    logger.error(error, "Error in sendVerificationEmail");
+    logger.error({ err: loggableError(error) }, "Error in sendVerificationEmail");
     throw error; // Re-throw the error to maintain the original behavior
   }
 };

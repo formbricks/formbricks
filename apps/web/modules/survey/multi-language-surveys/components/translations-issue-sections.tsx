@@ -22,12 +22,12 @@ export type TPreviewNaming = {
 };
 
 /** A question is named in a report line by its words in the editor, not by its id. */
-const nameIssueElement = (issue: TTranslationsIssue, survey: TSurvey): TTranslationsIssue => {
+const nameIssueElement = (issue: TTranslationsIssue, survey: TSurvey, t: TFunction): TTranslationsIssue => {
   const elementId = issue.params?.elementId;
   if (typeof elementId !== "string") return issue;
   const element = survey.blocks.flatMap((block) => block.elements).find(({ id }) => id === elementId);
   return element
-    ? { ...issue, params: { ...issue.params, elementId: describeQuestion(element, survey) } }
+    ? { ...issue, params: { ...issue.params, elementId: describeQuestion(element, survey, t) } }
     : issue;
 };
 
@@ -96,7 +96,11 @@ export const TranslationsIssueSections = ({
                   className="flex items-start gap-2 text-xs text-slate-600">
                   <Icon className={`mt-0.5 size-3.5 shrink-0 ${iconClassName}`} aria-hidden />
                   <span>
-                    {getTranslationsIssueLine(nameIssueElement(issue, naming.survey), t, naming.nameLanguage)}
+                    {getTranslationsIssueLine(
+                      nameIssueElement(issue, naming.survey, t),
+                      t,
+                      naming.nameLanguage
+                    )}
                   </span>
                 </li>
               ))}

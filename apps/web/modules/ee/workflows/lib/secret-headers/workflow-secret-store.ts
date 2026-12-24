@@ -1,7 +1,11 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
-import { type TWorkflowStoredSecret, collectWorkflowSecretIds } from "@formbricks/workflows";
+import {
+  type TWorkflowExecutableDefinition,
+  type TWorkflowStoredSecret,
+  collectWorkflowSecretIds,
+} from "@formbricks/workflows";
 import type { WorkflowSecretStore } from "@formbricks/workflows/server";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { symmetricDecrypt, symmetricEncrypt } from "@/lib/crypto";
@@ -25,7 +29,7 @@ const readVersionSecretIds = async (
   workspaceId: string
 ): Promise<string[]> => {
   // Enable is rare and a workflow's versions are few, so reading their definitions here is cheap.
-  const versions = await client.workflowVersion.findMany({
+  const versions: { definition: TWorkflowExecutableDefinition }[] = await client.workflowVersion.findMany({
     where: { workflowId, workspaceId },
     select: { definition: true },
   });

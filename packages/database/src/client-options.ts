@@ -25,6 +25,8 @@ import { DEFAULT_POOL_ACQUIRE_TIMEOUT_MS, MAX_TIMER_MS, createPrismaPgAdapter } 
  * column of a response, so without this they would grow a field on the day the column exists.
  */
 export const PRISMA_GLOBAL_OMIT = {
+  // Internal allocation history, selected explicitly by the survey editor and save paths.
+  survey: { highestQuestionNumber: true },
   response: { ingestFlags: true, notShown: true, calBookings: true, inviteId: true },
 } as const;
 

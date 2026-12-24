@@ -34,8 +34,8 @@ const withSurvey = (patch: (survey: TSurvey) => void): TSurvey => {
 const issuePaths = (survey: TSurvey) =>
   (ZSurvey.safeParse(survey).error?.issues ?? []).map((issue) => issue.path);
 
-const element = <T>(survey: TSurvey, blockIdx: number, elementIdx: number) =>
-  survey.blocks[blockIdx].elements[elementIdx] as T;
+const element = (survey: TSurvey, blockIdx: number, elementIdx: number): unknown =>
+  survey.blocks[blockIdx].elements[elementIdx];
 
 type TWithChoices = { choices: { showIf?: TConditionGroup; hidden?: boolean }[] };
 type TWithMatrix = {
@@ -63,8 +63,8 @@ describe("option show-if in the fixture survey", () => {
 describe("the option show-if reference rule", () => {
   test("an option may use an earlier block and a question above its question on the page", () => {
     const survey = withSurvey((draft) => {
-      element<TWithChoices>(draft, 4, 2).choices[0].showIf = submitted("fav");
-      element<TWithChoices>(draft, 4, 2).choices[1].showIf = submitted("hours");
+      (element(draft, 4, 2) as TWithChoices).choices[0].showIf = submitted("fav");
+      (element(draft, 4, 2) as TWithChoices).choices[1].showIf = submitted("hours");
     });
 
     expect(issuePaths(survey)).toEqual([]);
@@ -72,7 +72,7 @@ describe("the option show-if reference rule", () => {
 
   test("an option may not use its own question", () => {
     const survey = withSurvey((draft) => {
-      element<TWithChoices>(draft, 4, 2).choices[1].showIf = submitted("bundle");
+      (element(draft, 4, 2) as TWithChoices).choices[1].showIf = submitted("bundle");
     });
     const issues = ZSurvey.safeParse(survey).error?.issues ?? [];
 
@@ -84,7 +84,7 @@ describe("the option show-if reference rule", () => {
 
   test("an option may not use a question below its question on the page", () => {
     const survey = withSurvey((draft) => {
-      element<TWithChoices>(draft, 4, 0).choices[0].showIf = submitted("email");
+      (element(draft, 4, 0) as TWithChoices).choices[0].showIf = submitted("email");
     });
 
     expect(issuePaths(survey)).toEqual([
@@ -94,7 +94,7 @@ describe("the option show-if reference rule", () => {
 
   test("an option may not use a later block", () => {
     const survey = withSurvey((draft) => {
-      element<TWithChoices>(draft, 0, 0).choices[2].showIf = submitted("hours");
+      (element(draft, 0, 0) as TWithChoices).choices[2].showIf = submitted("hours");
     });
 
     expect(issuePaths(survey)).toEqual([
@@ -104,8 +104,8 @@ describe("the option show-if reference rule", () => {
 
   test("matrix rows and columns follow the rule, each at its own path", () => {
     const survey = withSurvey((draft) => {
-      element<TWithMatrix>(draft, 5, 2).rows[0].showIf = submitted("ad_pick");
-      element<TWithMatrix>(draft, 5, 2).columns[1].showIf = submitted("brand_rank");
+      (element(draft, 5, 2) as TWithMatrix).rows[0].showIf = submitted("ad_pick");
+      (element(draft, 5, 2) as TWithMatrix).columns[1].showIf = submitted("brand_rank");
     });
 
     expect(issuePaths(survey)).toEqual([
@@ -116,8 +116,8 @@ describe("the option show-if reference rule", () => {
 
   test("picture choices and ranking options follow the rule", () => {
     const survey = withSurvey((draft) => {
-      element<TWithChoices>(draft, 5, 3).choices[0].showIf = submitted("ad_pick");
-      element<TWithChoices>(draft, 5, 4).choices[0].showIf = submitted("ad_pick");
+      (element(draft, 5, 3) as TWithChoices).choices[0].showIf = submitted("ad_pick");
+      (element(draft, 5, 4) as TWithChoices).choices[0].showIf = submitted("ad_pick");
     });
 
     expect(issuePaths(survey)).toEqual([
@@ -128,8 +128,8 @@ describe("the option show-if reference rule", () => {
 
   test("the operand checks of logic apply, at the option's show-if", () => {
     const survey = withSurvey((draft) => {
-      element<TWithChoices>(draft, 4, 2).choices[0].showIf = submitted("no_such_question");
-      element<TWithChoices>(draft, 4, 2).choices[1].showIf = {
+      (element(draft, 4, 2) as TWithChoices).choices[0].showIf = submitted("no_such_question");
+      (element(draft, 4, 2) as TWithChoices).choices[1].showIf = {
         id: "optshowifgroup0000000002",
         connector: "and",
         conditions: [
@@ -148,12 +148,14 @@ describe("the option show-if reference rule", () => {
 
   test("the reserved options `other` and `none` may carry a show-if and be Hidden", () => {
     const survey = withSurvey((draft) => {
-      const services = element<{ choices: { id: string; label: unknown; hidden?: boolean }[] }>(draft, 0, 0);
+      const services = element(draft, 0, 0) as {
+        choices: { id: string; label: unknown; hidden?: boolean }[];
+      };
       services.choices.push(
         { id: "other", label: { default: "Other" }, hidden: true },
         { id: "none", label: { default: "None of these" } }
       );
-      element<TWithChoices>(draft, 4, 0).choices.push({
+      (element(draft, 4, 0) as TWithChoices).choices.push({
         id: "other",
         label: { default: "Other" },
         showIf: submitted("services"),

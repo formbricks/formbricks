@@ -19,7 +19,6 @@ import {
   isCustomCssValidationRequest,
 } from "@/app/api/v3/lib/custom-css-rate-limit";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
-import { loggableError } from "@/app/api/v3/lib/loggable-error";
 import { applyV3OperationRateLimit, rateLimitedResponse } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   type InvalidParam,
@@ -51,6 +50,7 @@ import { WorkspaceSurveyLimitError } from "@/lib/survey/visibility/limit";
 import { isAwaitingProjection } from "@/lib/survey/visibility/policy";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { SurveyWriteAfterCommitError } from "@/lib/survey/write-transaction";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { type TCustomCssPreview, previewCustomCss } from "@/modules/custom-css/lib/service";
 import { getCreativeCssRoot } from "@/modules/ee/creatives/lib/custom-css";
@@ -803,7 +803,7 @@ export async function getV3Survey({
       });
     } catch (error) {
       if (error instanceof V3SurveyLanguageError) {
-        log.warn({ statusCode: 400, detail: error.message, lang }, "Invalid survey language selector");
+        log.warn({ statusCode: 400, detail: loggableError(error), lang }, "Invalid survey language selector");
         return problemBadRequest(requestId, error.message, {
           instance,
           invalid_params: [
@@ -817,7 +817,7 @@ export async function getV3Survey({
       }
 
       if (error instanceof V3SurveyUnsupportedShapeError) {
-        log.warn({ statusCode: 400, detail: error.message }, "Unsupported v3 survey shape");
+        log.warn({ statusCode: 400, detail: loggableError(error) }, "Unsupported v3 survey shape");
         return problemBadRequest(requestId, error.message, {
           instance,
           invalid_params: [

@@ -111,7 +111,7 @@ export const useWorkflowHistory = ({ shortcutsEnabled }: { shortcutsEnabled: boo
   }, [undo, undoesTo, setUndoForToasts]);
 
   useEffect(() => {
-    if (!shortcutsEnabled) return;
+    if (!shortcutsEnabled) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       const action = getHistoryShortcut(event);
       if (!action) return;

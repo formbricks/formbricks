@@ -43,12 +43,13 @@ describe("fillMissingCodes: question codes", () => {
     expect(codesOf(result)).toEqual(["q1", "q5", "q4"]);
   });
 
-  test("a deleted tail frees its number: q1, q2 left, the new question is q3", () => {
+  test("a saved maximum survives deletion and the next reserved name is skipped", () => {
     const result = fillMissingCodes(
       [block("b1", open("a", { code: "q1" }), open("b", { code: "q2" }), open("new"))],
-      []
+      ["Q6"],
+      { status: "paused", highestQuestionNumber: 5 }
     );
-    expect(codesOf(result)).toEqual(["q1", "q2", "q3"]);
+    expect(codesOf(result)).toEqual(["q1", "q2", "q7"]);
   });
 
   test("is not fooled by upper case or a longer code that starts with q and a number", () => {

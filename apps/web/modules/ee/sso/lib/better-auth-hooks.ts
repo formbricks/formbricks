@@ -244,7 +244,10 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
         // getIsFreshInstance writes the marker too once it sees a user.
         if (decision.wasFreshInstance) {
           await markInstanceSetupCompleted().catch((error: unknown) =>
-            logger.error({ err: error, userId: user.id }, "Failed to record that the instance is set up")
+            logger.error(
+              { ...loggableError(error), userId: user.id },
+              "Failed to record that the instance is set up"
+            )
           );
         }
 
@@ -275,7 +278,7 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
             organizationId: decision.organizationId,
             provisioningFailed,
           });
-          if (user.emailVerified === false) {
+          if (!user.emailVerified) {
             recordUnverifiedSsoSignup({
               userId: user.id,
               organizationId: decision.organizationId,

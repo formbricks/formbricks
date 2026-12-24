@@ -1,4 +1,5 @@
 import * as React from "react";
+import { isTypedLetter } from "@/lib/number-input";
 import { FB_PART } from "@/lib/parts";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,13 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input(
         ref={ref}
         type={type}
         dir={dir}
+        onBeforeInput={
+          type === "number"
+            ? (event) => {
+                if (isTypedLetter(event.nativeEvent)) event.preventDefault();
+              }
+            : undefined
+        }
         data-slot="input"
         data-fb-part={FB_PART.input}
         className={cn(

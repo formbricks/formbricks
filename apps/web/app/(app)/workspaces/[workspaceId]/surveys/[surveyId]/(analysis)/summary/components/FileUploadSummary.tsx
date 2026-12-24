@@ -6,10 +6,10 @@ import { useTranslation } from "react-i18next";
 import { TSurvey, TSurveyElementSummaryFileUpload } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import { timeSince } from "@/lib/time";
 import { getOriginalFileNameFromUrl } from "@/modules/storage/url-helpers";
 import { Button } from "@/modules/ui/components/button";
 import { EmptyState } from "@/modules/ui/components/empty-state";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 import { ElementSummaryHeader } from "./ElementSummaryHeader";
 import { SummaryResponseContact } from "./SummaryResponseContact";
 
@@ -22,6 +22,7 @@ interface FileUploadSummaryProps {
 export const FileUploadSummary = ({ elementSummary, survey, locale }: FileUploadSummaryProps) => {
   const [visibleResponses, setVisibleResponses] = useState(10);
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
   const { workspace } = useWorkspace();
   const handleLoadMore = () => {
     // Increase the number of visible responses by 10, not exceeding the total number of responses

@@ -4,6 +4,7 @@ import type { TDocumentPlanFailure } from "./plan-checks";
 import {
   DOCUMENT_PLAN_ELEMENT_TYPES,
   DOCUMENT_PLAN_FORM_FIELDS,
+  DOCUMENT_PLAN_INPUT_TYPES,
   DOCUMENT_PLAN_OPERATORS,
 } from "./plan-schema";
 
@@ -124,7 +125,8 @@ export function buildDocumentPlanSystemPrompt(kind: TDocumentKind): string {
     "- A date: date with format M-d-y, d-M-y or y-M-d as the file shows (YYYY/MM/DD is y-M-d). A time of day is openText.",
     "- Ranking: ranking, 2 to 25 options. A grid of statements by a scale: matrix, statements in options, scale in columns.",
     "- File upload: fileUpload. Consent with a single checkbox: consent, the text to agree to in subheader. A text with no answer: cta.",
-    `- An address form: address. A contact details form (name, email, phone, company): contactInfo. Each field the file lists is an option, its field one of ${DOCUMENT_PLAN_FORM_FIELDS.address.join(", ")} for address, ${DOCUMENT_PLAN_FORM_FIELDS.contactInfo.join(", ")} for contactInfo, each field once; leave out a listed field none of these fits. A form that lists no fields: skipped.`,
+    `- An address form: address. A contact details form (name, email, phone, company): contactInfo. Each field the file lists is an option, its field one of ${DOCUMENT_PLAN_FORM_FIELDS.address.join(", ")} for address, ${DOCUMENT_PLAN_FORM_FIELDS.contactInfo.join(", ")} for contactInfo, each field once. Use these two only when every listed field fits. A form that lists no fields: skipped.`,
+    `- One question with several labelled text answers of any other kind (Organization name and Website, a full name and an email): formFields. Each labelled answer is an option, in the file's order, its field one of ${DOCUMENT_PLAN_INPUT_TYPES.join(", ")}. Blank lines or underscores to write on are not part of a label.`,
     "",
     `Operators: ${DOCUMENT_PLAN_OPERATORS.join(", ")}. isAnyOf takes several values; isSubmitted and isSkipped take none.`,
     "",
@@ -151,12 +153,10 @@ const FAILURE_HINTS: Record<TDocumentPlanFailure, string> = {
   missing_headline: "a text has no piece in the default language",
   role_not_for_type: "it set options, columns or labels its kind does not use",
   too_few_options:
-    "too few options for its kind (a choice or ranking needs 2, a matrix its statements in options and at least 2 columns, an address or contactInfo its fields); take them from following[] when they are on the next lines",
+    "too few options for its kind (a choice or ranking needs 2, a matrix its statements in options and at least 2 columns, a form its fields); take them from following[] when they are on the next lines",
   too_many_options: "too many options for its kind (ranking takes at most 25)",
   invalid_range: "its range does not fit its kind (rating 3, 4, 5, 6, 7 or 10; csat 5; ces 5 or 7)",
   silent_answer: "your previous answer listed no question and no skip; plan every question in lines[]",
-  invalid_field:
-    "each option of an address or contactInfo needs its field, one of the kind's own, each field once",
 };
 
 export function buildDocumentPlanPrompt(params: {

@@ -1,10 +1,14 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
 import { err, ok } from "@formbricks/types/error-handlers";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 
 export const getSurveyQuestions = reactCache(async (surveyId: string) => {
   try {
-    const survey = await prisma.survey.findUnique({
+    const survey: Pick<
+      TSurvey,
+      "questions" | "blocks" | "workspaceId" | "isAnonymizeResponsesEnabled"
+    > | null = await prisma.survey.findUnique({
       where: {
         id: surveyId,
       },

@@ -16,8 +16,9 @@ import {
   OperationNotAllowedError,
   ResourceNotFoundError,
 } from "@formbricks/types/errors";
+import type { TBaseFilters } from "@formbricks/types/segment";
 import { withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
-import { TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
+import { type TSurvey, TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import {
   getOrganizationByWorkspaceId,
@@ -30,6 +31,7 @@ import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context
 import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { WorkspaceSurveyLimitError, assertWorkspaceSurveyLimit } from "@/lib/survey/visibility/limit";
 import { type TSurveyVisibilityFilter, buildSurveyAccessWhere } from "@/lib/survey/visibility/predicate";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getTranslate } from "@/lingodotdev/server";
 import { resolveCopiedBrandKit } from "@/modules/brand-kits/lib/copied-kit";
@@ -554,8 +556,9 @@ const assertCopiedSegmentVisible = async (
   target: TCopyTarget,
   { userId, organizationId }: { userId: string; organizationId: string }
 ): Promise<void> => {
+  const filters: TBaseFilters = segment.filters;
   await assertSegmentSurveyFiltersVisible(
-    segment.filters,
+    filters,
     target.targetWorkspaceId,
     await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
     isSegmentShared(segment, target) ? segment.id : undefined
@@ -571,7 +574,7 @@ const getTargetOrganizationId = async (targetWorkspaceId: string): Promise<strin
 /** The error a failed copy surfaces: database errors and the survey limit mapped, anything else as is. */
 const toCopySurveyError = (error: unknown): unknown => {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    logger.error(error, "Error copying survey to other workspace");
+    logger.error({ err: loggableError(error) }, "Error copying survey to other workspace");
     return new DatabaseError(error.message);
   }
   if (error instanceof WorkspaceSurveyLimitError) {
@@ -670,7 +673,8 @@ export const copySurveyToOtherWorkspace = async (
 
     // ENG-6782: the copy keeps every code; an older survey that never had any is coded here.
     // ADR 0069: the copy has no answers yet, so it starts without the source's earlier texts.
-    const copiedBlocks = fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(existingSurvey.blocks)), {
+    const sourceBlocks: TSurvey["blocks"] = existingSurvey.blocks;
+    const copiedBlocks = fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(sourceBlocks)), {
       embeddedFields: copiedEmbeddedFields,
     });
     const mediaCheck = checkForInvalidMediaInBlocks(copiedBlocks);
@@ -862,7 +866,7 @@ export const getSurveyCount = reactCache(
       return surveyCount;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error getting survey count");
+        logger.error({ err: loggableError(error) }, "Error getting survey count");
         throw new DatabaseError(error.message);
       }
 
@@ -887,7 +891,7 @@ export const getWorkspaceSurveyCount = reactCache(
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error counting the workspace's surveys");
+        logger.error({ err: loggableError(error) }, "Error counting the workspace's surveys");
         throw new DatabaseError(error.message);
       }
 

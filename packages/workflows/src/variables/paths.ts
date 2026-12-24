@@ -28,7 +28,8 @@ export const WORKFLOW_PATH_SEGMENT_PATTERN_SOURCE = "[A-Za-z0-9_-]+";
 
 /**
  * A whole Variable path as a regex source without anchors, for recall tokens:
- * `payload.a.b`, `steps.<stepId>…`, `response.<questionId>`, `schedule.<value>`.
+ * `payload.a.b`, `steps.<stepId>…`, `response.<questionId>`, `response.<questionId>.<fieldId>` (one form
+ * field of a Form fields question, ADR 0112), `schedule.<value>`.
  */
 export const WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE = String.raw`(?:payload|steps|response|schedule)(?:\.${WORKFLOW_PATH_SEGMENT_PATTERN_SOURCE})+`;
 
@@ -123,8 +124,12 @@ export const parseWorkflowVariablePath = (path: string): TParsedWorkflowVariable
     }
   }
 
-  if (source === "response" && segments.length !== 1) {
-    return { ok: false, error: "A response Variable names exactly one question: response.<questionId>" };
+  if (source === "response" && segments.length > 2) {
+    return {
+      ok: false,
+      error:
+        "A response Variable names one question, or one field of a form: response.<questionId> or response.<questionId>.<fieldId>",
+    };
   }
 
   if (
@@ -197,6 +202,7 @@ export const resolveWorkflowVariable = (
       const data = context.response?.data;
       const [questionId] = parsed.segments;
       if (!data || !Object.hasOwn(data, questionId)) return MISSING;
+      if (parsed.segments.length > 1) return readObjectPath(data, parsed.segments);
       const value = data[questionId];
       return value === undefined || value === null ? MISSING : { found: true, value };
     }

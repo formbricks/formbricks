@@ -5,6 +5,7 @@ import { logger } from "@formbricks/logger";
 import { DatabaseError } from "@formbricks/types/errors";
 import { verifyInviteToken } from "@/lib/jwt";
 import { createMembership } from "@/lib/membership/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { createTeamMembership } from "@/modules/auth/signup/lib/team";
 import { InviteWithCreator } from "@/modules/auth/signup/types/invites";
 import {
@@ -168,7 +169,7 @@ export const getIsValidInviteToken = reactCache(async (inviteId: string): Promis
     }
     return true;
   } catch (err) {
-    logger.error(err, "Error getting invite");
+    logger.error({ err: loggableError(err) }, "Error getting invite");
     return false;
   }
 });
@@ -199,7 +200,10 @@ export const resolveInviteMatch = async (
     if (invitedEmail.trim().toLowerCase() !== email.trim().toLowerCase()) return "email_mismatch";
     return (await getIsValidInviteToken(inviteId)) ? "valid" : "invalid_or_expired";
   } catch (error) {
-    logger.warn(error, "Invite token verification failed during sign-up domain check");
+    logger.warn(
+      { err: loggableError(error) },
+      "Invite token verification failed during sign-up domain check"
+    );
     return "verification_error";
   }
 };

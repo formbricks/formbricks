@@ -1,0 +1,9 @@
+type: string
+maxLength: 40
+pattern: ^[a-z][a-z0-9_]*$
+description: >-
+  Field code, the column name the field carries in exports and its key in webhooks and integrations.
+  Optional: filled in on write from the question code and the field's position (`q5_1`). Same format as a
+  question code, at most 40 characters, and unique among the survey's field codes, question codes,
+  Embedded Data names, Question IDs and the export columns other questions derive, ignoring case. Locked
+  once the survey is published.

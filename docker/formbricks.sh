@@ -150,6 +150,8 @@ upsert_dotenv_var() {
 
   touch "$env_file"
   chmod 600 "$env_file"
+  # Replace the file itself when .env is a symlink, not the link.
+  env_file=$(readlink -f "$env_file") || return 1
   tmp_file=$(mktemp)
 
   # Pass the serialized value verbatim. awk -v interprets backslash escapes in credentials.
@@ -179,6 +181,128 @@ write_rustfs_env_file() {
   upsert_dotenv_var "FORMBRICKS_RUSTFS_BUCKET_NAME" "$rustfs_bucket_name" "$env_file"
   upsert_dotenv_var "FORMBRICKS_RUSTFS_POLICY_NAME" "$rustfs_policy_name" "$env_file"
   upsert_dotenv_var "FORMBRICKS_RUSTFS_REGION" "us-east-1" "$env_file"
+}
+
+# Drops every assignment of a key from a .env file, in any form Compose accepts.
+remove_dotenv_var() {
+  local key="$1"
+  local env_file="${2:-.env}"
+  local tmp_file
+
+  [ -f "$env_file" ] || return 0
+  env_file=$(readlink -f "$env_file") || return 1
+  tmp_file=$(mktemp) || return 1
+  awk -v key="$key" '$0 !~ "^[[:space:]]*(export[[:space:]]+)?" key "[[:space:]]*[=:]" { print }' \
+    "$env_file" >"$tmp_file" && chmod 600 "$tmp_file" && mv "$tmp_file" "$env_file"
+}
+
+storage_setting_keys=(S3_ACCESS_KEY S3_SECRET_KEY S3_REGION S3_BUCKET_NAME S3_ENDPOINT_URL S3_FORCE_PATH_STYLE)
+
+# Sets one of the app's S3_* settings in .env, which the app services of docker-compose.yml load with `env_file`. An
+# empty value removes the key, so a rerun does not keep the previous answer.
+set_storage_setting() {
+  local key="$1"
+  local value="$2"
+  local env_file="${3:-.env}"
+
+  remove_dotenv_var "$key" "$env_file" || return 1
+  [ -n "$value" ] || return 0
+  upsert_dotenv_var "$key" "$(serialize_dotenv_value "$value")" "$env_file"
+}
+
+write_external_s3_settings() {
+  local env_file="${1:-.env}"
+  local force_path_style=""
+
+  # S3-compatible services need path-style URLs. AWS S3, which has no endpoint here, does not.
+  if [ -n "$ext_s3_endpoint" ]; then
+    force_path_style=1
+  fi
+  set_storage_setting S3_ACCESS_KEY "$ext_s3_access_key" "$env_file" &&
+    set_storage_setting S3_SECRET_KEY "$ext_s3_secret_key" "$env_file" &&
+    set_storage_setting S3_REGION "$ext_s3_region" "$env_file" &&
+    set_storage_setting S3_BUCKET_NAME "$ext_s3_bucket" "$env_file" &&
+    set_storage_setting S3_ENDPOINT_URL "$ext_s3_endpoint" "$env_file" &&
+    set_storage_setting S3_FORCE_PATH_STYLE "$force_path_style" "$env_file"
+}
+
+# Points the app at the bundled RustFS. The settings refer to the FORMBRICKS_RUSTFS_* values, so call this once those
+# are in .env. Each key is removed first, which puts its new line below the values it refers to.
+write_rustfs_app_settings() {
+  local endpoint_url="$1"
+  local env_file="${2:-.env}"
+  local setting
+
+  for setting in S3_ACCESS_KEY:SERVICE_USER S3_SECRET_KEY:SERVICE_PASSWORD S3_REGION:REGION S3_BUCKET_NAME:BUCKET_NAME; do
+    remove_dotenv_var "${setting%%:*}" "$env_file" || return 1
+    upsert_dotenv_var "${setting%%:*}" "\"\${FORMBRICKS_RUSTFS_${setting#*:}}\"" "$env_file" || return 1
+  done
+  set_storage_setting S3_ENDPOINT_URL "$endpoint_url" "$env_file" &&
+    set_storage_setting S3_FORCE_PATH_STYLE 1 "$env_file"
+}
+
+# Drops the app's settings for the bundled RustFS, for a rerun that turns file uploads off: the new docker-compose.yml
+# has no RustFS for them to reach. Settings for any other storage stay.
+remove_rustfs_app_settings() {
+  local env_file="${1:-.env}"
+  local key
+
+  grep -Eq '^S3_ACCESS_KEY="?\$\{FORMBRICKS_RUSTFS_SERVICE_USER\}"?$' "$env_file" || return 0
+  for key in "${storage_setting_keys[@]}"; do
+    remove_dotenv_var "$key" "$env_file" || return 1
+  done
+}
+
+# Lists the S3_* settings the app has a value for, from a rendered Compose model on stdin.
+rendered_storage_settings() {
+  jq -r '.services.formbricks.environment // {} | to_entries[]
+    | select((.key | IN($ARGS.positional[])) and .value != null and .value != "") | .key' --args "${storage_setting_keys[@]}"
+}
+
+# The 6.3.0 and 6.3.1 installers set up the bundled RustFS without giving the app its S3_* settings, so file uploads
+# were off. Adds them to .env when the app has none, from what the installer did write. One setting made by the
+# operator, in any file Compose loads, leaves all of them alone. External S3 answers were stored nowhere, so only the
+# operator can set them again. Run in the installation's directory. The old .env comes back unless the app then has every
+# setting, so a failure leaves uploads as they were and the next update tries again. It never holds back an update.
+repair_rustfs_app_settings() {
+  local rendered_config present files_host entrypoints env_file tmp_file="" backup_file="" scheme="http"
+
+  grep -q 'FORMBRICKS_RUSTFS_SERVICE_USER' .env || return 0
+  if ! rendered_config=$(sudo docker compose config --format json 2>/dev/null) ||
+    ! present=$(printf '%s' "$rendered_config" | rendered_storage_settings); then
+    echo "⚠️ Could not check whether the app has the settings for the bundled file storage. Continuing the update."
+    return 0
+  fi
+  if [ -n "$present" ] || ! printf '%s' "$rendered_config" | jq -e '.services.rustfs' >/dev/null; then
+    return 0
+  fi
+
+  files_host=$(printf '%s' "$rendered_config" |
+    jq -r '.services.rustfs.labels["traefik.http.routers.rustfs-s3.rule"] // ""' | sed -nE 's/^Host\(`([^`]+)`\)$/\1/p')
+  entrypoints=$(printf '%s' "$rendered_config" |
+    jq -r '.services.rustfs.labels["traefik.http.routers.rustfs-s3.entrypoints"] // ""')
+  if [[ ",${entrypoints// /}," == *,websecure,* ]]; then
+    scheme="https"
+  fi
+  # A symlinked .env stays a link: the file it points to is replaced, from a copy beside it.
+  if [ -n "$files_host" ] && env_file=$(readlink -f .env) &&
+    tmp_file=$(mktemp "$env_file.tmp.XXXXXX") && cp .env "$tmp_file" &&
+    backup_file=$(mktemp "$env_file.tmp.XXXXXX") && cp .env "$backup_file" &&
+    write_rustfs_app_settings "$scheme://$files_host" "$tmp_file" && mv "$tmp_file" "$env_file" &&
+    present=$(sudo docker compose config --format json 2>/dev/null | rendered_storage_settings) &&
+    [ "$(printf '%s\n' "$present" | grep -c .)" -eq "${#storage_setting_keys[@]}" ]; then
+    rm -f "$backup_file"
+    echo "🗄️  Connected the app to the bundled file storage: added the missing S3_* settings to .env."
+    return 0
+  fi
+  # The staged file is gone only once it replaced .env.
+  if [ -n "$tmp_file" ] && [ ! -e "$tmp_file" ]; then
+    mv "$backup_file" "$env_file" || echo "⚠️ Could not restore .env. Its previous version is in $backup_file."
+  else
+    rm -f ${tmp_file:+"$tmp_file"} ${backup_file:+"$backup_file"}
+  fi
+  echo "⚠️ The app is missing settings for the bundled file storage, so file uploads may not work. Set the S3_* settings yourself:"
+  echo "   https://formbricks.com/docs/self-hosting/configuration/file-uploads"
 }
 
 detect_docker_apt_repository() {
@@ -1329,11 +1453,11 @@ EOT
 
     if [[ $use_external_s3 == "y" ]]; then
       echo "🔧 Enter S3 configuration (leave Endpoint empty for AWS S3):"
-      read -p "   S3 Access Key: " ext_s3_access_key
-      read -s -p "   S3 Secret Key: " ext_s3_secret_key; echo "***"
-      read -p "   S3 Region (e.g., us-east-1): " ext_s3_region
-      read -p "   S3 Bucket Name: " ext_s3_bucket
-      read -p "   S3 Endpoint URL (leave empty if you are using AWS S3, otherwise please enter the endpoint URL of the third party S3 compatible storage service): " ext_s3_endpoint
+      read -r -p "   S3 Access Key: " ext_s3_access_key
+      read -r -s -p "   S3 Secret Key: " ext_s3_secret_key; echo "***"
+      read -r -p "   S3 Region (e.g., us-east-1): " ext_s3_region
+      read -r -p "   S3 Bucket Name: " ext_s3_bucket
+      read -r -p "   S3 Endpoint URL (leave empty if you are using AWS S3, otherwise please enter the endpoint URL of the third party S3 compatible storage service): " ext_s3_endpoint
       
       rustfs_storage="n"
     else
@@ -1355,7 +1479,7 @@ EOT
   else
     rustfs_storage="n"
     use_external_s3="n"
-    echo "⚠️ File uploads are disabled. Proceeding without S3-compatible storage configuration."
+    echo "⚠️ Proceeding without setting up file uploads."
   fi
 
   echo "📥 Downloading docker-compose.yml from Formbricks GitHub repository..."
@@ -1399,34 +1523,22 @@ EOT
 
   if [[ $use_external_s3 == "y" ]]; then
     echo "🚗 Configuring external S3..."
-    sed -i "s|# S3_ACCESS_KEY:|S3_ACCESS_KEY: \"$ext_s3_access_key\"|" docker-compose.yml
-    sed -i "s|# S3_SECRET_KEY:|S3_SECRET_KEY: \"$ext_s3_secret_key\"|" docker-compose.yml
-    sed -i "s|# S3_REGION:|S3_REGION: \"$ext_s3_region\"|" docker-compose.yml
-    sed -i "s|# S3_BUCKET_NAME:|S3_BUCKET_NAME: \"$ext_s3_bucket\"|" docker-compose.yml
-    if [[ -n $ext_s3_endpoint ]]; then
-      sed -i "s|# S3_ENDPOINT_URL:|S3_ENDPOINT_URL: \"$ext_s3_endpoint\"|" docker-compose.yml
-      # Ensure S3_FORCE_PATH_STYLE is enabled for S3-compatible endpoints
-      sed -E -i 's|^([[:space:]]*)#?[[:space:]]*S3_FORCE_PATH_STYLE:[[:space:]]*.*$|\1S3_FORCE_PATH_STYLE: 1|' docker-compose.yml
-    else
-      # Comment out S3_FORCE_PATH_STYLE for native AWS S3
-      sed -E -i 's|^([[:space:]]*)#?[[:space:]]*S3_FORCE_PATH_STYLE:[[:space:]]*.*$|\1# S3_FORCE_PATH_STYLE:|' docker-compose.yml
-    fi
+    write_external_s3_settings ".env"
     echo "🚗 External S3 configuration updated successfully!"
   elif [[ $rustfs_storage == "y" ]]; then
     echo "🚗 Configuring bundled RustFS..."
     write_rustfs_env_file ".env"
-    sed -i 's|# S3_ACCESS_KEY:|S3_ACCESS_KEY: "${FORMBRICKS_RUSTFS_SERVICE_USER}"|' docker-compose.yml
-    sed -i 's|# S3_SECRET_KEY:|S3_SECRET_KEY: "${FORMBRICKS_RUSTFS_SERVICE_PASSWORD}"|' docker-compose.yml
-    sed -i 's|# S3_REGION:|S3_REGION: "${FORMBRICKS_RUSTFS_REGION}"|' docker-compose.yml
-    sed -i 's|# S3_BUCKET_NAME:|S3_BUCKET_NAME: "${FORMBRICKS_RUSTFS_BUCKET_NAME}"|' docker-compose.yml
     if [[ $https_setup == "y" ]]; then
-      sed -i "s|# S3_ENDPOINT_URL:|S3_ENDPOINT_URL: \"https://$files_domain\"|" docker-compose.yml
+      write_rustfs_app_settings "https://$files_domain" ".env"
     else
-      sed -i "s|# S3_ENDPOINT_URL:|S3_ENDPOINT_URL: \"http://$files_domain\"|" docker-compose.yml
+      write_rustfs_app_settings "http://$files_domain" ".env"
     fi
-    # Ensure S3_FORCE_PATH_STYLE is enabled for RustFS
-    sed -E -i 's|^([[:space:]]*)#?[[:space:]]*S3_FORCE_PATH_STYLE:[[:space:]]*.*$|\1S3_FORCE_PATH_STYLE: 1|' docker-compose.yml
     echo "🚗 RustFS S3 configuration updated successfully!"
+  else
+    remove_rustfs_app_settings ".env"
+    if grep -Eq '^[[:space:]]*(export[[:space:]]+)?S3_[A-Z_]+[[:space:]]*[=:]' .env; then
+      echo "ℹ️  .env still has S3_* settings, so Formbricks keeps using that storage. Remove them to turn file uploads off."
+    fi
   fi
 
   # Step 1: Add Traefik labels to formbricks service
@@ -3106,6 +3218,8 @@ update_formbricks() {
   elif [[ $ipv6_status -ne 0 && $ipv6_status -ne 3 ]]; then
     echo "⚠️ Continuing the update with IPv6 left off on the Compose network."
   fi
+  # Past every gate too: the `up -d` below recreates the app with the settings this adds.
+  repair_rustfs_app_settings
   sudo docker compose down
   # `down` leaves the network in place while a container from outside the project is attached to it, and `up` cannot
   # then recreate it with IPv6: it fails and the stack stays down. Put the file back so `up` reuses the network.

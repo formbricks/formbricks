@@ -29,6 +29,7 @@ import {
 import { type TSurvey, type TSurveyStyling } from "@formbricks/types/surveys/types";
 import { WEBAPP_URL } from "@/lib/constants";
 import { getLocalizedValue } from "@/lib/i18n/utils";
+import { getFormFieldLabel } from "@/lib/response/form-fields";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { parseRecallInfo } from "@/lib/utils/recall";
 import { RatingSmiley } from "@/modules/analysis/components/RatingSmiley";
@@ -311,7 +312,8 @@ export function PreviewEmailTemplate({
   );
   const styleTokens = getPreviewEmailStyleTokens(styling);
 
-  switch (firstQuestion.type) {
+  const { type } = firstQuestion;
+  switch (type) {
     case TSurveyElementTypeEnum.OpenText: {
       const openTextPlaceholder = firstQuestion.placeholder
         ? getLocalizedValue(firstQuestion.placeholder, defaultLanguageCode)
@@ -707,6 +709,18 @@ export function PreviewEmailTemplate({
         </PreviewQuestionCard>
       );
     }
+    case TSurveyElementTypeEnum.FormFields: {
+      const formFields = firstQuestion.fields.map((field) => ({
+        id: field.id,
+        label: getFormFieldLabel(field, defaultLanguageCode),
+      }));
+
+      return (
+        <PreviewQuestionCard headline={headline} styleTokens={styleTokens} subheader={subheader} t={t}>
+          <PreviewFieldList fields={formFields} href={previewSurveyUrl} styleTokens={styleTokens} />
+        </PreviewQuestionCard>
+      );
+    }
     case TSurveyElementTypeEnum.FileUpload:
       return (
         <PreviewQuestionCard headline={headline} styleTokens={styleTokens} subheader={subheader} t={t}>
@@ -742,6 +756,7 @@ export function PreviewEmailTemplate({
         </PreviewQuestionCard>
       );
   }
+  throw new Error("Unhandled email preview element type", { cause: type satisfies never });
 }
 
 function PreviewQuestionCard({

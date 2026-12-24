@@ -1,9 +1,22 @@
 import { type TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import { type TSurveyQuota } from "@formbricks/types/quota";
+import {
+  type TSurveyElement,
+  TSurveyElementTypeEnum,
+  type TSurveyFormField,
+} from "@formbricks/types/surveys/elements";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import { isUsedInQuota } from "@/modules/survey/editor/lib/utils";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
-import { findHiddenFieldUse, findVariableUse, isUsedInRecall } from "@/modules/survey/lib/field-use";
+import {
+  type TUse,
+  findFormFieldUse,
+  findHiddenFieldUse,
+  findVariableUse,
+  isFormFieldCondition,
+  isUsedInRecall,
+} from "@/modules/survey/lib/field-use";
 
 /**
  * Whether anything in the survey still points at a field, and what.
@@ -44,27 +57,78 @@ export const findEmbeddedFieldRemovalBlocker = (
   const isComputed = field.source === "computed";
   const storageKey = link.storageKey;
 
-  const use = isComputed ? findVariableUse(survey, storageKey) : findHiddenFieldUse(survey, storageKey);
+  const quota = quotas.find((candidate) =>
+    isUsedInQuota(candidate, isComputed ? { variableId: storageKey } : { hiddenFieldId: storageKey })
+  );
+  return describeRemovalBlocker(survey, storageKey, {
+    use: isComputed ? findVariableUse(survey, storageKey) : findHiddenFieldUse(survey, storageKey),
+    quota,
+  });
+};
+
+/**
+ * The same question for one form field of a Form fields element. Everything outside a condition names a
+ * form field by its path (`<element id>.<field id>`).
+ */
+export const findFormFieldRemovalBlocker = (
+  survey: TSurvey,
+  quotas: readonly TSurveyQuota[],
+  elementId: string,
+  fieldId: string
+): TEmbeddedFieldBlocker | null =>
+  describeRemovalBlocker(survey, toFormFieldPath(elementId, fieldId), {
+    use: findFormFieldUse(survey, elementId, fieldId),
+    quota: quotas.find((candidate) =>
+      candidate.logic.conditions.some((condition) => isFormFieldCondition(condition, elementId, fieldId))
+    ),
+  });
+
+/**
+ * The first form field that keeps a question from changing its type, since the change drops every field.
+ * The rules of the question's own block do not count: the change clears them, after its own warning.
+ */
+export const findTypeChangeBlocker = (
+  survey: TSurvey,
+  quotas: readonly TSurveyQuota[],
+  element: TSurveyElement
+): { blocker: TEmbeddedFieldBlocker; field: TSurveyFormField; fieldIdx: number } | null => {
+  if (element.type !== TSurveyElementTypeEnum.FormFields) return null;
+  const surveyAfter = {
+    ...survey,
+    blocks: survey.blocks.map((block) =>
+      block.elements.some(({ id }) => id === element.id) ? { ...block, logic: undefined } : block
+    ),
+  };
+  for (const [fieldIdx, field] of element.fields.entries()) {
+    const blocker = findFormFieldRemovalBlocker(surveyAfter, quotas, element.id, field.id);
+    if (blocker) return { blocker, field, fieldIdx };
+  }
+  return null;
+};
+
+/** The first thing that still points at `key`: a condition, then recall, a quota, a follow-up's recipient. */
+const describeRemovalBlocker = (
+  survey: TSurvey,
+  key: string,
+  { use, quota }: { use: TUse | null; quota: TSurveyQuota | undefined }
+): TEmbeddedFieldBlocker | null => {
   if (use?.kind === "startLogic") return { reason: "startLogic" };
   if (use) return { reason: use.kind === "showIf" ? "showIf" : "logic", elementIndex: use.elementIndex };
 
   // `isUsedInRecall` answers with three sentinels and an index: -2 is the welcome card, the element
   // count is the ending card, -1 is "nowhere", and anything else is that element's position.
-  const recallElementIndex = isUsedInRecall(survey, storageKey);
+  const recallElementIndex = isUsedInRecall(survey, key);
   if (recallElementIndex === -2) return { reason: "recallWelcome" };
   if (recallElementIndex === getElementsFromBlocks(survey.blocks).length) return { reason: "recallEnding" };
   if (recallElementIndex !== -1) return { reason: "recall", elementIndex: recallElementIndex };
 
-  const quota = quotas.find((candidate) =>
-    isUsedInQuota(candidate, isComputed ? { variableId: storageKey } : { hiddenFieldId: storageKey })
-  );
   if (quota) return { reason: "quota", quotaName: quota.name };
 
-  // Only ingested fields can be a follow-up's recipient — the `to` of an email action is a field the
+  // Only ingested and form fields can be a follow-up's recipient — the `to` of an email action is a field the
   // survey was *given* an address in, never one it calculated.
   const isUsedInFollowUp = survey.followUps
     .filter((followUp) => !followUp.deleted)
-    .some((followUp) => followUp.action.properties.to === storageKey);
+    .some((followUp) => followUp.action.properties.to === key);
   if (isUsedInFollowUp) return { reason: "followUp" };
 
   return null;

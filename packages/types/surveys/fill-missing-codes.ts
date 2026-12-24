@@ -6,23 +6,32 @@
  * schema; this is what makes a saved or built survey coded anyway.
  *
  * Rules:
- * - Question code: the next unused `q<n>`, `n` being the highest `q` number among the survey's
- *   codes plus one. Names equal (ignoring case) to a taken name (Embedded Data) or to another
+ * - Question code: the next unused `q<n>`, `n` being the highest current or saved `q` number
+ *   plus one. Names equal (ignoring case) to a taken name (Embedded Data) or to another
  *   question's Question ID are skipped. Existing codes are never touched, so moving or deleting
  *   questions never renumbers. A CTA gets none.
  * - Answer code: the next number after the highest numeric code already in that list, which is
  *   `1…n` in option order on a fresh list. "Other" and "none" sit last, so they take the next free
  *   number. Choices, picture choices, matrix rows and matrix columns are separate lists. NPS,
  *   rating, CSAT and CES have none. Where the export names a column after the option
- *   (`<code>_<answer>`, see `derivedColumnNames` in `./codes`), a number whose column name is another
+ *   (`<code>_<answer>`, see `getDerivedColumnNames` in `./codes`), a number whose column name is another
  *   question's code or an Embedded Data name is skipped, so a filled code never makes a clash.
+ * - Field code (Form fields element): `<question code>_<n>`, `n` being the highest number the element's
+ *   field codes already hold plus one, so a fresh form reads `q5_1`, `q5_2`, … in field order. A name
+ *   another code, Question ID, Embedded Data name or derived column has is skipped.
  * - A duplicated question is an element whose `code` was dropped: it gets the next `q<n>` and its
  *   answer codes stay.
  * - Copied options (ENG-6938, ENG-4024) take their source option's code, always, through every hop. A
  *   fixed option of a question linked by copying takes the next number free in every linked question,
  *   and so does a new option of the source, so a later "Copy again" never brings a clashing code.
  */
+import { getDerivedColumnNames } from "./codes";
 import { getCopyGroups, getCopyableOptions } from "./copied-options";
+import {
+  DEFAULT_FIELD_CODE_NUMBER_PATTERN,
+  FORM_FIELDS_ELEMENT_TYPE,
+  MAX_DEFAULT_FIELD_CODE_NUMBER,
+} from "./form-fields";
 import { findRootWithCompression } from "./parent-map";
 
 type TRecord = Record<string, unknown>;
@@ -50,6 +59,12 @@ const MAX_COUNTED_NUMBER = 1_000_000_000;
 const countedNumber = (digits: string): number => {
   const value = Number(digits);
   return value <= MAX_COUNTED_NUMBER ? value : 0;
+};
+
+/** Same numeric spelling as the survey_question_number trigger, including leading zeroes. */
+export const questionCodeNumber = (code: unknown): number | undefined => {
+  const match = typeof code === "string" && QUESTION_CODE_PATTERN.exec(code);
+  return match ? Number(match[1]) : undefined;
 };
 
 const forEachElement = (blocks: readonly unknown[], visit: (element: TRecord) => void): void => {
@@ -361,30 +376,85 @@ const fillAnswerCodes = (
   return result;
 };
 
+const fieldRecords = (element: TRecord): TRecord[] =>
+  element.type === FORM_FIELDS_ELEMENT_TYPE && Array.isArray(element.fields)
+    ? (element.fields as unknown[]).filter(isRecord)
+    : [];
+
+/** Fills `code` on the form fields that have none, in order; the same element when nothing is missing. */
+const fillFieldCodes = (
+  element: TRecord,
+  questionCode: string,
+  isFree: (name: string) => boolean,
+  take: (name: string) => void
+): TRecord => {
+  const fields = fieldRecords(element);
+  if (fields.every((field) => typeof field.code === "string")) return element;
+
+  const prefix = `${questionCode}_`;
+  let highest = 0;
+  for (const field of fields) {
+    if (typeof field.code !== "string" || !field.code.startsWith(prefix)) continue;
+    const position = field.code.slice(prefix.length);
+    if (DEFAULT_FIELD_CODE_NUMBER_PATTERN.test(position)) highest = Math.max(highest, Number(position));
+  }
+
+  // Past the largest default number it starts over at 1, once: with every one taken it counts on instead.
+  let startedOver = false;
+  const nextNumber = (current: number): number => {
+    if (current !== MAX_DEFAULT_FIELD_CODE_NUMBER || startedOver) return current + 1;
+    startedOver = true;
+    return 1;
+  };
+
+  const filled = (element.fields as unknown[]).map((field) => {
+    if (!isRecord(field) || typeof field.code === "string") return field;
+    do highest = nextNumber(highest);
+    while (!isFree(`${prefix}${String(highest)}`.toLowerCase()));
+    const code = `${prefix}${String(highest)}`;
+    take(code.toLowerCase());
+    return { ...field, code };
+  });
+  return { ...element, fields: filled };
+};
+
+export type TQuestionCodeHistory = { status: string; highestQuestionNumber?: number };
+
 /**
  * Returns `blocks` with every missing question code and answer code filled. Nothing is mutated;
  * blocks and elements that needed nothing keep their identity.
  *
+ * @param stored Published surveys reserve numbers through their saved maximum, including deletions.
  * @param takenNames Embedded Data names (hidden fields, variables, Embedded Data rows) a question
  *   code must not equal. Compared ignoring case.
  */
 export const fillMissingCodes = <TBlock>(
   blocks: readonly TBlock[],
-  takenNames: readonly string[]
+  takenNames: readonly string[],
+  stored?: TQuestionCodeHistory
 ): TBlock[] => {
   const takenCodes = new Set(takenNames.map((name) => name.toLowerCase()));
   const idCounts = new Map<string, number>();
-  let highest = 0;
+  const highestQuestionNumber = stored?.status === "draft" ? 0 : (stored?.highestQuestionNumber ?? 0);
+  let highest =
+    Number.isInteger(highestQuestionNumber) &&
+    highestQuestionNumber > 0 &&
+    highestQuestionNumber <= MAX_COUNTED_NUMBER
+      ? highestQuestionNumber
+      : 0;
 
   forEachElement(blocks, (element) => {
     if (typeof element.id === "string") {
       const key = element.id.toLowerCase();
       idCounts.set(key, (idCounts.get(key) ?? 0) + 1);
     }
+    for (const field of fieldRecords(element)) {
+      if (typeof field.code === "string") takenCodes.add(field.code.toLowerCase());
+    }
     if (typeof element.code !== "string") return;
     takenCodes.add(element.code.toLowerCase());
-    const match = QUESTION_CODE_PATTERN.exec(element.code);
-    if (match) highest = Math.max(highest, countedNumber(match[1]));
+    const number = questionCodeNumber(element.code);
+    if (number !== undefined && number <= MAX_COUNTED_NUMBER) highest = Math.max(highest, number);
   });
 
   const nextQuestionCode = (ownId: unknown): string => {
@@ -403,7 +473,9 @@ export const fillMissingCodes = <TBlock>(
   const sourceCodesById = new Map<string, TSourceOptionCodes>();
   const rejectedByPrefix = new Map<string, TCodeParents>();
 
-  return mapElements(blocks, (element) => {
+  const isFieldCodeFree = (name: string): boolean => !takenCodes.has(name) && !idCounts.has(name);
+
+  const coded = mapElements(blocks, (element) => {
     if (element.type === "cta") return element;
     const code = typeof element.code === "string" ? element.code : nextQuestionCode(element.id);
     const group = typeof element.id === "string" ? copyGroups.get(element.id) : undefined;
@@ -419,6 +491,22 @@ export const fillMissingCodes = <TBlock>(
     if (typeof element.id === "string" && !filledById.has(element.id)) filledById.set(element.id, result);
     return result;
   });
+
+  // Last, once every question and answer code is known: a field code steps around all of them.
+  const fieldsWithoutCode: TRecord[] = [];
+  forEachElement(coded, (element) => {
+    fieldsWithoutCode.push(...fieldRecords(element).filter((field) => typeof field.code !== "string"));
+  });
+  if (fieldsWithoutCode.length === 0) return coded;
+  forEachElement(coded, (element) => {
+    if (typeof element.code !== "string") return;
+    for (const name of getDerivedColumnNames(element, element.code)) takenCodes.add(name.toLowerCase());
+  });
+  return mapElements(coded, (element) =>
+    typeof element.code === "string"
+      ? fillFieldCodes(element, element.code, isFieldCodeFree, (name) => takenCodes.add(name))
+      : element
+  );
 };
 
 const carryOptionCodes = (stored: unknown, next: unknown): unknown => {
@@ -441,7 +529,7 @@ const carryOptionCodes = (stored: unknown, next: unknown): unknown => {
 
 /**
  * For writes that replace a whole block (v3 block `update`): copies the stored `code` onto every
- * element, option, row and column of `nextBlocks` that arrives without one, matching by id rather
+ * element, option, row, column and form field of `nextBlocks` that arrives without one, matching by id rather
  * than position. A code the caller sent is kept. Run it before `fillMissingCodes`, so a replaced
  * block keeps its codes instead of being renumbered.
  */
@@ -462,7 +550,7 @@ export const carryOverCodes = <TBlock>(
     if (typeof element.code !== "string" && typeof previous.code === "string" && element.type !== "cta") {
       carried = { ...carried, code: previous.code };
     }
-    for (const key of ["choices", "rows", "columns"]) {
+    for (const key of ["choices", "rows", "columns", "fields"]) {
       const options = carryOptionCodes(previous[key], element[key]);
       if (options !== element[key]) carried = { ...carried, [key]: options };
     }

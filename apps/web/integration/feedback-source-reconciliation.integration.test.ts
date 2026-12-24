@@ -1,9 +1,18 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import type { TSurvey } from "@formbricks/types/surveys/types";
+import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { flushAfter } from "@/integration/after";
 import { resetDb } from "@/integration/reset-db";
-import { selectSurvey } from "@/lib/survey/service";
+import { reconcileFeedbackSourcesForSurvey } from "@/lib/feedback-source/mapping-reconciliation";
+import { resolveFormbricksMappingsInput } from "@/lib/feedback-source/mappings";
+import { handleFeedbackSourcePipeline } from "@/lib/feedback-source/pipeline-handler";
+import {
+  createFeedbackSourceWithMappings,
+  updateFeedbackSourceWithMappings,
+} from "@/lib/feedback-source/service";
+import { getResponse } from "@/lib/response/service";
+import { getSurvey, selectSurvey } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
 import { updateSurveyDraft } from "@/modules/survey/editor/lib/survey";
 
@@ -70,6 +79,7 @@ const BLOCKS = [
 ];
 
 const ids = {
+  organization: "",
   workspace: "",
   survey: "",
   sibling: "",
@@ -107,12 +117,13 @@ const seedSource = async (
   return source.id;
 };
 
-const seed = async (): Promise<void> => {
+const seedSurveys = async (): Promise<void> => {
   const organization = await prisma.organization.create({ data: { name: "ENG-2064 Org" } });
   const workspace = await prisma.workspace.create({
     data: { name: "ENG-2064 Workspace", organizationId: organization.id },
   });
   ids.workspace = workspace.id;
+  ids.organization = organization.id;
 
   ids.survey = (
     await prisma.survey.create({
@@ -129,7 +140,13 @@ const seed = async (): Promise<void> => {
   // A second survey, mapped by the same source, that the test never saves.
   ids.sibling = (
     await prisma.survey.create({
-      data: { name: "Sibling", type: "link", status: "draft", workspaceId: workspace.id },
+      data: {
+        name: "Sibling",
+        blocks: BLOCKS as never,
+        type: "link",
+        status: "draft",
+        workspaceId: workspace.id,
+      },
       select: { id: true },
     })
   ).id;
@@ -142,7 +159,9 @@ const seed = async (): Promise<void> => {
   await prisma.feedbackDirectoryWorkspace.create({
     data: { feedbackDirectoryId: directory.id, workspaceId: workspace.id },
   });
+};
 
+const seedSources = async () => {
   // Tracks everything: must drop the stale row AND pick up every supported question, while the row it
   // holds for the sibling survey stays untouched.
   ids.trackAll = await seedSource("all", "all", [
@@ -179,14 +198,15 @@ const elementIds = async (feedbackSourceId: string, surveyId: string): Promise<s
 const saveDraft = async (): Promise<void> => {
   const survey = await prisma.survey
     .findUniqueOrThrow({ where: { id: ids.survey }, select: selectSurvey })
-    .then((row) => transformPrismaSurvey<TSurvey>(row));
+    .then((row) => transformPrismaSurvey(row));
   await updateSurveyDraft(survey);
 };
 
 describe("a survey save reconciles its feedback sources (ENG-2064)", () => {
   beforeEach(async () => {
     await resetDb();
-    await seed();
+    await seedSurveys();
+    await seedSources();
   });
 
   test("honouring elementScope, the zero-mapping hold-back and sibling surveys", async () => {
@@ -220,4 +240,239 @@ describe("a survey save reconciles its feedback sources (ENG-2064)", () => {
     });
     expect(statuses.map((source) => source.status)).toEqual(["active", "active", "active"]);
   });
+});
+
+const { publish } = vi.hoisted(() => ({ publish: vi.fn() }));
+vi.mock("@/modules/hub", () => ({ createFeedbackRecordsBatch: publish }));
+
+describe("editing one survey of a feedback source", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await seedSurveys();
+    publish.mockReset().mockResolvedValue({ results: [{}] });
+  });
+
+  const all = [OPEN_TEXT, NPS];
+  const specific = [OPEN_TEXT];
+  const added = "q-new";
+  const tracked = [added, NPS, OPEN_TEXT];
+
+  test("treats a real survey from another workspace as missing", async () => {
+    const other = await prisma.workspace.create({
+      data: { name: "Other", organizationId: ids.organization },
+    });
+    await expect(
+      resolveFormbricksMappingsInput([{ surveyId: ids.survey, elementIds: all }], other.id)
+    ).rejects.toThrow(ResourceNotFoundError);
+  });
+
+  test("rechecks visibility when creating a source after survey selection", async () => {
+    const selection = await resolveFormbricksMappingsInput(
+      [{ surveyId: ids.survey, elementIds: all }],
+      ids.workspace
+    );
+    await prisma.survey.update({ where: { id: ids.survey }, data: { visibility: "restricted" } });
+    await expect(
+      createFeedbackSourceWithMappings(
+        ids.workspace,
+        { name: "Restricted", type: "formbricks_survey", feedbackDirectoryId: ids.directory },
+        selection
+      )
+    ).rejects.toThrow(OperationNotAllowedError);
+  });
+
+  test("allows an edit to a survey restricted after attachment", async () => {
+    const sourceId = await seedSource("Existing", "all", [
+      { surveyId: ids.survey, elementId: OPEN_TEXT, hubFieldType: "text" },
+    ]);
+    await prisma.survey.update({ where: { id: ids.survey }, data: { visibility: "restricted" } });
+    const selection = await resolveFormbricksMappingsInput(
+      [{ surveyId: ids.survey, elementIds: [NPS] }],
+      ids.workspace,
+      [ids.survey]
+    );
+    await updateFeedbackSourceWithMappings(sourceId, ids.workspace, {}, selection);
+    expect(await elementIds(sourceId, ids.survey)).toEqual([NPS]);
+  });
+
+  test("refuses to attach a sibling that became restricted after selection", async () => {
+    const sourceId = await seedSource("Unchanged", "all", [
+      { surveyId: ids.survey, elementId: OPEN_TEXT, hubFieldType: "text" },
+    ]);
+    const selection = await resolveFormbricksMappingsInput(
+      [{ surveyId: ids.sibling, elementIds: all }],
+      ids.workspace
+    );
+    await prisma.survey.update({ where: { id: ids.sibling }, data: { visibility: "restricted" } });
+    await expect(updateFeedbackSourceWithMappings(sourceId, ids.workspace, {}, selection)).rejects.toThrow(
+      OperationNotAllowedError
+    );
+    expect(await elementIds(sourceId, ids.sibling)).toEqual([]);
+  });
+
+  test("saving all leaves a mapped sibling tracking all even with an unmapped curated survey", async () => {
+    const sourceId = await seedSource(
+      "Legacy",
+      "all",
+      [ids.survey, ids.sibling].map((surveyId) => ({
+        surveyId,
+        elementId: OPEN_TEXT,
+        hubFieldType: "text",
+      }))
+    );
+    const third = await prisma.survey.create({
+      data: { name: "No eligible questions", type: "link", workspaceId: ids.workspace },
+    });
+    await prisma.feedbackSourceSurveyScope.create({
+      data: {
+        feedbackSourceId: sourceId,
+        workspaceId: ids.workspace,
+        surveyId: third.id,
+        elementScope: "specific",
+      },
+    });
+    await updateFeedbackSourceWithMappings(
+      sourceId,
+      ids.workspace,
+      {},
+      await resolveFormbricksMappingsInput([{ surveyId: ids.survey, elementIds: all }], ids.workspace)
+    );
+    const sibling = await getSurvey(ids.sibling);
+    assert(sibling);
+    await reconcileFeedbackSourcesForSurvey(ids.sibling, sibling.blocks);
+    expect(await elementIds(sourceId, ids.sibling)).toEqual([NPS, OPEN_TEXT]);
+  });
+
+  test("repairing an empty source with another survey keeps the replaced survey disconnected", async () => {
+    const sourceId = await seedSource("Replace", "all", [
+      { surveyId: ids.survey, elementId: OPEN_TEXT, hubFieldType: "text" },
+    ]);
+    const survey = await getSurvey(ids.survey);
+    assert(survey);
+    const [block] = survey.blocks;
+    const upload = {
+      id: OPEN_TEXT,
+      type: TSurveyElementTypeEnum.FileUpload as const,
+      headline: { default: "Upload a file" },
+      required: false,
+      allowMultipleFiles: false,
+    };
+    await reconcileFeedbackSourcesForSurvey(ids.survey, [{ ...block, elements: [upload] }]);
+    expect(await elementIds(sourceId, ids.survey)).toEqual([]);
+
+    const replacement = await resolveFormbricksMappingsInput(
+      [{ surveyId: ids.sibling, elementIds: all }],
+      ids.workspace
+    );
+    const repaired = await updateFeedbackSourceWithMappings(sourceId, ids.workspace, {}, replacement);
+    expect(repaired.status).toBe("active");
+
+    await reconcileFeedbackSourcesForSurvey(ids.survey, survey.blocks);
+    expect(await elementIds(sourceId, ids.survey)).toEqual([]);
+    expect(await elementIds(sourceId, ids.sibling)).toEqual([NPS, OPEN_TEXT]);
+  });
+
+  test("a survey tracking all regains eligible questions after losing its last mapping", async () => {
+    const sourceId = await seedSource("Retyped", "all", [
+      { surveyId: ids.survey, elementId: OPEN_TEXT, hubFieldType: "text" },
+      { surveyId: ids.sibling, elementId: OPEN_TEXT, hubFieldType: "text" },
+    ]);
+    const sibling = await getSurvey(ids.sibling);
+    assert(sibling);
+    const [block] = sibling.blocks;
+    await reconcileFeedbackSourcesForSurvey(ids.sibling, [
+      { ...block, elements: [{ ...block.elements[2], id: OPEN_TEXT }] },
+    ]);
+    expect(await elementIds(sourceId, ids.sibling)).toEqual([]);
+
+    // Editing the only remaining mapped survey must not count as replacing an empty source.
+    await updateFeedbackSourceWithMappings(
+      sourceId,
+      ids.workspace,
+      {},
+      await resolveFormbricksMappingsInput([{ surveyId: ids.survey, elementIds: all }], ids.workspace)
+    );
+    await reconcileFeedbackSourcesForSurvey(ids.sibling, sibling.blocks);
+    expect(await elementIds(sourceId, ids.sibling)).toEqual([NPS, OPEN_TEXT]);
+  });
+
+  test.each([
+    {
+      edit: "all",
+      initial: specific,
+      selected: all,
+      sibling: specific,
+      expectedEdited: tracked,
+      expectedSibling: specific,
+    },
+    {
+      edit: "specific",
+      initial: all,
+      selected: specific,
+      sibling: all,
+      expectedEdited: specific,
+      expectedSibling: tracked,
+    },
+    {
+      edit: "specific on a mixed source",
+      initial: specific,
+      selected: specific,
+      sibling: all,
+      expectedEdited: specific,
+      expectedSibling: tracked,
+    },
+  ])(
+    "saving $edit preserves the sibling selection and its answers",
+    async ({ initial, selected, sibling, expectedEdited, expectedSibling }) => {
+      const source = await createFeedbackSourceWithMappings(
+        ids.workspace,
+        { name: "Product feedback", type: "formbricks_survey", feedbackDirectoryId: ids.directory },
+        await resolveFormbricksMappingsInput(
+          [
+            { surveyId: ids.survey, elementIds: initial },
+            { surveyId: ids.sibling, elementIds: sibling },
+          ],
+          ids.workspace
+        )
+      );
+      const original = source.formbricksMappings.filter((m) => m.surveyId === ids.sibling);
+      const updated = await updateFeedbackSourceWithMappings(
+        source.id,
+        ids.workspace,
+        {},
+        await resolveFormbricksMappingsInput([{ surveyId: ids.survey, elementIds: selected }], ids.workspace)
+      );
+      // At least one of the two surveys remains curated, even when the edit selects all.
+      expect(updated.elementScope).toBe("specific");
+      const preserved = updated.formbricksMappings.filter((m) => m.surveyId === ids.sibling);
+      expect(preserved).toHaveLength(sibling.length);
+      expect(preserved).toEqual(expect.arrayContaining(original));
+
+      for (const surveyId of [ids.survey, ids.sibling]) {
+        const survey = await getSurvey(surveyId);
+        assert(survey);
+        const [block] = survey.blocks;
+        const blocks = [{ ...block, elements: [...block.elements, { ...block.elements[0], id: added }] }];
+        await prisma.survey.update({ where: { id: surveyId }, data: { blocks } });
+        await reconcileFeedbackSourcesForSurvey(surveyId, blocks);
+      }
+      expect(await elementIds(source.id, ids.survey)).toEqual(expectedEdited);
+      expect(await elementIds(source.id, ids.sibling)).toEqual(expectedSibling);
+
+      const { id } = await prisma.response.create({
+        data: { surveyId: ids.sibling, finished: true, data: { [OPEN_TEXT]: "Still connected" } },
+      });
+      const response = await getResponse(id);
+      const survey = await getSurvey(ids.sibling);
+      assert(response && survey);
+      await handleFeedbackSourcePipeline(response, survey, ids.workspace);
+      expect(publish).toHaveBeenCalledWith([
+        expect.objectContaining({
+          tenant_id: ids.directory,
+          field_id: OPEN_TEXT,
+          value_text: "Still connected",
+        }),
+      ]);
+    }
+  );
 });

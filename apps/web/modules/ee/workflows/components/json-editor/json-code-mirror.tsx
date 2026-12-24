@@ -216,7 +216,7 @@ export const JsonCodeMirror = ({
 
   // Created once; later prop changes reconfigure it below instead of rebuilding it.
   useEffect(() => {
-    if (!containerRef.current) return;
+    if (!containerRef.current) return undefined;
     const { accessibility, editability, placeholder: placeholderCompartment } = compartments.current;
 
     const view = new EditorView({

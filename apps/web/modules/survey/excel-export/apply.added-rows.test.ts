@@ -15,6 +15,17 @@ import {
   questionByCode,
 } from "./__fixtures__/apply-sheet";
 import { rowOf } from "./__fixtures__/edit-sheet";
+import type { TExcelExportField } from "./labels";
+import { setField } from "./set-field";
+
+test("an unknown field on an added row leaves the question unchanged", () => {
+  const question = structuredClone(elementOf(SURVEY, "open"));
+  const field = { kind: "section" } as unknown as TExcelExportField;
+  expect(() => setField(question, field, { default: "New text" }, false)).toThrow(
+    "Unhandled Excel export field"
+  );
+  expect(question).toEqual(elementOf(SURVEY, "open"));
+});
 
 describe("applyExcelExport: added rows", () => {
   /** The rows with `added` inserted right after the last row of question `afterId`. */
@@ -173,6 +184,51 @@ describe("applyExcelExport: added rows", () => {
     expect(elementOf(applied.survey, "multi").subheader).toEqual({
       default: "<p>Pick all that apply</p><p>Or none</p>",
     });
+  });
+
+  test("keeps the first 20 fields of a longer form and refuses the rest row by row", async () => {
+    const fields = Array.from({ length: 21 }, (_, index) =>
+      added("", `Field ${String(index + 1)}`, `Label ${String(index + 1)}`)
+    );
+    const applied = await importSheet((rows) =>
+      insertAfter(rows, "matrix", added("org", "Form fields", "Your organization"), ...fields)
+    );
+
+    expect(questionByCode(applied.survey, "org")).toHaveProperty("fields.length", 20);
+    expect(applied.issues.filter(({ code }) => code === "sheet_row_skipped")).toEqual([
+      expect.objectContaining({ params: expect.objectContaining({ cause: "invalid_question" }) }),
+    ]);
+  });
+
+  test("adds a Form fields question from its field rows, and a field to it by the next row's name", async () => {
+    const applied = await importSheet((rows) =>
+      insertAfter(
+        rows,
+        "matrix",
+        added("org", "Form fields", "Your organization"),
+        added("org", "Field 1", "Organization name", "Name der Organisation"),
+        added("", "Field 2", "Website"),
+        added("matrix", "Field 1", "Not a form")
+      )
+    );
+
+    const form = questionByCode(applied.survey, "org");
+    expect(form).toHaveProperty("type", "formFields");
+    expect(form).toHaveProperty("fields", [
+      expect.objectContaining({
+        code: "org_1",
+        label: { default: "Organization name", de: "Name der Organisation" },
+        inputType: "text",
+        required: false,
+      }),
+      expect.objectContaining({ code: "org_2", label: { default: "Website" } }),
+    ]);
+    expect(applied.issues).toContainEqual(
+      expect.objectContaining({
+        code: "sheet_row_skipped",
+        params: expect.objectContaining({ cause: "field_not_in_question" }),
+      })
+    );
   });
 
   test("skips the rows it cannot read, saying why, and adds nothing for them", async () => {

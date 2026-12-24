@@ -7,6 +7,7 @@ import { TSurveyQuota } from "@formbricks/types/quota";
 import { TResponseData, TResponseVariables } from "@formbricks/types/responses";
 import { updateResponse } from "@/lib/response/service";
 import { evaluateLogic } from "@/lib/surveyLogic/utils";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 
 /**
@@ -190,7 +191,7 @@ export const handleQuotas = async (
 
     return firstScreenedOutQuota;
   } catch (error) {
-    logger.error({ error, responseId, surveyId }, "Error checking quotas full");
+    logger.error({ ...loggableError(error), responseId, surveyId }, "Error checking quotas full");
     return null;
   }
 };

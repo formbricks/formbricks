@@ -80,7 +80,8 @@ export const prepareMcpGrantAudits = async (
   ]);
   const organizationOf = new Map(workspaces.map(({ id, organizationId }) => [id, organizationId]));
   const reached = (grant: TStoredMcpGrant): string[] => {
-    switch (grant.access) {
+    const { access } = grant;
+    switch (access) {
       case "all":
         return memberships.filter(({ userId }) => userId === grant.userId).map((m) => m.organizationId);
       case "organizations":
@@ -88,6 +89,7 @@ export const prepareMcpGrantAudits = async (
       case "workspaces":
         return grant.workspaceIds.flatMap((id) => organizationOf.get(id) ?? []);
     }
+    throw new Error("Unhandled MCP grant access", { cause: access satisfies never });
   };
   return changes.map((change) => {
     const changeGrants = [change.before, change.after].filter((grant) => grant !== null);
@@ -115,7 +117,8 @@ const scopeToOrganization = (
   organizationId: string,
   workspaceOrganizationIds: Readonly<Record<string, string>>
 ): TStoredMcpGrant => {
-  switch (grant.access) {
+  const { access } = grant;
+  switch (access) {
     case "all":
       return grant;
     case "organizations":
@@ -126,6 +129,7 @@ const scopeToOrganization = (
         workspaceIds: grant.workspaceIds.filter((id) => workspaceOrganizationIds[id] === organizationId),
       };
   }
+  throw new Error("Unhandled MCP grant access", { cause: access satisfies never });
 };
 
 /**

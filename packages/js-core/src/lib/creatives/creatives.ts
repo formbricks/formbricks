@@ -6,6 +6,7 @@ import {
   resolve,
   resolveClick,
 } from "@formbricks/creatives";
+import { errorName } from "@formbricks/types/error-handlers";
 import type { TShowConditionsContext } from "@formbricks/types/show-conditions-evaluate";
 import { getAppearance } from "@/lib/common/appearance";
 import { Config } from "@/lib/common/config";
@@ -228,7 +229,7 @@ const drawCreatives = (): void => {
     countImpressions(shownCreatives.keys());
     scheduleNextChange(nextChangeAt, now);
   } catch (error) {
-    Logger.getInstance().error(`Could not show creatives: ${String(error)}`);
+    Logger.getInstance().error(`Could not show creatives: ${errorName(error)}`);
   }
 };
 

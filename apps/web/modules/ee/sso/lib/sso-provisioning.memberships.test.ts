@@ -89,6 +89,28 @@ describe("provisionSsoUserMemberships", () => {
       });
     });
 
+    test("keeps the role of a membership another acceptance created, in its teams too", async () => {
+      vi.mocked(createMembership).mockResolvedValueOnce({
+        userId: "u1",
+        organizationId: "org-1",
+        accepted: true,
+        role: "owner",
+      });
+
+      expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
+
+      expect(createMembership).toHaveBeenCalledWith(
+        "org-1",
+        "u1",
+        { role: "member", accepted: true },
+        expect.objectContaining({ keepExisting: true })
+      );
+      expect(applyInviteGrants).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ userId: "u1", role: "owner" })
+      );
+    });
+
     test("spends nothing without an invite", async () => {
       expect(await provisionSsoUserMemberships(baseArgs)).toEqual({ inviteSpent: false });
       expect(spendInvite).not.toHaveBeenCalled();
@@ -307,6 +329,7 @@ describe("provisionSsoUserMemberships", () => {
             },
           }),
         },
+        $queryRaw: vi.fn().mockResolvedValue([{ id: "7" }]),
       })) as never);
     await provisionSsoUserMemberships(baseArgs); // baseArgs.organizationId === "org-1"
     expect(updateUser).toHaveBeenCalledWith(

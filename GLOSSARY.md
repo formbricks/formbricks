@@ -73,6 +73,10 @@ programming or UI concepts, and no implementation details.
 
 **Preferred languages** — The languages a respondent's browser or device lists, most preferred first. A survey uses them only when Use the respondent's language by default is on and no language was set through the SDK. _Avoid_: browser language (only the web case), device language, locale.
 
+**Form fields element** — An element that asks for several short text answers on one card, each in a form field the creator defines. UI copy says "Form fields". Contact Info and Address are separate elements with fixed fields. _Avoid_: form question, multiple textboxes, text entry form, custom fields question.
+
+**Form field** — One labelled text input inside a Form fields element, with its own label, placeholder, input type and required setting. Its answer is kept, exported and read on its own. _Avoid_: sub-question, textbox, input, field (alone: a chart-query term).
+
 **Signature element** — An element where the respondent signs, by drawing or by typing their name, and the owner gets the signature as one image with the response. UI copy says "Signature". _Avoid_ (in code and domain talk): signature question, signature field, e-signature (it carries no legal-signature claim).
 
 **Signed** — A Signature element is signed when the tab the respondent is on holds a real signature; a bare tap or a blank name doesn't count. Logic conditions read "is signed" / "is not signed".
@@ -218,6 +222,8 @@ programming or UI concepts, and no implementation details.
 ## Recoding and exports
 
 **Question code** — The short, readable name of a question, such as `q1`, used in exported data, webhooks, and prefill and start-at links. Integrations key on it, not on the element's id. Set automatically and editable until the survey is published. _Avoid_: variable name, question number, question ID (when the readable name is meant).
+
+**Field code** — The short, readable name of one form field, such as `q5_1`, used as its column in exports and its key in webhooks and integrations. Defaults to the question code plus the field's position; editable until the survey is published. _Avoid_: sub-code, column name, answer code (that is an option's code).
 
 **Answer code** — The short code of one answer option, or one matrix row or column, such as `1` or `98`. Defaults to 1…n, is unique within its question and is never reused. Scale questions (NPS, rating, CSAT, CES) use their number instead. The editor section that holds them is labelled "Recode". _Avoid_: option code, value.
 

@@ -73,7 +73,10 @@ describe("roles lib", () => {
       await expect(getWorkspacePermissionByUserId(mockUserId, mockWorkspaceId)).rejects.toThrow(
         DatabaseError
       );
-      expect(logger.error).toHaveBeenCalledWith(error, expect.any(String));
+      expect(logger.error).toHaveBeenCalledWith(
+        { errName: error.name, errStack: expect.any(String) },
+        expect.any(String)
+      );
     });
 
     test("throws UnknownError on generic error", async () => {

@@ -71,7 +71,7 @@ describe("SAML callback route", () => {
       expect(probeMock).not.toHaveBeenCalled();
       expect(samlResponseMock).not.toHaveBeenCalled();
       expect(error).toHaveBeenCalledWith(
-        expect.objectContaining({ error: "Certificate store not initialized", length: b64(ISSUER).length }),
+        expect.objectContaining({ errName: "Error", length: b64(ISSUER).length }),
         "SAML decryption key could not be read; refused a SAML response"
       );
     });

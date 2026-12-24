@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getHostFromUrl, isLocalhostHost } from "./oauth-client-metadata";
+import { getClientIdHost, getHostFromUrl, isLocalhostHost } from "./oauth-client-metadata";
 import { MCP_OAUTH_SCOPES, MCP_PROTECTED_RESOURCE_SCOPES, MCP_RESOURCE_SCOPES } from "./oauth-urls";
 
 describe("OAuth client metadata helpers", () => {
@@ -74,5 +74,24 @@ describe("advertised scopes and grantable scopes agree", () => {
     expect([...MCP_RESOURCE_SCOPES]).toEqual(
       MCP_PROTECTED_RESOURCE_SCOPES.filter((scope) => scope !== "offline_access")
     );
+  });
+});
+
+describe("getClientIdHost", () => {
+  test("names the host of a metadata-document client_id", () => {
+    expect(getClientIdHost("https://claude.ai/oauth/mcp-oauth-client-metadata")).toBe("claude.ai");
+    expect(getClientIdHost("https://client.example.com:8443/x.json")).toBe("client.example.com:8443");
+  });
+
+  test.each([
+    "dcr-opaque-client-id",
+    "http://claude.ai/oauth/x",
+    "javascript:alert(1)",
+    "not a url",
+    "",
+    null,
+    undefined,
+  ])("gives null for %j", (value) => {
+    expect(getClientIdHost(value)).toBeNull();
   });
 });

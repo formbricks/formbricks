@@ -8,7 +8,7 @@ import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import { debounce } from "@/lib/utils/debounce";
 import { useSyncScroll } from "@/lib/utils/hooks/useSyncScroll";
-import { headlineToRecall, recallToHeadline } from "@/lib/utils/recall";
+import { headlineToRecall } from "@/lib/utils/recall";
 import { RecallWrapper } from "@/modules/survey/components/element-form-input/components/recall-wrapper";
 import type { TEditorIssue } from "@/modules/survey/editor/lib/validation-issues";
 import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
@@ -34,12 +34,15 @@ interface ElementTextInputProps {
   readonly errorId: string;
   readonly issueFieldAttribute: string;
   readonly label: string;
+  readonly ariaLabel?: string;
   readonly labelClassName?: string;
   readonly placeholder?: string;
   readonly maxLength?: number;
   readonly onBlur?: React.FocusEventHandler<HTMLInputElement>;
   readonly onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   readonly className?: string;
+  /** Shows the error under the input, so the input keeps its place in a row with others. */
+  readonly isErrorBelow?: boolean;
   readonly disabled: boolean;
 }
 
@@ -62,15 +65,24 @@ export const ElementTextInput = ({
   errorId,
   issueFieldAttribute,
   label,
+  ariaLabel,
   labelClassName,
   placeholder,
   maxLength,
   onBlur,
   onKeyDown,
   className,
+  isErrorBelow = false,
   disabled,
 }: ElementTextInputProps) => {
   const { t } = useTranslation();
+  const error = (
+    <FieldError
+      id={errorId}
+      message={fieldIssue?.message}
+      className={isErrorBelow ? "*:mt-1 *:mb-0" : undefined}
+    />
+  );
   const isTranslationIncomplete = useMemo(
     () => isValueIncomplete(inputId, isInvalid, surveyLanguageCodes, value),
     [value, inputId, isInvalid, surveyLanguageCodes]
@@ -126,7 +138,7 @@ export const ElementTextInput = ({
           <Label htmlFor={id}>{label}</Label>
         </div>
       )}
-      <FieldError id={errorId} message={fieldIssue?.message} />
+      {!isErrorBelow && error}
       <RecallWrapper
         localSurvey={localSurvey}
         elementId={elementId}
@@ -162,22 +174,13 @@ export const ElementTextInput = ({
 
                   <Input
                     key={`${elementId}-${id}-${usedLanguageCode}`}
-                    value={
-                      recallToHeadline(
-                        {
-                          [usedLanguageCode]: recallValue,
-                        },
-                        localSurvey,
-                        false,
-                        usedLanguageCode
-                      )[usedLanguageCode]
-                    }
+                    value={recallValue}
                     dir="auto"
                     onChange={(e) => onChange(e.target.value)}
                     id={id}
                     name={id}
                     placeholder={placeholder ?? getPlaceHolderById(id, t)}
-                    aria-label={label}
+                    aria-label={ariaLabel ?? label}
                     maxLength={maxLength}
                     ref={inputRef}
                     onBlur={onBlur}
@@ -202,6 +205,7 @@ export const ElementTextInput = ({
           );
         }}
       />
+      {isErrorBelow && error}
     </div>
   );
 };

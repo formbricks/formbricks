@@ -131,7 +131,7 @@ describe("processResponsePipelineJob", () => {
     ).resolves.toBeUndefined();
 
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: expect.any(Error) }),
+      expect.objectContaining({ err: { errName: "Error", errStack: expect.any(String) } }),
       "Response pipeline workflow run enqueue failed"
     );
   });

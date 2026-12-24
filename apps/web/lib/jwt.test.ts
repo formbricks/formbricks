@@ -414,7 +414,7 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
       // Public-route junk is a warning, never an error (keeps Sentry clean)
       const { logger } = await import("@formbricks/logger");
       expect(logger.warn).toHaveBeenCalledWith(
-        expect.objectContaining({ err: expect.any(Error) }),
+        { err: { errName: "Error", errStack: expect.any(String) } },
         "Survey link token verification failed"
       );
       expect(logger.error).not.toHaveBeenCalled();

@@ -1,5 +1,7 @@
 import type { TFunction } from "i18next";
 import { RESERVED_FIELD_CATALOG, getSurveyEmbeddedFields } from "@formbricks/types/embedded-data-resolver";
+import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { parseFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TWorkflowSurveyConditionOperator,
@@ -8,7 +10,7 @@ import {
 import { getConditionOperatorOptions } from "@/modules/ee/workflows/lib/if-else-conditions";
 import type { TWorkflowVariableTypeHint } from "@/modules/ee/workflows/lib/variable-picker";
 import { getLogicRules } from "@/modules/survey/editor/lib/logic-rule-engine";
-import { getElementOperatorOptions } from "@/modules/survey/editor/lib/utils";
+import { getElementOperatorOptions, toFormFieldOpenText } from "@/modules/survey/editor/lib/utils";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { withComparisonPills } from "@/modules/ui/components/conditions-editor/lib/sentence";
 import type { TComboboxOption } from "@/modules/ui/components/input-combo-box";
@@ -48,6 +50,16 @@ const toWorkflowOperators = (options: readonly TComboboxOption[]): TComboboxOpti
   return result;
 };
 
+/** The question a `response.` key names; one form field reads as the free text question it compares like. */
+const findComparedElement = (survey: TSurvey, key: string): TSurveyElement | undefined => {
+  const path = parseFormFieldPath(key);
+  const element = getElementsFromBlocks(survey.blocks).find(({ id }) => id === (path?.elementId ?? key));
+  if (!path) return element;
+  if (element?.type !== TSurveyElementTypeEnum.FormFields) return undefined;
+  const field = element.fields.find(({ id }) => id === path.fieldId);
+  return field && toFormFieldOpenText(element, field);
+};
+
 /** Null for a path that isn't one of the survey's own Variables, which keeps its type-based list. */
 export const getSurveyVariableOperatorOptions = (
   path: string,
@@ -57,7 +69,7 @@ export const getSurveyVariableOperatorOptions = (
   if (!survey || !path.startsWith(RESPONSE_PREFIX)) return null;
   const key = path.slice(RESPONSE_PREFIX.length);
 
-  const element = getElementsFromBlocks(survey.blocks).find((candidate) => candidate.id === key);
+  const element = findComparedElement(survey, key);
   if (element) {
     const options = toWorkflowOperators(getElementOperatorOptions(element, t));
     return options.length > 0 ? options : null;

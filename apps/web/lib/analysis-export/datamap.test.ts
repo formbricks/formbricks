@@ -135,6 +135,22 @@ describe("notes and types for the other kinds of column", () => {
     ]);
   });
 
+  test("a form field is one uncoded column that names its field", () => {
+    const column: TAnalysisColumn = {
+      name: "q5_1",
+      kind: "text",
+      source: "question",
+      question: { id: "e5", code: "q5", type: "formFields", headline: "About you" },
+      formField: { id: "company", label: "Company" },
+    };
+    const rows = buildDatamap([column]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0][0]).toBe("q5_1");
+    expect(rows[0][3]).toContain("form field");
+    expect(rows[0][4]).toBeNull();
+    expect(rows[0][6]).toContain("Form field: Company.");
+  });
+
   test("scales get one row per point: csat 5-point and rating", () => {
     const csat: TAnalysisColumn = {
       name: "sat",

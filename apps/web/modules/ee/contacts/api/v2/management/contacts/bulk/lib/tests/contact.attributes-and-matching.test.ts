@@ -8,6 +8,35 @@ describe("upsertBulkContacts", () => {
 
   beforeEach(resetContactMocks);
 
+  test.each([
+    ["userId", "x".repeat(501), "userId must be at most 500 characters for contact at index 1"],
+    ["bad key", "value", "Invalid attribute key(s): bad key"],
+    ["score", "high", 'Attribute "score" is typed as "number" but received invalid values: high'],
+  ])("refuses the entire batch and identifies the problem with %s", async (key, value, issue) => {
+    vi.mocked(prisma.contactAttribute.findMany).mockResolvedValueOnce([]);
+    vi.mocked(prisma.contact.findMany).mockResolvedValueOnce([]);
+    vi.mocked(prisma.contactAttributeKey.findMany, { partial: true, deep: true }).mockResolvedValueOnce([
+      { id: "email", key: "email", name: "Email", dataType: "string" },
+      { id: "score", key: "score", name: "Score", dataType: "number" },
+    ]);
+    const email = (address: string) => ({ attributeKey: { key: "email", name: "Email" }, value: address });
+    const result = await upsertBulkContacts(
+      [
+        { attributes: [email("first@example.com")] },
+        { attributes: [email("second@example.com"), { attributeKey: { key, name: key }, value }] },
+      ],
+      mockWorkspaceId,
+      mockDirectory
+    );
+
+    assert.isFalse(result.ok);
+    expect(result.error).toMatchObject({
+      type: "bad_request",
+      details: [{ issue: expect.stringContaining(issue) }],
+    });
+    expect(prisma.contact.createMany).not.toHaveBeenCalled();
+  });
+
   test("should return bad request when payload creates reserved future default keys", async () => {
     const mockContacts = [
       {
