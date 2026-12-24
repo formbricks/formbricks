@@ -12,7 +12,8 @@ import { applySetCookies } from "@/integration/set-cookies";
  * membership, so the same link cannot let the person back in after they are removed.
  *
  * The sign-up is the real one: the auth route, Better Auth, our hooks, Postgres, Redis and SpiceDB, against
- * a loopback identity provider. Only the license and the instance's configuration are faked.
+ * a loopback identity provider. Only the license and the instance's configuration are faked, and
+ * `createMembership` is wrapped so that a test can commit from another session right before it runs.
  */
 
 const idp = vi.hoisted(() => ({ issuer: "", clientId: "", clientSecret: "" }));
@@ -22,6 +23,8 @@ const instance = vi.hoisted(() => ({
   skipInvite: false,
   defaultTeamId: undefined as string | undefined,
 }));
+/** Runs once, right before the sign-up's `createMembership`: another session's commit at that moment. */
+const beforeMembershipWrite = vi.hoisted(() => ({ run: undefined as (() => Promise<unknown>) | undefined }));
 
 // The sign-up reads the request's locale and attribution cookie, which only Next.js provides.
 vi.mock("next/headers", async () => (await import("@/integration/next-headers")).nextHeadersMock);
@@ -51,6 +54,17 @@ vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   getIsMultiOrgEnabled: vi.fn(() => Promise.resolve(instance.multiOrg)),
   getAccessControlPermission: vi.fn().mockResolvedValue(true),
 }));
+
+vi.mock("@/lib/membership/service", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/membership/service")>();
+  const createMembership: typeof original.createMembership = async (...args) => {
+    const run = beforeMembershipWrite.run;
+    beforeMembershipWrite.run = undefined;
+    await run?.();
+    return original.createMembership(...args);
+  };
+  return { ...original, createMembership };
+});
 
 const EMAIL = "in_vitee@example.com";
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -84,6 +98,7 @@ beforeEach(async () => {
   instance.defaultOrganizationId = undefined;
   instance.skipInvite = false;
   instance.defaultTeamId = undefined;
+  beforeMembershipWrite.run = undefined;
 });
 
 const createInvite = (organizationId: string, creatorId: string, data: object = {}) =>
@@ -502,23 +517,47 @@ describe("provisioning writes for an invite", () => {
     });
   });
 
-  test("keeps the role of an acceptance that commits while the membership is written", async () => {
-    const seed = await seedInvite("member");
-    await prisma.invite.delete({ where: { id: seed.invite.id } });
-    instance.defaultTeamId = seed.team.id;
-    const user = await prisma.user.create({ data: { email: EMAIL, name: "Invitee", emailVerified: true } });
+  describe("another acceptance grants a role during the sign-up", () => {
+    const seedAcceptance = async () => {
+      const seed = await seedInvite("member");
+      await prisma.invite.delete({ where: { id: seed.invite.id } });
+      instance.defaultTeamId = seed.team.id;
+      const user = await prisma.user.create({ data: { email: EMAIL, name: "Invitee", emailVerified: true } });
+      const membership = {
+        data: {
+          userId: user.id,
+          organizationId: seed.organization.id,
+          role: "manager" as const,
+          accepted: true,
+        },
+      };
+      return { seed, user, membership };
+    };
 
-    await startWhileLocked(
-      (tx) =>
-        tx.membership.create({
-          data: { userId: user.id, organizationId: seed.organization.id, role: "manager", accepted: true },
-        }),
-      () => provision(seed, { userId: user.id, assignToDefaultTeam: true })
-    );
+    test("keeps it when it commits right before the membership write", async () => {
+      const { seed, user, membership } = await seedAcceptance();
+      beforeMembershipWrite.run = () => prisma.membership.create(membership);
 
-    expect(await readAccess(user.id, seed.organization.id)).toMatchObject({
-      role: "manager",
-      teams: [{ teamId: seed.team.id, role: "admin" }],
+      await provision(seed, { userId: user.id, assignToDefaultTeam: true });
+
+      expect(await readAccess(user.id, seed.organization.id)).toMatchObject({
+        role: "manager",
+        teams: [{ teamId: seed.team.id, role: "admin" }],
+      });
+    });
+
+    test("keeps it when it commits while the membership insert waits on it", async () => {
+      const { seed, user, membership } = await seedAcceptance();
+
+      await startWhileLocked(
+        (tx) => tx.membership.create(membership),
+        () => provision(seed, { userId: user.id, assignToDefaultTeam: true })
+      );
+
+      expect(await readAccess(user.id, seed.organization.id)).toMatchObject({
+        role: "manager",
+        teams: [{ teamId: seed.team.id, role: "admin" }],
+      });
     });
   });
 

@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import type { JobHandler, TSurveyArchivePurgeJobData } from "@formbricks/jobs";
 import { logger } from "@formbricks/logger";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { toUnlinkedCreativeAuditEvents } from "@/modules/ee/creatives/lib/linked-creatives";
 import {
@@ -78,7 +79,7 @@ const purgeArchivedSurvey = async (
     }
 
     logger.error(
-      { err: error, surveyId: survey.id, workspaceId: survey.workspaceId },
+      { err: loggableError(error), surveyId: survey.id, workspaceId: survey.workspaceId },
       "Failed to purge archived survey"
     );
     return "failed";
@@ -98,7 +99,7 @@ const purgeArchivedSurvey = async (
     });
   } catch (auditError) {
     logger.error(
-      { err: auditError, surveyId: survey.id, workspaceId: survey.workspaceId },
+      { err: loggableError(auditError), surveyId: survey.id, workspaceId: survey.workspaceId },
       "Survey archive purge audit log failed"
     );
   }

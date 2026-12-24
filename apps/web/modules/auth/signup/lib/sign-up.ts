@@ -34,6 +34,7 @@ import {
   identifyPostHogPerson,
 } from "@/lib/posthog";
 import { getUserByEmail } from "@/lib/user/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/workspace/constants";
 import { ATTRIBUTION_COOKIE_NAME, getAttributionPropertiesFromCookies } from "@/modules/auth/lib/attribution";
 import { auth } from "@/modules/auth/lib/auth";
@@ -231,7 +232,10 @@ async function handleInviteAcceptance(
       });
     }
   } catch (error) {
-    logger.warn({ error, organizationId: invite.organizationId }, "Failed to identify org group in PostHog");
+    logger.warn(
+      { err: loggableError(error), organizationId: invite.organizationId },
+      "Failed to identify org group in PostHog"
+    );
   }
 
   await updateUser(user.id, {
@@ -255,7 +259,7 @@ async function handleInviteAcceptance(
       invite.organizationId
     );
   } catch (error) {
-    logger.error({ err: error }, "Failed to send invite accepted email");
+    logger.error({ err: loggableError(error) }, "Failed to send invite accepted email");
   }
 }
 
@@ -276,7 +280,7 @@ async function handleOrganizationCreation(user: TCreatedUser, trail: TProvisioni
   if (IS_FORMBRICKS_CLOUD) {
     ensureCloudStripeSetupForOrganization(organization.id).catch((error) => {
       logger.error(
-        { error, organizationId: organization.id },
+        { err: loggableError(error), organizationId: organization.id },
         "Stripe setup failed after organization creation"
       );
     });
@@ -473,7 +477,7 @@ async function completeSignUp({
       await updateUser(user.id, { locale: userLocale });
       user = { ...user, locale: userLocale };
     } catch (error) {
-      logger.error({ err: error, userId: user.id }, "Failed to apply the sign-up locale");
+      logger.error({ err: loggableError(error), userId: user.id }, "Failed to apply the sign-up locale");
     }
   }
 
@@ -482,8 +486,10 @@ async function completeSignUp({
   try {
     await handlePostUserCreation({ ...outcome, user }, inviteToken, trail);
   } catch (error) {
-    // `err`, not `error`: pino serializes an Error's message and stack only under `err`.
-    logger.error({ err: error, userId: user.id }, "Sign-up provisioning failed after the response");
+    logger.error(
+      { err: loggableError(error), userId: user.id },
+      "Sign-up provisioning failed after the response"
+    );
     provisioningFailed = true;
   }
   // Named by the trail even when a later step threw: the organization can exist regardless (ENG-7094).
@@ -505,7 +511,7 @@ async function completeSignUp({
     apiUrl,
     requestMetadata,
   }).catch((error: unknown) => {
-    logger.error({ err: error, userId: user.id }, "Failed to record the sign-up audit event");
+    logger.error({ err: loggableError(error), userId: user.id }, "Failed to record the sign-up audit event");
   });
 
   try {
@@ -516,7 +522,10 @@ async function completeSignUp({
       subscribeToProductUpdates,
     });
   } catch (error) {
-    logger.error({ err: error, userId: user.id }, "Mailing-list subscription failed after sign-up");
+    logger.error(
+      { err: loggableError(error), userId: user.id },
+      "Mailing-list subscription failed after sign-up"
+    );
   }
 
   identifyPostHogPerson(user.id, {
@@ -566,7 +575,7 @@ async function issueSignupIntentCookie(outcome: TSignUpOutcome): Promise<void> {
     (await cookies()).set(SIGNUP_INTENT_COOKIE_NAME, value, SIGNUP_INTENT_COOKIE_OPTIONS);
   } catch (error) {
     logger.error(
-      { err: error },
+      { err: loggableError(error) },
       "Failed to issue the sign-up intent cookie; verification will require a manual sign-in"
     );
   }
@@ -607,7 +616,10 @@ export async function createSignup(
     try {
       await markInstanceSetupCompleted();
     } catch (error) {
-      logger.error({ err: error, userId: outcome.user.id }, "Failed to record that the instance is set up");
+      logger.error(
+        { err: loggableError(error), userId: outcome.user.id },
+        "Failed to record that the instance is set up"
+      );
     }
   }
 

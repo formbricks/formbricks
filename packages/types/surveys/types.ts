@@ -4668,7 +4668,10 @@ const ZSurveyImportDraftCreateInput = makeSurveyCreateInput({ allowBlankTranslat
 export const getZSurveyCreateInput = ({ importDraft }: { importDraft?: boolean }) =>
   importDraft ? ZSurveyImportDraftCreateInput : ZSurveyCreateInput;
 
-export type TSurvey = z.infer<typeof ZSurvey>;
+export type TSurvey = z.infer<typeof ZSurvey> & {
+  /** Read from the stored survey for edits only. Never taken from a save payload. */
+  highestQuestionNumber?: number;
+};
 
 export const ZSurveyCreateInputWithWorkspaceId = makeSchemaOptional(ZSurveyBase)
   .omit({

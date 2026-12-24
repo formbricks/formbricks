@@ -1,19 +1,22 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, vi } from "vitest";
+import * as createInput from "@/app/api/v3/surveys/create-input";
+import { ZV3CreateSurveyImportDraftBody } from "@/app/api/v3/surveys/schemas";
+import * as validation from "@/app/api/v3/surveys/validation";
+import { jsonBytes } from "../../core/fit-draft";
+import { SURVEY_IMPORT_MAX_DRAFT_BYTES } from "../../limits";
 import { fitQsfSurveyToCreateLimit } from "../fit-draft";
 import type { TQsfSurvey } from "../qsf-model";
+import { completedTurns, countYields } from "./count-yields";
 
-/**
- * Other processes can stretch the wall-clock timings in `pipeline-perf.test.ts`. These pass-through
- * spies also track how much work reaches each stage and how often the import yields to the event loop.
- */
+/** Work reaching each stage and the event-loop turns it gives back. */
 const seen = vi.hoisted(() => ({
-  yields: 0,
-  /** This process's CPU time at the last yield, and the most it spent between two yields. */
-  cpuAtLastYield: 0,
-  longestStretchMs: 0,
+  sanitizeYields: 0,
+  assemblyYields: 0,
+  checks: [] as { fits: boolean; turns: { check: string; turn: number }[] }[],
   /** Every raw code handed to the language-code normalizer. */
   languageCodeInputs: [] as string[],
+  pipedScans: 0,
   longestPipedScan: 0,
   /** The last sanitized texts, which the plan and the assembly copy from. */
   texts: null as Parameters<typeof import("../fit-draft").fitQsfSurveyToCreateLimit>[1] | null,
@@ -28,19 +31,6 @@ vi.mock("@/lingodotdev/server", () => import("../../core/__fixtures__/lingodotde
 vi.mock("@/modules/survey/lib/permission", () => ({
   getExternalUrlsPermission: vi.fn(() => Promise.resolve(true)),
 }));
-vi.mock("node:timers/promises", async (importOriginal) => {
-  const original = await importOriginal<typeof import("node:timers/promises")>();
-  return {
-    ...original,
-    setImmediate: (...args: Parameters<typeof original.setImmediate>) => {
-      seen.yields += 1;
-      const { user, system } = process.cpuUsage();
-      seen.longestStretchMs = Math.max(seen.longestStretchMs, (user + system - seen.cpuAtLastYield) / 1000);
-      seen.cpuAtLastYield = user + system;
-      return original.setImmediate(...args);
-    },
-  };
-});
 vi.mock("../language-codes", async (importOriginal) => {
   const original = await importOriginal<typeof import("../language-codes")>();
   return {
@@ -56,6 +46,7 @@ vi.mock("../piped-text", async (importOriginal) => {
   return {
     ...original,
     collectEmbeddedDataReferences: (text: string) => {
+      seen.pipedScans += 1;
       seen.longestPipedScan = Math.max(seen.longestPipedScan, text.length);
       return original.collectEmbeddedDataReferences(text);
     },
@@ -71,9 +62,10 @@ vi.mock("../sanitize-text", async (importOriginal) => {
   return {
     ...original,
     sanitizeQsfTexts: async (...args: Parameters<typeof original.sanitizeQsfTexts>) => {
-      const texts = await original.sanitizeQsfTexts(...args);
-      seen.texts = texts;
-      return texts;
+      const { result, yields } = await countYields(() => original.sanitizeQsfTexts(...args));
+      seen.sanitizeYields = yields;
+      seen.texts = result;
+      return result;
     },
   };
 });
@@ -94,35 +86,60 @@ vi.mock("../assemble", async (importOriginal) => {
   const original = await importOriginal<typeof import("../assemble")>();
   return {
     ...original,
-    assembleQsfDraft: (params: Parameters<typeof original.assembleQsfDraft>[0]) => {
+    assembleQsfDraft: async (params: Parameters<typeof original.assembleQsfDraft>[0]) => {
       seen.stages.push({ stage: "assemble", fits: fitsTheBody(params.survey, params.texts) });
-      return original.assembleQsfDraft(params);
+      const { result, yields } = await countYields(() => original.assembleQsfDraft(params));
+      seen.assemblyYields = yields;
+      return result;
+    },
+  };
+});
+vi.mock("../../core/final-gate", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../../core/final-gate")>();
+  return {
+    ...original,
+    checkImportDraftInSlices: async (...args: Parameters<typeof original.checkImportDraftInSlices>) => {
+      const fits = jsonBytes(args[0]) <= SURVEY_IMPORT_MAX_DRAFT_BYTES;
+      const start = completedTurns();
+      const turns: { check: string; turn: number }[] = [];
+      const record =
+        <Args extends unknown[], Result>(check: string, run: (...args: Args) => Result) =>
+        (...params: Args) => {
+          turns.push({ check, turn: completedTurns() - start });
+          return run(...params);
+        };
+
+      const parse = record("schema", ZV3CreateSurveyImportDraftBody.safeParse);
+      const validate = record("document", validation.validateV3SurveyDocument);
+      const create = record("create-input", createInput.checkV3SurveyCreateInputWithoutWriting);
+      const schemaSpy = vi.spyOn(ZV3CreateSurveyImportDraftBody, "safeParse").mockImplementation(parse);
+      const documentSpy = vi.spyOn(validation, "validateV3SurveyDocument").mockImplementation(validate);
+      const createSpy = vi
+        .spyOn(createInput, "checkV3SurveyCreateInputWithoutWriting")
+        .mockImplementation(create);
+      try {
+        const result = await original.checkImportDraftInSlices(...args);
+        seen.checks.push({ fits, turns });
+        return result;
+      } finally {
+        schemaSpy.mockRestore();
+        documentSpy.mockRestore();
+        createSpy.mockRestore();
+      }
     },
   };
 });
 
 beforeEach(() => {
   vi.mocked(prisma.survey.findMany).mockResolvedValue([]);
-  seen.yields = 0;
+  seen.sanitizeYields = 0;
+  seen.assemblyYields = 0;
+  seen.checks = [];
   seen.languageCodeInputs = [];
+  seen.pipedScans = 0;
   seen.longestPipedScan = 0;
   seen.texts = null;
   seen.stages = [];
 });
 
-/**
- * The most CPU time the import spends without giving the event loop back: the longest synchronous
- * stretch, which on the server stalls every other request on the pod for as long. Measured in this
- * process's CPU time between two yields rather than in wall time, so a loaded machine — whose other
- * processes stretch every wall-clock reading — does not move it.
- */
-const longestStretchMs = async (work: () => Promise<unknown>): Promise<number> => {
-  const start = process.cpuUsage();
-  seen.cpuAtLastYield = start.user + start.system;
-  seen.longestStretchMs = 0;
-  await work();
-  const end = process.cpuUsage();
-  return Math.max(seen.longestStretchMs, (end.user + end.system - seen.cpuAtLastYield) / 1000);
-};
-
-export { seen, longestStretchMs };
+export { seen };

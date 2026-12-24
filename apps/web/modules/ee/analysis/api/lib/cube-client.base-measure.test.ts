@@ -179,7 +179,10 @@ describe("executeTenantScopedQuery", () => {
     await expect(failure).rejects.toBeInstanceOf(CubeQueryError);
     await expect(failure).rejects.toMatchObject({ timedOut: false });
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: expect.any(Error), timedOut: false }),
+      expect.objectContaining({
+        err: { errName: "Error", errStack: expect.not.stringContaining("ECONNREFUSED") },
+        timedOut: false,
+      }),
       "Cube query failed"
     );
   });
@@ -261,7 +264,7 @@ describe("executeTenantScopedQuery", () => {
 
     await vi.waitFor(() => {
       expect(mockLoggerError).toHaveBeenCalledWith(
-        expect.any(Error),
+        { errName: "Error", errStack: expect.any(String) },
         "Failed to queue Cube query audit event"
       );
     });

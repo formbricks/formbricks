@@ -200,7 +200,7 @@ describe("identifyMcpUser", () => {
 
     expect(identity).toBeNull();
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
-      { error },
+      { err: { errName: "Error", errStack: expect.any(String) } },
       "Failed to identify MCP user for PostHog tracing"
     );
   });

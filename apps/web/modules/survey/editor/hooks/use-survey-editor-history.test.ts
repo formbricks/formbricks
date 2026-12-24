@@ -70,6 +70,21 @@ describe("useSurveyEditorHistory", () => {
     expect(editor.result.current.history.canRedo).toBe(false);
   });
 
+  test("undo and redo keep the latest saved question number", () => {
+    const editor = renderEditor(makeSurvey({ status: "inProgress", highestQuestionNumber: 4 }));
+    rename(editor, "Edited");
+    act(() => {
+      editor.result.current.history.setLocalSurveyFromServer((current) => ({
+        ...current,
+        highestQuestionNumber: 5,
+      }));
+    });
+    act(() => editor.result.current.history.undo());
+    expect(editor.result.current.localSurvey?.highestQuestionNumber).toBe(5);
+    act(() => editor.result.current.history.redo());
+    expect(editor.result.current.localSurvey?.highestQuestionNumber).toBe(5);
+  });
+
   test("an undo and a redo are not recorded as new edits", () => {
     const editor = renderEditor(makeSurvey({ name: "A" }));
     rename(editor, "B");

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { OrganizationAccessType } from "@formbricks/types/api-key";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
 import { responses } from "@/modules/api/v2/lib/response";
 import { handleApiError } from "@/modules/api/v2/lib/utils";
@@ -233,7 +234,7 @@ export async function PUT(request: Request, props: { params: Promise<{ organizat
           logger.error(`Failed to fetch old workspace team data for audit log`);
         }
       } catch (error) {
-        logger.error(error, `Failed to fetch old workspace team data for audit log`);
+        logger.error({ err: loggableError(error) }, `Failed to fetch old workspace team data for audit log`);
       }
 
       const result = await updateWorkspaceTeam(teamId, workspaceId, {
@@ -326,7 +327,7 @@ export async function DELETE(request: Request, props: { params: Promise<{ organi
           logger.error(`Failed to fetch old workspace team data for audit log`);
         }
       } catch (error) {
-        logger.error(error, `Failed to fetch old workspace team data for audit log`);
+        logger.error({ err: loggableError(error) }, `Failed to fetch old workspace team data for audit log`);
       }
 
       const result = await deleteWorkspaceTeam(teamId, workspaceId);

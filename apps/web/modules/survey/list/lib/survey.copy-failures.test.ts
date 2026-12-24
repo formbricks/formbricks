@@ -211,7 +211,10 @@ describe("copySurveyToOtherWorkspace", () => {
     await expect(
       copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
     ).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith(prismaError, "Error copying survey to other workspace");
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { errName: prismaError.name, errStack: expect.any(String) } },
+      "Error copying survey to other workspace"
+    );
   });
 
   test("aborts the copy when the alert subscription cannot be saved", async () => {

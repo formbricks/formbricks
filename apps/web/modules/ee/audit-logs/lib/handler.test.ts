@@ -154,7 +154,10 @@ describe("queueAuditEvent", () => {
     await flushAfter();
     // queueAuditEvent should catch errors from buildAndLogAuditEvent and log them
     // buildAndLogAuditEvent in turn logs errors from its dependencies
-    expect(loggerErrorMockHandle).toHaveBeenCalledWith(testError, "Failed to create audit log event");
+    expect(loggerErrorMockHandle).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      "Failed to create audit log event"
+    );
     expect(serviceLogAuditEventMockHandle).toHaveBeenCalled();
   });
 

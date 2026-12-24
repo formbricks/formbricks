@@ -167,7 +167,7 @@ export const beginEmailSendAudit = async (
 
 /** SES assigns this identifier after SMTP acceptance; RFC Message-ID is a separate header. */
 export const sesMessageHashFromSendInfo = (sendInfo: unknown): string | undefined => {
-  if (!sendInfo || typeof sendInfo !== "object") return;
+  if (!sendInfo || typeof sendInfo !== "object") return undefined;
   const info = sendInfo as Record<string, unknown>;
   let serverId: string | undefined;
   if (typeof info.serverMessageId === "string") {

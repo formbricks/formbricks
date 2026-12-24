@@ -5,6 +5,7 @@ import {
   FORMBRICKS_WORKSPACE_ID_LS,
   removeLocalStorage,
 } from "@/lib/localStorage";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { authClient } from "@/modules/auth/lib/auth-client";
 
 interface UseSignOutOptions {
@@ -40,15 +41,16 @@ export const useSignOut = () => {
       // The BA client resolves HTTP failures as { error } rather than throwing, so log both shapes.
       const { error } = await authClient.signOut();
       if (error) {
-        logger.error(new Error(error.message ?? "signOut returned an error"), "Better Auth signOut failed");
+        logger.error({ err: loggableError(error) }, "Better Auth signOut failed");
       }
     } catch (error) {
-      logger.error(error instanceof Error ? error : new Error(String(error)), "Better Auth signOut failed");
+      logger.error({ err: loggableError(error) }, "Better Auth signOut failed");
     }
     if (options?.redirect === false) {
       return { url };
     }
     globalThis.location.href = url;
+    return undefined;
   };
 
   return { signOut };

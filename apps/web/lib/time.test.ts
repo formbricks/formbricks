@@ -21,6 +21,11 @@ describe("Time Utilities", () => {
       expect(timeSince(oneHourAgo.toISOString(), "de-DE")).toBe("vor etwa 1 Stunde");
     });
 
+    test("formats relative time in Indonesian", () => {
+      const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+      expect(timeSince(oneHourAgo.toISOString(), "id-ID")).toBe("sekitar 1 jam yang lalu");
+    });
+
     test("should format time since in Swedish", () => {
       const now = new Date();
       const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000);

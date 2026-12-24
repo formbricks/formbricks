@@ -9,6 +9,7 @@ import {
   SAML_TENANT,
   WEBAPP_URL,
 } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { toLogText } from "@/lib/utils/strings";
 import { preloadConnection } from "@/modules/ee/auth/saml/lib/preload-connection";
 import type { SamlIdpVerification } from "@/modules/ee/auth/saml/lib/saml-parse-worker";
@@ -25,10 +26,6 @@ declare global {
 
 const g = global;
 
-/**
- * Longest jackson log message that reaches the log. jackson writes its errors with their parser and library text
- * (`SAMLResponse error: ...`) for responses anyone can post, so it is capped and stripped like any untrusted text.
- */
 const JACKSON_LOG_TEXT_LIMIT = 500;
 
 /**
@@ -38,15 +35,34 @@ const JACKSON_LOG_TEXT_LIMIT = 500;
  */
 const SENDER_FAULT_PREFIX = "SAMLResponse error:";
 
-/** jackson's log lines through Formbricks' logger instead of the console. The error object's message only. */
-const jacksonLogger = (level: "info" | "warn" | "error") => (message: string, error?: unknown) =>
-  logger[level === "error" && message.startsWith(SENDER_FAULT_PREFIX) ? "warn" : level](
+// Jackson also appends caught exceptions to the first argument, without passing an Error.
+// Keep only the operation label on those lines. Truncating the text would still expose the message.
+const JACKSON_ERROR_PREFIXES = [
+  SENDER_FAULT_PREFIX,
+  // Match fixed diagnostics and the configured database before the shorter fallback labels.
+  "Authorize error: OAuth server not configured correctly for openid flow, check if JWT signing keys are loaded",
+  "Authorize error: Connection appears to be misconfigured",
+  "Authorize error: SAML binding could not be retrieved",
+  "Authorize error:",
+  "OIDCResponse error:",
+  "OIDCResponse error from provider:",
+  "error getting db stats:",
+  "error connecting to engine: sql, type: postgres db:",
+  "error connecting to engine:",
+  "error in index namespace execution for engine: sql, type: postgres err:",
+  "error in index namespace execution for engine:",
+];
+
+const jacksonLogger = (level: "info" | "warn" | "error") => (message: string, error?: unknown) => {
+  const prefix = JACKSON_ERROR_PREFIXES.find((label) => message.startsWith(label));
+  logger[level === "error" && prefix === SENDER_FAULT_PREFIX ? "warn" : level](
     {
       source: "saml-jackson",
-      error: error instanceof Error ? toLogText(error.message, JACKSON_LOG_TEXT_LIMIT) : undefined,
+      error: error === undefined ? undefined : loggableError(error),
     },
-    toLogText(message, JACKSON_LOG_TEXT_LIMIT) ?? ""
+    prefix ?? toLogText(message, JACKSON_LOG_TEXT_LIMIT) ?? ""
   );
+};
 
 /**
  * What jackson checks a response's signature with: the configured connection's IdP certificates (comma-joined when
@@ -89,7 +105,7 @@ const loadIdpVerification = async (connectionController: IConnectionAPIControlle
     g.samlIdpVerificationRetryAt = undefined;
   } catch (error) {
     logger.error(
-      { error: error instanceof Error ? toLogText(error.message, JACKSON_LOG_TEXT_LIMIT) : undefined },
+      loggableError(error),
       "Could not read the SAML connection's certificates; the parse worker will not time signature checks"
     );
     if (g.samlIdpVerification == null) {
@@ -107,7 +123,7 @@ export default async function init() {
     g.samlIdpVerification === undefined
   ) {
     const isSamlSsoEnabled = await getIsSamlSsoEnabled();
-    if (!isSamlSsoEnabled) return;
+    if (!isSamlSsoEnabled) return undefined;
 
     const opts: JacksonOption = {
       externalUrl: WEBAPP_URL,

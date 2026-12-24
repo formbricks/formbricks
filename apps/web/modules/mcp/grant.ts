@@ -63,6 +63,7 @@ export const readMcpGrantAccessSelection = (row: TMcpGrantAccessRow): TMcpGrantA
     case "workspaces":
       return { access: "workspaces", workspaceIds: row.workspaces.map(({ workspaceId }) => workspaceId) };
   }
+  throw new Error("Unhandled MCP grant access", { cause: row.access satisfies never });
 };
 
 /**

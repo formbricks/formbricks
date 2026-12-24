@@ -68,7 +68,7 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 ## Explanation 13
 
 ```yaml
-# Taxonomy service credentials are consumed by Hub/taxonomy only. Keep these
+# Only Hub and taxonomy use these credentials. Keep these
 # empty here so a shared docker/.env file cannot leak them into the web app.
 ```
 
@@ -572,6 +572,9 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 ## Explanation 90
 
 ```yaml
+# In the .env beside docker-compose.yml, set the SENTIMENT_*, EMOTIONS_*, TRANSLATION_* or EMBEDDING_*
+# variables listed under x-hub-runtime-environment. Both hub and hub-worker read them. Leave providers unset unless
+# their models and credentials are configured. Missing credentials can prevent both services from starting.
 # Formbricks Hub API (ghcr.io/formbricks/hub). Set HUB_API_KEY. By default shares the Formbricks database; set HUB_DATABASE_URL to use a separate DB.
 ```
 
@@ -605,4 +608,23 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 
 ```yaml
 # Cube sets it as each query's Postgres statement_timeout (Cube's default is 10 minutes).
+```
+
+## Explanation 96
+
+```yaml
+# Extra exact https client_id URLs (Client ID Metadata Documents) MCP clients may identify with,
+# comma-separated. Claude, Claude Code, ChatGPT, VS Code, Cursor and Grok are built in. Each URL must
+# be canonical (lowercase host, no default port, no dot segments) or the app will not start. Only add a document
+# owned by the client's vendor. Set it in the .env next to docker-compose.yml or export it in the shell
+# (with --env-file pointing elsewhere, set it there); empty means only the built-in ones.
+```
+
+## Explanation 97
+
+```yaml
+# Set to 0 when the server can't reach the vendors' metadata documents directly over https (it needs
+# egress to claude.ai, chatgpt.com, vscode.dev, cursor.com and grok.com, and does not use HTTPS_PROXY).
+# MCP clients then register through DCR instead; clients connected through a document reconnect. Set it in the .env next
+# to docker-compose.yml or export it in the shell.
 ```

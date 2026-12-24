@@ -133,6 +133,7 @@ Hub reads these variables, not the Formbricks app, and it doesn't use the app's 
 | TRANSLATION_PROVIDER, TRANSLATION_MODEL | Provider and model for translation. | unset |
 | TRANSLATION_DEFAULT_LANGUAGE | Language feedback is translated into, such as `en-US`. Translation needs it, unless the language is set per tenant in Hub. | unset |
 | EMBEDDING_PROVIDER_API_KEY, SENTIMENT_PROVIDER_API_KEY, EMOTIONS_PROVIDER_API_KEY, TRANSLATION_PROVIDER_API_KEY | API key for each provider. Needed for `openai` and `google`. | unset |
+| EMBEDDING_BASE_URL, SENTIMENT_BASE_URL, EMOTIONS_BASE_URL, TRANSLATION_BASE_URL | Custom API base URL for each OpenAI-compatible endpoint. | unset |
 | EMBEDDING_GOOGLE_CLOUD_PROJECT, EMBEDDING_GOOGLE_CLOUD_LOCATION | Google Cloud project and location. Needed for `google-gemini`. The same pair exists with the `SENTIMENT_`, `EMOTIONS_` and `TRANSLATION_` prefixes. | unset |
 
 The provider is `openai`, `google` (Google AI Studio) or `google-gemini` (Vertex AI, which also needs Application
@@ -144,24 +145,13 @@ Default Credentials). For base URLs, concurrency and other settings, see the
   credentials, or leave the provider unset.
 </Warning>
 
-The Hub API and `hub-worker` need the same values. The shipped Docker Compose file doesn't pass these variables from
-`.env` to Hub, so add them in a `docker-compose.override.yml` next to `docker-compose.yml`. This example turns on
-sentiment:
+For Docker Compose, set these variables in the `.env` beside `docker-compose.yml`. The shared
+`x-hub-runtime-environment` block passes them to both `hub` and `hub-worker`. For example, to enable
+sentiment, set `SENTIMENT_PROVIDER=google`, `SENTIMENT_MODEL=gemini-2.5-flash` and
+`SENTIMENT_PROVIDER_API_KEY` in that file.
 
-```yaml
-x-hub-enrichment: &hub-enrichment
-  SENTIMENT_PROVIDER: google
-  SENTIMENT_MODEL: gemini-2.5-flash
-  SENTIMENT_PROVIDER_API_KEY: ${SENTIMENT_PROVIDER_API_KEY:-}
-
-services:
-  hub:
-    environment: *hub-enrichment
-  hub-worker:
-    environment: *hub-enrichment
-```
-
-Put the API key in `.env`, then run `docker compose up -d hub hub-worker`.
+For `google-gemini`, [configure Vertex AI credentials](/self-hosting/configuration/ai-deployment#authenticate-with-vertex-ai)
+in both containers before starting them. Run `docker compose up -d hub hub-worker` to apply changes.
 
 With Helm, set them in `hub.env`, which reaches both services. Read API keys from a Secret:
 

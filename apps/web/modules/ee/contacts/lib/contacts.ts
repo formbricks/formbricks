@@ -127,7 +127,7 @@ export const getContactsInSegment = reactCache(async (segmentId: string, workspa
 
     return contactsWithAttributes;
   } catch (error) {
-    logger.error(error, "Failed to get contacts in segment");
+    logger.error(loggableError(error), "Failed to get contacts in segment");
     return null;
   }
 });

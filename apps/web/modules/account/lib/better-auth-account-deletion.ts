@@ -129,7 +129,10 @@ export const accountDeletionAfterDelete: NonNullable<DeleteUserConfig["afterDele
   try {
     await deleteBrevoCustomerByEmail({ email: user.email });
   } catch (error) {
-    logger.error({ error, userId: user.id }, "Failed to delete Brevo customer after account deletion");
+    logger.error(
+      { err: loggableError(error), userId: user.id },
+      "Failed to delete Brevo customer after account deletion"
+    );
   }
 
   await queueAccountDeletionAuditEvent({

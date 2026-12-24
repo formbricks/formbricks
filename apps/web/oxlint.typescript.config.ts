@@ -117,14 +117,4 @@ export const typescriptOverrides: OxlintOverride[] = [
     ),
     rules: { "typescript/require-await": "error" },
   },
-  {
-    // Once the remaining modules are clean, drop both overrides and the "off" in oxlint.config.ts.
-    files: ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
-    excludeFiles: ["modules/**"],
-    rules: { "typescript/consistent-return": "error" },
-  },
-  {
-    files: ["modules/{survey,ui}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"],
-    rules: { "typescript/consistent-return": "error" },
-  },
 ];

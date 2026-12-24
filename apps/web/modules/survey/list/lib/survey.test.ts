@@ -46,7 +46,10 @@ describe("getSurveyCount", () => {
     const prismaError = makePrismaKnownError();
     vi.mocked(prisma.survey.count).mockRejectedValue(prismaError);
     await expect(getSurveyCount(workspaceId, undefined, UNENFORCED_CONTEXT)).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith(prismaError, "Error getting survey count");
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { errName: prismaError.name, errStack: expect.any(String) } },
+      "Error getting survey count"
+    );
   });
 
   test("should rethrow unknown error", async () => {
@@ -297,6 +300,8 @@ describe("copySurveyToOtherWorkspace", () => {
       "variables",
       "hiddenFields",
       "ownershipInitialized",
+      // The trigger starts a new history from the copied questions alone.
+      "highestQuestionNumber",
       // Identity and ownership: the copy is a new row in a workspace the caller chose.
       "id",
       "createdAt",

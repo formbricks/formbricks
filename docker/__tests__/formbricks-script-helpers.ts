@@ -81,6 +81,12 @@ export const getDockerComposeProcessEnv = (overrides: NodeJS.ProcessEnv = {}): N
     delete environment[key];
   }
 
+  for (const key of Object.keys(environment)) {
+    if (/^(SENTIMENT|EMOTIONS|TRANSLATION|EMBEDDING)_/.test(key)) {
+      delete environment[key];
+    }
+  }
+
   return { ...environment, ...overrides };
 };
 
