@@ -45,7 +45,8 @@ export const limitMcpGrantAccessToOptions = (
   selection: TMcpGrantAccessSelection,
   options: TMcpGrantAccessOptions
 ): TMcpGrantAccessSelection => {
-  switch (selection.access) {
+  const { access } = selection;
+  switch (access) {
     case "all":
       return selection;
     case "organizations": {
@@ -60,6 +61,7 @@ export const limitMcpGrantAccessToOptions = (
       return { access: "workspaces", workspaceIds: selection.workspaceIds.filter((id) => offered.has(id)) };
     }
   }
+  throw new Error("Unhandled MCP grant access", { cause: access satisfies never });
 };
 
 /** What the editor opens with: the grant's own access, or All access for a client with none yet. */
@@ -86,6 +88,7 @@ export const toMcpGrantAccessSelection = (draft: TMcpGrantAccessDraft): TMcpGran
         ? { access: "workspaces", workspaceIds: draft.workspaceIds }
         : null;
   }
+  throw new Error("Unhandled MCP grant access", { cause: draft.access satisfies never });
 };
 
 /**
@@ -149,7 +152,8 @@ export const isSameMcpGrantAccess = (
  * user can edit or revoke it.
  */
 export const getMcpGrantAccessSummary = (grant: TMcpGrantAccessSelection, t: TTranslate): string => {
-  switch (grant.access) {
+  const { access } = grant;
+  switch (access) {
     case "all":
       return t("auth.oauth.access.summary_all");
     case "organizations": {
@@ -167,4 +171,5 @@ export const getMcpGrantAccessSummary = (grant: TMcpGrantAccessSelection, t: TTr
         : t("auth.oauth.access.summary_workspaces", { count: String(workspaces) });
     }
   }
+  throw new Error("Unhandled MCP grant access", { cause: access satisfies never });
 };

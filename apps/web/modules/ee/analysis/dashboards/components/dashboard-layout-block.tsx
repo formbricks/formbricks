@@ -56,7 +56,7 @@ const useReportHeight = (onMeasure: ((px: number) => void) | undefined) => {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = ref.current;
-    if (!element || !onMeasure || typeof ResizeObserver === "undefined") return;
+    if (!element || !onMeasure || typeof ResizeObserver === "undefined") return undefined;
     const report = () => onMeasure(element.offsetHeight + CARD_CHROME_PX);
     report();
     const observer = new ResizeObserver(report);
@@ -323,7 +323,7 @@ function AutoGrowTextarea(props: Readonly<React.TextareaHTMLAttributes<HTMLTextA
   const ref = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     const element = ref.current;
-    if (!element) return;
+    if (!element) return undefined;
     const fit = () => {
       element.style.height = "auto";
       // `scrollHeight` leaves out the border, which `border-box` sizing counts: without it the field is two
@@ -332,7 +332,7 @@ function AutoGrowTextarea(props: Readonly<React.TextareaHTMLAttributes<HTMLTextA
       element.style.height = `${element.scrollHeight + border}px`;
     };
     fit();
-    if (typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined") return undefined;
     // A narrower block wraps the text onto more lines without a new value. Only a width change refits:
     // the refit sets the height, which must not set off another one.
     let width = element.offsetWidth;

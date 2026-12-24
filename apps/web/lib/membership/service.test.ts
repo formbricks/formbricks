@@ -152,6 +152,26 @@ describe("Membership Service", () => {
       expect(reconcileOrganizationMembership).toHaveBeenCalledWith(mockOrgId, mockUserId);
     });
 
+    test("keeps an existing membership with another role when asked to", async () => {
+      const existingMembership = {
+        organizationId: mockOrgId,
+        userId: mockUserId,
+        accepted: true,
+        role: "owner",
+      } as TMembership;
+      vi.mocked(prisma.membership.findUnique).mockResolvedValue(existingMembership);
+
+      const result = await createMembership(mockOrgId, mockUserId, mockMembershipData, {
+        projection: "deferred",
+        transaction: prisma,
+        keepExisting: true,
+      });
+
+      expect(result).toEqual(existingMembership);
+      expect(prisma.membership.create).not.toHaveBeenCalled();
+      expect(prisma.membership.update).not.toHaveBeenCalled();
+    });
+
     test("updates existing membership if role differs", async () => {
       const existingMembership = {
         organizationId: mockOrgId,

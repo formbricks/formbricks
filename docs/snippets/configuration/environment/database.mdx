@@ -76,9 +76,9 @@ When enabled, the SDK sends each signed-in user's ID, email address, first name,
 configured instance, or to `https://app.formbricks.com` if `FORMBRICKS_APP_URL` is unset. Choose an
 instance that may receive these user details before enabling the integration.
 
-For Docker Compose, add both variables to the app's `environment` configuration and recreate the app
-container so the new values take effect. A Compose `.env` file alone does not pass additional variables
-into the container.
+For Docker Compose, add both variables to the `.env` file next to `docker-compose.yml`, or to the app's
+`environment` configuration, and recreate the app container so the new values take effect. Values in
+`environment` override those in `.env`.
 
 <Note>
   Banners and feedback buttons use the same SDK integration, but they need [Creatives](/surveys/creatives/overview):

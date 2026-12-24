@@ -119,6 +119,7 @@ export const getSectionDestination = (
       // Account settings carry no ID, but still need an organization for the settings shell.
       return { scope: "organization", buildPath: () => accountSettingsPath(page) };
   }
+  throw new Error("Unhandled marketing section", { cause: section satisfies never });
 };
 
 // Pages /settings/<slug> can open, per settings area. Only these strings ever reach a destination: an

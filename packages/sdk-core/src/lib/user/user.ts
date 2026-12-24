@@ -2,14 +2,12 @@ import { Config, forgetSavedUserFields } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { tearDown } from "@/lib/common/setup";
 import { EmbeddedDataStore } from "@/lib/survey/embedded-data";
-import { UpdateQueue } from "@/lib/user/update-queue";
-import { type ApiErrorResponse, type Result, okVoid } from "@/types/error";
+import { type TFlushOutcome, UpdateQueue } from "@/lib/user/update-queue";
+import { type Result, okVoid } from "@/types/error";
 
 const MAX_USER_ID_LENGTH = 255;
 
-// Not `async` (nothing to await), but keeps the Promise return type: this is public
-// SDK API and callers rely on awaiting it.
-export const setUserId = (userId: string): Promise<Result<void, ApiErrorResponse>> => {
+export const setUserId = (userId: string): Promise<TFlushOutcome> | undefined => {
   const appConfig = Config.getInstance();
   const logger = Logger.getInstance();
   const updateQueue = UpdateQueue.getInstance();
@@ -22,13 +20,13 @@ export const setUserId = (userId: string): Promise<Result<void, ApiErrorResponse
   // does not tear down the existing valid user.
   if (userId.length > MAX_USER_ID_LENGTH) {
     logger.error(`UserId exceeds maximum length of ${String(MAX_USER_ID_LENGTH)} characters`);
-    return Promise.resolve(okVoid());
+    return undefined;
   }
 
   // If the same userId is already set, no-op
   if (currentUserId === userId) {
     logger.debug("UserId is already set to the same value, skipping");
-    return Promise.resolve(okVoid());
+    return undefined;
   }
 
   // If a different userId is set, clean up the previous user state first. `tearDown` also drops the
@@ -45,8 +43,7 @@ export const setUserId = (userId: string): Promise<Result<void, ApiErrorResponse
   }
 
   updateQueue.updateUserId(userId);
-  void updateQueue.processUpdates();
-  return Promise.resolve(okVoid());
+  return updateQueue.scheduleUserUpdate();
 };
 
 export const logout = (): Result<void> => {

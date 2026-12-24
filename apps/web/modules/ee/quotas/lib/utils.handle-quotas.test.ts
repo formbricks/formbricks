@@ -205,7 +205,8 @@ describe("Quota Utils", () => {
       expect(result).toBeNull();
       expect(logger.error).toHaveBeenCalledWith(
         {
-          error: expect.any(Error),
+          errName: "Error",
+          errStack: expect.any(String),
           responseId: mockResponseId,
           surveyId: mockSurveyId,
         },
@@ -225,7 +226,8 @@ describe("Quota Utils", () => {
       expect(result).toBeNull();
       expect(logger.error).toHaveBeenCalledWith(
         {
-          error: prismaError,
+          errName: prismaError.name,
+          errStack: expect.any(String),
           responseId: mockResponseId,
           surveyId: mockSurveyId,
         },
@@ -245,7 +247,8 @@ describe("Quota Utils", () => {
       expect(result).toBeNull();
       expect(logger.error).toHaveBeenCalledWith(
         {
-          error: expect.any(Error),
+          errName: "Error",
+          errStack: expect.any(String),
           responseId: mockResponseId,
           surveyId: mockSurveyId,
         },

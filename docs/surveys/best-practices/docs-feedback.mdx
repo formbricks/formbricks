@@ -25,15 +25,15 @@ To get this running, you'll need a bit of time. Here are the steps we're going t
 
 ## 1. Setting up Formbricks Cloud
 
-Create a [Formbricks Cloud](https://app.formbricks.com/auth/signup) account, then a survey from the **Docs Feedback** template — **New Survey → Choose a template**, then search for it.
+Create a [Formbricks Cloud](https://app.formbricks.com/auth/signup) account, then a survey from the **Docs feedback** template — **New survey → Choose a template**, then search for it.
 
 ### Make it a link survey
 
-Open **Settings → Survey Type** and make sure **Link survey** is selected. A new survey inherits its type
+Open **Settings → Survey type** and make sure **Link survey** is selected. A new survey inherits its type
 from the workspace channel chosen during onboarding, so a workspace set up for a website or app creates
 **app** surveys by default — check it rather than assuming it.
 
-This matters more than it looks. You are going to post responses to the client API from your own frontend, so nothing here uses the Formbricks widget. An **app** survey cannot be activated without a trigger — `survey-menu-bar.tsx` refuses to save one with no triggers — which is why older versions of this guide told you to invent an action that never fires. A link survey has no such requirement, so the workaround is unnecessary.
+This matters more than it looks. You are going to post responses to the client API from your own frontend, so nothing here uses the Formbricks widget. An **app** survey cannot be activated without a trigger, unless a [creative](/surveys/creatives/overview) opens it. A link survey has no such requirement.
 
 ### Copy the question IDs
 
@@ -41,7 +41,7 @@ The frontend below posts answers to the client API, which refers to questions by
 
 | Question | Name in the code | Where you paste the ID |
 | --- | --- | --- |
-| Is this page helpful? | `isHelpful` | `QUESTION_IDS.isHelpful` |
+| Was this page helpful? | `isHelpful` | `QUESTION_IDS.isHelpful` |
 | Please elaborate | `additionalFeedback` | `QUESTION_IDS.additionalFeedback` |
 | Page URL | `pageUrl` | `QUESTION_IDS.pageUrl` |
 
@@ -115,7 +115,7 @@ export const DocsFeedback = () => {
           Was this page helpful?
           <Popover open={isOpen} onOpenChange={setIsOpen}>
             <div className="ml-4 inline-flex space-x-3">
-              {["Yes 👍", " No 👎"].map((option) => (
+              {["Yes 👍", "No 👎"].map((option) => (
                 <PopoverTrigger
                   className="rounded border border-slate-200 bg-slate-50 px-4 py-2 text-slate-900 hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1 dark:border-slate-700 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 dark:hover:text-slate-300"
                   onClick={async () => {
@@ -199,7 +199,7 @@ return (
           Was this page helpful?
           <Popover open={isOpen} onOpenChange={setIsOpen}>
             <div className="ml-4 inline-flex space-x-3">
-              {["Yes 👍", " No 👎"].map((option) => ( // Popup Trigger is a button as well. This is a workaround to open the same form but send a different response to the API
+              {["Yes 👍", "No 👎"].map((option) => ( // Popup Trigger is a button as well. This is a workaround to open the same form but send a different response to the API
                 <PopoverTrigger
                   className="rounded border border-slate-200 bg-slate-50 px-4 py-2 text-slate-900 hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-neutral-900 focus:ring-offset-1 dark:border-slate-700 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 dark:hover:text-slate-300"
                   onClick={async () => {
@@ -253,21 +253,18 @@ Here is the code for the `handleFeedbackSubmit` function with comments:
 ```tsx handleFeedbackSubmit() function definition
 // Paste the Question IDs you copied from the survey editor (question's ⋯ menu → Copy question ID).
 const QUESTION_IDS = {
-  isHelpful: "<question ID of “Is this page helpful?”>",
+  isHelpful: "<question ID of “Was this page helpful?”>",
   additionalFeedback: "<question ID of “Please elaborate”>",
   pageUrl: "<question ID of “Page URL”>",
 };
 
 export const handleFeedbackSubmit = async (YesNo, pageUrl) => {
-  const response_data = {
+  const payload = {
     data: {
       [QUESTION_IDS.isHelpful]: YesNo, // the "Yes 👍" or "No 👎" response. Remember: They have to be identical with the choices in the survey on app.formbricks.com for it to work.
       [QUESTION_IDS.pageUrl]: pageUrl, // So you know which page the user gives feedback about.
     },
-  };
-
-  const payload = {
-    response: response_data,
+    finished: false, // Required. The response is finished once the user adds more feedback.
     surveyId: process.env.NEXT_PUBLIC_FORMBRICKS_COM_DOCS_FEEDBACK_SURVEY_ID, // For testing, replace this with the survey ID of your survey (more info below)
   };
 
@@ -285,7 +282,7 @@ export const handleFeedbackSubmit = async (YesNo, pageUrl) => {
 
     if (res.ok) {
       const responseJson = await res.json();
-      return responseJson.id; // Returns the response ID
+      return responseJson.data.id; // Returns the response ID
     } else {
       console.error("Error submitting form");
     }
@@ -305,12 +302,10 @@ export const updateFeedback = async (freeText, responseId) => {
   }
 
   const payload = {
-    response: {
-      data: {
-        [QUESTION_IDS.additionalFeedback]: freeText, // the same QUESTION_IDS object as above
-      },
-      finished: true, // Lets Formbricks calculate Completion Rate
+    data: {
+      [QUESTION_IDS.additionalFeedback]: freeText, // the same QUESTION_IDS object as above
     },
+    finished: true, // Lets Formbricks calculate Completion Rate
   };
 
   try {
@@ -334,7 +329,7 @@ export const updateFeedback = async (freeText, responseId) => {
 };
 ```
 
-We're almosr there! 🤸
+We're almost there! 🤸
 
 ## 4. Setting it up for testing
 
@@ -353,8 +348,8 @@ Now, you have to replace the IDs and the API host accordingly in your `handleFee
 
 ```tsx Replace the ID and API accordingly
   const payload = {
-    response: response_data,
-    surveyId: clgwfv4a7002el50ihyuss38x, // This is an example, replace with yours
+    // data and finished as above
+    surveyId: "clgwfv4a7002el50ihyuss38x", // This is an example, replace with yours
   };
 
   try {

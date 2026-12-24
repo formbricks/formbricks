@@ -156,7 +156,8 @@ export const PopupContent = ({
   const surveyName = (surveyId: string) => surveyPicker.getKnownSurvey(surveyId)?.name ?? null;
 
   const toItemSummary = (summary: TPopupItemSummary): string => {
-    switch (summary.kind) {
+    const { kind } = summary;
+    switch (kind) {
       case "brandKitLogo":
         return t("workspace.creatives.popup.summary_brand_kit_logo");
       case "upload":
@@ -180,6 +181,7 @@ export const PopupContent = ({
         return label;
       }
     }
+    throw new Error("Unhandled Pop-up item summary", { cause: kind satisfies never });
   };
 
   const toSectionSummary = ({ background, contentPosition }: TPopupSectionSummary): string => {

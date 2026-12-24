@@ -1,3 +1,4 @@
+import type { TCalBookingsByQuestionId } from "@formbricks/types/cal-booking";
 import type { TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
@@ -114,12 +115,10 @@ export const createV3ResponseSerializer = (): TV3ResponseSerializer => {
   const toListItem = (row: TV3ResponseRow, survey: TV3ResponseSurveyRow): TV3ResponseListItem => {
     const { lookupKey, labelsLanguage } = resolveV3LabelContext(survey.languages, row.language);
 
-    const answerResult = serializeAnswers(
-      answerPlanFor(survey, lookupKey),
-      (row.data ?? {}) as TResponseData,
-      (row.ttc ?? undefined) as TResponseTtc | undefined,
-      row.calBookings
-    );
+    const data: TResponseData = row.data ?? {};
+    const ttc: TResponseTtc | undefined = row.ttc ?? undefined;
+    const calBookings: TCalBookingsByQuestionId | null = row.calBookings;
+    const answerResult = serializeAnswers(answerPlanFor(survey, lookupKey), data, ttc, calBookings);
     const embeddedResult = serializeEmbeddedData(embeddedPlanFor(survey), asEmbeddedValueResponse(row));
 
     // Answers first, then Embedded Data — the order the two collections appear in the payload, so a
@@ -131,7 +130,7 @@ export const createV3ResponseSerializer = (): TV3ResponseSerializer => {
       ...embeddedResult.unresolved,
     ];
 
-    const durationSeconds = sumV3DurationSeconds((row.ttc ?? undefined) as TResponseTtc | undefined);
+    const durationSeconds = sumV3DurationSeconds(ttc);
 
     return {
       id: row.id,

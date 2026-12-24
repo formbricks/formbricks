@@ -11,7 +11,11 @@ import { identifyPostHogPerson } from "@/lib/posthog";
 import { queueAuditEventBackground } from "@/modules/ee/audit-logs/lib/handler";
 import { ssoDatabaseHooks } from "./better-auth-hooks";
 import { provisionSsoUserMemberships } from "./sso-provisioning";
-import { runWithSsoRequestContext, setSsoProvisioningDecision } from "./sso-request-context";
+import {
+  isSsoInviteSpent,
+  runWithSsoRequestContext,
+  setSsoProvisioningDecision,
+} from "./sso-request-context";
 
 describe("ssoDatabaseHooks.user.create.after", () => {
   const after = ssoDatabaseHooks.user!.create!.after!;
@@ -78,15 +82,25 @@ describe("ssoDatabaseHooks.user.create.after", () => {
     );
   });
 
-  test("forwards the gate's token-validated invite role to the write phase (ENG-7097)", async () => {
+  test("forwards the gate's token-validated invite to the write phase (ENG-7097)", async () => {
     await runWithSsoRequestContext(async () => {
-      setSsoProvisioningDecision({ ...provisionDecision, inviteRole: "manager" });
+      setSsoProvisioningDecision({ ...provisionDecision, inviteId: "inv-1" });
       await after({ id: "u1", email: "a@b.com" } as never, callbackCtx as never);
     });
-    expect(provisionSsoUserMemberships).toHaveBeenCalledWith(
-      expect.objectContaining({ inviteRole: "manager" })
-    );
+    expect(provisionSsoUserMemberships).toHaveBeenCalledWith(expect.objectContaining({ inviteId: "inv-1" }));
   });
+
+  test.each([true, false])(
+    "records whether provisioning spent the invite: %s (ENG-8359)",
+    async (inviteSpent) => {
+      vi.mocked(provisionSsoUserMemberships).mockResolvedValue({ inviteSpent });
+      await runWithSsoRequestContext(async () => {
+        setSsoProvisioningDecision(provisionDecision);
+        await after({ id: "u1", email: "a@b.com" } as never, callbackCtx as never);
+        expect(isSsoInviteSpent()).toBe(inviteSpent);
+      });
+    }
+  );
 
   test("does nothing when no decision is stashed (e.g. non-SSO sign-up)", async () => {
     await runWithSsoRequestContext(() =>

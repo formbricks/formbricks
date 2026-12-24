@@ -105,7 +105,11 @@ describe("@formbricks/jobs queue helpers", () => {
     ).rejects.toThrow("redis down");
 
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: redisError, jobName: JOB_NAMES.authzedProjectionDelivery }),
+      expect.objectContaining({
+        errName: "Error",
+        errStack: expect.any(String) as string,
+        jobName: JOB_NAMES.authzedProjectionDelivery,
+      }),
       "Failed to upsert BullMQ AuthZed projection delivery schedule"
     );
   });
@@ -117,6 +121,23 @@ describe("@formbricks/jobs queue helpers", () => {
 
     expect(queueNamesOf(mockQueueUpsertJobScheduler)).toEqual([JOBS_QUEUE_NAME]);
     expect(mockQueueRemoveJobScheduler).not.toHaveBeenCalled();
+  });
+
+  test("identifies the schedule on removal failure without logging the rejected value", async () => {
+    const failure = { message: "private scheduler data" };
+    mockQueueRemoveJobScheduler.mockRejectedValueOnce(failure);
+
+    await expect(recurringJobs.authzedProjectionDelivery.remove()).rejects.toBe(failure);
+
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      {
+        jobName: JOB_NAMES.authzedProjectionDelivery,
+        scheduleId: "authzed-projection-delivery",
+        scope: "global",
+        errType: "object",
+      },
+      "Failed to remove BullMQ AuthZed projection delivery schedule"
+    );
   });
 
   test("removes the AuthZed delivery schedule from its own queue and the legacy one", async () => {

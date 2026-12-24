@@ -13,7 +13,7 @@ Open any survey and you land on its results. There are two tabs, and they answer
 
 The Summary tab opens with five figures for the survey as a whole, then a card per question.
 
-![The Summary tab of a fees survey: Impressions, Starts, Completed, Drop-Offs and Time to Complete, then the card of its first question](/images/surveys/analysis/summary.webp)
+![The Summary tab of a trip booking survey: Impressions, Starts, Completed, Drop-Offs and Time to complete, then the card of its first question](/images/surveys/analysis/summary.webp)
 
 The headline figures:
 
@@ -23,9 +23,27 @@ The headline figures:
 | **Starts** | How many people began answering, with the share of impressions. |
 | **Completed** | How many reached the end. |
 | **Drop-Offs** | How many started but did not finish, with the share of starts. |
-| **Time to Complete** | How long a completed response takes, once there are enough to average. |
+| **Time to complete** | How long a completed response takes, once there are enough to average. |
 
 Below them, each question gets its own card in survey order. What the card shows depends on the question: open text lists individual answers, choice questions show each option with its share, and rating-style questions show the distribution.
+
+### Aggregated and Individual
+
+Rating, NPS, CSAT and CES cards have a switch at the top right:
+
+- **Aggregated** puts the whole distribution into one bar. For NPS, it shows Promoters, Passives, Detractors and Dismissed.
+- **Individual** shows every score on its own, with its share and number of responses.
+
+The switch only changes your view of that card. It goes back to **Aggregated** when you reload the page.
+
+### Click an answer to filter
+
+Click a bar to filter the results by that answer. It works on rating, NPS, CSAT, CES, single-select, multi-select, picture selection and consent cards, and on the cells of a matrix. The filter applies to the whole Summary and to the Responses tab. Clicking another answer of the same question replaces it. **Clear all** in the filter bar removes your filters.
+
+### Answers that match no option
+
+- **Other values found** lists what respondents typed into an **Other** option, ten at a time. App surveys list only the texts of respondents who are contacts, and show who typed them.
+- **"3 answers don't match any option, so they aren't counted here"** appears under single-select, multi-select, ranking and matrix questions without an Other option. The answers were stored with a text that none of the options has or had. Common causes are an option you renamed or deleted before publishing, and answers sent through the API. The answers are not lost: you can list them with an [Analysis export](/surveys/analysis/export-responses#unmapped-values).
 
 ## Responses
 
@@ -41,7 +59,22 @@ The table also carries columns you did not ask for directly:
 - **[Passed-in fields](/surveys/general-features/hidden-fields)** — values passed in with the survey rather than answered.
 - **[Metadata](/surveys/general-features/metadata)** — source, URL, browser, OS, device and country.
 
-The table is wide, so scroll horizontally to reach the later columns, or use the column settings to hide the ones you do not need.
+The table is wide, so scroll horizontally to reach the later columns, or use the table settings to hide the ones you do not need.
+
+### Table settings
+
+Click the gear next to **Filter**:
+
+- **Expand rows** makes rows taller, so long answers show in full.
+- **Display columns** shows or hides a column with its checkbox. Drag a column by its handle to move it. **Date** always comes first and can't be hidden.
+
+![The table settings of the Responses tab: the Expand rows switch above the list of columns with checkboxes and drag handles](/images/surveys/analysis/table-settings.webp)
+
+Formbricks remembers these settings per survey in your browser. Your teammates and your other devices keep their own.
+
+### Open one response
+
+Click a row to open the full response. The arrows at the bottom right go to the **Previous response** and **Next response** in the table's order, with your filter applied.
 
 ## Questions a respondent was not shown
 
@@ -60,7 +93,7 @@ A [show-if](/surveys/general-features/show-if) can keep a question or a whole bl
 
 ## Filtering and exporting
 
-Both tabs share the same **Filter** and time-range controls at the top, so a filter you set on the Summary carries to the Responses table. Filter on any answer, tag, passed-in field or metadata value.
+Both tabs share the same **Filter** button at the top, so a filter you set on the Summary carries to the Responses table. Pick **Status**, **Date** or **Tags** from its menu (and **Language** when the survey has languages), or open **Advanced filter** to filter on any answer, passed-in field or metadata value.
 
 ### Filter by what was shown
 
@@ -74,3 +107,36 @@ Responses collected before Formbricks recorded what was not shown, or by an olde
 **Export** opens one modal for every export. It exports the responses the current filter matches, or only the rows you ticked in the table, as CSV or Excel. Choose between the Standard export, which is the file Formbricks has always produced, and an Analysis export with question codes, answer codes, a datamap and an SPSS syntax file. See [Export responses](/surveys/analysis/export-responses).
 
 You can also mark a response as **Low quality**, so that it is left out of an Analysis export by default. It stays in the Summary and in your counts.
+
+## The results toolbar
+
+The icons next to **Distribute** act on the whole survey. Hover over one to see its name. The three below are hidden on archived surveys.
+
+![The results toolbar: Pause survey, then the icons Refresh, Configure alerts, Preview, Generate example responses, Reset survey and Edit, and the Distribute button](/images/surveys/analysis/results-toolbar.webp)
+
+### Configure alerts
+
+The bell opens your account's [**Notifications** settings](/platform/features/user-management/account-settings#notifications), where you choose which surveys email you on every completed response. The setting is yours alone. You need write access to the survey's workspace to see the bell.
+
+### Generate example responses
+
+The sparkle icon fills an empty survey with 20 made-up responses, so you can see what the results will look like before you send it out. Formbricks AI writes the open-text answers.
+
+- It only works while the survey has **no responses**.
+- You need write access to the workspace, and [Formbricks AI](/platform/features/ai-features) has to be available and turned on for your organization. If it isn't, the icon is disabled and its tooltip says why.
+- About a fifth of the responses are left unfinished, and a few impressions without a response are added.
+- Each response gets the tag **AI-generated example response** and a date within the last 10 days.
+
+<Warning>
+  Example responses count in the Summary and in exports like real ones. Reset the survey before you start collecting.
+</Warning>
+
+### Reset survey
+
+**Reset survey** deletes every response and every impression of the survey, including files respondents uploaded and the [Feedback Records](/unify-feedback/feedback-records) made from them. The survey itself, with its questions, settings and link, stays as it is. Use it after a test run.
+
+Only owners, managers and members with **Manage** access to the workspace see it. Formbricks asks you to confirm first.
+
+<Warning>
+  A reset can't be undone. It deletes all responses, whatever filter is set. [Export](/surveys/analysis/export-responses) them first if you might need them.
+</Warning>

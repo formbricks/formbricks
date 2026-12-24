@@ -211,9 +211,14 @@ Keep `llm.enabled=false` when you use Google Cloud, Azure, AWS Bedrock, or your 
 Configure those providers with `deployment.env` in your Helm values or with environment variables in your
 deployment platform.
 
+## Feedback enrichment
+
+Sentiment, emotions, translation and embeddings for feedback records run in Formbricks Hub and have their own
+variables. See [Hub enrichment](/self-hosting/configuration/environment-variables#hub-enrichment).
+
 ## Verifying the setup
 
-Restart your containers after changing any of these variables, then open **Settings → Organization → General**.
+Recreate your containers (`docker compose up -d`) or roll out the pods after changing any of these variables, then open **Settings → Organization → General**.
 While the instance is not configured, the AI toggle stays disabled and the page says so — the setting cannot be
 turned on from the UI until the environment variables are in place.
 

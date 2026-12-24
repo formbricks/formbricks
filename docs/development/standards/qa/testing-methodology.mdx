@@ -119,7 +119,7 @@ The web app's Vitest configuration (`apps/web/vite.config.mts`) includes:
 
 ```typescript
 test: {
-  exclude: ["playwright/**", "node_modules/**", ".next/**", "**/*.integration.test.ts"],
+  exclude: ["playwright/**", "node_modules/**", ".next/**", "**/*.integration.test.ts", FIXTURE_DIR_EXCLUDE],
   setupFiles: ["./vitestSetup.ts"],
   isolate: false,
   pool: recycledForks,

@@ -1,5 +1,5 @@
-import { baseArgs } from "./__mocks__/sso-provisioning-setup";
-import { describe, expect, test, vi } from "vitest";
+import { baseArgs, spentInvite, transactionStatus } from "./__mocks__/sso-provisioning-setup";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
@@ -8,6 +8,7 @@ import { createMembership } from "@/lib/membership/service";
 import { capturePostHogEvent, identifyPostHogPerson } from "@/lib/posthog";
 import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
 import { updateUser } from "@/modules/auth/lib/user";
+import { InviteNoLongerValidError, applyInviteGrants, spendInvite } from "@/modules/auth/signup/lib/invite";
 import { ensureDefaultOrganization } from "@/modules/ee/sso/lib/default-organization";
 import { createDefaultTeamMembership } from "@/modules/ee/sso/lib/team";
 import { provisionSsoUserMemberships } from "./sso-provisioning";
@@ -41,8 +42,9 @@ describe("provisionSsoUserMemberships", () => {
 
   // ENG-7097: the invite page no longer changes an existing member's role, so an SSO sign-up from an
   // invite link has to get the invite's role here.
-  test("gives the new member the gate's token-validated invite role", async () => {
-    await provisionSsoUserMemberships({ ...baseArgs, signupSource: "invite", inviteRole: "manager" });
+  test("gives the new member the role of the invite it spent", async () => {
+    vi.mocked(spendInvite).mockResolvedValue(spentInvite("manager"));
+    await provisionSsoUserMemberships({ ...baseArgs, signupSource: "invite", inviteId: "inv-1" });
     expect(createMembership).toHaveBeenCalledWith(
       "org-1",
       "u1",
@@ -52,13 +54,149 @@ describe("provisionSsoUserMemberships", () => {
   });
 
   test("lets an invite set a restricted role on the ordinary path, where member is only a default", async () => {
-    await provisionSsoUserMemberships({ ...baseArgs, signupSource: "invite", inviteRole: "billing" });
+    vi.mocked(spendInvite).mockResolvedValue(spentInvite("billing"));
+    await provisionSsoUserMemberships({ ...baseArgs, signupSource: "invite", inviteId: "inv-1" });
     expect(createMembership).toHaveBeenCalledWith(
       "org-1",
       "u1",
       { role: "billing", accepted: true },
       expect.anything()
     );
+  });
+
+  // ENG-8359: an invite left unspent lets its holder rejoin after a removal.
+  describe("spending the invite", () => {
+    const inviteArgs = {
+      ...baseArgs,
+      signupSource: "invite",
+      inviteId: "inv-1",
+    } as Parameters<typeof provisionSsoUserMemberships>[0];
+
+    test("spends it, applies its grants and projects its teams", async () => {
+      vi.mocked(spendInvite).mockResolvedValue(spentInvite("owner"));
+      vi.mocked(applyInviteGrants).mockResolvedValue(["team-1"]);
+
+      expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
+
+      expect(spendInvite).toHaveBeenCalledWith(expect.anything(), { id: "inv-1", organizationId: "org-1" });
+      expect(applyInviteGrants).toHaveBeenCalledWith(expect.anything(), {
+        invite: spentInvite("owner"),
+        userId: "u1",
+        role: "owner",
+      });
+      expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
+        teamMemberships: [{ teamId: "team-1", userId: "u1" }],
+      });
+    });
+
+    test("keeps the role of a membership another acceptance created, in its teams too", async () => {
+      vi.mocked(createMembership).mockResolvedValueOnce({
+        userId: "u1",
+        organizationId: "org-1",
+        accepted: true,
+        role: "owner",
+      });
+
+      expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
+
+      expect(createMembership).toHaveBeenCalledWith(
+        "org-1",
+        "u1",
+        { role: "member", accepted: true },
+        expect.objectContaining({ keepExisting: true })
+      );
+      expect(applyInviteGrants).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ userId: "u1", role: "owner" })
+      );
+    });
+
+    test("spends nothing without an invite", async () => {
+      expect(await provisionSsoUserMemberships(baseArgs)).toEqual({ inviteSpent: false });
+      expect(spendInvite).not.toHaveBeenCalled();
+      expect(applyInviteGrants).not.toHaveBeenCalled();
+    });
+
+    test("grants nothing, and does not retry, when the required invite is no longer valid", async () => {
+      vi.mocked(spendInvite).mockRejectedValue(new InviteNoLongerValidError());
+
+      expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: false });
+
+      expect(spendInvite).toHaveBeenCalledTimes(1);
+      expect(createMembership).not.toHaveBeenCalled();
+      expect(reconcileOrganizationMembership).not.toHaveBeenCalled();
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    test("keeps the role without the invite when SKIP_INVITE_FOR_SSO admits everyone anyway", async () => {
+      vi.mocked(spendInvite).mockRejectedValue(new InviteNoLongerValidError());
+
+      expect(await provisionSsoUserMemberships({ ...inviteArgs, assignToDefaultTeam: true })).toEqual({
+        inviteSpent: false,
+      });
+
+      expect(createMembership).toHaveBeenCalledWith(
+        "org-1",
+        "u1",
+        { role: "member", accepted: true },
+        expect.anything()
+      );
+      expect(applyInviteGrants).not.toHaveBeenCalled();
+    });
+
+    test("retries a database failure while spending it", async () => {
+      vi.mocked(spendInvite).mockRejectedValueOnce(new Error("db down"));
+
+      expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
+      expect(spendInvite).toHaveBeenCalledTimes(2);
+    });
+
+    describe("when the answer to an attempt's commit was lost", () => {
+      beforeEach(() => {
+        const run = vi.mocked(prisma.$transaction).getMockImplementation() as unknown as (
+          callback: unknown
+        ) => Promise<unknown>;
+        vi.mocked(prisma.$transaction).mockImplementationOnce(async (callback: unknown) => {
+          await run(callback);
+          throw new Error("connection lost");
+        });
+        vi.mocked(applyInviteGrants).mockResolvedValue(["team-1"]);
+      });
+
+      test("only projects what it wrote, and reports the invite spent", async () => {
+        expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
+
+        expect(spendInvite).toHaveBeenCalledTimes(1);
+        expect(createMembership).toHaveBeenCalledTimes(1);
+        expect(reconcileOrganizationMembership).toHaveBeenCalledWith("org-1", "u1");
+        expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
+          teamMemberships: [{ teamId: "team-1", userId: "u1" }],
+        });
+      });
+
+      test("does not report an invite spent that the attempt could not spend", async () => {
+        vi.mocked(spendInvite).mockRejectedValue(new InviteNoLongerValidError());
+
+        expect(await provisionSsoUserMemberships({ ...inviteArgs, assignToDefaultTeam: true })).toEqual({
+          inviteSpent: false,
+        });
+
+        expect(createMembership).toHaveBeenCalledTimes(1);
+        expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
+          teamMemberships: [{ teamId: "team-123", userId: "u1" }],
+        });
+      });
+
+      test("writes again when the attempt turns out to have rolled back", async () => {
+        transactionStatus.status = "aborted";
+
+        expect(await provisionSsoUserMemberships(inviteArgs)).toEqual({ inviteSpent: true });
+
+        expect(spendInvite).toHaveBeenCalledTimes(2);
+        expect(createMembership).toHaveBeenCalledTimes(2);
+      });
+    });
   });
 
   describe("useDefaultOrganization (ENG-2089)", () => {
@@ -105,7 +243,8 @@ describe("provisionSsoUserMemberships", () => {
         organizationId: "default-org",
         role: "manager",
       });
-      await provisionSsoUserMemberships({ ...defaultOrgArgs, inviteRole: "member" });
+      vi.mocked(spendInvite).mockResolvedValue(spentInvite("member"));
+      await provisionSsoUserMemberships({ ...defaultOrgArgs, inviteId: "inv-1" });
       expect(createMembership).toHaveBeenCalledWith(
         "default-org",
         "u1",
@@ -119,7 +258,8 @@ describe("provisionSsoUserMemberships", () => {
         organizationId: "default-org",
         role: "member",
       });
-      await provisionSsoUserMemberships({ ...defaultOrgArgs, inviteRole: "owner" });
+      vi.mocked(spendInvite).mockResolvedValue(spentInvite("owner"));
+      await provisionSsoUserMemberships({ ...defaultOrgArgs, inviteId: "inv-1" });
       expect(createMembership).toHaveBeenCalledWith(
         "default-org",
         "u1",
@@ -189,6 +329,7 @@ describe("provisionSsoUserMemberships", () => {
             },
           }),
         },
+        $queryRaw: vi.fn().mockResolvedValue([{ id: "7" }]),
       })) as never);
     await provisionSsoUserMemberships(baseArgs); // baseArgs.organizationId === "org-1"
     expect(updateUser).toHaveBeenCalledWith(

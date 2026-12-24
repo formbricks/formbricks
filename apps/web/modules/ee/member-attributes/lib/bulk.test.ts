@@ -79,6 +79,27 @@ describe("planBulkMemberAttributeRows", () => {
     expect(writes).toHaveLength(1);
   });
 
+  test("reports all invalid attribute values together and writes none of the row", () => {
+    const { outcomes, writes } = planBulkMemberAttributeRows({
+      rows: [
+        {
+          email: "anna@example.com",
+          attributes: { country: Array.from({ length: 51 }, (_, i) => String(i)), city: ["bad\u0000value"] },
+        },
+      ],
+      keyIdByKey,
+      matches,
+    });
+    expect(outcomes[0]).toMatchObject({
+      status: "invalid",
+      problems: [
+        { name: "attributes.country", code: "limit_exceeded", reason: "at most 50 values per attribute" },
+        { name: "attributes.city", code: "unsupported_field" },
+      ],
+    });
+    expect(writes).toEqual([]);
+  });
+
   test("refuses a row whose values are past a cap", () => {
     const { outcomes } = planBulkMemberAttributeRows({
       rows: [{ email: "anna@example.com", attributes: { country: ["x".repeat(256)] } }],

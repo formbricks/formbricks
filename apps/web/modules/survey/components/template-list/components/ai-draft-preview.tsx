@@ -1,9 +1,9 @@
 "use client";
 
 import type React from "react";
-import { type ReactNode, memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { isSurveyElementType } from "@formbricks/types/surveys/constants";
 import { cn } from "@/lib/cn";
 import {
   type TAiDraftQuestion,
@@ -22,71 +22,67 @@ import { Skeleton } from "@/modules/ui/components/skeleton";
 const PENDING_ROW_COUNT = 3;
 /** Above this many rows the list is windowed: only the rows near the viewport are mounted (ENG-3478). */
 export const DRAFT_PREVIEW_VIRTUALIZE_THRESHOLD = 50;
-/**
- * Every row has the same height by construction (truncate, never wrap), which is what makes windowing
- * cheap: 24px padding, a 20px headline, a 4px gap, a 16px metadata line and a 1px border.
- */
-const ROW_HEIGHT_PX = 65;
 const OVERSCAN_ROWS = 8;
 const CHOICE_ELEMENT_TYPES = new Set(["multipleChoiceSingle", "multipleChoiceMulti", "ranking", "matrix"]);
 
 type AiDraftRowProps = {
   question: TAiDraftQuestion;
-  icon?: ReactNode;
-  typeName?: string;
+  iconMap: ReturnType<typeof getElementIconMap>;
+  nameMap: ReturnType<typeof getElementNameMap>;
   t: (key: string, options?: Record<string, unknown>) => string;
-  /** Set by the windowed list, which positions each row absolutely inside a fixed-height track. */
-  className?: string;
-  style?: React.CSSProperties;
   /** The windowed list mounts only some rows, so each says where it sits in the whole list. */
-  position?: { index: number; total: number };
+  virtualPosition?: { index: number; total: number };
 };
 
 /**
  * Memoised, and the reducer guarantees an unchanged question keeps its object identity — together
  * that is what stops every row re-rendering on each snapshot.
  */
-const AiDraftRow = memo(
-  ({ question, icon, typeName, t, className, style, position }: Readonly<AiDraftRowProps>) => {
-    const showsOptionCount = question.type ? CHOICE_ELEMENT_TYPES.has(question.type) : false;
-    const optionCount =
-      showsOptionCount && question.choiceCount
-        ? t("workspace.surveys.ai_create.option_count", { count: question.choiceCount })
-        : undefined;
+const AiDraftRow = memo(({ question, iconMap, nameMap, t, virtualPosition }: Readonly<AiDraftRowProps>) => {
+  const type = isSurveyElementType(question.type) ? question.type : undefined;
+  const icon = type && iconMap[type];
+  const typeName = type && nameMap[type];
+  const showsOptionCount = question.type ? CHOICE_ELEMENT_TYPES.has(question.type) : false;
+  const optionCount =
+    showsOptionCount && question.choiceCount
+      ? t("workspace.surveys.ai_create.option_count", { count: question.choiceCount })
+      : undefined;
 
-    return (
-      <li
-        className={cn("flex animate-fadeIn items-start gap-3 px-4 py-3", className)}
-        style={{ minHeight: ROW_HEIGHT_PX, ...style }}
-        aria-posinset={position ? position.index + 1 : undefined}
-        aria-setsize={position?.total}>
-        <span className="mt-0.5 flex shrink-0 items-center text-slate-600">{icon}</span>
-        <div className="min-w-0 flex-1">
-          {question.headline ? (
-            // Semibold, primary ink: the question is the content, so it has to outweigh everything
-            // else in the row. truncate, never wrap — a headline growing character by character
-            // extends rightwards and clips, so the row height is fixed from the moment it mounts.
-            <h3 className="truncate text-sm font-semibold text-slate-800">{question.headline}</h3>
-          ) : (
-            // Same height as the text it becomes, and no fade on the swap — a transition on every
-            // keystroke-sized update is exactly what reads as flicker.
-            <Skeleton className="my-1 h-3.5 w-48 rounded-md" />
-          )}
-          {/*
+  return (
+    <li
+      className={cn(
+        // Reserve both lines, padding and divider while a streamed headline is still a skeleton.
+        "flex min-h-[calc(4rem+1px)] items-start gap-3 px-4 py-3",
+        virtualPosition ? "border-b border-slate-100" : "animate-fadeIn"
+      )}
+      aria-posinset={virtualPosition ? virtualPosition.index + 1 : undefined}
+      aria-setsize={virtualPosition?.total}>
+      <span className="mt-0.5 flex shrink-0 items-center text-slate-600">{icon}</span>
+      <div className="min-w-0 flex-1">
+        {question.headline ? (
+          // Semibold, primary ink: the question is the content, so it has to outweigh everything
+          // else in the row. truncate, never wrap — a headline growing character by character
+          // extends rightwards and clips, so the row height is fixed from the moment it mounts.
+          <h3 className="truncate text-sm font-semibold text-slate-800">{question.headline}</h3>
+        ) : (
+          // Same height as the text it becomes, and no fade on the swap — a transition on every
+          // keystroke-sized update is exactly what reads as flicker.
+          <Skeleton className="my-1 h-3.5 w-48 rounded-md" />
+        )}
+        {/*
           Muted plain text rather than a pill: a chip carries a border and a fill, which made the
           metadata louder than the question it describes. The weight gap against the semibold
           headline is what stops this reading as an answer to it. Matches the row the survey editor
           already uses for the same job, down to the token.
         */}
-          <p className="mt-1 truncate text-xs text-slate-500">
-            {typeName ?? "\u00a0"}
-            {optionCount ? ` · ${optionCount}` : ""}
-          </p>
-        </div>
-      </li>
-    );
-  }
-);
+        <p className="mt-1 truncate text-xs text-slate-500">
+          {typeName ?? "\u00a0"}
+          {optionCount ? ` · ${optionCount}` : ""}
+        </p>
+      </div>
+    </li>
+  );
+});
 
 AiDraftRow.displayName = "AiDraftRow";
 
@@ -124,23 +120,30 @@ export const AiDraftPreview = ({
   const showsBlockNames = blocks.length > 1;
 
   const scrollRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const lastPinnedTopRef = useRef<number | null>(0);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
+  const [rowHeight, setRowHeight] = useState(0);
   const isVirtualized = draft.questions.length > DRAFT_PREVIEW_VIRTUALIZE_THRESHOLD;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = scrollRef.current;
-    if (!element || !isVirtualized) return;
-    // The scroll position too: a list that grows past the threshold can already be scrolled, and no
-    // scroll event has been read in this mode yet.
+    const list = listRef.current;
+    if (!isVirtualized || !element || !list) return undefined;
+    // A root font change can resize the rows without resizing the viewport. Observe the list,
+    // which stays mounted as its equal-height, single-line rows scroll in and out of the window.
     const update = () => {
+      const row = list.firstElementChild;
+      // Measure layout before the dialog's opening transform, retaining fractional pixels.
+      if (row) setRowHeight(Number.parseFloat(getComputedStyle(row).height));
       setViewportHeight(element.clientHeight);
       setScrollTop(element.scrollTop);
     };
     update();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
     observer?.observe(element);
+    observer?.observe(list);
     return () => observer?.disconnect();
   }, [isVirtualized]);
 
@@ -179,11 +182,12 @@ export const AiDraftPreview = ({
   const rowWindow = useMemo(() => {
     if (!isVirtualized) return null;
     const total = draft.questions.length;
-    const first = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT_PX) - OVERSCAN_ROWS);
-    const visibleCount = Math.ceil((viewportHeight || ROW_HEIGHT_PX * 8) / ROW_HEIGHT_PX) + OVERSCAN_ROWS * 2;
-    const last = Math.min(total, first + visibleCount);
+    const firstVisible = rowHeight ? Math.floor(scrollTop / rowHeight) : 0;
+    const first = Math.max(0, Math.min(total, firstVisible) - OVERSCAN_ROWS);
+    const visibleCount = rowHeight ? Math.ceil(viewportHeight / rowHeight) : 0;
+    const last = Math.min(total, first + visibleCount + OVERSCAN_ROWS * 2);
     return { first, last, total };
-  }, [draft.questions.length, isVirtualized, scrollTop, viewportHeight]);
+  }, [draft.questions.length, isVirtualized, rowHeight, scrollTop, viewportHeight]);
 
   return (
     <div
@@ -229,17 +233,22 @@ export const AiDraftPreview = ({
         }}
         className="min-h-0 flex-1 overflow-y-auto focus-visible:ring-slate-400 focus-visible:outline-hidden focus-visible:ring-inset [&:focus-visible:not([data-landed])]:ring-1">
         {rowWindow ? (
-          <ul className="relative" style={{ height: rowWindow.total * ROW_HEIGHT_PX }}>
+          // Long imports arrive all at once. Fade the list once, keeping remounted rows opaque.
+          <ul
+            ref={listRef}
+            className="animate-fadeIn"
+            style={{
+              paddingTop: rowWindow.first * rowHeight,
+              paddingBottom: (rowWindow.total - rowWindow.last) * rowHeight,
+            }}>
             {draft.questions.slice(rowWindow.first, rowWindow.last).map((question, index) => (
               <AiDraftRow
                 key={question.key}
                 question={question}
-                icon={iconMap[question.type as TSurveyElementTypeEnum]}
-                typeName={nameMap[question.type as TSurveyElementTypeEnum]}
+                iconMap={iconMap}
+                nameMap={nameMap}
                 t={t}
-                className="absolute inset-x-0 border-b border-slate-100"
-                style={{ top: (rowWindow.first + index) * ROW_HEIGHT_PX, height: ROW_HEIGHT_PX }}
-                position={{ index: rowWindow.first + index, total: rowWindow.total }}
+                virtualPosition={{ index: rowWindow.first + index, total: rowWindow.total }}
               />
             ))}
           </ul>
@@ -268,8 +277,8 @@ export const AiDraftPreview = ({
                   <AiDraftRow
                     key={question.key}
                     question={question}
-                    icon={iconMap[question.type as TSurveyElementTypeEnum]}
-                    typeName={nameMap[question.type as TSurveyElementTypeEnum]}
+                    iconMap={iconMap}
+                    nameMap={nameMap}
                     t={t}
                   />
                 ))}

@@ -89,7 +89,7 @@ export default defineConfig(({ mode }) => {
             ],
             beforeWriteFile: rewriteNodeNextDtsSpecifiers,
           }),
-          // Declarations need a full TypeScript program, so an in-memory build (the tests') skips them.
+          // Skip the TypeScript program for in-memory builds that only need the JavaScript bundle.
           apply: (config, { command }) => command === "build" && config.build?.write !== false,
         } as VitestPluginOption,
       ],

@@ -223,7 +223,8 @@ export const getPopupItemSummary = (
     surveyName: (surveyId: string) => string | null;
   }>
 ): TPopupItemSummary => {
-  switch (item.type) {
+  const { type } = item;
+  switch (type) {
     case "image":
       if (item.source === "brandKitLogo") return { kind: "brandKitLogo" };
       return { kind: "upload", fileName: item.url ? getOriginalFileNameFromUrl(item.url) || null : null };
@@ -243,4 +244,5 @@ export const getPopupItemSummary = (
         target: toButtonTarget(destination, surveyName),
       };
   }
+  throw new Error("Unhandled Pop-up item type", { cause: type satisfies never });
 };

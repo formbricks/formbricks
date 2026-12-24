@@ -75,7 +75,11 @@ export const recordWorkflowRunCreatedMeterEvent = async (input: {
       });
     } catch (error) {
       logger.warn(
-        { error, stripeCustomerId: input.stripeCustomerId, workflowRunId: input.workflowRunId },
+        {
+          err: loggableError(error),
+          stripeCustomerId: input.stripeCustomerId,
+          workflowRunId: input.workflowRunId,
+        },
         "Failed to record Stripe meter event for workflow_run_created"
       );
     }

@@ -16,7 +16,7 @@ export class NdjsonParser<T> {
     // The last element is whatever came after the final newline: either "" or a partial line.
     this.buffer = lines.pop() ?? "";
 
-    return lines.map((line) => parseLine<T>(line)).filter((value): value is T => value !== null);
+    return lines.map((line) => parseLine(line) as T | null).filter((value): value is T => value !== null);
   }
 
   /** Whatever is left when the stream ends without a trailing newline. */
@@ -24,7 +24,7 @@ export class NdjsonParser<T> {
     const remaining = this.buffer;
     this.buffer = "";
 
-    const parsed = parseLine<T>(remaining);
+    const parsed = parseLine(remaining) as T | null;
     return parsed === null ? [] : [parsed];
   }
 }
@@ -33,12 +33,12 @@ export class NdjsonParser<T> {
  * Returns null rather than throwing on a malformed line. A single unreadable frame should cost the
  * user one skipped snapshot, not the whole generation they have been watching for ten seconds.
  */
-function parseLine<T>(line: string): T | null {
+function parseLine(line: string): unknown {
   const trimmed = line.trim();
   if (trimmed.length === 0) return null;
 
   try {
-    return JSON.parse(trimmed) as T;
+    return JSON.parse(trimmed);
   } catch {
     return null;
   }

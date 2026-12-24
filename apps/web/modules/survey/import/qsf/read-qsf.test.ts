@@ -98,6 +98,22 @@ describe("readQsf", () => {
     ]);
   });
 
+  test("reports each malformed language key once across questions without quoting it", () => {
+    const survey = readQsf(
+      minimalQsf([
+        sq("QID1", { Language: { "invalid key": {}, "<script>": {} } }),
+        sq("QID2", { Language: { "invalid key": {} } }),
+        bl(["QID1", "QID2"]),
+        fl(),
+      ])
+    );
+
+    expect(survey.issues).toEqual([
+      { code: "language_skipped", severity: "warning" },
+      { code: "language_skipped", severity: "warning" },
+    ]);
+  });
+
   test("keeps the languages in the order the file first declares them, not sorted", () => {
     const survey = readQsf(
       minimalQsf([

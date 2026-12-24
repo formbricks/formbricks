@@ -1,6 +1,5 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
-import type { TUserNotificationSettings } from "@formbricks/types/user";
 import { getOrganizationsByUserId } from "@/app/(app)/workspaces/[workspaceId]/lib/organization";
 import { type TOrgAction, requireOrgActionAccess } from "@/app/api/internal/lib/organization-access";
 import type { TOrganizationRequestContext } from "@/app/api/internal/lib/types";
@@ -16,7 +15,6 @@ import {
 } from "@/app/api/v3/lib/response";
 import { isInstanceAIConfigured } from "@/lib/ai/service";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
-import { createMembership } from "@/lib/membership/service";
 import {
   createOrganization,
   createOrganizationIfNoneExists,
@@ -25,7 +23,8 @@ import {
   updateOrganization,
 } from "@/lib/organization/service";
 import { capturePostHogEvent, getEmailDomain, groupIdentifyPostHog } from "@/lib/posthog";
-import { getUser, updateUser } from "@/lib/user/service";
+import { getUser } from "@/lib/user/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/workspace/constants";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { listDashboardViewerOrganizations } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
@@ -197,16 +196,15 @@ export async function createOrganizationOperation({
   // The single-organization instance's only organization is claimed atomically: a concurrent claim that
   // passed the policy check too finds it taken and gets the same refusal as any later one.
   const organization = claimsInstance
-    ? await createOrganizationIfNoneExists({ name: body.name })
-    : await createOrganization({ name: body.name });
+    ? await createOrganizationIfNoneExists({ name: body.name }, user.id)
+    : await createOrganization({ name: body.name }, user.id);
   if (!organization) return problemForbidden(requestId, FIRST_ORGANIZATION_ONLY_DETAIL, instance);
-  await createMembership(organization.id, user.id, { role: "owner", accepted: true });
 
   // Stripe setup must run AFTER membership is created so the owner email is available.
   if (IS_FORMBRICKS_CLOUD) {
     ensureCloudStripeSetupForOrganization(organization.id).catch((error) => {
       logger.error(
-        { error, organizationId: organization.id },
+        { error: loggableError(error), organizationId: organization.id },
         "Stripe setup failed after organization creation"
       );
     });
@@ -242,18 +240,6 @@ export async function createOrganizationOperation({
     { organization_id: organization.id, workspace_id: workspace.id, name: workspace.name },
     { organizationId: organization.id, workspaceId: workspace.id }
   );
-
-  if (flow === "additional") {
-    // The creator starts unsubscribed from the new organization's alerts, as the settings action did.
-    const updatedNotificationSettings: TUserNotificationSettings = {
-      ...user.notificationSettings,
-      alert: { ...user.notificationSettings?.alert },
-      unsubscribedOrganizationIds: Array.from(
-        new Set([...(user.notificationSettings?.unsubscribedOrganizationIds ?? []), organization.id])
-      ),
-    };
-    await updateUser(user.id, { notificationSettings: updatedNotificationSettings });
-  }
 
   return createdResponse(serializeCreatedOrganization(organization), {
     location: `/api/internal/organizations/${organization.id}`,

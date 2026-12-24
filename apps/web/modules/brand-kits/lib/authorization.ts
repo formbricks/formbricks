@@ -247,8 +247,8 @@ export const resolveBrandKitMcpReach = async (
       lookupMcpReach(grant.id, "workspace"),
       lookupMcpReach(grant.id, BRAND_KIT_OBJECT_TYPE),
     ]);
-    if (decisions[1] === true) return null;
-    canManage = decisions[0] === true;
+    if (decisions[1]) return null;
+    canManage = decisions[0];
     reachedWorkspaceIds = workspaceIds;
     selectedKitIds = kitIds;
   } catch (error) {

@@ -36,10 +36,7 @@ const isFormbricksSdk = (value: unknown): boolean =>
  * Returns the `formbricks` this page should use. When another script got there first, that one, and
  * `createApi` is never called. Otherwise the web shell's own, from `createApi`, locked in place.
  */
-export const claimFormbricksGlobal = <T extends object>(
-  target: TGlobalTarget,
-  createApi: () => T
-): unknown => {
+export const claimFormbricksGlobal = (target: TGlobalTarget, createApi: () => object): unknown => {
   const existing = target.formbricks;
   if (isFormbricksSdk(existing)) {
     console.warn(OTHER_SCRIPT_FIRST);
@@ -47,7 +44,7 @@ export const claimFormbricksGlobal = <T extends object>(
   }
 
   // The property is claimed before the API is built, so a page that won't give it up gets nothing started.
-  let api: T | undefined = undefined;
+  let api: object | undefined = undefined;
   let hasWarned = false;
   try {
     Object.defineProperty(target, "formbricks", {

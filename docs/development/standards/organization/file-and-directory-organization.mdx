@@ -24,23 +24,9 @@ The `apps/` directory contains complete applications:
 
 * Uses App Router architecture
 
-* Contains environment-specific settings and configurations
+* Contains the feature modules in `modules/` and the HTTP API in `app/api/`
 
-### apps/demo/
-
-* Demo application (Next.js)
-
-* Showcases Formbricks in-product surveying functionality
-
-* Used for testing and demonstration purposes
-
-### apps/demo-react-native/
-
-* React Native demo app (React Native)
-
-* Demonstrates mobile integration capabilities
-
-* Example implementation for React Native
+<span id="apps/demo/" /><span id="apps/demo-react-native/" />
 
 ### apps/storybook/
 
@@ -50,39 +36,27 @@ The `apps/` directory contains complete applications:
 
 * Testing environment for isolated components
 
+### apps/deployment-check/
+
+* End-to-end health check for a self-hosted Formbricks instance after a deployment
+
 ## Packages Directory
 
 The `packages/` directory contains shared libraries and utilities:
 
 ### packages/js-core/
 
-* Contains core functionality for in-product surveys
+* Core of the browser SDK, loaded by the `@formbricks/js` npm package
 
-* Shared logic between different SDK implementations
+* Runs website and app surveys
 
-* Base classes and utilities
+<span id="packages/js/" /><span id="packages/react-native/" />
 
-### packages/js/
+### packages/sdk-core/ and packages/web-shell/
 
-* JavaScript SDK for browser-based applications
+* Targeting logic shared by the Formbricks SDKs, and the browser part around it
 
-* Used for running surveys on websites and web apps (browser)
-
-* Public NPM package
-
-### packages/react-native/
-
-* React Native SDK
-
-* Used to run surveys in mobile apps built with React Native / Expo
-
-* Includes native platform adaptations
-
-### packages/lib/
-
-* Shared business logic
-
-* Shared utilities and helpers
+The `@formbricks/js`, React Native, iOS, Android and Flutter SDKs live in their own repositories.
 
 ### packages/types/
 
@@ -98,13 +72,39 @@ The `packages/` directory contains shared libraries and utilities:
 
 * Migration management
 
-### packages/surveys/
+<span id="packages/surveys/" />
 
-* Survey-specific functionality
+### packages/surveys/ and packages/survey-ui/
 
-* Survey rendering logic and UI components
+* Survey rendering logic, and the UI components it uses
 
 * Survey state management
+
+<span id="packages/lib/" />
+
+### Other packages
+
+* `ai` - AI provider configuration and model resolution
+
+* `api-v3-schemas` - Zod schemas and types generated from the v3 OpenAPI bundle
+
+* `cache`, `redis-config` - Redis cache and its configuration
+
+* `config-oxlint`, `config-prettier`, `config-typescript`, `vite-plugins` - Shared tooling configuration
+
+* `creatives` - Feedback buttons and banners
+
+* `email` - Email templates
+
+* `i18n-utils` - Helpers for multi-language support
+
+* `jobs` - Background jobs
+
+* `logger` - Logger
+
+* `storage` - File storage
+
+* `workflows` - Workflow definitions and types
 
 ## Module Organization
 
@@ -115,13 +115,13 @@ Each feature module follows a consistent structure:
 ```
 modules/
 └── ee/
-├── insights/
-│ ├── components/
-│ ├── experience/
-│ └── types/
-└── contacts/
-├── segments/
-└── components/
+    ├── contacts/
+    │   ├── components/
+    │   ├── segments/
+    │   └── types/
+    └── workflows/
+        ├── components/
+        └── lib/
 ```
 
 ## Adding New Code
@@ -215,8 +215,6 @@ feature/
 
 * `oxlint.config.ts` - oxlint options for the whole repo
 
-* `tsconfig.json` - TypeScript configuration
-
 * `package.json` - Package metadata and scripts
 
 * `.env` - Environment variables
@@ -238,8 +236,6 @@ Each package maintains its own configuration files:
 * `.gitignore` - Specifies ignored files and directories
 
 * `.github/` - GitHub specific configurations and workflows
-
-* `CHANGELOG.md` - Documents version changes
 
 * `LICENSE` - License information
 

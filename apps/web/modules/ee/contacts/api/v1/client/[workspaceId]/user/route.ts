@@ -9,9 +9,11 @@ import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { MAX_CONTACT_ATTRIBUTES_PER_REQUEST } from "@/lib/constants";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { NULL_BYTE_REASON, hasNullByte } from "@/lib/utils/postgres-text";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
+import { IdentifyAttributeWriteConflictError } from "@/modules/ee/contacts/lib/identify-attribute-writes";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { updateUser } from "./lib/update-user";
 
@@ -28,7 +30,11 @@ const handleError = (err: unknown, url: string): { response: Response; error?: u
     return { response: responses.forbiddenResponse(err.message, true) };
   }
 
-  logger.error({ error: err, url }, "Error in POST /api/v1/client/[workspaceId]/user");
+  if (err instanceof IdentifyAttributeWriteConflictError) {
+    return { response: responses.conflictResponse(err.message, undefined, true) };
+  }
+
+  logger.error({ ...loggableError(err), url }, "Error in POST /api/v1/client/[workspaceId]/user");
   return {
     response: responses.internalServerErrorResponse("Unable to fetch user state", true),
     error: err,

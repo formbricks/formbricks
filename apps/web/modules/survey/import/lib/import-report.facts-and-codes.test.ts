@@ -306,6 +306,15 @@ describe("formatSurveyImportReport", () => {
 });
 
 describe("getSurveyImportReportFileName", () => {
+  test("keeps the report suffix within 255 bytes without splitting a Unicode character", () => {
+    expect(getSurveyImportReportFileName(`${"a".repeat(251)}.qsf`)).toBe(
+      `${"a".repeat(237)}-import-report.txt`
+    );
+    expect(getSurveyImportReportFileName(`${"🌐".repeat(120)}.qsf`)).toBe(
+      `${"🌐".repeat(59)}-import-report.txt`
+    );
+  });
+
   test.each([
     ["Customer survey.qsf", "Customer survey-import-report.txt"],
     ["export.QSF", "export-import-report.txt"],
