@@ -67,7 +67,7 @@ export const DistributionRowMenu = ({
   const { actions, isDeleteBlocked } = getDistributionRowMenu(distribution, { canEdit });
   const ids = { surveyId: distribution.surveyId, distributionId: distribution.id };
   const fallbackError = t("common.something_went_wrong_please_try_again");
-  const onError = (error: Error) => toast.error(getV3ApiErrorMessage(error, fallbackError));
+  const onError = (error: unknown) => toast.error(getV3ApiErrorMessage(error, fallbackError));
 
   if (actions.length === 0) return null;
 
@@ -84,15 +84,18 @@ export const DistributionRowMenu = ({
     unarchive: t("workspace.surveys.distributions.toast_unarchived"),
   };
 
-  const runMove = (action: TDistributionStatusMove) =>
-    move.mutate(
-      { ...ids, move: action },
-      {
-        onSuccess: () => toast.success(moveToasts[action]),
-        onError,
-        onSettled: () => setIsClosingOpen(false),
-      }
-    );
+  // Archive and delete take this row out of the list before the write settles, and `mutate` drops its
+  // callbacks once the row is gone. Awaiting the write keeps the toast.
+  const runMove = async (action: TDistributionStatusMove) => {
+    try {
+      await move.mutateAsync({ ...ids, move: action });
+      toast.success(moveToasts[action]);
+    } catch (error) {
+      onError(error);
+    } finally {
+      setIsClosingOpen(false);
+    }
+  };
 
   const handleCopyLink = async () => {
     if (await copyToClipboard(distribution.link)) toast.success(t("common.copied_to_clipboard"));
@@ -106,14 +109,15 @@ export const DistributionRowMenu = ({
     );
   };
 
-  const handleDelete = () =>
-    remove.mutate(ids, {
-      onSuccess: () => {
-        toast.success(t("workspace.surveys.distributions.toast_deleted"));
-        setIsDeleteOpen(false);
-      },
-      onError,
-    });
+  const handleDelete = async () => {
+    try {
+      await remove.mutateAsync(ids);
+      toast.success(t("workspace.surveys.distributions.toast_deleted"));
+      setIsDeleteOpen(false);
+    } catch (error) {
+      onError(error);
+    }
+  };
 
   // Close the menu before a dialog opens, so the menu's focus return doesn't fight the dialog's.
   const openDialog = (event: Event, open: (value: boolean) => void) => {
