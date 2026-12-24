@@ -239,7 +239,16 @@ describe("a draft too large for the create's request body", () => {
     // synchronous checks of a single draft that already fits the create request.
     expect(seen.sanitizeYields).toBe(textCount);
     expect(seen.assemblyYields).toBe(result.report.summary.questions);
-    expect(seen.checks).toEqual([{ fits: true, yields: 2 }]);
+    expect(seen.checks).toEqual([
+      {
+        fits: true,
+        turns: [
+          { check: "schema", turn: 0 },
+          { check: "document", turn: 1 },
+          { check: "create-input", turn: 2 },
+        ],
+      },
+    ]);
     return result;
   };
 

@@ -1,16 +1,19 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, vi } from "vitest";
+import * as createInput from "@/app/api/v3/surveys/create-input";
+import { ZV3CreateSurveyImportDraftBody } from "@/app/api/v3/surveys/schemas";
+import * as validation from "@/app/api/v3/surveys/validation";
 import { jsonBytes } from "../../core/fit-draft";
 import { SURVEY_IMPORT_MAX_DRAFT_BYTES } from "../../limits";
 import { fitQsfSurveyToCreateLimit } from "../fit-draft";
 import type { TQsfSurvey } from "../qsf-model";
-import { countYields } from "./count-yields";
+import { completedTurns, countYields } from "./count-yields";
 
 /** Work reaching each stage and the event-loop turns it gives back. */
 const seen = vi.hoisted(() => ({
   sanitizeYields: 0,
   assemblyYields: 0,
-  checks: [] as { fits: boolean; yields: number }[],
+  checks: [] as { fits: boolean; turns: { check: string; turn: number }[] }[],
   /** Every raw code handed to the language-code normalizer. */
   languageCodeInputs: [] as string[],
   pipedScans: 0,
@@ -97,9 +100,32 @@ vi.mock("../../core/final-gate", async (importOriginal) => {
     ...original,
     checkImportDraftInSlices: async (...args: Parameters<typeof original.checkImportDraftInSlices>) => {
       const fits = jsonBytes(args[0]) <= SURVEY_IMPORT_MAX_DRAFT_BYTES;
-      const { result, yields } = await countYields(() => original.checkImportDraftInSlices(...args));
-      seen.checks.push({ fits, yields });
-      return result;
+      const start = completedTurns();
+      const turns: { check: string; turn: number }[] = [];
+      const record =
+        <Args extends unknown[], Result>(check: string, run: (...args: Args) => Result) =>
+        (...params: Args) => {
+          turns.push({ check, turn: completedTurns() - start });
+          return run(...params);
+        };
+
+      const parse = record("schema", ZV3CreateSurveyImportDraftBody.safeParse);
+      const validate = record("document", validation.validateV3SurveyDocument);
+      const create = record("create-input", createInput.checkV3SurveyCreateInputWithoutWriting);
+      const schemaSpy = vi.spyOn(ZV3CreateSurveyImportDraftBody, "safeParse").mockImplementation(parse);
+      const documentSpy = vi.spyOn(validation, "validateV3SurveyDocument").mockImplementation(validate);
+      const createSpy = vi
+        .spyOn(createInput, "checkV3SurveyCreateInputWithoutWriting")
+        .mockImplementation(create);
+      try {
+        const result = await original.checkImportDraftInSlices(...args);
+        seen.checks.push({ fits, turns });
+        return result;
+      } finally {
+        schemaSpy.mockRestore();
+        documentSpy.mockRestore();
+        createSpy.mockRestore();
+      }
     },
   };
 });

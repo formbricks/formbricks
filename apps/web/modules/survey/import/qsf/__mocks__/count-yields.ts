@@ -2,6 +2,8 @@ import { vi } from "vitest";
 
 const turns = vi.hoisted(() => ({ completed: 0 }));
 
+export const completedTurns = () => turns.completed;
+
 vi.mock("node:timers/promises", async (importOriginal) => {
   const original = await importOriginal<typeof import("node:timers/promises")>();
   return {
