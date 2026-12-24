@@ -29,7 +29,7 @@ export const WORKFLOW_PATH_SEGMENT_PATTERN_SOURCE = "[A-Za-z0-9_-]+";
 /**
  * A whole Variable path as a regex source without anchors, for recall tokens:
  * `payload.a.b`, `steps.<stepId>…`, `response.<questionId>`, `response.<questionId>.<fieldId>` (one form
- * field of a Form fields question, ADR 0111), `schedule.<value>`.
+ * field of a Form fields question, ADR 0112), `schedule.<value>`.
  */
 export const WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE = String.raw`(?:payload|steps|response|schedule)(?:\.${WORKFLOW_PATH_SEGMENT_PATTERN_SOURCE})+`;
 

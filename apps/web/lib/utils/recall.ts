@@ -29,7 +29,7 @@ export interface fallbacks {
 
 /**
  * A recall id: a survey element / Embedded Data id, a form field path (`<element id>.<field id>`, ADR
- * 0111), or a workflow Variable path (ADR 0045) — `payload.…`, `steps.…`, `response.…` or `schedule.…`,
+ * 0112), or a workflow Variable path (ADR 0045) — `payload.…`, `steps.…`, `response.…` or `schedule.…`,
  * dot-separated. Only those four prefixes take more than one dot. Mirrors `WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE` in
  * `@formbricks/workflows`, kept local so survey bundles don't pull in the workflows package.
  */

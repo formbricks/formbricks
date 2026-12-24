@@ -129,6 +129,7 @@
       "authorized_apps_load_failed": "Tidak dapat memuat klien MCP yang terhubung ke akunmu.",
       "authorized_apps_title": "Klien MCP yang terhubung",
       "client": "Klien",
+      "client_id_host": "Host ID klien",
       "client_uri": "URI klien",
       "connected_at": "Terhubung pada",
       "consent_failed": "Persetujuan OAuth gagal. Coba lagi.",
@@ -221,6 +222,8 @@
       "revoke": "Cabut",
       "revoke_access_label": "Cabut akses {clientName}",
       "revoke_confirmation": "Cabut akses klien MCP ini ke akun Formbricks kamu?",
+      "shared_grant_description": "Semua perangkat dan akun tempat kamu menggunakan {clientName} berbagi satu izin akses. Pilihanmu di sini menggantikan izin tersebut untuk semuanya, dan mencabutnya akan memutus koneksi semuanya.",
+      "shared_grant_title": "{clientName} sudah memiliki akses",
       "unknown_client": "Klien tidak dikenal"
     },
     "password_compromised": "Kata sandi ini pernah muncul dalam kebocoran data. Pilih kata sandi lain, ya.",
