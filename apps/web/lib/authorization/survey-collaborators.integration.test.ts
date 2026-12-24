@@ -23,7 +23,7 @@ import {
 } from "@/lib/survey/visibility/predicate";
 
 /**
- * Survey collaborators (ADR-0113) against a real PostgreSQL and SpiceDB: what each one may do on a
+ * Survey collaborators (ADR-0117) against a real PostgreSQL and SpiceDB: what each one may do on a
  * Restricted survey, and that the SQL predicates lists and counts use agree with those decisions.
  * `synchronizeAuthzedIntegrationFixture` also proves that backfill and the drift audit cover the
  * collaborator relationships: it throws on any drift it leaves behind.
@@ -52,7 +52,7 @@ const TEAMS: Readonly<
 
 const PEOPLE: Readonly<Record<string, TPerson & { expected: TLevel }>> = {
   owner: { teams: ["readWrite"], expected: "write" },
-  // ADR-0113's Alice: her Write on the workspace comes from a team the survey isn't shared with.
+  // ADR-0117's Alice: her Write on the workspace comes from a team the survey isn't shared with.
   "team capped at Read, Write through another team": {
     teams: ["read, shared at Write", "readWrite"],
     expected: "read",
@@ -309,7 +309,7 @@ describe("access follows the workspace without touching the list", () => {
     await deliver();
     await expect(levelOf(user(userId))).resolves.toBe("read");
 
-    // Losing the last one removes them from the list for good (ADR-0114): coming back restores nothing.
+    // Losing the last one removes them from the list for good (ADR-0118): coming back restores nothing.
     await prisma.teamUser.delete({ where: { teamId_userId: { teamId: teams.read, userId } } });
     await prisma.teamUser.create({ data: { role: "contributor", teamId: teams.readWrite, userId } });
     await deliver();

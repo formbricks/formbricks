@@ -22,7 +22,7 @@ export const getSurveyVisibilityImpact = async (
         teamUsers: { some: { team: { workspaceTeams: { some: { workspaceId: survey.workspaceId } } } } },
         isActive: true,
         memberships: { some: { organizationId, role: "member" } },
-        // A collaborator keeps access either way (ADR-0113).
+        // A collaborator keeps access either way (ADR-0117).
         NOT: {
           OR: [
             { surveyCollaborations: { some: { surveyId: survey.id } } },

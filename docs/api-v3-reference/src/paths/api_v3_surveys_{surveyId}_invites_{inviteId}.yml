@@ -42,6 +42,7 @@ get:
                 data:
                   id: clin1234567890123456789012
                   surveyId: clsv1234567890123456789012
+                  distributionId: cldi1234567890123456789012
                   status: completed
                   link: null
                   externalReference: order-10442

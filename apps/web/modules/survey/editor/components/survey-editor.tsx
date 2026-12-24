@@ -843,6 +843,9 @@ export const SurveyEditor = ({
               linkedCreatives={linkedCreatives}
               sharedSegmentEdit={sharedSegmentEdit}
               setSharedSegmentEdit={setSharedSegmentEdit}
+              isFormbricksCloud={isFormbricksCloud}
+              workspaceHeadScripts={localWorkspace.customHeadScripts ?? null}
+              canManageWorkspace={canManageWorkspace}
             />
           )}
 

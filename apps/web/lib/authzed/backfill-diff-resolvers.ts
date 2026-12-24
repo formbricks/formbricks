@@ -134,7 +134,7 @@ const toWorkspaceSourceRef: TSourceRefResolver = ({ relation, resource, subject 
 const WORKSPACE_TEAM_OBJECT_RELATION_NAMES = new Set<string>(Object.values(WORKSPACE_TEAM_OBJECT_RELATIONS));
 
 /**
- * A team's access to a workspace as an object (ADR-0113), sourced by the same row as the workspace's own
+ * A team's access to a workspace as an object (ADR-0117), sourced by the same row as the workspace's own
  * team relation. An object holding another team than the one its ID names is outside the vocabulary: that
  * team would collaborate through this one's surveys.
  */
@@ -192,7 +192,7 @@ export const SURVEY_WORKSPACE_RELATIONS = new Set<string>([
   SURVEY_RELATIONS.sharedWorkspace,
 ]);
 
-/** Every relation naming a person: the owner's two, and a member collaborating by name (ADR-0113). */
+/** Every relation naming a person: the owner's two, and a member collaborating by name (ADR-0117). */
 const SURVEY_USER_RELATIONS = new Set<string>([
   SURVEY_RELATIONS.owner,
   SURVEY_RELATIONS.privateOwner,

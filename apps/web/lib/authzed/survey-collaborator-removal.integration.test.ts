@@ -5,7 +5,7 @@ import { resetDb } from "@/integration/reset-db";
 import { clearOutbox, outboxRows, seedUser } from "./outbox-test-fixtures";
 
 /**
- * ADR-0114 against a real PostgreSQL: the database removes a collaborator who loses the workspace, for
+ * ADR-0118 against a real PostgreSQL: the database removes a collaborator who loses the workspace, for
  * good, whichever statement took the access away. Everything here is SQL, so no unit test can see it.
  */
 let organizationId = "";

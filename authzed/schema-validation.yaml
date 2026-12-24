@@ -46,7 +46,7 @@
 #   survey:leaky (workspace:main) with a FORGED `#shared_workspace@workspace:foreign` edge, where
 #     workspace:foreign belongs to organization:globex (owner user:gary). Documents why the projector
 #     must derive that edge from `Survey.workspaceId` alone: the edge alone hands another tenant read.
-#   ADR-0113 survey collaborators, in their own organization:collab and workspace:cw, so the exact lists
+#   ADR-0117 survey collaborators, in their own organization:collab and workspace:cw, so the exact lists
 #   of acme stay as they are. owner user:cora, manager user:cody, billing user:cbill (on team:c_write),
 #   viewer user:cview (on team:c_read), and api_key:c_key manages workspace:cw.
 #     team:c_read    read on workspace:cw        alice, nate, rita, cbill, cview, cghost (no membership)
@@ -594,7 +594,7 @@ assertions:
     - dashboard_page:dac_blue_page#read@user:vpair
 
     # ------------------------------------------------------------------
-    # Scenario 10 (ADR-0113): survey collaborators, capped by workspace access.
+    # Scenario 10 (ADR-0117): survey collaborators, capped by workspace access.
     # ------------------------------------------------------------------
     # The case the workspace_team object exists for: alice writes the workspace through team:c_write,
     # but reaches c_by_read only through team:c_read, which reads it.
@@ -630,7 +630,7 @@ assertions:
     - survey:c_pending#manage_v2@user:cora
 
   assertFalse:
-    # ADR-0113 survey collaborators (scenario 10).
+    # ADR-0117 survey collaborators (scenario 10).
     # alice writes the workspace through team:c_write, which does not collaborate here.
     - survey:c_by_read#write_v2@user:alice
     - survey:c_by_read#delete_v2@user:alice

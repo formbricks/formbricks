@@ -59,6 +59,7 @@ export const survey = (overrides: Partial<TSurveyInviteSurvey> = {}): TSurveyInv
   archived: false,
   embeddedFields: [ingested("plan"), ingested("region", { locked: true })],
   elementIds: new Set(["q1"]),
+  surveyLinkId: "surveyLink1",
   ...overrides,
 });
 
@@ -68,6 +69,7 @@ export const input = (
 ): TCreateSurveyInvitesInput => ({
   survey: survey(),
   organizationId: "org1",
+  distributionId: "link1",
   rows,
   onContactNotFound: "reject",
   source: "api",
@@ -87,6 +89,8 @@ export const record = (overrides: Partial<TSurveyInviteRecord> = {}): TSurveyInv
   startedAt: null,
   completedAt: null,
   revokedAt: null,
+  status: "created",
+  distributionId: "link1",
   source: "api",
   workflowId: null,
   createdAt: NOW,
@@ -104,6 +108,8 @@ export const directory = (found: Record<string, string>) => {
 /** The transaction client: the insert echoes each row back with an ID; `skip` lists references it skips. */
 export const tx = {
   surveyInvite: { createManyAndReturn: vi.fn(), findMany: vi.fn() },
+  // The survey and its Link, read again under their locks.
+  $queryRaw: vi.fn(),
 };
 
 const client = mockDeep<Prisma.TransactionClient>(tx);
@@ -122,10 +128,12 @@ export const insertEchoing = (skip: string[] = []) => {
 beforeEach(() => {
   vi.clearAllMocks();
   mockGetIsContactsEnabled.mockResolvedValue(true);
+  prisma.distribution.findFirst.mockResolvedValue({ id: "link1", type: "link", status: "active" } as never);
   directory({});
   prisma.surveyInvite.findMany.mockResolvedValue([]);
   prisma.$transaction.mockImplementation((callback) => callback(client));
   tx.surveyInvite.findMany.mockResolvedValue([]);
+  tx.$queryRaw.mockResolvedValue([{ type: "link", archivedAt: null, status: "active" }]);
   insertEchoing();
 });
 

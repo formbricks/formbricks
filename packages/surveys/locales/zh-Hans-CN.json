@@ -104,6 +104,10 @@
       "message": "你的回复无法提交且无法重试。如果此问题持续发生,请联系调查问卷的创建者。",
       "title": "你的回复无法提交。"
     },
+    "survey_closed": {
+      "message": "在所有回答提交完成前，问卷已被暂停、关闭或设为仅限受邀者填写，因此最新的回答未能保存。只有问卷所有者才能重新开放问卷。",
+      "title": "这份问卷已停止接收回答。"
+    },
     "value_must_contain": "值必须包含{value}",
     "value_must_equal": "值必须等于{value}",
     "value_must_not_contain": "值不能包含{value}",

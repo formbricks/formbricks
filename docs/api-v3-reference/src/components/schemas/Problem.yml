@@ -67,8 +67,12 @@ properties:
       - custom_css_plan_required
       - dashboard_access_plan_required
       - dashboards_plan_required
+      - distribution_archived
+      - distribution_has_responses
+      - distribution_slug_taken
       - forbidden
       - internal_server_error
+      - invalid_distribution_state
       - invalid_invite_state
       - invalid_workflow_state
       - member_attribute_key_in_use
@@ -77,15 +81,18 @@ properties:
       - not_found
       - payload_too_large
       - popup_has_linked_creatives
+      - pretty_urls_not_available
       - projection_pending
       - segment_in_use
       - segment_title_taken
       - service_unavailable
+      - spam_protection_not_enabled
       - stored_survey_invalid
       - survey_archived
       - survey_collaborator_limit_reached
       - survey_collaborators_refused
       - survey_has_linked_creatives
+      - survey_link_not_removable
       - survey_not_workspace_visible
       - survey_visibility_changed
       - too_many_requests

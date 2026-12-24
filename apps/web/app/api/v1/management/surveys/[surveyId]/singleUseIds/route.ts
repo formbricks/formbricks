@@ -7,6 +7,7 @@ import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getSurvey } from "@/lib/survey/service";
 import { SURVEY_ACTION_FOR_METHOD, canApiKeyReachSurveyResource } from "@/lib/survey/visibility/api-key";
 import { generateSurveySingleUseLinkParamsList } from "@/lib/utils/single-use-surveys";
+import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 
 export const GET = withV1ApiWrapper({
   handler: async ({
@@ -84,7 +85,7 @@ export const GET = withV1ApiWrapper({
       const publicDomain = getPublicDomain();
       // map single use ids to survey links
       const surveyLinks = singleUseLinkParams.map(({ suId, suToken }) => {
-        const surveyLink = new URL(`${publicDomain}/s/${survey.id}`);
+        const surveyLink = new URL(getSurveyLinkUrl(publicDomain, survey.id));
         surveyLink.searchParams.set("suId", suId);
         if (suToken) {
           surveyLink.searchParams.set("suToken", suToken);

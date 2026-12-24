@@ -22,7 +22,7 @@
  * written whatever the visibility: on a workspace-visible survey they grant
  * nothing beyond `shared_workspace`, because each is capped by workspace
  * access. A team is capped by its own access, through the `workspace_team`
- * object the relation names (ADR-0113); a person added by name is capped by
+ * object the relation names (ADR-0117); a person added by name is capped by
  * their own workspace access. A write collaborator whose cap is manage holds
  * `manage_v2`, so resetting a survey stays with workspace managers.
  *

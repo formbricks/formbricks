@@ -283,7 +283,7 @@ describe("saving collaborators", () => {
       visibilityVersion: 1,
     });
     expect(await graphEdges(surveyId)).toEqual(await expectedEdges(surveyId));
-    // The read team was given Write, and its workspace access caps it to Read (ADR-0113).
+    // The read team was given Write, and its workspace access caps it to Read (ADR-0117).
     expect([await mayRead(ids.reader, surveyId), await mayWrite(ids.reader, surveyId)]).toEqual([
       true,
       false,
@@ -742,7 +742,7 @@ describe("changing someone's teams or role through API v2", () => {
   const permissionOf = async (surveyId: string, userId: string) =>
     (await stored(surveyId)).userCollaborators.find((entry) => entry.userId === userId)?.permission;
 
-  // ADR-0114: only losing the last way into the workspace removes the entry, whichever write path runs.
+  // ADR-0118: only losing the last way into the workspace removes the entry, whichever write path runs.
   test.each([
     ["swapped to another team", { teams: ["Writers"] }],
     ["swapped, with the member role repeated", { role: "member" as const, teams: ["Writers"] }],
@@ -932,7 +932,7 @@ describe("the survey list", () => {
 });
 
 describe("deleting responses through the API", () => {
-  // ADR-0113: Manage on the workspace counts only through the route that shares the survey.
+  // ADR-0117: Manage on the workspace counts only through the route that shares the survey.
   test("needs workspace Manage and Write on the survey", async () => {
     const manageTeam = await makeTeam(ids.organization, "Admins", ids.workspace, "manage");
     const reader = await makeUser(ids.organization, "manage-read", "member", [manageTeam]);

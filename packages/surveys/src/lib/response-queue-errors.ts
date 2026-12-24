@@ -1,4 +1,8 @@
-import { type ApiErrorResponse, RESPONSE_ALREADY_FINISHED_ERROR_CODE } from "@formbricks/types/errors";
+import {
+  type ApiErrorResponse,
+  RESPONSE_ALREADY_FINISHED_ERROR_CODE,
+  SURVEY_CLOSED_ERROR_CODE,
+} from "@formbricks/types/errors";
 import type { TQuotaFullResponse } from "@formbricks/types/quota";
 import { RECAPTCHA_VERIFICATION_ERROR_CODE } from "@/lib/constants";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
@@ -43,9 +47,9 @@ export function getTerminalClientErrorCode(error?: ApiErrorResponse): TResponseE
   // Terminal 4xx items are dropped from the queue, so a manual Retry is pointless — return a
   // non-retryable code (never ResponseSendingError, which renders the retryable "servers
   // cannot be reached" UI).
-  return isResponseAlreadyCompletedError(error)
-    ? TResponseErrorCodesEnum.ResponseAlreadyCompleted
-    : TResponseErrorCodesEnum.ResponseSendingErrorPermanent;
+  if (isResponseAlreadyCompletedError(error)) return TResponseErrorCodesEnum.ResponseAlreadyCompleted;
+  if (error?.details?.code === SURVEY_CLOSED_ERROR_CODE) return TResponseErrorCodesEnum.SurveyClosed;
+  return TResponseErrorCodesEnum.ResponseSendingErrorPermanent;
 }
 
 export function isQuotaFullResponse(data: unknown): data is TQuotaFullResponse {

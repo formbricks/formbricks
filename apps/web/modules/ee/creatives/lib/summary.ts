@@ -1,61 +1,16 @@
-import { addDays, max, min } from "date-fns";
 import type { CreativeStatsDayZodType } from "@formbricks/api-v3-schemas";
-import {
-  DATE_RANGE_PRESETS,
-  type TDateRangePreset,
-  getCalendarDayInTimeZone,
-  isSubDayDateRangePreset,
-  resolveDateRangePreset,
-} from "@/lib/date-ranges";
-import { formatDateForDisplay, formatLocalDay, parseLocalDay } from "@/lib/utils/datetime";
+import { type TStatsRangeSelection, formatStatsDay, resolveStatsRangeSelection } from "@/lib/stats-range";
 import type { TCreativeDisplayStatus, TCreativeDisplayStatusReason, TCreativeStatus } from "./display-status";
 import { type TPopupContent, popupHasButton, popupHasSurveyItem } from "./popup";
-import { MAX_STATS_RANGE_DAYS, type TStatsRange } from "./stats";
 
-// What the creative summary page derives from its state and the stats response. Counts are stored per
-// UTC day (the server's receive time), so every range here is cut in UTC days, whatever zone the viewer
-// or the organization is in: a day the page names is the day the API counted.
-
-const STATS_TIME_ZONE = "UTC";
-
-/** The shared date presets that span whole days; counts have no time of day, so "last 24 hours" can't apply. */
-export type TCreativeStatsPreset = Exclude<TDateRangePreset, "last 24 hours">;
-
-export const CREATIVE_STATS_PRESETS = DATE_RANGE_PRESETS.filter(
-  (preset): preset is TCreativeStatsPreset => !isSubDayDateRangePreset(preset)
-);
-
-/** A preset, or calendar days picked by hand (date-only values, as the calendar emits them). */
-export type TCreativeStatsRangeSelection =
-  | { preset: TCreativeStatsPreset }
-  | { preset: null; from: Date; to: Date };
-
-/** Today's UTC day as a date-only value: the last day anything can have been counted on. */
-export const getStatsToday = (now: Date): Date => getCalendarDayInTimeZone(now, STATS_TIME_ZONE);
-
-/**
- * The UTC days the selection covers, as the API spells them. A hand-picked range ends today at the
- * latest and keeps its latest `MAX_STATS_RANGE_DAYS` days, so it is always one the API accepts.
- */
-export const resolveCreativeStatsRange = (
-  selection: TCreativeStatsRangeSelection,
-  now: Date
-): TStatsRange => {
-  const today = getStatsToday(now);
-  const [start, end] =
-    selection.preset === null
-      ? [selection.from, selection.to]
-      : (resolveDateRangePreset(selection.preset, STATS_TIME_ZONE, now) ?? [today, today]);
-  const to = min([end, today]);
-  const from = min([max([start, addDays(to, 1 - MAX_STATS_RANGE_DAYS)]), to]);
-  return { from: formatLocalDay(from), to: formatLocalDay(to) };
-};
+// What the creative summary page derives from its state and the stats response. The range is cut in UTC
+// days (`@/lib/stats-range`).
 
 export const buildCreativeStatsSearchParams = (
-  selection: TCreativeStatsRangeSelection,
+  selection: TStatsRangeSelection,
   now: Date
 ): URLSearchParams => {
-  const { from, to } = resolveCreativeStatsRange(selection, now);
+  const { from, to } = resolveStatsRangeSelection(selection, now);
   return new URLSearchParams({ from, to, groupBy: "page" });
 };
 
@@ -75,21 +30,6 @@ export const formatClickRate = (rate: number | null, locale: string): string => 
   const formatted = percent.format(rate);
   return rate > 0 && formatted === percent.format(0) ? `<${percent.format(0.001)}` : formatted;
 };
-
-const DAY_LABEL_OPTIONS: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
-
-/**
- * A `yyyy-MM-dd` day as the page shows it ("Oct 15"). Parsed to local midnight, so it reads as that day
- * in any zone; `new Date(day)` would be UTC midnight and show the day before west of UTC.
- */
-export const formatStatsDay = (day: string, locale: string): string =>
-  formatDateForDisplay(parseLocalDay(day), locale, DAY_LABEL_OPTIONS);
-
-/** The UTC days a range covers, shown next to the preset's name so the window behind the numbers is visible. */
-export const formatStatsRange = ({ from, to }: TStatsRange, locale: string): string =>
-  from === to
-    ? formatStatsDay(from, locale)
-    : `${formatStatsDay(from, locale)} – ${formatStatsDay(to, locale)}`;
 
 export interface TDailyChartRow {
   date: string;

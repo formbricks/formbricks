@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { TWithCalBookings } from "./cal-booking";
+import { ZId } from "./common";
 import { ZSurveyQuota } from "./quota";
 import {
   ZResponseContact,
@@ -83,6 +84,14 @@ export type TResponseInput = z.infer<typeof ZResponseInput> & TWithCalBookings;
 export const ZResponseMarkLowQuality = z.literal(true);
 
 /**
+ * The distribution whose link the survey runs on (ADR 0113), sent by the survey with every create and
+ * update. The server only takes it after checking it is an Active distribution of the survey, and refuses
+ * the write otherwise; an invite's response takes the invite's instead. Client routes only, like the flag
+ * above.
+ */
+export const ZResponseDistributionId = ZId.nullish();
+
+/**
  * The survey's create input on the public client routes (`POST /api/v1|v2/client/{workspaceId}/responses`):
  * `ZResponseInput` plus the Mark as low quality flag (ENG-6933) and the not-shown record (ENG-6936). Kept off
  * `ZResponseInput` itself, which the v1 and v2 management APIs also parse, so their contracts stay as they are.
@@ -92,6 +101,7 @@ export const ZClientResponseInput = ZResponseInput.extend({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
   inviteToken: ZSurveyInviteToken.nullish(),
+  distributionId: ZResponseDistributionId,
 });
 
 export type TClientResponseInput = z.infer<typeof ZClientResponseInput> & TWithCalBookings;
@@ -121,6 +131,7 @@ export const ZClientResponseUpdateInput = ZResponseUpdateInput.extend({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
   inviteToken: ZSurveyInviteToken.nullish(),
+  distributionId: ZResponseDistributionId,
 });
 
 export type TClientResponseUpdateInput = z.infer<typeof ZClientResponseUpdateInput> & TWithCalBookings;
@@ -193,6 +204,8 @@ export const ZResponseTableData = z.object({
   reservedValues: z.record(z.string(), z.string()),
   quotas: z.array(z.string()).optional(),
   outcome: ZResponseOutcome.nullish(),
+  /** The name of the distribution the response came through (ENG-8347); `null` for an app survey. */
+  distribution: z.string().nullish(),
 });
 
 export type TResponseTableData = z.infer<typeof ZResponseTableData>;
@@ -212,6 +225,12 @@ export const ZResponseWithQuotas = ZResponse.extend({
    * reads. Not on `ZResponse` for the reason `notShown` isn't: the v1 and v2 payloads stay as they were.
    */
   inviteId: z.string().nullish(),
+  /**
+   * The distribution the response came through (ENG-8347), by its current name; `null` for an app survey.
+   * A link survey's response with no distribution shows its Survey link (ADR 0113). Read for the app's own
+   * results only, like `notShown`.
+   */
+  distribution: z.object({ id: z.string(), name: z.string() }).nullish(),
 });
 
 export type TResponseWithQuotas = z.infer<typeof ZResponseWithQuotas>;

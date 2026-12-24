@@ -8,7 +8,7 @@ export const WORKSPACE_TEAM_OBJECT_TYPE = "workspace_team";
 export type TWorkspaceTeamPair = Readonly<{ teamId: string; workspaceId: string }>;
 
 /**
- * The SpiceDB object of one team's access to one workspace (ADR-0113). Readable both ways, unlike the
+ * The SpiceDB object of one team's access to one workspace (ADR-0117). Readable both ways, unlike the
  * hashed feedback directory assignment, so the audit can name the grant an observed object stands for.
  */
 export const getWorkspaceTeamObjectId = ({ teamId, workspaceId }: TWorkspaceTeamPair): string =>

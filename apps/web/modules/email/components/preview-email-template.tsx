@@ -41,6 +41,7 @@ import {
   type PreviewMarkerVariant,
   SCALE_BUTTON_CLASSNAME,
   SECONDARY_BUTTON_CLASSNAME,
+  type TSurveyEmailLinkMode,
   getCenteredPlaceholderStyle,
   getCenteredPlaceholderTextStyle,
   getChoiceCardStyle,
@@ -72,6 +73,7 @@ const EMAIL_RATING_SMILEY_SIZE = 40;
 interface PreviewEmailTemplateProps {
   readonly survey: TSurvey;
   readonly surveyUrl: string;
+  readonly mode: TSurveyEmailLinkMode;
   readonly styling: TSurveyStyling;
   readonly locale: string;
   readonly t: TFunction;
@@ -92,10 +94,18 @@ export const getPreviewEmailTemplateHtml = async (
   surveyUrl: string,
   styling: TSurveyStyling,
   locale: string,
-  t: TFunction
+  t: TFunction,
+  mode: TSurveyEmailLinkMode
 ): Promise<string> => {
   return render(
-    <PreviewEmailTemplate styling={styling} survey={survey} surveyUrl={surveyUrl} locale={locale} t={t} />,
+    <PreviewEmailTemplate
+      styling={styling}
+      survey={survey}
+      surveyUrl={surveyUrl}
+      mode={mode}
+      locale={locale}
+      t={t}
+    />,
     {
       pretty: true,
     }
@@ -283,11 +293,12 @@ const getContactPreviewFields = (
 export function PreviewEmailTemplate({
   survey,
   surveyUrl,
+  mode,
   styling,
   locale,
   t,
 }: PreviewEmailTemplateProps): React.JSX.Element {
-  const previewSurveyUrl = getPreviewSurveyUrl(surveyUrl);
+  const previewSurveyUrl = getPreviewSurveyUrl(surveyUrl, mode);
   const defaultLanguageCode = "default";
 
   const questions = getElementsFromBlocks(survey.blocks);
@@ -393,7 +404,7 @@ export function PreviewEmailTemplate({
               <EmailButton
                 className={SECONDARY_BUTTON_CLASSNAME}
                 style={getSecondaryButtonStyle(styleTokens)}
-                href={getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, "dismissed")}
+                href={getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, "dismissed", mode)}
                 target={PREVIEW_LINK_TARGET}>
                 {t("emails.reject")}
               </EmailButton>
@@ -404,7 +415,7 @@ export function PreviewEmailTemplate({
                 ...getPrimaryButtonStyle(styleTokens),
                 marginLeft: firstQuestion.required ? 0 : "8px",
               }}
-              href={getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, "accepted")}
+              href={getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, "accepted", mode)}
               target={PREVIEW_LINK_TARGET}>
               {t("emails.accept")}
             </EmailButton>
@@ -425,7 +436,7 @@ export function PreviewEmailTemplate({
                   {Array.from({ length: npsOptionCount }, (_, i) => (
                     <PreviewScaleOptionColumn
                       key={i}
-                      href={getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, i.toString())}
+                      href={getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, i.toString(), mode)}
                       optionCount={npsOptionCount}
                       optionStyle={getScaleOptionStyle({
                         styleTokens,
@@ -508,7 +519,7 @@ export function PreviewEmailTemplate({
                   {Array.from({ length: firstQuestion.range }, (_, i) => (
                     <PreviewScaleOptionColumn
                       key={i}
-                      href={getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, (i + 1).toString())}
+                      href={getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, (i + 1).toString(), mode)}
                       optionCount={firstQuestion.range}
                       optionStyle={getScaleOptionStyle({
                         styleTokens,
@@ -550,7 +561,7 @@ export function PreviewEmailTemplate({
           <PreviewChoiceList
             choices={firstQuestion.choices}
             defaultLanguageCode={defaultLanguageCode}
-            getHref={(choiceId) => getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, choiceId)}
+            getHref={(choiceId) => getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, choiceId, mode)}
             marker="checkbox"
             styleTokens={styleTokens}
           />
@@ -574,7 +585,7 @@ export function PreviewEmailTemplate({
           <PreviewChoiceList
             choices={firstQuestion.choices}
             defaultLanguageCode={defaultLanguageCode}
-            getHref={(choiceId) => getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, choiceId)}
+            getHref={(choiceId) => getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, choiceId, mode)}
             marker="radio"
             styleTokens={styleTokens}
           />
@@ -587,7 +598,7 @@ export function PreviewEmailTemplate({
             {firstQuestion.choices.map((choice) => (
               <Link
                 className="rounded-custom mr-3 mb-3 inline-block h-[150px] w-[250px]"
-                href={getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, choice.id)}
+                href={getPrefilledSurveyUrl(surveyUrl, firstQuestion.id, choice.id, mode)}
                 key={choice.id}
                 target={PREVIEW_LINK_TARGET}>
                 <Img className="rounded-custom h-full w-full" src={resolveStorageUrl(choice.imageUrl)} />

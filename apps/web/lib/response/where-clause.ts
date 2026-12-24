@@ -625,6 +625,39 @@ const buildCreatedAtCondition = (
   return { createdAt };
 };
 
+/**
+ * Responses that came through one of `ids`. A response with no distribution on a link survey counts under
+ * its Survey link (ADR 0113): responses made before distributions, or by a client that sent none.
+ */
+const surveyLinkIsAnyOf = (ids: string[]): Prisma.SurveyWhereInput => ({
+  type: "link",
+  distributions: { some: { isSurveyLink: true, id: { in: ids } } },
+});
+
+const cameThroughAnyOf = (ids: string[]): Prisma.ResponseWhereInput => ({
+  OR: [{ distributionId: { in: ids } }, { distributionId: null, survey: surveyLinkIsAnyOf(ids) }],
+});
+
+/**
+ * Spelled out rather than `NOT cameThroughAnyOf`: SQL's NOT over the NULL column would drop every response
+ * with no distribution, though those came through the Survey link and so not through these.
+ */
+const cameThroughNoneOf = (ids: string[]): Prisma.ResponseWhereInput => ({
+  OR: [
+    { distributionId: { not: null, notIn: ids } },
+    { distributionId: null, survey: { NOT: surveyLinkIsAnyOf(ids) } },
+  ],
+});
+
+const buildDistributionCondition = (
+  filterCriteria: TResponseFilterCriteria | undefined
+): Prisma.ResponseWhereInput | null => {
+  const filter = filterCriteria?.distribution;
+  if (!filter) return null;
+  if (filter.op === "notEquals") return cameThroughNoneOf([filter.value]);
+  return cameThroughAnyOf(filter.op === "in" ? filter.value : [filter.value]);
+};
+
 export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilterCriteria) => {
   const whereClause: Prisma.ResponseWhereInput["AND"] = [];
 
@@ -650,6 +683,11 @@ export const buildWhereClause = (survey: TSurvey, filterCriteria?: TResponseFilt
   const createdAtCondition = buildCreatedAtCondition(filterCriteria);
   if (createdAtCondition) {
     whereClause.push(createdAtCondition);
+  }
+
+  const distributionCondition = buildDistributionCondition(filterCriteria);
+  if (distributionCondition) {
+    whereClause.push(distributionCondition);
   }
 
   if (filterCriteria?.tags) {

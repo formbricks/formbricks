@@ -10,7 +10,9 @@ import {
   CSV_IMPORT_MAX_RECORDS,
   CSV_IMPORT_MAX_VALUE_LENGTH,
 } from "@/modules/ee/contacts/lib/csv-import-limits";
-import { POST as createPersonalLink } from "../[contactId]/personal-links/route";
+import { PUT as updateAttributes } from "../[contactId]/attributes/route";
+
+const CONTACT_URL = "http://localhost/api/internal/contacts/clcontact1111111111111111";
 
 const records = (count: number) =>
   Array.from({ length: count }, (_, i) => ({ email: `user${i}@example.com` }));
@@ -48,12 +50,12 @@ describe("POST /api/internal/contacts/imports: caps, at and just past each", () 
   });
 
   test("the lifted array budget is this route's only: another contacts route keeps the default", async () => {
-    const response = await createPersonalLink(
-      new NextRequest("http://localhost/api/internal/contacts/clcontact1111111111111111/personal-links", {
-        method: "POST",
+    const response = await updateAttributes(
+      new NextRequest(`${CONTACT_URL}/attributes?workspaceId=clwork1111111111111111111`, {
+        method: "PUT",
         headers: { "Content-Type": "application/json", ...SAME_ORIGIN_HEADERS },
         body: JSON.stringify({
-          surveyId: "clsurvey11111111111111111",
+          attributes: {},
           padding: records(V3_REQUEST_ARRAY_MAX_ITEMS + 1),
         }),
       }),

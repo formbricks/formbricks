@@ -268,7 +268,7 @@ const toUpdateUserError = (error: unknown, demoting: boolean): ApiErrorResponseV
 /**
  * New teams, then the role, then the teams left: a person who swaps teams or is promoted never passes
  * through a moment without access to a workspace, which would remove them from its surveys for good
- * (ADR-0114).
+ * (ADR-0118).
  */
 export const updateUser = async (
   userInput: TUserInputPatch,

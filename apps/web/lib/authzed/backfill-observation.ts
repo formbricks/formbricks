@@ -47,7 +47,7 @@ export const observeResources = async (
   return { relationships, snapshot };
 };
 
-/** Read filters for the `workspace_team` objects of a source's grants (ADR-0113). */
+/** Read filters for the `workspace_team` objects of a source's grants (ADR-0117). */
 export const workspaceTeamObservationFilters = (
   source: Pick<TAuthzedOrganizationSource, "workspaceTeamGrants">
 ): ReadonlyArray<Readonly<{ resourceId: string; resourceType: string }>> =>

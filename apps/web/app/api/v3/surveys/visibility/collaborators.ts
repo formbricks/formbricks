@@ -248,7 +248,7 @@ export const findRefusedCollaborators = async (
 /**
  * Hold the workspace access of everyone on the stored or the requested list for the rest of `tx`, before the
  * survey is read. Someone losing it meanwhile either commits first, and the read sees the version that took
- * (ADR-0114), or waits for this save. Losing it locks in this order too (team rows, memberships, the survey),
+ * (ADR-0118), or waits for this save. Losing it locks in this order too (team rows, memberships, the survey),
  * so the two can't deadlock.
  */
 export const lockCollaboratorRoutes = async (

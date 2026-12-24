@@ -213,7 +213,7 @@ test.describe("Restricted surveys", () => {
       const activateButton = activate.getByRole("button", { name: "Activate survey" });
       await expect(activate.getByRole("radio", { name: "Restricted" })).toBeChecked();
       await Promise.all([
-        page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/summary(\?.*)?$/),
+        page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/distributions(\?.*)?$/),
         activateButton.click(),
       ]);
 
@@ -438,7 +438,7 @@ test("read-only members can see results, while writers can edit, publish and del
       await writerPage.getByRole("textbox", { name: "Survey name" }).fill(name);
       // The draft is already workspace-visible, so activation needs no visibility choice.
       await writerPage.getByRole("button", { name: "Activate", exact: true }).click();
-      await writerPage.waitForURL((url) => url.pathname === `${survey}/summary`);
+      await writerPage.waitForURL((url) => url.pathname === `${survey}/distributions`);
       await expect
         .poll(() =>
           prisma.survey.findUnique({

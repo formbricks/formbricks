@@ -62,6 +62,7 @@ import { Tooltip, TooltipProvider, TooltipRenderer, TooltipTrigger } from "@/mod
 import { saveSurvey, saveSurveyDraft } from "../lib/api-client";
 import { type TAutoSaveFailure } from "../lib/auto-save-badge";
 import { createAutoSaveInFlight } from "../lib/auto-save-in-flight";
+import { getPublishedSurveyPath } from "../lib/publish-path";
 import { createSaveAttemptOrder } from "../lib/save-attempt-order";
 import {
   type TSharedSegmentEdit,
@@ -747,7 +748,13 @@ export const SurveyMenuBar = ({
 
       // Set flag to prevent beforeunload warning during navigation
       isSuccessfullySavedRef.current = true;
-      router.push(`${workspaceBasePath}/surveys/${localSurvey.id}/summary?success=true`);
+      router.push(
+        getPublishedSurveyPath({
+          workspaceId: workspace.id,
+          surveyId: localSurvey.id,
+          type: localSurvey.type,
+        })
+      );
     } catch (error) {
       isSurveyPublishingRef.current = false;
       setIsSurveyPublishing(false);

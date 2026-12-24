@@ -12,10 +12,9 @@ import {
   problemUnprocessableContent,
   successResponse,
 } from "@/app/api/v3/lib/response";
-import { can } from "@/lib/authorization";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { getUserVisibleSurveyWhere, getUserWritableSurveyWhere } from "@/lib/survey/visibility/actor-context";
-import { getOrganizationIdFromWorkspaceId, getWorkspaceIdFromSurveyId } from "@/lib/utils/helper";
+import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
   decodeContactActivityCursor,
@@ -27,7 +26,6 @@ import {
   ContactDirectoryMissingError,
   requireWorkspaceContactDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
-import { getContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
 import {
   ContactInSharedDirectoryError,
   deleteContactInWorkspace,
@@ -35,26 +33,18 @@ import {
 } from "@/modules/ee/contacts/lib/contacts";
 import { createContactsFromCSV } from "@/modules/ee/contacts/lib/contacts-csv-upload";
 import { ensureContactsEnabled } from "@/modules/ee/contacts/lib/contacts-entitlement";
-import { CONTACT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE } from "@/modules/ee/contacts/lib/personal-link-errors";
 import { updateContactAttributes } from "@/modules/ee/contacts/lib/update-contact-attributes";
-import type {
-  TContactActivityQuery,
-  TContactAttributesBody,
-  TContactImportBody,
-  TContactPersonalLinkBody,
-} from "../schemas";
+import type { TContactActivityQuery, TContactAttributesBody, TContactImportBody } from "../schemas";
 import {
   type TContactAttributesResource,
-  type TContactPersonalLinkResource,
   serializeContactActivityPage,
   serializeContactImport,
 } from "../serializers";
 
 /**
  * Contact writes, for the contact page, the contacts table and its CSV import. Every operation authorizes a
- * write in a workspace (`workspace.write`) — the one the page acts from, the survey's for a personal link, or
- * the import's — charges the workspace's state-mutation budget, then needs the Contacts licence
- * (`ensureContactsEnabled`), in the order of the server actions they replace. Audited on the contact.
+ * write in a workspace (`workspace.write`) — the one the page acts from, or the import's — charges the
+ * workspace's state-mutation budget, then needs the Contacts licence (`ensureContactsEnabled`), in the order of the server actions they replace. Audited on the contact.
  *
  * Contacts belong to a contact directory that several workspaces may share, so the workspace always comes
  * from the request, never from the contact: a contact's own `workspaceId` only records where it was created
@@ -236,74 +226,6 @@ export async function updateContactAttributesOperation({
   if (auditLog) auditLog.newObject = { contactId, attributes: result.updatedAttributes };
 
   const resource: TContactAttributesResource = { contactId, messages: result.messages ?? [] };
-  return successResponse(resource, { requestId });
-}
-
-/**
- * `POST /api/internal/contacts/{contactId}/personal-links`: a personal link to a survey for the contact.
- * Authorized on the survey's workspace (an unknown survey is the wrapper's uniform 403); the contact must be
- * in that workspace's contact directory (422 with `CONTACT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE`, which the
- * dialog translates), so a caller cannot mint a link for a contact of another directory, and the caller must
- * be able to write the survey (ENG-3282), since the link writes responses into it. Audited as `created` on
- * the contact with the survey, and captured in PostHog as `personal_link_created`.
- */
-export async function createContactPersonalLinkOperation({
-  contactId,
-  body,
-  ...context
-}: TRequestContext & { contactId: string; body: TContactPersonalLinkBody }): Promise<Response> {
-  const { authentication, requestId, instance, auditLog } = context;
-  const workspaceId = await getWorkspaceIdFromSurveyId(body.surveyId);
-  const organizationId = await getOrganizationIdFromWorkspaceId(workspaceId);
-
-  const access = await requireWorkspaceActionAccess({
-    authentication,
-    workspaceId,
-    action: "workspace.write",
-    requestId,
-    instance,
-  });
-  if (access instanceof Response) return access;
-  const { userId } = access;
-
-  const limited = await applyRateLimitOrRespond(rateLimitConfigs.actions.stateMutation, workspaceId, {
-    requestId,
-    instance,
-  });
-  if (limited) return limited;
-
-  const notLicensed = await forbidOnRefusal(() => ensureContactsEnabled(organizationId), requestId, instance);
-  if (notLicensed) return notLicensed;
-
-  if (!(await getContactInWorkspace(contactId, workspaceId))) {
-    return problemUnprocessableContent(requestId, CONTACT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE, { instance });
-  }
-  if (auditLog) {
-    auditLog.organizationId = organizationId;
-    auditLog.targetId = contactId;
-  }
-  if (!(await can({ type: "user", id: userId }, "survey.write", { type: "survey", id: body.surveyId }))) {
-    return problemForbidden(requestId, undefined, instance);
-  }
-
-  const result = await getContactSurveyLink(contactId, body.surveyId, body.expirationDays);
-  if (!result.ok) {
-    if (result.error.type === "not_found") return problemForbidden(requestId, undefined, instance);
-    const fallback =
-      result.error.type === "bad_request" ? "Invalid request" : "Failed to generate personal survey link";
-    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty issue falls back to the generic message
-    return problemUnprocessableContent(requestId, result.error.details?.[0]?.issue || fallback, { instance });
-  }
-
-  capturePostHogEvent(
-    userId,
-    "personal_link_created",
-    { organization_id: organizationId, workspace_id: workspaceId, survey_id: body.surveyId },
-    { organizationId, workspaceId }
-  );
-
-  if (auditLog) auditLog.newObject = { surveyId: body.surveyId };
-  const resource: TContactPersonalLinkResource = { surveyUrl: result.data };
   return successResponse(resource, { requestId });
 }
 

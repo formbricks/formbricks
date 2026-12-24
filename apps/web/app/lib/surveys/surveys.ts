@@ -800,6 +800,20 @@ const processEqualsNotEqualsFilter = (
   }
 };
 
+// A Distribution row → the `distribution` criteria field, by distribution id (ENG-8347).
+const processDistributionFilter = (
+  filterType: FilterValue["filterType"],
+  filters: TResponseFilterCriteria
+) => {
+  const value = filterType.filterComboBoxValue;
+  if (filterType.filterValue === "Is any of" && Array.isArray(value) && value.length > 0) {
+    filters.distribution = { op: "in", value: [...value] };
+  } else if (typeof value === "string" && value) {
+    if (filterType.filterValue === "Equals") filters.distribution = { op: "equals", value };
+    if (filterType.filterValue === "Not equals") filters.distribution = { op: "notEquals", value };
+  }
+};
+
 // Reserved-field filter rows → the `reserved` criteria group, keyed by catalog name (ENG-1848).
 const processReservedFilters = (
   reserved: FilterValue[],
@@ -995,10 +1009,13 @@ export const getFormattedFilters = (
     });
   }
 
-  // for others
-  if (others.length) {
+  // for others; a distribution has its own field, since `others` maps a key straight onto a column
+  const isDistribution = (row: FilterValue) => row.elementType.id === "distribution";
+  others.filter(isDistribution).forEach(({ filterType }) => processDistributionFilter(filterType, filters));
+  const otherRows = others.filter((row) => !isDistribution(row));
+  if (otherRows.length) {
     filters.others ??= {};
-    others.forEach(({ filterType, elementType }) => {
+    otherRows.forEach(({ filterType, elementType }) => {
       processEqualsNotEqualsFilter(filterType, elementType.label, filters, "others");
     });
   }

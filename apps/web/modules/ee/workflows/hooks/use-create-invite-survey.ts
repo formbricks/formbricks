@@ -1,6 +1,7 @@
 "use client";
 
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery } from "@tanstack/react-query";
+import { getApiData } from "@/modules/api/lib/internal-api-client";
 import {
   type TRawWorkflowSurvey,
   type TRecallLabels,
@@ -9,7 +10,12 @@ import {
   rawElementsFromBlocks,
   workflowSurveyQueryOptions,
 } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
-import { type TV3InviteSurvey, isInviteSurveyGone } from "@/modules/ee/workflows/lib/create-invite-panel";
+import {
+  type TInviteLinkOption,
+  type TV3InviteSurvey,
+  isInviteSurveyGone,
+  toInviteLinkOptions,
+} from "@/modules/ee/workflows/lib/create-invite-panel";
 
 /** No labels: what the Create invite panel reads while its survey is loading or unreadable. Shared so
  * the card's prop identity stays put from render to render, and read-only so no caller writes to it. */
@@ -74,4 +80,35 @@ export const useCreateInviteSurveys = (
         })
       ),
   });
+};
+
+/** The most Links one page lists, and so the most the picker offers. */
+const INVITE_LINKS_PAGE_SIZE = 250;
+
+export const workflowSurveyLinksQueryOptions = (surveyId: string) =>
+  queryOptions({
+    queryKey: ["workflow-survey-links", surveyId],
+    queryFn: ({ signal }) =>
+      getApiData<unknown>(
+        `/api/v3/surveys/${surveyId}/distributions?${new URLSearchParams({
+          "filter[type][in]": "link",
+          limit: String(INVITE_LINKS_PAGE_SIZE),
+        }).toString()}`,
+        { signal }
+      ),
+  });
+
+/**
+ * The Links a Create invite step's invite may belong to (ADR 0116), oldest first, so the Survey link comes
+ * first. `links` is null while loading or when they can't be read.
+ */
+export const useCreateInviteLinks = (
+  surveyId: string
+): { links: TInviteLinkOption[] | null; isLoading: boolean } => {
+  const query = useQuery({
+    ...workflowSurveyLinksQueryOptions(surveyId),
+    enabled: surveyId !== "",
+    select: toInviteLinkOptions,
+  });
+  return { links: query.data ?? null, isLoading: query.isLoading };
 };

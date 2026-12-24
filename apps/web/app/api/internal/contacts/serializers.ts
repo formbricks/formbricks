@@ -13,11 +13,6 @@ export type TContactAttributesResource = {
   messages: { code: string; params: Record<string, string> }[];
 };
 
-/** A personal link to a survey for one contact. */
-export type TContactPersonalLinkResource = {
-  surveyUrl: string;
-};
-
 /**
  * The outcome of a CSV import: the contacts it created or updated (ids only; skipped duplicates are left
  * out), or, when nothing was written, the columns whose values don't fit their existing attribute's type.

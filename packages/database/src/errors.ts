@@ -194,6 +194,8 @@ const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   CreativeDailyStat_pkey: ["creativeId", "date", "deviceType"],
   CreativeLanguage_pkey: ["languageId", "creativeId"],
   DashboardPageTeam_pkey: ["pageId", "teamId"],
+  // Partial (`WHERE "isSurveyLink"`): `survey_link` names the predicate, not a column.
+  Distribution_surveyId_survey_link_key: ["surveyId"],
   FeedbackDirectoryWorkspace_pkey: ["feedbackDirectoryId", "workspaceId"],
   FeedbackSourceFieldMapping_workspaceId_feedbackSourceId_sourceF: [
     "workspaceId",

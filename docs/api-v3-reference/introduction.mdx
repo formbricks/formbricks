@@ -221,6 +221,29 @@ charts out on a 12-column grid. The same chart can sit on several dashboards.
   since, nothing is saved and the `409` carries `currentUpdatedAt` in `details`.
 - **Plan.** Organizations without the Dashboards feature get `403` `dashboards_plan_required`.
 
+## Distributions
+
+A distribution is one way a link survey is shared: the Survey link every link survey has, or a Link, QR code,
+social post, website embed or email embed you add. Each has its own address at `/s/{id}`, its own status and its own
+numbers. The operations live under the survey: `GET` and `POST /api/v3/surveys/{surveyId}/distributions`, `GET`,
+`PATCH` and `DELETE /api/v3/surveys/{surveyId}/distributions/{distributionId}`, and `POST` on its `publish`,
+`pause`, `resume`, `archive` and `unarchive`.
+
+- **Status.** A new distribution is a draft. Publish takes a draft live, pause and resume stop and restart it,
+  archive stops an active or paused one, and unarchive brings it back paused. A move its status doesn't allow
+  answers `409` `invalid_distribution_state`; repeating a move answers `200` and changes nothing. Pausing one
+  distribution stops only its link.
+- **Settings.** Who may answer (`anyone`, or `invite_only` for a Link), a PIN, email verification, reCAPTCHA, the
+  share card and, on self-hosted instances, a pretty URL (`slug`). The PIN is never returned: reads say `hasPin`.
+  Changing the Survey link's settings changes the survey's own.
+- **The Survey link stays.** It can be renamed, paused and resumed, but archiving or deleting it answers `409`
+  `survey_link_not_removable`.
+- **Deleting.** A distribution with responses can't be deleted (`409` `distribution_has_responses`): archive it.
+  Deleting one without responses deletes its invites too.
+- **Numbers.** Every read carries `stats`: opens, responses, completed responses and the completion rate.
+  Displays and responses recorded before distributions existed count under the Survey link.
+- **Access.** Reading needs read access to the survey; every change needs write.
+
 ## Survey invites
 
 A [survey invite](/surveys/link-surveys/invite-links) is one entry to a link survey that is answered once, for one
@@ -230,6 +253,11 @@ expiry; its link carries only a random token. The six operations live under the 
 /api/v3/surveys/{surveyId}/invites/{inviteId}`, and `POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke`.
 Making an invite sends nothing: deliver each `link` yourself.
 
+- **Every invite belongs to a Link.** A create call names it with `distributionId`: a draft, active or paused Link of
+  the survey. Another type, or an ID the survey doesn't have, answers `422`; an archived Link answers `409`
+  `distribution_archived`. Each invite returns its `distributionId`, and the list takes `distributionId` to show one
+  Link's invites. Invites made before distributions existed belong to the Survey link.
+
 - **`link` depends on who asks.** Only a caller who can write gets it: an API key with write on the workspace, a
   user who can edit the survey, or an MCP grant with write on Invites. A read-only key gets every invite with
   `link: null` and every other field. **Whoever holds the link of an unfinished invite sees the answers given so
@@ -238,7 +266,7 @@ Making an invite sends nothing: deliver each `link` yourself.
   bad row by its position (at most 50) and makes nothing, so a refused call can be sent again whole.
 - **The body limit binds first.** A create body is at most 8 MB (`413` over it). 1,000 rows with 16 KB of Embedded
   Data each are about 16 MB, so send rows that large in smaller batches.
-- **Retries are safe with an external reference.** A survey has at most one invite per `externalReference`. A row
+- **Retries are safe with an external reference.** A survey has at most one invite per `externalReference`, across all its Links. A row
   whose reference already has an invite returns that invite unchanged with `created: false`, and the call answers
   `200` when no row made a new invite. Use `created` to tell a new invite from one made earlier, so that what you do once
   per occasion, such as delivering the link, happens once. A row

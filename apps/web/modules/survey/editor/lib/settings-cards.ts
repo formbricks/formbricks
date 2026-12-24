@@ -28,7 +28,6 @@ const ISSUE_FIELD_CARDS: Record<string, TSettingsCardId> = {
   closeOn: "response",
   closedMessage: "response",
   surveyClosedMessage: "response",
-  pin: "response",
   recaptcha: "response",
   displayOption: "recontact",
   displayLimit: "recontact",
@@ -93,8 +92,6 @@ export type TResponseOptionPart =
   | "responseLimit"
   | "spamProtection"
   | "closedMessage"
-  | "verifyEmail"
-  | "pin"
   | "autoAdvance"
   | "hideBackButton"
   | "captureIp"
@@ -110,8 +107,6 @@ export const getResponseOptionsSummary = (
     | "autoComplete"
     | "recaptcha"
     | "surveyClosedMessage"
-    | "isVerifyEmailEnabled"
-    | "pin"
     | "isAutoProgressingEnabled"
     | "isBackButtonHidden"
     | "isCaptureIpEnabled"
@@ -124,11 +119,11 @@ export const getResponseOptionsSummary = (
     ["startsOnDate", !!survey.publishOn],
     ["closesOnDate", !!survey.closeOn],
     ["responseLimit", survey.autoComplete !== null],
-    ["spamProtection", isSpamProtectionAllowed && !!survey.recaptcha?.enabled],
-    // The closed message, email verification and PIN only exist on link surveys.
+    // A link survey's reCAPTCHA, PIN and email verification belong to its Links (ADR 0116), so only an app
+    // survey's card has spam protection.
+    ["spamProtection", !isLink && isSpamProtectionAllowed && !!survey.recaptcha?.enabled],
+    // The closed message only exists on link surveys.
     ["closedMessage", isLink && !!survey.surveyClosedMessage],
-    ["verifyEmail", isLink && survey.isVerifyEmailEnabled],
-    ["pin", isLink && survey.pin !== null],
     ["autoAdvance", survey.isAutoProgressingEnabled],
     ["hideBackButton", survey.isBackButtonHidden],
     // Anonymizing overrides IP capture, as the card's switch shows.

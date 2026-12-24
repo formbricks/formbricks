@@ -1,0 +1,65 @@
+/// The kinds of distribution (`GLOSSARY.md`, "Distribution"). Only a `link` holds survey invites (ADR 0116).
+enum DistributionType {
+  link
+  qr_code
+  social_post
+  website_embed
+  email_embed
+}
+
+/// draft → active (publish); active ⇄ paused; active or paused → archived; archived → paused (unarchive).
+/// A draft is deleted, not archived.
+enum DistributionStatus {
+  draft
+  active
+  paused
+  archived
+}
+
+/// Who may answer through a distribution's own link. Invite links answer either way (ADR 0116).
+enum DistributionAccess {
+  anyone
+  invite_only
+}
+
+/// One way a link survey is shared, with its own link (`/s/{id}`, ADR 0114), settings and numbers.
+///
+/// Every link survey has exactly one Survey link (`isSurveyLink`), which keeps the address `/s/{surveyId}`
+/// and can't be archived or deleted. The `distribution_survey_link` trigger on "Survey" creates it when a
+/// link survey is inserted or switched to link, and copies the survey's link settings onto it whenever they
+/// change, so every writer (the app, seeds, the previous release's pods) keeps it in step. At most one per
+/// survey is enforced by the partial unique index "Distribution_surveyId_survey_link_key" (migration only:
+/// `@@unique` has no `where`).
+///
+/// @property access - "Only people with an invite" replaces the survey's `singleUse.enabled`
+/// @property pin - stored as the survey's was: four digits, plain text, never sent to the browser
+/// @property slug - the pretty URL, unique instance-wide
+/// @property config - type-specific settings
+model Distribution {
+  id                   String             @id @default(cuid(2))
+  createdAt            DateTime           @default(now()) @map(name: "created_at")
+  updatedAt            DateTime           @updatedAt @map(name: "updated_at")
+  name                 String
+  type                 DistributionType
+  status               DistributionStatus @default(draft)
+  isSurveyLink         Boolean            @default(false)
+  survey               Survey             @relation(fields: [surveyId, workspaceId], references: [id, workspaceId], onDelete: Cascade, onUpdate: Cascade)
+  surveyId             String
+  workspace            Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspaceId          String
+  access               DistributionAccess @default(anyone)
+  pin                  String?
+  isVerifyEmailEnabled Boolean            @default(false)
+  /// [SurveyRecaptcha]
+  recaptcha            Json?              @default("{\"enabled\": false, \"threshold\":0.1}")
+  /// [SurveyLinkMetadata]
+  metadata             Json               @default("{}")
+  slug                 String?            @unique
+  config               Json               @default("{}")
+  responses            Response[]
+  displays             Display[]
+  invites              SurveyInvite[]
+
+  @@index([surveyId, createdAt])
+  @@index([workspaceId])
+}

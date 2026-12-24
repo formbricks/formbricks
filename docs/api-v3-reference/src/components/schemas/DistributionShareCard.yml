@@ -1,0 +1,28 @@
+type: object
+description: >-
+  How the distribution's link looks when it is shared (its link preview). `title` and `description` are
+  maps keyed by the survey's language codes, like the survey's own text; a key that isn't one of the
+  survey's languages answers **422**, and the default language's key is required whenever a map is sent. A field left out falls back to the survey's name and description.
+properties:
+  title:
+    type: object
+    additionalProperties:
+      type: string
+      maxLength: 200
+    description: The preview's title per language code, at most 200 characters each.
+  description:
+    type: object
+    additionalProperties:
+      type: string
+      maxLength: 500
+    description: The preview's description per language code, at most 500 characters each.
+  ogImage:
+    type: string
+    maxLength: 2048
+    description: The preview's image, an `http(s)` URL or a `/storage/` path of an uploaded file.
+additionalProperties: false
+examples:
+  - title:
+      en-US: Tell us about your visit
+    description:
+      en-US: Two minutes, five questions.

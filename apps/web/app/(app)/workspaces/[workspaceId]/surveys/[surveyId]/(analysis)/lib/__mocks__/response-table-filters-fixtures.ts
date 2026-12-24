@@ -55,7 +55,7 @@ export const survey = {
   embeddedDataFields: [],
 } as unknown as TSurvey;
 
-const options = generateElementAndFilterOptions({
+export const options = generateElementAndFilterOptions({
   survey,
   environmentTags: [{ id: "tag1", name: "vip" }],
   attributes: { plan: ["Pro", "Free"] },

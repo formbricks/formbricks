@@ -94,7 +94,8 @@ export const publishSurvey = async (page: Page): Promise<void> => {
   // site used before this helper existed. Publishing the 13-element survey is the slowest step in
   // the suite; a shorter budget would turn a slow-but-passing run red.
   const publishTimeoutMs = 120000;
-  const summaryUrl = /\/workspaces\/[^/]+\/surveys\/[^/]+\/summary(\?.*)?$/;
+  // A link survey lands on its Distributions tab, an app survey on its summary.
+  const summaryUrl = /\/workspaces\/[^/]+\/surveys\/[^/]+\/(summary|distributions)(\?.*)?$/;
   const errorToasts = errorToastsOf(page);
   const problems = editorProblemsOf(page);
 

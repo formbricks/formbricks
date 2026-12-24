@@ -108,5 +108,6 @@ export const mapResponsesToTableData = (
     reservedValues: getReservedColumnValues(response, locale),
     quotas: response.quotas?.map((quota) => quota.name),
     outcome: response.outcome ?? null,
+    distribution: response.distribution?.name ?? null,
   }));
 };

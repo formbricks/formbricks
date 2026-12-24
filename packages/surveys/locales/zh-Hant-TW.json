@@ -104,6 +104,10 @@
       "message": "您的回覆無法提交且無法重試。如果問題持續發生，請聯絡問卷擁有者。",
       "title": "您的回覆無法提交。"
     },
+    "survey_closed": {
+      "message": "這份問卷在所有答案送出前就已暫停、關閉或設為僅限受邀者填寫，因此最新的答案並未儲存。只有問卷擁有者才能重新開放。",
+      "title": "這份問卷已停止接受填答。"
+    },
     "value_must_contain": "值必須包含 {value}",
     "value_must_equal": "值必須等於 {value}",
     "value_must_not_contain": "值不得包含 {value}",

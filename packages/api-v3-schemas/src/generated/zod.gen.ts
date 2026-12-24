@@ -1,6 +1,6 @@
 // GENERATED FILE — do not edit. Source of truth: docs/api-v3-reference/src/ (bundled to openapi.yml).
 // Regenerate with `pnpm api:v3:schemas`; CI verifies freshness with `pnpm api:v3:schemas:check`.
-// Scope: V3 Taxonomy, V3 Knowledge Graphs, V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts, V3 Contact Attribute Keys, V3 Survey Invites — see packages/api-v3-schemas/scripts/adopted.ts.
+// Scope: V3 Taxonomy, V3 Knowledge Graphs, V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts, V3 Contact Attribute Keys, V3 Distributions, V3 Survey Invites — see packages/api-v3-schemas/scripts/adopted.ts.
 import * as z from "zod";
 
 export const zGenerateTaxonomyRequest = z.strictObject({
@@ -151,8 +151,12 @@ export const zProblem = z.object({
       "custom_css_plan_required",
       "dashboard_access_plan_required",
       "dashboards_plan_required",
+      "distribution_archived",
+      "distribution_has_responses",
+      "distribution_slug_taken",
       "forbidden",
       "internal_server_error",
+      "invalid_distribution_state",
       "invalid_invite_state",
       "invalid_workflow_state",
       "member_attribute_key_in_use",
@@ -161,15 +165,18 @@ export const zProblem = z.object({
       "not_found",
       "payload_too_large",
       "popup_has_linked_creatives",
+      "pretty_urls_not_available",
       "projection_pending",
       "segment_in_use",
       "segment_title_taken",
       "service_unavailable",
+      "spam_protection_not_enabled",
       "stored_survey_invalid",
       "survey_archived",
       "survey_collaborator_limit_reached",
       "survey_collaborators_refused",
       "survey_has_linked_creatives",
+      "survey_link_not_removable",
       "survey_not_workspace_visible",
       "survey_visibility_changed",
       "too_many_requests",
@@ -425,7 +432,152 @@ export const zCreativeType = z.enum(["feedbackButton", "banner", "popup"]);
 export type CreativeTypeZodType = z.infer<typeof zCreativeType>;
 
 /**
- * Read from the invite's timestamps; when several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
+ * Only an `active` distribution's link takes responses. A `draft` link shows the survey as not open yet; a `paused` one shows it as paused, and an `archived` one says the link is no longer in use.
+ *
+ * Moves: publish (`draft` → `active`), pause (`active` → `paused`), resume (`paused` → `active`), archive (`active` or `paused` → `archived`) and unarchive (`archived` → `paused`). A draft is deleted, not archived. The survey's own status still wins: a paused or completed survey stops every distribution.
+ *
+ */
+export const zDistributionStatus = z.enum(["draft", "active", "paused", "archived"]);
+
+export type DistributionStatusZodType = z.infer<typeof zDistributionStatus>;
+
+/**
+ * The kind of distribution. Every kind has its own link, `/s/{id}`. Only a `link` holds survey invites and can be set to take answers only from people with an invite. The type can't change after create.
+ */
+export const zDistributionType = z.enum(["link", "qr_code", "social_post", "website_embed", "email_embed"]);
+
+export type DistributionTypeZodType = z.infer<typeof zDistributionType>;
+
+/**
+ * Who may answer through the distribution's own link: `anyone` with the link, or `invite_only`, where the link itself takes no responses and only the Link's invite links do. `invite_only` is for a `link` distribution only.
+ */
+export const zDistributionAccess = z.enum(["anyone", "invite_only"]);
+
+export type DistributionAccessZodType = z.infer<typeof zDistributionAccess>;
+
+/**
+ * Spam protection with reCAPTCHA v3 on this distribution's link. Turning it on needs spam protection on the organization's plan and reCAPTCHA keys on the instance (**403** `spam_protection_not_enabled`).
+ */
+export const zDistributionRecaptcha = z.strictObject({
+  enabled: z.boolean(),
+  threshold: z.number().gte(0.1).lte(0.9),
+});
+
+export type DistributionRecaptchaZodType = z.infer<typeof zDistributionRecaptcha>;
+
+/**
+ * How the distribution's link looks when it is shared (its link preview). `title` and `description` are maps keyed by the survey's language codes, like the survey's own text; a key that isn't one of the survey's languages answers **422**, and the default language's key is required whenever a map is sent. A field left out falls back to the survey's name and description.
+ */
+export const zDistributionShareCard = z.strictObject({
+  title: z.record(z.string(), z.string().max(200)).optional(),
+  description: z.record(z.string(), z.string().max(500)).optional(),
+  ogImage: z.string().max(2048).optional(),
+});
+
+export type DistributionShareCardZodType = z.infer<typeof zDistributionShareCard>;
+
+/**
+ * The distribution's numbers since it was made. The Survey link's also count displays, responses and invites stored before distributions existed, and any that name no distribution.
+ */
+export const zDistributionStats = z.strictObject({
+  opens: z.int().gte(0),
+  responses: z.int().gte(0),
+  completedResponses: z.int().gte(0),
+  completionRate: z.number().gte(0),
+  invites: z.int().gte(0),
+});
+
+export type DistributionStatsZodType = z.infer<typeof zDistributionStats>;
+
+/**
+ * One way a link survey is shared, with its own link, settings and numbers. Every link survey has one Survey link (`isSurveyLink`), made with the survey: it keeps the address `/s/{surveyId}`, can be renamed, changed and paused, and can never be archived or deleted.
+ *
+ * A PIN is never returned: `hasPin` says whether one is set.
+ *
+ */
+export const zDistribution = z.strictObject({
+  id: z.cuid2(),
+  surveyId: z.cuid2(),
+  name: z.string(),
+  type: zDistributionType,
+  status: zDistributionStatus,
+  isSurveyLink: z.boolean(),
+  link: z.url(),
+  access: zDistributionAccess,
+  hasPin: z.boolean(),
+  isVerifyEmailEnabled: z.boolean(),
+  recaptcha: zDistributionRecaptcha.nullable(),
+  shareCard: zDistributionShareCard,
+  slug: z.string().nullable(),
+  stats: zDistributionStats,
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+
+export type DistributionZodType = z.infer<typeof zDistribution>;
+
+/**
+ * A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
+ */
+export const zCountedListMeta = z.strictObject({
+  limit: z.int().gte(1),
+  nextCursor: z.string().nullable(),
+  totalCount: z.int().gte(0).nullable(),
+});
+
+export type CountedListMetaZodType = z.infer<typeof zCountedListMeta>;
+
+/**
+ * A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, the survey's own share card, no pretty URL.
+ *
+ */
+export const zCreateDistributionRequest = z.strictObject({
+  name: z.string().min(1).max(100),
+  type: zDistributionType,
+  access: zDistributionAccess.optional(),
+  pin: z
+    .string()
+    .regex(/^[0-9]{4}$/)
+    .nullish(),
+  isVerifyEmailEnabled: z.boolean().optional(),
+  recaptcha: zDistributionRecaptcha.nullish(),
+  shareCard: zDistributionShareCard.optional(),
+  slug: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[a-z0-9-]+$/)
+    .nullish(),
+});
+
+export type CreateDistributionRequestZodType = z.infer<typeof zCreateDistributionRequest>;
+
+/**
+ * What to change; a field left out stays as it is, and `shareCard` is replaced as a whole. Changes to an active distribution apply to its link at once. The type and the status don't change here: the status moves through the publish, pause, resume, archive and unarchive actions.
+ */
+export const zPatchDistributionRequest = z.strictObject({
+  name: z.string().min(1).max(100).optional(),
+  access: zDistributionAccess.optional(),
+  pin: z
+    .string()
+    .regex(/^[0-9]{4}$/)
+    .nullish(),
+  isVerifyEmailEnabled: z.boolean().optional(),
+  recaptcha: zDistributionRecaptcha.nullish(),
+  shareCard: zDistributionShareCard.optional(),
+  slug: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[a-z0-9-]+$/)
+    .nullish(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type PatchDistributionRequestZodType = z.infer<typeof zPatchDistributionRequest>;
+
+/**
+ * Stored with the invite and changed together with the timestamp that changes it, except `expired`, which is read from `expiresAt`: a `created`, `opened` or `started` invite whose expiry has passed is `expired`. When several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
  *
  */
 export const zSurveyInviteStatus = z.enum([
@@ -455,6 +607,7 @@ export type SurveyInviteEmbeddedDataZodType = z.infer<typeof zSurveyInviteEmbedd
 export const zSurveyInviteBase = z.object({
   id: z.cuid2(),
   surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
   status: zSurveyInviteStatus,
   link: z.string().nullable(),
   externalReference: z.string().nullable(),
@@ -479,6 +632,7 @@ export type SurveyInviteBaseZodType = z.infer<typeof zSurveyInviteBase>;
 export const zSurveyInvite = z.strictObject({
   id: z.cuid2(),
   surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
   status: zSurveyInviteStatus,
   link: z.string().nullable(),
   externalReference: z.string().nullable(),
@@ -496,17 +650,6 @@ export const zSurveyInvite = z.strictObject({
 });
 
 export type SurveyInviteZodType = z.infer<typeof zSurveyInvite>;
-
-/**
- * A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
- */
-export const zCountedListMeta = z.strictObject({
-  limit: z.int().gte(1),
-  nextCursor: z.string().nullable(),
-  totalCount: z.int().gte(0).nullable(),
-});
-
-export type CountedListMetaZodType = z.infer<typeof zCountedListMeta>;
 
 /**
  * The contact the invite's response is tied to, named by exactly one of its ID, email or user ID. Email and user ID are looked up in the workspace's contact directory. Needs the contacts licence: a call in which any row names a contact answers **403** without it.
@@ -545,6 +688,7 @@ export type CreateSurveyInviteRowZodType = z.infer<typeof zCreateSurveyInviteRow
  *
  */
 export const zCreateSurveyInvitesRequest = z.strictObject({
+  distributionId: z.cuid2(),
   invites: z.array(zCreateSurveyInviteRow).min(1),
   onContactNotFound: z.enum(["reject", "createWithoutContact"]).optional().default("reject"),
 });
@@ -557,6 +701,7 @@ export type CreateSurveyInvitesRequestZodType = z.infer<typeof zCreateSurveyInvi
 export const zCreatedSurveyInvite = z.strictObject({
   id: z.cuid2(),
   surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
   status: zSurveyInviteStatus,
   link: z.string().nullable(),
   externalReference: z.string().nullable(),
@@ -1014,6 +1159,7 @@ export const zResponseBase = z.object({
   language: z.string().nullable(),
   outcome: z.enum(["lowQuality"]).nullable(),
   notShown: zResponseNotShown.nullable(),
+  distributionId: z.cuid2().nullable(),
   durationSeconds: z.number().gte(0).optional(),
   resolution: zResponseResolution,
   answers: z.array(zResponseAnswer),
@@ -1042,6 +1188,7 @@ export const zResponseListItem = z.strictObject({
   language: z.string().nullable(),
   outcome: z.enum(["lowQuality"]).nullable(),
   notShown: zResponseNotShown.nullable(),
+  distributionId: z.cuid2().nullable(),
   durationSeconds: z.number().gte(0).optional(),
   resolution: zResponseResolution,
   answers: z.array(zResponseAnswer),
@@ -1241,6 +1388,7 @@ export const zResponseResource = z.strictObject({
   language: z.string().nullable(),
   outcome: z.enum(["lowQuality"]).nullable(),
   notShown: zResponseNotShown.nullable(),
+  distributionId: z.cuid2().nullable(),
   durationSeconds: z.number().gte(0).optional(),
   resolution: zResponseResolution,
   answers: z.array(zResponseAnswer),
@@ -2824,6 +2972,13 @@ export const zCursorQuery = z.string();
 export type CursorQueryZodType = z.infer<typeof zCursorQuery>;
 
 /**
+ * Distribution identifier. A distribution of another survey, and an id that does not exist, answer **403** like a survey the caller can't see.
+ */
+export const zDistributionIdPath = z.cuid2();
+
+export type DistributionIdPathZodType = z.infer<typeof zDistributionIdPath>;
+
+/**
  * Only records created at or after this instant (**inclusive**). Mutually exclusive with `filter[createdAt][gt]` — sending both is a **400**.
  */
 export const zCreatedAtGteQuery = z.iso.datetime({ offset: true });
@@ -3041,6 +3196,93 @@ export type GetFeedbackRecordTopicAssignmentsV3QueryZodType = z.infer<
   typeof zGetFeedbackRecordTopicAssignmentsV3Query
 >;
 
+export const zGetSurveyDistributionsV3Path = z.object({
+  surveyId: z.cuid2(),
+});
+
+export type GetSurveyDistributionsV3PathZodType = z.infer<typeof zGetSurveyDistributionsV3Path>;
+
+export const zGetSurveyDistributionsV3Query = z.object({
+  limit: z.int().gte(1).lte(250).optional().default(50),
+  cursor: z.string().optional(),
+  "filter[status][in]": z.array(zDistributionStatus).optional(),
+  "filter[type][in]": z.array(zDistributionType).optional(),
+  sortBy: z.enum(["createdAt", "-createdAt"]).optional().default("createdAt"),
+  includeTotalCount: z.boolean().optional().default(false),
+});
+
+export type GetSurveyDistributionsV3QueryZodType = z.infer<typeof zGetSurveyDistributionsV3Query>;
+
+export const zCreateSurveyDistributionV3Body = zCreateDistributionRequest;
+
+export type CreateSurveyDistributionV3BodyZodType = z.infer<typeof zCreateSurveyDistributionV3Body>;
+
+export const zCreateSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+});
+
+export type CreateSurveyDistributionV3PathZodType = z.infer<typeof zCreateSurveyDistributionV3Path>;
+
+export const zDeleteSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type DeleteSurveyDistributionV3PathZodType = z.infer<typeof zDeleteSurveyDistributionV3Path>;
+
+export const zGetSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type GetSurveyDistributionV3PathZodType = z.infer<typeof zGetSurveyDistributionV3Path>;
+
+export const zUpdateSurveyDistributionV3Body = zPatchDistributionRequest;
+
+export type UpdateSurveyDistributionV3BodyZodType = z.infer<typeof zUpdateSurveyDistributionV3Body>;
+
+export const zUpdateSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type UpdateSurveyDistributionV3PathZodType = z.infer<typeof zUpdateSurveyDistributionV3Path>;
+
+export const zPublishSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type PublishSurveyDistributionV3PathZodType = z.infer<typeof zPublishSurveyDistributionV3Path>;
+
+export const zPauseSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type PauseSurveyDistributionV3PathZodType = z.infer<typeof zPauseSurveyDistributionV3Path>;
+
+export const zResumeSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type ResumeSurveyDistributionV3PathZodType = z.infer<typeof zResumeSurveyDistributionV3Path>;
+
+export const zArchiveSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type ArchiveSurveyDistributionV3PathZodType = z.infer<typeof zArchiveSurveyDistributionV3Path>;
+
+export const zUnarchiveSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type UnarchiveSurveyDistributionV3PathZodType = z.infer<typeof zUnarchiveSurveyDistributionV3Path>;
+
 export const zGetSurveyInvitesV3Path = z.object({
   surveyId: z.cuid2(),
 });
@@ -3052,6 +3294,7 @@ export const zGetSurveyInvitesV3Query = z.object({
   cursor: z.string().optional(),
   "filter[status][in]": z.array(zSurveyInviteStatus).optional(),
   "filter[externalReference][in]": z.array(z.string()).optional(),
+  distributionId: z.cuid2().optional(),
   contactId: z.cuid2().optional(),
   workflowId: z.cuid2().optional(),
   "filter[createdAt][gte]": z.iso.datetime({ offset: true }).optional(),

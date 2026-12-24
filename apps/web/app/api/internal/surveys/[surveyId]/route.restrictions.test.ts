@@ -98,6 +98,18 @@ describe.each(ROUTES)("%s refusals", (_name, route, url) => {
     });
   });
 
+  // ENG-8354: a link survey's link settings live on its Survey link, edited in the Link editor. The write
+  // leaves them out (`survey-link-mirror.integration.test.ts`), so the editor's stale copy can't undo them.
+  test("asks the write to keep the settings its Survey link owns", async () => {
+    const response = await sendSurvey(survey());
+
+    expect(response.status).toBe(200);
+    expect(write).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ keepsSurveyLinkSettings: true })
+    );
+  });
+
   describe("the write's refusals keep the message the editor's toast showed", () => {
     test.each([
       [

@@ -49,7 +49,7 @@ export const WORKSPACE_TEAM_RELATIONS = {
 } as const satisfies Record<WorkspaceTeamPermission, string>;
 
 /**
- * `WorkspaceTeam.permission` → `workspace_team:<workspaceId>/<teamId>#<relation>@team#member` (ADR-0113):
+ * `WorkspaceTeam.permission` → `workspace_team:<workspaceId>/<teamId>#<relation>@team#member` (ADR-0117):
  * the same grant as above, as an object a survey can name so that a collaborating team is capped by its
  * own access.
  */
@@ -82,13 +82,13 @@ export const SURVEY_RELATIONS = {
   writerUser: "writer_user",
 } as const;
 
-/** `SurveyTeamCollaborator.permission` → `survey#<relation>@workspace_team` (ADR-0113). */
+/** `SurveyTeamCollaborator.permission` → `survey#<relation>@workspace_team` (ADR-0117). */
 export const SURVEY_TEAM_COLLABORATOR_RELATIONS = {
   [SurveyCollaboratorPermission.read]: SURVEY_RELATIONS.readerTeam,
   [SurveyCollaboratorPermission.write]: SURVEY_RELATIONS.writerTeam,
 } as const satisfies Record<SurveyCollaboratorPermission, string>;
 
-/** `SurveyUserCollaborator.permission` → `survey#<relation>@user` (ADR-0113). */
+/** `SurveyUserCollaborator.permission` → `survey#<relation>@user` (ADR-0117). */
 export const SURVEY_USER_COLLABORATOR_RELATIONS = {
   [SurveyCollaboratorPermission.read]: SURVEY_RELATIONS.readerUser,
   [SurveyCollaboratorPermission.write]: SURVEY_RELATIONS.writerUser,

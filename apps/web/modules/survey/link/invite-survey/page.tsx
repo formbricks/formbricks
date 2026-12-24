@@ -19,7 +19,8 @@ export const generateMetadata = async (props: InviteSurveyPageProps): Promise<Me
   const { token } = await props.params;
   const { lang } = await props.searchParams;
   const { survey, access } = await getSurveyInvitePageLink(token);
-  const showsSurveyTitle = access.decision === "allow" || access.decision === "survey_closed";
+  const showsSurveyTitle =
+    access.decision === "allow" || access.decision === "survey_closed" || access.decision === "link_inactive";
   return getMetadataForInviteSurvey({
     survey: showsSurveyTitle ? survey : null,
     languageCode: typeof lang === "string" ? lang : undefined,
@@ -54,6 +55,11 @@ export const InviteSurveyPage = async (props: InviteSurveyPageProps) => {
         workspace={workspace}
       />
     );
+  }
+
+  if (access.decision === "link_inactive") {
+    const { workspace } = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
+    return <SurveyInactive status="paused" pauseReason={access.pauseReason} workspace={workspace} />;
   }
 
   // A live invite, or a paused, scheduled or closed survey, whose screens the renderer shows as on /s/.

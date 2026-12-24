@@ -19,6 +19,7 @@ import { Button } from "@/modules/ui/components/button";
 import { IconBar } from "@/modules/ui/components/iconbar";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
+import { StatsRangeFilter } from "@/modules/ui/components/stats-range-filter";
 import { useCreativeResource } from "../../hooks/use-creative-editor";
 import { useCreativeStatusChange } from "../../hooks/use-creative-status-change";
 import { useCreativeStats } from "../../hooks/use-creative-summary";
@@ -33,7 +34,6 @@ import { PopupTakedownDialog } from "../popup-takedown-dialog";
 import { CreativeSummaryStatsSkeleton } from "../skeletons";
 import { CreativeStatusAction } from "./creative-status-action";
 import { CreativeSummaryStats } from "./creative-summary-stats";
-import { StatsRangeFilter } from "./stats-range-filter";
 
 const PopupIcon = CREATIVE_TYPE_ICONS.popup;
 

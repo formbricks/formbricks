@@ -104,6 +104,10 @@
       "message": "Tvoj odgovor nije mogao biti poslan i nije moguće ponoviti slanje. Molimo kontaktiraj vlasnika ankete ako se ovo nastavi događati.",
       "title": "Tvoj odgovor nije mogao biti poslan."
     },
+    "survey_closed": {
+      "message": "Anketa je pauzirana, zatvorena ili ograničena samo na pozvane sudionike prije nego što su stigli svi odgovori, pa najnoviji odgovori nisu spremljeni. Samo je vlasnik ankete može ponovno otvoriti.",
+      "title": "Ova anketa više ne prihvaća odgovore."
+    },
     "value_must_contain": "Vrijednost mora sadržavati {value}",
     "value_must_equal": "Vrijednost mora biti jednaka {value}",
     "value_must_not_contain": "Vrijednost ne smije sadržavati {value}",

@@ -59,7 +59,7 @@ const surveyEdge = (
  * | each team collaborator       | `survey#reader_team@workspace_team:W/T` or `writer_team` |
  * | each member collaborator     | `survey#reader_user@user:U` or `writer_user` |
  *
- * Collaborators are written whatever the visibility (ADR-0113): each is capped by workspace access, so
+ * Collaborators are written whatever the visibility (ADR-0117): each is capped by workspace access, so
  * they add nothing on a workspace-visible survey.
  *
  * Cross-tenant guard: the only workspace this can ever name is `row.workspaceId`, in a collaborating

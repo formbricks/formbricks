@@ -53,6 +53,7 @@ model Workspace {
   dashboards                  Dashboard[]
   embeddedFieldLabels         EmbeddedFieldLabel[]
   creatives                   Creative[]
+  distributions               Distribution[]
   attachmentExports           AttachmentExport[]
   contactDirectory            ContactDirectory?            @relation(fields: [contactDirectoryId], references: [id], onDelete: SetNull)
   contactDirectoryId          String?

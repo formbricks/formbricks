@@ -16,6 +16,7 @@ import {
   isInviteSurveyGone,
   setCreateInviteEmbeddedValue,
   toExpiryDays,
+  toInviteLinkOptions,
   toInviteSurveyFacts,
 } from "./create-invite-panel";
 import type { TRunDetailCreateInviteRow } from "./run-detail-rows";
@@ -34,7 +35,7 @@ const survey = {
 };
 
 const config = (overrides: Partial<TWorkflowCreateInviteActionConfig> = {}) =>
-  ZWorkflowCreateInviteActionConfig.parse({ surveyId: "", ...overrides });
+  ZWorkflowCreateInviteActionConfig.parse({ surveyId: "", distributionId: "linkone1", ...overrides });
 
 describe("toInviteSurveyFacts", () => {
   test("only an ingested, unlocked field an invite can set is settable", () => {
@@ -53,6 +54,30 @@ describe("toInviteSurveyFacts", () => {
       "archived"
     );
     expect(toInviteSurveyFacts(survey, true).status).toBe("restricted");
+  });
+
+  test("carries the survey's Links once they load, and none are known before", () => {
+    expect(toInviteSurveyFacts(survey, false).links).toBeNull();
+    const links = [{ id: "link1", name: "Survey link", status: "active", isSurveyLink: true }] as const;
+    expect(toInviteSurveyFacts(survey, false, [...links]).links).toEqual([{ id: "link1", status: "active" }]);
+  });
+});
+
+describe("toInviteLinkOptions", () => {
+  test("keeps the Links of a distributions page, with their name and status, and drops anything else", () => {
+    expect(
+      toInviteLinkOptions([
+        { id: "link1", name: "Survey link", type: "link", status: "active", isSurveyLink: true, stats: {} },
+        { id: "qr1", name: "Poster", type: "qr_code", status: "active", isSurveyLink: false },
+        { id: "link2", name: "Newsletter", type: "link", status: "paused", isSurveyLink: false },
+        { id: "bad", type: "link" },
+        null,
+      ])
+    ).toEqual([
+      { id: "link1", name: "Survey link", status: "active", isSurveyLink: true },
+      { id: "link2", name: "Newsletter", status: "paused", isSurveyLink: false },
+    ]);
+    expect(toInviteLinkOptions({ unexpected: true })).toEqual([]);
   });
 });
 
@@ -238,6 +263,16 @@ describe("getCreateInviteSurveyValidationProblems", () => {
         options
       )
     ).toEqual([]);
+  });
+
+  test("a step without a Link is a problem, not Valid", () => {
+    expect(
+      getCreateInviteSurveyValidationProblems(
+        definition(config({ surveyId: "srvone1", distributionId: "" })),
+        facts,
+        options
+      )
+    ).toEqual([{ code: "step_needs_setup", field: "nodes.0.config" }]);
   });
 
   test("a step whose survey is gone (deleted or restricted) is a problem, not Valid", () => {

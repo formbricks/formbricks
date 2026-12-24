@@ -103,6 +103,20 @@ describe("mapResponsesToTableData", () => {
     });
     expect(row.variables).toEqual({ score: 7 });
   });
+
+  test("names the distribution each response came through, and none for a response without one", () => {
+    const { survey } = countingSurvey();
+    const rows = mapResponsesToTableData(
+      [
+        { ...response("r1"), distribution: { id: "clnewsletter000000000000", name: "Newsletter" } },
+        { ...response("r2"), distribution: null },
+      ],
+      survey,
+      "en-US"
+    );
+
+    expect(rows.map((row) => row.distribution)).toEqual(["Newsletter", null]);
+  });
 });
 
 describe("mapResponsesToTableData: form fields", () => {
