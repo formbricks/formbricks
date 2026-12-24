@@ -321,7 +321,7 @@ The operation's rules apply unchanged:
   with `Retry-After`. A client that retries a `503` every 5 seconds reaches that budget after about 45 seconds.
 - `collaborators` replaces the whole list, saved with the visibility or not at all. Leave it out to keep the
   list. Start from the list `get_survey_visibility` returned and pass its `version` as `expectedVersion`; if
-  someone saved in between, the call answers `409 survey_visibility_changed` and stores nothing.
+  someone saved in between, or a collaborator lost the workspace, the call answers `409 survey_visibility_changed` and stores nothing.
 - A team or person without access to the workspace answers `422 survey_collaborators_refused`, and more than 100
   entries `422 survey_collaborator_limit_reached`. A team counts as one.
 - Access that a call takes away is gone before it answers. Access it adds can lag, with

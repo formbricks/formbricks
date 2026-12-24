@@ -192,7 +192,8 @@ post:
 
     **Collaborators.** `collaborators` replaces the whole list and is saved together with the visibility, or
     neither is. Send the `version` you read as `expectedVersion`: if anything changed since, the answer is
-    **409** `survey_visibility_changed` and nothing is saved. Repeat the stored `visibility` to change only the
+    **409** `survey_visibility_changed` and nothing is saved. A collaborator who loses the workspace is taken off
+    the list and changes `version` too; a Restricted survey then shows `pending` until the graph has caught up. Repeat the stored `visibility` to change only the
     list. Teams and people need access to the survey's workspace; find them with
     `GET /api/v3/surveys/{surveyId}/collaborator-candidates`. Removing someone, or lowering them to Read, has
     taken effect when the answer arrives, whether or not the rest is still pending; if it can't, the request fails

@@ -282,6 +282,95 @@ describe("concurrent changes", () => {
   });
 });
 
+describe("the version of a survey that loses a collaborator with the workspace", () => {
+  const settle = async (id: string, version: number) => {
+    await prisma.survey.update({
+      where: { id },
+      data: { visibilityProjectedVersion: version, visibilityVersion: version },
+    });
+  };
+  const versions = (id: string) =>
+    prisma.survey.findUniqueOrThrow({
+      where: { id },
+      select: { visibilityPending: true, visibilityProjectedVersion: true, visibilityVersion: true },
+    });
+  const loseTeam = (teamId: string) =>
+    prisma.workspaceTeam.delete({ where: { workspaceId_teamId: { teamId, workspaceId } } });
+
+  test("a Restricted survey waits for the graph, and one visible to the workspace stays visible", async () => {
+    const userId = await seedMember("lee");
+    const teamId = await seedTeam("A", [workspaceId], [userId]);
+    for (const survey of [surveyId, visibleSurveyId]) {
+      await settle(survey, 3);
+      await addUser(userId, survey);
+    }
+    await settle(otherSurveyId, 3);
+    const { updatedAt } = await prisma.survey.findUniqueOrThrow({ where: { id: surveyId } });
+
+    await removeTeamUser(teamId, userId);
+
+    expect(await versions(surveyId)).toEqual({
+      visibilityPending: true,
+      visibilityProjectedVersion: 3,
+      visibilityVersion: 4,
+    });
+    expect(await versions(visibleSurveyId)).toEqual({
+      visibilityPending: false,
+      visibilityProjectedVersion: 4,
+      visibilityVersion: 4,
+    });
+    expect(await versions(otherSurveyId)).toMatchObject({ visibilityVersion: 3 });
+    expect(await prisma.survey.findUniqueOrThrow({ where: { id: surveyId } })).toMatchObject({ updatedAt });
+  });
+
+  test("a visible survey with a change in flight stays pending", async () => {
+    const teamId = await seedTeam("A", [workspaceId], []);
+    await settle(visibleSurveyId, 3);
+    await prisma.survey.update({ where: { id: visibleSurveyId }, data: { visibilityVersion: 4 } });
+    await addTeam(teamId, visibleSurveyId);
+
+    await loseTeam(teamId);
+
+    expect(await versions(visibleSurveyId)).toEqual({
+      visibilityPending: true,
+      visibilityProjectedVersion: 3,
+      visibilityVersion: 5,
+    });
+  });
+
+  test("a team that loses the workspace raises it, and one an owner takes off the list does not", async () => {
+    const [lost, removed] = [await seedTeam("A", [workspaceId], []), await seedTeam("B", [workspaceId], [])];
+    const userId = await seedMember("max", "manager");
+    await settle(surveyId, 3);
+    await addTeam(lost);
+    await addTeam(removed);
+    await addUser(userId);
+
+    // The save that removes someone raises the version itself.
+    await prisma.surveyTeamCollaborator.deleteMany({ where: { surveyId, teamId: removed } });
+    await prisma.surveyUserCollaborator.deleteMany({ where: { surveyId, userId } });
+    expect(await versions(surveyId)).toMatchObject({ visibilityVersion: 3 });
+
+    await loseTeam(lost);
+    expect(await versions(surveyId)).toMatchObject({ visibilityPending: true, visibilityVersion: 4 });
+  });
+
+  test("deleting a workspace, a team or an account with collaborators still works", async () => {
+    const userId = await seedMember("lee");
+    const teamId = await seedTeam("A", [workspaceId, otherWorkspaceId], [userId]);
+    await addTeam(teamId);
+    await addUser(userId);
+    await addUser(userId, otherSurveyId);
+
+    await prisma.workspace.delete({ where: { id: workspaceId } });
+    await prisma.team.delete({ where: { id: teamId } });
+    await prisma.user.delete({ where: { id: userId } });
+
+    expect(await prisma.surveyUserCollaborator.count()).toBe(0);
+    expect(await prisma.surveyTeamCollaborator.count()).toBe(0);
+  });
+});
+
 describe("the outbox events of a collaborator change", () => {
   const surveyEvents = async () => (await outboxRows()).filter(({ targetType }) => targetType === "survey");
   const event = (isRevocation: boolean) => ({

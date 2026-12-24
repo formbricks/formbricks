@@ -246,10 +246,38 @@ export const findRefusedCollaborators = async (
 };
 
 /**
- * Store a diff. Teams before people, and people inserted before the rest: a team or member losing the
- * workspace locks in that order too (team rows, the member's membership, their rows), so the two can't
- * deadlock. Bulk writes, which skip a row such a loss removed meanwhile.
+ * Hold the workspace access of everyone on the stored or the requested list for the rest of `tx`, before the
+ * survey is read. Someone losing it meanwhile either commits first, and the read sees the version that took
+ * (ADR-0114), or waits for this save. Losing it locks in this order too (team rows, memberships, the survey),
+ * so the two can't deadlock.
  */
+export const lockCollaboratorRoutes = async (
+  tx: Prisma.TransactionClient,
+  { id: surveyId, workspaceId }: Readonly<{ id: string; workspaceId: string }>,
+  requested: ReadonlyArray<TV3SurveyCollaboratorInput>
+): Promise<void> => {
+  const stored = toCollaboratorList(
+    await tx.survey.findUniqueOrThrow({
+      where: { id: surveyId },
+      select: {
+        teamCollaborators: { select: { permission: true, teamId: true } },
+        userCollaborators: { select: { permission: true, userId: true } },
+      },
+    })
+  );
+  const idsOf = (type: TV3SurveyCollaboratorInput["type"]) => [
+    ...new Set([...stored, ...requested].filter((entry) => entry.type === type).map(({ id }) => id)),
+  ];
+
+  await tx.$executeRaw`
+    SELECT 1 FROM "WorkspaceTeam"
+    WHERE "workspaceId" = ${workspaceId} AND "teamId" = ANY(${idsOf("team")})
+    ORDER BY "teamId" FOR KEY SHARE
+  `;
+  await tx.$executeRaw`SELECT survey_collaborator_lock_members(${idsOf("user")})`;
+};
+
+/** Store a diff. The caller holds `lockCollaboratorRoutes`, so nobody on it loses the workspace meanwhile. */
 export const applyCollaboratorsDiff = async (
   tx: Prisma.TransactionClient,
   { id: surveyId, workspaceId }: Readonly<{ id: string; workspaceId: string }>,

@@ -186,6 +186,67 @@ CREATE TRIGGER "survey_collaborator_route_required"
 AFTER INSERT ON "SurveyUserCollaborator" REFERENCING NEW TABLE AS new_rows
 FOR EACH STATEMENT EXECUTE FUNCTION survey_collaborator_require_route();
 
+-- A collaborator removed with their access to the workspace leaves the survey's version behind (ADR-0114).
+-- A list read before then answers 409 instead of adding them again, and SpiceDB, which may hold their old
+-- relationship for a while, doesn't decide a Restricted survey until it holds the new version: regaining the
+-- workspace first gives nothing back. A settled survey that is visible to the workspace stays settled, or
+-- everyone there would lose it meanwhile; making it Restricted takes a version of its own.
+--
+-- An owner's own removal is left out: the member or team still has the workspace, and the save takes a version.
+--
+-- Members before surveys, each sorted: the order a save takes them in too (`lockCollaboratorRoutes`).
+CREATE OR REPLACE FUNCTION survey_collaborator_removed_with_workspace() RETURNS trigger AS $$
+DECLARE
+  survey_ids text[];
+BEGIN
+  IF TG_TABLE_NAME = 'SurveyTeamCollaborator' THEN
+    SELECT array_agg(DISTINCT o."surveyId") INTO survey_ids
+    FROM old_rows o
+    WHERE NOT EXISTS (
+      SELECT 1 FROM "WorkspaceTeam" wt WHERE wt."workspaceId" = o."workspaceId" AND wt."teamId" = o."teamId"
+    );
+    IF survey_ids IS NOT NULL THEN
+      -- `survey_collaborator_route_lost` locks them next, for the same team.
+      PERFORM survey_collaborator_lock_members(ARRAY(
+        SELECT DISTINCT tu."userId" FROM old_rows o JOIN "TeamUser" tu ON tu."teamId" = o."teamId"
+      ));
+    END IF;
+  ELSE
+    SELECT array_agg(DISTINCT o."surveyId") INTO survey_ids
+    FROM old_rows o
+    JOIN (
+      SELECT held."userId", held."workspaceId"
+      FROM (SELECT DISTINCT "userId", "workspaceId" FROM old_rows) held
+      WHERE NOT survey_collaborator_has_route(held."userId", held."workspaceId")
+    ) lost ON lost."userId" = o."userId" AND lost."workspaceId" = o."workspaceId";
+  END IF;
+  IF survey_ids IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  PERFORM 1 FROM "Survey" WHERE id = ANY(survey_ids) ORDER BY id FOR NO KEY UPDATE;
+  UPDATE "Survey"
+  SET "visibilityVersion" = "visibilityVersion" + 1,
+      "visibilityProjectedVersion" = CASE
+        WHEN "visibility" = 'workspace' AND "visibilityProjectedVersion" = "visibilityVersion"
+          THEN "visibilityVersion" + 1
+        ELSE "visibilityProjectedVersion"
+      END
+  WHERE id = ANY(survey_ids);
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS "survey_collaborator_removed_team" ON "SurveyTeamCollaborator";
+CREATE TRIGGER "survey_collaborator_removed_team"
+AFTER DELETE ON "SurveyTeamCollaborator" REFERENCING OLD TABLE AS old_rows
+FOR EACH STATEMENT EXECUTE FUNCTION survey_collaborator_removed_with_workspace();
+
+DROP TRIGGER IF EXISTS "survey_collaborator_removed_user" ON "SurveyUserCollaborator";
+CREATE TRIGGER "survey_collaborator_removed_user"
+AFTER DELETE ON "SurveyUserCollaborator" REFERENCING OLD TABLE AS old_rows
+FOR EACH STATEMENT EXECUTE FUNCTION survey_collaborator_removed_with_workspace();
+
 -- The outbox. Both functions are re-declared whole from their latest versions
 -- (20261123120001_dashboard_access_control_projection and 20261201140000_brand_kit_projection). The only
 -- changes are the collaborator cases, marked ADR-0113 and ADR-0114.

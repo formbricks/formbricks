@@ -546,6 +546,8 @@ describe("taking access away", () => {
   test("a save that fails after the graph took the removal gets it back from the outbox", async () => {
     const surveyId = await createSurvey();
     await save(surveyId, [person(ids.reader)]);
+    // The first save's own event would do the repair as well.
+    await drainAuthzedOutbox();
     graph.beforeCommit = () => Promise.reject(new Error("commit lost"));
 
     expect((await save(surveyId, [])).status).toBe(500);
@@ -736,6 +738,109 @@ describe("changing someone's teams or role through API v2", () => {
 
     expect(await permissionOf(surveyId, userId)).toBeUndefined();
     expect((await graphEdges(surveyId)).some((edge) => edge.endsWith(`:${userId}`))).toBe(false);
+    await prisma.user.delete({ where: { id: userId } });
+  });
+});
+
+describe("a list read before someone lost the workspace", () => {
+  const leaveAndReturn = async (userId: string) => {
+    const membership = { teamId: ids.readTeam, userId };
+    await prisma.teamUser.delete({ where: { teamId_userId: membership } });
+    await prisma.teamUser.create({ data: { role: "contributor", ...membership } });
+  };
+
+  /** Resolves once some backend waits on a lock: the second transaction has reached the first's. */
+  const untilBlocked = async (): Promise<void> => {
+    const countWaiting = async () => {
+      const [row] = await prisma.$queryRaw<{ waiting: bigint }[]>`
+        SELECT COUNT(*) AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+      return Number(row?.waiting);
+    };
+    await expect.poll(countWaiting, { timeout: 10_000 }).toBeGreaterThan(0);
+  };
+
+  test.each(["restricted", "workspace"] as const)("can't put them back: %s", async (visibility) => {
+    const userId = await makeUser(ids.organization, "returned", "member", [ids.readTeam]);
+    await drainAuthzedOutbox();
+    const surveyId = await createSurvey();
+    await save(surveyId, [person(userId), person(ids.writer)], visibility);
+    const { version } = await read(surveyId);
+
+    await leaveAndReturn(userId);
+    await drainAuthzedOutbox();
+    const stale = { visibility, collaborators: [person(userId), person(ids.writer, "write")] };
+    const response = await post(surveyId, { ...stale, expectedVersion: version });
+
+    expect([response.status, (await response.json()).code]).toEqual([409, "survey_visibility_changed"]);
+    expect((await stored(surveyId)).userCollaborators).toEqual([{ permission: "read", userId: ids.writer }]);
+    // Adding them again on purpose, from the current list, works.
+    expect((await save(surveyId, stale.collaborators, visibility)).status).toBe(200);
+    await prisma.user.delete({ where: { id: userId } });
+  });
+
+  test("a save that meets the removal halfway waits for it, then answers 409", async () => {
+    const userId = await makeUser(ids.organization, "leaving", "member", [ids.readTeam]);
+    await drainAuthzedOutbox();
+    const surveyId = await createSurvey();
+    await save(surveyId, [person(userId)]);
+    const { version } = await read(surveyId);
+
+    let response: Promise<Response> | undefined;
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.teamUser.delete({ where: { teamId_userId: { teamId: ids.readTeam, userId } } });
+        response = post(surveyId, {
+          visibility: "restricted",
+          collaborators: [person(userId, "write")],
+          expectedVersion: version,
+        });
+        await untilBlocked();
+      },
+      { timeout: 20_000 }
+    );
+
+    expect((await response)?.status).toBe(409);
+    expect((await stored(surveyId)).userCollaborators).toEqual([]);
+    await prisma.user.delete({ where: { id: userId } });
+  });
+
+  test.each([
+    [
+      "a member",
+      (userId: string) =>
+        prisma.teamUser.delete({ where: { teamId_userId: { teamId: ids.readTeam, userId } } }),
+    ],
+    [
+      "a team",
+      (_userId: string, teamId: string) =>
+        prisma.workspaceTeam.delete({
+          where: { workspaceId_teamId: { teamId, workspaceId: ids.workspace } },
+        }),
+    ],
+  ])("%s removed while a save is running goes after it, without a deadlock", async (_label, lose) => {
+    const userId = await makeUser(ids.organization, "leaving", "member", [ids.readTeam]);
+    const teamId = await makeTeam(ids.organization, "Leaving", ids.workspace);
+    await drainAuthzedOutbox();
+    const surveyId = await createSurvey();
+    const list = [person(userId), team(teamId)];
+    await save(surveyId, list);
+
+    let removal: Promise<unknown> | undefined;
+    graph.beforeCommit = async () => {
+      removal = lose(userId, teamId).then(() => "removed");
+      await untilBlocked();
+    };
+    const response = await save(surveyId, [...list, person(ids.writer)]);
+
+    expect([200, 503]).toContain(response.status);
+    expect(await removal).toBe("removed");
+    const after = await stored(surveyId);
+    expect(after.userCollaborators.length + after.teamCollaborators.length).toBe(2);
+    expect(after.visibilityVersion).toBe(3);
+    await drainAuthzedOutbox();
+    expect(await graphEdges(surveyId)).toEqual(await expectedEdges(surveyId));
+    await prisma.team.delete({ where: { id: teamId } });
     await prisma.user.delete({ where: { id: userId } });
   });
 });

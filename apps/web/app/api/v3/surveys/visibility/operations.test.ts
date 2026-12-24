@@ -41,6 +41,7 @@ vi.mock("@/lib/authzed/survey-collaborators", () => ({ deleteLostSurveyCollabora
 vi.mock("./collaborators", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./collaborators")>()),
   applyCollaboratorsDiff: vi.fn(),
+  lockCollaboratorRoutes: vi.fn(),
   findRefusedCollaborators: vi.fn(),
   getSurveyCollaborators: vi.fn(),
 }));

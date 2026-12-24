@@ -39,6 +39,7 @@ import {
   diffSurveyCollaborators,
   findRefusedCollaborators,
   getSurveyCollaborators,
+  lockCollaboratorRoutes,
   toCollaboratorList,
   toStoredCollaborators,
 } from "./collaborators";
@@ -312,13 +313,14 @@ const planCollaboratorsChange = (
  * and lost access leaves SpiceDB before the commit. That comes last: nothing after it can fail but the commit.
  */
 const storeVisibilityChange = (
-  surveyId: string,
+  { id: surveyId, workspaceId }: TVisibilityRow,
   { collaborators: requestedList, expectedVersion, visibility: requested }: TV3SurveyVisibilityBody,
   blockersBeforeLock: TSurveyVisibilityBlocker[],
   userId: string
 ): Promise<TRefusedChange | TStoredChange> =>
   prisma.$transaction(async (tx) => {
     await lockSurveyVisibility(tx, surveyId);
+    if (requestedList) await lockCollaboratorRoutes(tx, { id: surveyId, workspaceId }, requestedList);
     const previous: TLockedVisibilityRow = await tx.survey.findUniqueOrThrow({
       where: { id: surveyId },
       select: lockedRowSelect,
@@ -350,7 +352,6 @@ const storeVisibilityChange = (
 
     await writeNewVersion(tx, surveyId, newVisibility, userId);
     if (list) await applyCollaboratorsDiff(tx, previous, list.diff);
-    const { workspaceId } = previous;
     const unlinkedCreatives =
       newVisibility === "restricted"
         ? await unlinkSurveyCreatives(tx, { surveyId, workspaceId, include: "archived" })
@@ -503,7 +504,7 @@ export async function changeV3SurveyVisibility(
     // attach is closed at dispatch instead, which skips a restricted survey whatever references it.
     // Creatives are the exception: linking one takes the lock, so they are re-read under it.
     const blockersBeforeLock = requested === "restricted" ? await findRelevantBlockers(caller.row) : [];
-    const change = await storeVisibilityChange(surveyId, parsed, blockersBeforeLock, userId);
+    const change = await storeVisibilityChange(caller.row, parsed, blockersBeforeLock, userId);
     if ("refusal" in change || change.plan.kind === "reject") {
       const refusal = toRefusalResponse(change, params);
       const code = "refusal" in change ? change.refusal : getRejectionCode(change.plan);

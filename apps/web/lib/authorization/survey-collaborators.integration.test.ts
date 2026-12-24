@@ -10,6 +10,7 @@ import {
   resetSurveyVisibilityReadinessMemo,
   setProjectionScopeReady,
 } from "@/lib/authzed/scope-readiness";
+import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import {
   buildHiddenSurveyWhere,
@@ -285,6 +286,36 @@ describe("access follows the workspace without touching the list", () => {
     await deliver();
     await expect(levelOf(user(userId))).resolves.toBe("none");
   });
+
+  test.each(["by name", "through a team"])(
+    "someone who loses the workspace and gets it back before the graph caught up has no access: %s",
+    async (route) => {
+      const byName = route === "by name";
+      const userId = people[byName ? "by name at Write with workspace Manage" : "team at Write"];
+      const teamId = teams[byName ? "manage" : "readWrite, shared at Write"];
+      const permission = byName ? "manage" : "readWrite";
+      await expect(levelOf(user(userId))).resolves.toBe(byName ? "manage" : "write");
+
+      const access = { workspaceId_teamId: { teamId, workspaceId: ids.workspace } };
+      await prisma.workspaceTeam.delete({ where: access });
+      await prisma.workspaceTeam.create({ data: { permission, teamId, workspaceId: ids.workspace } });
+      // Only the workspace has caught up: the graph still holds the survey's old collaborator.
+      await reconcileTeamWorkspaceRelationships({
+        workspaceTeamGrants: [{ teamId, workspaceId: ids.workspace }],
+      });
+
+      await expect(levelOf(user(userId))).resolves.toBe("none");
+      const ctx = await resolveSurveyActorContext(user(userId), ids.organization);
+      await expect(
+        prisma.survey.count({ where: { AND: [{ id: ids.survey }, buildVisibleSurveyWhere(ctx)] } })
+      ).resolves.toBe(0);
+
+      await deliver();
+      await expect(levelOf(user(userId))).resolves.toBe("none");
+      // Everyone else is back as soon as the graph has the new list.
+      await expect(levelOf(user(people["team at Read and by name at Write"]))).resolves.toBe("write");
+    }
+  );
 
   // Last: it leaves the survey pending.
   test("a pending visibility change locks collaborators out, but not the owner", async () => {
