@@ -8,7 +8,7 @@ import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
 import { fixture, holders, repository } from "./ci-infrastructure-fixtures";
 
-const workflow = yaml.load(readFileSync(join(repository, ".github/workflows/e2e.yml"), "utf8")) as {
+const e2eWorkflow = yaml.load(readFileSync(join(repository, ".github/workflows/e2e.yml"), "utf8")) as {
   jobs: {
     build: {
       "timeout-minutes": number;
@@ -16,7 +16,7 @@ const workflow = yaml.load(readFileSync(join(repository, ".github/workflows/e2e.
     };
   };
 };
-const job = workflow.jobs.build;
+const job = e2eWorkflow.jobs.build;
 const build = job.steps.find((step) => step.name?.startsWith("Build App"));
 
 test("E2E deadlines accommodate a half-speed run and stop hangs before the merge queue expires", () => {
