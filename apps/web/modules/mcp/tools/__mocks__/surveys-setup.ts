@@ -42,6 +42,10 @@ vi.mock("@/app/api/v3/surveys/visibility/operations", () => ({
   getV3SurveyVisibility: vi.fn(),
 }));
 
+vi.mock("@/app/api/v3/surveys/visibility/collaborator-labels", () => ({
+  describeRequestedCollaborators: vi.fn(),
+}));
+
 vi.mock("@/app/api/v3/surveys/visibility/collaborator-candidates", () => ({
   listV3SurveyCollaboratorCandidates: vi.fn(),
 }));

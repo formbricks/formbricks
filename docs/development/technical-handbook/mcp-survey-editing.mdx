@@ -300,8 +300,8 @@ creatives. Call `get_survey_visibility` first and ask the user.
 
 Sharing (`visibility: "workspace"`) confirms first through the delete gate (see "Confirmation and untrusted
 text"): it shows the survey's responses to every workspace member, and restricting it again cannot take
-back what they read. A call with a non-empty `collaborators` list confirms too: the prompt names every team and
-person with their level, and the answer is sealed to exactly that list, so text planted in a survey or response
+back what they read. A call with a non-empty `collaborators` list confirms too: the prompt gives every team's
+name and every person's name and email address, with the id and level, and the answer is sealed to exactly that list, so text planted in a survey or response
 cannot add someone unseen. `confirm` counts only where the client cannot show the prompt. Restricting without
 adding anyone does not ask, and an API key gets the operation's `403` without a prompt. Each sharing call asks again, including a retry after
 `503 projection_pending` and a survey that is already shared.

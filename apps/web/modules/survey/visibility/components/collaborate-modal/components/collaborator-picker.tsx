@@ -27,6 +27,11 @@ interface CollaboratorPickerProps {
   id: string;
   surveyId: string;
   collaborators: readonly TSurveyCollaborator[];
+  /** Picked, not yet added. The dialog holds it, so a save can't drop it silently. */
+  picked: TSurveyCollaboratorCandidate | null;
+  onPick: (candidate: TSurveyCollaboratorCandidate | null) => void;
+  /** Set once the user tried to save with someone picked but not added. */
+  isAddMissing: boolean;
   onAdd: (candidate: TSurveyCollaboratorCandidate, permission: TSurveyCollaboratorPermission) => void;
 }
 
@@ -35,11 +40,13 @@ export const CollaboratorPicker = ({
   id,
   surveyId,
   collaborators,
+  picked,
+  onPick,
+  isAddMissing,
   onAdd,
 }: Readonly<CollaboratorPickerProps>) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
-  const [picked, setPicked] = useState<TSurveyCollaboratorCandidate | null>(null);
   const [permission, setPermission] = useState<TSurveyCollaboratorPermission>("read");
   const { data: candidates, error, isFetching } = useCollaboratorCandidates({ surveyId, search });
   const isFull = collaborators.length >= MAX_SURVEY_COLLABORATORS;
@@ -71,7 +78,7 @@ export const CollaboratorPicker = ({
   const handleAdd = () => {
     if (!picked || isFull) return;
     onAdd(picked, permission);
-    setPicked(null);
+    onPick(null);
     setPermission("read");
     // Add turns off with the field empty: the keyboard goes back to the field, for the next one.
     document.getElementById(id)?.focus();
@@ -105,9 +112,10 @@ export const CollaboratorPicker = ({
               const option = [...teams, ...people].find(
                 ({ candidate }) => getCollaboratorKey(candidate) === value
               );
-              setPicked(option?.candidate ?? null);
+              onPick(option?.candidate ?? null);
             }}
             onSearchChange={setSearch}
+            clearable={picked !== null}
             comboboxClasses="h-9 w-full"
             // Wider than the field: a name, "Has access" and an email address share a row.
             dropdownClassName="w-96 max-w-[calc(100vw-2rem)]"
@@ -130,6 +138,13 @@ export const CollaboratorPicker = ({
           </Tooltip>
         </TooltipProvider>
       </div>
+      <FieldError
+        message={
+          isAddMissing && picked
+            ? t("workspace.surveys.visibility.add_picked_first", { name: picked.name })
+            : null
+        }
+      />
       {error && (
         <FieldError
           message={getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"))}

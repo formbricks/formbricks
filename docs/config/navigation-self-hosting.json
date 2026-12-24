@@ -58,7 +58,8 @@
                 "self-hosting/upgrade/versions/session-cookie-writes",
                 "self-hosting/upgrade/versions/envoy-valkey",
                 "self-hosting/upgrade/versions/embeddings-image",
-                "self-hosting/upgrade/versions/mcp-client-metadata"
+                "self-hosting/upgrade/versions/mcp-client-metadata",
+                "self-hosting/upgrade/versions/survey-collaborators"
               ]
             },
             {

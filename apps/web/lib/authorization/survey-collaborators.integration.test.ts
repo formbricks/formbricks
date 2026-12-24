@@ -12,6 +12,7 @@ import {
 } from "@/lib/authzed/scope-readiness";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { findCollaboratorIdsBySurvey } from "@/lib/survey/visibility/collaborators";
 import {
   buildHiddenSurveyWhere,
   buildManageableSurveyWhere,
@@ -239,6 +240,34 @@ describe("the SQL predicates agree with those decisions", () => {
       (await can(user(userId), "workspace.manage", onWorkspace)) &&
       (await matches(buildManageableSurveyWhere(ctx)));
     expect(manages).toBe(level === LEVELS.indexOf("manage"));
+  });
+});
+
+describe("while graph readiness is cleared", () => {
+  beforeAll(async () => {
+    await clearProjectionScopeReady("survey");
+    resetSurveyVisibilityReadinessMemo();
+  });
+  afterAll(async () => {
+    await setProjectionScopeReady("survey", "integration");
+    resetSurveyVisibilityReadinessMemo();
+  });
+
+  test.each(["team at Read", "team at Write"])("%s: no list names a survey they can't open", async (name) => {
+    const userId = people[name];
+    expect(userId).toBeDefined();
+    const ctx = await resolveSurveyActorContext(user(userId), ids.organization);
+    const count = (where: object) => prisma.survey.count({ where: { AND: [{ id: ids.survey }, where] } });
+
+    expect(await levelOf(user(userId))).toBe("none");
+    expect(await count(buildVisibleSurveyWhere(ctx))).toBe(0);
+    expect(await count(buildWritableSurveyWhere(ctx))).toBe(0);
+    expect(await count(buildHiddenSurveyWhere(ctx) ?? {})).toBe(1);
+    const [row] = await prisma.$queryRaw<[{ count: bigint }]>`
+      SELECT COUNT(*) AS count FROM "Survey" s
+      WHERE s."id" = ${ids.survey} AND ${visibleSurveySqlPredicate(ctx, "s")}`;
+    expect(Number(row.count)).toBe(0);
+    expect((await findCollaboratorIdsBySurvey([ids.survey], [userId])).size).toBe(0);
   });
 });
 

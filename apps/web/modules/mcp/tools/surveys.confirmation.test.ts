@@ -11,6 +11,7 @@ import { buildV3AuditLog, queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/l
 import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
 import { problemForbidden, problemTooManyRequests, successResponse } from "@/app/api/v3/lib/response";
 import { archiveV3Survey } from "@/app/api/v3/surveys/lib/operations";
+import { describeRequestedCollaborators } from "@/app/api/v3/surveys/visibility/collaborator-labels";
 import { changeV3SurveyVisibility, getV3SurveyVisibility } from "@/app/api/v3/surveys/visibility/operations";
 import { ZMcpSurveyVisibilityStateOutput } from "./survey-output-schemas";
 import { elicitingOAuthContext } from "./test-utils";
@@ -218,6 +219,12 @@ describe("registerSurveyTools", () => {
       const writer = { type: "user", id: "clus1234567890123456789012", permission: "write" };
       const team = { type: "team", id: "cltm1234567890123456789012", permission: "read" };
       const input = { surveyId, visibility: "restricted", collaborators: [writer, team], expectedVersion: 4 };
+      beforeEach(() => {
+        vi.mocked(describeRequestedCollaborators).mockResolvedValue({
+          response: null,
+          entries: ['user "Ada" "ada@example.com"', 'team "Lending"'],
+        });
+      });
       const ask = async (args: unknown) => {
         const result = await createToolServer()
           .tools.get("set_survey_visibility")!
@@ -228,12 +235,12 @@ describe("registerSurveyTools", () => {
         };
       };
 
-      test("asks before sharing a restricted survey, naming every collaborator and level", async () => {
+      test("asks before sharing a restricted survey, naming who every collaborator is", async () => {
         const result = await ask(input);
 
         expect(result.resultType).toBe("input_required");
         expect(result.inputRequests.confirm.params.message).toBe(
-          `Share survey ${surveyId} and its responses with these collaborators: user ${writer.id} (write), team ${team.id} (read)?`
+          `Share survey ${surveyId} and its responses with these collaborators: user "Ada" "ada@example.com", team "Lending"?`
         );
         expect(changeV3SurveyVisibility).not.toHaveBeenCalled();
       });
@@ -262,6 +269,20 @@ describe("registerSurveyTools", () => {
             body: { visibility: "restricted", collaborators: [writer, team], expectedVersion: 4 },
           })
         );
+      });
+
+      test("someone who may not share the survey is refused instead of asked", async () => {
+        vi.mocked(describeRequestedCollaborators).mockResolvedValue({
+          response: problemForbidden("req_tool", "You are not authorized to access this resource"),
+        });
+
+        const result = (await createToolServer()
+          .tools.get("set_survey_visibility")!
+          .handler(input, elicitingOAuthContext(userAuthInfo))) as Record<string, unknown>;
+
+        expect(result.isError).toBe(true);
+        expect(result.resultType).not.toBe("input_required");
+        expect(changeV3SurveyVisibility).not.toHaveBeenCalled();
       });
 
       test("removing everyone shares nothing, so it doesn't ask", async () => {

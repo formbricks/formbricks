@@ -6674,6 +6674,7 @@ checksums:
     workspace/surveys/visibility/access_level_of: 8035a7d4c0e93c7f184ccb039b1ccf07
     workspace/surveys/visibility/access_updated: 6f4f45aeb523fb301132e07a19e98c69
     workspace/surveys/visibility/activate_survey: 545c3c7a0882d05082ba454926bb8956
+    workspace/surveys/visibility/add_picked_first: c449a369bb797e89fda01c3803e7d6f9
     workspace/surveys/visibility/add_teams_or_people: 5c3a9a6c1e5d03fc9334a5cea4804354
     workspace/surveys/visibility/all_surveys_skip_restricted: 6cd87ae7348d5de06611ebe3f1b19e67
     workspace/surveys/visibility/audience_can_see_survey: 69f3ae394638c9d6fae400a8105d0bcc
@@ -6682,7 +6683,7 @@ checksums:
     workspace/surveys/visibility/author_and_owners_managers: eb15d67cfb744b051df9769158007a7d
     workspace/surveys/visibility/author_gone_notice: 4dedc2b102de05031dfb6d59be8e54fc
     workspace/surveys/visibility/author_gone_tooltip: 543f051a2c162ed2dce8e90ff0147cb0
-    workspace/surveys/visibility/banner_role_access: 5746b1d73a413c88b9549a0ea03ff66f
+    workspace/surveys/visibility/banner_role_access: 9d271d15850a613eba6b78659de9500f
     workspace/surveys/visibility/banner_role_access_no_author: 911867ece6cf357f6203fbc18744b430
     workspace/surveys/visibility/blocked_by_connections: e983dbf8f732fee71209aed1dd8604e7
     workspace/surveys/visibility/can_collect_responses: 4201a4f548851c8bcd35d4553683b115

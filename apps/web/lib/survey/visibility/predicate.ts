@@ -75,7 +75,7 @@ const buildSurveyWhereAtLevel = (ctx: TSurveyActorContext, level: TSurveyLevel):
     OR: [
       effectivelyWorkspaceVisibleWhere,
       { ownerId: ctx.userId },
-      collaboratorSurveyWhere(ctx.userId, level),
+      ...(ctx.collaboratorsLockedOut ? [] : [collaboratorSurveyWhere(ctx.userId, level)]),
     ],
   };
 };
@@ -87,7 +87,8 @@ const buildSurveyWhereAtLevel = (ctx: TSurveyActorContext, level: TSurveyLevel):
  *
  * - enforcement off (readiness marker unset): no restriction, as before ENG-3282;
  * - organization owner/manager: no restriction;
- * - other user: effectively workspace-visible surveys, plus the ones they own or collaborate on;
+ * - other user: effectively workspace-visible surveys, plus the ones they own or collaborate on (the
+ *   latter not while graph readiness is cleared, see `TSurveyActorContext`);
  * - API key: effectively workspace-visible surveys. Never a restricted one.
  *
  * "Effectively workspace-visible" is `getEffectiveVisibility`: stored `workspace` with nothing pending,
@@ -124,7 +125,7 @@ export const buildHiddenSurveyWhere = (ctx: TSurveyActorContext): Prisma.SurveyW
       effectivelyRestrictedWhere,
       { OR: [{ ownerId: null }, { ownerId: { not: ctx.userId } }] },
       // Safe to negate, unlike the owner: a flag that is never null, and two `EXISTS`.
-      { NOT: collaboratorSurveyWhere(ctx.userId) },
+      ...(ctx.collaboratorsLockedOut ? [] : [{ NOT: collaboratorSurveyWhere(ctx.userId) }]),
     ],
   };
 };
@@ -162,14 +163,15 @@ export const isSurveyHiddenFromMember = ({
  */
 export const buildVisibleSurveyWhereAcrossOrganizations = (
   enforced: boolean,
-  userId: string
+  userId: string,
+  collaboratorsLockedOut = false
 ): Prisma.SurveyWhereInput => {
   if (!enforced) return {};
   return {
     OR: [
       effectivelyWorkspaceVisibleWhere,
       { ownerId: userId },
-      collaboratorSurveyWhere(userId),
+      ...(collaboratorsLockedOut ? [] : [collaboratorSurveyWhere(userId)]),
       {
         workspace: {
           organization: { memberships: { some: { userId, role: { in: ["owner", "manager"] } } } },
@@ -203,6 +205,9 @@ export const visibleSurveySqlPredicate = (ctx: TSurveyActorContext, alias: strin
   const table = Prisma.raw(`"${alias}"`);
   const sharedAndSettled = Prisma.sql`(${table}."visibility" = 'workspace' AND (${table}."visibilityPending" = false OR (${table}."visibilityVersion" = 0 AND ${table}."visibilityProjectedVersion" < 0)))`;
   if (ctx.kind === "apiKey") return sharedAndSettled;
+
+  if (ctx.collaboratorsLockedOut)
+    return Prisma.sql`(${sharedAndSettled} OR ${table}."ownerId" = ${ctx.userId})`;
 
   const collaborating = Prisma.sql`(${table}."visibilityPending" = false AND (EXISTS (SELECT 1 FROM "SurveyUserCollaborator" uc WHERE uc."surveyId" = ${table}."id" AND uc."userId" = ${ctx.userId}) OR EXISTS (SELECT 1 FROM "SurveyTeamCollaborator" tc JOIN "TeamUser" tu ON tu."teamId" = tc."teamId" WHERE tc."surveyId" = ${table}."id" AND tu."userId" = ${ctx.userId})))`;
   return Prisma.sql`(${sharedAndSettled} OR ${table}."ownerId" = ${ctx.userId} OR ${collaborating})`;

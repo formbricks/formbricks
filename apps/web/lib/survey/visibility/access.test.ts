@@ -65,6 +65,14 @@ describe("deriveSurveyAccess", () => {
       on,
       { canManageVisibility: false, via: "collaborator" },
     ],
+    // An MCP grant that stops short of the organization leaves the role out of `isOrganizationAdmin`.
+    [
+      "manager on a grant limited to workspaces, restricted",
+      row("restricted"),
+      { ...member, hasRoleBeyondMcpGrant: true },
+      on,
+      { canManageVisibility: false, via: "organizationRole" },
+    ],
     ["api key", row("workspace"), apiKey, on, { canManageVisibility: false, via: "workspace" }],
     // Entitlement off keeps restricted surveys hidden but takes the controls away (README §5 row 2).
     ["owner, unentitled", row("restricted"), owner, unentitled, { canManageVisibility: false, via: "owner" }],

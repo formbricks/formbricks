@@ -17,7 +17,7 @@ import { getTagsOnResponsesCount } from "@/lib/tagOnResponse/service";
 import { getResponses as getV2Responses } from "@/modules/api/v2/management/responses/lib/response";
 import { getContactActivityPage } from "@/modules/ee/contacts/[contactId]/lib/activity-page";
 import { getSurveysWithSlugsByOrganizationId } from "@/modules/survey/lib/slug";
-import { getUserVisibleSurveyWhere } from "./actor-context";
+import { getUserVisibleSurveyWhere, getUserWritableSurveyWhere } from "./actor-context";
 import { API_KEY_SURVEY_ACTOR, canApiKeyReachSurveyResource, getApiKeyVisibleSurveyWhere } from "./api-key";
 
 /**
@@ -153,13 +153,14 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
   });
 
   test.each([
-    ["owner", () => ids.owner, true],
-    ["organization manager", () => ids.manager, true],
-    ["collaborator", () => ids.collaborator, true],
-    ["read member", () => ids.member, false],
+    ["owner", () => ids.owner, true, true],
+    ["organization manager", () => ids.manager, true, true],
+    // Without a ready graph `can()` can't tell who collaborates, so the lists leave them out too.
+    ["collaborator", () => ids.collaborator, ready, false],
+    ["read member", () => ids.member, false, false],
   ] as const)(
     "pickers, slugs, contact activity and counts, and tag counts for the %s",
-    async (_label, userId, seesPrivate) => {
+    async (_label, userId, seesPrivate, writesPrivate) => {
       const where = await getUserVisibleSurveyWhere(userId(), ids.organization);
       const expected = seesPrivate ? bothSurveys() : [ids.visibleSurvey];
 
@@ -170,11 +171,15 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
         contactId: ids.contact,
         workspaceId: ids.workspace,
         visibleSurveyWhere: where,
+        writableSurveyWhere: await getUserWritableSurveyWhere(userId(), ids.organization),
         order: "desc",
         after: null,
       });
       expect(surveyIdsOf(activity.responses)).toEqual(expected);
       expect(surveyIdsOf(activity.displays)).toEqual(expected);
+      expect(activity.writableSurveyIds.toSorted()).toEqual(
+        writesPrivate ? bothSurveys() : [ids.visibleSurvey]
+      );
       // ENG-7961: the contact page loads only the surveys its activity references, still filtered by visibility.
       expect(idsOf(await getSurveysByIds(ids.workspace, bothSurveys(), where))).toEqual(expected);
       // ENG-7963: the contact page's counts skip a response or display on a survey the viewer can't see.

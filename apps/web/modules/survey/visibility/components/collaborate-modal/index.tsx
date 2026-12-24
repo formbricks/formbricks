@@ -30,7 +30,11 @@ import {
   setCollaboratorPermission,
 } from "@/modules/survey/visibility/lib/collaborators";
 import { SURVEY_VISIBILITY_DOCS_URL } from "@/modules/survey/visibility/lib/constants";
-import type { TSurveyCollaborator, TSurveyVisibilityChange } from "@/modules/survey/visibility/types";
+import type {
+  TSurveyCollaborator,
+  TSurveyCollaboratorCandidate,
+  TSurveyVisibilityChange,
+} from "@/modules/survey/visibility/types";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import {
@@ -90,6 +94,9 @@ export const CollaborateModal = ({
   // `null` until the user changes something: the dialog then shows the current state.
   const [picked, setPicked] = useState<TSurveyVisibility | null>(null);
   const [draft, setDraft] = useState<TCollaboratorsDraft | null>(null);
+  // In the picker, not added yet: not part of `draft`, so saving would lose it without a word.
+  const [pickedCandidate, setPickedCandidate] = useState<TSurveyCollaboratorCandidate | null>(null);
+  const [isAddMissing, setIsAddMissing] = useState(false);
   const [isRestrictDialogOpen, setIsRestrictDialogOpen] = useState(false);
   const [announcement, setAnnouncement] = useState("");
 
@@ -127,8 +134,14 @@ export const CollaborateModal = ({
     }
   }, [open, loadErrorReaction, onVisibilityNotEnabled, setOpen]);
 
+  const pickCandidate = (candidate: TSurveyCollaboratorCandidate | null) => {
+    setPickedCandidate(candidate);
+    setIsAddMissing(false);
+  };
+
   const discardChanges = () => {
     setPicked(null);
+    pickCandidate(null);
     setDraft(null);
     setAnnouncement("");
   };
@@ -230,6 +243,11 @@ export const CollaborateModal = ({
   };
 
   const handleSave = () => {
+    // The picker isn't on screen while the survey is visible to the workspace.
+    if (pickedCandidate && selected === "restricted") {
+      setIsAddMissing(true);
+      return;
+    }
     if (selected && needsRestrictConfirmation(current, selected)) {
       setIsRestrictDialogOpen(true);
       return;
@@ -301,6 +319,9 @@ export const CollaborateModal = ({
                   id={pickerId}
                   surveyId={surveyId}
                   collaborators={collaborators}
+                  picked={pickedCandidate}
+                  onPick={pickCandidate}
+                  isAddMissing={isAddMissing}
                   onAdd={(candidate, permission) =>
                     editCollaborators(
                       addCollaborator(collaborators, candidate, permission),

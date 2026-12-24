@@ -1,7 +1,9 @@
 import "server-only";
+import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getSurveysByIds } from "@/lib/survey/service";
+import { andVisibleSurveys } from "@/lib/survey/visibility/predicate";
 
 type TSurveyReference = Readonly<{ surveyId: string }>;
 
@@ -18,4 +20,20 @@ export const getContactActivitySurveys = async (
   const surveyIds = [...new Set([...responses, ...displays].map(({ surveyId }) => surveyId))];
 
   return getSurveysByIds(workspaceId, surveyIds, visibleSurveyWhere);
+};
+
+/** Of the surveys the responses belong to, the ones `writableSurveyWhere` admits. */
+export const getWritableActivitySurveyIds = async (
+  workspaceId: string,
+  responses: ReadonlyArray<TSurveyReference>,
+  writableSurveyWhere: Prisma.SurveyWhereInput
+): Promise<string[]> => {
+  const surveyIds = [...new Set(responses.map(({ surveyId }) => surveyId))];
+  if (surveyIds.length === 0) return [];
+
+  const surveys = await prisma.survey.findMany({
+    where: { id: { in: surveyIds }, workspaceId, ...andVisibleSurveys(writableSurveyWhere) },
+    select: { id: true },
+  });
+  return surveys.map(({ id }) => id);
 };

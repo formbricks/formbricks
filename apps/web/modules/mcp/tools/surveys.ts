@@ -17,6 +17,7 @@ import {
   withGeneratedInsertIds,
 } from "@/app/api/v3/surveys/lib/operations";
 import { listV3SurveyCollaboratorCandidates } from "@/app/api/v3/surveys/visibility/collaborator-candidates";
+import { describeRequestedCollaborators } from "@/app/api/v3/surveys/visibility/collaborator-labels";
 import { changeV3SurveyVisibility, getV3SurveyVisibility } from "@/app/api/v3/surveys/visibility/operations";
 import { ZV3SurveyCollaboratorCandidatesQuery } from "@/app/api/v3/surveys/visibility/schemas";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -72,21 +73,27 @@ import { DESTRUCTIVE_WRITE_ANNOTATIONS } from "./tool-context";
 /**
  * What a `set_survey_visibility` call would share, for the user to agree to, or `null` when it shares
  * nothing. The key binds the agreement to this exact list, as a digest (see `batchResourceKey`), and the
- * prompt names every entry: a client must not be able to have one person approved and send another.
+ * prompt says who every entry is (`names`, in the list's order): a client must not be able to have one
+ * person approved and send another.
  */
 const describeSurveySharing = ({
   surveyId,
   visibility,
   collaborators = [],
-}: TMcpSetSurveyVisibilityInput): { prompt: string; resourceKey: string } | null => {
+}: TMcpSetSurveyVisibilityInput): {
+  prompt: (names: readonly string[]) => string;
+  resourceKey: string;
+} | null => {
   if (visibility !== "workspace" && collaborators.length === 0) return null;
   const entries = collaborators.map(({ type, id, permission }) => `${type} ${id} (${permission})`);
-  const audience = [
-    ...(visibility === "workspace" ? ["everyone in the workspace"] : []),
-    ...(entries.length > 0 ? [`these collaborators: ${entries.join(", ")}`] : []),
-  ];
   return {
-    prompt: `Share survey ${surveyId} and its responses with ${audience.join(", and keep it shared with ")}?`,
+    prompt: (names) => {
+      const audience = [
+        ...(visibility === "workspace" ? ["everyone in the workspace"] : []),
+        ...(names.length > 0 ? [`these collaborators: ${names.join(", ")}`] : []),
+      ];
+      return `Share survey ${surveyId} and its responses with ${audience.join(", and keep it shared with ")}?`;
+    },
     resourceKey:
       entries.length === 0
         ? `${surveyId}->workspace`
@@ -719,12 +726,28 @@ export function registerSurveyTools(server: McpServer): void {
         return change();
       }
 
+      let names: string[] = [];
+      if (input.collaborators && input.collaborators.length > 0) {
+        const authInfo = getMcpToolAuthInfo(ctx);
+        const requestId = getMcpRequestId(authInfo);
+        const described = await describeRequestedCollaborators({
+          surveyId: input.surveyId,
+          collaborators: input.collaborators,
+          authentication: getMcpAuthentication(authInfo),
+          requestId,
+          instance: MCP_API_ROUTE,
+        });
+        // Someone who may not share the survey is told so instead of being asked, and learns no names.
+        if (described.response) return responseToMcpToolResult(described.response, requestId);
+        names = described.entries;
+      }
+
       // Sharing exposes the responses to people who could not read them, which a later restriction cannot
       // take back, so text the user did not write must not be able to trigger it (finding 07).
       return runConfirmedDelete({
         tool: "set_survey_visibility",
         resourceKey: sharing.resourceKey,
-        prompt: sharing.prompt,
+        prompt: sharing.prompt(names),
         confirm: input.confirm,
         ctx,
         run: change,

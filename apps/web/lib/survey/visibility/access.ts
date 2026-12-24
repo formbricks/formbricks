@@ -56,6 +56,7 @@ export const deriveSurveyAccess = (
 export const isSurveySharedWithActor = (row: TSurveyAccessRow, ctx: TSurveyActorContext): boolean =>
   ctx.kind === "user" &&
   !ctx.isOrganizationAdmin &&
+  !ctx.hasRoleBeyondMcpGrant &&
   row.ownerId !== ctx.userId &&
   getEffectiveVisibility(row) === "restricted";
 

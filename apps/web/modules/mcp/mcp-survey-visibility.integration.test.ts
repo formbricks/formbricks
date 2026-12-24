@@ -376,6 +376,24 @@ describe("survey visibility through MCP", () => {
     expect(problemOf(write).detail).toContain("Surveys: Write");
   });
 
+  test("an organization owner on a grant limited to workspaces reads a restricted survey through their role", async () => {
+    await setGrantFor(
+      setup.userId,
+      setup.clientId,
+      { surveys: "read" },
+      { access: "workspaces", workspaceIds: [setup.workspaceId] }
+    );
+    const other = await prisma.user.create({
+      data: { email: "mcp-visibility-role@example.com", name: "Someone else" },
+    });
+    const survey = await createSurvey(setup, { ownerId: other.id, visibility: "restricted" });
+
+    const outcome = await callMcpTool({ accessToken }, "get_survey", { surveyId: survey.id });
+
+    expect(succeeded(outcome), toolText(outcome)).toBe(true);
+    expect(dataOf(outcome)).toMatchObject({ access: { via: "organizationRole" } });
+  });
+
   test("an id outside the grant answers like a made-up one and changes nothing", async () => {
     await setGrantFor(
       setup.userId,

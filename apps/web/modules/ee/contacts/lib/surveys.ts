@@ -13,8 +13,8 @@ export interface PublishedLinkSurvey {
 export const getPublishedLinkSurveys = reactCache(
   async (
     workspaceId: string,
-    /** ENG-3282: the viewer's survey-visibility clause. */
-    visibleSurveyWhere: Prisma.SurveyWhereInput
+    /** ENG-3282: the surveys the viewer may make a link for. */
+    writableSurveyWhere: Prisma.SurveyWhereInput
   ): Promise<PublishedLinkSurvey[]> => {
     try {
       const surveys = await prisma.survey.findMany({
@@ -23,7 +23,7 @@ export const getPublishedLinkSurveys = reactCache(
           status: "inProgress",
           type: "link",
           archivedAt: null,
-          ...andVisibleSurveys(visibleSurveyWhere),
+          ...andVisibleSurveys(writableSurveyWhere),
         },
         select: {
           id: true,

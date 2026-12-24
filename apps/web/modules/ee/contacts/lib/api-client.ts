@@ -82,6 +82,7 @@ export const listContactActivity = async ({
     responses: page.responses.map(reviveResponse),
     displays: page.displays.map((display) => ({ ...display, createdAt: new Date(display.createdAt) })),
     surveys: page.surveys.map((survey) => reviveSurveyDates(survey)),
+    writableSurveyIds: page.writableSurveyIds,
     nextCursor: page.nextCursor,
   };
 };

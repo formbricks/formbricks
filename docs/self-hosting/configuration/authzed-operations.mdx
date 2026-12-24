@@ -621,7 +621,8 @@ formbricks-authzed backfill --scope=survey --apply --mark-ready
 ```
 
 To pause visibility mutations and use PostgreSQL policy plus workspace authorization while repairing the
-graph, clear the marker. Stored restrictions remain enforced:
+graph, clear the marker. Stored restrictions remain enforced, and collaborators can't open Restricted surveys
+shared with them until you mark the scope ready again:
 
 ```bash
 formbricks-authzed backfill --scope=survey --clear-ready

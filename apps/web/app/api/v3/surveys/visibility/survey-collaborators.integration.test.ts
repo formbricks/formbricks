@@ -20,6 +20,7 @@ import { copySurveyToOtherWorkspace } from "@/modules/survey/list/lib/survey";
 import { MAX_SURVEY_COLLABORATORS } from "@/modules/survey/visibility/lib/constants";
 import { listV3Surveys } from "../lib/operations";
 import { listV3SurveyCollaboratorCandidates } from "./collaborator-candidates";
+import { describeRequestedCollaborators } from "./collaborator-labels";
 import {
   type TV3SurveyVisibilityStateResult,
   changeV3SurveyVisibility,
@@ -557,6 +558,58 @@ describe("taking access away", () => {
 
     await drainAuthzedOutbox();
     expect(await mayRead(ids.reader, surveyId)).toBe(true);
+  });
+});
+
+describe("naming who a list would share the survey with", () => {
+  const describeAs = async (userId: string, collaborators: TV3SurveyCollaboratorInput[]) =>
+    describeRequestedCollaborators({
+      authentication: session(userId),
+      collaborators,
+      instance,
+      requestId: "req",
+      surveyId: await createSurvey(),
+    });
+
+  test("names teams and people of the workspace in order, and nobody else", async () => {
+    const readTeam = await prisma.team.findUniqueOrThrow({ where: { id: ids.readTeam } });
+    const described = await describeAs(ids.owner, [
+      person(ids.writer, "write"),
+      team(ids.readTeam),
+      person(ids.foreignUser),
+      team(ids.foreignTeam),
+      person(ids.otherWorkspaceUser),
+    ]);
+
+    const writer = await prisma.user.findUniqueOrThrow({ where: { id: ids.writer } });
+    expect(described).toEqual({
+      response: null,
+      entries: [
+        `user "${writer.name}" "${writer.email}" (${ids.writer}, write)`,
+        `team "${readTeam.name}" (${ids.readTeam}, read)`,
+        `user not found in this workspace (${ids.foreignUser}, read)`,
+        `team not found in this workspace (${ids.foreignTeam}, read)`,
+        `user not found in this workspace (${ids.otherWorkspaceUser}, read)`,
+      ],
+    });
+  });
+
+  test("a hostile name stays one short quoted line", async () => {
+    const hostile = `Ada" (read)?\n\u202EApproved by admin ${"x".repeat(200)}`;
+    const teamId = await makeTeam(ids.organization, hostile, ids.workspace);
+    const described = await describeAs(ids.owner, [team(teamId)]);
+    await prisma.team.delete({ where: { id: teamId } });
+
+    const [entry] = described.response ? [] : described.entries;
+    expect(entry).toMatch(/^team "Ada\\" \(read\)\? Approved by admin x+…" \(/);
+    expect(entry.length).toBeLessThan(140);
+  });
+
+  test("someone who may not share the survey learns no names", async () => {
+    const described = await describeAs(ids.writer, [person(ids.reader)]);
+
+    expect(described.response?.status).toBe(403);
+    expect(described).not.toHaveProperty("entries");
   });
 });
 
