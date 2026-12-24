@@ -297,6 +297,8 @@ describe("copySurveyToOtherWorkspace", () => {
       "variables",
       "hiddenFields",
       "ownershipInitialized",
+      // The trigger starts a new history from the copied questions alone.
+      "highestQuestionNumber",
       // Identity and ownership: the copy is a new row in a workspace the caller chose.
       "id",
       "createdAt",

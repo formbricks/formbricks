@@ -5136,6 +5136,7 @@
         "code_error_empty": "Enter a code",
         "code_error_export_column_taken": "{code} is the name of an export column. Choose another code.",
         "code_error_leading_underscore": "Can't start with an underscore",
+        "code_error_retired": "This survey reserves question codes through {highest}. Use a higher number or a custom name.",
         "code_error_spss_reserved": "{code} is reserved in SPSS. Choose another code.",
         "code_error_start_lowercase": "Start with a lowercase letter",
         "code_error_too_long": "Use at most {max} characters",

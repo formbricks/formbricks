@@ -396,7 +396,7 @@ const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
  * moved elements, and it covers codes, question types and option text, not just element ids.
  */
 export function getPublishedLockIssues(
-  currentDocument: TV3SurveyDocument,
+  currentDocument: TV3SurveyDocument & Pick<TInternalSurvey, "highestQuestionNumber">,
   patchedDocument: TV3SurveyDocument,
   unlockedOptionTexts: readonly TUnlockedOptionText[] = [],
   allowedLanguageCodes?: readonly string[],
@@ -817,7 +817,7 @@ export function prepareV3SurveyPatchInput(
   }
 
   const publishedLockIssues = getPublishedLockIssues(
-    currentDocument.document,
+    { ...currentDocument.document, highestQuestionNumber: survey.highestQuestionNumber },
     patchedDocument,
     unlockedOptionTexts,
     allowedLanguageCodes,

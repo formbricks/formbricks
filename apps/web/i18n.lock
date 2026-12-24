@@ -4951,6 +4951,7 @@ checksums:
     workspace/surveys/edit/code_error_empty: 2bba0c04c54d492ced64d7af86b680e3
     workspace/surveys/edit/code_error_export_column_taken: 07a6822bb1b93a314d1da0ac0cd9a67a
     workspace/surveys/edit/code_error_leading_underscore: 10a53301b61dedf54c500824f2eb7896
+    workspace/surveys/edit/code_error_retired: 4fd2e57deff233ffad89492e01f6309c
     workspace/surveys/edit/code_error_spss_reserved: f1577b62b50fed04423af73763c97b3c
     workspace/surveys/edit/code_error_start_lowercase: 2dfda7be005824d25724c72cd60bde3b
     workspace/surveys/edit/code_error_too_long: f237b0a9c40afeee8d65a9fe00df54fe

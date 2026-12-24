@@ -5136,6 +5136,7 @@
         "code_error_empty": "请输入代码",
         "code_error_export_column_taken": "{code}是导出列的名称,请换一个代码。",
         "code_error_leading_underscore": "不能以下划线开头",
+        "code_error_retired": "此问卷已保留截至 {highest} 的题目编号。请使用更大的编号或自定义名称。",
         "code_error_spss_reserved": "{code}是 SPSS 的保留字,请换一个代码。",
         "code_error_start_lowercase": "请以小写字母开头",
         "code_error_too_long": "最多使用 {max} 个字符",

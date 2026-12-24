@@ -5136,6 +5136,7 @@
         "code_error_empty": "請輸入代碼",
         "code_error_export_column_taken": "{code} 是匯出欄位的名稱，請選擇其他代碼。",
         "code_error_leading_underscore": "不能以底線開頭",
+        "code_error_retired": "這份問卷已保留編號至 {highest} 的題目代碼。請使用更大的數字或自訂名稱。",
         "code_error_spss_reserved": "{code} 是 SPSS 的保留字，請選擇其他代碼。",
         "code_error_start_lowercase": "請以小寫字母開頭",
         "code_error_too_long": "最多只能使用 {max} 個字元",

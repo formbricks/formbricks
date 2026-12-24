@@ -5136,6 +5136,7 @@
         "code_error_empty": "Введите код",
         "code_error_export_column_taken": "{code} — это название столбца экспорта. Выберите другой код.",
         "code_error_leading_underscore": "Код не может начинаться с подчёркивания",
+        "code_error_retired": "В этом опросе коды вопросов до {highest} включительно зарезервированы. Используй больший номер или задай своё название.",
         "code_error_spss_reserved": "{code} зарезервировано в SPSS. Выберите другой код.",
         "code_error_start_lowercase": "Начните со строчной буквы",
         "code_error_too_long": "Используйте не более {max} символов",
