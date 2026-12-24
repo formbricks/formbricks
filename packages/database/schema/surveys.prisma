@@ -221,7 +221,7 @@ model Survey {
 /// own workspace access when it is checked, so a team whose access is lowered and raised again gets it back.
 ///
 /// The row references the team's access to the workspace, so losing that access removes it for good
-/// (ADR-0112).
+/// (ADR-0114).
 model SurveyTeamCollaborator {
   createdAt     DateTime                     @default(now()) @map(name: "created_at")
   updatedAt     DateTime                     @updatedAt @map(name: "updated_at")
@@ -239,7 +239,7 @@ model SurveyTeamCollaborator {
 /// A member collaborating on a survey by name, capped by their own workspace access (ADR-0113).
 ///
 /// The `survey_collaborator_route_*` triggers remove the row when the member loses their last route to the
-/// workspace, and refuse one for a member without a route (ADR-0112).
+/// workspace, and refuse one for a member without a route (ADR-0114).
 model SurveyUserCollaborator {
   createdAt   DateTime                     @default(now()) @map(name: "created_at")
   updatedAt   DateTime                     @updatedAt @map(name: "updated_at")

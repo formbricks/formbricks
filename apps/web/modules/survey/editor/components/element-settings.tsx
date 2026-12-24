@@ -13,6 +13,7 @@ import {
   FileUploadSettings,
   LongAnswerToggle,
 } from "@/modules/survey/editor/components/element-toggle-settings";
+import { FormFieldsSettings } from "@/modules/survey/editor/components/form-fields-settings";
 import { ValidationRulesEditor } from "@/modules/survey/editor/components/validation-rules-editor";
 import { Label } from "@/modules/ui/components/label";
 import { OptionsSwitch } from "@/modules/ui/components/options-switch";
@@ -248,6 +249,14 @@ export const ElementSettings = ({
             }
           />
         </div>
+      );
+
+    case TSurveyElementTypeEnum.FormFields:
+      return (
+        <FormFieldsSettings
+          element={element}
+          onUpdateFields={(fields) => updateElement(elementIdx, { fields })}
+        />
       );
 
     case TSurveyElementTypeEnum.NPS:

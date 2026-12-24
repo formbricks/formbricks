@@ -118,7 +118,7 @@ const reconcileSurvey = async (client: TAuthzedClient, surveyId: string): Promis
         }
 
         // The lock fences visibility changes, but not every fact: deleting the owner's account sets
-        // `ownerId` to null without it, and losing workspace access removes a collaborator (ADR-0112). Re-read, and only acknowledge a row that held still.
+        // `ownerId` to null without it, and losing workspace access removes a collaborator (ADR-0114). Re-read, and only acknowledge a row that held still.
         if (sameFacts(row, await readProjectionRow(tx, surveyId))) {
           await acknowledgeVersion(tx, surveyId, row.visibilityVersion);
           return pass;

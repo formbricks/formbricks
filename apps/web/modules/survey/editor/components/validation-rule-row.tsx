@@ -1,7 +1,7 @@
 "use client";
 
 import { InfoIcon, PlusIcon, TrashIcon } from "lucide-react";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { TAllowedFileExtension } from "@formbricks/types/storage";
 import {
@@ -25,6 +25,7 @@ import {
   getAvailableRuleTypes,
   getMaxRankedRuleMessage,
   getRuleValue,
+  hasInputTypeRules,
 } from "../lib/validation-rules-utils";
 import { ValidationRuleFieldSelector } from "./validation-rule-field-selector";
 import { ValidationRuleInputTypeSelector } from "./validation-rule-input-type-selector";
@@ -39,15 +40,18 @@ interface ValidationRuleRowProps {
   element?: TSurveyElement;
   inputType?: TSurveyOpenTextElementInputType;
   onInputTypeChange?: (inputType: TSurveyOpenTextElementInputType) => void;
-  fieldOptions: { value: TAddressField | TContactInfoField; label: string }[];
-  needsFieldSelector: boolean;
+  /** The fields of an address or contact info question; none for every other type. */
+  fieldOptions?: { value: TAddressField | TContactInfoField; label: string }[];
+  needsFieldSelector?: boolean;
+  /** A form's own field picker: its rules live on the field, not in `rule.field`. */
+  fieldSelector?: ReactNode;
   validationRules: TValidationRule[];
   ruleLabels: Record<string, string>;
-  onFieldChange: (ruleId: string, field: TAddressField | TContactInfoField | undefined) => void;
+  onFieldChange?: (ruleId: string, field: TAddressField | TContactInfoField | undefined) => void;
   onRuleTypeChange: (ruleId: string, newType: TValidationRuleType) => void;
   onRuleValueChange: (ruleId: string, value: string) => void;
   onRuleParamsChange: (ruleId: string, params: TValidationRule["params"]) => void;
-  onFileExtensionChange: (ruleId: string, extensions: TAllowedFileExtension[]) => void;
+  onFileExtensionChange?: (ruleId: string, extensions: TAllowedFileExtension[]) => void;
   onDelete: (ruleId: string) => void;
   onAdd: (insertAfterIndex: number) => void;
   canAddMore: boolean;
@@ -60,8 +64,9 @@ export const ValidationRuleRow = ({
   element,
   inputType,
   onInputTypeChange,
-  fieldOptions,
-  needsFieldSelector,
+  fieldOptions = [],
+  needsFieldSelector = false,
+  fieldSelector,
   validationRules,
   ruleLabels,
   onFieldChange,
@@ -89,7 +94,7 @@ export const ValidationRuleRow = ({
   const otherAvailableTypes = getAvailableRuleTypes(
     elementType,
     validationRules.filter((r) => r.id !== rule.id),
-    elementType === TSurveyElementTypeEnum.OpenText ? inputType : undefined,
+    hasInputTypeRules(elementType) ? inputType : undefined,
     ruleField
   ).filter((availableType) => availableType !== ruleType);
   const availableTypesForSelect = [ruleType, ...otherAvailableTypes];
@@ -100,7 +105,7 @@ export const ValidationRuleRow = ({
   const showInputTypeSelector = isOpenText && isFirstRule;
 
   const handleFileExtensionChange = (extensions: TAllowedFileExtension[]) => {
-    onFileExtensionChange(rule.id, extensions);
+    onFileExtensionChange?.(rule.id, extensions);
   };
 
   // Date rules put up to nine controls on the value side. The operator select soaks up whatever width
@@ -117,7 +122,12 @@ export const ValidationRuleRow = ({
   // full row and the split would land on exact thirds — which starves the value group, the only one
   // of the three that holds two controls, down to a value field too narrow to read a number in.
   const isDateRule = Boolean(config.supportsRelative);
+  //
+  // A form's field labels are as long as the author likes, so its row shares the width by fixed bases
+  // instead: by content, a long label would squeeze the rule and its value to nothing.
   const flexibleChildClasses = "w-auto grow";
+  const ruleTypeClasses = fieldSelector ? "w-auto grow basis-28" : flexibleChildClasses;
+  const valueClasses = fieldSelector ? "w-auto grow basis-40" : flexibleChildClasses;
 
   const row = (
     <div className={cn("flex w-full gap-2", isDateRule ? "flex-wrap items-start" : "items-center")}>
@@ -125,10 +135,12 @@ export const ValidationRuleRow = ({
       {needsFieldSelector && (
         <ValidationRuleFieldSelector
           value={rule.field}
-          onChange={(value) => onFieldChange(rule.id, value)}
+          onChange={(value) => onFieldChange?.(rule.id, value)}
           fieldOptions={fieldOptions}
         />
       )}
+
+      {fieldSelector}
 
       {/* Input Type Selector (only for OpenText, first rule) */}
       {showInputTypeSelector && inputType !== undefined && onInputTypeChange && (
@@ -147,7 +159,7 @@ export const ValidationRuleRow = ({
         availableTypes={availableTypesForSelect}
         ruleLabels={ruleLabels}
         needsValue={config.needsValue}
-        className={isDateRule ? "min-w-[140px] flex-[1_1_0%]" : flexibleChildClasses}
+        className={isDateRule ? "min-w-[140px] flex-[1_1_0%]" : ruleTypeClasses}
       />
 
       {/* Value Input (if needed) */}
@@ -155,7 +167,7 @@ export const ValidationRuleRow = ({
         <div
           className={cn(
             "flex min-w-0 gap-2",
-            isDateRule ? "flex-[0_1_auto] items-start" : `${flexibleChildClasses} items-center`
+            isDateRule ? "flex-[0_1_auto] items-start" : `${valueClasses} items-center`
           )}>
           <ValidationRuleValueInput
             rule={rule}

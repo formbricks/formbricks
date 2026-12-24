@@ -1,9 +1,19 @@
 import { createId } from "@paralleldrive/cuid2";
 import type { TFunction } from "i18next";
-import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { TSurveyElementTypeEnum, type TSurveyFormField } from "@formbricks/types/surveys/elements";
+import { DEFAULT_FORM_FIELD_COUNT } from "@formbricks/types/surveys/form-fields";
 import type { TWorkspace } from "@formbricks/types/workspace";
 import { createI18nString } from "@/lib/i18n/utils";
 import { replaceElementPresetPlaceholders } from "@/lib/utils/templates";
+
+/** A form field as the editor adds one: no label yet, one line of text, optional. */
+export const createFormField = (languageCodes: string[]): TSurveyFormField => ({
+  id: createId(),
+  label: createI18nString("", languageCodes),
+  placeholder: createI18nString("", languageCodes),
+  required: false,
+  inputType: "text",
+});
 
 /**
  * What the editor gives a new element of each type: its texts and settings before anyone edits them.
@@ -19,6 +29,11 @@ export const getElementPreset = (type: TSurveyElementTypeEnum, t: TFunction): Re
         placeholder: createI18nString(t("templates.free_text_placeholder"), []),
         longAnswer: true,
         inputType: "text",
+      };
+    case TSurveyElementTypeEnum.FormFields:
+      return {
+        headline: createI18nString("", []),
+        fields: Array.from({ length: DEFAULT_FORM_FIELD_COUNT }, () => createFormField([])),
       };
     case TSurveyElementTypeEnum.MultipleChoiceSingle:
       return {
@@ -173,6 +188,13 @@ export const getElementPreset = (type: TSurveyElementTypeEnum, t: TFunction): Re
   }
   throw new Error("Unhandled element type", { cause: type satisfies never });
 };
+
+/**
+ * Whether an element of `type` can be required as a whole. A call to action never is, and a form is
+ * required through its fields, which all start optional.
+ */
+export const takesRequiredSwitch = (type: TSurveyElementTypeEnum): boolean =>
+  type !== TSurveyElementTypeEnum.CTA && type !== TSurveyElementTypeEnum.FormFields;
 
 export const universalElementPresets = {
   required: false,

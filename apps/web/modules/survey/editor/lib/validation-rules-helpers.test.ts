@@ -16,6 +16,7 @@ import {
   normalizeFileExtension,
   parseRuleValue,
   shouldResetInputTypeToText,
+  withRuleValue,
 } from "./validation-rules-helpers";
 import { createRuleParams, getMaxRankedRuleMessage, getRuleValue } from "./validation-rules-utils";
 
@@ -417,5 +418,23 @@ describe("parseRuleValue composed with createRuleParams", () => {
   test("a literal 0 is replaced by the rule default too (pre-existing behaviour)", () => {
     expect(parseRuleValue("maxLength", "0", RULE_TYPE_CONFIG.maxLength)).toBe(0);
     expect(createRuleParams("maxLength", 0)).toEqual({ max: 100 });
+  });
+});
+
+describe("withRuleValue: a maximum of zero", () => {
+  const maxOf = (type: "maxValue" | "isLessThan" | "maxLength", value: string) =>
+    withRuleValue([{ id: "r", type, params: { max: 5 } }], "r", value)[0].params;
+
+  test("stays zero when typed, for a number only", () => {
+    expect(maxOf("maxValue", "0")).toEqual({ max: 0 });
+    expect(maxOf("isLessThan", "0")).toEqual({ max: 0 });
+    expect(maxOf("maxLength", "0")).toEqual({ max: 100 });
+  });
+
+  test("falls back to the default when the input is emptied or refused", () => {
+    expect(maxOf("maxValue", "")).toEqual({ max: 100 });
+    expect(maxOf("maxValue", "1e5")).toEqual({ max: 100 });
+    expect(maxOf("maxValue", "0e5")).toEqual({ max: 100 });
+    expect(maxOf("isLessThan", "0e0")).toEqual({ max: 100 });
   });
 });

@@ -7,7 +7,7 @@ import type { TV3ResponseAnswer } from "./resources";
 const toggle = (placeholder: string) => ({ show: true, required: false, placeholder: i18n(placeholder) });
 
 const withFields = (responseAnswer: TV3ResponseAnswer) => {
-  if (!("fields" in responseAnswer))
+  if (!("fields" in responseAnswer) || responseAnswer.elementType === "formFields")
     throw new Error(`expected a composite answer, got ${responseAnswer.elementType}`);
   return responseAnswer;
 };
@@ -236,6 +236,71 @@ describe("composite answers keep every slot", () => {
     expect(
       withFields(answer([el], { q1: ["Ada", "L", "a@b.c", "", ""] })).fields.map((f) => f.fieldId)
     ).toEqual(["firstName", "lastName", "email", "phone", "company"]);
+  });
+});
+
+describe("formFields names each field it carries", () => {
+  const form = element({
+    id: "q1",
+    type: "formFields",
+    fields: [
+      { id: "org", code: "q1_1", label: i18n("Organization name", { de: "Name der Organisation" }) },
+      { id: "site", label: i18n("Website") },
+      { id: "email", code: "q1_3", label: i18n("Email") },
+    ],
+  });
+
+  test("lists the filled fields in form order with label and code", () => {
+    expect(answer([form], { q1: { email: "ana@example.org", org: "Acme" } })).toMatchObject({
+      elementType: "formFields",
+      fields: [
+        {
+          fieldId: "org",
+          fieldCode: "q1_1",
+          fieldLabel: "Organization name",
+          valueText: "Acme",
+          match: "exact",
+        },
+        { fieldId: "email", fieldCode: "q1_3", fieldLabel: "Email", valueText: "ana@example.org" },
+      ],
+    });
+  });
+
+  test("returns blank values as stored, so a client can rebuild the answer from the list", () => {
+    const stored = { q1: { org: "Acme", site: "  ", old: "" } };
+    expect(answer([form], stored)).toMatchObject({
+      fields: [
+        { fieldId: "org", valueText: "Acme", match: "exact" },
+        { fieldId: "site", valueText: "  ", match: "exact" },
+        { fieldId: "old", valueText: "", match: "unmatched" },
+      ],
+    });
+  });
+
+  test("uses the response's language for the labels", () => {
+    const { answers } = serializeAnswers(
+      planFor([form], "de"),
+      { q1: { org: "Acme", site: "acme.org" } },
+      undefined
+    );
+    expect(answers[0]).toMatchObject({
+      fields: [{ fieldLabel: "Name der Organisation" }, { fieldLabel: "Website", fieldCode: null }],
+    });
+  });
+
+  test("keeps a value whose field is gone, last and unmatched", () => {
+    expect(answer([form], { q1: { old: "42", org: "Acme" } })).toMatchObject({
+      fields: [
+        { fieldId: "org" },
+        { fieldId: "old", fieldCode: null, fieldLabel: "old", valueText: "42", match: "unmatched" },
+      ],
+    });
+  });
+
+  test("a stored value that isn't a record of texts is unresolved", () => {
+    const { answers, unresolved } = only([form], { q1: ["Acme"] });
+    expect(answers).toEqual([]);
+    expect(unresolved).toHaveLength(1);
   });
 });
 

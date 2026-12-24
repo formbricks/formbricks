@@ -2,6 +2,7 @@ import { TResponse, TResponseDataValue } from "@formbricks/types/responses";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
+import { formatFormAnswer } from "@/lib/response/form-fields";
 import { buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
 import { parseRecallInfo } from "@/lib/utils/recall";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
@@ -20,7 +21,8 @@ export type TElementResponseMappingSurvey = Pick<
 // function to convert response value of type string | number | string[] or Record<string, string> to string | string[]
 export const convertResponseValue = (
   answer: TResponseDataValue,
-  element: TSurveyElement
+  element: TSurveyElement,
+  languageCode?: string
 ): string | string[] => {
   switch (element.type) {
     case TSurveyElementTypeEnum.Ranking:
@@ -38,6 +40,9 @@ export const convertResponseValue = (
           .map((answerId) => element.choices.find((choice) => choice.id === answerId)?.imageUrl)
           .filter((url): url is string => url !== undefined);
       } else return [];
+
+    case TSurveyElementTypeEnum.FormFields:
+      return formatFormAnswer(element, answer, languageCode);
 
     default:
       return processResponseData(answer);
@@ -73,7 +78,7 @@ export const getElementResponseMapping = (
           response.variables
         )
       ),
-      response: convertResponseValue(answer, element),
+      response: convertResponseValue(answer, element, responseLanguageCode),
       type: element.type,
     });
   }

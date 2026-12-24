@@ -391,6 +391,8 @@ export const APPLICABLE_RULES: Record<string, TValidationRuleType[]> = {
   pictureSelection: [...PICTURE_SELECTION_RULES],
   address: [...ADDRESS_RULES],
   contactInfo: [...CONTACT_INFO_RULES],
+  // Per form field, narrowed by its input type as an open text question's rules are.
+  formFields: [...OPEN_TEXT_RULES],
 };
 
 // Type helper to filter validation rules by allowed types
@@ -420,6 +422,8 @@ export interface TValidationError {
   ruleId: string;
   ruleType: TValidationRuleType;
   message: string;
+  /** The form field the error is about, shown next to that field. Only on a Form fields element. */
+  fieldId?: string;
 }
 
 // Validation result for a single element

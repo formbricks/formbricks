@@ -3,8 +3,10 @@
 import { createId } from "@paralleldrive/cuid2";
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, EllipsisIcon, LockIcon, TrashIcon } from "lucide-react";
 import { useId, useState } from "react";
+import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { TI18nString } from "@formbricks/types/i18n";
+import type { TSurveyQuota } from "@formbricks/types/quota";
 import { TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey, TSurveyEndScreenCard, TSurveyRedirectUrlCard } from "@formbricks/types/surveys/types";
@@ -12,9 +14,12 @@ import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types"
 import { useCopyId } from "@/modules/survey/editor/components/copy-id-button";
 import { getBlockDisplayName } from "@/modules/survey/editor/lib/blocks";
 import { getChoiceTypeSwitchUpdate } from "@/modules/survey/editor/lib/element-type-switch";
+import { findTypeChangeBlocker } from "@/modules/survey/editor/lib/embedded-field-removal";
+import { describeFieldBlocker } from "@/modules/survey/editor/lib/field-blocker-message";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
-import { getElementDefaults } from "@/modules/survey/lib/element-presets";
+import { getElementDefaults, takesRequiredSwitch } from "@/modules/survey/lib/element-presets";
 import { getGroupedElementTypes } from "@/modules/survey/lib/elements";
+import { getFormFieldName } from "@/modules/survey/lib/form-field-name";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import {
@@ -57,6 +62,8 @@ interface EditorCardMenuProps {
   readonly cardType: "element" | "ending";
   readonly workspace?: TWorkspaceWithoutCustomCss;
   readonly isCxMode?: boolean;
+  /** The survey's quotas: a form with a field one of them tests keeps its type. Element cards only. */
+  readonly quotas?: TSurveyQuota[];
   /** The question existed when the survey was published: its type can no longer change. */
   readonly isTypeLocked?: boolean;
 }
@@ -79,6 +86,7 @@ export const EditorCardMenu = ({
   moveElementToBlock,
   cardType,
   isCxMode = false,
+  quotas = [],
   isTypeLocked = false,
 }: EditorCardMenuProps) => {
   const { t } = useTranslation();
@@ -98,6 +106,13 @@ export const EditorCardMenu = ({
   const changeElementType = (type?: TSurveyElementTypeEnum) => {
     if (!type || !elementCard) return;
 
+    const inUse = findTypeChangeBlocker(survey, quotas, elementCard);
+    if (inUse) {
+      const fieldName = getFormFieldName(inUse.field, inUse.fieldIdx, t);
+      toast.error(describeFieldBlocker(inUse.blocker, fieldName, t));
+      return;
+    }
+
     const { headline, required, subheader, imageUrl, videoUrl, buttonLabel, backButtonLabel } = elementCard;
 
     const elementDefaults = getElementDefaults(type, workspace, t);
@@ -113,7 +128,7 @@ export const EditorCardMenu = ({
       type,
       headline,
       subheader,
-      required: type === TSurveyElementTypeEnum.CTA ? false : required,
+      required: takesRequiredSwitch(type) && required,
       imageUrl,
       videoUrl,
       buttonLabel,
@@ -130,7 +145,7 @@ export const EditorCardMenu = ({
       ...elementDefaults,
       type,
       id: createId(),
-      required: type !== TSurveyElementTypeEnum.CTA,
+      required: takesRequiredSwitch(type),
     };
 
     // Add element to block or as new block

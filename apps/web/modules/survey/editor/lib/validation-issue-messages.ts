@@ -23,14 +23,14 @@ const I18N_FIELDS = new Set([
   "imageAltText",
 ]);
 
-export const COLLECTION_FIELDS = new Set(["choices", "rows", "columns", "images"]);
+export const COLLECTION_FIELDS = new Set(["choices", "rows", "columns", "images", "fields"]);
 
 export type TPath = (string | number)[];
 
 // A choice, row or column that is missing its text is reported on the entry itself (`choices.2`), while the
 // input that edits it is the entry's label.
 export const toSchemaFieldKey = (field: string | null): string | null =>
-  field && /^(choices|rows|columns)\.\d+$/.test(field) ? `${field}.label` : field;
+  field && /^(choices|rows|columns|fields)\.\d+$/.test(field) ? `${field}.label` : field;
 
 /**
  * Splits what follows an element in an issue path into the field and, for a translated field, the
@@ -113,7 +113,7 @@ const getMissingTextMessage = (field: string, isCard: boolean, t: TFunction): st
   if (/^choices\.\d+\.label$/.test(field)) return t("workspace.surveys.edit.issue_enter_option");
   if (/^rows\.\d+\.label$/.test(field)) return t("workspace.surveys.edit.issue_enter_row");
   if (/^columns\.\d+\.label$/.test(field)) return t("workspace.surveys.edit.issue_enter_column");
-  if (field === "placeholder" || field === "otherOptionPlaceholder") {
+  if (field === "otherOptionPlaceholder" || /^(fields\.\d+\.)?placeholder$/.test(field)) {
     return t("workspace.surveys.edit.issue_enter_placeholder");
   }
   if (field === "imageAltText" || /^choices\.\d+\.imageAltText$/.test(field)) {

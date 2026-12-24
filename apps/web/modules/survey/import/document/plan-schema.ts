@@ -34,7 +34,8 @@ import {
  * The element types a document may produce. Never `pictureSelection` (it needs images) or `cal` (it
  * needs a booking account the file does not name); a CTA is always built without an external button.
  * An address or contact form is planned with the fields the file lists, each an option naming its field
- * (`DOCUMENT_PLAN_FORM_FIELDS`), whose text becomes the field's label.
+ * (`DOCUMENT_PLAN_FORM_FIELDS`), whose text becomes the field's label. A form with any other field is a
+ * Form fields element, each option naming what its field takes.
  */
 export const DOCUMENT_PLAN_ELEMENT_TYPES = [
   "openText",
@@ -51,6 +52,7 @@ export const DOCUMENT_PLAN_ELEMENT_TYPES = [
   "consent",
   "address",
   "contactInfo",
+  "formFields",
   "cta",
 ] as const satisfies readonly `${TSurveyElementTypeEnum}`[];
 
@@ -60,7 +62,7 @@ export type TDocumentPlanElementType = (typeof DOCUMENT_PLAN_ELEMENT_TYPES)[numb
 export const DOCUMENT_PLAN_KINDS = [...DOCUMENT_PLAN_ELEMENT_TYPES, "welcome", "ending"] as const;
 export type TDocumentPlanKind = (typeof DOCUMENT_PLAN_KINDS)[number];
 
-/** The fields of each form kind: what an option of an address or contact form names. */
+/** The fields of each form kind with fixed fields: what an option of an address or contact form names. */
 export const DOCUMENT_PLAN_FORM_FIELDS = {
   address: ["addressLine1", "addressLine2", "city", "state", "zip", "country"],
   contactInfo: ["firstName", "lastName", "email", "phone", "company"],
@@ -68,6 +70,10 @@ export const DOCUMENT_PLAN_FORM_FIELDS = {
 const FORM_FIELD_NAMES = [
   ...DOCUMENT_PLAN_FORM_FIELDS.address,
   ...DOCUMENT_PLAN_FORM_FIELDS.contactInfo,
+  // What a field of a Form fields element takes, with `email` and `phone` above.
+  "text",
+  "url",
+  "number",
 ] as const;
 export type TDocumentPlanFormField = (typeof FORM_FIELD_NAMES)[number];
 
@@ -123,7 +129,9 @@ const ZOptionForAI = z.object({
     .enum(FORM_FIELD_NAMES)
     .nullable()
     .default(null)
-    .describe("address and contactInfo only: the field this option is; else null"),
+    .describe(
+      "address and contactInfo: the field this option is; formFields: what the field takes (text, email, url, number or phone); else null"
+    ),
 });
 
 const ZRuleForAI = z.object({
@@ -192,7 +200,7 @@ export const ZDocumentImportPlanForAI = z.object({
           .array(ZOptionForAI)
           .nullable()
           .default([])
-          .describe("Choices, ranking items, matrix rows, or an address or contact form's fields"),
+          .describe("Choices, ranking items, matrix rows, or a form's fields"),
         columns: z.array(ZOptionForAI).nullable().default([]).describe("A matrix's columns"),
         lowerLabel: z
           .array(ZPieceForAI)

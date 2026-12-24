@@ -1,6 +1,6 @@
 -- Survey collaborators (ENG-8430, ENG-8431): teams and members with Read or Write on a survey, projected
 -- into SpiceDB through the existing outbox (ADR-0113), and removed for good by the database when they lose
--- the survey's workspace (ADR-0112).
+-- the survey's workspace (ADR-0114).
 --
 -- This release upgrades in a maintenance window: stop writers, run the migrations, run
 -- `formbricks-authzed upgrade prepare` (it applies the schema with `workspace_team` and drains the outbox
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS "SurveyTeamCollaborator" (
     CONSTRAINT "SurveyTeamCollaborator_pkey" PRIMARY KEY ("surveyId","teamId"),
     CONSTRAINT "SurveyTeamCollaborator_surveyId_workspaceId_fkey" FOREIGN KEY ("surveyId", "workspaceId")
       REFERENCES "Survey"("id", "workspaceId") ON DELETE CASCADE ON UPDATE CASCADE,
-    -- ADR-0112: a team without access to the workspace can't be a collaborator there.
+    -- ADR-0114: a team without access to the workspace can't be a collaborator there.
     CONSTRAINT "SurveyTeamCollaborator_workspaceId_teamId_fkey" FOREIGN KEY ("workspaceId", "teamId")
       REFERENCES "WorkspaceTeam"("workspaceId", "teamId") ON DELETE CASCADE ON UPDATE CASCADE
 );
@@ -54,7 +54,7 @@ CREATE INDEX IF NOT EXISTS "SurveyTeamCollaborator_workspaceId_teamId_idx"
 CREATE INDEX IF NOT EXISTS "SurveyUserCollaborator_userId_workspaceId_idx"
   ON "SurveyUserCollaborator"("userId", "workspaceId");
 
--- A member's route to a workspace (ADR-0112): being an organization Owner or Manager, or being a Member on
+-- A member's route to a workspace (ADR-0114): being an organization Owner or Manager, or being a Member on
 -- a team with access to it. Billing and Dashboard viewer have none, whatever their teams. `User.isActive`
 -- is left out on purpose: deactivating a member is not a loss.
 CREATE OR REPLACE FUNCTION survey_collaborator_has_route(member_id text, workspace_id text)
@@ -188,7 +188,7 @@ FOR EACH STATEMENT EXECUTE FUNCTION survey_collaborator_require_route();
 
 -- The outbox. Both functions are re-declared whole from their latest versions
 -- (20261123120001_dashboard_access_control_projection and 20261201140000_brand_kit_projection). The only
--- changes are the collaborator cases, marked ADR-0113 and ADR-0112.
+-- changes are the collaborator cases, marked ADR-0113 and ADR-0114.
 CREATE OR REPLACE FUNCTION public.authzed_projection_is_grant(target_type text, previous_source jsonb, source jsonb)
  RETURNS boolean
  LANGUAGE sql
@@ -326,7 +326,7 @@ BEGIN
       WHEN TG_TABLE_NAME = 'TeamDashboard' THEN
         target_type = 'dashboard'
         AND EXISTS (SELECT 1 FROM "Dashboard" WHERE id = source ->> 'dashboardId')
-      -- ADR-0112: a collaborator row deleted with its survey, or because the team or member lost the
+      -- ADR-0114: a collaborator row deleted with its survey, or because the team or member lost the
       -- workspace, takes nothing further away: the survey is gone, or the access that caps the
       -- collaborator is revoked by its own event. Only a removal from a survey that stays narrows.
       WHEN TG_TABLE_NAME = 'SurveyTeamCollaborator' THEN

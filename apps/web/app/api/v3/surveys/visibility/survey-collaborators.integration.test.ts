@@ -687,7 +687,7 @@ describe("changing someone's teams or role through API v2", () => {
   const permissionOf = async (surveyId: string, userId: string) =>
     (await stored(surveyId)).userCollaborators.find((entry) => entry.userId === userId)?.permission;
 
-  // ADR-0112: only losing the last way into the workspace removes the entry, whichever write path runs.
+  // ADR-0114: only losing the last way into the workspace removes the entry, whichever write path runs.
   test.each([
     ["swapped to another team", { teams: ["Writers"] }],
     ["swapped, with the member role repeated", { role: "member" as const, teams: ["Writers"] }],

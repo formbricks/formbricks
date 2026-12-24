@@ -79,7 +79,7 @@ export type TAnalysisColumnKind =
   | "other_text";
 
 export type TAnalysisColumn = {
-  /** Unique in the export. The question code, `<code>_<optionCode>`, `<code>_<rowCode>`, `response_id`... */
+  /** Unique in the export. The question code, `<code>_<optionCode>`, `<code>_<rowCode>`, a field code, `response_id`... */
   name: string;
   kind: TAnalysisColumnKind;
   /** Where the column comes from. */
@@ -92,6 +92,8 @@ export type TAnalysisColumn = {
   option?: { code: string; label: string };
   /** The matrix row a `code` column stands for. */
   matrixRow?: { code: string; label: string };
+  /** The form field a column stands for. */
+  formField?: { id: string; label: string };
   /** Scale questions: the number of points. */
   scale?: { range: number };
   /** Set for `source: "embedded"`. Boolean values are written as `true` / `false`, dates as ISO text. */

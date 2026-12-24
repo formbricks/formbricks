@@ -1,13 +1,15 @@
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import {
   ANSWER_CODE_MAX_LENGTH,
+  FIELD_CODE_MAX_LENGTH,
   QUESTION_CODE_MAX_LENGTH,
   TCodeIssue,
   validateSurveyCodes,
 } from "@formbricks/types/surveys/codes";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { collectDeclaredFieldNames } from "@formbricks/types/surveys/declared-field-guard";
-import { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { TSurveyElement, type TSurveyFormField } from "@formbricks/types/surveys/elements";
+import { DEFAULT_FIELD_CODE_NUMBER_PATTERN } from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 
 /**
@@ -17,6 +19,10 @@ import { TSurvey } from "@formbricks/types/surveys/types";
  */
 
 export type TOptionListKey = "choices" | "rows" | "columns";
+/** The lists whose entries carry a code: the option lists, and the fields of a Form fields question. */
+export type TCodeListKey = TOptionListKey | "fields";
+/** What a code names, which decides its length limit: a question, one of its answers, or a form field. */
+export type TCodeKind = "question" | "answer" | "field";
 
 export type TElementCodeIssues = {
   question?: TCodeIssue;
@@ -24,22 +30,23 @@ export type TElementCodeIssues = {
   options: Map<string, TCodeIssue>;
 };
 
-export const optionIssueKey = (list: TOptionListKey, optionId: string): string => `${list}:${optionId}`;
+export const optionIssueKey = (list: TCodeListKey, optionId: string): string => `${list}:${optionId}`;
 
 type TCodedOption = { id: string; code?: string; label?: unknown; imageUrl?: string };
 
-const OPTION_LISTS_BY_TYPE: Record<string, readonly TOptionListKey[]> = {
+const OPTION_LISTS_BY_TYPE: Record<string, readonly TCodeListKey[]> = {
   multipleChoiceSingle: ["choices"],
   multipleChoiceMulti: ["choices"],
   ranking: ["choices"],
   pictureSelection: ["choices"],
   matrix: ["rows", "columns"],
+  formFields: ["fields"],
 };
 
-/** The lists of an element whose entries carry an answer code. Scale questions have none. */
+/** The lists of an element whose entries carry an answer or field code. Scale questions have none. */
 export const getOptionCodeLists = (
   element: TSurveyElement
-): { key: TOptionListKey; options: TCodedOption[] }[] =>
+): { key: TCodeListKey; options: TCodedOption[] }[] =>
   (OPTION_LISTS_BY_TYPE[element.type] ?? []).map((key) => ({
     key,
     options: (element as unknown as Record<string, TCodedOption[] | undefined>)[key] ?? [],
@@ -94,7 +101,7 @@ export const getElementCodeIssues = (survey: TSurvey): ReadonlyMap<string, TElem
       const option = getOptionCodeLists(element).find((list) => list.key === listKey)?.options[
         optionIdx as number
       ];
-      if (option) entry.options.set(optionIssueKey(listKey as TOptionListKey, option.id), issue);
+      if (option) entry.options.set(optionIssueKey(listKey as TCodeListKey, option.id), issue);
     }
     result.set(element.id, entry);
   }
@@ -128,16 +135,19 @@ export const getBlockCodeIssueKey = (survey: TSurvey, block: TSurveyBlock): stri
     .join(";");
 };
 
+export const CODE_MAX_LENGTH: Record<TCodeKind, number> = {
+  question: QUESTION_CODE_MAX_LENGTH,
+  answer: ANSWER_CODE_MAX_LENGTH,
+  field: FIELD_CODE_MAX_LENGTH,
+};
+
 /**
  * What typing in a code field turns into: lowercase, spaces to `_`, anything but letters, digits and `_`
  * dropped, cut to the length limit. What this cannot settle (a duplicate, a reserved word, a leading digit,
  * `__`) is left for the validator's red error. `changed` says whether the text differs from what was typed.
  */
-export const normalizeCode = (
-  raw: string,
-  kind: "question" | "answer"
-): { value: string; changed: boolean } => {
-  const maxLength = kind === "question" ? QUESTION_CODE_MAX_LENGTH : ANSWER_CODE_MAX_LENGTH;
+export const normalizeCode = (raw: string, kind: TCodeKind): { value: string; changed: boolean } => {
+  const maxLength = CODE_MAX_LENGTH[kind];
   const value = raw
     .toLowerCase()
     .replaceAll(/\s+/g, "_")
@@ -154,7 +164,7 @@ export type TCodeDraft = { value: string; wasNormalized: boolean };
  * the field loses focus (the caller drops the draft then), so the "Changed to …" note does not vanish on
  * the next keystroke that needed no tidying.
  */
-export const typeCode = (draft: TCodeDraft | null, raw: string, kind: "question" | "answer"): TCodeDraft => {
+export const typeCode = (draft: TCodeDraft | null, raw: string, kind: TCodeKind): TCodeDraft => {
   const { value, changed } = normalizeCode(raw, kind);
   return { value, wasNormalized: Boolean(draft?.wasNormalized) || changed };
 };
@@ -163,20 +173,46 @@ export const typeCode = (draft: TCodeDraft | null, raw: string, kind: "question"
 export const getCodeChangedNote = (draft: TCodeDraft | null): string | null =>
   draft?.wasNormalized && draft.value !== "" ? draft.value : null;
 
+/** The number a field code ends in when it is the default one of its question (`q5_2` of `q5`), else null. */
+const getDefaultFieldNumber = (fieldCode: string | undefined, questionCode: string): string | null => {
+  const prefix = `${questionCode}_`;
+  if (!fieldCode?.startsWith(prefix)) return null;
+  const position = fieldCode.slice(prefix.length);
+  return DEFAULT_FIELD_CODE_NUMBER_PATTERN.test(position) ? position : null;
+};
+
 /**
  * The empty string means "not coded yet". The editor's write path (`withFilledCodes`, ENG-6782)
  * then gives the question its default code at once, so clearing a code is how you ask for the default.
+ *
+ * The default field codes of a Form fields question are made from its code, so they follow it: `q5_1`
+ * becomes `contact_1`. One the author typed stays.
  */
-export const setElementCode = (value: string): { code: string | undefined } => ({
-  code: value === "" ? undefined : value,
-});
+export const setElementCode = (
+  element: TSurveyElement,
+  value: string
+): { code: string | undefined; fields?: TSurveyFormField[] } => {
+  const code = value === "" ? undefined : value;
+  if (element.type !== TSurveyElementTypeEnum.FormFields) return { code };
+
+  const previousCode = element.code;
+  if (previousCode === undefined) return { code };
+  return {
+    code,
+    fields: element.fields.map((field) => {
+      const position = getDefaultFieldNumber(field.code, previousCode);
+      if (position === null) return field;
+      return { ...field, code: code === undefined ? undefined : `${code}_${position}` };
+    }),
+  };
+};
 
 export const setOptionCode = (
   element: TSurveyElement,
-  list: TOptionListKey,
+  list: TCodeListKey,
   optionId: string,
   value: string
-): Partial<Record<TOptionListKey, TCodedOption[]>> => {
+): Partial<Record<TCodeListKey, TCodedOption[]>> => {
   const options = getOptionCodeLists(element).find((entry) => entry.key === list)?.options ?? [];
   return {
     [list]: options.map((option) =>
@@ -191,7 +227,7 @@ export const setOptionCode = (
  */
 export const resetElementCodes = (
   element: TSurveyElement
-): { code: undefined } & Partial<Record<TOptionListKey, TCodedOption[]>> => {
+): { code: undefined } & Partial<Record<TCodeListKey, TCodedOption[]>> => {
   const lists = Object.fromEntries(
     getOptionCodeLists(element).map(({ key, options }) => [
       key,

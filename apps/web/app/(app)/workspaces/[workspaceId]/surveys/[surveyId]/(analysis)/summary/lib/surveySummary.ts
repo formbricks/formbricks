@@ -15,6 +15,7 @@ import {
   ZResponseFilterCriteria,
 } from "@formbricks/types/responses";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { listFormFieldAnswers } from "@formbricks/types/surveys/form-fields";
 import { findByLocalizedLabel, matrixRowKeysOf } from "@formbricks/types/surveys/localized-label";
 import {
   type TNotShownRecordKey,
@@ -28,6 +29,7 @@ import {
   TSurveyElementSummaryContactInfo,
   TSurveyElementSummaryDate,
   TSurveyElementSummaryFileUpload,
+  TSurveyElementSummaryFormFields,
   TSurveyElementSummaryHiddenFields,
   TSurveyElementSummaryMultipleChoice,
   TSurveyElementSummaryOpenText,
@@ -1034,6 +1036,33 @@ const createContactInfoAccumulator = (
   };
 };
 
+const createFormFieldsAccumulator = (
+  element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.FormFields }>
+): TElementSummaryAccumulator => {
+  const values = createSampleList<TSurveyElementSummaryFormFields["samples"][number]>();
+  return {
+    add: (response) => {
+      const filled = listFormFieldAnswers(element, response.data[element.id]).flatMap(({ field, value }) =>
+        value === undefined ? [] : [[field.id, value] as const]
+      );
+      if (filled.length === 0) return;
+      values.add(() => ({
+        id: response.id,
+        updatedAt: response.updatedAt,
+        value: Object.fromEntries(filled),
+        contact: response.contact,
+        contactAttributes: response.contactAttributes,
+      }));
+    },
+    finish: () => ({
+      type: TSurveyElementTypeEnum.FormFields,
+      element,
+      responseCount: values.count,
+      samples: values.samples,
+    }),
+  };
+};
+
 const createRankingAccumulator = (
   survey: TSurvey,
   element: Extract<TSurveyElement, { type: TSurveyElementTypeEnum.Ranking }>
@@ -1162,6 +1191,8 @@ const createElementAccumulator = (
       return createAddressAccumulator(element);
     case TSurveyElementTypeEnum.ContactInfo:
       return createContactInfoAccumulator(element);
+    case TSurveyElementTypeEnum.FormFields:
+      return createFormFieldsAccumulator(element);
     case TSurveyElementTypeEnum.Ranking:
       return createRankingAccumulator(survey, element);
     default:

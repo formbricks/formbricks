@@ -139,23 +139,11 @@ describe("checkDocumentPlanResponses: an entry's shape", () => {
       ["too_many_options"],
     ],
     ["an address with no fields", { kind: "address" }, ["too_few_options"]],
+    ["a form with no fields", { kind: "formFields" }, ["too_few_options"]],
     [
-      "an address field with no field named",
-      { kind: "address", options: [opt("B2", "18-24")] },
-      ["invalid_field"],
-    ],
-    [
-      "a contact form naming an address field",
-      { kind: "contactInfo", options: [opt("B2", "18-24", { field: "city" })] },
-      ["invalid_field"],
-    ],
-    [
-      "a contact form naming one field twice",
-      {
-        kind: "contactInfo",
-        options: [opt("B2", "18-24", { field: "email" }), opt("B2", "25-34", { field: "email" })],
-      },
-      ["invalid_field"],
+      "a form with an Other option",
+      { kind: "formFields", options: [opt("B2", "18-24", { isOther: true })] },
+      ["role_not_for_type"],
     ],
     ["a rating on 8 points", { kind: "rating", range: 8 }, ["invalid_range"]],
     ["a CSAT on 7 points", { kind: "csat", range: "7" }, ["invalid_range"]],
@@ -183,6 +171,24 @@ describe("checkDocumentPlanResponses: an entry's shape", () => {
     const { plan } = check([answer(["R2"], [entry("R2", fields)])]);
 
     expect(plan.entries.get("R2")?.range).toBe(range);
+  });
+
+  test.each([
+    ["an address with an option naming no field", "address", [null]],
+    ["a contact form naming an address field", "contactInfo", ["city"]],
+    ["a contact form naming one field twice", "contactInfo", ["email", "email"]],
+  ] as const)("keeps %s as a Form fields question", (_name, kind, fields) => {
+    const texts = ["18-24", "25-34"];
+    const { plan } = check([
+      answer(
+        ["R2"],
+        [entry("R2", { kind, options: fields.map((field, index) => opt("B2", texts[index], { field })) })]
+      ),
+    ]);
+
+    expect(plan.failures.size).toBe(0);
+    expect(plan.entries.get("R2")?.kind).toBe("formFields");
+    expect(plan.entries.get("R2")?.options).toHaveLength(fields.length);
   });
 
   test("keeps an address form's fields, each option naming the field it is", () => {

@@ -2,6 +2,7 @@ import "server-only";
 import { logger } from "@formbricks/logger";
 import type { TResponseData, TResponseOutcome } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { formatZodIssues } from "@/app/api/v3/lib/api-wrapper";
 import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
@@ -863,7 +864,7 @@ function answerValidationIssues(
 
   return Object.entries(errorMap).flatMap(([elementId, errors]) =>
     errors.map((error) => ({
-      name: elementId,
+      name: error.fieldId === undefined ? elementId : toFormFieldPath(elementId, error.fieldId),
       reason: error.message,
       referenceType: "element" as const,
       identifier: error.ruleId,

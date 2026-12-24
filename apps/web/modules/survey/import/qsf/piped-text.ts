@@ -28,8 +28,11 @@ export function collectEmbeddedDataReferences(text: string): string[] {
 export const QSF_RECALL_FALLBACK = "...";
 
 export interface TPipedTextContext {
-  /** The element id a `${q://QIDx/…}` may recall, or `null` when it may not (not earlier, not imported). */
-  recallElement: (ref: string) => string | null;
+  /**
+   * The id a `${q://QIDx/…}` may recall, or `null` when it may not (not earlier, not imported): the
+   * element's, or in a Form fields question the path of the field whose choice id the pipe names.
+   */
+  recallElement: (ref: string, choiceId: string | undefined) => string | null;
   /** The hidden field id an embedded data name became, or `null`. */
   hiddenField: (name: string) => string | null;
   /**
@@ -84,8 +87,8 @@ export function replacePipedText(
     .replaceAll(PLACEHOLDER_END, "")
     .replaceAll(PIPED_TEXT_PATTERN, (_token: string, scheme: string, body: string) => {
       if (context && scheme === "q") {
-        const ref = body.split("/")[0];
-        const id = context.recallElement(ref);
+        const [ref, , choiceId] = body.split("/");
+        const id = context.recallElement(ref, choiceId);
         if (id) return placeholder(recallToken(id));
         if (context.cutQuestion(ref)) {
           removed += 1;

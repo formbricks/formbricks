@@ -14917,7 +14917,7 @@ components:
 
             This is the shared error shape every v3 operation returns, so it lists what the API can emit today and nothing more — `INVALID_PARAM_CODES` in `app/api/v3/lib/response.ts` is the registry, and a code absent from it is dropped before the response is built. Categories for operations that do not exist yet are added with the code that emits them, not ahead of it.
 
-            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. `immutable_question_code` also covers a new `q<number>` at or below the saved maximum, including gaps. Omit the code for automatic assignment. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
+            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, form field codes (refused as `immutable_question_code`), answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. `immutable_question_code` also covers a new `q<number>` at or below the saved maximum, including gaps. Omit the code for automatic assignment. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
 
             `reused_option_text`: on a published survey, an option was given a text that another option of the same list has, or had before it was changed, in that language. Answers are stored as the text the respondent saw, so one answer would match both options. `name` points at the text and `identifier` is the option id.
 
@@ -15826,7 +15826,10 @@ components:
           description: Element id, variable id, hidden field id, or — for `reserved` — the name of an Embedded Data field-catalog entry (`country`, `deviceType`, `utmSource`, …). Reserved names are checked for non-emptiness only, deliberately not against the catalog, so a survey authored against a newer catalog still parses on an older self-hosted deployment.
         meta:
           type: object
-          description: 'On a matrix row condition: `row`, the 0-based position of the row, and `rowId`, its id. The id is read first and wins when the two disagree, so the condition survives reordering; it must be a row of the matrix. Either may be sent alone: the other is filled in on write. Positions stay for the previous release, which reads them only.'
+          description: |
+            On a matrix row condition: `row`, the 0-based position of the row, and `rowId`, its id. The id is read first and wins when the two disagree, so the condition survives reordering; it must be a row of the matrix. Either may be sent alone: the other is filled in on write. Positions stay for the previous release, which reads them only.
+
+            On a condition about a `formFields` element: `fieldId`, the id of the one form field it reads. That field then takes the operators of an `openText` element of its `inputType`. Without it, the condition is about the whole form, which only takes `isSubmitted` and `isSkipped`.
           additionalProperties:
             type: string
       additionalProperties: false
@@ -15969,6 +15972,7 @@ components:
             - ranking
             - contactInfo
             - signature
+            - formFields
         headline:
           $ref: '#/components/schemas/TranslatableText'
         subheader:
@@ -16683,6 +16687,74 @@ components:
               description: Whether the respondent may type their name instead of drawing. The signature is stored as a single PNG image either way.
       unevaluatedProperties: false
       description: Signature element. The respondent draws their signature, or types their name when `allowTypedSignature` is on.
+    SurveyFieldCode:
+      type: string
+      maxLength: 40
+      pattern: ^[a-z][a-z0-9_]*$
+      description: 'Field code, the column name the field carries in exports and its key in webhooks and integrations. Optional: filled in on write from the question code and the field''s position (`q5_1`). Same format as a question code, at most 40 characters, and unique among the survey''s field codes, question codes, Embedded Data names, Question IDs and the export columns other questions derive, ignoring case. Locked once the survey is published.'
+    SurveyFormField:
+      type: object
+      description: One labelled text input inside a `formFields` element. Conditions name a field with the element's id in `value` and the field's id in `meta.fieldId`; recall tokens and link parameters name it by its path, `<element id>.<field id>`.
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]+$
+          description: Stable field id, unique within the element. Answers are keyed by it. Generated when omitted on create and in an inserted block.
+        label:
+          $ref: '#/components/schemas/TranslatableText'
+        placeholder:
+          $ref: '#/components/schemas/TranslatableText'
+        required:
+          type: boolean
+          default: false
+        inputType:
+          type: string
+          enum:
+            - text
+            - email
+            - url
+            - number
+            - phone
+          default: text
+          description: Decides the keyboard, the built-in format check and which logic operators the field takes.
+        longAnswer:
+          type: boolean
+          description: Several lines instead of one. Only applies to `text` fields.
+        code:
+          $ref: '#/components/schemas/SurveyFieldCode'
+        validation:
+          allOf:
+            - $ref: '#/components/schemas/SurveyValidation'
+          description: The field's own rules, joined by its own `logic`. Takes the rules an `openText` element of the same `inputType` takes. The form is valid when every field is.
+      additionalProperties: false
+    SurveyFormFieldsElement:
+      allOf:
+        - $ref: '#/components/schemas/SurveyElementBase'
+        - type: object
+          required:
+            - fields
+          properties:
+            code:
+              $ref: '#/components/schemas/SurveyQuestionCode'
+            type:
+              type: string
+              enum:
+                - formFields
+            required:
+              type: boolean
+              description: 'Derived: `true` when any field is required. The server sets it from `fields` on every write, whatever the request sends.'
+            fields:
+              type: array
+              minItems: 1
+              maxItems: 20
+              description: The form fields, in the order the respondent sees them on one card. Each field's answer is stored, exported and read on its own.
+              items:
+                $ref: '#/components/schemas/SurveyFormField'
+      unevaluatedProperties: false
     SurveyElement:
       oneOf:
         - $ref: '#/components/schemas/SurveyOpenTextElement'
@@ -16703,6 +16775,7 @@ components:
         - $ref: '#/components/schemas/SurveyCsatElement'
         - $ref: '#/components/schemas/SurveyCesElement'
         - $ref: '#/components/schemas/SurveySignatureElement'
+        - $ref: '#/components/schemas/SurveyFormFieldsElement'
       discriminator:
         propertyName: type
         mapping:
@@ -16724,6 +16797,7 @@ components:
           csat: '#/components/schemas/SurveyCsatElement'
           ces: '#/components/schemas/SurveyCesElement'
           signature: '#/components/schemas/SurveySignatureElement'
+          formFields: '#/components/schemas/SurveyFormFieldsElement'
       description: |
         Survey element/question inside a block. Element ids are stable public identifiers used by
         logic, recall strings, response data, quotas, integrations, and analysis. `type` selects the
@@ -19945,6 +20019,7 @@ components:
             - ranking
             - contactInfo
             - signature
+            - formFields
           description: The element's type in the current survey definition. Matches the `type` of the corresponding `SurveyElement`.
         elementLabel:
           type: string
@@ -20340,6 +20415,48 @@ components:
                 additionalProperties: false
       unevaluatedProperties: false
       description: Composite answer whose value is a set of labelled sub-fields. Covers `address` and `contactInfo`. Stored as a positional array of strings, which is why every slot is reported.
+    ResponseAnswerFormFields:
+      allOf:
+        - $ref: '#/components/schemas/ResponseAnswerBase'
+        - type: object
+          required:
+            - fields
+          properties:
+            elementType:
+              type: string
+              enum:
+                - formFields
+            fields:
+              type: array
+              description: 'One entry per form field the respondent filled in, in the order of the current definition. A field left empty has no entry, as it has none in the stored map. Values under a field id the element no longer has come last, with `match: unmatched`.'
+              items:
+                type: object
+                required:
+                  - fieldId
+                  - fieldCode
+                  - fieldLabel
+                  - valueText
+                  - match
+                properties:
+                  fieldId:
+                    type: string
+                    description: 'The stored key, verbatim: the form field''s id. Rebuild the stored value as an object of `fieldId` to `valueText`.'
+                  fieldCode:
+                    type:
+                      - string
+                      - 'null'
+                    description: The field code, the name of the field's export column and webhook key. `null` when the field has none or no longer exists.
+                  fieldLabel:
+                    type: string
+                    description: Field label in the resolved language. Falls back to `fieldId` when the field no longer exists.
+                  valueText:
+                    type: string
+                    description: The submitted text, verbatim, including for a `number` field.
+                  match:
+                    $ref: '#/components/schemas/ResponseValueMatch'
+                additionalProperties: false
+      unevaluatedProperties: false
+      description: Answer to a `formFields` element. Stored as an object keyed by form field id, so reordering or relabelling a field never moves an answer. `match` is `exact` or `unmatched`.
     ResponseAnswer:
       oneOf:
         - $ref: '#/components/schemas/ResponseAnswerText'
@@ -20352,6 +20469,7 @@ components:
         - $ref: '#/components/schemas/ResponseAnswerBooking'
         - $ref: '#/components/schemas/ResponseAnswerMatrix'
         - $ref: '#/components/schemas/ResponseAnswerComposite'
+        - $ref: '#/components/schemas/ResponseAnswerFormFields'
       discriminator:
         propertyName: elementType
         mapping:
@@ -20373,12 +20491,13 @@ components:
           matrix: '#/components/schemas/ResponseAnswerMatrix'
           address: '#/components/schemas/ResponseAnswerComposite'
           contactInfo: '#/components/schemas/ResponseAnswerComposite'
+          formFields: '#/components/schemas/ResponseAnswerFormFields'
       description: |
         One answer, carrying the element's id, its label, its type and its value. `elementType` selects the shape: switch on it rather than probing for which value field is present.
 
         Answers are a **typed array**, not a map keyed by element id, because a consumer holding only a response would otherwise see bare ids and have to fetch the survey and join to learn what was asked — a join that is easy to get wrong and that agent clients cannot make cheaply. The array also separates answers from hidden fields and variables, which the stored representation mixes into one flat map. Non-answer data lives in `embeddedData[]`.
 
-        Several element types share a value shape and therefore a schema — the four numeric scales, the four choice styles, the two composites. All eighteen element types are covered.
+        Several element types share a value shape and therefore a schema — the four numeric scales, the four choice styles, the two composites. All nineteen element types are covered.
 
         Only elements the respondent actually reached appear here. Data whose element has since been deleted appears in `unresolved[]` instead.
     ResponseEmbeddedDatum:
@@ -21642,7 +21761,7 @@ components:
           minLength: 1
           maxLength: 512
           description: |
-            Variable path holding the address: `payload.<path>`, `steps.<stepId>.<path>` or `response.<name>` (a question's answer, an Embedded Data field or a built-in value of the response). Segments `__proto__`, `prototype` and `constructor` are refused.
+            Variable path holding the address: `payload.<path>`, `steps.<stepId>.<path>` or `response.<name>` (a question's answer, a form field as `response.<questionId>.<fieldId>`, an Embedded Data field or a built-in value of the response). Segments `__proto__`, `prototype` and `constructor` are refused.
           example: payload.customer.email
       additionalProperties: false
     WorkflowSendEmailActionConfig:
@@ -22085,7 +22204,7 @@ components:
       additionalProperties: false
     WorkflowDataRef:
       type: object
-      description: 'Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose first segment says where the value comes from: `payload.<path>` (Webhook trigger payload), `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request''s answer) or `response.<name>` (on a Response completed run: a question''s answer, an Embedded Data field, or a built-in value of the response: `responseId`, `surveyId`, `responseLink`, `contactId`, `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`, `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info fields; timestamps are in UTC, the duration is a number, `contactId` needs the contacts licence, and a survey''s own field with a built-in name wins), or `schedule.scheduledAt` and `schedule.date` (on a Schedule run: the scheduled time with the trigger zone''s offset, and that day''s date in the zone). Saving any other path is refused with **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a list resolve as missing. A workflow saved before these rules may still return an older path.'
+      description: 'Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose first segment says where the value comes from: `payload.<path>` (Webhook trigger payload), `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request''s answer) or `response.<name>` (on a Response completed run: a question''s answer, one field of a Form fields question as `response.<questionId>.<fieldId>`, an Embedded Data field, or a built-in value of the response: `responseId`, `surveyId`, `responseLink`, `contactId`, `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`, `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info fields; timestamps are in UTC, the duration is a number, `contactId` needs the contacts licence, and a survey''s own field with a built-in name wins), or `schedule.scheduledAt` and `schedule.date` (on a Schedule run: the scheduled time with the trigger zone''s offset, and that day''s date in the zone). Saving any other path is refused with **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a list resolve as missing. A workflow saved before these rules may still return an older path.'
       required:
         - path
       properties:

@@ -279,7 +279,7 @@ describe("access follows the workspace without touching the list", () => {
     await deliver();
     await expect(levelOf(user(userId))).resolves.toBe("read");
 
-    // Losing the last one removes them from the list for good (ADR-0112): coming back restores nothing.
+    // Losing the last one removes them from the list for good (ADR-0114): coming back restores nothing.
     await prisma.teamUser.delete({ where: { teamId_userId: { teamId: teams.read, userId } } });
     await prisma.teamUser.create({ data: { role: "contributor", teamId: teams.readWrite, userId } });
     await deliver();

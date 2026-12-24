@@ -3,6 +3,7 @@ import {
   collectDeclaredFieldNames,
 } from "@formbricks/types/surveys/declared-field-guard";
 import { type TQuestionCodeHistory, fillMissingCodes } from "@formbricks/types/surveys/fill-missing-codes";
+import { withFormRequiredInBlocks } from "@formbricks/types/surveys/form-fields";
 import { withMatrixConditionIdsInBlocks } from "@formbricks/types/surveys/matrix-conditions";
 
 /**
@@ -13,10 +14,14 @@ import { withMatrixConditionIdsInBlocks } from "@formbricks/types/surveys/matrix
  * added where a writer (an older client, the v1 API, an AI) sent positions only, and the positions are
  * rewritten from the ids after a reorder, so the previous release's pods, which read positions, keep
  * pointing at the same cell during a rolling upgrade.
+ *
+ * And it sets `required` of a Form fields element from its fields, the only place that setting is made.
  */
 export const fillSurveyBlockCodes = <TBlock>(
   blocks: readonly TBlock[],
   declared: TDeclaredFieldSource,
   stored?: TQuestionCodeHistory
 ): TBlock[] =>
-  withMatrixConditionIdsInBlocks(fillMissingCodes(blocks, collectDeclaredFieldNames(declared), stored));
+  withMatrixConditionIdsInBlocks(
+    withFormRequiredInBlocks(fillMissingCodes(blocks, collectDeclaredFieldNames(declared), stored))
+  );
