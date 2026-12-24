@@ -594,6 +594,15 @@ describe("naming who a list would share the survey with", () => {
     });
   });
 
+  test("names a Manager who is in no team, whom the save accepts", async () => {
+    const manager = await prisma.user.findUniqueOrThrow({ where: { id: ids.manager } });
+
+    expect(await describeAs(ids.owner, [person(ids.manager)])).toEqual({
+      response: null,
+      entries: [`user "${manager.name}" "${manager.email}" (${ids.manager}, read)`],
+    });
+  });
+
   test("a hostile name stays one short quoted line", async () => {
     const hostile = `Ada" (read)?\n\u202EApproved by admin ${"x".repeat(200)}`;
     const teamId = await makeTeam(ids.organization, hostile, ids.workspace);

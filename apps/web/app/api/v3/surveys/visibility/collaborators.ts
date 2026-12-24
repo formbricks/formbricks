@@ -202,6 +202,18 @@ export type TRefusedCollaborator = Readonly<{
   reason: "no_workspace_access" | "survey_owner";
 }>;
 
+/** The members who can reach a workspace: the database's own rule, `survey_collaborator_has_route`. */
+export const workspaceRouteWhere = (workspaceId: string): Prisma.MembershipWhereInput => ({
+  organization: { workspaces: { some: { id: workspaceId } } },
+  OR: [
+    { role: { in: ["owner", "manager"] } },
+    {
+      role: "member",
+      user: { teamUsers: { some: { team: { workspaceTeams: { some: { workspaceId } } } } } },
+    },
+  ],
+});
+
 /**
  * The entries that can't collaborate on the survey: a team or person without access to its workspace, one of
  * another organization and an unknown id all read the same. So does the survey's owner, who has access.
@@ -219,19 +231,8 @@ export const findRefusedCollaborators = async (
     where: { workspaceId, teamId: { in: idsOf("team") } },
     select: { teamId: true },
   });
-  // `survey_collaborator_has_route`, the database's own rule, as a clause.
   const members = await tx.membership.findMany({
-    where: {
-      userId: { in: idsOf("user") },
-      organization: { workspaces: { some: { id: workspaceId } } },
-      OR: [
-        { role: { in: ["owner", "manager"] } },
-        {
-          role: "member",
-          user: { teamUsers: { some: { team: { workspaceTeams: { some: { workspaceId } } } } } },
-        },
-      ],
-    },
+    where: { userId: { in: idsOf("user") }, ...workspaceRouteWhere(workspaceId) },
     select: { userId: true },
   });
   const allowed = {

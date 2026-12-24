@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
+import { workspaceRouteWhere } from "./collaborators";
 import { type TVisibilityOperationParams, authorizeVisibilityCaller } from "./operations";
 import type { TV3SurveyCollaboratorInput } from "./schemas";
 
@@ -21,8 +22,8 @@ const quoteForPrompt = (text: string): string => {
 /**
  * Who a requested collaborators list names, one line per entry in its order, for the prompt that asks before
  * sharing: an id alone doesn't tell a person who gets access. Open to whoever may change the survey's
- * visibility, and only for teams and people of its workspace, the ones they can already look up as
- * candidates. Any other id is said to be unknown; the save refuses it.
+ * visibility, and only for teams and people with access to its workspace, the ones the save accepts. Any
+ * other id is said to be unknown; the save refuses it.
  */
 export async function describeRequestedCollaborators(
   params: TVisibilityOperationParams & Readonly<{ collaborators: ReadonlyArray<TV3SurveyCollaboratorInput> }>
@@ -36,24 +37,22 @@ export async function describeRequestedCollaborators(
 
     const idsOf = (type: TV3SurveyCollaboratorInput["type"]) =>
       collaborators.filter((entry) => entry.type === type).map(({ id }) => id);
-    const [teams, users] = await Promise.all([
+    const [teams, members] = await Promise.all([
       prisma.team.findMany({
         where: { id: { in: idsOf("team") }, workspaceTeams: { some: { workspaceId } } },
         select: { id: true, name: true },
       }),
-      prisma.user.findMany({
-        where: {
-          id: { in: idsOf("user") },
-          teamUsers: { some: { team: { workspaceTeams: { some: { workspaceId } } } } },
-        },
-        select: { id: true, name: true, email: true },
+      prisma.membership.findMany({
+        where: { userId: { in: idsOf("user") }, ...workspaceRouteWhere(workspaceId) },
+        select: { user: { select: { id: true, name: true, email: true } } },
       }),
     ]);
-    const labels = new Map([
-      ...teams.map(({ id, name }) => [`team ${id}`, quoteForPrompt(name)] as const),
-      ...users.map(
-        ({ id, name, email }) => [`user ${id}`, `${quoteForPrompt(name)} ${quoteForPrompt(email)}`] as const
-      ),
+    const labels = new Map<string, string>([
+      ...teams.map(({ id, name }): [string, string] => [`team ${id}`, quoteForPrompt(name)]),
+      ...members.map(({ user: { id, name, email } }): [string, string] => [
+        `user ${id}`,
+        `${quoteForPrompt(name)} ${quoteForPrompt(email)}`,
+      ]),
     ]);
 
     return {
