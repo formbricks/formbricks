@@ -20,11 +20,16 @@ properties:
       catalog still parses on an older self-hosted deployment.
   meta:
     type: object
-    description: >-
+    description: >
       On a matrix row condition: `row`, the 0-based position of the row, and `rowId`, its id. The id
       is read first and wins when the two disagree, so the condition survives reordering; it must be a
       row of the matrix. Either may be sent alone: the other is filled in on write. Positions stay for
       the previous release, which reads them only.
+
+
+      On a condition about a `formFields` element: `fieldId`, the id of the one form field it reads. That
+      field then takes the operators of an `openText` element of its `inputType`. Without it, the
+      condition is about the whole form, which only takes `isSubmitted` and `isSkipped`.
     additionalProperties:
       type: string
 additionalProperties: false

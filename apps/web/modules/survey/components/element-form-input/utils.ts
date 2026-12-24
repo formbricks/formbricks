@@ -26,7 +26,7 @@ const RECALL_EXCLUDED_ELEMENT_TYPES = new Set<TSurveyElementTypeEnum>([
 export const isRecallExcludedElementType = (element: Pick<TSurveyElement, "type">): boolean =>
   RECALL_EXCLUDED_ELEMENT_TYPES.has(element.type);
 
-/** Whether a question's Required switch is locked: always for a CTA, and for an address or contact info question by its fields. */
+/** Whether a question's Required switch is locked: always for a CTA, and by its fields for an address or contact info question. */
 export const isRequiredToggleDisabled = (currentElement: TSurveyElement | undefined): boolean => {
   if (!currentElement) return false;
 

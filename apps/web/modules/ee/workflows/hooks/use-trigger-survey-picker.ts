@@ -1,6 +1,7 @@
 "use client";
 
 import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { replaceRecallInfoWithUnderline, replaceRecallTokens } from "@/lib/utils/recall";
 import { getApiData } from "@/modules/api/lib/internal-api-client";
@@ -87,13 +88,32 @@ export const rawElementsFromBlocks = (blocks: unknown): unknown[] =>
     return Array.isArray(elements) ? elements : [];
   });
 
+/** The labels of a Form fields question's fields, each under its path (`<question id>.<field id>`). */
+const collectFormFieldLabels = (
+  elementId: string,
+  fields: unknown,
+  defaultLanguage: string,
+  labels: TRecallLabels
+): void => {
+  for (const field of Array.isArray(fields) ? fields : []) {
+    const { id, label } = (field ?? {}) as { id?: unknown; label?: unknown };
+    const text = pickDefaultLanguageString(label, defaultLanguage);
+    if (typeof id === "string" && text) labels.set(toFormFieldPath(elementId, id), getTextContent(text));
+  }
+};
+
 export const collectElementLabels = (blocks: unknown, defaultLanguage: string): TRecallLabels => {
   const labels: TRecallLabels = new Map();
   for (const element of rawElementsFromBlocks(blocks)) {
-    const { id, headline } = (element ?? {}) as { id?: unknown; headline?: unknown };
+    const { id, headline, fields } = (element ?? {}) as {
+      id?: unknown;
+      headline?: unknown;
+      fields?: unknown;
+    };
     if (typeof id !== "string" || !id) continue;
     const headlineText = pickDefaultLanguageString(headline, defaultLanguage);
     if (headlineText) labels.set(id, getTextContent(headlineText));
+    collectFormFieldLabels(id, fields, defaultLanguage, labels);
   }
   return labels;
 };

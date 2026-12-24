@@ -279,6 +279,31 @@ describe("formatValidationErrorsForV2Api", () => {
   });
 });
 
+describe("errors about one form field", () => {
+  const errorMap: TValidationErrorMap = {
+    details: [
+      { ruleId: "required", ruleType: "minLength", message: "Required", fieldId: "org" },
+      { ruleId: "email", ruleType: "email", message: "Invalid email", fieldId: "email" },
+      { ruleId: "max", ruleType: "maxLength", message: "Too long", fieldId: "email" },
+    ],
+  };
+
+  test("V2 names the field in the path and the meta", () => {
+    expect(formatValidationErrorsForV2Api(errorMap)[0]).toEqual({
+      field: "response.data.details.org",
+      issue: "Required",
+      meta: { elementId: "details", ruleId: "required", ruleType: "minLength", fieldId: "org" },
+    });
+  });
+
+  test("V1 has one entry per field", () => {
+    expect(formatValidationErrorsForV1Api(errorMap)).toEqual({
+      "response.data.details.org": "Required",
+      "response.data.details.email": "Invalid email; Too long",
+    });
+  });
+});
+
 describe("formatValidationErrorsForV1Api", () => {
   test("should convert error map to V1 API format", () => {
     const errorMap: TValidationErrorMap = {

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-resolver";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
@@ -74,6 +75,12 @@ export const FollowUpItem = ({
     const questions = getElementsFromBlocks(localSurvey.blocks);
 
     const matchedQuestion = questions.find((question) => {
+      if (question.type === TSurveyElementTypeEnum.FormFields) {
+        return question.fields.some(
+          (field) => field.inputType === "email" && toFormFieldPath(question.id, field.id) === to
+        );
+      }
+
       if (question.id !== to) {
         return false;
       }

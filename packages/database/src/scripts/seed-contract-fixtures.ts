@@ -206,6 +206,27 @@ async function seedSurveyLanguages(surveyId: string, codes: readonly string[]): 
 }
 
 /**
+ * A Form fields question on the read survey, so `GET /api/v3/surveys/{surveyId}` returns a `fields` list
+ * and the response reads return a per-field answer, both checked against the contract.
+ */
+const READ_SURVEY_FORM = {
+  id: "organization",
+  type: "formFields",
+  headline: { default: "Contract fixture form" },
+  required: false,
+  fields: [
+    {
+      id: "name",
+      label: { default: "Organization name" },
+      required: false,
+      inputType: "text",
+      code: "org_1",
+    },
+    { id: "website", label: { default: "Website" }, required: false, inputType: "url", code: "org_2" },
+  ],
+} as const;
+
+/**
  * One response on the read survey, so the three response reads have something to return.
  *
  * Without it `GET /api/v3/responses` and `/count` answer a valid but empty page, and
@@ -232,7 +253,10 @@ async function seedResponse(id: string, surveyId: string): Promise<void> {
     // the fallback branch in every body. `z.string().nullable()` accepts that, so nothing failed — the
     // fixture was schema-valid and had quietly stopped describing the ordinary payload.
     language: READ_SURVEY_LANGUAGES[0],
-    data: { [elementId]: "Contract fixture answer" },
+    data: {
+      [elementId]: "Contract fixture answer",
+      [READ_SURVEY_FORM.id]: { name: "Contract Inc.", website: "https://example.com" },
+    },
     ttc: { [elementId]: 1500, _total: 1500 },
     meta: { source: "link" },
     // ENG-6973: a calculated true/false field's stored boolean, so the read returns a boolean
@@ -268,7 +292,9 @@ async function seedSurvey(
   // The block operations need at least two blocks: one to address and one left over, since removing
   // the last block is (correctly) rejected.
   blockCount = 1,
-  blockIds?: readonly { id: string; elementId: string }[]
+  blockIds?: readonly { id: string; elementId: string }[],
+  /** Added after the first block's own question. */
+  extraElements: readonly object[] = []
 ): Promise<void> {
   const blocks = Array.from({ length: blockCount }, (_unused, index) => ({
     id: blockIds?.[index]?.id ?? (index === 0 ? `${id}block` : `${id}block${String(index + 1)}`),
@@ -281,6 +307,7 @@ async function seedSurvey(
         headline: { default: "Contract fixture question" },
         required: false,
       },
+      ...(index === 0 ? extraElements : []),
     ],
   })) as unknown as TSurveyBlocks;
 
@@ -1146,7 +1173,9 @@ async function main(): Promise<void> {
     );
   }
 
-  await seedSurvey(CONTRACT_IDS.SURVEY_READ, "Contract fixture — read", false);
+  await seedSurvey(CONTRACT_IDS.SURVEY_READ, "Contract fixture — read", false, 1, undefined, [
+    READ_SURVEY_FORM,
+  ]);
   await seedSurveyLanguages(CONTRACT_IDS.SURVEY_READ, READ_SURVEY_LANGUAGES);
   await seedResponse(CONTRACT_IDS.RESPONSE_READ, CONTRACT_IDS.SURVEY_READ);
   // Its own response, so marking and restoring cannot change what the read operations return.

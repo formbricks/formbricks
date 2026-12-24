@@ -74,6 +74,35 @@ describe("prepareV3SurveyPatchInput published lock (ENG-6783)", () => {
     expect(params).toEqual([expect.objectContaining({ code, name, referenceType: "element" })]);
   });
 
+  test("refuses a changed form field code on a published survey, by its path", () => {
+    const formBlock = (code: string) => ({
+      id: "clbk1234567890123456789012",
+      name: "Main Block",
+      elements: [
+        {
+          id: "org",
+          type: "formFields",
+          headline: { "en-US": "Your organization", "de-DE": "Ihre Organisation" },
+          required: false,
+          code: "org",
+          fields: [{ id: "name", label: { "en-US": "Name", "de-DE": "Name" }, required: false, code }],
+        },
+      ],
+    });
+    const stored = {
+      ...survey,
+      status: "inProgress" as const,
+      blocks: ZV3CreateSurveyBody.parse({ ...rawCreateBody, blocks: [formBlock("org_1")] }).blocks,
+    };
+
+    expect(invalidParamsOf(stored, [formBlock("org_name")])).toEqual([
+      expect.objectContaining({
+        code: "immutable_question_code",
+        name: "blocks.0.elements.0.fields.0.code",
+      }),
+    ]);
+  });
+
   describe("unlocked option texts (ADR 0069)", () => {
     const renamed = [{ ...apple, label: { "en-US": "Apples", "de-DE": "Äpfel" } }, pear, plum];
     const unlock = (language: string) => ({

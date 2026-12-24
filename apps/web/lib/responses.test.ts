@@ -534,3 +534,38 @@ describe("Response Processing", () => {
     });
   });
 });
+
+describe("form fields answers", () => {
+  const formSurvey = {
+    id: "survey1",
+    languages: [
+      { default: true, enabled: true, language: { code: "en" } },
+      { default: false, enabled: true, language: { code: "de" } },
+    ],
+    blocks: [
+      {
+        id: "block1",
+        elements: [
+          {
+            id: "form",
+            type: TSurveyElementTypeEnum.FormFields,
+            headline: { default: "About you" },
+            fields: [
+              { id: "company", label: { default: "Company", de: "Firma" }, inputType: "text" },
+              { id: "seats", label: { default: "Seats", de: "Plätze" }, inputType: "number" },
+            ],
+          },
+        ],
+      },
+    ],
+  } as unknown as TSurvey;
+  const mappingOf = (language: string, data: Record<string, string>) =>
+    getElementResponseMapping(formSurvey, { language, data: { form: data } } as unknown as Parameters<
+      typeof getElementResponseMapping
+    >[1]);
+
+  test("reads as one `Label: value` line per filled field, labelled in the response's language", () => {
+    expect(mappingOf("en", { seats: "12", company: "Acme" })[0].response).toBe("Company: Acme\nSeats: 12");
+    expect(mappingOf("de", { company: "Acme" })[0].response).toBe("Firma: Acme");
+  });
+});

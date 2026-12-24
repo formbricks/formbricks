@@ -439,6 +439,7 @@ checksums:
     common/finish: ffa7a10f71182b48fefed7135bee24fa
     common/finished_at: 2281b64f23aa8915555dccaf33f1cfec
     common/first_name: 9a22c348ecef9bbdb8934eb2e6fb873c
+    common/form_field_n: 672535b2df4e42bb69cf5798ddcffd6b
     common/formbricks_homepage: 95a78e9e1812a97221d1f69015561e68
     common/formbricks_version: 9ecc3fce87af07fbb2ed51509fda88aa
     common/free_with_lite: c54959e9b147111f8feaf29b8e00ad85
@@ -1434,6 +1435,8 @@ checksums:
     templates/file_upload_description: 9f7ab498805860da98100eee9a196f20
     templates/finish: ffa7a10f71182b48fefed7135bee24fa
     templates/follow_ups_modal_action_body: 7a92f9d27e4c476a56b84fc500a88639
+    templates/form_fields: 6574d82b96e0cace6f75019fa3088499
+    templates/form_fields_description: 8678bb64fbe639f7c5b19a4c39a1c60a
     templates/free_text: eb413ebfd6e4ecf5653804016b7771c4
     templates/free_text_description: e31985b7c5220d6fe2cac12ccc632fc8
     templates/free_text_placeholder: 37ee9c84f3777b9220d4faec1e1c78ee
@@ -4775,6 +4778,7 @@ checksums:
     workspace/surveys/edit/add_ending_below: e2f0fdf73d7ce4e1cc442952ccab4f19
     workspace/surveys/edit/add_fallback_placeholder: 0e77ea487ddd7bc7fc2f1574b018dc08
     workspace/surveys/edit/add_fallback_placeholder_optional: 127f372d29c11620e50b76437fe8dda9
+    workspace/surveys/edit/add_field: dc802a39c55c111c7c9639c6fe5c4292
     workspace/surveys/edit/add_highlight_border: 66f52b21fbb9aa6561c98a090abaaf8f
     workspace/surveys/edit/add_highlight_border_description: fe548fe03ea10ef5cd9e553d6812b3c2
     workspace/surveys/edit/add_logic: f234c9f1393a9ed4792dfbd15838c951
@@ -5003,6 +5007,7 @@ checksums:
     workspace/surveys/edit/delete_block: c00617cb0724557e486304276063807a
     workspace/surveys/edit/delete_choice: fd750208d414b9ad8c980c161a0199e1
     workspace/surveys/edit/delete_ending_card: e614a2577ec1442cd75483ee081b2d70
+    workspace/surveys/edit/delete_field: 62fdb8fe847d92f3f8cee71609040f5d
     workspace/surveys/edit/desktop_preview: 82b1f64f71f7fdc8a5730b34ef3c806e
     workspace/surveys/edit/disable_the_visibility_of_survey_progress: c5261ba36c6f22edf9f6a5e96559c28c
     workspace/surveys/edit/display_an_estimate_of_completion_time_for_survey: 03f0a816569399c1c61d08dbc913de06
@@ -5058,7 +5063,11 @@ checksums:
     workspace/surveys/edit/expand_preview: 062c26be1df63da33cce04acc04cf804
     workspace/surveys/edit/external_urls_paywall_tooltip: 90c509d8000eb7597aa38749d13df2b9
     workspace/surveys/edit/fallback_missing: 43dbedbe1a178d455e5f80783a7b6722
+    workspace/surveys/edit/field_input_type: fa13052df7aeb91865c7791b9c009a3e
+    workspace/surveys/edit/field_label: 5690a11330820fb215fd377b23993e08
     workspace/surveys/edit/field_label_shuffle_option: bfe6d1a9b805c68736e8cb949044d3c2
+    workspace/surveys/edit/field_placeholder: d5bb3172b8143796740f6c6548561007
+    workspace/surveys/edit/field_required: 8c5a715bb6ff18f6306d36224c2f1111
     workspace/surveys/edit/first_name: 9a22c348ecef9bbdb8934eb2e6fb873c
     workspace/surveys/edit/five_points_recommended: e2c8118163da89284046638ca9832914
     workspace/surveys/edit/flow/about_before_first_question: 7057ef40c76a5ca5194907dfff7c33b0
@@ -5256,6 +5265,8 @@ checksums:
     workspace/surveys/edit/follow_ups_restricted_description: 3eae8a7cdf1384996827cad0006bfd56
     workspace/surveys/edit/follow_ups_restricted_title: a3dafe171990dbe712706e9857dee4b4
     workspace/surveys/edit/follow_ups_upsell_description: 91b3faffc9a5563a094b40a46cc3c0ec
+    workspace/surveys/edit/form_fields_group: dc5e476f6beca227b505d21489e8d365
+    workspace/surveys/edit/form_fields_whole_form: adc9174196176f63bb2ff17aece2b2bc
     workspace/surveys/edit/formbricks_sdk_is_not_connected: 35165b0cac182a98408007a378cc677e
     workspace/surveys/edit/four_points: b289628a6b8a6cd0f7d17a14ca6cd7bf
     workspace/surveys/edit/heading: 79e9dfa461f38a239d34b9833ca103f1
@@ -5380,6 +5391,7 @@ checksums:
     workspace/surveys/edit/logic_jump_destination_missing: b21842473f9dbb8b0d8a19c0413ef6ad
     workspace/surveys/edit/logo_this_survey_only: ed3d11487884d57f1e57f557a81526bd
     workspace/surveys/edit/long_answer: 3a97f8d2e90aba6e679917a0c5670c53
+    workspace/surveys/edit/long_answer_text_only: 540dabfae1b6fb6bc3f20b3caee31c0c
     workspace/surveys/edit/long_answer_toggle_description: 86bcdfeb74d9825c2f2d5a215e92d111
     workspace/surveys/edit/lower_label: 5f11e051e8434ca7d06e6490a121334b
     workspace/surveys/edit/make_default: ba5d708e6fbd731d222f6261d77b1594
@@ -5391,6 +5403,8 @@ checksums:
     workspace/surveys/edit/matrix_rows: 8f41f34e6ca28221cf1ebd948af4c151
     workspace/surveys/edit/max_file_size: 3d35a22048f4d22e24da698fb5fb77d7
     workspace/surveys/edit/max_file_size_limit_is_mb: 183aecf2f5bb17cd13cf048a2a725b4a
+    workspace/surveys/edit/max_form_fields: dc7e07644506b2039c52b2aa98b24afe
+    workspace/surveys/edit/min_form_fields: f5b6d785701b645265995e564eb21c45
     workspace/surveys/edit/missing_first: a0c8802636ade7bac86a0dacba00b8d4
     workspace/surveys/edit/missing_label/choice_image_alt_text: b3c79212f5df722f5c28e8503cbe2fb7
     workspace/surveys/edit/missing_label/in_question: 851bfe3a4369309e943eeacaa9d736a4
@@ -5506,6 +5520,7 @@ checksums:
     workspace/surveys/edit/remove_and_change_default: 0afda5be3027bc0465f6336bacbfa3c5
     workspace/surveys/edit/remove_description: b52de820b4bbcb354eb62246c4112a9a
     workspace/surveys/edit/remove_translations: 72db24f9aece8bd524a9f35fdeb56382
+    workspace/surveys/edit/reorder_field: 129929deb6ba7e4c98a626ca8e199717
     workspace/surveys/edit/require_answer: 72c6cb994c613c5ce8e4c3230d15c836
     workspace/surveys/edit/required: 04d7fb6f37ffe0a6ca97d49e2a8b6eb5
     workspace/surveys/edit/reset_all_codes: 879aec1e6069ece3fc5fb2672d138441
@@ -5900,6 +5915,8 @@ checksums:
     workspace/surveys/export/logic/or: 7b133c38bec0d5ee23cc6bcf9a8de50b
     workspace/surveys/export/logic/preselect_answer: 7425ad0a1415eb48e57bbe9168ababd9
     workspace/surveys/export/logic/question: 9f482f027ffafe2254f4e3961f939b61
+    workspace/surveys/export/logic/question_field: c9905b1516ea2650c79dccc3ef06a2ee
+    workspace/surveys/export/logic/question_field_named: 550f4e389b41f8bd909ad0389c5a7b02
     workspace/surveys/export/logic/question_named: 18389c1429ed24d44da8ba2167db67e4
     workspace/surveys/export/logic/question_row: 61b4e50bcf002c4be20ed57833a0cd05
     workspace/surveys/export/logic/question_row_named: 627df1b561dbe4eaaeeb1d8293cb505b

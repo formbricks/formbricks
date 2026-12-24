@@ -69,6 +69,8 @@ const getFieldLabel = (fieldPath: PropertyKey[], t: TFunction): string => {
     const n = index + 1;
     if (nested === "imageAltText")
       return t("workspace.surveys.edit.missing_label.choice_image_alt_text", { n });
+    if (collection === "fields" && nested === "placeholder")
+      return t("common.field_placeholder", { field: t("common.form_field_n", { n }) });
     return t(collectionKey, { n });
   }
 

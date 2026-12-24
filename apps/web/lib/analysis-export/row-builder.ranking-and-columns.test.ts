@@ -383,3 +383,43 @@ describe("option bases (ENG-6937)", () => {
     expect(cells()).toMatchObject({ q2_1: 1, q2_2: 0, q2_3: 0 });
   });
 });
+
+describe("form fields", () => {
+  const form = element({
+    id: "form",
+    code: "q5",
+    type: "formFields",
+    headline: i18n("About you", "عنك"),
+    fields: [
+      { id: "company", code: "firm", label: i18n("Company", "الشركة"), required: true, inputType: "text" },
+      { id: "seats", label: i18n("Seats"), required: false, inputType: "number" },
+    ],
+  });
+
+  test("each field is a column named by its field code, read like open text of its input type", () => {
+    const { names, cells, builder } = run(
+      [form],
+      [
+        response({ form: { company: "Acme", seats: "12" } }),
+        response({ form: { company: "Acme" } }),
+        response({}),
+      ]
+    );
+    expect(names).toEqual(expect.arrayContaining(["firm", "q5_1"]));
+    expect(names).not.toContain("q5");
+    expect(cells(0)).toMatchObject({ firm: "Acme", q5_1: 12 });
+    expect(cells(1)).toMatchObject({ firm: "Acme", q5_1: null });
+    expect(cells(2)).toMatchObject({ firm: null, q5_1: null });
+    expect(builder.columns.find(({ name }) => name === "firm")?.formField).toEqual({
+      id: "company",
+      label: "Company",
+    });
+  });
+
+  test("text and codes are the same cells, as nothing in a form is coded", () => {
+    const { rows, names } = run([form], [response({ form: { company: "Acme" } })], { answers: "both" });
+    const at = names.indexOf("firm");
+    expect(rows[0].codes?.[at]).toBe("Acme");
+    expect(rows[0].labels?.[at]).toBe("Acme");
+  });
+});

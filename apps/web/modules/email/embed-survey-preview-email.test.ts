@@ -12,6 +12,7 @@ import {
   EMBED_SURVEY_PREVIEW_CHOICE_IDS,
   EMBED_SURVEY_PREVIEW_CONTACT_PLACEHOLDERS,
   EMBED_SURVEY_PREVIEW_CTA_URL,
+  EMBED_SURVEY_PREVIEW_FORM_LABELS,
   EMBED_SURVEY_PREVIEW_HEADLINE,
   EMBED_SURVEY_PREVIEW_LOCALE,
   EMBED_SURVEY_PREVIEW_MATRIX_COLUMNS,
@@ -174,6 +175,12 @@ const runtimeCoverageCases = [
       EMBED_SURVEY_PREVIEW_CONTACT_PLACEHOLDERS.email,
       EMBED_SURVEY_PREVIEW_CONTACT_PLACEHOLDERS.company,
     ],
+    expectedHrefFragments: ["preview=true"],
+  },
+  {
+    name: "form fields",
+    type: TSurveyElementTypeEnum.FormFields,
+    expectedTexts: [EMBED_SURVEY_PREVIEW_FORM_LABELS.team, EMBED_SURVEY_PREVIEW_FORM_LABELS.seats],
     expectedHrefFragments: ["preview=true"],
   },
   {

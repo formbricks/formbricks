@@ -8,6 +8,7 @@ import {
   autoMapCsvSourceFields,
   canReimportHistoricalData,
   getMappedSurveyIds,
+  getSelectableQuestionIds,
   getSelectionElementScope,
   notifyImportResult,
   sumImportTotals,
@@ -282,6 +283,25 @@ describe("getSelectionElementScope", () => {
   test("ignores an unticked unsupported question", () => {
     // q-file is a file upload, which the server cannot map, so leaving it out still covers everything.
     expect(getSelectionElementScope(survey, ["q-nps", "q-open"])).toBe("all");
+  });
+
+  test("form fields start unticked and never count against `all`", () => {
+    const withForm = makeUnifySurvey({
+      elements: [
+        element("q-nps", TSurveyElementTypeEnum.NPS),
+        element("form.company", TSurveyElementTypeEnum.FormFields),
+      ],
+    });
+    expect(getSelectableQuestionIds(withForm)).toEqual(["q-nps"]);
+    expect(getSelectionElementScope(withForm, ["q-nps"])).toBe("all");
+    expect(getSelectionElementScope(withForm, ["form.company"])).toBe("specific");
+  });
+
+  test("a survey with only form fields to map is always specific, like on the server", () => {
+    const formOnly = makeUnifySurvey({
+      elements: [element("form.company", TSurveyElementTypeEnum.FormFields)],
+    });
+    expect(getSelectionElementScope(formOnly, ["form.company"])).toBe("specific");
   });
 
   test("returns null when the survey has no selectable questions", () => {

@@ -5,6 +5,7 @@ import { isObjectPrototypeName } from "../safe-identifier";
 import { ZAllowedFileExtension } from "../storage";
 import { TSurveyElementTypeEnum } from "./constants";
 import { MAX_EARLIER_LABELS_PER_LANGUAGE, OPTION_LIST_KEYS } from "./earlier-labels";
+import { FORM_FIELD_ID_PATTERN, MAX_FORM_FIELDS } from "./form-fields";
 import { ZConditionGroup } from "./logic";
 import { FORBIDDEN_IDS } from "./validation";
 import { ZValidationRules } from "./validation-rules";
@@ -488,6 +489,65 @@ export const ZSurveyContactInfoElement = ZSurveyQuestionElementBase.extend({
 
 export type TSurveyContactInfoElement = z.infer<typeof ZSurveyContactInfoElement>;
 
+/**
+ * One form field of a Form fields element (GLOSSARY "Form field"). `id` keys its answer, so it is never
+ * shown and never changes; `code` is what exports, webhooks and integrations call it.
+ */
+export const ZSurveyFormField = z.object({
+  id: z
+    .string()
+    .min(1)
+    .regex(FORM_FIELD_ID_PATTERN, {
+      error: "Form field id not allowed, use only alphanumeric characters, hyphens, or underscores.",
+    })
+    .refine((id) => !isObjectPrototypeName(id), { error: "Form field id is not allowed" }),
+  label: ZI18nString,
+  placeholder: ZI18nString.optional(),
+  required: z.boolean().prefault(false),
+  inputType: ZSurveyOpenTextElementInputType.prefault("text"),
+  /** Several lines instead of one. Only a `text` field can be long; ignored on every other input type. */
+  longAnswer: z.boolean().optional(),
+  code: ZElementCode,
+  /** The field's own rules, joined by its own All / Any switch. Every field of the form must pass. */
+  validation: ZValidation.optional(),
+});
+
+export type TSurveyFormField = z.infer<typeof ZSurveyFormField>;
+
+// Form fields Element
+export const ZSurveyFormFieldsElement = ZSurveyQuestionElementBase.extend({
+  type: z.literal(TSurveyElementTypeEnum.FormFields),
+  fields: z
+    .array(ZSurveyFormField)
+    .min(1, { error: "Form fields Element must have at least one field" })
+    .max(MAX_FORM_FIELDS, {
+      error: `Form fields Element can have at most ${String(MAX_FORM_FIELDS)} fields`,
+    }),
+}).superRefine((data, ctx) => {
+  // Integrations map a contact attribute as `person.<key>`, which would read the same as this form's fields.
+  if (data.id === "person") {
+    ctx.addIssue({
+      code: "custom",
+      message: `A Form fields question cannot have the id "person"`,
+      path: ["id"],
+    });
+  }
+
+  const seen = new Set<string>();
+  data.fields.forEach((field, index) => {
+    if (seen.has(field.id)) {
+      ctx.addIssue({
+        code: "custom",
+        message: `Form field id "${field.id}" is used twice. Ids must be unique within a question.`,
+        path: ["fields", index, "id"],
+      });
+    }
+    seen.add(field.id);
+  });
+});
+
+export type TSurveyFormFieldsElement = z.infer<typeof ZSurveyFormFieldsElement>;
+
 // CSAT Element
 export const ZSurveyCsatElement = ZSurveyQuestionElementBase.extend({
   type: z.literal(TSurveyElementTypeEnum.CSAT),
@@ -536,6 +596,7 @@ export const ZSurveyElement = z.discriminatedUnion("type", [
   ZSurveyCsatElement,
   ZSurveyCesElement,
   ZSurveySignatureElement,
+  ZSurveyFormFieldsElement,
 ]);
 
 export type TSurveyElement = z.infer<typeof ZSurveyElement>;
