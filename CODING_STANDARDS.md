@@ -276,8 +276,9 @@ are under "API Design", caps on what a caller sends under "Input Limits", and te
 - Log a caught error through `loggableError` (`apps/web/lib/utils/loggable-error.ts`): its name and frames,
   never its message. A message can carry prompts, file text, OAuth codes or respondent answers.
   `pnpm lint` and CI reject raw logs inside a `catch` across the repo (`formbricks/loggable-error`).
-  The pre-commit hook checks every line of each staged file. Test files are exempt. Review still
-  catches cases the rule cannot see, such as an error passed to a helper that logs it.
+  The pre-commit hook checks every line of the staged files it lints. Test files and two applied
+  migrations listed in `packages/database/oxlint.config.ts` are exempt. Review still catches cases
+  the rule cannot see, such as an error passed to a helper that logs it.
   The migration runner may append a fixed diagnostic from
   `PrismaCliTlsConfigError.logHint` through `failureSummary`.
 
