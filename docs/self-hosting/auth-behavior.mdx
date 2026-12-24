@@ -6,7 +6,7 @@ icon: "user"
 
 ## Overview
 
-In self-hosted Formbricks, user management and authentication can be customized using environment variables. By default, self-hosted instances have user signup disabled, and only organization owners, managers and team admins can invite new users. The behavior of the authentication and invitation flow can be further controlled using the following environment variables:
+In self-hosted Formbricks, user management and authentication can be customized using environment variables. By default, self-hosted instances have user signup disabled, and only organization owners, managers and team admins can invite new users. The first administrator of a new instance needs the [setup token](/self-hosting/setup/setup-token). The behavior of the authentication and invitation flow can be further controlled using the following environment variables:
 
 - `AUTH_SKIP_INVITE_FOR_SSO`
 - `AUTH_SSO_DEFAULT_TEAM_ID`
@@ -52,7 +52,7 @@ In self-hosted Formbricks, user management and authentication can be customized 
 - **Description:**
   - Every new user who signs up via SSO joins this organization, without an invitation. You don't need `AUTH_SKIP_INVITE_FOR_SSO`.
   - It takes priority over `AUTH_SSO_DEFAULT_TEAM_ID`. When both are set, new users join the organization but aren't added to the team.
-  - If the organization doesn't exist, Formbricks creates it under this ID when the instance's first user signs up via SSO, and makes that user its owner. Anyone else signs up without an organization until it exists. If `SETUP_TOKEN` is set, the first user can't sign up via SSO: finish the setup with the token first.
+  - If the organization doesn't exist, Formbricks creates it under this ID when the instance's first user signs up via SSO, and makes that user its owner. Anyone else signs up without an organization until it exists. The first user has to enter the [setup token](/self-hosting/setup/setup-token) on the setup page first, and SSO is only offered there if the license is already active.
   - It only applies at sign-up. Existing users keep their organizations and roles.
 - **Use case:**
   - Set this when your identity provider already decides who may use Formbricks and everyone belongs in one organization.

@@ -21,6 +21,13 @@ vi.mock("@/lib/env", () => ({
   warnOnAuthSecretRisks: mockWarnOnAuthSecretRisks,
 }));
 
+const mockAnnounceSetupTokenOnBoot = vi.fn();
+const mockWarnOnE2eTestingInProduction = vi.fn();
+vi.mock("./lib/instance/setup-token-announcement", () => ({
+  announceSetupTokenOnBoot: mockAnnounceSetupTokenOnBoot,
+  warnOnE2eTestingInProduction: mockWarnOnE2eTestingInProduction,
+}));
+
 const mockCaptureRequestError = vi.fn();
 const mockGetClient = vi.fn();
 const mockAddEventProcessor = vi.fn();
@@ -145,6 +152,17 @@ describe("instrumentation register", () => {
     expect(mockWarnOnPlainChatMisconfiguration).toHaveBeenCalledTimes(1);
   });
 
+  // ENG-7531: a first install boots before its migrations are done, so the announcement keeps retrying.
+  test("announces the setup token without waiting for it", async () => {
+    mockAnnounceSetupTokenOnBoot.mockReturnValue(new Promise(() => undefined));
+    const { register } = await import("./instrumentation");
+
+    await expect(register()).resolves.toBeUndefined();
+
+    expect(mockAnnounceSetupTokenOnBoot).toHaveBeenCalledTimes(1);
+    expect(mockWarnOnE2eTestingInProduction).toHaveBeenCalledTimes(1);
+  });
+
   test("skips the auth checks during a production build", async () => {
     vi.stubEnv("NEXT_PHASE", "phase-production-build");
 
@@ -155,6 +173,7 @@ describe("instrumentation register", () => {
     expect(mockAssertAuthRuntimeConfiguration).not.toHaveBeenCalled();
     expect(mockWarnOnAuthSecretRisks).not.toHaveBeenCalled();
     expect(mockWarnOnPlainChatMisconfiguration).not.toHaveBeenCalled();
+    expect(mockAnnounceSetupTokenOnBoot).not.toHaveBeenCalled();
     // Same guard, so assert the whole block rather than the two calls this change happened to add.
     expect(mockAssertAuthzedRuntimeConfiguration).not.toHaveBeenCalled();
   });

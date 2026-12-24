@@ -23,7 +23,7 @@ To report a vulnerability, follow the
   check off. Two-factor authentication
   is available with an Enterprise license. On a self-hosted instance, sign-up is disabled by default, so
   new users need an invite. The one exception is a fresh instance, where the first administrator signs up
-  without an invite; set `SETUP_TOKEN` to require a token for that step. See [Auth behavior](/self-hosting/auth-behavior).
+  without an invite but needs the [setup token](/self-hosting/setup/setup-token) from the instance's logs. See [Auth behavior](/self-hosting/auth-behavior).
 - **Authorization.** Every request from a user, an API key or an MCP client is checked against the
   caller's organization role, team permission, API key permission or MCP grant. If the authorization service cannot answer, the request is refused.
 - **Encryption in transit.** The app tells browsers to use HTTPS only (HSTS). The one-click installer sets

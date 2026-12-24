@@ -20,6 +20,9 @@ export const rateLimitConfigs = {
       failClosed: true,
     }, // 10 failures per 15 minutes
     signup: { interval: 3600, allowedPerInterval: 30, namespace: "auth:signup", failClosed: true }, // 30 per hour
+    // Setup token attempts on an instance without an administrator (ENG-7531). Apart from sign-up, so a
+    // mistyped token does not use up the attempts to create the account.
+    setupToken: { interval: 3600, allowedPerInterval: 30, namespace: "auth:setup-token", failClosed: true }, // 30 per hour
     forgotPassword: { interval: 3600, allowedPerInterval: 5, namespace: "auth:forgot", failClosed: true }, // 5 per hour
     // Mail a single account can receive from forgot-password (reset link or SSO hint), keyed by user id, so
     // rotating IPs cannot flood one inbox (ENG-3640). Checked after the response, so hitting it is

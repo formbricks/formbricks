@@ -61,4 +61,13 @@ describe("writeInstanceSetupMarker (ENG-7313)", () => {
       skipDuplicates: true,
     });
   });
+
+  // ENG-7531: one transaction, so a finished setup never leaves a usable token behind.
+  test("removes the generated setup token in the same transaction", async () => {
+    await writeInstanceSetupMarker();
+
+    expect(prisma.instanceSetupToken.deleteMany).toHaveBeenCalledWith({ where: { id: "instance" } });
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(prisma.$transaction.mock.calls[0][0]).toHaveLength(2);
+  });
 });

@@ -1757,6 +1757,11 @@ EOF
     echo ""
   fi
 
+  echo "🔑 The setup page asks for a setup token. Once Formbricks has started, read it from the formbricks directory with:"
+  echo "   ${formbricks_docker_command[*]} compose logs formbricks | grep setup_token"
+  echo "   If you set SETUP_TOKEN in formbricks/.env, use that value: it is never printed."
+  echo ""
+
   echo "🎉 All done! Please setup your Formbricks instance by visiting your domain at https://$domain_name. You can check the status of Formbricks & Traefik with './formbricks.sh status'."
 }
 

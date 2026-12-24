@@ -1193,9 +1193,15 @@
     },
     "signup": {
       "create_administrator": "Create administrator",
+      "no_sign_up_method": "Email sign-up is turned off and single sign-on isn’t available yet, so there is no way to create the administrator. Unset EMAIL_AUTH_DISABLED and restart Formbricks. Set it again only once single sign-on works, or nobody can log in.",
       "setup_token": "Setup token",
+      "setup_token_description": "Formbricks printed a setup token to its logs when it started. It proves that you run this instance.",
+      "setup_token_description_configured": "Enter the value of SETUP_TOKEN from this instance’s configuration.",
+      "setup_token_docs_link": "Find it on Kubernetes and other setups",
       "setup_token_invalid": "The setup token is incorrect.",
-      "setup_token_needs_email_sign_up": "This instance requires a setup token, which only email sign-up can carry, and email sign-up is turned off. Unset EMAIL_AUTH_DISABLED until the administrator exists, then set it again to turn email sign-up back off.",
+      "setup_token_not_kept": "The setup token is correct, but your browser didn’t keep the cookie for it. Allow cookies and open Formbricks at {url}.",
+      "setup_token_required": "Enter the setup token to create the administrator. You then have 10 minutes to finish.",
+      "sso_sign_in_not_started_here": "This sign-in wasn’t started from this page. Try again.",
       "this_user_has_all_the_power": "This user has all the power."
     }
   },

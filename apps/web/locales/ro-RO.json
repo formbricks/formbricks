@@ -1193,9 +1193,15 @@
     },
     "signup": {
       "create_administrator": "Creează un administrator",
+      "no_sign_up_method": "Înregistrarea prin e-mail este dezactivată, iar autentificarea unică nu este încă disponibilă, așa că nu se poate crea contul de administrator. Elimină variabila EMAIL_AUTH_DISABLED și repornește Formbricks. Seteaz-o din nou doar după ce autentificarea unică funcționează, altfel nimeni nu se va putea autentifica.",
       "setup_token": "Token de configurare",
+      "setup_token_description": "La pornire, Formbricks a scris un token de configurare în jurnalele sale. Acesta dovedește că tu administrezi această instanță.",
+      "setup_token_description_configured": "Introdu valoarea SETUP_TOKEN din configurația acestei instanțe.",
+      "setup_token_docs_link": "Găsește-l în Kubernetes și în alte medii de instalare",
       "setup_token_invalid": "Tokenul de configurare este incorect.",
-      "setup_token_needs_email_sign_up": "Această instanță necesită un token de configurare, pe care îl poate transmite doar înregistrarea prin e-mail, iar înregistrarea prin e-mail este dezactivată. Elimină setarea EMAIL_AUTH_DISABLED până când există administratorul, apoi setează-o din nou pentru a dezactiva la loc înregistrarea prin e-mail.",
+      "setup_token_not_kept": "Tokenul de configurare este corect, dar browserul tău nu a păstrat cookie-ul asociat. Permite cookie-urile și deschide Formbricks la {url}.",
+      "setup_token_required": "Introdu tokenul de configurare pentru a crea contul de administrator. Apoi ai 10 minute la dispoziție pentru a finaliza configurarea.",
+      "sso_sign_in_not_started_here": "Această autentificare nu a fost inițiată de pe această pagină. Încearcă din nou.",
       "this_user_has_all_the_power": "Acest utilizator are toată puterea."
     }
   },

@@ -88,6 +88,7 @@ These are the limits that still run inside the Formbricks application server:
 | **Config**                    | **Limit**    | **Window** | **Identifier**                | **Used For**                                                                                                                                              |
 | ----------------------------- | ------------ | ---------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `auth.signup`                 | 30 requests  | 60 minutes | IP hash                       | `POST /api/internal/signups` |
+| `auth.setupToken`             | 30 requests  | 60 minutes | IP hash                       | `POST /api/internal/setup-token-verifications`, entering the [setup token](/self-hosting/setup/setup-token) of a new instance |
 | `auth.forgotPassword`         | 5 requests   | 60 minutes | IP hash                       | `POST /api/internal/password-reset-requests` |
 | `auth.forgotPasswordPerAccount` | 3 emails | 60 minutes | User ID | Password-reset and SSO sign-in-hint emails to one account, however many IPs ask; once spent, further requests get the same answer but no email |
 | `auth.verifyEmail`            | 10 requests  | 60 minutes | IP hash                       | `POST /api/internal/verification-emails` and `POST /api/internal/email-change-verifications` |

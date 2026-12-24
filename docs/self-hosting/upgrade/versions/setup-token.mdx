@@ -1,0 +1,33 @@
+---
+title: "6.4: New instances ask for a setup token"
+description: "Creating the first administrator of a new instance requires a token. Automated installs have to send it."
+icon: "key"
+---
+
+**Applies to:** new self-hosted instances on 6.4 or later.
+**Upgrade impact: None for instances that already have an account.** Action required for scripts that create the
+first administrator.
+
+## What changes
+
+- **A new instance asks for a setup token** before anyone can create the first administrator. Before 6.4, that was
+  only the case with `SETUP_TOKEN` set. Formbricks generates the token and prints it to its logs; see
+  [Setup token](/self-hosting/setup/setup-token). This can't be turned off.
+- **`SETUP_TOKEN` still works** and replaces the generated token.
+- **`SETUP_TOKEN` no longer rules out single sign-on for the first administrator.** The setup page asks for the token
+  first, then shows the sign-up options the instance offers. Keep email sign-in on for setup: a new instance usually
+  can't offer single sign-on yet, see [Setup token](/self-hosting/setup/setup-token).
+
+## What to do
+
+If a script, a Terraform module or a CI job creates the first administrator, set `SETUP_TOKEN` and send the same
+value as `setupToken` with the sign-up. Both already work in 6.3, so you can change the script before you upgrade.
+See [Set the token yourself](/self-hosting/setup/setup-token#set-the-token-yourself).
+
+If you use `E2E_TESTING=1` on a real instance, unset it. It is for automated tests, opens sign-up and skips the setup
+token; Formbricks now warns about it at startup.
+
+## Database
+
+The upgrade adds an empty `InstanceSetupToken` table. It holds the generated token, encrypted with
+`ENCRYPTION_KEY`, until the first administrator exists.

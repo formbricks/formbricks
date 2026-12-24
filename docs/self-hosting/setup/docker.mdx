@@ -112,15 +112,6 @@ Docker and Docker Compose are usually included in tools like Docker Desktop and 
    otherwise you can use the same value or omit the encoded variable. The PostgreSQL image only applies the raw
    password when it creates a new database volume.
 
-   If the server is reachable from the internet before you finish setup, also add a setup token now, before the
-   first start. Until the first administrator exists, anyone who can reach the instance can create that account;
-   with `SETUP_TOKEN` set (at least 16 characters), the setup form asks for it. Leave it out to keep the default
-   open setup.
-
-   ```bash
-   echo "SETUP_TOKEN=$(openssl rand -hex 16)" >> .env
-   ```
-
 1. **Validate the Docker Compose Configuration**
 
    Validate the Compose file after `.env` contains the required values:
@@ -163,20 +154,18 @@ Docker and Docker Compose are usually included in tools like Docker Desktop and 
 1. **Open Formbricks in Your Browser**
 
    Once the setup is running, open [**http://localhost:3000**](http://localhost:3000) in your browser to access
-   Formbricks. The first time you visit, you'll see a setup wizard. Follow the steps to create your first user
-   and start using Formbricks.
+   Formbricks. The first time you visit, you'll see a setup wizard. It asks for the setup token, which Formbricks
+   printed to its logs:
+
+   ```bash
+   docker compose logs formbricks | grep setup_token
+   ```
+
+   Enter the token, then create your first user and start using Formbricks.
 
 <Note>
-  If you set `SETUP_TOKEN` (see **Create the Environment File**), the setup form asks for it, and single sign-on
-  cannot be used to create the first administrator while it is set, so keep email sign-in on
-  (`EMAIL_AUTH_DISABLED` unset) until setup is done. Leaving it unset keeps the default open setup. Once the
-  first account exists, the instance never accepts a new first administrator again, even if every account is
-  later deleted. To start over on purpose, start from empty data rather than deleting rows: run
-  `docker compose down -v` with the same `-f` files you start with (this deletes every bundled volume and all
-  its data, including the AI model cache; empty any external database, such as SpiceDB or `HUB_DATABASE_URL`,
-  and external file storage yourself), set `SETUP_TOKEN` in `.env`
-  if the instance is reachable from the internet, then `docker compose up -d`. Deleting users in the database
-  leaves the authorization data in SpiceDB behind and does not reopen setup.
+  Keep the token to yourself until setup is done, and see [Setup token](/self-hosting/setup/setup-token) to choose it
+  yourself, to script the setup or to start over.
 </Note>
 
 <Note>
@@ -300,7 +289,7 @@ Set it up for how Formbricks is reached:
 | Only from this machine, at `http://localhost:3000` | Publish port `3000` on `127.0.0.1` only: under the `formbricks` service, change `- 3000:3000` to `- 127.0.0.1:3000:3000`. |
 | Through a reverse proxy on this machine, such as one that terminates HTTPS | Keep `TRUSTED_PROXY_HOP_COUNT` at `1` and publish port `3000` on `127.0.0.1` only, as above. A proxy running in this Compose project reaches `formbricks:3000` over the Compose network and needs no published port at all. |
 | Through a proxy or load balancer on another host | Keep `TRUSTED_PROXY_HOP_COUNT` at `1` and let only that proxy reach port `3000`: publish it on the private address the proxy connects to (`- 10.0.0.5:3000:3000`) and allow only the proxy there, in your cloud firewall or a `DOCKER-USER` iptables rule. |
-| Directly on port `3000` from other machines, with nothing in front | Set `TRUSTED_PROXY_HOP_COUNT=0` in `.env`. Formbricks then trusts no forwarding header and counts every visitor as one address, so one client can use up the sign-in, sign-up and password-reset limits for everyone, and audit logs carry no client IP. Use it only until a reverse proxy is in front. |
+| Directly on port `3000` from other machines, with nothing in front | Set `TRUSTED_PROXY_HOP_COUNT=0` in `.env`. Formbricks then trusts no forwarding header and counts every visitor as one address, so one client can use up the sign-in, sign-up, password-reset and setup-token limits for everyone, and audit logs carry no client IP. Use it only until a reverse proxy is in front. |
 
 Then run `docker compose up -d`. Docker Engine 28.3.3 or later keeps a port published on `127.0.0.1` off the
 local network; older versions can expose it. For a chain of several proxies, such as a CDN in front of your

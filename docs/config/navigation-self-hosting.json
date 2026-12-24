@@ -10,7 +10,12 @@
     },
     {
       "group": "Install",
-      "pages": ["self-hosting/setup/kubernetes", "self-hosting/setup/one-click", "self-hosting/setup/docker"]
+      "pages": [
+        "self-hosting/setup/kubernetes",
+        "self-hosting/setup/one-click",
+        "self-hosting/setup/docker",
+        "self-hosting/setup/setup-token"
+      ]
     },
     {
       "group": "Upgrade",
@@ -57,6 +62,7 @@
                 "self-hosting/upgrade/versions/mcp-access",
                 "self-hosting/upgrade/versions/session-cookie-writes",
                 "self-hosting/upgrade/versions/envoy-valkey",
+                "self-hosting/upgrade/versions/setup-token",
                 "self-hosting/upgrade/versions/embeddings-image",
                 "self-hosting/upgrade/versions/mcp-client-metadata"
               ]

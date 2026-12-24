@@ -26,9 +26,10 @@ export async function GET() {
     }
     // This constraint arbitrates concurrent bootstrap sign-ups, including maintenance installs. The
     // setup marker table is required by every page that asks whether the instance is fresh (ENG-7313),
-    // so a pod that starts before its migration must not report ready.
+    // so a pod that starts before its migration must not report ready. Writing that marker also deletes
+    // the generated setup token, so its table is required too (ENG-7531).
     const [readiness] = await prisma.$queryRaw<
-      { bootstrap_constraint: boolean; instance_setup_table: boolean }[]
+      { bootstrap_constraint: boolean; instance_setup_table: boolean; instance_setup_token_table: boolean }[]
     >`
       SELECT
         EXISTS (
@@ -39,10 +40,15 @@ export async function GET() {
         EXISTS (
           SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
           WHERE n.nspname = current_schema() AND c.relname = 'InstanceSetup' AND c.relkind = 'r'
-        ) AS instance_setup_table
+        ) AS instance_setup_table,
+        EXISTS (
+          SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+          WHERE n.nspname = current_schema() AND c.relname = 'InstanceSetupToken' AND c.relkind = 'r'
+        ) AS instance_setup_token_table
     `;
     if (!readiness?.bootstrap_constraint) throw new Error("bootstrap_constraint_missing");
     if (!readiness?.instance_setup_table) throw new Error("instance_setup_table_missing");
+    if (!readiness?.instance_setup_token_table) throw new Error("instance_setup_token_table_missing");
     return Response.json({ status: "ready" });
   } catch {
     return Response.json({ status: "not_ready" }, { status: 503 });

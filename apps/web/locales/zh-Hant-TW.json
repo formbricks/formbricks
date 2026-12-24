@@ -1193,9 +1193,15 @@
     },
     "signup": {
       "create_administrator": "建立管理員",
+      "no_sign_up_method": "電子郵件註冊已停用，且單一登入尚未可用，因此無法建立管理員帳號。請取消設定 EMAIL_AUTH_DISABLED，然後重新啟動 Formbricks。請等到單一登入可正常運作後，再重新設定此項目，否則所有人都將無法登入。",
       "setup_token": "設定權杖",
+      "setup_token_description": "Formbricks 啟動時已將設定權杖輸出至日誌中。這個權杖可證明你是這個執行個體的管理者。",
+      "setup_token_description_configured": "輸入這個執行個體設定中的 SETUP_TOKEN 值。",
+      "setup_token_docs_link": "瞭解如何在 Kubernetes 和其他部署環境中找到權杖",
       "setup_token_invalid": "設定權杖不正確。",
-      "setup_token_needs_email_sign_up": "此執行個體需要設定權杖，而只有透過電子郵件註冊才能提供該權杖，但目前電子郵件註冊已關閉。請先取消設定 EMAIL_AUTH_DISABLED，待管理員帳號建立後，再重新設定該變數，即可再次關閉電子郵件註冊。",
+      "setup_token_not_kept": "設定權杖正確，但你的瀏覽器未保留對應的 Cookie。請允許使用 Cookie，並前往 {url} 開啟 Formbricks。",
+      "setup_token_required": "請輸入設定權杖以建立管理員帳號。輸入後，你有 10 分鐘可以完成設定。",
+      "sso_sign_in_not_started_here": "這次登入不是從此頁面發起的，請再試一次。",
       "this_user_has_all_the_power": "此使用者擁有所有權限。"
     }
   },

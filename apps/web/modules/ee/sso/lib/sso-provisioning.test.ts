@@ -1,4 +1,4 @@
-import { baseArgs, constantsOverrides } from "./__mocks__/sso-provisioning-setup";
+import { baseArgs, constantsOverrides, openFreshInstance } from "./__mocks__/sso-provisioning-setup";
 import { describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
@@ -25,8 +25,8 @@ describe("gateSsoProvisioning — bypass branches", () => {
   // ENG-2247: fresh AND single-org, so freshness is what admits this sign-up — the row carries the
   // single-use bootstrap marker, and a second concurrent SSO sign-up loses on the unique index.
   test("fresh instance bypasses all gates, assigns no org, and marks the bootstrap admin", async () => {
-    vi.mocked(getIsFreshInstance).mockResolvedValue(true);
-    expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "" })).toEqual({
+    const setupProof = await openFreshInstance();
+    expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "", setupProof })).toEqual({
       action: "provision",
       isBootstrapAdmin: true,
       wasFreshInstance: true,
@@ -39,10 +39,10 @@ describe("gateSsoProvisioning — bypass branches", () => {
   // ENG-7313: a fresh instance under a multi-org licence is still fresh, so the first SSO user must
   // record setup even though `admitsAsBootstrapAdmin` is false there.
   test("a fresh multi-org instance carries wasFreshInstance without the bootstrap marker", async () => {
-    vi.mocked(getIsFreshInstance).mockResolvedValue(true);
+    const setupProof = await openFreshInstance();
     vi.mocked(getIsMultiOrgEnabled).mockResolvedValue(true);
 
-    expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "" })).toEqual({
+    expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "", setupProof })).toEqual({
       action: "provision",
       isBootstrapAdmin: false,
       wasFreshInstance: true,
@@ -65,16 +65,35 @@ describe("gateSsoProvisioning — bypass branches", () => {
     });
   });
 
-  // ENG-7313: the DEFAULT_ORGANIZATION_ID route would create that organization with the first IdP account
-  // as owner, so on a fresh instance with SETUP_TOKEN set it is refused like every other SSO claim.
-  test("SETUP_TOKEN also blocks the DEFAULT_ORGANIZATION_ID route on a fresh instance", async () => {
-    constantsOverrides.SETUP_TOKEN = "0123456789abcdef-setup-token";
-    constantsOverrides.DEFAULT_ORGANIZATION_ID = "org-default";
-    vi.mocked(getIsFreshInstance).mockResolvedValue(true);
+  // ENG-7531: with no proof of the setup token, SSO is no way to claim a fresh instance, whether the token was
+  // set by the operator or generated. The callback lands on the setup page, and the log names the cause.
+  test.each([undefined, "0123456789abcdef-setup-token"])(
+    "a fresh instance is not claimable through SSO without the setup proof (SETUP_TOKEN: %s)",
+    async (setupToken) => {
+      constantsOverrides.SETUP_TOKEN = setupToken;
+      vi.mocked(getIsFreshInstance).mockResolvedValue(true);
 
-    expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "" })).toEqual({
+      expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "" })).toEqual({
+        action: "reject",
+        reason: "setup_token_required",
+      });
+      expect(getIsFreshInstance).toHaveBeenCalledTimes(1);
+      expect(logger.warn).toHaveBeenCalledWith(
+        { reason: "setup_token_required" },
+        expect.stringContaining("not started by a browser that entered the setup token")
+      );
+    }
+  );
+
+  // The DEFAULT_ORGANIZATION_ID route would create that organization with the first IdP account as owner.
+  test("nor through the DEFAULT_ORGANIZATION_ID or multi-org routes", async () => {
+    await openFreshInstance();
+    constantsOverrides.DEFAULT_ORGANIZATION_ID = "org-default";
+    vi.mocked(getIsMultiOrgEnabled).mockResolvedValue(true);
+
+    expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "", setupProof: "forged" })).toEqual({
       action: "reject",
-      reason: "no_organization_found",
+      reason: "setup_token_required",
     });
   });
 
@@ -86,24 +105,6 @@ describe("gateSsoProvisioning — bypass branches", () => {
       action: "provision",
       organizationId: "org-default",
     });
-  });
-
-  // ENG-7313: SSO has no form to carry the setup token, so with one configured the SSO route is not a
-  // way to claim a fresh instance. The user sees "no organization"; the log names the real cause.
-  test("a fresh instance with SETUP_TOKEN configured is not claimable through SSO", async () => {
-    constantsOverrides.SETUP_TOKEN = "0123456789abcdef-setup-token";
-    vi.mocked(getIsFreshInstance).mockResolvedValue(true);
-
-    expect(await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "" })).toEqual({
-      action: "reject",
-      reason: "no_organization_found",
-    });
-    expect(getIsFreshInstance).toHaveBeenCalledTimes(1);
-    expect(logger.warn).toHaveBeenCalledWith(
-      { reason: "setup_token_required" },
-      expect.stringContaining("SETUP_TOKEN is set")
-    );
-    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain(constantsOverrides.SETUP_TOKEN);
   });
 });
 
@@ -133,8 +134,8 @@ describe("gateSsoProvisioning — DEFAULT_ORGANIZATION_ID (ENG-2089)", () => {
 
   test("wins over a fresh instance, which would otherwise assign no org at all", async () => {
     constantsOverrides.DEFAULT_ORGANIZATION_ID = "default-org";
-    vi.mocked(getIsFreshInstance).mockResolvedValue(true);
-    const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "" });
+    const setupProof = await openFreshInstance();
+    const decision = await gateSsoProvisioning({ email: "a@b.com", callbackUrl: "", setupProof });
     expect(decision).toMatchObject({
       action: "provision",
       organizationId: "default-org",

@@ -1193,9 +1193,15 @@
     },
     "signup": {
       "create_administrator": "Criar administrador",
+      "no_sign_up_method": "O registo por e-mail está desativado e o início de sessão único ainda não está disponível, pelo que não é possível criar a conta de administrador. Remove a definição de EMAIL_AUTH_DISABLED e reinicia o Formbricks. Volta a defini-la apenas quando o início de sessão único estiver a funcionar, caso contrário ninguém conseguirá iniciar sessão.",
       "setup_token": "Token de configuração",
+      "setup_token_description": "O Formbricks registou um token de configuração nos registos ao iniciar. Este token comprova que és tu que geres esta instância.",
+      "setup_token_description_configured": "Introduz o valor de SETUP_TOKEN da configuração desta instância.",
+      "setup_token_docs_link": "Descobre onde o encontrar no Kubernetes e noutras configurações",
       "setup_token_invalid": "O token de configuração está incorreto.",
-      "setup_token_needs_email_sign_up": "Esta instância requer um token de configuração, que só o registo por email consegue transmitir, e o registo por email está desativado. Remova a definição de EMAIL_AUTH_DISABLED até o administrador existir e, depois, defina-a novamente para voltar a desativar o registo por email.",
+      "setup_token_not_kept": "O token de configuração está correto, mas o teu navegador não guardou o cookie correspondente. Permite os cookies e abre o Formbricks em {url}.",
+      "setup_token_required": "Introduz o token de configuração para criar a conta de administrador. Depois, tens 10 minutos para concluir.",
+      "sso_sign_in_not_started_here": "Este início de sessão não foi iniciado a partir desta página. Tenta novamente.",
       "this_user_has_all_the_power": "Este utilizador tem todo o poder."
     }
   },

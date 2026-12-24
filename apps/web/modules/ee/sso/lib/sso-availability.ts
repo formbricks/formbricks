@@ -37,6 +37,15 @@ export const getSsoAvailability = async (): Promise<TSsoAvailability> => {
   };
 };
 
+/** Whether at least one SSO button can start a sign-in; SAML's can't without its connection. */
+export const hasUsableSsoProvider = (
+  { providers }: TSsoAvailability,
+  samlConnectionExists: boolean
+): boolean => {
+  const { saml, ...others } = providers;
+  return Object.values(others).some(Boolean) || (saml && samlConnectionExists);
+};
+
 /** The SSO props the login and signup forms take, in the shape they take them. */
 export const toSsoFormProps = ({ isSsoEnabled, providers }: TSsoAvailability) => ({
   isSsoEnabled,

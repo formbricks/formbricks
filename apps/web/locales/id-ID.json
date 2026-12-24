@@ -129,6 +129,7 @@
       "authorized_apps_load_failed": "Tidak dapat memuat klien MCP yang terhubung ke akunmu.",
       "authorized_apps_title": "Klien MCP yang terhubung",
       "client": "Klien",
+      "client_id_host": "Host ID klien",
       "client_uri": "URI klien",
       "connected_at": "Terhubung pada",
       "consent_failed": "Persetujuan OAuth gagal. Coba lagi.",
@@ -221,6 +222,8 @@
       "revoke": "Cabut",
       "revoke_access_label": "Cabut akses {clientName}",
       "revoke_confirmation": "Cabut akses klien MCP ini ke akun Formbricks kamu?",
+      "shared_grant_description": "Semua perangkat dan akun tempat kamu menggunakan {clientName} berbagi satu izin akses. Pilihanmu di sini menggantikan izin tersebut untuk semuanya, dan mencabutnya akan memutus koneksi semuanya.",
+      "shared_grant_title": "{clientName} sudah memiliki akses",
       "unknown_client": "Klien tidak dikenal"
     },
     "password_compromised": "Kata sandi ini pernah muncul dalam kebocoran data. Pilih kata sandi lain, ya.",
@@ -1190,9 +1193,15 @@
     },
     "signup": {
       "create_administrator": "Buat administrator",
+      "no_sign_up_method": "Pendaftaran melalui email dinonaktifkan dan single sign-on belum tersedia, jadi akun administrator tidak bisa dibuat. Hapus pengaturan EMAIL_AUTH_DISABLED dan mulai ulang Formbricks. Aktifkan kembali pengaturan itu hanya setelah single sign-on berfungsi, atau tidak akan ada yang bisa masuk.",
       "setup_token": "Token penyiapan",
+      "setup_token_description": "Formbricks mencatat token penyiapan di log saat mulai dijalankan. Token ini membuktikan bahwa kamu menjalankan instans ini.",
+      "setup_token_description_configured": "Masukkan nilai SETUP_TOKEN dari konfigurasi instans ini.",
+      "setup_token_docs_link": "Temukan token di Kubernetes dan lingkungan penyiapan lainnya",
       "setup_token_invalid": "Token penyiapan salah.",
-      "setup_token_needs_email_sign_up": "Instans ini memerlukan token penyiapan yang hanya bisa disertakan melalui pendaftaran dengan email, tetapi pendaftaran dengan email sedang dinonaktifkan. Hapus pengaturan EMAIL_AUTH_DISABLED hingga administrator dibuat, lalu atur kembali untuk menonaktifkan lagi pendaftaran dengan email.",
+      "setup_token_not_kept": "Token penyiapan sudah benar, tetapi browser kamu tidak menyimpan cookie untuk token tersebut. Izinkan cookie dan buka Formbricks di {url}.",
+      "setup_token_required": "Masukkan token penyiapan untuk membuat akun administrator. Setelah itu, kamu punya waktu 10 menit untuk menyelesaikannya.",
+      "sso_sign_in_not_started_here": "Proses masuk ini tidak dimulai dari halaman ini. Coba lagi.",
       "this_user_has_all_the_power": "Pengguna ini memiliki kendali penuh."
     }
   },
@@ -5136,6 +5145,7 @@
         "code_error_empty": "Masukkan kode",
         "code_error_export_column_taken": "{code} adalah nama kolom ekspor. Pilih kode lain.",
         "code_error_leading_underscore": "Tidak boleh diawali dengan garis bawah",
+        "code_error_retired": "Survei ini mencadangkan kode pertanyaan hingga {highest}. Gunakan angka yang lebih besar atau nama khusus.",
         "code_error_spss_reserved": "{code} dicadangkan di SPSS. Pilih kode lain.",
         "code_error_start_lowercase": "Awali dengan huruf kecil",
         "code_error_too_long": "Gunakan maksimal {max} karakter",

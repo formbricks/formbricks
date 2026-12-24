@@ -1193,9 +1193,15 @@
     },
     "signup": {
       "create_administrator": "管理者を作成",
+      "no_sign_up_method": "メールアドレスでの新規登録が無効になっていて、シングルサインオンもまだ利用できないため、管理者を作成できません。EMAIL_AUTH_DISABLED の設定を解除して、Formbricks を再起動してください。この設定を再び有効にするのは、シングルサインオンが正常に動作するようになってからにしてください。そうしないと、誰もログインできなくなります。",
       "setup_token": "セットアップトークン",
+      "setup_token_description": "Formbricksは起動時にセットアップトークンをログに出力しました。このトークンは、あなたがこのインスタンスを運用していることを確認するためのものです。",
+      "setup_token_description_configured": "このインスタンスの設定にあるSETUP_TOKENの値を入力してください。",
+      "setup_token_docs_link": "Kubernetesやその他の環境での確認方法",
       "setup_token_invalid": "セットアップトークンが正しくありません。",
-      "setup_token_needs_email_sign_up": "このインスタンスにはセットアップトークンが必要ですが、セットアップトークンを受け渡せるのはメールでのサインアップだけで、そのメールでのサインアップは現在オフになっています。管理者が作成されるまでは EMAIL_AUTH_DISABLED の設定を解除し、作成後にあらためて設定すると、メールでのサインアップを再びオフにできます。",
+      "setup_token_not_kept": "セットアップトークンは正しいですが、ブラウザーにそのCookieが保存されていません。Cookieを許可して、{url}でFormbricksを開いてください。",
+      "setup_token_required": "管理者を作成するには、セットアップトークンを入力してください。入力後、10 分以内に完了してください。",
+      "sso_sign_in_not_started_here": "このログインは、このページから開始されたものではありません。もう一度お試しください。",
       "this_user_has_all_the_power": "このユーザーはすべての権限を持っています。"
     }
   },

@@ -10,12 +10,12 @@ import type { TAuthzedProjectionResult } from "@/lib/authzed/projection";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { DEFAULT_ORGANIZATION_ID, DEFAULT_TEAM_ID, SKIP_INVITE_FOR_SSO, WEBAPP_URL } from "@/lib/constants";
 import { getIsFreshInstance } from "@/lib/instance/service";
-import { isSetupTokenConfigured } from "@/lib/instance/setup-token";
 import { verifyInviteToken } from "@/lib/jwt";
 import { createMembership } from "@/lib/membership/service";
 import { capturePostHogEvent, identifyPostHogPerson } from "@/lib/posthog";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
+import { isSetupAuthorized } from "@/modules/auth/lib/setup-authorization";
 import { isSignupEmailDomainBlocked } from "@/modules/auth/lib/signup-email-domain";
 import type { TSsoProvisioningRejectReason } from "@/modules/auth/lib/sso-provisioning-reject-reasons";
 import { updateUser } from "@/modules/auth/lib/user";
@@ -213,13 +213,14 @@ const freshInstanceMarker = (wasFreshInstance: boolean): { wasFreshInstance?: tr
 };
 
 /**
- * The refusals that come before any organization is resolved: the Cloud email-domain block and, with
- * `SETUP_TOKEN` set, a fresh instance that only the setup form may claim.
+ * The refusals that come before any organization is resolved: the Cloud email-domain block and a fresh
+ * instance claimed without the setup token.
  */
 const getSsoPreflightRejection = async (
   email: string,
   callbackUrl: string,
-  wasFreshInstance: boolean
+  wasFreshInstance: boolean,
+  setupProof: string | undefined
 ): Promise<TSsoProvisioningDecision | null> => {
   // Check Cloud signup domains before the multi-org and fresh-instance shortcuts below.
   const isDomainBlocked = await isSignupEmailDomainBlocked(
@@ -230,17 +231,16 @@ const getSsoPreflightRejection = async (
     return { action: "reject", reason: SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE };
   }
 
-  // ENG-7313: with SETUP_TOKEN set, a fresh instance is claimed only through the setup form, which carries
-  // the token; SSO has no way to present it. Checked before DEFAULT_ORGANIZATION_ID, whose branch would
-  // otherwise create that organization and make any account at the IdP its owner. The user sees the same
-  // answer as SSO on a fresh instance without a default organization (there is no organization to join
-  // yet); the log says why, for the operator.
-  if (wasFreshInstance && isSetupTokenConfigured()) {
+  // ENG-7531: a fresh instance is claimed only from a browser that entered the setup token, which it shows
+  // with the setup proof. Checked before DEFAULT_ORGANIZATION_ID, whose branch would otherwise create that
+  // organization and make any account at the IdP its owner. The callback then lands on the setup page,
+  // which asks for the token (`ssoSignupRejectRedirectAfterHandler`).
+  if (wasFreshInstance && !(await isSetupAuthorized({ setupProof }))) {
     logger.warn(
       { reason: "setup_token_required" },
-      "Refused an SSO sign-up: the instance is not set up and SETUP_TOKEN is set; create the administrator through the setup form"
+      "Refused an SSO sign-up: the instance is not set up, and this sign-in was not started by a browser that entered the setup token in the last 10 minutes"
     );
-    return { action: "reject", reason: "no_organization_found" };
+    return { action: "reject", reason: "setup_token_required" };
   }
 
   return null;
@@ -256,7 +256,7 @@ const getSsoPreflightRejection = async (
  * `"provision"` decision (resolved org + flags) is carried to the after-hook, which performs the
  * membership writes.
  *
- * Invariants (covered by sso-provisioning.test.ts): with `SETUP_TOKEN` set, a fresh instance is refused
+ * Invariants (covered by sso-provisioning.test.ts): a fresh instance without a valid setup proof is refused
  * first; `DEFAULT_ORGANIZATION_ID` wins over everything below it; fresh-instance & multi-org bypass all
  * gates; single-org + `SKIP_INVITE_FOR_SSO` requires `DEFAULT_TEAM_ID`; otherwise a valid invite token
  * matching the email is required; the assignment org is the default team's org (skip-invite) or the
@@ -265,15 +265,17 @@ const getSsoPreflightRejection = async (
 export const gateSsoProvisioning = async ({
   email,
   callbackUrl,
+  setupProof,
 }: {
   email: string;
   callbackUrl: string;
+  /** The setup proof cookie of the browser completing the callback; only read on a fresh instance. */
+  setupProof?: string;
 }): Promise<TSsoProvisioningDecision> => {
-  // ENG-7313: read once. It refuses a fresh instance while SETUP_TOKEN is set, and the first SSO user of a
-  // fresh instance writes the setup marker at creation on every provision path, not only the
-  // bootstrap-administrator one.
+  // ENG-7313: read once. A fresh instance needs the setup proof, and its first SSO user writes the setup
+  // marker at creation on every provision path, not only the bootstrap-administrator one.
   const wasFreshInstance = await getIsFreshInstance();
-  const rejection = await getSsoPreflightRejection(email, callbackUrl, wasFreshInstance);
+  const rejection = await getSsoPreflightRejection(email, callbackUrl, wasFreshInstance, setupProof);
   if (rejection) return rejection;
   const signupSource = callbackUrl.includes("token=") ? "invite" : "direct";
 
@@ -303,7 +305,7 @@ export const gateSsoProvisioning = async ({
   }
 
   const isMultiOrgEnabled = await getIsMultiOrgEnabled();
-  // Past the preflight, a fresh instance means no setup token is configured.
+  // Past the preflight, a fresh instance means this browser may claim it.
   const isFirstUser = wasFreshInstance;
 
   // Fresh instance or multi-org: create the user with no org auto-assignment (handled by onboarding

@@ -1,5 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { BootstrapAdminMarker } from "@formbricks/database/prisma";
+import { flushAfter } from "@/integration/after";
 import { type TOidcProvider, startOidcProvider } from "@/integration/oidc-provider";
 import { resetDb } from "@/integration/reset-db";
 import { applySetCookies } from "@/integration/set-cookies";
@@ -36,6 +38,21 @@ vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
   getIsSsoEnabled: vi.fn().mockResolvedValue(true),
 }));
+
+// The setup-token suite below claims a fresh instance; the harness turns the token off for everyone else.
+vi.unmock("@/lib/instance/setup-token");
+// Set rather than inherited: a developer's `.env` may carry any of these, and each changes that rule.
+vi.hoisted(() => {
+  process.env.IS_FORMBRICKS_CLOUD = "0";
+  process.env.E2E_TESTING = "0";
+  process.env.SETUP_TOKEN = "";
+});
+
+// Creating a user reads the request's locale and attribution cookie, and this suite has no Next request.
+vi.mock("next/headers", async () => (await import("@/integration/next-headers")).nextHeadersMock);
+vi.mock("next/server", async (importOriginal) =>
+  (await import("@/integration/after")).withAfterMock(await importOriginal<typeof import("next/server")>())
+);
 
 const PINNED_CALLBACK_PATH = "/api/auth/oauth2/callback/openid";
 const SUBJECT = { sub: "oidc-subject-1234", email: "existing@example.com", name: "Existing User" };
@@ -91,6 +108,7 @@ beforeEach(async () => {
 
 // Cleans up after itself as well as before: the next suite in this serial run shares the database and Redis.
 afterEach(async () => {
+  await flushAfter();
   // Sessions live in Redis as well as Postgres, and resetDb only clears Postgres.
   if (seededUserId) await deleteSessions(seededUserId);
   await resetDb();
@@ -123,13 +141,13 @@ const seedExistingSsoUser = async (issuer: string | null): Promise<string> => {
   return user.id;
 };
 
-/** A browser: one cookie jar, and every hop it takes, IdP and app alike. */
-const signInThroughBrowser = async () => {
-  let cookie = "";
+/** Up to the way back from the IdP: the callback URL it sends the browser to, not opened yet. */
+const startSignIn = async (initialCookie = "") => {
+  let cookie = initialCookie;
   const start = await POST(
     new Request(`${appOrigin}/api/auth/sign-in/social`, {
       method: "POST",
-      headers: { "content-type": "application/json", origin: appOrigin },
+      headers: { "content-type": "application/json", origin: appOrigin, cookie },
       body: JSON.stringify({ provider: "openid", callbackURL: "/", errorCallbackURL: "/auth/login" }),
     })
   );
@@ -141,7 +159,14 @@ const signInThroughBrowser = async () => {
   // The IdP has no login screen: it signs the configured subject in and redirects straight back.
   const atIdp = await fetch(authorizationUrl, { redirect: "manual" });
   expect(atIdp.status).toBe(302);
-  const callbackUrl = new URL(atIdp.headers.get("location") ?? "");
+  return { callbackUrl: new URL(atIdp.headers.get("location") ?? ""), cookie };
+};
+
+/** A browser: one cookie jar, and every hop it takes, IdP and app alike. */
+const signInThroughBrowser = async (initialCookie = "") => {
+  const started = await startSignIn(initialCookie);
+  const { callbackUrl } = started;
+  let { cookie } = started;
 
   // The IdP sends the browser to the URL it was given, which must be the pinned one; the route maps it
   // onto Better Auth's handler path.
@@ -210,5 +235,51 @@ describe("generic OIDC sign-in for an existing linked user (ENG-2445)", () => {
     expect(await prisma.session.count()).toBe(0);
     expect(await prisma.user.count()).toBe(1);
     expect(await prisma.account.count()).toBe(1);
+  });
+});
+
+describe("claiming a fresh instance over SSO (ENG-7531)", () => {
+  const enterSetupToken = async (): Promise<string> => {
+    const { ensureGeneratedSetupToken } = await import("@/lib/instance/setup-token");
+    const { SETUP_PROOF_COOKIE_NAME, exchangeSetupTokenForProof } =
+      await import("@/modules/auth/lib/setup-authorization");
+    const proof = await exchangeSetupTokenForProof(await ensureGeneratedSetupToken());
+    return `${SETUP_PROOF_COOKIE_NAME}=${String(proof)}`;
+  };
+
+  test("creates the administrator in the browser that entered the setup token", async () => {
+    const { callback } = await signInThroughBrowser(await enterSetupToken());
+
+    expect(new URL(callback.headers.get("location") ?? "", appOrigin).searchParams.get("error")).toBeNull();
+    const user = await prisma.user.findFirstOrThrow();
+    seededUserId = user.id;
+    expect(user.email).toBe(SUBJECT.email);
+    expect(user.isBootstrapAdmin).toBe(BootstrapAdminMarker.bootstrapAdmin);
+    expect(await prisma.instanceSetupToken.count()).toBe(0);
+  });
+
+  test("sends a browser without the token to the page that asks for it", async () => {
+    await enterSetupToken();
+
+    const { callback } = await signInThroughBrowser();
+
+    const location = new URL(callback.headers.get("location") ?? "", appOrigin);
+    expect(location.pathname).toBe("/setup/signup");
+    expect(location.searchParams.get("error")).toBe("setup_token_required");
+    expect(await prisma.user.count()).toBe(0);
+  });
+
+  test("refuses a sign-in someone else started, opened in the browser that entered the token", async () => {
+    const ownerCookie = await enterSetupToken();
+    // Someone else's sign-in up to the callback, whose state cookie then ends up in the owner's browser.
+    const { callbackUrl, cookie } = await startSignIn();
+
+    const callback = await GET(
+      new Request(callbackUrl, { headers: { cookie: `${cookie}; ${ownerCookie}` } })
+    );
+
+    expect(callback.headers.get("location")).toContain("error=setup_token_required");
+    expect(provider.exchangedCodes()).toBe(1);
+    expect(await prisma.user.count()).toBe(0);
   });
 });

@@ -6,6 +6,7 @@ import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspac
 import { getIsFreshInstance } from "@/lib/instance/service";
 import { verifyInviteToken } from "@/lib/jwt";
 import { createMembership } from "@/lib/membership/service";
+import { exchangeSetupTokenForProof } from "@/modules/auth/lib/setup-authorization";
 import { applyInviteGrants, spendInvite } from "@/modules/auth/signup/lib/invite";
 import { getAccessControlPermission, getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import { ensureDefaultOrganization } from "@/modules/ee/sso/lib/default-organization";
@@ -68,6 +69,8 @@ vi.mock("@/lib/constants", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/constants")>();
   return {
     ...actual,
+    ENCRYPTION_KEY: "0".repeat(64),
+    AUTH_SECRET: "test-auth-secret",
     get SKIP_INVITE_FOR_SSO() {
       return constantsOverrides.SKIP_INVITE_FOR_SSO;
     },
@@ -131,6 +134,18 @@ export const baseArgs = {
   assignToDefaultTeam: false,
   signupSource: "direct",
 } as Parameters<typeof provisionSsoUserMemberships>[0];
+
+/**
+ * A fresh instance whose browser entered the setup token: the real proof for the configured token, so these
+ * suites go through the real gate (`setup-authorization.ts`).
+ */
+export const openFreshInstance = async (): Promise<string> => {
+  constantsOverrides.SETUP_TOKEN = "0123456789abcdef-setup-token";
+  vi.mocked(getIsFreshInstance).mockResolvedValue(true);
+  const proof = await exchangeSetupTokenForProof(constantsOverrides.SETUP_TOKEN);
+  if (!proof) throw new Error("no setup proof for the configured token");
+  return proof;
+};
 
 /** What spending the sign-up's invite returns. */
 export const spentInvite = (role: TOrganizationRole) => ({

@@ -1193,9 +1193,15 @@
     },
     "signup": {
       "create_administrator": "Créer un compte administrateur",
+      "no_sign_up_method": "L’inscription par e-mail est désactivée et l’authentification unique n’est pas encore disponible. Il est donc impossible de créer le compte administrateur. Supprime la variable EMAIL_AUTH_DISABLED et redémarre Formbricks. Ne la définis à nouveau qu’une fois l’authentification unique opérationnelle, sinon personne ne pourra se connecter.",
       "setup_token": "Jeton de configuration",
+      "setup_token_description": "Formbricks a écrit un jeton de configuration dans ses journaux au démarrage. Ce jeton prouve que tu gères cette instance.",
+      "setup_token_description_configured": "Saisis la valeur de SETUP_TOKEN définie dans la configuration de cette instance.",
+      "setup_token_docs_link": "Où le trouver sur Kubernetes et dans d’autres environnements",
       "setup_token_invalid": "Le jeton de configuration est incorrect.",
-      "setup_token_needs_email_sign_up": "Cette instance nécessite un jeton de configuration, que seule l'inscription par e-mail peut transmettre, et l'inscription par e-mail est désactivée. Supprime la variable EMAIL_AUTH_DISABLED jusqu'à ce que l'administrateur existe, puis redéfinis-la pour désactiver de nouveau l'inscription par e-mail.",
+      "setup_token_not_kept": "Le jeton de configuration est correct, mais ton navigateur n’a pas conservé le cookie associé. Autorise les cookies et ouvre Formbricks à l’adresse {url}.",
+      "setup_token_required": "Saisis le jeton de configuration pour créer le compte administrateur. Tu auras ensuite 10 minutes pour terminer.",
+      "sso_sign_in_not_started_here": "Cette connexion n’a pas été lancée depuis cette page. Réessaie.",
       "this_user_has_all_the_power": "Cet utilisateur a tout le pouvoir."
     }
   },

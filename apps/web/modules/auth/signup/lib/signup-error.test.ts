@@ -27,9 +27,11 @@ describe("getSignupErrorPlacement", () => {
       field: "password",
       message: "t:auth.password_compromised",
     });
+  });
+
+  test("a setup proof that ran out while the form was open asks for the token again", () => {
     expect(getSignupErrorPlacement(SETUP_TOKEN_INVALID_ERROR_CODE, t)).toEqual({
-      field: "setupToken",
-      message: "t:setup.signup.setup_token_invalid",
+      toast: "t:setup.signup.setup_token_required",
     });
   });
 

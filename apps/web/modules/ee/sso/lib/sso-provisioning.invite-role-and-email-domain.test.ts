@@ -1,4 +1,4 @@
-import { constantsOverrides } from "./__mocks__/sso-provisioning-setup";
+import { constantsOverrides, openFreshInstance } from "./__mocks__/sso-provisioning-setup";
 import { describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
@@ -199,8 +199,8 @@ describe("gateSsoProvisioning — personal email domain block (Cloud)", () => {
 
   test("does not block a personal domain when not on Formbricks Cloud (self-hosted)", async () => {
     // IS_FORMBRICKS_CLOUD stays false (default); fresh instance so it provisions cleanly.
-    vi.mocked(getIsFreshInstance).mockResolvedValue(true);
-    expect(await gateSsoProvisioning({ email: blockedEmail, callbackUrl: "" })).toEqual({
+    const setupProof = await openFreshInstance();
+    expect(await gateSsoProvisioning({ email: blockedEmail, callbackUrl: "", setupProof })).toEqual({
       action: "provision",
       isBootstrapAdmin: true,
       wasFreshInstance: true,
