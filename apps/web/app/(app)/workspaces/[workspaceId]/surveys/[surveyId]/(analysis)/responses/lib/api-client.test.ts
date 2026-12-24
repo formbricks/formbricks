@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TResponseFilterCriteria } from "@formbricks/types/responses";
+import { isPageHeld } from "@/lib/page-navigation";
 import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { countSurveyResponses, querySurveyResponses } from "./api-client";
@@ -53,6 +54,14 @@ describe("survey responses API client", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  test("reads the list and its count without holding the page", () => {
+    vi.mocked(global.fetch).mockReturnValue(Promise.withResolvers<Response>().promise);
+    void querySurveyResponses({ surveyId: SURVEY_ID, limit: 10, offset: 0, filterCriteria });
+    void countSurveyResponses({ surveyId: SURVEY_ID, filterCriteria });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(isPageHeld()).toBe(false);
   });
 
   test("POSTs the page and filter, and revives every timestamp to a Date", async () => {

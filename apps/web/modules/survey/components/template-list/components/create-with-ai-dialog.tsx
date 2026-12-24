@@ -1,12 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useRef, useState, useTransition } from "react";
+import { type ReactNode, useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TUserLocale } from "@formbricks/types/user";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { CreateWithAIForm } from "@/modules/survey/components/template-list/components/create-with-ai-form";
+import { useIsCreatingSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
 import { ImportSurveyDialog } from "@/modules/survey/import/components/import-survey-dialog";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { AiIcon } from "@/modules/ui/components/ai";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import {
@@ -40,9 +41,10 @@ export const CreateWithAIDialog = ({
   onOpenChange,
 }: Readonly<CreateWithAIDialogProps>) => {
   const { t } = useTranslation();
-  const router = useRouter();
+  const isCreatingFromTemplate = useIsCreatingSurveyFromTemplate();
   const [internalOpen, setInternalOpen] = useState(false);
-  const [isNavigating, startEditorNavigationTransition] = useTransition();
+  const openSurveyEditor = useOpenSurveyEditor();
+  const [isNavigating, setIsNavigating] = useState(false);
   const [hasUnsavedWork, setHasUnsavedWork] = useState(false);
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -77,9 +79,8 @@ export const CreateWithAIDialog = ({
   };
 
   const handleSuccess = (surveyId: string) => {
-    startEditorNavigationTransition(() => {
-      router.push(`/workspaces/${workspaceId}/surveys/${surveyId}/edit`);
-    });
+    setIsNavigating(true);
+    openSurveyEditor({ workspaceId, surveyId });
   };
 
   // A questionnaire the user already has is imported, not described: the hint swaps this dialog for the
@@ -107,7 +108,11 @@ export const CreateWithAIDialog = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={setDialogOpen}>
-      {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
+      {trigger ? (
+        <DialogTrigger asChild disabled={isCreatingFromTemplate} className="disabled:opacity-60">
+          {trigger}
+        </DialogTrigger>
+      ) : null}
       <DialogContent
         // One width for every state. A centred modal that grows when you press Create is the most
         // obvious jank available, and the generating view needs the room.

@@ -1,10 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { TUserLocale } from "@formbricks/types/user";
 import { CreateWithAIForm } from "@/modules/survey/components/template-list/components/create-with-ai-form";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { Header } from "@/modules/ui/components/header";
 
 interface CreateSurveyWithAIOnboardingProps {
@@ -17,8 +17,8 @@ export const CreateSurveyWithAIOnboarding = ({
   language,
 }: Readonly<CreateSurveyWithAIOnboardingProps>) => {
   const { t } = useTranslation();
-  const router = useRouter();
   const promptInputRef = useRef<HTMLTextAreaElement>(null);
+  const openSurveyEditor = useOpenSurveyEditor();
 
   useEffect(() => {
     globalThis.requestAnimationFrame(() => {
@@ -27,7 +27,7 @@ export const CreateSurveyWithAIOnboarding = ({
   }, []);
 
   const handleSuccess = (surveyId: string) => {
-    router.push(`/workspaces/${workspaceId}/surveys/${surveyId}/edit?mode=cx`);
+    openSurveyEditor({ workspaceId, surveyId, mode: "cx" });
   };
 
   return (

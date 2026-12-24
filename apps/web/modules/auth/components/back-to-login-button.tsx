@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { NEXT_BASE_PATH } from "@/lib/env-client";
 import { getTranslate } from "@/lingodotdev/server";
 import { Button } from "@/modules/ui/components/button";
 
@@ -11,12 +11,14 @@ import { Button } from "@/modules/ui/components/button";
  */
 export const BackToLoginButton = async ({ callbackUrl }: Readonly<{ callbackUrl?: string | null }>) => {
   const t = await getTranslate();
+  // Not a <Link>: someone still signed in is sent on into the app, which would keep this page's policy and
+  // block the images of survey content.
   const href = callbackUrl ? `/auth/login?callbackUrl=${encodeURIComponent(callbackUrl)}` : "/auth/login";
   return (
-    // asChild makes the Link the button, so it must not carry its own sizing — Radix Slot
+    // asChild makes the anchor the button, so it must not carry its own sizing — Radix Slot
     // concatenates classNames and `h-full` then measures against the card, not the button.
     <Button variant="default" className="h-11 w-full justify-center sm:h-9" asChild>
-      <Link href={href}>{t("auth.signup.log_in")}</Link>
+      <a href={`${NEXT_BASE_PATH}${href}`}>{t("auth.signup.log_in")}</a>
     </Button>
   );
 };

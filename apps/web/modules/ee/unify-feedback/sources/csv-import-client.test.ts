@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { isPageHeld } from "@/lib/page-navigation";
 import { importCsvFile } from "./csv-import-client";
 import { CSV_IMPORT_FAILED_ERROR_CODE, CSV_MAX_RECORDS_ERROR_CODE } from "./types";
 
@@ -39,6 +40,16 @@ describe("importCsvFile", () => {
     expect(body.get("feedbackSourceId")).toBe("source-1");
     expect(body.get("workspaceId")).toBe("workspace-1");
     expect(body.get("file")).toBe(file);
+  });
+
+  test("holds the page until the import answers", async () => {
+    const answer = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(answer.promise));
+    const request = importCsvFile({ feedbackSourceId: "s1", workspaceId: "w1", file: new File([], "a.csv") });
+    expect(isPageHeld()).toBe(true);
+    answer.resolve(new Response("{}"));
+    await request;
+    expect(isPageHeld()).toBe(false);
   });
 
   test("returns the server validation error payload", async () => {

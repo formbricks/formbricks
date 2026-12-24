@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest";
+import DOMPurify from "isomorphic-dompurify";
+import { describe, expect, test, vi } from "vitest";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import type { TSurveyEnding } from "@formbricks/types/surveys/types";
 import { type TRichTextSurveyContent, addsRichTextLink, getRichTextLinks } from "./rich-text-links";
@@ -15,6 +16,24 @@ const withHeadline = (html: string, extra: Record<string, unknown> = {}): TRichT
 });
 
 describe("getRichTextLinks", () => {
+  test("leaves a hook another caller added in place", () => {
+    const otherHook = vi.fn();
+    // Added once while the text is read, so it is the last hook when that call cleans up its own.
+    const addOtherHook = vi.fn().mockImplementationOnce(() => {
+      DOMPurify.addHook("uponSanitizeElement", otherHook);
+    });
+    DOMPurify.addHook("beforeSanitizeElements", addOtherHook);
+    try {
+      getRichTextLinks(withHeadline("<p>Hi #recall:q0/fallback:you#</p>"));
+      expect(addOtherHook).toHaveBeenCalled();
+      otherHook.mockClear();
+      DOMPurify.sanitize("<p>x</p>");
+      expect(otherHook).toHaveBeenCalled();
+    } finally {
+      DOMPurify.removeAllHooks();
+    }
+  });
+
   test.each([
     ["an editor link", '<p>Read <a href="https://example.com/a" target="_blank">this</a></p>'],
     ["an uppercase tag", '<P><A HREF="https://example.com/a">this</A></P>'],

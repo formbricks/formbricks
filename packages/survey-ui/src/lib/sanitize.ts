@@ -1,4 +1,4 @@
-import { addHook, removeHook, sanitize } from "isomorphic-dompurify";
+import DOMPurify from "isomorphic-dompurify";
 
 // How survey text is cleaned for rendering. Its own module, exported as `@formbricks/survey-ui/sanitize`,
 // so the server can check stored text against exactly what respondents will see (ENG-3891) without
@@ -55,7 +55,7 @@ export const stripInlineStyles = (html: string): string => {
   // parse time, before FORBID_ATTR can strip anything, so the attributes go from the raw string first.
   const preStripped = removeStyleAttributes(html);
 
-  return sanitize(preStripped, {
+  return DOMPurify.sanitize(preStripped, {
     FORBID_ATTR: ["style"],
     ADD_ATTR: ["target"],
     KEEP_CONTENT: true,
@@ -136,11 +136,12 @@ export function wrapInlineRuns(root: DocumentFragment | Element): void {
 
 /** Apply the survey allowlist and link policy before any display-only formatting. */
 export const sanitizeSurveyBody = (html: string): Element => {
-  addHook("afterSanitizeAttributes", openLinksInNewTab);
+  DOMPurify.addHook("afterSanitizeAttributes", openLinksInNewTab);
   try {
-    return sanitize(stripInlineStyles(html), { ...SURVEY_HTML_SANITIZE_CONFIG, RETURN_DOM: true });
+    return DOMPurify.sanitize(stripInlineStyles(html), { ...SURVEY_HTML_SANITIZE_CONFIG, RETURN_DOM: true });
   } finally {
-    removeHook("afterSanitizeAttributes");
+    // By reference: without it DOMPurify drops whichever hook was added last, which may be another caller's.
+    DOMPurify.removeHook("afterSanitizeAttributes", openLinksInNewTab);
   }
 };
 

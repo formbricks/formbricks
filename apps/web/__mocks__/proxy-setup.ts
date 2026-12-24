@@ -30,6 +30,7 @@ vi.mock("@/lib/constants", () => ({
   E2E_TESTING: false,
   FORMBRICKS_APP_URL: "https://app.formbricks.com",
   IS_DEVELOPMENT: false,
+  IS_FORMBRICKS_CLOUD: false,
   IS_FORMBRICKS_SURVEYS_CONFIGURED: false,
   IS_PRODUCTION: true,
   S3_BUCKET_NAME: undefined,

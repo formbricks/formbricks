@@ -88,17 +88,18 @@ const getTokensOutsidePlainText = (html: string): string[] => {
   const markers = new RegExp(String.raw`${marker}(\d+)x`, "g");
   const marked = html.replaceAll(RECALL_TOKENS, (token) => `${marker}${tokens.push(token) - 1}x`);
   const inPlainText = new Set<number>();
-  DOMPurify.addHook("uponSanitizeElement", (node) => {
+  const recordPlainTextTokens = (node: Node): void => {
     const parent = node.parentNode;
     if (node.nodeName !== "#text" || parent?.nodeType !== 1) return;
     if (RAW_TEXT_PARENTS.has(parent.nodeName.toLowerCase())) return;
     for (const match of (node.textContent ?? "").matchAll(markers)) inPlainText.add(Number(match[1]));
-  });
+  };
+  DOMPurify.addHook("uponSanitizeElement", recordPlainTextTokens);
   try {
     // RETURN_DOM_FRAGMENT: DOMPurify returns text without `<` unparsed, and then visits nothing.
     DOMPurify.sanitize(removeStyleAttributes(marked), { RETURN_DOM_FRAGMENT: true });
   } finally {
-    DOMPurify.removeHook("uponSanitizeElement");
+    DOMPurify.removeHook("uponSanitizeElement", recordPlainTextTokens);
   }
   return tokens.filter((_token, index) => !inPlainText.has(index));
 };

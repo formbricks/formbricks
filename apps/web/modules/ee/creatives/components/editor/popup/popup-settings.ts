@@ -1,3 +1,4 @@
+import { getSurveyEditorPath } from "@/modules/survey/lib/open-survey-editor";
 import type { TCreativeEditorForm } from "../../../lib/editor-form";
 import { getPopupHeldSurveyId } from "../../../lib/popup";
 import { getPopupRecontactRule } from "../../../lib/popup-editor";
@@ -16,7 +17,7 @@ export const getPopupSettings = (
     recontactRule: getPopupRecontactRule(content),
     heldSurveyId,
     surveyHref: heldSurveyId
-      ? `/workspaces/${workspaceId}/surveys/${encodeURIComponent(heldSurveyId)}/edit`
+      ? getSurveyEditorPath({ workspaceId, surveyId: encodeURIComponent(heldSurveyId) })
       : null,
   };
 };

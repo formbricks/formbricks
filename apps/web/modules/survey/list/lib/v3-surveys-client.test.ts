@@ -1,13 +1,17 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { TV3CreateSurveyBody } from "@/app/api/v3/surveys/schemas";
+import { isPageHeld } from "@/lib/page-navigation";
 import type { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
+  archiveSurvey,
   buildSurveyListSearchParams,
   createV3Survey,
   deleteSurvey,
   generateSurveyCreatePayload,
   getSurveyVisibility,
   renameSurvey,
+  restoreSurvey,
+  updateSurveyStatus,
   updateSurveyVisibility,
   validateSurveyCreatePayload,
 } from "./v3-surveys-client";
@@ -194,6 +198,40 @@ describe("v3 survey write helpers", () => {
       body: JSON.stringify(surveyPayload),
     });
     expect(result).toEqual({ id: "survey_1" });
+  });
+});
+
+// Opening the survey editor loads a new page, unless work holds this one.
+describe("holding the page", () => {
+  test.each([
+    ["updateSurveyStatus", () => updateSurveyStatus("survey_1", "paused"), true],
+    ["updateSurveyVisibility", () => updateSurveyVisibility("survey_1", "restricted"), true],
+    ["renameSurvey", () => renameSurvey("survey_1", "New name"), true],
+    ["deleteSurvey", () => deleteSurvey("survey_1"), true],
+    ["archiveSurvey", () => archiveSurvey("survey_1"), true],
+    ["restoreSurvey", () => restoreSurvey("survey_1"), true],
+    ["generateSurveyCreatePayload", () => generateSurveyCreatePayload({} as never), true],
+    ["createV3Survey", () => createV3Survey(surveyPayload), true],
+    ["getSurveyVisibility", () => getSurveyVisibility("survey_1"), false],
+    ["validateSurveyCreatePayload", () => validateSurveyCreatePayload(surveyPayload), false],
+  ])("%s", async (_, start, isHeld) => {
+    const answer = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(answer.promise));
+
+    const request = start();
+    expect(isPageHeld()).toBe(isHeld);
+
+    // The headers are in, the body is not: a page load now would still lose the answer.
+    const body = Promise.withResolvers<unknown>();
+    const response = Response.json({ data: {} });
+    const readBody = vi.spyOn(response, "json").mockReturnValue(body.promise);
+    answer.resolve(response);
+    await vi.waitFor(() => expect(readBody).toHaveBeenCalled());
+    expect(isPageHeld()).toBe(isHeld);
+
+    body.resolve({ data: {} });
+    await request;
+    expect(isPageHeld()).toBe(false);
   });
 });
 

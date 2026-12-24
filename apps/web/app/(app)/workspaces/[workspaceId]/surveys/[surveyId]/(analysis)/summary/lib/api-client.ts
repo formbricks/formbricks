@@ -66,6 +66,7 @@ export const querySurveySummary = async ({
 }): Promise<TSurveySummary> => {
   const summary = await sendApiRequest<TSurveySummaryResource>(surveyPath(surveyId, "summary/queries"), {
     method: "POST",
+    isRead: true,
     body: { filterCriteria },
     timeoutMs: null,
   });

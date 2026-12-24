@@ -1,3 +1,4 @@
+import { holdPageWhile } from "@/lib/page-navigation";
 import { V3ApiError, parseV3ApiError } from "@/modules/api/lib/v3-client";
 
 /**
@@ -87,6 +88,10 @@ export const getApiPage = <T>(
  *
  * A `FormData` body goes as it is, multipart: the browser sets `Content-Type` with the boundary, so none
  * is set here, and the timeout and caller cancellation apply to the upload like any other write.
+ *
+ * It holds the page until it settles: opening the survey editor loads a new page, which would end whatever
+ * waits for this write, such as the next batch of a bulk delete. A caller that sends its next write as soon
+ * as this one settles stays held in between, since no click can land there.
  */
 export const sendApiRequest = async <T>(
   url: string,
@@ -96,6 +101,7 @@ export const sendApiRequest = async <T>(
     timeoutMs = API_MUTATION_TIMEOUT_MS,
     signal,
     headers,
+    isRead = false,
     onResponse,
   }: {
     method: "POST" | "PUT" | "PATCH" | "DELETE";
@@ -106,6 +112,8 @@ export const sendApiRequest = async <T>(
     signal?: AbortSignal;
     /** Request headers beside the JSON content type, such as an `Idempotency-Key`. */
     headers?: Record<string, string>;
+    /** A read sent as a POST for its large input. Losing it to a page load costs nothing, so it holds no page. */
+    isRead?: boolean;
     /** Sees the response (its headers) before the body is read, whether it succeeded or not. */
     onResponse?: (response: Response) => void;
   }
@@ -117,8 +125,8 @@ export const sendApiRequest = async <T>(
     ...(body === undefined || multipart ? {} : { "Content-Type": "application/json" }),
     ...headers,
   };
-  return unwrap(
-    await request<{ data: T }>(
+  const send = () =>
+    request<{ data: T }>(
       url,
       {
         method,
@@ -128,8 +136,8 @@ export const sendApiRequest = async <T>(
         ...(combined ? { signal: combined } : {}),
       },
       onResponse
-    )
-  );
+    );
+  return unwrap(await (isRead ? send() : holdPageWhile(send)));
 };
 
 /** Search endpoints POST a bounded query and retain the list cursor alongside their scored rows. */

@@ -1,5 +1,5 @@
 import type { TSurveyType } from "@formbricks/types/surveys/types";
-import { parseV3ApiError } from "@/modules/api/lib/v3-client";
+import { sendApiRequest } from "@/modules/api/lib/internal-api-client";
 
 type TV3SurveyCreateResponse = {
   data: {
@@ -25,25 +25,9 @@ export async function createSurveyFromTemplate({
   surveyType,
   defaultLanguage,
 }: TCreateSurveyFromTemplateInput): Promise<TV3SurveyCreateResponse["data"]> {
-  const response = await fetch("/api/v3/surveys/templates", {
+  return sendApiRequest<TV3SurveyCreateResponse["data"]>("/api/v3/surveys/templates", {
     method: "POST",
-    cache: "no-store",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      workspaceId,
-      templateId,
-      source,
-      surveyType,
-      defaultLanguage,
-    }),
+    body: { workspaceId, templateId, source, surveyType, defaultLanguage },
+    timeoutMs: null,
   });
-
-  if (!response.ok) {
-    throw await parseV3ApiError(response);
-  }
-
-  const body = (await response.json()) as TV3SurveyCreateResponse;
-  return body.data;
 }

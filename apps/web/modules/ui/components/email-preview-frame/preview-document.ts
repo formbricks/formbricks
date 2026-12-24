@@ -1,4 +1,8 @@
 import DOMPurify from "dompurify";
+import { createTrustPolicy } from "@/lib/csp/trusted-types";
+
+// Vouches for the email while it is only parsed, and for the document built from its sanitized markup.
+const previewPolicy = createTrustPolicy("formbricks-email-preview");
 
 /**
  * Wraps a server-rendered email in the document a sandboxed `srcDoc` frame shows. The email is sanitized
@@ -11,7 +15,7 @@ export const buildEmailPreviewDocument = (html: string, nonce: string | undefine
   if (!html || typeof DOMParser === "undefined") return "";
   // Parsing only: a document from DOMParser runs no scripts and loads nothing. Its body's attributes and
   // content are moved onto a div and sanitized as a fragment, then put back on a body element.
-  const parsed = new DOMParser().parseFromString(html, "text/html");
+  const parsed = new DOMParser().parseFromString(previewPolicy.html(html), "text/html");
   const wrapper = parsed.createElement("div");
   for (const { name, value } of Array.from(parsed.body.attributes)) wrapper.setAttribute(name, value);
   wrapper.append(...Array.from(parsed.body.childNodes));
@@ -28,7 +32,7 @@ export const buildEmailPreviewDocument = (html: string, nonce: string | undefine
   body.setAttribute("inert", "");
 
   // No background on `html`: the body's own background then paints the whole frame, as a mail client shows it.
-  return `<!DOCTYPE html>
+  return previewPolicy.html(`<!DOCTYPE html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -53,5 +57,5 @@ export const buildEmailPreviewDocument = (html: string, nonce: string | undefine
     </style>
   </head>
   ${body.outerHTML}
-</html>`;
+</html>`);
 };

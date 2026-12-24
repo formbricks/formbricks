@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useEmbeddedDataUsage } from "@/modules/embedded-data/hooks/use-embedded-data";
+import { SurveyEditorLink } from "@/modules/survey/components/survey-editor-link";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 import { getSurveyStatusLabel } from "../lib/field-labels";
 import { getUsageLabel } from "../lib/library-field";
@@ -67,11 +67,12 @@ export const FieldUsageCell = ({ fieldId, workspaceId, surveyCount }: Readonly<F
       <ul className="flex flex-col gap-2">
         {usage.surveys.map((survey) => (
           <li key={survey.id} className="flex items-center justify-between gap-3">
-            <Link
-              href={`/workspaces/${workspaceId}/surveys/${survey.id}/edit`}
+            <SurveyEditorLink
+              workspaceId={workspaceId}
+              surveyId={survey.id}
               className="truncate text-sm text-slate-800 underline underline-offset-2 hover:text-slate-900">
               {survey.name}
-            </Link>
+            </SurveyEditorLink>
             <span className="shrink-0 text-xs text-slate-500">{getSurveyStatusLabel(survey.status, t)}</span>
           </li>
         ))}

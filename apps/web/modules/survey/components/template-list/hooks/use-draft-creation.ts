@@ -83,7 +83,10 @@ export const useDraftCreation = <
   const hasUnsavedWork =
     state.status === "generating" || state.status === "creating" || state.payload !== null;
 
-  useBeforeUnloadPrompt(() => hasUnsavedWork);
+  // Set once the survey is saved: opening the editor leaves this page, and by then nothing is lost. A ref,
+  // because the page can start to leave before the state above renders.
+  const isLeavingForEditorRef = useRef(false);
+  useBeforeUnloadPrompt(() => hasUnsavedWork && !isLeavingForEditorRef.current);
 
   // Snapshots land far faster than the screen can usefully change, so buffer the newest one and
   // dispatch at most once per frame.
@@ -137,6 +140,7 @@ export const useDraftCreation = <
   const createSurveyMutation = useMutation({
     mutationFn: (payload: TPayload) => create(payload),
     onSuccess: (survey) => {
+      isLeavingForEditorRef.current = true;
       setIsNavigatingToEditor(true);
       onSuccess(survey.id);
     },

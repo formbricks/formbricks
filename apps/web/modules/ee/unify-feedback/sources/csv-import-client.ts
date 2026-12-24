@@ -1,3 +1,4 @@
+import { holdPageWhile } from "@/lib/page-navigation";
 import { CSV_IMPORT_FAILED_ERROR_CODE } from "./types";
 
 type TCsvImportApiSuccess = {
@@ -39,16 +40,19 @@ export const importCsvFile = async ({
   formData.append("file", file);
 
   let response: Response;
+  let body: unknown;
   try {
-    response = await fetch("/api/unify-feedback/sources/csv/import", {
-      method: "POST",
-      body: formData,
+    // Opening the survey editor as a new page would drop the counts the import answers with.
+    [response, body] = await holdPageWhile(async () => {
+      const answer = await fetch("/api/unify-feedback/sources/csv/import", {
+        method: "POST",
+        body: formData,
+      });
+      return [answer, await parseCsvImportApiResponse(answer)] as const;
     });
   } catch {
     return { error: { error: CSV_IMPORT_FAILED_ERROR_CODE } };
   }
-
-  const body = await parseCsvImportApiResponse(response);
 
   if (!response.ok) {
     const errorBody = body as Partial<TCsvImportApiError> | null;

@@ -11,6 +11,7 @@ import { getAIUnavailableMessage } from "@/lib/ai/availability";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useCreateSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { AiGlyph } from "@/modules/ui/components/ai";
 
 type TOnboardingSurveyPath = "scratch" | "template" | "ai";
@@ -33,7 +34,8 @@ export const CreateFirstSurvey = ({
 }: Readonly<CreateFirstSurveyProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
-  const createSurveyMutation = useCreateSurveyFromTemplate();
+  const { createSurvey: createSurveyFromTemplate, isCreating } = useCreateSurveyFromTemplate();
+  const openSurveyEditor = useOpenSurveyEditor();
 
   const trackPathSelected = (path: TOnboardingSurveyPath) => {
     posthog.capture("onboarding_survey_path_selected", {
@@ -47,7 +49,7 @@ export const CreateFirstSurvey = ({
     trackPathSelected("scratch");
 
     try {
-      const survey = await createSurveyMutation.mutateAsync({
+      const survey = await createSurveyFromTemplate({
         workspaceId,
         templateId: CUSTOM_SURVEY_TEMPLATE_ID,
         source: "custom",
@@ -55,7 +57,7 @@ export const CreateFirstSurvey = ({
         defaultLanguage,
       });
 
-      router.push(`/workspaces/${workspaceId}/surveys/${survey.id}/edit?mode=cx`);
+      openSurveyEditor({ workspaceId, surveyId: survey.id, mode: "cx" });
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
     }
@@ -89,7 +91,7 @@ export const CreateFirstSurvey = ({
       description: t("organizations.workspaces.new.survey.start_from_scratch_description"),
       icon: PencilLineIcon,
       onClick: () => void handleStartFromScratch(),
-      isLoading: createSurveyMutation.isPending,
+      isLoading: isCreating,
     },
   ];
 
