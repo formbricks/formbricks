@@ -38,7 +38,7 @@
     "adr:check": "node scripts/check-adr-numbers.mjs",
     "local-refs:check": "node scripts/check-local-refs.mjs",
     "workflow:check": "node scripts/check-workflows.mjs",
-    "lint": "turbo run lint:code && pnpm api:v3:lint && pnpm api:v3:check && pnpm api:v3:schemas:check && pnpm api:v2:check && pnpm catalog:check && pnpm workflow:check && pnpm local-refs:check && pnpm adr:check && pnpm authzed:schema:check",
+    "lint": "turbo run lint:code --log-order=stream && pnpm api:v3:lint && pnpm api:v3:check && pnpm api:v3:schemas:check && pnpm api:v2:check && pnpm catalog:check && pnpm workflow:check && pnpm local-refs:check && pnpm adr:check && pnpm authzed:schema:check",
     "lint:code": "GOMEMLIMIT=8GiB NODE_OPTIONS=--disable-warning=MODULE_TYPELESS_PACKAGE_JSON oxlint --type-aware",
     "lint:fix": "turbo run lint:code -- --fix",
     "typecheck": "turbo run typecheck typecheck:integration",
