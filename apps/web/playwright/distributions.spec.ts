@@ -77,6 +77,28 @@ test.describe("Distributions tab", () => {
     expect(await statusOf(link.id)).toBe("active");
   });
 
+  test("pausing and resuming the Survey link from its page", async ({ page, users }) => {
+    const { user, workspaceId, surveyId } = await seedDistributionsSurvey(users);
+    const surveyLink = await prisma.distribution.findFirstOrThrow({
+      where: { surveyId, isSurveyLink: true },
+      select: { id: true },
+    });
+    await user.login();
+    await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/distributions/${surveyLink.id}`);
+
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText("won't be able to finish");
+    await dialog.getByRole("button", { name: "Pause" }).click();
+    await expect(page.getByText("Distribution paused")).toBeVisible();
+    expect(await statusOf(surveyLink.id)).toBe("paused");
+
+    await page.getByRole("button", { name: "Resume", exact: true }).click();
+    await expect(page.getByText("Distribution resumed")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+    expect(await statusOf(surveyLink.id)).toBe("active");
+  });
+
   test("an archived Link shows only with Show archived, and unarchives as paused", async ({
     page,
     users,
