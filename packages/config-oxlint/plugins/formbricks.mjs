@@ -1531,8 +1531,6 @@ const loggableError = {
       CallExpression(node) {
         if (openCatches === 0 || !isLoggerCall(node)) return;
         if (node.arguments.flatMap(rawUses).length === 0) return;
-        // Reported on the whole call, so the pre-commit hook fails a staged call around an unchanged
-        // `error,` line as well as a staged `error` inside an unchanged call.
         context.report({
           node,
           message:
