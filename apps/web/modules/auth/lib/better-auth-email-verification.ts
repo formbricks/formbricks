@@ -1,6 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { capturePostHogEvent } from "@/lib/posthog";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { createBrevoCustomer } from "@/modules/auth/lib/brevo";
 import { markEmailJustVerified } from "./email-verification-request-context";
 
@@ -16,7 +17,7 @@ export const createBrevoCustomerAfterEmailVerification = (user: { id: string; em
   capturePostHogEvent(user.id, "user_email_confirmed");
 
   void createBrevoCustomer({ id: user.id, email: user.email }).catch((err) =>
-    logger.error(err, "Failed to create Brevo customer after email verification")
+    logger.error({ err: loggableError(err) }, "Failed to create Brevo customer after email verification")
   );
 };
 
@@ -40,6 +41,6 @@ export const runAfterEmailVerificationHooks = async (user: { id: string; email: 
   try {
     createBrevoCustomerAfterEmailVerification(user);
   } catch (error) {
-    logger.error({ error, userId: user.id }, "afterEmailVerification side effect failed");
+    logger.error({ err: loggableError(error), userId: user.id }, "afterEmailVerification side effect failed");
   }
 };

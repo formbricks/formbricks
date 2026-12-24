@@ -2,6 +2,7 @@ import "server-only";
 import jwt from "jsonwebtoken";
 import { logger } from "@formbricks/logger";
 import { AUTH_SECRET } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 const PIN_TOKEN_PURPOSE = "link_survey_pin";
 const PIN_TOKEN_TTL_SECONDS = 60 * 60; // 1 hour
@@ -51,7 +52,7 @@ export const verifyLinkSurveyPinToken = (
     if (!link) return true;
     return payload.distributionId ? payload.distributionId === link.id : link.isSurveyLink;
   } catch (error) {
-    logger.warn({ error, surveyId }, "Invalid link survey PIN token");
+    logger.warn({ err: loggableError(error), surveyId }, "Invalid link survey PIN token");
     return false;
   }
 };

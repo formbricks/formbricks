@@ -342,7 +342,7 @@ describe("processResponsePipelineJob", () => {
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
         autoCompleteThreshold: 1,
-        err: countError,
+        err: { errName: "Error", errStack: expect.any(String) },
       }),
       "Response pipeline survey auto-complete skipped because the finished response count could not be loaded"
     );
@@ -389,7 +389,7 @@ describe("processResponsePipelineJob", () => {
     expect(JSON.stringify(mockLoggerError.mock.calls)).not.toContain("owner@example.com");
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
-        err: expect.any(Error),
+        err: { errName: "Error", errStack: expect.any(String) },
       }),
       "Response pipeline survey auto-complete update failed"
     );

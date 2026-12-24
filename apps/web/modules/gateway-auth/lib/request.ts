@@ -4,6 +4,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { TooManyRequestsError } from "@formbricks/types/errors";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { authenticateApiKeyFromHeaders, getApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { getProxySession } from "@/modules/auth/lib/proxy-session";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
@@ -123,7 +124,7 @@ export const authenticateGatewayRequest = async (
         ({ userId } = gatewayToken.verifyToken(token));
       } catch (error) {
         logger.warn(
-          { error, hasToken: true, reason: "token_verification_failed" },
+          { err: loggableError(error), hasToken: true, reason: "token_verification_failed" },
           "Gateway authentication failed"
         );
         return { status: "invalid" };

@@ -129,6 +129,7 @@
       "authorized_apps_load_failed": "Não foi possível carregar seus clientes MCP conectados.",
       "authorized_apps_title": "Clientes MCP conectados",
       "client": "Cliente",
+      "client_id_host": "Host do ID do cliente",
       "client_uri": "URI do cliente",
       "connected_at": "Conectado",
       "consent_failed": "Falha no consentimento OAuth. Por favor, tente novamente.",
@@ -221,6 +222,8 @@
       "revoke": "Revogar",
       "revoke_access_label": "Revogar o acesso de {clientName}",
       "revoke_confirmation": "Revogar o acesso deste cliente MCP à sua conta do Formbricks?",
+      "shared_grant_description": "Todos os dispositivos e contas em que você usa {clientName} compartilham uma única autorização. O que você escolher aqui substitui essa autorização para todos eles, e revogá-la desconecta todos eles.",
+      "shared_grant_title": "{clientName} já tem acesso",
       "unknown_client": "Cliente desconhecido"
     },
     "password_compromised": "Esta senha apareceu em um vazamento de dados. Escolha outra.",

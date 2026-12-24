@@ -188,9 +188,11 @@ overrides:
   # which works (modules/ee/auth/saml/api/sp-initiated-sign-in.test.ts). With `nodeLinker: hoisted` either version
   # can land at the root, so any workspace that imports @xmldom/xmldom must declare it (apps/web does).
   "@boxyhq/saml20>@xmldom/xmldom": 0.9.12
-  # 1.20.0 also fixes HTTP adapter DoS, redirect-control bypass and prototype-pollution gadgets.
+  # 1.20.0 fixed HTTP adapter DoS, redirect-control bypass and prototype-pollution gadgets.
+  # ENG-8452 / GHSA-6746-99mh-37fc: <1.21.0 calls a prototype-polluted `unsubscribe` in fetch signal cleanup (1.21.1
+  # is the latest 1.21 patch). Not reachable here: jackson's axios calls pass no signal and use the HTTP adapter.
   # load-bearing: @boxyhq/saml-jackson pins 1.13.5.
-  axios: 1.20.0
+  axios: 1.21.1
   # GHSA-rj75-hqrm-r3gf and GHSA-67xj-gfww-g738: quadratic selector parsing.
   # load-bearing: @tailwindcss/typography pins 6.0.10; 7.x retains its selector parser API.
   postcss-selector-parser: 7.1.8
@@ -396,7 +398,7 @@ overrides:
   # === Closed by ENG-2343 (kept as a record, like the section above) ===
   # GHSA-p2fr-6hmx-4528 (@better-auth/oauth-provider RFC 8707 resource-indicator confusion) was carried
   # here as an accepted risk for as long as the only patched line was a pre-release. It is fixed as of
-  # better-auth 1.7.0 stable (the workspace is on 1.7.29 now), so `pnpm audit` no longer reports it and
+  # better-auth 1.7.0 stable (the workspace is on 1.7.30 now), so `pnpm audit` no longer reports it and
   # the ~50 lines of justification that used to sit here are gone with it. What replaced them is real
   # enforcement: the AS binds each token to the resources the authorization actually approved.
   #
@@ -445,7 +447,7 @@ minimumReleaseAgeExclude:
 patchedDependencies:
   # ENG-2559: a failed secondary-storage session read bypasses Better Auth's configured database
   # fallback. Remove this version-pinned patch once upstream handles Redis read failures here.
-  "better-auth@1.7.29": patches/better-auth@1.7.29.patch
+  "better-auth@1.7.30": patches/better-auth@1.7.30.patch
   # ENG-3972 / ENG-3248: for every non-GET request the proxy matches, and for every external rewrite (the
   # PostHog /ingest proxy), Next clones the body. The clone reads the whole upload off the socket, keeps up
   # to proxyClientMaxBodySize in memory and holds the request until the client's last byte, so any

@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { QUERY_RETRY } from "@/modules/api/lib/query-client";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { fetchSurveyBrandKit, fetchWorkspaceBrandKits } from "@/modules/brand-kits/lib/api-client";
@@ -121,7 +122,7 @@ export const CopySurveyModal = ({
 
   useEffect(() => {
     if (!workspacesQuery.error) return;
-    logger.error(workspacesQuery.error);
+    logger.error({ err: loggableError(workspacesQuery.error) });
     toast.error(
       getV3ApiErrorMessage(workspacesQuery.error, t("common.something_went_wrong_please_try_again"))
     );
@@ -140,7 +141,7 @@ export const CopySurveyModal = ({
         successCount++;
       } else {
         errorsIndexes.push(index);
-        logger.error(outcome.reason);
+        logger.error({ err: loggableError(outcome.reason) });
       }
     });
 

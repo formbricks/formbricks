@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { POSTHOG_KEY } from "@/lib/constants";
 import { capturePostHogEvent } from "@/lib/posthog";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { ATTRIBUTION_COOKIE_NAME, getAttributionPropertiesFromCookies } from "@/modules/auth/lib/attribution";
 import { updateUserLastLoginAt } from "@/modules/auth/lib/user";
 
@@ -72,7 +73,7 @@ export const captureSignIn = async ({
       is_first_login_today: getIsFirstLoginToday(resolvedPreviousLastLoginAt),
     });
   } catch (error) {
-    logger.warn({ error }, "Failed to capture PostHog sign-in event");
+    logger.warn({ err: loggableError(error) }, "Failed to capture PostHog sign-in event");
   }
 };
 

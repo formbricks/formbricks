@@ -129,6 +129,7 @@
       "authorized_apps_load_failed": "Couldn't load your connected MCP clients.",
       "authorized_apps_title": "Connected MCP clients",
       "client": "Client",
+      "client_id_host": "Client ID host",
       "client_uri": "Client URI",
       "connected_at": "Connected",
       "consent_failed": "OAuth consent failed. Please try again.",
@@ -221,6 +222,8 @@
       "revoke": "Revoke",
       "revoke_access_label": "Revoke {clientName}'s access",
       "revoke_confirmation": "Revoke this MCP client’s access to your Formbricks account?",
+      "shared_grant_description": "Every device and account where you use {clientName} shares one grant. What you choose here replaces it for all of them, and revoking it disconnects all of them.",
+      "shared_grant_title": "{clientName} already has access",
       "unknown_client": "Unknown client"
     },
     "password_compromised": "This password has appeared in a data breach. Please choose a different one.",

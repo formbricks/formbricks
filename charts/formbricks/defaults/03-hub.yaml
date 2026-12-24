@@ -482,6 +482,8 @@ postgresql:
     # stays true for servers a Bitnami image initialised, where the AuthZed
     # bootstrap falls back to `postgres` with the admin password.
     enablePostgresUser: true
+    # Password files mount every key in the shared app Secret on the database pod.
+    usePasswordFiles: false
     username: formbricks
     database: formbricks
     existingSecret: "formbricks-app-secrets"

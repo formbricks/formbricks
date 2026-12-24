@@ -31,6 +31,7 @@ import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context
 import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { WorkspaceSurveyLimitError, assertWorkspaceSurveyLimit } from "@/lib/survey/visibility/limit";
 import { type TSurveyVisibilityFilter, buildSurveyAccessWhere } from "@/lib/survey/visibility/predicate";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getTranslate } from "@/lingodotdev/server";
 import { resolveCopiedBrandKit } from "@/modules/brand-kits/lib/copied-kit";
@@ -577,7 +578,7 @@ const getTargetOrganizationId = async (targetWorkspaceId: string): Promise<strin
 /** The error a failed copy surfaces: database errors and the survey limit mapped, anything else as is. */
 const toCopySurveyError = (error: unknown): unknown => {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    logger.error(error, "Error copying survey to other workspace");
+    logger.error({ err: loggableError(error) }, "Error copying survey to other workspace");
     return new DatabaseError(error.message);
   }
   if (error instanceof WorkspaceSurveyLimitError) {
@@ -874,7 +875,7 @@ export const getSurveyCount = reactCache(
       return surveyCount;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error getting survey count");
+        logger.error({ err: loggableError(error) }, "Error getting survey count");
         throw new DatabaseError(error.message);
       }
 
@@ -899,7 +900,7 @@ export const getWorkspaceSurveyCount = reactCache(
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error counting the workspace's surveys");
+        logger.error({ err: loggableError(error) }, "Error counting the workspace's surveys");
         throw new DatabaseError(error.message);
       }
 

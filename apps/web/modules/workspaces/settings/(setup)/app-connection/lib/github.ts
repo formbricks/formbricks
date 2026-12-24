@@ -1,6 +1,7 @@
 import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 const LATEST_RELEASE_URL = "https://api.github.com/repos/formbricks/formbricks/releases/latest";
 const FETCH_TIMEOUT_MS = 5 * 1000;
@@ -31,7 +32,10 @@ const fetchLatestRelease = async (): Promise<{ tagName: string | null; failed: b
 
     return { tagName, failed: false };
   } catch (error) {
-    logger.warn(error, "Failed to fetch latest stable Formbricks release from GitHub");
+    logger.warn(
+      { err: loggableError(error) },
+      "Failed to fetch latest stable Formbricks release from GitHub"
+    );
     return { tagName: null, failed: true };
   }
 };
@@ -57,7 +61,7 @@ export const getLatestStableFbRelease = async (): Promise<string | null> => {
       return cached.data.tagName;
     }
   } catch (error) {
-    logger.warn({ error }, "Failed to read cached Formbricks release from Redis");
+    logger.warn({ err: loggableError(error) }, "Failed to read cached Formbricks release from Redis");
   }
 
   const { tagName, failed } = await fetchLatestRelease();
@@ -65,7 +69,7 @@ export const getLatestStableFbRelease = async (): Promise<string | null> => {
   try {
     await cache.set(cacheKey, { tagName } satisfies CachedRelease, failed ? FAILURE_TTL_MS : SUCCESS_TTL_MS);
   } catch (error) {
-    logger.warn({ error }, "Failed to cache Formbricks release in Redis");
+    logger.warn({ err: loggableError(error) }, "Failed to cache Formbricks release in Redis");
   }
 
   return tagName;

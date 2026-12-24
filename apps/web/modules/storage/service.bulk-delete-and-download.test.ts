@@ -411,7 +411,7 @@ describe("storage service", () => {
 
       expect(result).toMatchObject({ ok: false, error: { code: StorageErrorCode.Unknown } });
       expect(logger.error).toHaveBeenCalledWith(
-        { error: expect.any(Error) },
+        { err: { errName: "Error", errStack: expect.any(String) } },
         "Error getting file stream for download"
       );
     });

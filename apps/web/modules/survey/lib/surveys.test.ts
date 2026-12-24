@@ -197,7 +197,10 @@ describe("deleteSurvey", () => {
     vi.mocked(prisma.$transaction).mockRejectedValue(prismaError);
 
     await expect(deleteSurvey(surveyId)).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith({ error: prismaError, surveyId }, "Error deleting survey");
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { errName: prismaError.name, errStack: expect.any(String) }, surveyId },
+      "Error deleting survey"
+    );
     expect(drainDeletionCleanups).not.toHaveBeenCalled();
   });
 

@@ -23,6 +23,7 @@ import { logger } from "@formbricks/logger";
 import type { TSurveyStatus } from "@formbricks/types/surveys/types";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { cn } from "@/lib/cn";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useIsSurveyLinkPaused } from "@/modules/distributions/hooks/use-distributions";
 import { SurveyStatusChangeDialog } from "@/modules/ee/creatives/components/survey-side/survey-status-change-dialog";
@@ -233,7 +234,7 @@ export const SurveyDropDownMenu = ({
       await navigator.clipboard.writeText(surveyLink);
       toast.success(t("common.copied_to_clipboard"));
     } catch (error) {
-      logger.error(error);
+      logger.error({ err: loggableError(error) });
       toast.error(t("common.something_went_wrong_please_try_again"));
     }
   };
@@ -270,7 +271,7 @@ export const SurveyDropDownMenu = ({
       if (distributionNotice) toast(distributionNotice, { duration: 8000 });
       await queryClient.invalidateQueries({ queryKey: surveyKeys.lists() });
     } catch (error) {
-      logger.error(error);
+      logger.error({ err: loggableError(error) });
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
     } finally {
       setIsDuplicating(false);

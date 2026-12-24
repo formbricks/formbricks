@@ -129,6 +129,7 @@
       "authorized_apps_load_failed": "無法載入你已連結的 MCP 用戶端。",
       "authorized_apps_title": "已連接的 MCP 客戶端",
       "client": "客戶端",
+      "client_id_host": "用戶端 ID 主機",
       "client_uri": "客戶端 URI",
       "connected_at": "連結時間",
       "consent_failed": "OAuth 同意失敗。請再試一次。",
@@ -221,6 +222,8 @@
       "revoke": "撤銷",
       "revoke_access_label": "撤銷 {clientName} 的存取權限",
       "revoke_confirmation": "要撤銷這個 MCP 用戶端對你的 Formbricks 帳號的存取權嗎？",
+      "shared_grant_description": "你使用 {clientName} 的所有裝置和帳號都共用同一份授權。你在這裡的選擇會取代所有裝置和帳號的現有授權，而撤銷授權則會中斷所有裝置和帳號的連線。",
+      "shared_grant_title": "{clientName} 已有存取權",
       "unknown_client": "未知的客戶端"
     },
     "password_compromised": "此密碼曾出現在資料外洩事件中，請選擇其他密碼。",
