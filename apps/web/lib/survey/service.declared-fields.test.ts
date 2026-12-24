@@ -31,8 +31,7 @@ describe("Tests for updateSurvey", () => {
   test("a legacy write whose logic sets a variable the survey doesn't have is refused, and not written", async () => {
     prisma.survey.findUnique.mockResolvedValueOnce(mockSurveyOutput);
     const [firstBlock, ...otherBlocks] = updateSurveyInput.blocks;
-    // eslint-disable-next-line typescript/no-unnecessary-type-assertion -- tsc 5.9, which typechecks apps/web, still needs it
-    const dangling = {
+    const dangling: TSurvey = {
       ...updateSurveyInput,
       blocks: [
         {
@@ -55,7 +54,7 @@ describe("Tests for updateSurvey", () => {
         },
         ...otherBlocks,
       ],
-    } as TSurvey;
+    };
     expect(dangling.embeddedFields).toBeUndefined();
 
     await expect(updateSurvey(dangling)).rejects.toThrow(ValidationError);

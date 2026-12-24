@@ -300,15 +300,18 @@ export const selectSurvey = {
   embeddedDataLinks: selectSurveyEmbeddedDataLinks,
 } satisfies Prisma.SurveySelect;
 
+// Read the trigger-maintained maximum in the same snapshot as the blocks the published lock checks.
+const selectSurveyForUpdate = { ...selectSurvey, highestQuestionNumber: true } satisfies Prisma.SurveySelect;
+
 /**
- * `selectSurvey` plus the stored custom CSS (source and compiled output, up to ~40 KB). Kept out of the
+ * `selectSurveyForUpdate` plus the stored custom CSS (source and compiled output, up to ~40 KB). Kept out of the
  * generic selector so the respondent hot paths built on `getSurvey` — response and display writes, file
  * uploads — never load it. The readers that use it select it on purpose: the save paths (this file and
  * API v3), whose results go back to the editor and to v3 serializers. A survey loaded without the column
  * has no `customCss` key at all, which every write path reads as "leave the CSS unchanged".
  */
 export const selectSurveyWithCustomCss = {
-  ...selectSurvey,
+  ...selectSurveyForUpdate,
   customCss: true,
 } satisfies Prisma.SurveySelect;
 
@@ -723,6 +726,7 @@ const SURVEY_SAVE_KEYS = {
   archivedAt: "serverOwned",
   visibility: "serverOwned",
   ownerId: "serverOwned",
+  highestQuestionNumber: "serverOwned",
   visibilityVersion: "serverOwned",
   visibilityProjectedVersion: "serverOwned",
   visibilityChangedAt: "serverOwned",
@@ -1410,7 +1414,8 @@ const buildSurveyWriteData = ({
         currentSurvey,
         carryOverCodes(currentSurvey.blocks, stripIsDraftFromBlocks(updatedSurvey.blocks))
       ),
-      updatedSurvey
+      updatedSurvey,
+      currentSurvey
     );
   }
 
@@ -1551,7 +1556,7 @@ export const updateSurveyInternal = async (
     const surveyId = incomingSurvey.id;
     let data: Prisma.SurveyUpdateInput = {};
 
-    const currentSurvey = await getSurvey(surveyId);
+    const currentSurvey = await findSurveyById(surveyId, selectSurveyForUpdate);
 
     if (!currentSurvey) {
       throw new ResourceNotFoundError("Survey", surveyId);

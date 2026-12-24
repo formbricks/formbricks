@@ -18,6 +18,7 @@ import {
 } from "@formbricks/types/segment";
 import { whereDirectoryAttributeKey } from "@/lib/contacts/attribute-key-scope";
 import { effectivelyWorkspaceVisibleWhere } from "@/lib/survey/visibility/predicate";
+import { escapeLikePattern } from "@/lib/utils/like-pattern";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { isResourceFilter } from "@/modules/ee/contacts/segments/lib/utils";
 import { endOfDay, startOfDay, subtractTimeUnit } from "../date-utils";
@@ -173,25 +174,26 @@ const buildAttributeFilterWhereClause = async (
   // This handles cases where value might be { amount, unit } or [start, end] from date/range filters
   const stringValue = typeof value === "object" ? JSON.stringify(value) : String(value);
 
-  // Apply the appropriate operator to the attribute value
+  // Prisma uses ILIKE even for case-insensitive equality. Only Prisma should add wildcards.
+  const pattern = escapeLikePattern(stringValue);
   switch (operator) {
     case "equals":
-      valueQuery.attributes.some.value = { equals: stringValue, mode: "insensitive" };
+      valueQuery.attributes.some.value = { equals: pattern, mode: "insensitive" };
       break;
     case "notEquals":
-      valueQuery.attributes.some.value = { not: stringValue, mode: "insensitive" };
+      valueQuery.attributes.some.value = { not: pattern, mode: "insensitive" };
       break;
     case "contains":
-      valueQuery.attributes.some.value = { contains: stringValue, mode: "insensitive" };
+      valueQuery.attributes.some.value = { contains: pattern, mode: "insensitive" };
       break;
     case "doesNotContain":
-      valueQuery.attributes.some.value = { not: { contains: stringValue }, mode: "insensitive" };
+      valueQuery.attributes.some.value = { not: { contains: pattern }, mode: "insensitive" };
       break;
     case "startsWith":
-      valueQuery.attributes.some.value = { startsWith: stringValue, mode: "insensitive" };
+      valueQuery.attributes.some.value = { startsWith: pattern, mode: "insensitive" };
       break;
     case "endsWith":
-      valueQuery.attributes.some.value = { endsWith: stringValue, mode: "insensitive" };
+      valueQuery.attributes.some.value = { endsWith: pattern, mode: "insensitive" };
       break;
     default:
       valueQuery.attributes.some.value = stringValue;

@@ -5307,6 +5307,7 @@
         "code_error_empty": "Bir kod girin",
         "code_error_export_column_taken": "{code}, bir dışa aktarma sütununun adıdır. Başka bir kod seçin.",
         "code_error_leading_underscore": "Alt çizgiyle başlayamaz",
+        "code_error_retired": "Bu ankette {highest} dahil olmak üzere bu sayıya kadar olan soru kodları ayrılmıştır. Daha büyük bir sayı veya özel bir ad kullan.",
         "code_error_spss_reserved": "{code}, SPSS'te ayrılmış bir ifadedir. Başka bir kod seçin.",
         "code_error_start_lowercase": "Küçük harfle başlayın",
         "code_error_too_long": "En fazla {max} karakter kullanın",

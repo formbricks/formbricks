@@ -29,6 +29,8 @@ import { DEFAULT_POOL_ACQUIRE_TIMEOUT_MS, MAX_TIMER_MS, createPrismaPgAdapter } 
  * `Display.source` (a Social post's network), which only the distribution numbers read.
  */
 export const PRISMA_GLOBAL_OMIT = {
+  // Internal allocation history, selected explicitly by the survey editor and save paths.
+  survey: { highestQuestionNumber: true },
   response: { ingestFlags: true, notShown: true, calBookings: true, inviteId: true, distributionId: true },
   display: { distributionId: true, source: true },
 } as const;

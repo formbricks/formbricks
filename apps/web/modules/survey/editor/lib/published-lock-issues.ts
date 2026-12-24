@@ -8,6 +8,7 @@ import {
   getPublishedLockViolations,
 } from "@formbricks/types/surveys/published-lock";
 import { TSurvey } from "@formbricks/types/surveys/types";
+import { describeReservedQuestionCode } from "./code-messages";
 import { TEditorIssue, withKey } from "./validation-issue-types";
 
 export interface TPublishedLockContext {
@@ -17,12 +18,15 @@ export interface TPublishedLockContext {
 }
 
 /**
- * The refusals an author fixes in an unlocked option's text (ADR 0069). The other lock refusals cannot come
- * from the editor, which keeps those fields read-only, so they stay with the save's error bar.
+ * The lock refusals an author can fix in the editor, on a new question or an unlocked option text.
  */
-const describeOptionTextRefusal = (violation: TPublishedLockViolation, t: TFunction): string | null => {
+const describeEditableLockRefusal = (violation: TPublishedLockViolation, t: TFunction): string | null => {
   // Literal t() calls, so the translation scanner sees every key in use.
   switch (violation.kind) {
+    case "question_code_changed":
+      return violation.highestQuestionNumber === undefined
+        ? null
+        : describeReservedQuestionCode(violation.highestQuestionNumber, t);
     case "option_text_emptied":
       return t("workspace.surveys.edit.lock_explanation_option_text_emptied");
     case "option_text_reused":
@@ -40,27 +44,28 @@ const describeOptionTextRefusal = (violation: TPublishedLockViolation, t: TFunct
 };
 
 /** Where in the survey a violation sits: `["blocks", b, "elements", e, list, index, "label", language]`. */
-const getOptionPlace = (path: TPublishedLockViolation["path"]) => {
+const getFieldPlace = (path: TPublishedLockViolation["path"]) => {
   const [blocks, blockIndex, elements, elementIndex, list, optionIndex] = path;
   if (blocks !== "blocks" || elements !== "elements") return null;
   if (typeof blockIndex !== "number" || typeof elementIndex !== "number") return null;
+  if (list === "code") return { blockIndex, elementIndex, field: "code" };
   if (typeof list !== "string" || typeof optionIndex !== "number") return null;
   return { blockIndex, elementIndex, field: `${list}.${optionIndex}.label` };
 };
 
 /**
- * The option texts the published lock would refuse, each on its option's input, like any other error the
+ * Edits the published lock would refuse, each on its own input, like any other error the
  * editor finds before a save. A translation names its language, since the input may show another one.
  */
-export const getOptionTextLockIssues = (
+export const getPublishedLockIssues = (
   survey: TSurvey,
   { storedSurvey, unlockedOptionTexts }: TPublishedLockContext,
   t: TFunction,
   locale: string
 ): TEditorIssue[] =>
   getPublishedLockViolations(storedSurvey, survey, { unlockedOptionTexts }).flatMap((violation) => {
-    const message = describeOptionTextRefusal(violation, t);
-    const place = getOptionPlace(violation.path);
+    const message = describeEditableLockRefusal(violation, t);
+    const place = getFieldPlace(violation.path);
     if (!message || !place) return [];
     const { languageCode } = violation;
     const language =

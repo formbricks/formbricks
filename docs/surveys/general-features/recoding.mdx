@@ -10,6 +10,8 @@ Every question in a survey has a **question code**, a short name such as `q1` or
 
 Formbricks sets a code for every question: the next unused `q1`, `q2` and so on. Moving or deleting questions never renumbers the others. You can change a code while the survey is a draft, for example to `nps`, `age_group` or `adm01`.
 
+On a published survey, deleting a question keeps its number reserved. If the highest code was `q5` and you delete that question, the next question gets `q6` or the next available higher number. This keeps an old prefill link from answering a different question.
+
 A question code:
 
 - starts with a lowercase letter, followed by lowercase letters, digits and `_`
@@ -70,6 +72,8 @@ From then on:
 - the question type cannot be changed, for example from Single-select to Multi-select, because it changes the columns of an export. For a Picture selection, the single or multiple selection setting is locked too
 - the text of an option is locked in every language, until you [unlock it](#change-an-option-text-on-a-published-survey)
 - an option that existed when the survey was published cannot be deleted. Add a new option instead
+
+When adding a question through the API or MCP, omit `code` to let Formbricks assign it. If you provide a code like `q5`, its number must exceed the highest number saved for that survey, even if there are gaps. A unique custom name such as `feedback` also works.
 
 You can still add new questions and new options, edit headlines and other text, and delete questions. The code of a new option stays editable until you save the survey, and then it locks too.
 

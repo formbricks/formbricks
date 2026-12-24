@@ -333,6 +333,19 @@ overrides:
   # NO_BACKSLASH_ESCAPES. Formbricks uses PostgreSQL, but Prisma, Better Auth, SAML Jackson and
   # TypeORM pull in the optional MySQL driver. Keep the runtime image check in sync.
   mysql2: 3.25.0
+  # Dependabot #1078 and #1081-#1085: six domutils advisories cover <=4.0.2 and are patched in 4.1.0, the lowest version
+  # that closes all of them.
+  # ENG-8453 / GHSA-qx47-vpjg-465w (CVE-2026-145168): find()/findAll() take quadratic time on deep nesting.
+  # ENG-8450 / GHSA-pvqx-4ghw-x6gp (CVE-2026-145158): compareDocumentPosition()/uniqueSort() take quadratic time.
+  # ENG-8449 / GHSA-5pwf-qwq7-cwxj (CVE-2026-145166): findOne()/existsOne()/getElementById() overflow the call stack.
+  # ENG-8448 / GHSA-f3vc-4w2g-4762 (CVE-2026-145167): getText()/textContent()/innerText() overflow the call stack.
+  # ENG-8447, ENG-8476 / GHSA-42h4-gpjh-8xhf (CVE-2026-145165): removeSubsets() uses excessive CPU on many nodes.
+  # ENG-8446, ENG-8475 / GHSA-67qx-9g9r-35qr (CVE-2026-145164): getFeed() multiplies media objects of nested items.
+  # Scoped to 4: the 3.x line has no patched release, and its consumers (css-select 5, htmlparser2 8 and 10) declare
+  # ^3, so those copies stay until the parents move. packages/workflows and sanitize-html only use htmlparser2's
+  # streaming `Parser`, so none of the six is reachable through this copy.
+  # load-bearing: htmlparser2 12.0.0 (packages/workflows, and sanitize-html in apps/web) resolves 4.0.2.
+  domutils@4: 4.1.0
   # === Dependabot security batch (ENG-2821/ENG-2822, ENG-2823/ENG-2824, ENG-2839..ENG-2845) ===
   # ENG-2823 / GHSA-c83g-rgw3-j3cx (CVE-2026-73089): browserslist's query-result and AST caches grow
   # without eviction, so a stream of distinct queries (e.g. `since <year>-<month>-<day>`) accumulates
