@@ -208,7 +208,7 @@ const createWorkspaceTeamUpdates = (
     },
   }));
 
-/** The same grant as an object surveys can name (ADR-0111), which caps the team's collaborator level. */
+/** The same grant as an object surveys can name (ADR-0113), which caps the team's collaborator level. */
 const createWorkspaceTeamObjectUpdates = (
   target: TWorkspaceTeamProjectionTarget,
   permission: WorkspaceTeamPermission | null

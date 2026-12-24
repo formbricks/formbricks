@@ -88,7 +88,7 @@ describe("buildWritableSurveyWhere and buildManageableSurveyWhere", () => {
     ["write", buildWritableSurveyWhere, ["readWrite", "manage"]],
     ["manage", buildManageableSurveyWhere, ["manage"]],
   ] as const)(
-    "%s needs Write on the survey, and a team's own workspace access caps its members (ADR-0111)",
+    "%s needs Write on the survey, and a team's own workspace access caps its members (ADR-0113)",
     (_level, build, grants) => {
       expect(build(member)).toEqual({
         OR: [

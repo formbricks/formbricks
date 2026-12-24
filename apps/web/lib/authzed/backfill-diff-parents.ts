@@ -52,7 +52,7 @@ export const toParentEdge = (relationship: TAuthzedRelationship): TAuthzedParent
     SURVEY_TEAM_RELATIONS.has(relation)
   ) {
     // A collaborating team's object names a workspace, and it must be the survey's own: a team object of
-    // another workspace would let that workspace's team read this survey (ADR-0111).
+    // another workspace would let that workspace's team read this survey (ADR-0113).
     const pair = parseWorkspaceTeamObjectId(subject.objectId);
     return pair === null
       ? null

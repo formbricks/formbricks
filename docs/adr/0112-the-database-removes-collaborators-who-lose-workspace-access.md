@@ -10,6 +10,6 @@ A team or member that loses its access to a workspace entirely stops being a col
 ## Consequences
 
 - A route is a team with access to the workspace, or being an organization Owner or Manager. A member promoted to Manager and taken off their teams stays a collaborator, and is removed if later demoted without a team. A change to Billing or Dashboard Viewer ends access.
-- Lowering a level is not a loss: the stored level stays and is capped ([ADR-0111](0111-a-collaborating-teams-level-is-capped-through-a-workspace-team-object.md)).
+- Lowering a level is not a loss: the stored level stays and is capped ([ADR-0113](0113-a-collaborating-teams-level-is-capped-through-a-workspace-team-object.md)).
 - Deactivating a member is not a loss either. They can open nothing while deactivated, and their teams and collaborator rows apply again when they are reactivated.
 - Two transactions that each remove one of a member's last two routes must not both see the other's route as still there, so the trigger has to serialize per member.

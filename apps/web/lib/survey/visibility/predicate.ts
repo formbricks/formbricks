@@ -25,7 +25,7 @@ export const effectivelyRestrictedWhere: Prisma.SurveyWhereInput = {
 /** What a caller may do with a survey, given that they hold the same level on its workspace. */
 type TSurveyLevel = "manage" | "read" | "write";
 
-/** The team grants that reach `level`: what caps a collaborating team (ADR-0111). */
+/** The team grants that reach `level`: what caps a collaborating team (ADR-0113). */
 const WORKSPACE_TEAM_PERMISSIONS_FOR_LEVEL = {
   manage: ["manage"],
   read: null,
@@ -33,7 +33,7 @@ const WORKSPACE_TEAM_PERMISSIONS_FOR_LEVEL = {
 } as const satisfies Record<TSurveyLevel, readonly WorkspaceTeamPermission[] | null>;
 
 /**
- * The surveys `userId` reaches as a collaborator, by name or through a team (ADR-0111): the collaborator
+ * The surveys `userId` reaches as a collaborator, by name or through a team (ADR-0113): the collaborator
  * arms of `read_v2`, `write_v2` and `manage_v2` in `authzed/schema.zed`. A collaborator is locked out
  * while a visibility change is pending, as `getPendingPrivateCheck` decides one survey.
  *

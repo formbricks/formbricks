@@ -21,7 +21,7 @@ import {
 } from "@/lib/survey/visibility/predicate";
 
 /**
- * Survey collaborators (ADR-0111) against a real PostgreSQL and SpiceDB: what each one may do on a
+ * Survey collaborators (ADR-0113) against a real PostgreSQL and SpiceDB: what each one may do on a
  * Restricted survey, and that the SQL predicates lists and counts use agree with those decisions.
  * `synchronizeAuthzedIntegrationFixture` also proves that backfill and the drift audit cover the
  * collaborator relationships: it throws on any drift it leaves behind.
@@ -50,7 +50,7 @@ const TEAMS: Readonly<
 
 const PEOPLE: Readonly<Record<string, TPerson & { expected: TLevel }>> = {
   owner: { teams: ["readWrite"], expected: "write" },
-  // ADR-0111's Alice: her Write on the workspace comes from a team the survey isn't shared with.
+  // ADR-0113's Alice: her Write on the workspace comes from a team the survey isn't shared with.
   "team capped at Read, Write through another team": {
     teams: ["read, shared at Write", "readWrite"],
     expected: "read",

@@ -282,7 +282,7 @@ describe("saving collaborators", () => {
       visibilityVersion: 1,
     });
     expect(await graphEdges(surveyId)).toEqual(await expectedEdges(surveyId));
-    // The read team was given Write, and its workspace access caps it to Read (ADR-0111).
+    // The read team was given Write, and its workspace access caps it to Read (ADR-0113).
     expect([await mayRead(ids.reader, surveyId), await mayWrite(ids.reader, surveyId)]).toEqual([
       true,
       false,
@@ -774,7 +774,7 @@ describe("the survey list", () => {
 });
 
 describe("deleting responses through the API", () => {
-  // ADR-0111: Manage on the workspace counts only through the route that shares the survey.
+  // ADR-0113: Manage on the workspace counts only through the route that shares the survey.
   test("needs workspace Manage and Write on the survey", async () => {
     const manageTeam = await makeTeam(ids.organization, "Admins", ids.workspace, "manage");
     const reader = await makeUser(ids.organization, "manage-read", "member", [manageTeam]);

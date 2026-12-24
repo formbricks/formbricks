@@ -87,7 +87,7 @@ definition workspace {
 
 /**
  * One team's own access to one workspace, identified by `<Workspace.id>/<Team.id>` and projected from the
- * same `WorkspaceTeam` row as the workspace's team relations (ADR-0111). At most one relation is written,
+ * same `WorkspaceTeam` row as the workspace's team relations (ADR-0113). At most one relation is written,
  * always naming the team in the object's own ID.
  *
  * It exists so that a survey can cap each collaborating team by that team's access alone. An intersection

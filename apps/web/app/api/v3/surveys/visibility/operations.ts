@@ -307,7 +307,7 @@ const planCollaboratorsChange = (
  * the lock, and the two can't interleave. A restriction also unlinks the survey's archived creatives,
  * which never block it.
  *
- * Collaborators (ADR-0111): the list is stored with the visibility or not at all, on top of the version the
+ * Collaborators (ADR-0113): the list is stored with the visibility or not at all, on top of the version the
  * caller read. Changing it takes a new version too, so an older projection can't bring back what it removed,
  * and lost access leaves SpiceDB before the commit. That comes last: nothing after it can fail but the commit.
  */

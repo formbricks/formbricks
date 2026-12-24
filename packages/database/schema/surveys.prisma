@@ -217,7 +217,7 @@ model Survey {
   @@index([brandKitId])
 }
 
-/// A team collaborating on a survey (ADR-0111). The stored level is kept as chosen and capped by the team's
+/// A team collaborating on a survey (ADR-0113). The stored level is kept as chosen and capped by the team's
 /// own workspace access when it is checked, so a team whose access is lowered and raised again gets it back.
 ///
 /// The row references the team's access to the workspace, so losing that access removes it for good
@@ -236,7 +236,7 @@ model SurveyTeamCollaborator {
   @@index([workspaceId, teamId])
 }
 
-/// A member collaborating on a survey by name, capped by their own workspace access (ADR-0111).
+/// A member collaborating on a survey by name, capped by their own workspace access (ADR-0113).
 ///
 /// The `survey_collaborator_route_*` triggers remove the row when the member loses their last route to the
 /// workspace, and refuse one for a member without a route (ADR-0112).

@@ -1,5 +1,5 @@
 -- Survey collaborators (ENG-8430, ENG-8431): teams and members with Read or Write on a survey, projected
--- into SpiceDB through the existing outbox (ADR-0111), and removed for good by the database when they lose
+-- into SpiceDB through the existing outbox (ADR-0113), and removed for good by the database when they lose
 -- the survey's workspace (ADR-0112).
 --
 -- This release upgrades in a maintenance window: stop writers, run the migrations, run
@@ -188,7 +188,7 @@ FOR EACH STATEMENT EXECUTE FUNCTION survey_collaborator_require_route();
 
 -- The outbox. Both functions are re-declared whole from their latest versions
 -- (20261123120001_dashboard_access_control_projection and 20261201140000_brand_kit_projection). The only
--- changes are the collaborator cases, marked ADR-0111 and ADR-0112.
+-- changes are the collaborator cases, marked ADR-0113 and ADR-0112.
 CREATE OR REPLACE FUNCTION public.authzed_projection_is_grant(target_type text, previous_source jsonb, source jsonb)
  RETURNS boolean
  LANGUAGE sql
@@ -240,7 +240,7 @@ AS $$
           AND (source ->> 'visibility') = 'workspace'
         )
       )
-      -- A collaborator row (ADR-0111) also targets its survey, and is the only source with a
+      -- A collaborator row (ADR-0113) also targets its survey, and is the only source with a
       -- `permission`. Lowering Write to Read takes editing away; every other change only adds.
       AND (
         (previous_source ->> 'permission') IS DISTINCT FROM 'write'

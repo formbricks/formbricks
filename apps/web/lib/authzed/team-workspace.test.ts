@@ -258,7 +258,7 @@ describe("team and workspace relationship projection", () => {
     });
   });
 
-  // ADR-0111: the object a survey names to cap a collaborating team by the team's own access.
+  // ADR-0113: the object a survey names to cap a collaborating team by the team's own access.
   test.each([
     ["read", "reader"],
     ["readWrite", "writer"],
