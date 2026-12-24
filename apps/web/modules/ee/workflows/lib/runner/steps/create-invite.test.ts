@@ -27,6 +27,7 @@ const node = (config: Partial<TWorkflowCreateInviteActionConfig> = {}): TWorkflo
   actionType: "create_invite",
   config: ZWorkflowCreateInviteActionConfig.parse({
     surveyId: "cm9zr4mps000108l8btfy1vtz",
+    distributionId: "cm9zr4mps000208l8link0001",
     embeddedData: [
       { field: "agent", value: "#recall:payload.agent/fallback:#" },
       { field: "score", value: "#recall:payload.score/fallback:#" },
@@ -117,6 +118,7 @@ describe("createInviteStepExecutor", () => {
       organizationId: "org_1",
       workflowId: "wf_1",
       surveyId: "cm9zr4mps000108l8btfy1vtz",
+      distributionId: "cm9zr4mps000208l8link0001",
       row: {
         // A whole-value Variable keeps its type; a row that fills in empty is left off.
         embeddedData: { agent: "J. Okafor", score: 4 },
@@ -306,6 +308,23 @@ describe("createInviteStepExecutor", () => {
       );
       createSurveyInvite.mockResolvedValue(refused({ ok: false, reason: "survey_not_link" }));
       expect((await run()).error).toMatch(/no longer a link survey/);
+    });
+
+    test("a Link that is archived, or no longer one of the survey's Links", async () => {
+      createSurveyInvite.mockResolvedValue(refused({ ok: false, reason: "distribution_archived" }));
+      await expectRefusal(
+        await run(),
+        "The step's Link is archived, and an archived Link takes no new invites. No invite was created."
+      );
+      for (const reason of ["distribution_not_found", "distribution_not_link"] as const) {
+        createSurveyInvite.mockResolvedValue(refused({ ok: false, reason }));
+        expect((await run()).error).toMatch(/no longer one of the survey's Links/);
+      }
+    });
+
+    test("a step saved before distributions makes its invite on the Survey link", async () => {
+      await run({ distributionId: "" });
+      expect(createSurveyInvite).toHaveBeenCalledWith(expect.objectContaining({ distributionId: null }));
     });
 
     test("an external reference that fills in empty, before any invite is made", async () => {

@@ -9,10 +9,12 @@ import {
 } from "./__mocks__/metadata-setup";
 import { notFound } from "next/navigation";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { generateSurveySingleUseLinkParams } from "@/lib/utils/single-use-surveys";
 import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
 import { getResponseBySingleUseId, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
+import { surveyLinkOf } from "@/modules/survey/link/lib/test-utils";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { getBasicSurveyMetadata, getSurveyOpenGraphMetadata } from "./lib/metadata-utils";
 import { getGenericSurveyMetadata, getMetadataForContactSurvey, getMetadataForLinkSurvey } from "./metadata";
@@ -28,10 +30,16 @@ describe("link-survey metadata", () => {
 
     vi.mocked(getSurveyWithMetadata).mockResolvedValue(mockSurvey);
 
-    const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+    const result = await getMetadataForLinkSurvey({ linkId: mockSurveyId });
 
     expect(getSurveyWithMetadata).toHaveBeenCalledWith(mockSurveyId);
-    expect(getBasicSurveyMetadata).toHaveBeenCalledWith(mockSurveyId, undefined, mockSurvey, []);
+    // The survey with its Survey link's settings, which the trigger keeps equal to the survey's own.
+    expect(getBasicSurveyMetadata).toHaveBeenCalledWith(
+      mockSurveyId,
+      undefined,
+      expect.objectContaining(mockSurvey),
+      []
+    );
     expect(getSurveyOpenGraphMetadata).toHaveBeenCalledWith(mockSurveyId, mockOgTitle, undefined);
 
     expect(result).toEqual({
@@ -55,7 +63,7 @@ describe("link-survey metadata", () => {
   });
 
   test.each([
-    ["the link page", () => getMetadataForLinkSurvey({ surveyId: mockSurveyId })],
+    ["the link page", () => getMetadataForLinkSurvey({ linkId: mockSurveyId })],
     ["the contact page", () => getMetadataForContactSurvey({ surveyId: mockSurveyId })],
   ])("drops the Formbricks title template on %s when Remove Branding is on", async (_, getMetadata) => {
     vi.mocked(getSurveyWithMetadata).mockResolvedValue({
@@ -92,7 +100,7 @@ describe("link-survey metadata", () => {
       ogImage: mockOgImageUrl,
     });
 
-    const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+    const result = await getMetadataForLinkSurvey({ linkId: mockSurveyId });
 
     expect(result.openGraph?.images).toEqual(mockOgImageUrl);
     expect(result.twitter?.images).toEqual(mockOgImageUrl);
@@ -122,7 +130,7 @@ describe("link-survey metadata", () => {
         styling: { overwriteThemeStyling, brandColor: { light: "#222222" } },
       } as unknown as Awaited<ReturnType<typeof getSurveyWithMetadata>>);
 
-      await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+      await getMetadataForLinkSurvey({ linkId: mockSurveyId });
 
       expect(getSurveyOpenGraphMetadata).toHaveBeenCalledWith(mockSurveyId, mockOgTitle, brandColor);
     }
@@ -151,7 +159,7 @@ describe("link-survey metadata", () => {
     test("shows the kit's favicon and link preview image on a plan that can remove branding", async () => {
       vi.mocked(getRemoveBrandingPermission).mockResolvedValue(true);
 
-      const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+      const result = await getMetadataForLinkSurvey({ linkId: mockSurveyId });
 
       expect(getWorkspaceContextForLinkSurvey).toHaveBeenCalledWith("workspace-123", "kit-123");
       expect(getRemoveBrandingPermission).toHaveBeenCalledWith("org-123");
@@ -170,13 +178,13 @@ describe("link-survey metadata", () => {
         ogImage: mockOgImageUrl,
       });
 
-      const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+      const result = await getMetadataForLinkSurvey({ linkId: mockSurveyId });
 
       expect(result.openGraph?.images).toBe(mockOgImageUrl);
     });
 
     test("ignores the stored images without remove-branding: Formbricks' favicon and the generated card", async () => {
-      const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+      const result = await getMetadataForLinkSurvey({ linkId: mockSurveyId });
 
       expect(result.icons).toBeUndefined();
       expect(result.openGraph?.images).toEqual(["/api/v1/client/og?brandColor=%2364748b&name=Test%20Survey"]);
@@ -195,7 +203,7 @@ describe("link-survey metadata", () => {
       mockSurvey as Awaited<ReturnType<typeof getSurveyWithMetadata>>
     );
 
-    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toThrow(
+    await expect(getMetadataForLinkSurvey({ linkId: mockSurveyId })).rejects.toThrow(
       "NEXT_HTTP_ERROR_FALLBACK;404"
     );
   });
@@ -210,7 +218,7 @@ describe("link-survey metadata", () => {
 
     vi.mocked(getSurveyWithMetadata).mockResolvedValue(mockSurvey);
 
-    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toThrow(
+    await expect(getMetadataForLinkSurvey({ linkId: mockSurveyId })).rejects.toThrow(
       "NEXT_HTTP_ERROR_FALLBACK;404"
     );
   });
@@ -226,7 +234,7 @@ describe("link-survey metadata", () => {
 
     vi.mocked(getSurveyWithMetadata).mockResolvedValue(mockSurvey);
 
-    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toThrow(
+    await expect(getMetadataForLinkSurvey({ linkId: mockSurveyId })).rejects.toThrow(
       "NEXT_HTTP_ERROR_FALLBACK;404"
     );
   });
@@ -234,7 +242,7 @@ describe("link-survey metadata", () => {
   test("calls notFound for an unknown id, the same way as for a survey that isn't public", async () => {
     vi.mocked(getSurveyWithMetadata).mockRejectedValue(new ResourceNotFoundError("Survey", mockSurveyId));
 
-    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toThrow(
+    await expect(getMetadataForLinkSurvey({ linkId: mockSurveyId })).rejects.toThrow(
       "NEXT_HTTP_ERROR_FALLBACK;404"
     );
     expect(notFound).toHaveBeenCalled();
@@ -247,7 +255,7 @@ describe("link-survey metadata", () => {
   ])("rethrows %s instead of calling notFound", async (_label, error) => {
     vi.mocked(getSurveyWithMetadata).mockRejectedValue(error);
 
-    await expect(getMetadataForLinkSurvey({ surveyId: mockSurveyId })).rejects.toBe(error);
+    await expect(getMetadataForLinkSurvey({ linkId: mockSurveyId })).rejects.toBe(error);
     expect(notFound).not.toHaveBeenCalled();
   });
 
@@ -268,7 +276,7 @@ describe("link-survey metadata", () => {
       },
     });
 
-    const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+    const result = await getMetadataForLinkSurvey({ linkId: mockSurveyId });
 
     expect(result).toEqual({
       title: mockSurveyName,
@@ -302,7 +310,7 @@ describe("link-survey metadata", () => {
       },
     });
 
-    const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+    const result = await getMetadataForLinkSurvey({ linkId: mockSurveyId });
 
     expect(result).toEqual({
       title: mockSurveyName,
@@ -340,7 +348,7 @@ describe("link-survey metadata", () => {
     ])("opened with %s gets generic metadata that never names it, and stays unindexed", async (_l, link) => {
       vi.mocked(getSurveyWithMetadata).mockResolvedValue(singleUseSurvey);
 
-      const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId, ...link });
+      const result = await getMetadataForLinkSurvey({ linkId: mockSurveyId, ...link });
 
       expect(result).toEqual({ ...getGenericSurveyMetadata(), ...indexingRules });
       expect(getBasicSurveyMetadata).not.toHaveBeenCalled();
@@ -351,7 +359,7 @@ describe("link-survey metadata", () => {
       vi.mocked(getSurveyWithMetadata).mockResolvedValue(singleUseSurvey);
       const link = generateSurveySingleUseLinkParams(mockSurveyId, false);
 
-      const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId, ...link });
+      const result = await getMetadataForLinkSurvey({ linkId: mockSurveyId, ...link });
 
       expect(result).toMatchObject({ title: mockSurveyName, ...indexingRules });
     });
@@ -361,7 +369,7 @@ describe("link-survey metadata", () => {
       const link = generateSurveySingleUseLinkParams(mockSurveyId, false);
       answeredWith(true);
 
-      const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId, ...link });
+      const result = await getMetadataForLinkSurvey({ linkId: mockSurveyId, ...link });
 
       expect(result).toEqual({ ...getGenericSurveyMetadata(), ...indexingRules });
       expect(getResponseBySingleUseId).toHaveBeenCalledWith(mockSurveyId, link.suId);
@@ -373,11 +381,42 @@ describe("link-survey metadata", () => {
       answeredWith(false);
 
       const result = await getMetadataForLinkSurvey({
-        surveyId: mockSurveyId,
+        linkId: mockSurveyId,
         ...generateSurveySingleUseLinkParams(mockSurveyId, false),
       });
 
       expect(result).toMatchObject({ title: mockSurveyName, ...indexingRules });
+    });
+  });
+
+  describe("opened through another Link of the survey", () => {
+    const NEWSLETTER_ID = "newsletterlink00000000001";
+    const openNewsletter = (overrides: Record<string, unknown> = {}) => {
+      vi.mocked(getSurveyWithMetadata).mockResolvedValue({
+        id: mockSurveyId,
+        name: mockSurveyName,
+        type: "link",
+        status: "inProgress",
+        archivedAt: null,
+      } as never);
+      vi.mocked(prisma.distribution.findMany).mockResolvedValue([
+        { ...surveyLinkOf({ id: mockSurveyId }), id: NEWSLETTER_ID, isSurveyLink: false, ...overrides },
+      ] as never);
+      return getMetadataForLinkSurvey({ linkId: NEWSLETTER_ID });
+    };
+
+    test("its own address is the canonical one and the preview's", async () => {
+      const result = await openNewsletter();
+
+      expect(result.alternates).toEqual({ canonical: `/s/${NEWSLETTER_ID}` });
+      expect(getSurveyOpenGraphMetadata).toHaveBeenCalledWith(NEWSLETTER_ID, mockOgTitle, undefined);
+    });
+
+    test("an invite-only Link opened without an invite never names the survey", async () => {
+      const result = await openNewsletter({ access: "invite_only" });
+
+      expect(result).toMatchObject({ title: getGenericSurveyMetadata().title });
+      expect(getBasicSurveyMetadata).not.toHaveBeenCalled();
     });
   });
 

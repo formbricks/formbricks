@@ -18,6 +18,8 @@ export interface TWorkflowInviteRequest {
   organizationId: string;
   workflowId: string;
   surveyId: string;
+  /** The Link the invite belongs to; null for a step saved before distributions: the Survey link. */
+  distributionId: string | null;
   row: TCreateSurveyInviteRow;
   onContactNotFound: "reject" | "createWithoutContact";
 }
@@ -88,6 +90,7 @@ const operationInput = (
 ) => ({
   survey,
   organizationId: request.organizationId,
+  distributionId: request.distributionId,
   rows: [request.row],
   onContactNotFound: request.onContactNotFound,
   source: "workflow" as const,

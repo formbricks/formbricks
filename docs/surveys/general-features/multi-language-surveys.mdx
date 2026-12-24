@@ -255,10 +255,8 @@ A link survey renders in whatever language the `lang` URL parameter asks for:
 https://app.formbricks.com/s/<survey-id>?lang=de
 ```
 
-You do not have to build that URL by hand. Open **Distribute** and use the language picker next to the
-survey URL — Formbricks appends the parameter for you, so you can copy one link per language:
-
-![Choosing a language for the survey link in the Distribute modal](/images/surveys/general-features/multi-language-surveys/share-link-language.webp)
+Add the parameter to any [distribution](/surveys/link-surveys/distributions)'s link, invite link or pretty URL
+to share one link per language.
 
 `lang` accepts the language's identifier (`de-DE`), its alias, or any code that
 [matches](#how-a-language-is-matched) one of them — `?lang=de` reaches `de-DE`, `?lang=ar` reaches `ar-SA`, and
@@ -269,9 +267,9 @@ shown — the survey opens in the respondent's browser language when **Use the r
 default** is on and that language is shown, and in its default language otherwise.
 
 <Note>
-  In **Distribute → Link settings** you can also set the link preview title and description per language,
-  so a survey shared in a German-speaking channel previews in German. The preview image is one image for the
-  whole survey — it is not per-language.
+  In a Link's or Social post's [share card](/surveys/link-surveys/link-settings#share-card) you can also set the
+  link preview title and description per language, so a survey shared in a German-speaking channel previews in
+  German. The preview image is one image for the whole distribution — it is not per-language.
 </Note>
 
 ---

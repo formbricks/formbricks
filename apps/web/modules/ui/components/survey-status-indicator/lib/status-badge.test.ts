@@ -22,6 +22,12 @@ describe("getStatusBadge", () => {
     ["complete", "workspace.surveys.responses.status_complete", "success"],
     ["notCompleted", "workspace.surveys.responses.status_not_completed", "gray"],
     ["lowQuality", "workspace.surveys.responses.low_quality", "warning"],
+    ["inviteCreated", "common.created", "gray"],
+    ["inviteOpened", "common.opened", "warning"],
+    ["inviteStarted", "common.started", "warning"],
+    ["inviteCompleted", "common.completed", "success"],
+    ["inviteExpired", "common.expired", "gray"],
+    ["inviteRevoked", "common.revoked", "error"],
   ])("shows %s as %s in %s", (status, label, type) => {
     expect(getStatusBadge(status, t)).toEqual({ label, type });
   });

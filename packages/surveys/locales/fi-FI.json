@@ -104,6 +104,10 @@
       "message": "Vastaustasi ei voitu lähettää, eikä lähetystä voi yrittää uudelleen. Ota yhteyttä kyselyn omistajaan, jos tämä toistuu.",
       "title": "Vastaustasi ei voitu lähettää."
     },
+    "survey_closed": {
+      "message": "Kysely keskeytettiin, suljettiin tai rajattiin vain kutsutuille ennen kuin kaikki vastaukset oli saatu, joten viimeisimpiä vastauksia ei tallennettu. Vain kyselyn omistaja voi avata sen uudelleen.",
+      "title": "Tämä kysely ei enää ota vastaan vastauksia."
+    },
     "value_must_contain": "Arvon on sisällettävä {value}",
     "value_must_equal": "Arvon on oltava {value}",
     "value_must_not_contain": "Arvo ei saa sisältää {value}",

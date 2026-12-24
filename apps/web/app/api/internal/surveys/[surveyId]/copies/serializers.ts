@@ -3,6 +3,9 @@ import type { TSurveyCopyBrandKitNotice } from "@/modules/brand-kits/lib/copied-
 /** Why a copy has no custom CSS although its source had some (ENG-2949). */
 export type TSurveyCopyCustomCssNotice = "plan_required" | "invalid_css";
 
+/** The source had distributions besides its Survey link; the copy only has a Survey link (ENG-8355). */
+export type TSurveyCopyDistributionNotice = "survey_link_only";
+
 /** A survey copied into a workspace, as the survey list and the summary's Duplicate read it. */
 export type TSurveyCopyResource = {
   id: string;
@@ -11,6 +14,8 @@ export type TSurveyCopyResource = {
   customCssNotice?: TSurveyCopyCustomCssNotice;
   /** Present when the source's brand kit can't be used in the target, so the copy got its default kit. */
   brandKitNotice?: TSurveyCopyBrandKitNotice;
+  /** Present when the source had distributions besides its Survey link, which the copy leaves out. */
+  distributionNotice?: TSurveyCopyDistributionNotice;
 };
 
 export const serializeSurveyCopy = (copy: {
@@ -18,6 +23,7 @@ export const serializeSurveyCopy = (copy: {
   workspaceId: string;
   customCssNotice?: TSurveyCopyCustomCssNotice;
   brandKitNotice?: TSurveyCopyBrandKitNotice;
+  distributionNotice?: TSurveyCopyDistributionNotice;
 }): TSurveyCopyResource => ({
   id: copy.id,
   workspaceId: copy.workspaceId,
@@ -31,4 +37,5 @@ export const serializeSurveyCopy = (copy: {
         },
       }
     : {}),
+  ...(copy.distributionNotice ? { distributionNotice: copy.distributionNotice } : {}),
 });

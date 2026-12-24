@@ -5,26 +5,26 @@ description:
 icon: "link"
 ---
 
-A single-use link is a survey link that accepts exactly one completed response. Instead of sharing
-one URL with everyone, you hand each respondent their own URL. Once that URL has been used to
-finish the survey, it stops working — everyone else's links are unaffected.
+<Warning>
+  **Formbricks no longer makes single-use links in the app.** To hand out links that each take one response, use
+  [invite links](/surveys/link-surveys/invite-links): **Generate links** on a Link that takes only invites. Single-use
+  links made before keep working until Formbricks 7.0.
+</Warning>
 
-Use them when you invite a known list of people (customers, panelists, employees) and want one
-response per invitation, without asking anyone to log in.
+A single-use link is a survey link that accepts exactly one completed response. Instead of sharing one URL with
+everyone, each respondent got their own URL. Once that URL has been used to finish the survey, it stops working.
 
-<Note>
-  **Looking for responses tied to a specific person? Use
-  [Personal Links](/surveys/link-surveys/personal-links) instead.**
+## Where they still work
 
-  Single-use links are anonymous. Formbricks limits each link to one response but does not know who
-  is behind it, so it is on you to track which link you sent to whom (a custom single-use ID makes
-  that easier).
+A single-use link names the survey, so it opens on the survey's **Survey link**
+([distribution](/surveys/link-surveys/distributions)). Turning single-use links on made the Survey link take only
+invites, and that is what keeps the old links checked:
 
-  Personal links are generated for contacts in a segment. Each response is automatically attributed
-  to that contact, links can be given an expiry date, and the CSV export maps every link to a name
-  and email. Formbricks also blocks a second response from the same contact on its own, so you get
-  the one-response-per-person guarantee whether or not single-use links are switched on.
-</Note>
+- **While the Survey link is set to Only people with an invite**, single-use links made before open the survey and
+  take one response each. The Survey link's bare address opens nothing.
+- **If you switch the Survey link to Anyone with the link**, single-use links open like the plain survey link and
+  are no longer limited to one response.
+- **Pausing the Survey link** pauses them too.
 
 ## How a single-use link works
 
@@ -73,15 +73,15 @@ So even if two people open the same link at the same time, only the first submis
 
 ## Encrypted vs. custom single-use IDs
 
-Single-use links come in two modes, controlled by the **URL encryption of single-use ID** toggle.
-Both are bound to their survey by the same signature. The difference is who chooses the ID and
+Single-use links come in two modes, set by the survey's `singleUse.isEncrypted` in the Management API. The app
+no longer shows this setting. Both are bound to their survey by the same signature. The difference is who chooses the ID and
 whether it is readable.
 
 | | **URL encryption on** (default) | **URL encryption off** |
 |---|---|---|
 | What `suId` looks like | An AES-encrypted, URL-encoded blob | Whatever you choose, e.g. `?suId=CUSTOMER-4711` |
 | `suToken` in the URL | Required. An HMAC signature over the survey ID and `suId` | Required. An HMAC signature over the survey ID and `suId` |
-| Who creates the ID | Formbricks (UI or API) | You |
+| Who creates the ID | Formbricks | You |
 | Best for | Bulk invites where the ID carries no meaning | Mapping responses back to a record in your own system |
 
 <Warning>
@@ -90,43 +90,10 @@ whether it is readable.
   They *can* forward their own link to someone else, so treat a single-use link as a credential.
 </Warning>
 
-## Create single-use links in the app
-
-<Steps>
-  <Step title="Open the Distribute modal">
-    On the survey summary page, click **Distribute** in the top right corner and go to the
-    **Anonymous links** tab.
-  </Step>
-  <Step title="Turn on Single-use links">
-    Toggle **Single-use links** on and confirm.
-
-    ![Single use link survey settings](/images/surveys/link-surveys/single-use-links/single-use-links.webp)
-
-    <Warning>
-      Single-use and multi-use links are mutually exclusive. Enabling single-use links disables the
-      multi-use link, which also disables anything built on it: website and email embeds, social
-      media shares, and QR codes.
-    </Warning>
-  </Step>
-  <Step title="Generate a batch of links">
-    URL encryption is on by default. Enter how many links you need (1–5,000) and click
-    **Generate & download links**. You get a CSV with one link per row.
-  </Step>
-  <Step title="Or set your own single-use ID">
-    Turn **URL encryption of single-use ID** off, type your own ID (e.g. an invoice or customer
-    number), and click **Copy** to get the signed link for it.
-  </Step>
-</Steps>
-
-<Warning>
-  Formbricks does not store the generated links. Save the CSV — links cannot be re-downloaded, and
-  regenerating creates a different set of IDs.
-</Warning>
-
 ## Generate links via the API
 
-To generate links programmatically — or more than the UI batch limit in one workflow — use the
-Management API:
+The Management API still makes single-use links while the Survey link takes only invites. For new work, make
+[invites through API v3](/surveys/link-surveys/invite-links#make-invites-through-the-api) instead.
 
 ```bash
 curl -X GET \
@@ -148,7 +115,7 @@ With encryption on the `suId` is an encrypted blob instead. Either way each link
 `suToken`.
 
 - `limit` defaults to `10` and accepts up to `5000` per call.
-- The survey must be a link survey with single-use links enabled, otherwise the endpoint returns a
+- The survey must be a link survey whose Survey link takes only invites, otherwise the endpoint returns a
   400.
 - The API key needs **write** access to the survey's workspace. Even though this is a `GET`, it
   mints links that can be used to submit responses, so read-only keys are rejected.
@@ -180,8 +147,8 @@ Formbricks re-validates the URL and rejects the response if the two do not match
 
 <Note>
   With URL encryption on, the `suId` in the URL is encrypted while the API expects the decrypted
-  ID, which your backend cannot derive. For programmatic submission, turn URL encryption off and
-  use custom single-use IDs.
+  ID, which your backend cannot derive. For programmatic submission, set `singleUse.isEncrypted` to
+  `false` through the Management API and use custom single-use IDs.
 </Note>
 
 ## Good to know
@@ -197,9 +164,8 @@ Formbricks re-validates the URL and rejects the response if the two do not match
   give old encrypted links a grace period until **19 January 2027**. Replace them before that date.
 - The *"already answered"* screen can be customized via the `singleUse.heading` and
   `singleUse.subheading` fields on the survey in the Management API.
-- A survey that [creatives](/surveys/creatives/overview) open can't use single-use links: a feedback button or
-  a banner opens the same survey for every visitor. Formbricks names the creatives; delete them or point them at
-  another survey first.
+- [Creatives](/surveys/creatives/overview) open the Survey link. A feedback button or a banner opens the same link
+  for every visitor, so don't make the Survey link take only invites while creatives open the survey.
 
 
 For self-hosted upgrades, follow the [6.1 link regeneration steps](/self-hosting/upgrade/versions/6.1#encrypted-single-use-survey-links-must-be-regenerated-action-required-if-you-use-them).

@@ -2,6 +2,7 @@ import {
   criteriaFor,
   element as makeElement,
   model,
+  options,
   survey,
   t,
 } from "./__mocks__/response-table-filters-fixtures";
@@ -14,6 +15,7 @@ import {
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { OptionsType } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/response-filter-options";
 import { generateElementAndFilterOptions, getFormattedFilters } from "@/app/lib/surveys/surveys";
+import { getFilterValuesQuery } from "@/modules/ui/components/table-toolbar/lib/filter-values-query";
 import type { TTableFilter } from "@/modules/ui/components/table-toolbar/lib/types";
 import {
   buildResponseFilterModel,
@@ -25,9 +27,9 @@ const property = (id: string) => model.properties.find((item) => item.id === id)
 const ticked = (values: string[]): TTableFilter[] => [{ property: "status", operator: "in", values }];
 
 describe("buildResponseFilterModel", () => {
-  test("offers Status, Date, Tags and Language as quick filters and nothing else", () => {
+  test("offers Status, Date, Tags, Distribution and Language as quick filters and nothing else", () => {
     const quick = model.properties.filter((item) => item.quick).map((item) => item.id);
-    expect(quick).toEqual(["status", "createdAt", "tag", "language"]);
+    expect(quick).toEqual(["status", "createdAt", "tag", "distribution", "language"]);
   });
 
   test("gives each question the rule operators its type supports", () => {
@@ -311,6 +313,111 @@ describe("shown / not shown (ENG-6951)", () => {
         { property: "shown.question.apple_reason", operator: "equals", values: ["maybe"] },
       ])
     ).toEqual({});
+  });
+});
+
+describe("distribution (ENG-8347)", () => {
+  const distributions = [
+    { id: "clsurveylink000000000000", name: "Survey link" },
+    { id: "clnewsletter000000000000", name: "Newsletter" },
+  ];
+  const withDistributions = (forSurvey: TSurvey) =>
+    buildResponseFilterModel({
+      survey: forSurvey,
+      elementOptions: options.elementOptions,
+      elementFilterOptions: options.elementFilterOptions,
+      tagNames: [],
+      distributions,
+      t,
+    });
+  const distributionCriteria = (filters: TTableFilter[]) => {
+    const { selectedFilter, dateRange } = toResponseFilterState(
+      filters,
+      withDistributions(survey).fields,
+      "UTC"
+    );
+    return getFormattedFilters(survey, selectedFilter, dateRange).distribution;
+  };
+
+  test("a link survey offers its distributions by name, as a quick filter among the other filters", () => {
+    const distribution = withDistributions(survey).properties.find((item) => item.id === "distribution");
+
+    expect(distribution).toMatchObject({
+      label: "common.distribution",
+      group: "common.other_filters",
+      quick: true,
+      valueType: "enum",
+      ruleOperators: ["equals", "notEquals"],
+      options: [
+        { value: "clsurveylink000000000000", label: "Survey link" },
+        { value: "clnewsletter000000000000", label: "Newsletter" },
+      ],
+    });
+  });
+
+  test("the value list loaded before the distributions arrive isn't the one shown once they have", async () => {
+    const distributionFilter = (filterModel: ReturnType<typeof withDistributions>) => {
+      const found = filterModel.properties.find((item) => item.id === "distribution");
+      if (!found) throw new Error("no distribution filter");
+      return found;
+    };
+    const beforeData = buildResponseFilterModel({
+      survey,
+      elementOptions: options.elementOptions,
+      elementFilterOptions: options.elementFilterOptions,
+      tagNames: [],
+      distributions: [],
+      t,
+    });
+    const before = getFilterValuesQuery(distributionFilter(beforeData), "");
+    const after = getFilterValuesQuery(distributionFilter(withDistributions(survey)), "");
+
+    // The empty list cached while the filter data loaded must not stand in for the arrived one.
+    expect(after.queryKey).not.toEqual(before.queryKey);
+    expect((await after.queryFn({ signal: new AbortController().signal })).options).toEqual([
+      { value: "clsurveylink000000000000", label: "Survey link" },
+      { value: "clnewsletter000000000000", label: "Newsletter" },
+    ]);
+  });
+
+  test("an app survey has no distribution filter", () => {
+    const appModel = withDistributions({ ...survey, type: "app" });
+
+    expect(appModel.properties.some((item) => item.id === "distribution")).toBe(false);
+  });
+
+  test("ticked distributions mean any of them, by id", () => {
+    expect(
+      distributionCriteria([
+        {
+          property: "distribution",
+          operator: "in",
+          values: ["clsurveylink000000000000", "clnewsletter000000000000"],
+        },
+      ])
+    ).toEqual({ op: "in", value: ["clsurveylink000000000000", "clnewsletter000000000000"] });
+  });
+
+  test("is / is not rules name one distribution", () => {
+    expect(
+      distributionCriteria([
+        { property: "distribution", operator: "equals", values: ["clnewsletter000000000000"] },
+      ])
+    ).toEqual({ op: "equals", value: "clnewsletter000000000000" });
+    expect(
+      distributionCriteria([
+        { property: "distribution", operator: "notEquals", values: ["clnewsletter000000000000"] },
+      ])
+    ).toEqual({ op: "notEquals", value: "clnewsletter000000000000" });
+  });
+
+  test("never reaches the `others` group, which maps a key straight onto a response column", () => {
+    const { selectedFilter, dateRange } = toResponseFilterState(
+      [{ property: "distribution", operator: "in", values: ["clnewsletter000000000000"] }],
+      withDistributions(survey).fields,
+      "UTC"
+    );
+    expect(getFormattedFilters(survey, selectedFilter, dateRange).others).toBeUndefined();
   });
 });
 

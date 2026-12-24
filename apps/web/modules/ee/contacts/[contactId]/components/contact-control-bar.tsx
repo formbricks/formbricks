@@ -13,7 +13,7 @@ import { getTranslatedContactDeleteError } from "@/modules/ee/contacts/lib/conta
 import { PublishedLinkSurvey } from "@/modules/ee/contacts/lib/surveys";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
 import { IconBar } from "@/modules/ui/components/iconbar";
-import { GeneratePersonalLinkModal } from "./generate-personal-link-modal";
+import { InviteContactDialog } from "./invite-contact-dialog";
 
 interface TContactAttributeWithKeyInfo {
   key: string;
@@ -49,7 +49,7 @@ export const ContactControlBar = ({
   const { t } = useTranslation();
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeletingPerson, setIsDeletingPerson] = useState(false);
-  const [isGenerateLinkModalOpen, setIsGenerateLinkModalOpen] = useState(false);
+  const [isInviteDialogOpen, setIsInviteDialogOpen] = useState(false);
   const [isEditAttributesModalOpen, setIsEditAttributesModalOpen] = useState(false);
   const [isRefreshing, startRefreshTransition] = useTransition();
 
@@ -97,9 +97,9 @@ export const ContactControlBar = ({
     },
     {
       icon: LinkIcon,
-      tooltip: t("workspace.contacts.generate_personal_link"),
+      tooltip: t("workspace.contacts.invite_to_survey"),
       onClick: () => {
-        setIsGenerateLinkModalOpen(true);
+        setIsInviteDialogOpen(true);
       },
       isVisible: !isReadOnly,
     },
@@ -134,9 +134,9 @@ export const ContactControlBar = ({
             : t("workspace.contacts.delete_contact_confirmation")
         }
       />
-      <GeneratePersonalLinkModal
-        open={isGenerateLinkModalOpen}
-        setOpen={setIsGenerateLinkModalOpen}
+      <InviteContactDialog
+        open={isInviteDialogOpen}
+        setOpen={setIsInviteDialogOpen}
         contactId={contactId}
         publishedLinkSurveys={publishedLinkSurveys}
       />

@@ -156,6 +156,7 @@ disagree, the code is right.
 | Several of many                                                                   | `multi-select`                                                                                                                 |
 | Number with step buttons, range                                                   | `number-stepper`, `slider`                                                                                                     |
 | Date, date range, date with time                                                  | `date-picker`, `date-time-picker`, `calendar`                                                                                  |
+| Stats period: preset ranges or a custom range, for numbers over time              | `stats-range-filter`                                                                                                           |
 | Time zone (IANA name, searchable, UTC first)                                      | `time-zone-combobox`                                                                                                           |
 | Colour                                                                            | `color-picker`                                                                                                                 |
 | Colour dot in a summary; kit's email colors as a tiny email in a picker option    | `Swatch`, `EmailLookSwatch` in `modules/brand-kits/components/editor/style-panel.tsx` (not a shared directory)                 |
@@ -192,6 +193,7 @@ disagree, the code is right.
 | Headings and prose                     | `typography`                                                      |
 | Code snippet, highlighted search match | `code-block`, `highlighted-text`                                  |
 | Email preview in a mail-client frame   | `email-preview-frame`                                             |
+| How a shared survey link unfurls       | `link-preview`                                                    |
 | Chart                                  | `chart`                                                           |
 | Formbricks logo, customer logo         | `logo`, `formbricks-logo`, `client-logo`, `cardless-preview-logo` |
 | Third-party brand marks                | `icons`                                                           |

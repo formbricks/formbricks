@@ -54,6 +54,7 @@ const invite = (overrides: Partial<TSurveyInviteForLink> = {}): TSurveyInviteFor
   workspaceId,
   embeddedData: {},
   contactId: null,
+  distributionId: null,
   expiresAt: null,
   openedAt: null,
   startedAt: null,
@@ -91,6 +92,11 @@ describe("surveyInviteRefusalResponse", () => {
 
     expect(await answer(response)).toMatchObject({ status, body: { message } });
     expect(response.headers.get("Access-Control-Allow-Origin")).toBe("*");
+  });
+
+  test("a closed survey's refusal carries the code the survey shows its closed message for", async () => {
+    const { body } = await answer(surveyInviteRefusalResponse({ decision: "survey_closed" }));
+    expect(body.details).toEqual({ code: "survey_closed" });
   });
 
   test("answers a finished response the way any write to a finished response is answered", async () => {

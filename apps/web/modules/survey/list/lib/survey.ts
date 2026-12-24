@@ -136,6 +136,10 @@ const getExistingSurvey = async (surveyId: string) => {
       customCss: true,
       // ENG-7664: read for the decision only — the copy connects the kit it can use (`resolveCopiedBrandKit`).
       brandKit: { select: { id: true, name: true } },
+      // ENG-8355: read for the notice only. The copy's one Survey link comes from the copied columns, which
+      // the source's Survey link keeps in step (`updateDistributionLinkSettings`); its other distributions
+      // stay behind.
+      _count: { select: { distributions: { where: { isSurveyLink: false } } } },
       inlineTriggers: true,
       // `publishOn` and `closeOn` are the deliberate exceptions. The scheduler promotes a survey on
       // `paused` + publishOn <= now and closes it on `inProgress` + closeOn <= now, so a copy that
@@ -648,6 +652,7 @@ export const copySurveyToOtherWorkspace = async (
       embeddedDataLinks,
       customCss: sourceCustomCss,
       brandKit: sourceBrandKit,
+      _count: { distributions: otherDistributionCount },
       ...restExistingSurvey
     } = existingSurvey;
     const copiedCustomCss = await resolveCopiedSurveyCustomCss({
@@ -823,6 +828,10 @@ export const copySurveyToOtherWorkspace = async (
           ...(copiedCustomCss.notice ? { customCssNotice: copiedCustomCss.notice } : {}),
           // ENG-7664: why the copy has another kit than its source. Absent otherwise.
           ...(copiedBrandKit.notice ? { brandKitNotice: copiedBrandKit.notice } : {}),
+          // ENG-8355: the source had distributions besides its Survey link, which the copy leaves out.
+          ...(existingSurvey.type === "link" && otherDistributionCount > 0
+            ? { distributionNotice: "survey_link_only" as const }
+            : {}),
         };
       },
       // This create was untransacted before ENG-1978, so wrapping it introduced Prisma's 5s

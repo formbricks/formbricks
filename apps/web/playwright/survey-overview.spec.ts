@@ -299,7 +299,7 @@ test.describe("Survey overview", () => {
     const linkRow = tableRow(page, "survey-list-table", linkSurveyName);
     await clickUntilVisible(
       linkRow.getByTestId("survey-dropdown-trigger"),
-      page.getByRole("button", { name: "Preview", exact: true })
+      page.getByRole("menuitem", { name: "Preview", exact: true })
     );
     await expect(page.getByTestId("copy-link")).toBeVisible();
 

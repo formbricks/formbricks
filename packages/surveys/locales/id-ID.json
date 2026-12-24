@@ -104,6 +104,10 @@
       "message": "Responsmu tidak dapat dikirim dan tidak dapat dicoba lagi. Silakan hubungi pemilik survei jika masalah ini terus berlanjut.",
       "title": "Responsmu tidak dapat dikirim."
     },
+    "survey_closed": {
+      "message": "Survei dijeda, ditutup, atau diubah menjadi khusus undangan sebelum semua jawaban masuk, jadi jawaban terbaru tidak tersimpan. Hanya pemilik survei yang bisa membukanya kembali.",
+      "title": "Survei ini sudah tidak menerima jawaban."
+    },
     "value_must_contain": "Nilai harus mengandung {value}",
     "value_must_equal": "Nilai harus sama dengan {value}",
     "value_must_not_contain": "Nilai tidak boleh mengandung {value}",

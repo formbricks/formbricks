@@ -5,7 +5,7 @@ import {
   DELETE as deleteRoute,
   GET as getRoute,
 } from "@/app/api/v3/surveys/[surveyId]/invites/[inviteId]/route";
-import { POST as createRoute } from "@/app/api/v3/surveys/[surveyId]/invites/route";
+import { POST as createRoute, GET as listRoute } from "@/app/api/v3/surveys/[surveyId]/invites/route";
 import { type TApiOwner, callRoute, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
@@ -84,13 +84,30 @@ export const seedSurvey = async (
   return survey.id;
 };
 
-export const create = (surveyId: string, body: unknown, key = apiKey) =>
+/**
+ * A create on the survey's Survey link unless the body names another distribution (or sets
+ * `distributionId: undefined` to send none): every invite belongs to a Link (ADR 0116).
+ */
+export const create = async (surveyId: string, body: Record<string, unknown>, key = apiKey) =>
   callRoute(createRoute, {
     method: "POST",
     path: `/api/v3/surveys/${surveyId}/invites`,
     params: { surveyId },
     apiKey: key,
-    body,
+    body: {
+      distributionId: await prisma.distribution
+        .findFirst({ where: { surveyId, isSurveyLink: true }, select: { id: true } })
+        .then((link) => link?.id),
+      ...body,
+    },
+  });
+
+export const list = (surveyId: string, query: Record<string, string | number> = {}, key = apiKey) =>
+  callRoute(listRoute, {
+    path: `/api/v3/surveys/${surveyId}/invites`,
+    params: { surveyId },
+    query,
+    apiKey: key,
   });
 
 export const read = (surveyId: string, inviteId: string, key = apiKey) =>

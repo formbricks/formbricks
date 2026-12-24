@@ -10,54 +10,31 @@ icon: "link"
 
 ## What is a Pretty URL?
 
-By default, every survey is accessible at a URL containing its auto-generated ID, e.g. `yourdomain.com/s/cm1abc123xyz`. A Pretty URL lets you replace that with a short, human-readable slug of your choice:
+Every Link has an address with a long ID, such as `yourdomain.com/s/cm1abc123xyz`. A pretty URL gives a
+[Link](/surveys/link-surveys/distributions) a short address you choose instead:
 
 ```
 yourdomain.com/p/customer-feedback
 ```
 
-When someone visits the pretty URL, they are automatically redirected to the actual survey. Query parameters such as `suId` and `lang` are forwarded as well.
+Opening the pretty URL takes people to the Link, with every query parameter, such as `lang`, passed along. Only
+a Link can have one; QR codes, Social posts and embeds can't.
 
-## Setting Up a Pretty URL
+## Setting up a pretty URL
 
-<Steps>
-  <Step title="Open the Distribute modal">
-    Navigate to your survey's **Summary** page and click the **Distribute** button in the top toolbar.
-  </Step>
+1. Open the survey's **Distributions** tab and edit the Link.
+2. In the **Pretty URL** card, type your slug.
+3. Click **Save changes**, or **Publish** for a draft.
 
-  <Step title="Go to the Pretty URL tab">
-    In the Distribute modal, select the **Pretty URL** tab.
+To remove it, clear the field and save. The Link keeps working at its `/s/` address.
 
-    ![The Pretty URL tab of the Distribute modal](/images/surveys/link-surveys/pretty-url/custom-slug.webp)
-  </Step>
+If you set a pretty URL before distributions existed, it now belongs to the survey's Survey link and still leads
+there.
 
-  <Step title="Enter a slug">
-    Type your desired slug in the input field. Slugs may only contain **lowercase letters, numbers, and hyphens** (e.g. `customer-feedback`, `q4-nps-2024`).
+## Viewing pretty URLs in your organization
 
-    The start of the URL (`yourdomain.com/p/`) is shown in front of the input, so you can confirm how the full URL will look.
-  </Step>
-
-  <Step title="Save">
-    Click **Save**. The slug is now live. Anyone visiting the pretty URL is immediately redirected to your survey.
-  </Step>
-</Steps>
-
-## Managing Pretty URLs
-
-Once a slug is saved, the Pretty URL tab shows the active slug with three actions:
-
-- **Edit**: changes the slug.
-- **Copy URL**: copies the full pretty URL to your clipboard.
-- **Remove**: deletes the slug (after a confirmation prompt). The survey remains accessible via its original `/s/[surveyId]` URL.
-
-## Viewing All Pretty URLs in Your Organization
-
-All surveys that have a pretty URL assigned are listed in one place:
-
-1. Go to **Settings → Organization → Domain**.
-2. Open the **Pretty URLs** section.
-
-The table has three columns — **Survey Name**, **Workspace**, and **Pretty URL** — with one row per survey that has a slug.
+Go to **Settings → Organization → Domain** and open the **Pretty URLs** section. It lists the pretty URL of each
+survey's Survey link, with the survey's name and workspace. Pretty URLs of other Links show only in their editor.
 
 ## Slug Rules
 
@@ -69,16 +46,18 @@ The table has three columns — **Survey Name**, **Workspace**, and **Pretty URL
 
 ## Query Parameter Forwarding
 
-Pretty URLs forward all query parameters to the destination survey URL. For example:
+Pretty URLs pass every query parameter on to the Link. For example:
 
 ```
-/p/customer-feedback?suId=contact123&lang=de
+/p/customer-feedback?lang=de
 ```
 
-redirects to:
+goes to:
 
 ```
-/s/[surveyId]?suId=contact123&lang=de
+/s/<the Link's ID>?lang=de
 ```
 
-This means features like [single-use links](/surveys/link-surveys/single-use-links), [data prefilling](/surveys/link-surveys/data-prefilling), and [multi-language surveys](/surveys/general-features/multi-language-surveys) all work with pretty URLs.
+So [data prefilling](/surveys/link-surveys/data-prefilling) and
+[multi-language surveys](/surveys/general-features/multi-language-surveys) work with pretty URLs. On the Survey
+link, older [single-use links](/surveys/link-surveys/single-use-links) work through it too.
