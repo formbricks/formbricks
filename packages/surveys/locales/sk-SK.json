@@ -105,7 +105,7 @@
       "title": "Tvoju odpoveď sa nepodarilo odoslať."
     },
     "survey_closed": {
-      "message": "Prieskum bol pozastavený alebo uzavretý ešte pred odoslaním všetkých odpovedí, takže posledné odpovede sa neuložili. Znova ho môže otvoriť iba jeho vlastník.",
+      "message": "Dotazník bol pozastavený, uzavretý alebo sprístupnený len na pozvanie ešte pred odoslaním všetkých odpovedí, takže posledné odpovede sa neuložili. Znova ho môže otvoriť iba jeho vlastník.",
       "title": "Tento dotazník už neprijíma odpovede."
     },
     "value_must_contain": "Hodnota musí obsahovať {value}",

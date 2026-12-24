@@ -105,7 +105,7 @@
       "title": "Vašega odgovora ni bilo mogoče poslati."
     },
     "survey_closed": {
-      "message": "Anketa je bila začasno ustavljena ali zaprta, preden so prispeli vsi odgovori, zato zadnji odgovori niso bili shranjeni. Znova jo lahko odpre le njen lastnik.",
+      "message": "Anketa je bila začasno ustavljena, zaprta ali omejena le na povabljene, še preden so prispeli vsi odgovori, zato zadnji odgovori niso bili shranjeni. Znova jo lahko odpre le njen lastnik.",
       "title": "Ta anketa ne sprejema več odgovorov."
     },
     "value_must_contain": "Vrednost mora vsebovati {value}",

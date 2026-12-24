@@ -60,7 +60,9 @@ export const DistributionRowMenu = ({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isRenameOpen, setIsRenameOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [closingMove, setClosingMove] = useState<"pause" | "archive" | null>(null);
+  // The move outlives its dialog, so the title and button keep their words while the dialog closes.
+  const [closingMove, setClosingMove] = useState<"pause" | "archive">("pause");
+  const [isClosingOpen, setIsClosingOpen] = useState(false);
   const { move, rename, remove } = useDistributionRowActions(distribution.surveyId);
   const { actions, isDeleteBlocked } = getDistributionRowMenu(distribution, { canEdit });
   const ids = { surveyId: distribution.surveyId, distributionId: distribution.id };
@@ -88,7 +90,7 @@ export const DistributionRowMenu = ({
       {
         onSuccess: () => toast.success(moveToasts[action]),
         onError,
-        onSettled: () => setClosingMove(null),
+        onSettled: () => setIsClosingOpen(false),
       }
     );
 
@@ -183,7 +185,12 @@ export const DistributionRowMenu = ({
             icon={<Icon className="size-4" />}
             disabled={move.isPending}
             onSelect={(event) =>
-              isClosing ? openDialog(event, () => setClosingMove(action)) : runMove(action)
+              isClosing
+                ? openDialog(event, () => {
+                    setClosingMove(action);
+                    setIsClosingOpen(true);
+                  })
+                : runMove(action)
             }>
             {moveLabels[action]}
           </DropdownMenuItem>
@@ -223,10 +230,8 @@ export const DistributionRowMenu = ({
       )}
 
       <ConfirmationModal
-        open={closingMove !== null}
-        setOpen={(open) => {
-          if (!open) setClosingMove(null);
-        }}
+        open={isClosingOpen}
+        setOpen={setIsClosingOpen}
         title={
           closingMove === "archive"
             ? t("workspace.surveys.distributions.archive_title")
@@ -234,11 +239,9 @@ export const DistributionRowMenu = ({
         }
         description={t("workspace.surveys.distributions.close_live_description")}
         body={null}
-        buttonText={moveLabels[closingMove ?? "pause"]}
+        buttonText={moveLabels[closingMove]}
         buttonLoading={move.isPending}
-        onConfirm={() => {
-          if (closingMove) runMove(closingMove);
-        }}
+        onConfirm={() => runMove(closingMove)}
       />
 
       <DeleteDialog

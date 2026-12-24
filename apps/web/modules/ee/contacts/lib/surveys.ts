@@ -12,6 +12,7 @@ export interface PublishedLinkSurvey {
   surveyLinkId: string;
 }
 
+/** The link surveys a contact can be invited to: live, with a Survey link that isn't paused. */
 export const getPublishedLinkSurveys = reactCache(
   async (
     workspaceId: string,
@@ -30,7 +31,7 @@ export const getPublishedLinkSurveys = reactCache(
         select: {
           id: true,
           name: true,
-          distributions: { where: { isSurveyLink: true }, select: { id: true }, take: 1 },
+          distributions: { where: { isSurveyLink: true, status: "active" }, select: { id: true }, take: 1 },
         },
       });
 

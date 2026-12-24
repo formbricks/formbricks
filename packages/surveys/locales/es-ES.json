@@ -105,7 +105,7 @@
       "title": "Tu respuesta no pudo enviarse."
     },
     "survey_closed": {
-      "message": "La encuesta se pausó o se cerró antes de que llegaran todas las respuestas, así que las últimas no se guardaron. Solo la persona propietaria de la encuesta puede volver a abrirla.",
+      "message": "La encuesta se pausó, se cerró o se restringió a personas con invitación antes de que se recibieran todas las respuestas, por lo que las últimas no se guardaron. Solo quien creó la encuesta puede volver a abrirla.",
       "title": "Esta encuesta ya no acepta respuestas."
     },
     "value_must_contain": "El valor debe contener {value}",

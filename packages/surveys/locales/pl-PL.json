@@ -105,7 +105,7 @@
       "title": "Twoja odpowiedź nie mogła zostać wysłana."
     },
     "survey_closed": {
-      "message": "Ankieta została wstrzymana lub zamknięta przed zebraniem wszystkich odpowiedzi, więc ostatnie odpowiedzi nie zostały zapisane. Tylko właściciel ankiety może ją ponownie otworzyć.",
+      "message": "Ankieta została wstrzymana, zamknięta lub udostępniona tylko zaproszonym osobom, zanim zebrano wszystkie odpowiedzi, więc ostatnie odpowiedzi nie zostały zapisane. Tylko właściciel ankiety może ją ponownie otworzyć.",
       "title": "Ta ankieta nie przyjmuje już odpowiedzi."
     },
     "value_must_contain": "Wartość musi zawierać {value}",

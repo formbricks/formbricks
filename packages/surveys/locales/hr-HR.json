@@ -105,7 +105,7 @@
       "title": "Tvoj odgovor nije mogao biti poslan."
     },
     "survey_closed": {
-      "message": "Anketa je pauzirana ili zatvorena prije nego što su prikupljeni svi odgovori, pa posljednji odgovori nisu spremljeni. Samo je vlasnik ankete može ponovno otvoriti.",
+      "message": "Anketa je pauzirana, zatvorena ili ograničena samo na pozvane sudionike prije nego što su stigli svi odgovori, pa najnoviji odgovori nisu spremljeni. Samo je vlasnik ankete može ponovno otvoriti.",
       "title": "Ova anketa više ne prihvaća odgovore."
     },
     "value_must_contain": "Vrijednost mora sadržavati {value}",

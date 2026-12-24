@@ -281,6 +281,19 @@ describe("the Link the invites belong to (ADR 0112)", () => {
     expect(await inviteCount(surveyId)).toBe(0);
   });
 
+  test("a survey archived while its invites are being made takes none", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+
+    const made = await startWhileLocked(
+      (tx) => tx.survey.update({ where: { id: surveyId }, data: { archivedAt: new Date() } }),
+      () => create(surveyId, { invites: [{}] })
+    );
+
+    expect(made.status, JSON.stringify(made.body)).toBe(409);
+    expect(made.body.code).toBe("survey_archived");
+    expect(await inviteCount(surveyId)).toBe(0);
+  });
+
   test("a Link archived while its invites are being made takes none", async () => {
     const surveyId = await seedSurvey(owner.workspaceId);
     const distributionId = await seedDistribution({ surveyId, workspaceId: owner.workspaceId });

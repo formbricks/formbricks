@@ -41,9 +41,21 @@ describe("getPublishedLinkSurveys", () => {
       select: {
         id: true,
         name: true,
-        distributions: { where: { isSurveyLink: true }, select: { id: true }, take: 1 },
+        distributions: { where: { isSurveyLink: true, status: "active" }, select: { id: true }, take: 1 },
       },
     });
+  });
+
+  test("leaves out a survey whose Survey link is paused: its invite links open nothing", async () => {
+    const surveys = [
+      { id: "survey1", name: "Paused link", distributions: [] },
+      { id: "survey2", name: "Product Survey", distributions: [{ id: "link2" }] },
+    ];
+    vi.mocked(prisma.survey.findMany, { partial: true, deep: true }).mockResolvedValue(surveys);
+
+    expect(await getPublishedLinkSurveys(workspaceId, {})).toEqual([
+      { id: "survey2", name: "Product Survey", surveyLinkId: "link2" },
+    ]);
   });
 
   test("returns empty array if no published link surveys", async () => {

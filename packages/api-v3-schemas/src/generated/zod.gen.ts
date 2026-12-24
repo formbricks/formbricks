@@ -429,7 +429,7 @@ export const zCreativeType = z.enum(["feedbackButton", "banner", "popup"]);
 export type CreativeTypeZodType = z.infer<typeof zCreativeType>;
 
 /**
- * Only an `active` distribution's link takes responses. A `draft` link shows the survey as not open yet; a `paused` or `archived` one shows it as paused.
+ * Only an `active` distribution's link takes responses. A `draft` link shows the survey as not open yet; a `paused` one shows it as paused, and an `archived` one says the link is no longer in use.
  *
  * Moves: publish (`draft` → `active`), pause (`active` → `paused`), resume (`paused` → `active`), archive (`active` or `paused` → `archived`) and unarchive (`archived` → `paused`). A draft is deleted, not archived. The survey's own status still wins: a paused or completed survey stops every distribution.
  *

@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { type TApiOwner, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
 import { type TDistributionAction, distributionsApi } from "@/integration/distributions-api";
+import { startWhileLocked } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
+import { deleteDistribution } from "@/modules/distributions/lib/service";
 import { getIsSpamProtectionEnabled } from "@/modules/ee/license-check/lib/utils";
 
 /**
@@ -78,6 +80,24 @@ describe("status moves", () => {
     expect(again.body.data.status).toBe("active");
     const after = await prisma.distribution.findUniqueOrThrow({ where: { id: link.id } });
     expect(after.updatedAt).toEqual(before.updatedAt);
+  });
+
+  test("a move is decided on the status another move has just left", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const link = await createLink(surveyId);
+    await act("publish", surveyId, link.id);
+
+    const paused = await startWhileLocked(
+      (tx) => tx.distribution.update({ where: { id: link.id }, data: { status: "archived" } }),
+      () => act("pause", surveyId, link.id)
+    );
+
+    expect(paused.status, JSON.stringify(paused.body)).toBe(409);
+    expect(paused.body).toMatchObject({
+      code: "invalid_distribution_state",
+      details: { status: "archived", action: "pause" },
+    });
+    expect((await prisma.distribution.findUniqueOrThrow({ where: { id: link.id } })).status).toBe("archived");
   });
 
   test("the Survey link can be paused and resumed but never archived", async () => {
@@ -192,6 +212,30 @@ describe("delete", () => {
     expect(refused.status).toBe(409);
     expect(refused.body.code).toBe("distribution_has_responses");
     expect(await prisma.distribution.count({ where: { id: link.id } })).toBe(1);
+  });
+
+  test("counts an invite made while it was being deleted, for the audit event", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const link = await createLink(surveyId);
+
+    const deleted = await startWhileLocked(
+      (tx) =>
+        tx.surveyInvite.create({
+          data: {
+            surveyId,
+            workspaceId: owner.workspaceId,
+            distributionId: link.id,
+            tokenHash: "hash-late",
+            tokenEncrypted: "encrypted",
+            source: "api",
+          },
+          select: { id: true },
+        }),
+      () => deleteDistribution({ surveyId, distributionId: link.id })
+    );
+
+    expect(deleted).toMatchObject({ ok: true, deleted: { id: link.id, invites: 1 } });
+    expect(await prisma.surveyInvite.count({ where: { surveyId } })).toBe(0);
   });
 
   test("never deletes the Survey link", async () => {

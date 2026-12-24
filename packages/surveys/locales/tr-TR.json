@@ -105,7 +105,7 @@
       "title": "Yanıtınız gönderilemedi."
     },
     "survey_closed": {
-      "message": "Anket, tüm yanıtlar gelmeden duraklatıldığı veya kapatıldığı için son yanıtlar kaydedilmedi. Anketi yalnızca sahibi yeniden açabilir.",
+      "message": "Tüm yanıtlar alınmadan önce anket duraklatıldı, kapatıldı veya yalnızca davet edilenlerin katılımına açıldı. Bu yüzden son yanıtlar kaydedilmedi. Anketi yalnızca sahibi yeniden açabilir.",
       "title": "Bu anket artık yanıt kabul etmiyor."
     },
     "value_must_contain": "Değer {value} içermelidir",

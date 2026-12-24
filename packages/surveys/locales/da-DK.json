@@ -105,7 +105,7 @@
       "title": "Dit svar kunne ikke indsendes."
     },
     "survey_closed": {
-      "message": "Spørgeundersøgelsen blev sat på pause eller lukket, før alle svar var kommet ind, så de seneste svar blev ikke gemt. Kun ejeren af spørgeundersøgelsen kan åbne den igen.",
+      "message": "Spørgeundersøgelsen blev sat på pause, lukket eller gjort tilgængelig kun for inviterede, før alle svar var kommet ind, så de seneste svar blev ikke gemt. Kun ejeren af spørgeundersøgelsen kan åbne den igen.",
       "title": "Denne spørgeundersøgelse modtager ikke længere svar."
     },
     "value_must_contain": "Værdien skal indeholde {value}",

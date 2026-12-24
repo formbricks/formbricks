@@ -105,7 +105,7 @@
       "title": "Svaret ditt kunne ikke sendes inn."
     },
     "survey_closed": {
-      "message": "Spørreundersøkelsen ble satt på pause eller stengt før alle svarene var kommet inn, så de siste svarene ble ikke lagret. Bare eieren av spørreundersøkelsen kan åpne den igjen.",
+      "message": "Spørreundersøkelsen ble satt på pause, stengt eller begrenset til inviterte før alle svarene var kommet inn, så de siste svarene ble ikke lagret. Bare eieren av spørreundersøkelsen kan åpne den igjen.",
       "title": "Denne undersøkelsen tar ikke lenger imot svar."
     },
     "value_must_contain": "Verdien må inneholde {value}",

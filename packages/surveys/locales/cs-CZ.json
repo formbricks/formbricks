@@ -105,7 +105,7 @@
       "title": "Vaši odpověď nebylo možné odeslat."
     },
     "survey_closed": {
-      "message": "Dotazník byl pozastaven nebo uzavřen dřív, než byly odeslány všechny odpovědi, takže se poslední odpovědi neuložily. Znovu ho může otevřít jen jeho vlastník.",
+      "message": "Dotazník byl pozastaven, uzavřen nebo zpřístupněn jen na pozvání ještě před odesláním všech odpovědí, takže se poslední odpovědi neuložily. Znovu ho může otevřít jen jeho vlastník.",
       "title": "Tento dotazník už nepřijímá odpovědi."
     },
     "value_must_contain": "Hodnota musí obsahovat {value}",

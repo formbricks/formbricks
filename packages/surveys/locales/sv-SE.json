@@ -105,7 +105,7 @@
       "title": "Ditt svar kunde inte skickas in."
     },
     "survey_closed": {
-      "message": "Enkäten pausades eller stängdes innan alla svar hade kommit in, så de senaste svaren sparades inte. Bara enkätens ägare kan öppna den igen.",
+      "message": "Enkäten pausades, stängdes eller ändrades så att bara inbjudna kan svara innan alla svar hade kommit in, så de senaste svaren sparades inte. Bara enkätens ägare kan öppna den igen.",
       "title": "Den här enkäten tar inte längre emot svar."
     },
     "value_must_contain": "Värdet måste innehålla {value}",

@@ -105,7 +105,7 @@
       "title": "Je reactie kon niet worden verzonden."
     },
     "survey_closed": {
-      "message": "De enquête is gepauzeerd of gesloten voordat alle antwoorden binnen waren. Daarom zijn de laatste antwoorden niet opgeslagen. Alleen de eigenaar van de enquête kan deze opnieuw openen.",
+      "message": "De enquête is gepauzeerd, gesloten of alleen op uitnodiging beschikbaar gemaakt voordat alle antwoorden binnen waren. Daarom zijn de laatste antwoorden niet opgeslagen. Alleen de eigenaar van de enquête kan deze weer openen.",
       "title": "Deze enquête accepteert geen antwoorden meer."
     },
     "value_must_contain": "Waarde moet {value} bevatten",

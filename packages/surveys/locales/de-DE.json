@@ -105,7 +105,7 @@
       "title": "Ihre Antwort konnte nicht übermittelt werden."
     },
     "survey_closed": {
-      "message": "Die Umfrage wurde pausiert oder geschlossen, bevor alle Antworten eingegangen waren. Deshalb wurden die letzten Antworten nicht gespeichert. Nur die Person, der die Umfrage gehört, kann sie wieder öffnen.",
+      "message": "Die Umfrage wurde pausiert, geschlossen oder auf die Teilnahme nur mit Einladung umgestellt, bevor alle Antworten eingegangen waren. Deshalb wurden die letzten Antworten nicht gespeichert. Nur die Person, der die Umfrage gehört, kann sie wieder öffnen.",
       "title": "Diese Umfrage nimmt keine Antworten mehr an."
     },
     "value_must_contain": "Wert muss {value} enthalten",

@@ -105,7 +105,7 @@
       "title": "Jūsu atbildi nevarēja iesniegt."
     },
     "survey_closed": {
-      "message": "Aptauja tika apturēta vai slēgta, pirms bija saņemtas visas atbildes, tāpēc pēdējās atbildes netika saglabātas. To atkārtoti atvērt var tikai aptaujas īpašnieks.",
+      "message": "Aptauja tika apturēta, slēgta vai padarīta pieejama tikai ar uzaicinājumu, pirms tika iesniegtas visas atbildes, tāpēc pēdējās atbildes netika saglabātas. Tikai aptaujas īpašnieks var to atkal atvērt.",
       "title": "Šī aptauja vairs nepieņem atbildes."
     },
     "value_must_contain": "Vērtībai ir jāsatur {value}",

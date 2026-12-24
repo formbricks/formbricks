@@ -105,7 +105,7 @@
       "title": "A sua resposta não pôde ser enviada."
     },
     "survey_closed": {
-      "message": "A pesquisa foi pausada ou encerrada antes de todas as respostas serem recebidas, então as últimas respostas não foram salvas. Só a pessoa responsável pela pesquisa pode reabri-la.",
+      "message": "A pesquisa foi pausada, encerrada ou restrita a pessoas convidadas antes que todas as respostas fossem recebidas. Por isso, as respostas mais recentes não foram salvas. Só quem criou a pesquisa pode reabri-la.",
       "title": "Esta pesquisa não está mais aceitando respostas."
     },
     "value_must_contain": "O valor deve conter {value}",

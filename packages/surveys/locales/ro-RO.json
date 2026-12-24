@@ -105,7 +105,7 @@
       "title": "Răspunsul tău nu a putut fi trimis."
     },
     "survey_closed": {
-      "message": "Sondajul a fost întrerupt sau închis înainte de primirea tuturor răspunsurilor, așa că ultimele răspunsuri nu au fost salvate. Doar proprietarul sondajului îl poate redeschide.",
+      "message": "Chestionarul a fost pus pe pauză, închis sau restricționat la acces doar pe bază de invitație înainte să fie trimise toate răspunsurile, așa că ultimele răspunsuri nu au fost salvate. Doar proprietarul chestionarului îl poate redeschide.",
       "title": "Acest chestionar nu mai acceptă răspunsuri."
     },
     "value_must_contain": "Valoarea trebuie să conțină {value}",

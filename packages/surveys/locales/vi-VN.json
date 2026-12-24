@@ -105,7 +105,7 @@
       "title": "Phản hồi của bạn không thể được gửi đi."
     },
     "survey_closed": {
-      "message": "Khảo sát đã bị tạm dừng hoặc đóng trước khi nhận đủ câu trả lời nên các câu trả lời mới nhất chưa được lưu. Chỉ chủ sở hữu khảo sát mới có thể mở lại.",
+      "message": "Khảo sát đã bị tạm dừng, đóng hoặc chuyển sang chế độ chỉ dành cho người được mời trước khi nhận đủ câu trả lời, nên những câu trả lời mới nhất chưa được lưu. Chỉ chủ sở hữu khảo sát mới có thể mở lại.",
       "title": "Khảo sát này đã ngừng nhận câu trả lời."
     },
     "value_must_contain": "Giá trị phải chứa {value}",

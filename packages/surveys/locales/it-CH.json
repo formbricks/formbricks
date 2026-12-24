@@ -105,7 +105,7 @@
       "title": "Non è stato possibile inviare la tua risposta."
     },
     "survey_closed": {
-      "message": "Il sondaggio è stato messo in pausa o chiuso prima che arrivassero tutte le risposte, quindi le ultime risposte non sono state salvate. Solo chi ha creato il sondaggio può riaprirlo.",
+      "message": "Il sondaggio è stato messo in pausa, chiuso o reso accessibile solo su invito prima che arrivassero tutte le risposte, quindi le ultime risposte non sono state salvate. Solo chi ha creato il sondaggio può riaprirlo.",
       "title": "Questo sondaggio non accetta più risposte."
     },
     "value_must_contain": "Il valore deve contenere {value}",

@@ -105,7 +105,7 @@
       "title": "A válaszát nem sikerült elküldeni."
     },
     "survey_closed": {
-      "message": "A kérdőív kitöltését az összes válasz beérkezése előtt felfüggesztették vagy lezárták, ezért a legutóbbi válaszok nem kerültek mentésre. A kérdőívet kizárólag annak tulajdonosa nyithatja meg újra.",
+      "message": "A kérdőív kitöltését az összes válasz beérkezése előtt felfüggesztették, lezárták vagy meghíváshoz kötötték, ezért a legutóbbi válaszok mentésére nem került sor. A kérdőívet kizárólag annak tulajdonosa nyithatja meg ismét.",
       "title": "Ez a kérdőív már nem fogad válaszokat."
     },
     "value_must_contain": "Az értéknek tartalmaznia kell ezt: {value}",

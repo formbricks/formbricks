@@ -105,7 +105,7 @@
       "title": "Respons anda tidak dapat dihantar."
     },
     "survey_closed": {
-      "message": "Tinjauan ini dijeda atau ditutup sebelum semua jawapan diterima, jadi jawapan terkini tidak disimpan. Hanya pemilik tinjauan boleh membukanya semula.",
+      "message": "Tinjauan ini telah dijeda, ditutup atau dihadkan kepada jemputan sahaja sebelum semua jawapan diterima, jadi jawapan terkini tidak disimpan. Hanya pemilik tinjauan boleh membukanya semula.",
       "title": "Tinjauan ini tidak lagi menerima jawapan."
     },
     "value_must_contain": "Nilai mesti mengandungi {value}",

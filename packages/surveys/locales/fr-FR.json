@@ -105,7 +105,7 @@
       "title": "Votre réponse n'a pas pu être envoyée."
     },
     "survey_closed": {
-      "message": "Le sondage a été mis en pause ou fermé avant que toutes les réponses aient été reçues. Les dernières réponses n’ont donc pas été enregistrées. Seule la personne propriétaire du sondage peut le rouvrir.",
+      "message": "Le sondage a été mis en pause, fermé ou limité aux personnes invitées avant que toutes les réponses soient reçues. Les dernières réponses n’ont donc pas été enregistrées. Seule la personne propriétaire du sondage peut le rouvrir.",
       "title": "Ce questionnaire n’accepte plus de réponses."
     },
     "value_must_contain": "La valeur doit contenir {value}",

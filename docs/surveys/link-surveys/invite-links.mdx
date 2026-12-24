@@ -14,8 +14,8 @@ count under that Link, and pausing the Link pauses its invite links too.
 
 Invites are made in three ways:
 
-- **In the app**, on a Link's page: one invite, a batch of links, or one per contact of a segment. See
-  [Make invites in the app](#make-invites-in-the-app).
+- **In the app**, on a Link's page: one invite, a batch of links, or one per contact of a segment. A contact's own
+  page can also invite that contact. See [Make invites in the app](#make-invites-in-the-app).
 - **The Invites API**, from your own system: 1 to 1,000 invites per call. See [Make invites through the API](#make-invites-through-the-api).
 - **The [Create survey invite](/workflows/create-invite) step** of a workflow, which makes one invite per run and gives
   later steps its link.
@@ -258,8 +258,9 @@ A response created through an invite link is tied to it:
 | A Link (only one without responses) | Its invites are deleted.                                                          |
 | A workflow                       | Nothing. The invites it made keep working.                                           |
 
-Archiving a survey stops its invite links (they show "not found") until you restore it. Archiving or pausing a
-Link stops its invite links (they show the paused screen) until you resume it. The expiry keeps counting either way.
+Archiving a survey stops its invite links (they show "not found") until you restore it. Pausing a Link
+stops its invite links until you resume it: they say the survey is paused. Archiving a Link stops them too: they say
+the link is no longer in use. The expiry keeps counting either way.
 
 To erase one person's data: delete the response if the invite has one, otherwise delete the invite.
 
