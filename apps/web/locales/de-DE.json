@@ -129,6 +129,7 @@
       "authorized_apps_load_failed": "Deine verbundenen MCP-Clients konnten nicht geladen werden.",
       "authorized_apps_title": "Verbundene MCP-Clients",
       "client": "Client",
+      "client_id_host": "Host der Client-ID",
       "client_uri": "Client-URI",
       "connected_at": "Verbunden",
       "consent_failed": "OAuth-Zustimmung fehlgeschlagen. Bitte versuche es erneut.",
@@ -221,6 +222,8 @@
       "revoke": "Widerrufen",
       "revoke_access_label": "Zugriff von {clientName} widerrufen",
       "revoke_confirmation": "Den Zugriff dieses MCP-Clients auf Dein Formbricks-Konto widerrufen?",
+      "shared_grant_description": "Für alle Geräte und Konten, auf denen du {clientName} nutzt, gilt eine gemeinsame Zugriffsberechtigung. Deine Auswahl hier ersetzt sie für alle Geräte und Konten. Wenn du sie widerrufst, wird die Verbindung für alle getrennt.",
+      "shared_grant_title": "{clientName} hat bereits Zugriff",
       "unknown_client": "Unbekannter Client"
     },
     "password_compromised": "Dieses Passwort ist in einem Datenleck aufgetaucht. Bitte wähle ein anderes.",

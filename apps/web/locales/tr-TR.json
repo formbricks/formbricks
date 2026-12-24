@@ -129,6 +129,7 @@
       "authorized_apps_load_failed": "Bağlı MCP istemcilerin yüklenemedi.",
       "authorized_apps_title": "Bağlı MCP istemcileri",
       "client": "İstemci",
+      "client_id_host": "İstemci kimliği ana bilgisayarı",
       "client_uri": "İstemci URI'si",
       "connected_at": "Bağlanma zamanı",
       "consent_failed": "OAuth onayı başarısız oldu. Lütfen tekrar dene.",
@@ -221,6 +222,8 @@
       "revoke": "İptal Et",
       "revoke_access_label": "{clientName} uygulamasının erişimini iptal et",
       "revoke_confirmation": "Bu MCP istemcisinin Formbricks hesabına erişimi iptal edilsin mi?",
+      "shared_grant_description": "{clientName} kullandığın tüm cihazlar ve hesaplar aynı erişim iznini paylaşır. Burada yaptığın seçim, hepsi için mevcut iznin yerini alır. İzni iptal edersen hepsinin bağlantısı kesilir.",
+      "shared_grant_title": "{clientName} zaten erişim iznine sahip",
       "unknown_client": "Bilinmeyen istemci"
     },
     "password_compromised": "Bu parola bir veri ihlalinde görülmüş. Lütfen farklı bir parola seçin.",

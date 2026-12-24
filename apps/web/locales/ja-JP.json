@@ -129,6 +129,7 @@
       "authorized_apps_load_failed": "接続済みのMCPクライアントを読み込めませんでした。",
       "authorized_apps_title": "接続されたMCPクライアント",
       "client": "クライアント",
+      "client_id_host": "クライアントIDのホスト",
       "client_uri": "クライアントURI",
       "connected_at": "接続日時",
       "consent_failed": "OAuthの同意に失敗しました。もう一度お試しください。",
@@ -221,6 +222,8 @@
       "revoke": "取り消す",
       "revoke_access_label": "{clientName}のアクセス権を取り消す",
       "revoke_confirmation": "このMCPクライアントによるFormbricksアカウントへのアクセスを取り消しますか?",
+      "shared_grant_description": "{clientName}を使うすべてのデバイスとアカウントで、1つのアクセス許可を共有しています。ここで選んだ内容は、そのすべてに適用され、これまでの許可内容を置き換えます。アクセス許可を取り消すと、すべての接続が解除されます。",
+      "shared_grant_title": "{clientName}にはすでにアクセスが許可されています",
       "unknown_client": "不明なクライアント"
     },
     "password_compromised": "このパスワードはデータ漏洩で見つかりました。別のパスワードを選択してください。",
