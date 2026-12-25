@@ -1,6 +1,5 @@
 import type { TSurveySchedulingConfig } from "./config";
 
-const DATE_ONLY_SELECTION_UTC_HOUR = 12;
 const LOCAL_CALENDAR_NOON_HOUR = 12;
 
 interface TimeZoneDateParts {
@@ -15,13 +14,6 @@ type CalendarDateParts = Pick<TimeZoneDateParts, "day" | "month" | "year">;
 
 const createLocalCalendarDate = ({ day, month, year }: CalendarDateParts): Date =>
   new Date(year, month - 1, day, LOCAL_CALENDAR_NOON_HOUR, 0, 0, 0);
-
-// Config-independent helpers. `toDateOnlySelection` stores the picked day as noon UTC and
-// `isDateDue` compares absolute instants, so neither depends on the scheduling time zone.
-export const toDateOnlySelection = (date: Date): Date =>
-  new Date(
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), DATE_ONLY_SELECTION_UTC_HOUR, 0, 0, 0)
-  );
 
 export const isDateDue = (date: Date | null, now: Date = new Date()): boolean =>
   date !== null && date.getTime() <= now.getTime();
@@ -141,6 +133,14 @@ export const createSurveySchedulingDateUtils = (config: TSurveySchedulingConfig)
     return createSurveySchedulingDateTime(previousDay).getTime() === date.getTime() ? previousDay : parts;
   };
 
+  // A picker value carries a day in the browser's calendar. Resolve it before treating it as an instant.
+  const fromCalendarDate = (date: Date): Date =>
+    createSurveySchedulingDateTime({
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+    });
+
   const toCalendarDate = (date: Date): Date => createLocalCalendarDate(getSelectedCalendarDay(date));
 
   const getMinimumSurveySchedulingCalendarDate = (now: Date = new Date()): Date => {
@@ -161,6 +161,7 @@ export const createSurveySchedulingDateUtils = (config: TSurveySchedulingConfig)
     date ? createSurveySchedulingDateTime(getSelectedCalendarDay(date)) : null;
 
   return {
+    fromCalendarDate,
     toCalendarDate,
     getMinimumSurveySchedulingCalendarDate,
     normalizeDateOnlySelectionToSurveySchedulingDateTime,
