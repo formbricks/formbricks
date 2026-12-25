@@ -6,7 +6,7 @@ A Response table shows one row per response, but Cube only returns grouped rows 
 
 - **A Cube query, with the columns in the display settings**: keeps one query shape on paper, rejected because display settings would then decide which data is read, and field checks would have to look in two places.
 - **A Hub endpoint that pivots in SQL**: faster reads, rejected because dashboard filters and Dashboard Viewer access would have to be rebuilt outside Cube.
-- **Grouped rows, as in the BT demo**: needs no new shape, rejected because identical comments on one day merge into one row and a comment cannot stand next to its score.
+- **Grouped rows, as in the first demo build**: needs no new shape, rejected because identical comments on one day merge into one row and a comment cannot stand next to its score.
 
 ## Consequences
 
