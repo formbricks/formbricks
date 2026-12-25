@@ -15,7 +15,9 @@ vi.mock("@/modules/api/v2/auth/authenticated-api-client", () => ({
   authenticatedApiClient: mocks.authenticatedApiClient,
 }));
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: vi.fn() }));
 vi.mock("@/app/lib/api/api-error-reporter", () => ({ reportApiError: vi.fn() }));
 vi.mock("@/modules/api/v2/management/lib/workspace-resolver", () => ({ resolveBodyIdsV2: vi.fn() }));

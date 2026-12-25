@@ -390,11 +390,11 @@ describe("Segment Service Tests", () => {
         surveys: [],
       };
 
-      vi.mocked(prisma.segment.findUnique, { partial: true, deep: true }).mockImplementation(async (args) => {
+      vi.mocked(prisma.segment.findUnique, { partial: true, deep: true }).mockImplementation((args) => {
         if (args?.where?.id === otherSegmentId) {
-          return structuredClone(otherSegmentPrisma);
+          return Promise.resolve(structuredClone(otherSegmentPrisma));
         }
-        return null;
+        return Promise.resolve(null);
       });
 
       const filters = [
@@ -438,11 +438,11 @@ describe("Segment Service Tests", () => {
         surveys: [],
       };
 
-      vi.mocked(prisma.segment.findUnique, { partial: true, deep: true }).mockImplementation(async (args) => {
+      vi.mocked(prisma.segment.findUnique, { partial: true, deep: true }).mockImplementation((args) => {
         if (args?.where?.id === otherSegmentId) {
-          return structuredClone(otherSegmentPrisma);
+          return Promise.resolve(structuredClone(otherSegmentPrisma));
         }
-        return null;
+        return Promise.resolve(null);
       });
 
       const filters = [

@@ -41,8 +41,8 @@ vi.mock("../segment", () => ({
 
 // The survey's workspace is on `directory-789`.
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  getWorkspaceContactDirectory: vi.fn(async (workspaceId: string) =>
-    workspaceId === "workspace-789" ? { id: "directory-789", matchingKey: "email" } : null
+  getWorkspaceContactDirectory: vi.fn((workspaceId: string) =>
+    Promise.resolve(workspaceId === "workspace-789" ? { id: "directory-789", matchingKey: "email" } : null)
   ),
 }));
 

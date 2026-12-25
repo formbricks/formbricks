@@ -12,12 +12,13 @@ import { updateContactDirectory } from "./directory-service";
 import { getContactDirectoryTargetedSurveys } from "./directory-workspace-links";
 
 /** An organization administrator reading `readableWorkspaceIds`: every survey of them is named. */
-const seeingEverything = (readableWorkspaceIds: string[]) => async () => ({
-  actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "admin" },
-  readableWorkspaceIds,
-  // The SQL predicate decides these cases; the graph confirmation has its own unit tests.
-  readableSurveyIds: null,
-});
+const seeingEverything = (readableWorkspaceIds: string[]) => () =>
+  Promise.resolve({
+    actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "admin" },
+    readableWorkspaceIds,
+    // The SQL predicate decides these cases; the graph confirmation has its own unit tests.
+    readableSurveyIds: null,
+  });
 
 // Decision 1: removing a workspace only unlinks it; adding it back restores everything.
 describe("removing a workspace from a directory", () => {
@@ -246,11 +247,13 @@ describe("removing a workspace from a directory", () => {
       ],
     });
 
-    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, async () => ({
-      actor: { enforced: true, kind: "apiKey" },
-      readableWorkspaceIds: [workspaceId],
-      readableSurveyIds: null,
-    }));
+    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, () =>
+      Promise.resolve({
+        actor: { enforced: true, kind: "apiKey" },
+        readableWorkspaceIds: [workspaceId],
+        readableSurveyIds: null,
+      })
+    );
 
     const [entry] = targeted?.workspaces ?? [];
     expect(entry.totalCount).toBe(visible + 2);
@@ -277,11 +280,13 @@ describe("removing a workspace from a directory", () => {
       ],
     });
 
-    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, async () => ({
-      actor: { enforced: true, isOrganizationAdmin: false, kind: "user", userId: "member-without-surveys" },
-      readableWorkspaceIds: [workspaceId],
-      readableSurveyIds: null,
-    }));
+    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, () =>
+      Promise.resolve({
+        actor: { enforced: true, isOrganizationAdmin: false, kind: "user", userId: "member-without-surveys" },
+        readableWorkspaceIds: [workspaceId],
+        readableSurveyIds: null,
+      })
+    );
 
     const [entry] = targeted?.workspaces ?? [];
     expect(entry.totalCount).toBe(2);

@@ -31,7 +31,9 @@ vi.mock("@formbricks/database", () => ({
     ),
     $executeRaw: vi.fn(),
     workspace: {
-      findUnique: vi.fn(async () => ({ contactDirectory: { id: "directory-1", matchingKey: "email" } })),
+      findUnique: vi.fn(() =>
+        Promise.resolve({ contactDirectory: { id: "directory-1", matchingKey: "email" } })
+      ),
     },
   },
 }));
