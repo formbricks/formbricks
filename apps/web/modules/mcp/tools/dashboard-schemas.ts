@@ -132,12 +132,17 @@ export const ZMcpChartDateRange = z
     "Narrows the chart's date range on FeedbackRecords.collectedAt to the days both cover; ranges that do not overlap give no rows. Also takes { last, unit } for a trailing window ending today, which may cover at most 365 days. Read in the organization's time zone."
   );
 
+const ZMcpChartConfig = ZV3ChartConfig.describe(
+  "Display settings, separate from the query: e.g. showLegend, stacked (bars, default true), showEmptyValues (default false), barOrientation (vertical|horizontal), pieDisplay (pie|breakdown), areaDisplay (filled|line), compareWith (big_number only: previousPeriod|samePeriodLastYear, needs a date range), colors, axis labels."
+);
+
 export const ZMcpPreviewChartInput = z
   .object({
     ...datasetScope,
     type: ZMcpChartType,
     query: ZMcpChartQuery,
     dateRange: ZMcpChartDateRange,
+    config: ZMcpChartConfig.optional(),
   })
   .strict();
 export type TMcpPreviewChartInput = z.infer<typeof ZMcpPreviewChartInput>;
@@ -150,10 +155,6 @@ export const ZMcpChartDataOutput = mcpToolOutput(ZV3ChartData);
  */
 export const ZMcpGetChartDataOutput = mcpToolOutput(
   ZV3ChartData.extend({ unfilterableFilters: ZV3DashboardChartData.shape.unfilterableFilters.optional() })
-);
-
-const ZMcpChartConfig = ZV3ChartConfig.describe(
-  "Display settings, separate from the query: e.g. showLegend, stacked (bars, default true), showEmptyValues (default false), barOrientation (vertical|horizontal), pieDisplay (pie|breakdown), areaDisplay (filled|line), colors, axis labels."
 );
 
 export const ZMcpCreateChartInput = z

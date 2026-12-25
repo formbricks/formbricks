@@ -71,6 +71,23 @@ export const ZV3ChartResource = z
 
 export type TV3ChartResource = z.infer<typeof ZV3ChartResource>;
 
+/** Both ends included: calendar days, or instants for a range with a time of day ("last 24 hours"). */
+const ZV3Period = z.object({ from: z.string(), to: z.string() }).strict();
+
+/**
+ * A Big number's earlier value (ENG-8562): what its first measure was over `earlierPeriod`, read under the
+ * same filters and the same access as the rows. `earlierValue` is null when nothing was collected then.
+ */
+export const ZV3ChartComparison = z
+  .object({
+    compareWith: z.enum(["previousPeriod", "samePeriodLastYear"]),
+    earlierValue: z.number().nullable(),
+    earlierPeriod: ZV3Period,
+    currentPeriod: ZV3Period,
+  })
+  .strict();
+export type TV3ChartComparison = z.infer<typeof ZV3ChartComparison>;
+
 /** What a chart query returns: the rows a renderer draws, the label maps it reads them with, and the
  * query as it ran (after option grouping and the requested date range). */
 export const ZV3ChartData = z
@@ -80,6 +97,8 @@ export const ZV3ChartData = z
     fieldLabels: z.record(z.string(), z.string()),
     memberLabels: z.record(z.string(), z.string()),
     query: z.record(z.string(), z.unknown()),
+    /** Absent when the chart compares with nothing, or has no date range to move ("All time"). */
+    comparison: ZV3ChartComparison.optional(),
   })
   .strict();
 

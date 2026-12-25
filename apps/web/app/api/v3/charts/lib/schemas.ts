@@ -48,17 +48,6 @@ export const ZV3ChartIdParams = z.object({ chartId: z.cuid2() }).strict();
  */
 export const ZV3ChartQueryInput = z.record(z.string(), z.unknown());
 
-/** `POST /api/v3/charts/preview`. `dateRange` is checked by the operation, like the query, so it is 422. */
-export const ZV3ChartPreviewBody = z
-  .object({
-    ...datasetScope,
-    type: ZChartType,
-    query: ZV3ChartQueryInput,
-    dateRange: z.unknown().optional(),
-  })
-  .strict();
-export type TV3ChartPreviewBody = z.infer<typeof ZV3ChartPreviewBody>;
-
 /** A chart's name: unique within its workspace, trimmed, never empty. */
 export const ZV3ChartName = z.string().trim().min(1).max(V3_NAME_MAX_LENGTH);
 
@@ -76,6 +65,21 @@ export const ZV3ChartConfig = ZChartConfig.extend({
   prefix: z.string().max(32).optional(),
   suffix: z.string().max(32).optional(),
 }).strict();
+
+/**
+ * `POST /api/v3/charts/preview`. `dateRange` is checked by the operation, like the query, so it is 422.
+ * `config` takes what a create does; only `compareWith` changes the answer.
+ */
+export const ZV3ChartPreviewBody = z
+  .object({
+    ...datasetScope,
+    type: ZChartType,
+    query: ZV3ChartQueryInput,
+    dateRange: z.unknown().optional(),
+    config: ZV3ChartConfig.optional(),
+  })
+  .strict();
+export type TV3ChartPreviewBody = z.infer<typeof ZV3ChartPreviewBody>;
 
 /** `POST /api/v3/charts`. The query is the validator's to judge (422), like a preview's. */
 export const ZV3ChartCreateBody = z

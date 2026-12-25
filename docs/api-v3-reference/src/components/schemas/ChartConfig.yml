@@ -28,6 +28,15 @@ properties:
   matrixTranspose:
     type: boolean
     description: Matrix charts. Swaps rows and columns on screen; the query is unchanged.
+  compareWith:
+    type: string
+    enum: [previousPeriod, samePeriodLastYear]
+    description: >-
+      Big number charts. Compares the value with an earlier period, returned as `comparison`; leave it out for
+      no comparison. `previousPeriod`: "this month" on 25 December compares 1–25 December with 1–25 November
+      and "last month" with the whole month before it, quarters and years alike; any other range compares with
+      the same length right before it. `samePeriodLastYear`: the same dates one year earlier. Needs a date
+      range on the chart or in the request.
   colors:
     type: array
     maxItems: 50

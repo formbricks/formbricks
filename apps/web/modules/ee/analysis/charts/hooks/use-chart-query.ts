@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TChartQuery } from "@formbricks/types/analysis";
+import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
+import type { TV3ChartComparison } from "@/app/api/v3/charts/lib/resources";
 import { getChartApiErrorMessage, previewChart } from "@/modules/ee/analysis/lib/api-client";
 import type { TChartDataRow, TChartLabelMaps, TChartType } from "@/modules/ee/analysis/types/analysis";
 
@@ -12,6 +13,7 @@ export interface QueryResult extends TChartLabelMaps {
    * single-select). Renderers must use this so xAxisKey matches the returned data keys. */
   query: TChartQuery;
   data: TChartDataRow[];
+  comparison?: TV3ChartComparison;
 }
 
 /** The chart builder's live preview, through `POST /api/v3/charts/preview`. */
@@ -48,7 +50,11 @@ export function useChartQuery(
 
   useEffect(() => () => inFlightRef.current?.abort(), []);
 
-  const runQuery = async (cubeQuery: TChartQuery, chartType: TChartType): Promise<QueryResult | null> => {
+  const runQuery = async (
+    cubeQuery: TChartQuery,
+    chartType: TChartType,
+    config?: TChartConfig
+  ): Promise<QueryResult | null> => {
     if (!feedbackDirectoryId) {
       setError(t("workspace.analysis.charts.select_data_source_first"));
       return null;
@@ -67,6 +73,7 @@ export function useChartQuery(
         datasetId: feedbackDirectoryId,
         type: chartType,
         query: cubeQuery,
+        config,
         signal: controller.signal,
       });
       if (seq !== runSeqRef.current) return null;
@@ -78,6 +85,7 @@ export function useChartQuery(
       return {
         query: result.query,
         data: result.rows,
+        comparison: result.comparison,
         ...(result.optionLabels ? { optionLabels: result.optionLabels } : {}),
         ...(result.fieldLabels ? { fieldLabels: result.fieldLabels } : {}),
         ...(result.memberLabels ? { memberLabels: result.memberLabels } : {}),

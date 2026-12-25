@@ -25,16 +25,20 @@ import {
   supportsAreaDisplay,
   supportsBarLayout,
   supportsBarOrientation,
+  supportsComparison,
   supportsEmptyValues,
   supportsMatrixDisplay,
   supportsPieDisplay,
 } from "@/modules/ee/analysis/charts/lib/chart-display";
 import { getChartGrouping, hasStackableSeries } from "@/modules/ee/analysis/charts/lib/chart-series";
 import { type TMatrixCellValue, resolveMatrixDisplay } from "@/modules/ee/analysis/charts/lib/matrix-pivot";
+import type { TCompareWith } from "@/modules/ee/analysis/lib/comparison-period";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { ControlBar, type TControlBarItem } from "@/modules/ui/components/control-bar";
 import { Label } from "@/modules/ui/components/label";
 import { OptionsSwitch } from "@/modules/ui/components/options-switch";
+
+const NO_COMPARISON = "none";
 
 interface ChartDisplaySettingsProps {
   chartType: TChartType | undefined;
@@ -43,6 +47,49 @@ interface ChartDisplaySettingsProps {
   /** The chart's query, so settings that only apply to some groupings (bar layout, empty values)
    * are offered only when they would change something. */
   query?: TChartQuery;
+}
+
+/** What a Big number is compared with. Offered once the chart has a date range to move. */
+function ComparisonSetting({
+  config,
+  onChange,
+  hasDateRange,
+}: Readonly<{ config: TChartConfig; onChange: (config: TChartConfig) => void; hasDateRange: boolean }>) {
+  const { t } = useTranslation();
+  const labelId = useId();
+  const setCompareWith = (value: string) => {
+    const { compareWith: _compareWith, ...rest } = config;
+    onChange(value === NO_COMPARISON ? rest : { ...rest, compareWith: value as TCompareWith });
+  };
+
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <Label id={labelId} className="shrink-0 text-xs text-slate-500">
+        {t("workspace.analysis.charts.compare_with")}
+      </Label>
+      {hasDateRange ? (
+        <div className="min-w-0">
+          <OptionsSwitch
+            aria-labelledby={labelId}
+            options={[
+              { value: NO_COMPARISON, label: t("workspace.analysis.charts.compare_with_none") },
+              { value: "previousPeriod", label: t("workspace.analysis.charts.compare_with_previous_period") },
+              {
+                value: "samePeriodLastYear",
+                label: t("workspace.analysis.charts.compare_with_same_period_last_year"),
+              },
+            ]}
+            currentOption={config.compareWith ?? NO_COMPARISON}
+            handleOptionChange={setCompareWith}
+          />
+        </div>
+      ) : (
+        <p className="text-xs text-slate-500">
+          {t("workspace.analysis.charts.compare_with_needs_date_range")}
+        </p>
+      )}
+    </div>
+  );
 }
 
 /** What a matrix cell prints; its on/off settings live in the shared control bar. */
@@ -138,6 +185,7 @@ export function ChartDisplaySettings({
   const showPieDisplay = supportsPieDisplay(chartType);
   const showAreaDisplay = supportsAreaDisplay(chartType);
   const showMatrixDisplay = supportsMatrixDisplay(chartType);
+  const showComparison = supportsComparison(chartType);
   // Without a query (callers that predate it) both are offered whenever the type supports them.
   const showBarLayout = supportsBarLayout(chartType) && (!query || hasStackableSeries(query));
   const showEmptyValuesToggle =
@@ -169,12 +217,20 @@ export function ChartDisplaySettings({
     !showAreaDisplay &&
     !showMatrixDisplay &&
     !showBarLayout &&
-    !showEmptyValuesToggle
+    !showEmptyValuesToggle &&
+    !showComparison
   )
     return null;
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      {showComparison && (
+        <ComparisonSetting
+          config={config}
+          onChange={onChange}
+          hasDateRange={Boolean(query?.timeDimensions?.some((timeDimension) => timeDimension.dateRange))}
+        />
+      )}
       {showMatrixDisplay && <MatrixDisplaySettings config={config} onChange={onChange} />}
       {showAreaDisplay && (
         <div className="flex min-w-0 items-center gap-3">

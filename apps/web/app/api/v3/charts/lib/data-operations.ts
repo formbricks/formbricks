@@ -1,6 +1,6 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
-import type { TChartQuery, TCubeFilter } from "@formbricks/types/analysis";
+import type { TChartConfig, TChartQuery, TCubeFilter } from "@formbricks/types/analysis";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import {
   refuseUnlessFeedbackDatasetAccess,
@@ -24,7 +24,7 @@ import { getOrganization } from "@/lib/organization/service";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { CubeQueryError } from "@/modules/ee/analysis/api/lib/cube-client";
 import type { TCubeQuerySource } from "@/modules/ee/analysis/api/lib/cube-config";
-import { prepareQueryForChartType } from "@/modules/ee/analysis/charts/lib/big-number";
+import { computeBigNumberValue, prepareQueryForChartType } from "@/modules/ee/analysis/charts/lib/big-number";
 import {
   COLLECTED_AT_DIMENSION,
   applyDashboardDateFilter,
@@ -36,6 +36,7 @@ import {
   parseRequestedDateRange,
   validateChartQuery,
 } from "@/modules/ee/analysis/lib/chart-query-validator";
+import { toEarlierPeriodQuery } from "@/modules/ee/analysis/lib/comparison-period";
 import { collectEmbeddedMemberNames } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import type { TDatasetChartFields } from "@/modules/ee/analysis/lib/field-catalog";
 import { runChartQuery } from "@/modules/ee/analysis/lib/run-chart-query";
@@ -43,7 +44,7 @@ import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { type TV3ChartOperationContext, loadAuthorizedChart } from "./access";
 import { loadDatasetChartFields } from "./dataset-fields";
 import { refuseChartQuery, refuseTopicsUnavailable } from "./problems";
-import type { TV3ChartData } from "./resources";
+import type { TV3ChartComparison, TV3ChartData } from "./resources";
 import type { TV3ChartDataQuery, TV3ChartPreviewBody } from "./schemas";
 
 /**
@@ -84,6 +85,8 @@ const cubeFailure = (error: CubeQueryError, { requestId, instance }: TV3ChartOpe
       : "The chart query could not be run. Try again shortly.",
     instance
   );
+
+const RECORD_COUNT_MEASURE = "FeedbackRecords.count";
 
 /** The zone an organization's calendar days are cut in, as Cube reads every date range of its charts. */
 export const getOrganizationReportingTimeZone = async (organizationId: string): Promise<string> =>
@@ -142,6 +145,35 @@ const validatePicks = (
 };
 
 /**
+ * A Big number's value over the earlier period its config names, or undefined when it names none or the
+ * query has no date range to move. Runs under the caller's own access and filters: only the dates differ.
+ */
+const loadComparison = async (
+  run: Parameters<typeof runChartQuery>[0],
+  type: TChartType,
+  config: TChartConfig | undefined
+): Promise<TV3ChartComparison | undefined> => {
+  const [measure] = run.query.measures ?? [];
+  if (type !== "big_number" || !config?.compareWith || !measure) return undefined;
+  const earlier = toEarlierPeriodQuery(run.query, config.compareWith, {
+    timeZone: await getOrganizationReportingTimeZone(run.organizationId),
+  });
+  if (!earlier) return undefined;
+  // The record count tells "nobody was a detractor" apart from "nothing was collected yet".
+  const { rows } = await runChartQuery({
+    ...run,
+    query: { ...earlier.query, measures: [...new Set([measure, RECORD_COUNT_MEASURE])] },
+  });
+  const hasRecords = Number(rows[0]?.[RECORD_COUNT_MEASURE] ?? 0) > 0;
+  return {
+    compareWith: config.compareWith,
+    earlierValue: hasRecords ? computeBigNumberValue(rows, measure) : null,
+    earlierPeriod: earlier.earlier,
+    currentPeriod: earlier.current,
+  };
+};
+
+/**
  * Validate, apply the requested date range, shape for the chart type, and run — the part preview and
  * data share once the caller is authorized for the dataset. `query` is caller input for a preview and
  * the stored query for a saved chart; both go through the validator, so a stored query that no longer
@@ -161,6 +193,7 @@ export async function runV3ChartQuery({
   dateRangeNames,
   extraFilters = [],
   checkTopics = false,
+  config,
   respond = (data) => data,
   viewerAccess,
 }: {
@@ -179,6 +212,8 @@ export async function runV3ChartQuery({
    * and its filter values must be current labels (ENG-6989). A saved chart is read without the check.
    */
   checkTopics?: boolean;
+  /** The chart's display settings, read for the one that changes the answer: `compareWith`. */
+  config?: TChartConfig;
   respond?: (data: TV3ChartData) => object;
   /** Dashboard Viewer access (ADR-0061) the query runs under; only dashboard-bound reads pass it. */
   viewerAccess?: NonNullable<Parameters<typeof runChartQuery>[0]["viewerAccess"]>;
@@ -227,7 +262,7 @@ export async function runV3ChartQuery({
 
   return withChartQuerySlot(context, async () => {
     try {
-      const run = await runChartQuery({
+      const input = {
         query: runnable,
         datasetId,
         workspaceId: access.workspaceId,
@@ -235,7 +270,11 @@ export async function runV3ChartQuery({
         actor,
         source,
         viewerAccess,
-      });
+      };
+      const run = await runChartQuery(input);
+
+      // After the chart's own query, not beside it: both run in the one slot this read holds.
+      const comparison = await loadComparison(input, type, config);
 
       const data: TV3ChartData = {
         rows: run.rows as TV3ChartData["rows"],
@@ -243,6 +282,7 @@ export async function runV3ChartQuery({
         fieldLabels: run.fieldLabels ?? {},
         memberLabels: getMemberLabels(run.effectiveQuery, dataset),
         query: run.effectiveQuery,
+        ...(comparison ? { comparison } : {}),
       };
       return successResponse(respond(data), { requestId: context.requestId });
     } catch (error) {
@@ -292,6 +332,7 @@ export async function previewV3Chart({
       type: body.type,
       query: body.query,
       dateRange: body.dateRange,
+      config: body.config,
       source: "v3.charts.preview",
       context,
       checkTopics: true,
@@ -353,6 +394,7 @@ export async function getV3ChartData({
       datasetId: loaded.row.feedbackDirectoryId,
       type: loaded.row.type,
       query: loaded.row.query,
+      config: loaded.row.config as TChartConfig,
       dateRange: requestedDateRangeOf(query),
       source: "v3.charts.data",
       dateRangeNames: DATA_ROUTE_DATE_RANGE_NAMES,

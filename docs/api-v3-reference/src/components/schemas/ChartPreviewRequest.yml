@@ -23,6 +23,10 @@ properties:
     description: The chart type. A `big_number` shows one value, so its grouping is dropped.
   query:
     $ref: ./ChartQuery.yml
+  config:
+    description: Display settings, as a create takes them. Only `compareWith` changes the answer.
+    allOf:
+      - $ref: ./ChartConfig.yml
   dateRange:
     description: >-
       Replaces the query's date range on `FeedbackRecords.collectedAt`: a preset, `all-time` (the

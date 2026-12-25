@@ -110,6 +110,7 @@ export function DashboardWidgetData({
       fieldLabels={result.fieldLabels}
       memberLabels={result.memberLabels}
       config={config}
+      comparison={result.comparison}
     />
   );
 }

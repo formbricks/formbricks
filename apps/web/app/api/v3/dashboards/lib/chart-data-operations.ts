@@ -1,6 +1,6 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
-import type { TChartQuery } from "@formbricks/types/analysis";
+import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import type { TV3ChartOperationContext } from "@/app/api/v3/charts/lib/access";
 import {
   DATA_ROUTE_DATE_RANGE_NAMES,
@@ -288,6 +288,7 @@ export async function getV3DashboardChartData({
       datasetId: chart.feedbackDirectoryId,
       type: resolveChartType(chart.type),
       query: chart.query,
+      config: chart.config as TChartConfig,
       dateRange: requestedDateRangeOf(query),
       source: "v3.dashboards.chartData",
       dateRangeNames: DATA_ROUTE_DATE_RANGE_NAMES,

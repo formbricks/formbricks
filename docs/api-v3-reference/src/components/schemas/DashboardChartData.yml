@@ -34,6 +34,8 @@ properties:
     $ref: ./ChartDataMemberLabels.yml
   query:
     $ref: ./ChartDataQuery.yml
+  comparison:
+    $ref: ./ChartComparison.yml
   unfilterableFilters:
     type: array
     items:

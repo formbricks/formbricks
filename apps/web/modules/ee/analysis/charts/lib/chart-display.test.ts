@@ -175,9 +175,15 @@ describe("hasChartDisplaySettings", () => {
     expect(hasChartDisplaySettings("pie")).toBe(true);
     // No "line" case: main folded line into area, toggled through areaDisplay.
     expect(hasChartDisplaySettings("area")).toBe(true);
-    expect(hasChartDisplaySettings("big_number")).toBe(false);
+    expect(hasChartDisplaySettings("big_number")).toBe(true);
     expect(hasChartDisplaySettings(undefined)).toBe(false);
   });
+});
+
+test("keeps what a big number is compared with, and drops it for any other type (ENG-8562)", () => {
+  const config = { compareWith: "previousPeriod" as const };
+  expect(sanitizeChartDisplay(config, "big_number")).toEqual(config);
+  expect(sanitizeChartDisplay(config, "bar")).toEqual({});
 });
 
 describe("matrix display", () => {

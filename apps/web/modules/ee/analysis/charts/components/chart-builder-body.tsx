@@ -10,7 +10,7 @@ import { ChartDisplaySettings } from "@/modules/ee/analysis/charts/components/ch
 import { ChartNameField } from "@/modules/ee/analysis/charts/components/chart-name-field";
 import { ChartPreview } from "@/modules/ee/analysis/charts/components/chart-preview";
 import { ChartTypeSwitch } from "@/modules/ee/analysis/charts/components/chart-type-switch";
-import { hasChartDisplaySettings } from "@/modules/ee/analysis/charts/lib/chart-display";
+import { hasChartDisplaySettings, supportsComparison } from "@/modules/ee/analysis/charts/lib/chart-display";
 import type { AnalyticsResponse, TChartType } from "@/modules/ee/analysis/types/analysis";
 
 interface ChartBuilderBodyProps {
@@ -75,6 +75,7 @@ export function ChartBuilderBody({
           <AdvancedChartBuilder
             workspaceId={workspaceId}
             chartType={chartType}
+            compareWith={supportsComparison(chartType) ? chartConfig.compareWith : undefined}
             initialQuery={chartData?.query ?? initialQuery}
             runInitialQuery={isAwaitingFirstRun}
             onChartGenerated={onChartGenerated}

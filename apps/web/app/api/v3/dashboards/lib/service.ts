@@ -340,6 +340,7 @@ const selectDashboardChart = {
   id: true,
   type: true,
   query: true,
+  config: true,
   feedbackDirectoryId: true,
   updatedAt: true,
 } satisfies Prisma.ChartSelect;

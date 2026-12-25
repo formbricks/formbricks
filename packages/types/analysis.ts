@@ -68,6 +68,8 @@ export const ZChartConfig = z.object({
   matrixShowTotals: z.boolean().optional(),
   /** Matrix charts only: swap rows and columns on screen. The query is unchanged (default false). */
   matrixTranspose: z.boolean().optional(),
+  /** Big numbers only: the earlier period the value is compared with. Absent shows no comparison (ENG-8562). */
+  compareWith: z.enum(["previousPeriod", "samePeriodLastYear"]).optional(),
   colors: z.array(z.string()).optional(),
   xAxisLabel: z.string().optional(),
   yAxisLabel: z.string().optional(),

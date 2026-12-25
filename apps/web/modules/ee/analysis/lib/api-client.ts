@@ -104,6 +104,7 @@ export const previewChart = async ({
   type: TChartType;
   query: TChartQuery;
   dateRange?: TChartDateRangeInput;
+  config?: TChartConfig;
   signal?: AbortSignal;
 }): Promise<TAppChartData> =>
   toAppChartData(

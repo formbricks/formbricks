@@ -28,6 +28,9 @@ export const supportsBarLayout = (chartType: TChartType | undefined): boolean =>
 export const supportsEmptyValues = (chartType: TChartType | undefined): boolean =>
   chartType === "bar" || chartType === "area" || chartType === "pie" || chartType === "matrix";
 
+/** Only a big number has the one value an earlier period can be set against (ENG-8562). */
+export const supportsComparison = (chartType: TChartType | undefined): boolean => chartType === "big_number";
+
 /**
  * Whether a chart type has any display setting at all. The settings strip under the preview is only
  * rendered when it would hold something, so it never appears as an empty band.
@@ -37,7 +40,8 @@ export const hasChartDisplaySettings = (chartType: TChartType | undefined): bool
   supportsPieDisplay(chartType) ||
   supportsAreaDisplay(chartType) ||
   supportsMatrixDisplay(chartType) ||
-  supportsEmptyValues(chartType);
+  supportsEmptyValues(chartType) ||
+  supportsComparison(chartType);
 
 /**
  * Big Number shows a single snapshot value and Pie shows composition at a point in time — bucketing
@@ -111,6 +115,7 @@ export const sanitizeChartDisplay = (
     matrixTranspose: _matrixTranspose,
     stacked,
     showEmptyValues,
+    compareWith,
     ...rest
   } = config ?? {};
 
@@ -122,5 +127,6 @@ export const sanitizeChartDisplay = (
     ...(supportsMatrixDisplay(chartType) ? pickMatrixDisplay(config ?? {}) : {}),
     ...keepIf(supportsBarLayout(chartType), "stacked", stacked),
     ...keepIf(supportsEmptyValues(chartType), "showEmptyValues", showEmptyValues),
+    ...keepIf(supportsComparison(chartType), "compareWith", compareWith),
   };
 };

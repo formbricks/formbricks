@@ -156,6 +156,7 @@ export function useChartDialog({
           query: result.query,
           chartType,
           data: result.rows,
+          comparison: result.comparison,
           ...(result.optionLabels ? { optionLabels: result.optionLabels } : {}),
           ...(result.fieldLabels ? { fieldLabels: result.fieldLabels } : {}),
           ...(result.memberLabels ? { memberLabels: result.memberLabels } : {}),

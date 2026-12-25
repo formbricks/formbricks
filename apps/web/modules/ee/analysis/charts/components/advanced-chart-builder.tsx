@@ -24,6 +24,7 @@ import {
   buildMatrixQuestionQuery,
   getMatrixQuestionLabel,
 } from "@/modules/ee/analysis/charts/lib/matrix-pivot";
+import type { TCompareWith } from "@/modules/ee/analysis/lib/comparison-period";
 import {
   type ChartBuilderState,
   type FilterNode,
@@ -56,6 +57,8 @@ export const IDLE_CHART_QUERY_STATE: ChartQueryState = {
 interface AdvancedChartBuilderProps {
   workspaceId: string;
   chartType: TChartType;
+  /** The earlier period a Big number is compared with; the server computes it, so a change re-runs the query. */
+  compareWith?: TCompareWith;
   initialQuery?: TChartQuery;
   /**
    * The initial query arrives without rows (a preset), so run it once instead of treating it as
@@ -108,6 +111,7 @@ const chartBuilderReducer = (state: ChartBuilderState, action: Action): ChartBui
 export function AdvancedChartBuilder({
   workspaceId,
   chartType,
+  compareWith,
   initialQuery,
   runInitialQuery = false,
   onChartGenerated,
@@ -179,6 +183,7 @@ export function AdvancedChartBuilder({
   const lastRunQueryJsonRef = useRef<string | null>(
     initialQuery && !runInitialQuery ? toComparableQueryJson(initialQuery, chartType) : null
   );
+  const lastRunCompareWithRef = useRef(compareWith);
   // Read by the effect below without re-running it; this effect is declared first, so it runs first.
   const runInitialQueryRef = useRef(runInitialQuery);
   useEffect(() => {
@@ -193,12 +198,13 @@ export function AdvancedChartBuilder({
     const parsed = parseQueryToState(initialQuery);
     const initialQueryJson = toComparableQueryJson(initialQuery, chartType);
     lastRunQueryJsonRef.current = runInitialQueryRef.current ? null : initialQueryJson;
+    lastRunCompareWithRef.current = compareWith;
     setAdoptedQueryJson(toAdoptedQueryJson(initialQuery, chartType));
     dispatch({ type: ACTION.INIT_FROM_QUERY, payload: parsed });
     setDimensionsOpen((parsed.selectedDimensions?.length ?? 0) > 0);
     // chartType only feeds the baseline above; a later switch is caught by the guard and left to
     // drift detection, which is what re-runs the query for the new type.
-  }, [initialQuery, chartType]);
+  }, [initialQuery, chartType, compareWith]);
 
   // Incomplete configs (no measure yet, half-filled filter row) are skipped silently instead of
   // surfacing validation toasts on every keystroke; the preview keeps its last valid state.
@@ -215,8 +221,9 @@ export function AdvancedChartBuilder({
   useEffect(() => {
     executeQueryRef.current = () => {
       lastRunQueryJsonRef.current = currentQueryJson;
+      lastRunCompareWithRef.current = compareWith;
       setIsConfigDirty(false);
-      void runQuery(currentQuery, chartTypeRef.current).then((result) => {
+      void runQuery(currentQuery, chartTypeRef.current, compareWith && { compareWith }).then((result) => {
         if (result) {
           onChartGenerated?.({ ...result, chartType: chartTypeRef.current });
         }
@@ -225,7 +232,8 @@ export function AdvancedChartBuilder({
   });
 
   useEffect(() => {
-    const hasDrift = currentQueryJson !== lastRunQueryJsonRef.current;
+    const hasDrift =
+      currentQueryJson !== lastRunQueryJsonRef.current || compareWith !== lastRunCompareWithRef.current;
     setIsConfigDirty(hasDrift);
 
     if (!feedbackDirectoryId || !isConfigComplete || !hasDrift) return undefined;
@@ -234,7 +242,7 @@ export function AdvancedChartBuilder({
       executeQueryRef.current();
     }, AUTO_RUN_DEBOUNCE_MS);
     return () => clearTimeout(timeout);
-  }, [currentQueryJson, isConfigComplete, feedbackDirectoryId]);
+  }, [currentQueryJson, compareWith, isConfigComplete, feedbackDirectoryId]);
 
   const isMatrix = chartType === "matrix";
   // Picking a matrix question replaces the form with the matrix recipe — rows, columns, measure and

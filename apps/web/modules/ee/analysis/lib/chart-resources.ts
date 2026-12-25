@@ -1,5 +1,5 @@
 import type { TChartQuery } from "@formbricks/types/analysis";
-import type { TV3ChartData, TV3ChartResource } from "@/app/api/v3/charts/lib/resources";
+import type { TV3ChartComparison, TV3ChartData, TV3ChartResource } from "@/app/api/v3/charts/lib/resources";
 import type { TChartDataRow, TChartWithCreator } from "@/modules/ee/analysis/types/analysis";
 
 /**
@@ -31,6 +31,8 @@ export type TAppChartData = {
   memberLabels?: Record<string, string>;
   /** The query as it ran, after option grouping: what the rows' keys follow. */
   query: TChartQuery;
+  /** A Big number's earlier value, when the chart compares with one (ENG-8562). */
+  comparison?: TV3ChartComparison;
 };
 
 const presentOrUndefined = (labels: Record<string, string> | undefined) =>
@@ -42,6 +44,7 @@ export const toAppChartData = (data: TV3ChartData): TAppChartData => ({
   fieldLabels: presentOrUndefined(data.fieldLabels),
   memberLabels: presentOrUndefined(data.memberLabels),
   query: data.query,
+  comparison: data.comparison,
 });
 
 /** A date range to read a chart for: a preset, `all-time`, or two ISO calendar dates. */

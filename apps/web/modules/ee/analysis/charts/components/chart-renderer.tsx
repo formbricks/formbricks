@@ -3,11 +3,13 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
+import type { TV3ChartComparison } from "@/app/api/v3/charts/lib/resources";
 import { cn } from "@/lib/cn";
 import { AreaChartView } from "@/modules/ee/analysis/charts/components/area-chart-view";
 import { BarChartView } from "@/modules/ee/analysis/charts/components/bar-chart-view";
 import { BreakdownBars } from "@/modules/ee/analysis/charts/components/breakdown-bars";
 import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-empty-state";
+import { ComparisonLine } from "@/modules/ee/analysis/charts/components/comparison-line";
 import { MatrixChart } from "@/modules/ee/analysis/charts/components/matrix-chart";
 import { PieChartView } from "@/modules/ee/analysis/charts/components/pie-chart-view";
 import { ResponseBaseFooter } from "@/modules/ee/analysis/charts/components/response-base-footer";
@@ -66,6 +68,8 @@ interface ChartRendererProps {
   /** Saved display settings. Charts saved before these existed have an empty config and keep
    * the previous behavior (vertical bars). */
   config?: TChartConfig;
+  /** The value over an earlier period, which a big number shows its change against. */
+  comparison?: TV3ChartComparison;
 }
 
 type TResponseBase = { key: string; family: TResponseBaseFamily; count: number };
@@ -81,10 +85,20 @@ function BigNumberView({
   value,
   formatted,
   label,
-}: Readonly<{ value: number | null; formatted: string; label: string }>) {
+  measureId,
+  comparison,
+  locale,
+}: Readonly<{
+  value: number | null;
+  formatted: string;
+  label: string;
+  measureId: string;
+  comparison?: TV3ChartComparison;
+  locale: string;
+}>) {
   const hasValue = value !== null;
   return (
-    <div className="flex h-full items-center justify-center p-4">
+    <div className="flex h-full items-center justify-center">
       <div className="text-center">
         <div
           className={cn(
@@ -93,7 +107,10 @@ function BigNumberView({
           )}>
           {hasValue ? formatted : NO_DATA_PLACEHOLDER}
         </div>
-        <div className="text-muted-foreground mt-2 text-sm">{label}</div>
+        <div className={cn("text-muted-foreground text-sm", comparison ? "mt-1" : "mt-2")}>{label}</div>
+        {comparison && hasValue && (
+          <ComparisonLine measureId={measureId} value={value} comparison={comparison} locale={locale} />
+        )}
       </div>
     </div>
   );
@@ -107,6 +124,7 @@ function SeriesChartRenderer({
   optionLabels,
   memberLabels,
   config,
+  comparison,
 }: Readonly<Omit<ChartRendererProps, "fieldLabels">>) {
   // Empty groups go before anything is counted, so the response base matches the bars on screen.
   const { showEmptyValues } = resolveChartDisplay(config);
@@ -121,6 +139,7 @@ function SeriesChartRenderer({
       optionLabels={optionLabels}
       memberLabels={memberLabels}
       config={config}
+      comparison={comparison}
       responseBase={responseBase}
     />
   );
@@ -155,6 +174,7 @@ function SeriesChart({
   optionLabels,
   memberLabels,
   config,
+  comparison,
   responseBase,
 }: Readonly<Omit<ChartRendererProps, "fieldLabels"> & { responseBase?: TResponseBase }>) {
   const responseBaseKey = responseBase?.key;
@@ -335,14 +355,19 @@ function SeriesChart({
           measureLabels={measureLabels}
         />
       );
-    case "big_number":
+    case "big_number": {
+      const value = computeBigNumberValue(data, dataKey);
       return (
         <BigNumberView
-          value={computeBigNumberValue(data, dataKey)}
-          formatted={formatValue(dataKey, computeBigNumberValue(data, dataKey))}
+          value={value}
+          formatted={formatValue(dataKey, value)}
           label={formatCubeColumnHeader(dataKey, t, memberLabels)}
+          measureId={dataKey}
+          comparison={comparison}
+          locale={locale}
         />
       );
+    }
     default:
       return (
         <div className="text-muted-foreground flex h-full min-h-64 items-center justify-center">

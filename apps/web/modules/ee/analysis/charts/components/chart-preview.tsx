@@ -101,6 +101,7 @@ export function ChartPreview({
               fieldLabels={chartData.fieldLabels}
               memberLabels={chartData.memberLabels}
               config={config}
+              comparison={chartData.comparison}
             />
           </ChartErrorBoundary>
         </TabsContent>

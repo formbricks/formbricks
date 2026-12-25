@@ -1631,6 +1631,15 @@ async function main(): Promise<void> {
       },
       // Charts and dashboards (ENG-6596). Layouts are pinned to free grid cells: a generated one is as
       // likely to overlap a seeded widget, which only ever exercises the documented 422.
+      // A big number against an earlier period, so the 200 carries `comparison` (ENG-8562).
+      previewChartV3: {
+        body: {
+          type: "big_number",
+          query: { measures: ["FeedbackRecords.npsScore"] },
+          config: { compareWith: "previousPeriod" },
+          dateRange: "last 30 days",
+        },
+      },
       updateChartV3: { path: { chartId: CONTRACT_IDS.CHART_PATCH } },
       deleteChartV3: { path: { chartId: CONTRACT_IDS.CHART_DELETE } },
       duplicateChartV3: {

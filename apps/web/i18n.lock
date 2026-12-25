@@ -2071,6 +2071,16 @@ checksums:
     workspace/analysis/charts/chart_type_not_supported: 0f1c7c7a3feabe6aa7ecd18bdd9b8277
     workspace/analysis/charts/chart_type_pie: f76d0aa04be86a2bc36e87908c503316
     workspace/analysis/charts/chart_updated_successfully: a2c210523902c726aa1328bbeda0b357
+    workspace/analysis/charts/compare_with: ca7df7068d16829671787080a25a1b51
+    workspace/analysis/charts/compare_with_needs_date_range: 0e12b5eda8139df123b96a4e4027201f
+    workspace/analysis/charts/compare_with_none: d163ad01ba50118a86047c8b73fbe922
+    workspace/analysis/charts/compare_with_previous_period: b53b793ab929e364ecc20d8b15c694e9
+    workspace/analysis/charts/compare_with_same_period_last_year: 18fcb8b573e3b100851eb46553ffccba
+    workspace/analysis/charts/comparison_no_earlier_data: b669ecda2cae9c6c2d95c9e2d8a89c6a
+    workspace/analysis/charts/comparison_period_value: d86fb917e6655564c78fa7cb81ae90aa
+    workspace/analysis/charts/comparison_points: 3da77d70a570b2d5e34a16fae4e864e9
+    workspace/analysis/charts/comparison_vs_previous_period: 4274bf0dba7e14dd295867db93c2d3a7
+    workspace/analysis/charts/comparison_vs_same_period_last_year: fe1d3ad15d370d3025a72082eea4a6b5
     workspace/analysis/charts/configure_type_label: 1fd60a98a0b5a7f54521e7671772e4a3
     workspace/analysis/charts/contains: 06dd606c0a8f81f9a03b414e9ae89440
     workspace/analysis/charts/create_chart: 636969b904e88bef5c93e859dd8a1656

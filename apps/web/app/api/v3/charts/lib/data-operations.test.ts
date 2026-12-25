@@ -11,6 +11,7 @@ import {
   resetDataOperationsMocks,
 } from "./__mocks__/data-operations-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { z } from "zod";
 import {
   refuseUnlessFeedbackDatasetAccess,
   requireDashboardsAccess,
@@ -112,6 +113,80 @@ describe("chart queries within budget", () => {
         expect.objectContaining({ name: "query.timeDimensions[0].dateRange", code: "limit_exceeded" }),
       ]);
       expect(runChartQuery).not.toHaveBeenCalled();
+    });
+
+    describe("comparison of a big number with an earlier period (ENG-8562)", () => {
+      const NPS = "FeedbackRecords.npsScore";
+      const SENTIMENT = { member: "FeedbackRecords.sentiment", operator: "equals", values: ["positive"] };
+      const compare = (overrides: Record<string, unknown> = {}) =>
+        preview({
+          type: "big_number",
+          query: {
+            measures: [NPS],
+            filters: [SENTIMENT],
+            timeDimensions: [{ dimension: COLLECTED_AT, dateRange: ["2026-12-01", "2026-12-25"] }],
+          },
+          config: { compareWith: "samePeriodLastYear" },
+          ...overrides,
+        });
+      const comparisonOf = async (response: Response) =>
+        z.object({ data: ZV3ChartData }).parse(await response.json()).data.comparison;
+      const answerWith = (...rowsPerRun: Record<string, number | null>[]) => {
+        for (const row of rowsPerRun) {
+          vi.mocked(runChartQuery).mockResolvedValueOnce({ rows: [row], effectiveQuery: {} });
+        }
+      };
+
+      test("runs the same query over the earlier dates and returns its value with both periods", async () => {
+        answerWith({ [NPS]: 25 }, { [NPS]: 35, "FeedbackRecords.count": 90 });
+
+        expect(await comparisonOf(await compare())).toEqual({
+          compareWith: "samePeriodLastYear",
+          earlierValue: 35,
+          earlierPeriod: { from: "2025-12-01", to: "2025-12-25" },
+          currentPeriod: { from: "2026-12-01", to: "2026-12-25" },
+        });
+        const [current, earlier] = vi.mocked(runChartQuery).mock.calls.map(([input]) => input);
+        expect(earlier).toEqual({
+          ...current,
+          query: {
+            ...current.query,
+            measures: [NPS, "FeedbackRecords.count"],
+            timeDimensions: [{ dimension: COLLECTED_AT, dateRange: ["2025-12-01", "2025-12-25"] }],
+          },
+        });
+        expect(earlier.query.filters).toEqual([SENTIMENT]);
+      });
+
+      test("has no earlier value where nothing was collected, rather than 0", async () => {
+        const COUNT = "FeedbackRecords.promoterCount";
+        answerWith({ [COUNT]: 20 }, { [COUNT]: 0, "FeedbackRecords.count": 0 });
+        const response = await compare({
+          query: {
+            measures: [COUNT],
+            timeDimensions: [{ dimension: COLLECTED_AT, dateRange: ["2026-12-01", "2026-12-25"] }],
+          },
+        });
+        expect((await comparisonOf(response))?.earlierValue).toBeNull();
+      });
+
+      test.each([
+        ["no compareWith", { config: {} }],
+        ["another chart type", { type: "bar" }],
+        ["no date range", { query: { measures: [NPS] } }],
+        ["all time asked for", { dateRange: "all-time" }],
+      ])("is left out, and Cube asked once, with %s", async (_case, overrides) => {
+        expect(await comparisonOf(await compare(overrides))).toBeUndefined();
+        expect(runChartQuery).toHaveBeenCalledTimes(1);
+      });
+
+      test("follows a requested date range", async () => {
+        const response = await compare({ dateRange: { from: "2026-12-10", to: "2026-12-14" } });
+        expect((await comparisonOf(response))?.earlierPeriod).toEqual({
+          from: "2025-12-10",
+          to: "2025-12-14",
+        });
+      });
     });
 
     test("holds no slot for a query the validator refuses", async () => {

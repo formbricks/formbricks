@@ -24929,6 +24929,12 @@ components:
         matrixTranspose:
           type: boolean
           description: Matrix charts. Swaps rows and columns on screen; the query is unchanged.
+        compareWith:
+          type: string
+          enum:
+            - previousPeriod
+            - samePeriodLastYear
+          description: 'Big number charts. Compares the value with an earlier period, returned as `comparison`; leave it out for no comparison. `previousPeriod`: "this month" on 25 December compares 1–25 December with 1–25 November and "last month" with the whole month before it, quarters and years alike; any other range compares with the same length right before it. `samePeriodLastYear`: the same dates one year earlier. Needs a date range on the chart or in the request.'
         colors:
           type: array
           maxItems: 50
@@ -25291,6 +25297,10 @@ components:
           description: The chart type. A `big_number` shows one value, so its grouping is dropped.
         query:
           $ref: '#/components/schemas/ChartQuery'
+        config:
+          description: Display settings, as a create takes them. Only `compareWith` changes the answer.
+          allOf:
+            - $ref: '#/components/schemas/ChartConfig'
         dateRange:
           description: 'Replaces the query''s date range on `FeedbackRecords.collectedAt`: a preset, `all-time` (the query''s own range applies when it is grouped by time, and is dropped otherwise), or `{ from, to }` ISO calendar dates. Read in the organization''s display time zone.'
           oneOf:
@@ -25342,6 +25352,44 @@ components:
     ChartDataQuery:
       type: object
       description: 'The query as it ran: after the requested date range replaced the saved one, and after a `valueText` grouping on a single-choice question was rewritten to `valueId`. The row keys follow this query.'
+    ChartPeriod:
+      type: object
+      description: 'Both ends included: calendar days (`YYYY-MM-DD`) in the organization''s display time zone, or instants for a range with a time of day ("last 24 hours").'
+      required:
+        - from
+        - to
+      properties:
+        from:
+          type: string
+          example: '2026-11-01'
+        to:
+          type: string
+          example: '2026-11-25'
+      additionalProperties: false
+    ChartComparison:
+      type: object
+      description: 'A Big number''s change against an earlier period, for a chart whose `config.compareWith` is set: what the chart''s first measure was over `earlierPeriod`, under the same filters and the same access as `rows`. Left out for every other chart, and when there is no date range to move ("all time").'
+      required:
+        - compareWith
+        - earlierValue
+        - earlierPeriod
+        - currentPeriod
+      properties:
+        compareWith:
+          type: string
+          enum:
+            - previousPeriod
+            - samePeriodLastYear
+        earlierValue:
+          type:
+            - number
+            - 'null'
+          description: The measure's value over `earlierPeriod`; `null` when nothing was collected then.
+        earlierPeriod:
+          $ref: '#/components/schemas/ChartPeriod'
+        currentPeriod:
+          $ref: '#/components/schemas/ChartPeriod'
+      additionalProperties: false
     ChartData:
       type: object
       description: 'What a chart query returns: one row per group, keyed by field name, the label maps to display stored ids with, and the query as it ran.'
@@ -25362,6 +25410,8 @@ components:
           $ref: '#/components/schemas/ChartDataMemberLabels'
         query:
           $ref: '#/components/schemas/ChartDataQuery'
+        comparison:
+          $ref: '#/components/schemas/ChartComparison'
       additionalProperties: false
     ChartUpdateRequest:
       type: object
@@ -26058,6 +26108,8 @@ components:
           $ref: '#/components/schemas/ChartDataMemberLabels'
         query:
           $ref: '#/components/schemas/ChartDataQuery'
+        comparison:
+          $ref: '#/components/schemas/ChartComparison'
         unfilterableFilters:
           type: array
           items:

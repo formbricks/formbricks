@@ -8,6 +8,7 @@ import {
   ZChartQuery,
 } from "@formbricks/types/analysis";
 import { ZId } from "@formbricks/types/common";
+import type { TV3ChartComparison } from "@/app/api/v3/charts/lib/resources";
 
 export const CHART_TYPE_IDS = ["area", "bar", "pie", "big_number", "matrix"] as const;
 export const ZChartType = z.enum(CHART_TYPE_IDS);
@@ -127,6 +128,7 @@ export interface AnalyticsResponse extends TChartLabelMaps {
   chartType: TChartType;
   data?: TChartDataRow[];
   error?: string;
+  comparison?: TV3ChartComparison;
   suggestedName?: string;
   /** Display settings to start from, e.g. a preset's line style. */
   config?: TChartConfig;
