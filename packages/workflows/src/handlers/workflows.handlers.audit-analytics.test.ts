@@ -203,7 +203,9 @@ describe("recordAudit (audit-sink port)", () => {
 
   test("a throwing sink is swallowed: the already-successful mutation still returns success", async () => {
     service.createWorkflow.mockResolvedValue(makeRow());
-    const throwingSink = vi.fn().mockRejectedValue(new Error("audit backend down"));
+    const throwingSink = vi
+      .fn<NonNullable<WorkflowApiContext["recordAudit"]>>()
+      .mockRejectedValue(new Error("audit backend down"));
 
     const res = await handlers.create({
       req: postRequest({ workspaceId, name: "Notify team", definition }),
@@ -377,7 +379,9 @@ describe("recordAnalytics (analytics-sink port)", () => {
 
   test("a throwing sink is swallowed: the already-successful mutation still returns success", async () => {
     service.createWorkflow.mockResolvedValue(makeRow());
-    const throwingSink = vi.fn().mockRejectedValue(new Error("analytics backend down"));
+    const throwingSink = vi
+      .fn<NonNullable<WorkflowApiContext["recordAnalytics"]>>()
+      .mockRejectedValue(new Error("analytics backend down"));
 
     const res = await handlers.create({
       req: postRequest({ workspaceId, name: "Notify team", definition }),
