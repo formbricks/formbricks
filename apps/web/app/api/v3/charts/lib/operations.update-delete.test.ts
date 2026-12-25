@@ -165,7 +165,7 @@ describe("updateV3Chart", () => {
     vi.mocked(updateChartRow).mockRejectedValueOnce(prismaError("P2025"));
     const response = await update({ query: { measures: ["FeedbackRecords.count"] } });
     expect(response.status).toBe(409);
-    expect((await problemOf(response)).detail).toContain("type was changed");
+    expect((await problemOf(response)).detail).toContain("changed meanwhile");
   });
 
   test("writes a validated query and a new type", async () => {
@@ -174,7 +174,7 @@ describe("updateV3Chart", () => {
     expect(updateChartRow).toHaveBeenCalledWith(
       chartId,
       { type: "pie", query: { measures: ["FeedbackRecords.count"], limit: 10 } },
-      rowOf().type
+      { type: rowOf().type }
     );
   });
 
@@ -217,7 +217,7 @@ describe("updateV3Chart", () => {
     expect(updateChartRow).toHaveBeenCalledWith(
       chartId,
       { type: "response_table", query: TABLE_QUERY },
-      rowOf().type
+      { type: rowOf().type }
     );
 
     vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "response_table", query: TABLE_QUERY }));
@@ -243,6 +243,12 @@ describe("updateV3Chart", () => {
 
     vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "bar", query: DRIVERS }));
     expect((await update({ type: "key_drivers" })).status).toBe(200);
+    // Checked with the stored query, so it holds only for that one.
+    expect(updateChartRow).toHaveBeenCalledWith(
+      chartId,
+      { type: "key_drivers" },
+      { type: "bar", query: DRIVERS }
+    );
     vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "key_drivers", query: DRIVERS }));
     expect((await update({ query: { ...VALID_QUERY } })).status).toBe(422);
     // Its query is an ordinary chart query, so any chart but a Response table can show it.

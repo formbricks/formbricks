@@ -9,8 +9,12 @@ import { getNumericEmbeddedFields } from "@/modules/ee/analysis/dashboards/lib/e
 import { getDatasetChartFields } from "@/modules/ee/analysis/lib/dataset-chart-fields";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import { TOPIC_FIELDS } from "@/modules/ee/analysis/lib/topic-field-definitions";
-import { authorizeDashboardRead, refuseUnlessDashboardDatasetReadable } from "./chart-data-operations";
-import { getReadablePageIdsCached } from "./dashboard-read-access";
+import { authorizeDashboardRead } from "./chart-data-operations";
+import {
+  getReadablePageIdsCached,
+  keepChartsOfReadableDatasets,
+  refuseUnlessDashboardDatasetReadable,
+} from "./dashboard-read-access";
 import type { TV3DashboardFilterFields } from "./resources";
 import { getDashboardChartsRow, keepChartsOnPages } from "./service";
 import { getGroupedEmbeddedFields, mayFilterBy } from "./viewer-filter-fields";
@@ -104,7 +108,9 @@ export async function listV3DashboardFilterFields({
       perDataset.map(({ embeddedFields }) => embeddedFields),
       await getNumericEmbeddedFields(access.workspaceId, datasetIds)
     );
-    const grouped = getGroupedEmbeddedFields(row.widgets);
+    const grouped = getGroupedEmbeddedFields(
+      (await keepChartsOfReadableDatasets(row, access, context)).widgets
+    );
     return successResponse(
       {
         fields: merged.fields.filter(({ name }) => mayFilterBy(access, name, grouped)),

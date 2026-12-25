@@ -6,7 +6,7 @@ import { findPickIssues } from "@/modules/ee/analysis/dashboards/lib/dashboard-f
 import { resolveFilterRules } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-rules";
 import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
-import { getReadablePageIdsCached } from "./dashboard-read-access";
+import { getReadablePageIdsCached, keepChartsOfReadableDatasets } from "./dashboard-read-access";
 import { refuseNonNumericComparisons } from "./numeric-filter-fields";
 import type { TV3DashboardChartDataQuery } from "./schemas";
 import { getDashboardChartsRow, keepChartsOnPages } from "./service";
@@ -14,7 +14,7 @@ import { refuseUngroupedFieldsForViewer } from "./viewer-filter-fields";
 
 /**
  * A viewer's own filters may name only the embedded data the dashboard's charts group by — the charts on
- * the pages they open — or an Open filter pins. A chart-data read carries one chart, so the dashboard's others are read for it,
+ * the pages they open, of the datasets they read — or an Open filter pins. A chart-data read carries one chart, so the dashboard's others are read for it,
  * and only when an embedded key is named.
  */
 const refuseUngroupedViewerFilters = async (
@@ -38,10 +38,11 @@ const refuseUngroupedViewerFilters = async (
         )
       )
     : null;
+  const shown = visible && (await keepChartsOfReadableDatasets(visible, access, context));
   return refuseUngroupedFieldsForViewer(
     access,
     requestFilters,
-    { widgets: visible?.widgets ?? [], openFilters: visible?.openFilters },
+    { widgets: shown?.widgets ?? [], openFilters: shown?.openFilters },
     context
   );
 };

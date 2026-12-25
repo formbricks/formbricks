@@ -39,7 +39,8 @@ vi.mock("./service", () => ({
   getDashboardChartsRow: vi.fn(),
   keepChartsOnPages: <TRow>(row: TRow) => row,
 }));
-vi.mock("./dashboard-read-access", () => ({
+vi.mock("./dashboard-read-access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./dashboard-read-access")>()),
   refuseUnlessDashboardOpenable: vi.fn(() => Promise.resolve(null)),
   getReadablePageIdsCached: vi.fn(() => Promise.resolve(new Set(["page"]))),
 }));

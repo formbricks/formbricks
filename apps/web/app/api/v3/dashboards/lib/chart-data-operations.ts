@@ -23,7 +23,6 @@ import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import {
   type TDashboardsAccessContext,
   getViewerAccessReader,
-  refuseUnlessFeedbackDatasetAccess,
   requireDashboardsAccess,
 } from "@/app/api/v3/lib/dashboards-access";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
@@ -43,7 +42,11 @@ import { chartExcludesTextAnswers } from "@/modules/ee/analysis/dashboards/lib/e
 import { splitTopicFilters } from "@/modules/ee/analysis/lib/key-drivers/topic-picks";
 import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import { getViewerAccessClaimForDataset } from "@/modules/ee/dashboard-access/lib/viewer-data-access";
-import { getReadablePageIdsCached, refuseUnlessDashboardOpenable } from "./dashboard-read-access";
+import {
+  getReadablePageIdsCached,
+  refuseUnlessDashboardDatasetReadable,
+  refuseUnlessDashboardOpenable,
+} from "./dashboard-read-access";
 import { getDashboardReadPrincipal, withCachedDashboardDecision } from "./read-decision-cache";
 import { checkRequestFilters } from "./request-filters";
 import type { TV3DashboardChartData } from "./resources";
@@ -53,8 +56,8 @@ import { refuseUnreadableLockedFilters } from "./unreadable-locked-filters";
 
 /**
  * Dashboard-bound reads: a chart's data, and a dashboard filter's value list, read through the dashboard
- * that shows them (ADR-0002). Both authorize the same way, in the two helpers below, so the one place that
- * decides who may read a dashboard and its datasets is here.
+ * that shows them (ADR-0002). Both authorize the same way: `authorizeDashboardRead` below
+ * decides who may read a dashboard, and `dashboard-read-access` what of it.
  */
 
 /** The dashboard a read goes through, at the version it was read: what its read decisions are kept for. */
@@ -94,37 +97,6 @@ export const authorizeDashboardRead = async (
       );
     }
   );
-};
-
-/**
- * Read access to a Feedback Dataset a dashboard's chart reads, as a dashboard-bound read: `read`, or
- * `feedbackDirectoryAssignment.dashboard_read` for a caller `authorizeDashboardRead` admitted as the
- * workspace's Dashboard viewer; `null` when allowed. Reused like the dashboard's own decision.
- */
-export const refuseUnlessDashboardDatasetReadable = async (
-  access: TDashboardsAccessContext,
-  datasetId: string,
-  dashboard: TReadDashboard,
-  { authentication, requestId, instance, viewAs }: TV3ChartOperationContext
-): Promise<Response | null> => {
-  const decided = await withCachedDashboardDecision(
-    {
-      dashboard,
-      principal: getDashboardReadPrincipal({ authentication, viewAs }),
-      decision: `dataset:${datasetId}:${access.asDashboardViewer ? "viewer" : "member"}`,
-    },
-    async () =>
-      (await refuseUnlessFeedbackDatasetAccess(
-        authentication,
-        access,
-        datasetId,
-        "read",
-        requestId,
-        instance,
-        { allowDashboardViewer: true }
-      )) ?? { allowed: true as const }
-  );
-  return decided instanceof Response ? decided : null;
 };
 
 /** A chart that is not a widget on the dashboard: the same 404 whether it exists elsewhere or not at all. */

@@ -55,8 +55,12 @@ import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/q
 import { toFilterOnlyChartQuery } from "@/modules/ee/analysis/lib/response-table/validator";
 import { isLabelledValueDimension } from "@/modules/ee/analysis/lib/schema-definition";
 import { getViewerAccessClaimForDataset } from "@/modules/ee/dashboard-access/lib/viewer-data-access";
-import { authorizeDashboardRead, refuseUnlessDashboardDatasetReadable } from "./chart-data-operations";
-import { getReadablePageIdsCached } from "./dashboard-read-access";
+import { authorizeDashboardRead } from "./chart-data-operations";
+import {
+  getReadablePageIdsCached,
+  keepChartsOfReadableDatasets,
+  refuseUnlessDashboardDatasetReadable,
+} from "./dashboard-read-access";
 import { refuseNonNumericComparisons } from "./numeric-filter-fields";
 import type { TV3DashboardFilterValues } from "./resources";
 import type { TV3DashboardFilterValuesQuery } from "./schemas";
@@ -205,7 +209,12 @@ const resolveValueListRequest = async ({
   const checked = checkValuesRequest(query, filterId, context);
   if (checked instanceof Response) return checked;
   const { filters, filter, dateRange, requested } = checked;
-  const ungrouped = refuseUngroupedFieldsForViewer(access, filters, row, context);
+  const ungrouped = refuseUngroupedFieldsForViewer(
+    access,
+    filters,
+    await keepChartsOfReadableDatasets(row, access, context),
+    context
+  );
   if (ungrouped) return ungrouped;
   const nonNumeric = await refuseNonNumericComparisons(filters, {
     workspaceId: access.workspaceId,

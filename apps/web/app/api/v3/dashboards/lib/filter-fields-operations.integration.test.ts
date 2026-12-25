@@ -39,13 +39,13 @@ let dashboardViewer = "";
 let sequence = 0;
 const datasets = { onBoard: "", alsoOnBoard: "", offBoard: "" };
 
-const createDataset = async () =>
+const createDataset = async (inWorkspace = true) =>
   (
     await prisma.feedbackDirectory.create({
       data: {
         name: `Dataset ${++sequence}`,
         organizationId: fixture.organizationId,
-        workspaces: { create: { workspaceId: fixture.workspaceId } },
+        ...(inWorkspace && { workspaces: { create: { workspaceId: fixture.workspaceId } } }),
       },
     })
   ).id;
@@ -216,5 +216,29 @@ describe("a Dashboard viewer naming embedded data no chart groups by", () => {
     expect((await chartData(dashboard, chart, "Region")).status).toBe(200);
     // Anyone else may still list any key's values.
     expect((await values(dashboard, "Plan", sessionOf(fixture.users.editor))).status).toBe(200);
+  });
+
+  test("is refused a key only a chart of a dataset they cannot read shows, as a column or a group", async () => {
+    const region = getEmbeddedMemberName("Region");
+    const elsewhere = await createDataset(false);
+    const table = await prisma.chart.create({
+      data: {
+        name: `Table ${++sequence}`,
+        type: "response_table",
+        workspaceId: fixture.workspaceId,
+        feedbackDirectoryId: elsewhere,
+        query: { kind: "response_table", columns: [{ type: "field", field: region }] },
+        config: {},
+      },
+    });
+    for (const unreadable of [table.id, await createChart(elsewhere, [region])]) {
+      const tile = await createChart(datasets.onBoard);
+      const dashboard = await createDashboard([tile, unreadable]);
+      expect(await outcomeOf(await chartData(dashboard, tile, "Region"))).toEqual({
+        status: 403,
+        code: "forbidden",
+      });
+      expect(await fieldsOf(await read(dashboard, sessionOf(dashboardViewer)))).toEqual([]);
+    }
   });
 });

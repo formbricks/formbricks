@@ -42,7 +42,7 @@ export const chartNameTaken = ({ requestId, instance }: TV3ChartOperationContext
 export const chartTypeChanged = ({ requestId, instance }: TV3ChartOperationContext): Response =>
   problemConflict(
     requestId,
-    "The chart's type was changed meanwhile. Read the chart again and retry.",
+    "The chart's type or query was changed meanwhile. Read the chart again and retry.",
     instance
   );
 

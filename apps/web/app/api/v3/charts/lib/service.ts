@@ -115,15 +115,24 @@ export const createChartRow = (
     select: selectChartResource,
   });
 
-/** Update an authorized chart in place. Its workspace and Feedback Dataset never change. */
-/** Update a chart, only while it still has `onlyIfType` when that is given: its query was checked for that type. */
+/** What a chart must still hold for an update to be right: what the update was checked against. */
+export type TChartUpdateCondition = { type: TChartType; query?: Prisma.InputJsonValue };
+
+/**
+ * Update an authorized chart in place, only while it still holds `onlyIf` when that is given. Its workspace
+ * and Feedback Dataset never change.
+ */
 export const updateChartRow = (
   chartId: string,
   data: Partial<TChartWrite>,
-  onlyIfType?: TChartType
+  onlyIf?: TChartUpdateCondition
 ): Promise<TChartResourceRow> =>
   prisma.chart.update({
-    where: { id: chartId, ...(onlyIfType ? { type: onlyIfType } : {}) },
+    where: {
+      id: chartId,
+      ...(onlyIf && { type: onlyIf.type }),
+      ...(onlyIf?.query !== undefined && { query: { equals: onlyIf.query } }),
+    },
     data,
     select: selectChartResource,
   });

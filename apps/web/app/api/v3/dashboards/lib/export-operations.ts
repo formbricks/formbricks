@@ -52,11 +52,8 @@ import { isLabelledValueDimension } from "@/modules/ee/analysis/lib/schema-defin
 import { getViewAsMember } from "@/modules/ee/dashboard-access/lib/dashboard-access-overview";
 import { EXCEL_EXPORT_CONTENT_TYPE, EXCEL_EXPORT_EXTENSION } from "@/modules/survey/excel-export/write";
 import type { TFilterProperty } from "@/modules/ui/components/table-toolbar/lib/types";
-import {
-  authorizeDashboardRead,
-  getV3DashboardChartData,
-  refuseUnlessDashboardDatasetReadable,
-} from "./chart-data-operations";
+import { authorizeDashboardRead, getV3DashboardChartData } from "./chart-data-operations";
+import { refuseUnlessDashboardDatasetReadable } from "./dashboard-read-access";
 import { listV3DashboardFilterFields } from "./filter-fields-operations";
 import { getV3Dashboard } from "./operations";
 import { checkRequestFilters } from "./request-filters";

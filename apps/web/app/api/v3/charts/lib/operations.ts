@@ -1,5 +1,6 @@
 import "server-only";
 import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
+import type { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 import type { TChartQuery } from "@formbricks/types/analysis";
@@ -51,6 +52,7 @@ import type { TV3ChartCreateBody, TV3ChartListQuery, TV3ChartUpdateBody } from "
 import { serializeV3Chart } from "./serializers";
 import {
   type TChartResourceRow,
+  type TChartUpdateCondition,
   type TChartWrite,
   createChartRow,
   deleteChartRow,
@@ -331,19 +333,19 @@ const refuseChartDatasetWrite = async (
   );
 };
 
-/** Write a chart update, or say why it can't be: a name that is taken, another type by now, or no chart. */
+/** Write a chart update, or say why it can't be: a name that is taken, another type or query by now, or no chart. */
 const writeChartUpdate = async (
   chartId: string,
   data: Partial<TChartWrite>,
-  onlyIfType: TChartType | undefined,
+  onlyIf: TChartUpdateCondition | undefined,
   context: TV3ChartOperationContext
 ): Promise<TChartResourceRow | Response> => {
   try {
-    return await updateChartRow(chartId, data, onlyIfType);
+    return await updateChartRow(chartId, data, onlyIf);
   } catch (error) {
     if (isUniqueConstraintError(error)) return chartNameTaken(context);
     if (!isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) throw error;
-    if (onlyIfType && (await getChartResourceRow(chartId))) return chartTypeChanged(context);
+    if (onlyIf && (await getChartResourceRow(chartId))) return chartTypeChanged(context);
     // Deleted since it was loaded: the same 403 as a chart that never existed.
     return problemForbidden(context.requestId, undefined, context.instance);
   }
@@ -400,7 +402,13 @@ export async function updateV3Chart({
     const row = await writeChartUpdate(
       chartId,
       update.data,
-      changesWhatItReads ? loaded.row.type : undefined,
+      changesWhatItReads
+        ? {
+            type: loaded.row.type,
+            // A new type without a query was checked with the stored one, so it holds only for that.
+            ...(body.query === undefined && { query: loaded.row.query as Prisma.InputJsonValue }),
+          }
+        : undefined,
       context
     );
     if (row instanceof Response) return row;

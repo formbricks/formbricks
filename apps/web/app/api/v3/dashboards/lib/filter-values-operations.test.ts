@@ -17,7 +17,7 @@ import { MAX_DASHBOARD_FILTER_PICKS_CHARS } from "@/modules/ee/analysis/dashboar
 import { encodeFilterRule } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-rules";
 import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { getDatasetFieldMatcher } from "@/modules/ee/analysis/dashboards/lib/dataset-fields";
-import { refuseUnlessDashboardDatasetReadable } from "./chart-data-operations";
+import { refuseUnlessDashboardDatasetReadable } from "./dashboard-read-access";
 import { MAX_FILTER_VALUE_QUERIES } from "./filter-values-operations";
 import { getDashboardChartsRow } from "./service";
 

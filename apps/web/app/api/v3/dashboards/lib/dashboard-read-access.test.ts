@@ -1,5 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
-import type { TDashboardsAccessContext } from "@/app/api/v3/lib/dashboards-access";
+import {
+  type TDashboardsAccessContext,
+  refuseUnlessFeedbackDatasetAccess,
+} from "@/app/api/v3/lib/dashboards-access";
 import { cache } from "@/lib/cache";
 import {
   canReadDashboard,
@@ -10,6 +13,7 @@ import {
   createViewerDashboardListScope,
   getReadablePageIds,
   getReadablePageIdsCached,
+  keepChartsOfReadableDatasets,
   limitEmbeddedChartDashboards,
   refuseUnlessDashboardOpenable,
 } from "./dashboard-read-access";
@@ -20,6 +24,10 @@ vi.mock("@/modules/ee/dashboard-access/lib/spicedb-access", () => ({
   canReadDashboard: vi.fn(),
   filterReadableDashboardIdsInWorkspace: vi.fn(),
   filterReadablePageIds: vi.fn(),
+}));
+vi.mock("@/app/api/v3/lib/dashboards-access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/api/v3/lib/dashboards-access")>()),
+  refuseUnlessFeedbackDatasetAccess: vi.fn(),
 }));
 vi.mock("./service", () => ({ listDashboardPageScopeRows: vi.fn() }));
 vi.mock("node:crypto", async (importOriginal) => await importOriginal());
@@ -51,6 +59,28 @@ describe("refuseUnlessDashboardOpenable", () => {
     vi.mocked(canReadDashboard).mockResolvedValue(false);
     expect((await refuseUnlessDashboardOpenable(viewer, "d1", context))?.status).toBe(403);
     expect((await refuseUnlessDashboardOpenable(viewerWithoutSubject, "d1", context))?.status).toBe(403);
+  });
+});
+
+describe("keepChartsOfReadableDatasets", () => {
+  const chartOf = (feedbackDirectoryId: string) => ({ chart: { feedbackDirectoryId } });
+  const row = { ...dashboard, widgets: [chartOf("open"), chartOf("hidden"), chartOf("open")] };
+
+  test("keeps for a viewer only the charts whose dataset they may read, each dataset asked once", async () => {
+    vi.mocked(refuseUnlessFeedbackDatasetAccess).mockImplementation((_auth, _access, datasetId) =>
+      Promise.resolve(datasetId === "open" ? null : new Response(null, { status: 403 }))
+    );
+    expect((await keepChartsOfReadableDatasets(row, viewer, context)).widgets).toEqual([
+      chartOf("open"),
+      chartOf("open"),
+    ]);
+    expect(refuseUnlessFeedbackDatasetAccess).toHaveBeenCalledTimes(2);
+  });
+
+  test("asks nothing of anyone else", async () => {
+    vi.mocked(refuseUnlessFeedbackDatasetAccess).mockClear();
+    expect(await keepChartsOfReadableDatasets(row, member, context)).toBe(row);
+    expect(refuseUnlessFeedbackDatasetAccess).not.toHaveBeenCalled();
   });
 });
 

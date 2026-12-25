@@ -140,15 +140,22 @@ export const useChartAutoRun = ({
   // Latest-value ref so the debounce timer is not reset by parent re-renders or
   // identity changes of runQuery/onChartGenerated.
   const executeQueryRef = useRef<() => void>(() => {});
+  const formQueryJsonRef = useRef(currentQueryJson);
   useEffect(() => {
+    formQueryJsonRef.current = currentQueryJson;
     executeQueryRef.current = () => {
       lastRunQueryJsonRef.current = currentQueryJson;
       lastRunConfigRef.current = configJson;
       setIsConfigDirty(false);
       void runQuery(currentQuery, chartTypeRef.current, config).then((result) => {
-        if (result) {
-          onChartGenerated?.({ ...result, chartType: chartTypeRef.current });
+        if (!result) return;
+        // Edited while it ran: taking the result would put the form back to the query before the edit. The
+        // edit runs next, and so does this query if the form returns to it.
+        if (formQueryJsonRef.current !== currentQueryJson) {
+          if (lastRunQueryJsonRef.current === currentQueryJson) lastRunQueryJsonRef.current = null;
+          return;
         }
+        onChartGenerated?.({ ...result, chartType: chartTypeRef.current });
       });
     };
   });

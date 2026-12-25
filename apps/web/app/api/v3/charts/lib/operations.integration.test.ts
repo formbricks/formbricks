@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { createTestDashboard, createTestWidgetMany } from "@/integration/dashboard-rows";
 import {
   type TDashboardsFixture,
@@ -466,15 +467,20 @@ describe("PATCH /api/v3/charts/{chartId}", () => {
     ).toBe(422);
   });
 
-  test("writes nothing once the chart has another type than its query was checked for", async () => {
+  test("writes nothing once the chart has another type or query than the update was checked with", async () => {
     const before = await prisma.chart.findUniqueOrThrow({ where: { id: charts.newer } });
     const query = { measures: ["FeedbackRecords.npsScore"] };
     const checkedFor = before.type === "pie" ? "bar" : "pie";
-    await expect(updateChartRow(charts.newer, { query }, checkedFor)).rejects.toMatchObject({
+    await expect(updateChartRow(charts.newer, { query }, { type: checkedFor })).rejects.toMatchObject({
       code: "P2025",
     });
     expect(await prisma.chart.findUniqueOrThrow({ where: { id: charts.newer } })).toEqual(before);
-    await updateChartRow(charts.newer, { query }, before.type);
+    await expect(
+      updateChartRow(charts.newer, { type: "area" }, { type: before.type, query })
+    ).rejects.toMatchObject({ code: "P2025" });
+    // The stored query as it was read still matches, whatever order its keys come in.
+    const stored = before.query as Prisma.InputJsonValue;
+    await updateChartRow(charts.newer, { query }, { type: before.type, query: stored });
     expect((await prisma.chart.findUniqueOrThrow({ where: { id: charts.newer } })).query).toEqual(query);
   });
 
