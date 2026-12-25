@@ -27,6 +27,7 @@ import {
   ZV3DashboardName,
   ZV3DashboardPageName,
   ZV3WidgetLayoutInput,
+  refuseEmptyFiltersWrite,
   refuseEmptyWidgetUpdate,
   refuseInvalidDashboardFilters,
   refuseRepeatedWidgets,
@@ -38,7 +39,10 @@ import {
   MAX_DASHBOARD_FILTER_PICK_VALUES,
   MAX_DASHBOARD_FILTER_PICK_VALUE_LENGTH,
   NO_VALUE_PICK,
+  type TDashboardFilter,
   ZLockedDashboardFilter,
+  ZOpenDashboardFilter,
+  dashboardFilterTakesValues,
   lockedValuesProblem,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { LAYOUT_BLOCK_KINDS } from "@/modules/ee/analysis/dashboards/lib/widget-blocks";
@@ -516,12 +520,38 @@ const ZMcpLockedDashboardFilter = z
   .strict()
   .superRefine(refuseValuesNotSuitingOperator);
 
+/** One Open filter as a write sends it: a locked one's fields, its values the defaults and allowed empty. */
+const ZMcpOpenDashboardFilter = z
+  .object({
+    ...ZMcpLockedDashboardFilter.shape,
+    operator: ZOpenDashboardFilter.shape.operator.describe(
+      "How the field is compared with the values; readers cannot change it. set and notSet take no value to pick, so they can only be locked."
+    ),
+    values: ZOpenDashboardFilter.shape.values.describe(
+      "The defaults everyone starts from. Empty: the filter narrows nothing until a person picks."
+    ),
+  })
+  .strict()
+  .refine(({ operator }) => dashboardFilterTakesValues(operator), {
+    message: "set and notSet can only be locked: send the filter in filters.",
+    path: ["operator"],
+  });
+
 /** A placeholder id for a new filter, outside cuid2's alphabet so it never matches a sent one. */
 export const newDashboardFilterPlaceholderId = (index: number): string => `new:${index}`;
 
+const refuseInvalidSentFilters = (
+  filters: (Omit<TDashboardFilter, "id"> & { id?: string; values: string[] })[],
+  ctx: z.RefinementCtx
+): void =>
+  refuseInvalidDashboardFilters(
+    filters.map((filter, index) => ({ ...filter, id: filter.id ?? newDashboardFilterPlaceholderId(index) })),
+    ctx
+  );
+
 export const ZMcpSetDashboardFiltersInput = z
   .object({
-    dashboardId: ZId.describe("The dashboard whose locked filters to set."),
+    dashboardId: ZId.describe("The dashboard whose filters to set."),
     expectedUpdatedAt: z.iso
       .datetime({ offset: true })
       .describe(
@@ -530,20 +560,22 @@ export const ZMcpSetDashboardFiltersInput = z
     filters: z
       .array(ZMcpLockedDashboardFilter)
       .max(MAX_DASHBOARD_FILTERS)
-      .superRefine((filters, ctx) =>
-        refuseInvalidDashboardFilters(
-          filters.map((filter, index) => ({
-            ...filter,
-            id: filter.id ?? newDashboardFilterPlaceholderId(index),
-          })),
-          ctx
-        )
-      )
+      .superRefine(refuseInvalidSentFilters)
+      .optional()
       .describe(
-        `Every locked filter the dashboard should have, at most ${MAX_DASHBOARD_FILTERS}, replacing the saved ones: keep one by sending it back as get_dashboard read it, change one by sending it changed, remove one by leaving it out. An empty list removes them all. Every filter applies to every reader, ANDed together.`
+        `Every locked filter the dashboard should have, at most ${MAX_DASHBOARD_FILTERS}, replacing the saved ones: keep one by sending it back as get_dashboard read it, change one by sending it changed, remove one by leaving it out. An empty list removes them all. Every filter applies to every reader, ANDed together. Left out, the locked filters stay as they are.`
+      ),
+    openFilters: z
+      .array(ZMcpOpenDashboardFilter)
+      .max(MAX_DASHBOARD_FILTERS)
+      .superRefine(refuseInvalidSentFilters)
+      .optional()
+      .describe(
+        `Every Open filter the dashboard should have, at most ${MAX_DASHBOARD_FILTERS}, replacing the saved ones as filters does. An Open filter is offered to every reader with its values as defaults; each person changes the values for themselves. Reads here never apply it. Left out, the Open filters stay as they are.`
       ),
   })
-  .strict();
+  .strict()
+  .superRefine(refuseEmptyFiltersWrite);
 export type TMcpSetDashboardFiltersInput = z.infer<typeof ZMcpSetDashboardFiltersInput>;
 
 export const ZMcpDuplicateChartInput = z

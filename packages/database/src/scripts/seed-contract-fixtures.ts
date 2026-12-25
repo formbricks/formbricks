@@ -92,6 +92,7 @@ const CONTRACT_IDS = {
   CONTACT_DIRECTORY_UNLINK: "clctcontactdirunlink0001",
   DATASET: "clctdataset0000000000001",
   CHART_READ: "clctchartread00000000001",
+  OPEN_FILTER: "clctopenfilter0000000001",
   CHART_PATCH: "clctchartpatch0000000001",
   CHART_DELETE: "clctchartdelete000000001",
   CHART_DUPLICATE: "clctchartduplicate000001",
@@ -1656,6 +1657,15 @@ async function main(): Promise<void> {
         body: {
           name: "Contract fixture — dashboard replaced",
           expectedUpdatedAt: CONTRACT_FIXTURE_UPDATED_AT.toISOString(),
+          openFilters: [
+            {
+              id: CONTRACT_IDS.OPEN_FILTER,
+              field: "FeedbackRecords.sourceName",
+              operator: "equals",
+              label: "Source",
+              values: [],
+            },
+          ],
           widgets: [{ widgetId: CONTRACT_IDS.WIDGET_REPLACE, layout: { x: 0, y: 0, w: 6, h: 4 }, order: 0 }],
         },
       },

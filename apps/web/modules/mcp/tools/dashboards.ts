@@ -156,6 +156,12 @@ const DASHBOARD_WRITE_WITH_CHARTS = [
   { permission: "charts", level: "read" },
 ] as const satisfies readonly TMcpPermissionRequirement[];
 
+/** A filter with an id: a new one gets its own here, as the app gives one when a filter is locked or pinned. */
+const withFilterId = <TFilter extends { id?: string }>(filter: TFilter): TFilter & { id: string } => ({
+  ...filter,
+  id: filter.id ?? createId(),
+});
+
 export function registerDashboardTools(server: McpServer): void {
   registerMcpTool(
     server,
@@ -480,7 +486,7 @@ export function registerDashboardTools(server: McpServer): void {
     {
       title: "Get dashboard",
       description:
-        "Get one dashboard with every widget: its position and size on the 12-column grid, its order, and its full chart. Read each chart's numbers with get_chart_data.",
+        "Get one dashboard with every widget: its position and size on the 12-column grid, its order, and its full chart. filters are its locked filters, applied to every read. openFilters are pinned for everyone with the default values the app starts each person from; reads here do not apply them, so pass one in get_chart_data's filters to read the chart as it opens. Read each chart's numbers with get_chart_data.",
       inputSchema: ZMcpDashboardIdInput,
       outputSchema: ZMcpDashboardOutput,
       annotations: READ_ANNOTATIONS,
@@ -734,21 +740,21 @@ export function registerDashboardTools(server: McpServer): void {
     {
       title: "Set dashboard filters",
       description:
-        "Set a dashboard's locked filters: the filters every reader sees applied, Dashboard viewers included, which they cannot remove. Send the whole list — it replaces the saved one, so keep a filter by sending it back as get_dashboard read it, change it by sending it changed, and remove it by leaving it out; an empty list removes them all. Each filter is a field (a dimension from list_chart_fields, or an embedded-data field of a dataset the dashboard's charts read), an operator, a label and its values (none for set/notSet); all of them apply together. gt, gte, lt and lte on an embedded-data field take one number and need the field to be type number in list_dashboard_filter_fields. Pass the updatedAt from get_dashboard as expectedUpdatedAt; if the dashboard changed since, nothing is saved.",
+        "Set a dashboard's locked filters (filters), its Open filters (openFilters), or both. A locked filter applies to every reader, Dashboard viewers included, who cannot remove it. An Open filter is pinned for every reader with default values, which may be empty; each person changes the values for themselves, never the field or operator, and get_chart_data does not apply it. A list left out stays as it is. Send a whole list — it replaces the saved one, so keep a filter by sending it back as get_dashboard read it, change it by sending it changed, and remove it by leaving it out; an empty list removes them all. Each filter is a field (a dimension from list_chart_fields, or an embedded-data field of a dataset the dashboard's charts read), an operator, a label and its values (none for set/notSet, which can only be locked); all of them apply together. gt, gte, lt and lte on an embedded-data field take one number and need the field to be type number in list_dashboard_filter_fields. Pass the updatedAt from get_dashboard as expectedUpdatedAt; if the dashboard changed since, nothing is saved.",
       inputSchema: ZMcpSetDashboardFiltersInput,
       outputSchema: ZMcpDashboardOutput,
       audit: { action: "updated", targetType: "dashboard", targetIdArg: "dashboardId" },
       annotations: DESTRUCTIVE_WRITE_ANNOTATIONS,
     },
     DASHBOARD_WRITE_WITH_CHARTS,
-    async ({ dashboardId, expectedUpdatedAt, filters }: TMcpSetDashboardFiltersInput, ctx) =>
+    async ({ dashboardId, expectedUpdatedAt, filters, openFilters }: TMcpSetDashboardFiltersInput, ctx) =>
       runMutation(ctx, "updated", "dashboard", (context) =>
         setV3DashboardFilters({
           dashboardId,
-          // A new filter gets its id here, as the app gives one when a filter is locked.
           body: {
             expectedUpdatedAt,
-            filters: filters.map((filter) => ({ ...filter, id: filter.id ?? createId() })),
+            filters: filters?.map(withFilterId),
+            openFilters: openFilters?.map(withFilterId),
           },
           ...context,
         })

@@ -13,8 +13,9 @@ import {
   MAX_DASHBOARD_FILTERS,
   MAX_DASHBOARD_FILTER_PICK_VALUES,
   MAX_DASHBOARD_FILTER_PICK_VALUE_LENGTH,
-  type TLockedDashboardFilter,
+  type TDashboardFilter,
   ZLockedDashboardFilter,
+  ZOpenDashboardFilter,
   findDashboardFilterIssues,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { MAX_DASHBOARD_PAGES, MAX_PAGE_NAME_LENGTH } from "@/modules/ee/analysis/dashboards/lib/page-names";
@@ -300,13 +301,13 @@ export type TDashboardFiltersIssue = {
 };
 
 /**
- * The checks a list of locked filters must pass beyond each filter's own shape: each a catalog dimension
+ * The checks a list of locked or Open filters must pass beyond each filter's own shape: each a catalog dimension
  * or an embedded-data field with an operator it allows, ids unique, and all their values within the budget
  * a read's picks have. Every problem is named at its position. The cap is the array's own `max`, so only
  * the per-filter problems are listed.
  */
 export const findInvalidDashboardFilters = (
-  filters: readonly TLockedDashboardFilter[]
+  filters: readonly (TDashboardFilter & { values: string[] })[]
 ): TDashboardFiltersIssue[] => {
   const issues: TDashboardFiltersIssue[] = findDashboardFilterIssues(filters).filter(
     (issue) => issue.path.length > 0
@@ -325,7 +326,7 @@ export const findInvalidDashboardFilters = (
 
 /** `findInvalidDashboardFilters` as Zod issues. The MCP `set_dashboard_filters` input refuses with it. */
 export const refuseInvalidDashboardFilters = (
-  filters: readonly TLockedDashboardFilter[],
+  filters: readonly (TDashboardFilter & { values: string[] })[],
   ctx: z.RefinementCtx
 ): void => {
   for (const { path, message } of findInvalidDashboardFilters(filters)) {
@@ -339,6 +340,9 @@ export const refuseInvalidDashboardFilters = (
  * `findInvalidDashboardFilters` check, a 422 (ENG-7061).
  */
 export const ZV3DashboardFilters = z.array(ZLockedDashboardFilter).max(MAX_DASHBOARD_FILTERS);
+
+/** A dashboard's Open filters as a write sends them, checked like the locked ones. */
+export const ZV3OpenDashboardFilters = z.array(ZOpenDashboardFilter).max(MAX_DASHBOARD_FILTERS);
 
 /** A new page's key in a save: how the save's widgets name a page that does not exist yet. */
 export const ZV3NewPageKey = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
@@ -464,14 +468,16 @@ export const refuseInvalidReplaceShape = (body: TReplaceShape, ctx: z.Refinement
 /**
  * `PUT /api/v3/dashboards/{dashboardId}`: the name, every widget's place and, optionally, the filters and
  * the pages, in one write. A widget left out of `widgets` is removed — this is the app's save, which sends
- * the whole edited dashboard — and so is a page left out of `pages`, with its widgets. Without `filters`
- * or `pages` the saved ones stay as they are. New pages and new widgets are created by the same write.
+ * the whole edited dashboard — and so is a page left out of `pages`, with its widgets. Without
+ * `filters`, `openFilters` or `pages` the saved ones stay as they are, so a client that does not know Open
+ * filters keeps them. New pages and new widgets are created by the same write.
  */
 export const ZV3DashboardReplaceBody = z
   .object({
     name: ZV3DashboardName,
     expectedUpdatedAt: ZV3ExpectedDashboardUpdatedAt,
     filters: ZV3DashboardFilters.optional(),
+    openFilters: ZV3OpenDashboardFilters.optional(),
     pages: z.array(ZV3ReplacePage).min(1).max(MAX_DASHBOARD_PAGES).optional(),
     widgets: z.array(ZV3ReplaceWidget).max(MAX_WIDGETS_PER_WRITE),
   })
@@ -498,14 +504,29 @@ export const ZV3DashboardLayoutBody = z
   .superRefine((body, ctx) => refuseRepeatedWidgets(body.widgets, ctx));
 export type TV3DashboardLayoutBody = z.infer<typeof ZV3DashboardLayoutBody>;
 
+/** A filters write must send a list, or it would move `updatedAt` for nothing. */
+export const refuseEmptyFiltersWrite = (
+  body: { filters?: unknown; openFilters?: unknown },
+  ctx: z.RefinementCtx
+): void => {
+  if (body.filters === undefined && body.openFilters === undefined) {
+    ctx.addIssue({ code: "custom", message: "Send filters, openFilters, or both." });
+  }
+};
+
 /**
- * What `setV3DashboardFilters` takes: the dashboard's locked filters, all of them, replacing the saved ones
- * (an empty list removes them all), and nothing else. The MCP `set_dashboard_filters` input; over HTTP the
- * same write is `PUT /api/v3/dashboards/{dashboardId}` with `filters`.
+ * What `setV3DashboardFilters` takes: the dashboard's locked filters, its Open filters, or both, and nothing
+ * else. Each list sent replaces the saved one (an empty list removes them all); one left out stays as it is.
+ * The MCP `set_dashboard_filters` input; over HTTP the same write is `PUT /api/v3/dashboards/{dashboardId}`.
  */
 export const ZV3DashboardFiltersBody = z
-  .object({ expectedUpdatedAt: ZV3ExpectedDashboardUpdatedAt, filters: ZV3DashboardFilters })
-  .strict();
+  .object({
+    expectedUpdatedAt: ZV3ExpectedDashboardUpdatedAt,
+    filters: ZV3DashboardFilters.optional(),
+    openFilters: ZV3OpenDashboardFilters.optional(),
+  })
+  .strict()
+  .superRefine(refuseEmptyFiltersWrite);
 export type TV3DashboardFiltersBody = z.infer<typeof ZV3DashboardFiltersBody>;
 
 /** `GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data`. */

@@ -88,16 +88,17 @@ export const ZDashboardFilter = z
 
 export type TDashboardFilter = z.infer<typeof ZDashboardFilter>;
 
+/** The values a filter saved on a dashboard holds, whether it is locked or open. */
+const ZDashboardFilterValues = z
+  .array(zPostgresText().trim().min(1).max(MAX_DASHBOARD_FILTER_PICK_VALUE_LENGTH))
+  .max(MAX_DASHBOARD_FILTER_PICK_VALUES);
+
 /**
  * A filter locked on the dashboard by an editor: saved with its values, so it applies to every read of the
  * dashboard, whoever reads it, and a viewer cannot take it off. A `set` / `notSet` filter holds no values;
  * every other one at least one.
  */
-export const ZLockedDashboardFilter = ZDashboardFilter.extend({
-  values: z
-    .array(zPostgresText().trim().min(1).max(MAX_DASHBOARD_FILTER_PICK_VALUE_LENGTH))
-    .max(MAX_DASHBOARD_FILTER_PICK_VALUES),
-})
+export const ZLockedDashboardFilter = ZDashboardFilter.extend({ values: ZDashboardFilterValues })
   .strict()
   .superRefine((filter, ctx) => {
     const problem = lockedValuesProblem(filter);
@@ -105,6 +106,23 @@ export const ZLockedDashboardFilter = ZDashboardFilter.extend({
   });
 
 export type TLockedDashboardFilter = z.infer<typeof ZLockedDashboardFilter>;
+
+/**
+ * An Open filter (ADR-0026, ENG-8563): pinned by an editor for everyone who opens the dashboard, its
+ * operator fixed and its `values` the defaults each person starts from and can change for themselves. No
+ * values means it narrows nothing until someone picks. A filter that takes no value (`set`, `notSet`) has
+ * nothing to pick, so it can only be locked. Reads never apply the defaults: the app sends a person's picks.
+ */
+export const ZOpenDashboardFilter = ZDashboardFilter.extend({
+  values: ZDashboardFilterValues,
+})
+  .strict()
+  .refine(({ operator }) => dashboardFilterTakesValues(operator), {
+    message: "set and notSet take no value to pick: lock the filter instead.",
+    path: ["operator"],
+  });
+
+export type TOpenDashboardFilter = z.infer<typeof ZOpenDashboardFilter>;
 
 /** A person's picks: the values entered or chosen per filter id. A filter with no values is not applied. */
 export type TDashboardFilterPicks = Record<string, string[]>;
@@ -284,3 +302,15 @@ export const readStoredDashboardFilters = (
  */
 export const parseStoredDashboardFilters = (value: unknown): TLockedDashboardFilter[] =>
   readStoredDashboardFilters(value).filters;
+
+/**
+ * A dashboard's Open filters as stored. An entry that cannot be read is left out: an Open filter only
+ * narrows what a person asked it to, so dropping one never shows anybody more than they may see.
+ */
+export const parseStoredOpenFilters = (value: unknown): TOpenDashboardFilter[] =>
+  Array.isArray(value)
+    ? value.flatMap((item) => {
+        const parsed = ZOpenDashboardFilter.safeParse(item);
+        return parsed.success ? [parsed.data] : [];
+      })
+    : [];

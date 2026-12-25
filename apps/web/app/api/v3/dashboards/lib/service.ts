@@ -82,6 +82,7 @@ export const WIDGET_READ_ORDER = [
 export const selectDashboardResource = {
   ...selectDashboardBase,
   filters: true,
+  openFilters: true,
   pages: { orderBy: PAGE_READ_ORDER, select: selectPageResource },
   widgets: { orderBy: WIDGET_READ_ORDER, select: selectWidgetResource },
 } satisfies Prisma.DashboardSelect;
@@ -253,6 +254,7 @@ export const duplicateDashboardRow = ({
         name: true,
         workspaceId: true,
         filters: true,
+        openFilters: true,
         // In the order the source shows them, so the copy can number them plainly: orders may tie.
         pages: {
           orderBy: PAGE_READ_ORDER,
@@ -293,6 +295,7 @@ export const duplicateDashboardRow = ({
         createdBy,
         // The copy keeps the filter bar: its filters say how the shared charts are meant to be sliced.
         filters: source.filters ?? [],
+        openFilters: source.openFilters ?? [],
       },
       select: { id: true },
     });
@@ -359,6 +362,7 @@ export const getDashboardChartsRow = async (dashboardId: string, { chartId }: { 
       workspaceId: true,
       updatedAt: true,
       filters: true,
+      openFilters: true,
       widgets: {
         where: chartId ? { chartId } : { chartId: { not: null } },
         orderBy: WIDGET_READ_ORDER,

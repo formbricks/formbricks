@@ -38,7 +38,7 @@ import {
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { capturePostHogEvent } from "@/lib/posthog";
-import type { TLockedDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
+import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { queueAuditEventBackground } from "@/modules/ee/audit-logs/lib/handler";
 import { getViewerAccessSummary } from "@/modules/ee/dashboard-access/lib/viewer-data-access";
 import { type TV3DashboardOperationContext, authorizeLoadedDashboard } from "./access";
@@ -48,7 +48,7 @@ import {
   limitEmbeddedChartDashboards,
   refuseUnlessDashboardOpenable,
 } from "./dashboard-read-access";
-import { findUnknownEmbeddedFilterFields } from "./embedded-filter-fields";
+import { type TDashboardFiltersParam, findUnknownEmbeddedFilterFields } from "./embedded-filter-fields";
 import { canManageDashboardAccess, ineligiblePageTeams, pageAccessDenied } from "./page-access";
 import { type TDashboardReplaceResult, replaceDashboardRow } from "./replace-service";
 import {
@@ -565,6 +565,7 @@ const runDashboardReplace = async (
     auditLog.newObject = {
       name: dashboard.name,
       filters: dashboard.filters,
+      openFilters: dashboard.openFilters,
       pages: dashboard.pages,
       widgets: dashboard.widgets.map(({ id, pageId, layout, order }) => ({ id, pageId, layout, order })),
     };
@@ -585,23 +586,36 @@ const refuseFilterIssues = (
         invalid_params: issues,
       });
 
+/** The filter lists a write sends; a list left out stays as it is saved. */
+type TSentFilters = Partial<
+  Record<TDashboardFiltersParam, readonly (TDashboardFilter & { values: string[] })[]>
+>;
+
+const sentFilterLists = (sent: TSentFilters) =>
+  (["filters", "openFilters"] as const).flatMap((param) => {
+    const filters = sent[param];
+    return filters ? [{ param, filters }] : [];
+  });
+
 /**
  * A filters write that names an embedded-data key no kept widget's Feedback Dataset has, as the 422 naming
  * each; `null` when every key is one a chart reads (or was already saved).
  */
 const refuseUnknownEmbeddedFilterFields = async ({
   dashboardId,
-  filters,
+  sent,
   widgetIds,
   access,
   context: { authentication, requestId, instance },
 }: {
   dashboardId: string;
-  filters: TLockedDashboardFilter[];
+  sent: TSentFilters;
   widgetIds?: readonly string[];
   access: V3WorkspaceContext;
   context: TV3DashboardOperationContext;
 }): Promise<Response | null> => {
+  const lists = sentFilterLists(sent);
+  if (lists.length === 0) return null;
   const actor = getV3AuthorizationActor(authentication);
   if (!actor) return problemUnauthorized(requestId, "Not authenticated", instance);
   const canReadDataset = async (datasetId: string) =>
@@ -613,39 +627,38 @@ const refuseUnknownEmbeddedFilterFields = async ({
       requestId,
       instance
     )) === null;
-  const issues = await findUnknownEmbeddedFilterFields({
-    dashboardId,
-    filters,
-    widgetIds,
-    access,
-    actor,
-    canReadDataset,
-  });
-  return refuseFilterIssues(issues, { requestId, instance });
+  const issues = await Promise.all(
+    lists.map((list) =>
+      findUnknownEmbeddedFilterFields({ dashboardId, ...list, widgetIds, access, actor, canReadDataset })
+    )
+  );
+  return refuseFilterIssues(issues.flat(), { requestId, instance });
 };
 
 /**
  * Filters that are well-shaped but cannot be saved (a field outside the catalog, an operator the field
  * refuses, a repeated id, a value the field cannot take, values past the picks budget), as the 422 naming
- * each at `filters.<index>.<key>`; `null` when there is none. Runs before anything is read or written
- * (ENG-7061).
+ * each at `filters.<index>.<key>` or `openFilters.<index>.<key>`; `null` when there is none. Runs before
+ * anything is read or written (ENG-7061).
  */
 const refuseInvalidFilters = (
-  filters: readonly TLockedDashboardFilter[],
+  sent: TSentFilters,
   context: Pick<TV3DashboardOperationContext, "requestId" | "instance">
 ): Response | null =>
   refuseFilterIssues(
-    findInvalidDashboardFilters(filters).map(({ path, message, code }) => ({
-      name: ["filters", ...path].join("."),
-      reason: message,
-      ...(code && { code }),
-    })),
+    sentFilterLists(sent).flatMap(({ param, filters }) =>
+      findInvalidDashboardFilters(filters).map(({ path, message, code }) => ({
+        name: [param, ...path].join("."),
+        reason: message,
+        ...(code && { code }),
+      }))
+    ),
     context
   );
 
 /**
  * `PUT /api/v3/dashboards/{dashboardId}` → 200 `{ data }`: the name, every widget's place and, when sent,
- * the dashboard filters in one transaction, or nothing. Widgets left out are removed. A stale `updatedAt` answers 409 with the
+ * the locked and Open filters in one transaction, or nothing. Widgets left out are removed. A stale `updatedAt` answers 409 with the
  * current one in `details`.
  */
 export async function replaceV3Dashboard({
@@ -657,7 +670,7 @@ export async function replaceV3Dashboard({
   const { requestId, instance } = context;
   const log = logger.withContext({ requestId, dashboardId });
 
-  const invalidFilters = body.filters ? refuseInvalidFilters(body.filters, context) : null;
+  const invalidFilters = refuseInvalidFilters(body, context);
   if (invalidFilters) return invalidFilters;
 
   try {
@@ -673,22 +686,21 @@ export async function replaceV3Dashboard({
           expectedUpdatedAt: new Date(body.expectedUpdatedAt),
           name: body.name,
           filters: body.filters,
+          openFilters: body.openFilters,
           pages: body.pages,
           widgets: body.widgets,
           canManageAccess: sendsTeamLimits
             ? await canManageDashboardAccess(context.authentication, dashboardId, access.organizationId)
             : false,
         }),
-      async (access) =>
-        body.filters
-          ? refuseUnknownEmbeddedFilterFields({
-              dashboardId,
-              filters: body.filters,
-              widgetIds: body.widgets.flatMap(({ widgetId }) => (widgetId ? [widgetId] : [])),
-              access,
-              context,
-            })
-          : null
+      (access) =>
+        refuseUnknownEmbeddedFilterFields({
+          dashboardId,
+          sent: body,
+          widgetIds: body.widgets.flatMap(({ widgetId }) => (widgetId ? [widgetId] : [])),
+          access,
+          context,
+        })
     );
   } catch (error) {
     return mapV3ThrownError(error, { log, requestId, instance, operation: "dashboards.replace" });
@@ -726,9 +738,10 @@ export async function updateV3DashboardLayout({
 }
 
 /**
- * The MCP `set_dashboard_filters`: replaces the dashboard's locked filters, all of them, keeping its name
- * and every widget — the `filters` of `PUT /api/v3/dashboards/{dashboardId}` without the rest of the save.
- * An empty list removes every locked filter. A stale `expectedUpdatedAt` answers 409, and an embedded-data
+ * The MCP `set_dashboard_filters`: replaces the dashboard's locked filters, its Open filters, or both,
+ * keeping its name and every widget — the `filters` and `openFilters` of
+ * `PUT /api/v3/dashboards/{dashboardId}` without the rest of the save. An empty list removes every filter of
+ * its kind; a list left out stays as it is. A stale `expectedUpdatedAt` answers 409, and an embedded-data
  * key none of the dashboard's charts reads, or a number comparison on a key that is not a number there,
  * 422, as the save does.
  */
@@ -741,7 +754,7 @@ export async function setV3DashboardFilters({
   const { requestId, instance } = context;
   const log = logger.withContext({ requestId, dashboardId });
 
-  const invalidFilters = refuseInvalidFilters(body.filters, context);
+  const invalidFilters = refuseInvalidFilters(body, context);
   if (invalidFilters) return invalidFilters;
 
   try {
@@ -753,8 +766,9 @@ export async function setV3DashboardFilters({
           workspaceId: access.workspaceId,
           expectedUpdatedAt: new Date(body.expectedUpdatedAt),
           filters: body.filters,
+          openFilters: body.openFilters,
         }),
-      (access) => refuseUnknownEmbeddedFilterFields({ dashboardId, filters: body.filters, access, context })
+      (access) => refuseUnknownEmbeddedFilterFields({ dashboardId, sent: body, access, context })
     );
   } catch (error) {
     return mapV3ThrownError(error, { log, requestId, instance, operation: "dashboards.filters" });

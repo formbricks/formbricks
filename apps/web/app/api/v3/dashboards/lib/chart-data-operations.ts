@@ -33,6 +33,7 @@ import {
   withLockedFilters,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-picks";
 import { resolveFilterRules } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-rules";
+import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { getDatasetFieldMatcher } from "@/modules/ee/analysis/dashboards/lib/dataset-fields";
 import { chartExcludesTextAnswers } from "@/modules/ee/analysis/dashboards/lib/enrichment-filters";
 import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
@@ -128,13 +129,13 @@ const chartNotOnDashboard = (chartId: string, { requestId, instance }: TV3ChartO
 
 /**
  * A viewer's own filters may name only the embedded data the dashboard's charts group by — the charts on
- * the pages they open. A chart-data read carries one chart, so the dashboard's others are read for it,
+ * the pages they open — or an Open filter pins. A chart-data read carries one chart, so the dashboard's others are read for it,
  * and only when an embedded key is named.
  */
 const refuseUngroupedViewerFilters = async (
   access: TDashboardsAccessContext,
   dashboardId: string,
-  requestFilters: readonly { field: string }[],
+  requestFilters: readonly Pick<TDashboardFilter, "field" | "operator">[],
   context: TV3ChartOperationContext
 ): Promise<Response | null> => {
   if (!access.asDashboardViewer || !requestFilters.some(({ field }) => isEmbeddedMemberName(field))) {
@@ -154,8 +155,8 @@ const refuseUngroupedViewerFilters = async (
     : null;
   return refuseUngroupedFieldsForViewer(
     access,
-    requestFilters.map(({ field }) => field),
-    visible?.widgets ?? [],
+    requestFilters,
+    { widgets: visible?.widgets ?? [], openFilters: visible?.openFilters },
     context
   );
 };

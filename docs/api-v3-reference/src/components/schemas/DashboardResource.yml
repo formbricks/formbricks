@@ -9,6 +9,7 @@ required:
   - name
   - creator
   - filters
+  - openFilters
   - pages
   - widgets
   - createdAt
@@ -31,6 +32,14 @@ properties:
     maxItems: 10
     items:
       $ref: ./DashboardFilter.yml
+  openFilters:
+    type: array
+    description: >-
+      The filters pinned for everyone, whose values each person changes for themselves, in top-bar order.
+      Reads do not apply them. Empty when it has none.
+    maxItems: 10
+    items:
+      $ref: ./OpenDashboardFilter.yml
   pages:
     type: array
     description: The dashboard's pages, in tab order. Always at least one.

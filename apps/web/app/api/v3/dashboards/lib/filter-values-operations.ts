@@ -207,12 +207,7 @@ const resolveValueListRequest = async ({
   const checked = checkValuesRequest(query, filterId, context);
   if (checked instanceof Response) return checked;
   const { filters, filter, dateRange, requested } = checked;
-  const ungrouped = refuseUngroupedFieldsForViewer(
-    access,
-    [filter.field, ...filters.map(({ field }) => field)],
-    row.widgets,
-    context
-  );
+  const ungrouped = refuseUngroupedFieldsForViewer(access, filters, row, context);
   if (ungrouped) return ungrouped;
   const nonNumeric = await refuseNonNumericComparisons(filters, {
     workspaceId: access.workspaceId,

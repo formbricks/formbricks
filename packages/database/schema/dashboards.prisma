@@ -46,6 +46,7 @@ model Dashboard {
   createdBy   String?
   widgets     DashboardWidget[]
   filters     Json              @default("[]")
+  openFilters Json              @default("[]")
   pages       DashboardPage[]
   teamLimits  TeamDashboard[]
 

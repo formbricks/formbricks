@@ -27,6 +27,14 @@ properties:
       `id` may appear once.
     items:
       $ref: ./DashboardFilter.yml
+  openFilters:
+    type: array
+    maxItems: 10
+    description: >-
+      Every Open filter, in top-bar order, replacing the saved ones; the same rules as `filters`, except that
+      `values` may be empty and `set` and `notSet` are refused. Left out, the saved ones stay as they are.
+    items:
+      $ref: ./OpenDashboardFilter.yml
   pages:
     type: array
     minItems: 1

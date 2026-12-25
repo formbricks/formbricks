@@ -97,6 +97,7 @@ describe("replaceV3Dashboard (PUT)", () => {
       newObject: {
         name: "Saved",
         filters: [],
+        openFilters: [],
         pages: [{ id: PAGE_ID, name: "Overview", order: 0, limited: false, teamIds: [] }],
         widgets: [{ id: WIDGET_A, pageId: PAGE_ID, layout: { x: 0, y: 0, w: 6, h: 4 }, order: 0 }],
       },
@@ -371,6 +372,39 @@ describe("setV3DashboardFilters (MCP set_dashboard_filters)", () => {
       filters,
     });
     expect(log).toMatchObject({ targetId: DASHBOARD_ID, organizationId: ORGANIZATION_ID });
+  });
+
+  test("sends Open filters on their own, leaving the locked ones out of the write (ENG-8563)", async () => {
+    vi.mocked(replaceDashboardRow).mockResolvedValue({
+      kind: "ok",
+      row: dashboardRow(),
+      previous: { name: "Board", filters, pages: [], widgets: [] },
+    });
+    const openFilters = [{ ...filters[0], values: [] }];
+
+    const response = await setV3DashboardFilters({
+      dashboardId: DASHBOARD_ID,
+      body: { expectedUpdatedAt: EXPECTED_UPDATED_AT, openFilters },
+      ...contextOf(),
+    });
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(replaceDashboardRow).mock.calls[0][0]).toMatchObject({
+      openFilters,
+      filters: undefined,
+    });
+  });
+
+  test("names an Open filter's problem in openFilters", async () => {
+    const response = await setV3DashboardFilters({
+      dashboardId: DASHBOARD_ID,
+      body: { expectedUpdatedAt: EXPECTED_UPDATED_AT, openFilters: [{ ...filters[0], operator: "gt" }] },
+      ...contextOf(),
+    });
+    expect(response.status).toBe(422);
+    expect((await response.json()).invalid_params).toEqual([
+      { name: "openFilters.0.operator", reason: "This field does not allow this operator." },
+    ]);
   });
 
   test("removes every locked filter with an empty list", async () => {
