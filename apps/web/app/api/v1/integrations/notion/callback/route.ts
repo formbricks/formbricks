@@ -90,12 +90,12 @@ const resolveOAuthCallback = async (
 const readNotionIntegration = async (response: Response): Promise<TIntegrationNotionInput | null> => {
   if (!response.ok) return null;
 
-  const tokenData = await response.json().catch((error: unknown) => {
+  const tokenData = (await response.json().catch((error: unknown) => {
     if (error instanceof SyntaxError) return null;
     throw error;
-  });
+  })) as TIntegrationNotionInput["config"]["key"] | null;
   const accessToken: unknown = tokenData?.access_token;
-  if (typeof accessToken !== "string" || !accessToken.trim()) return null;
+  if (!tokenData || typeof accessToken !== "string" || !accessToken.trim()) return null;
 
   tokenData.access_token = symmetricEncrypt(accessToken, ENCRYPTION_KEY);
   return { type: "notion", config: { key: tokenData, data: [] } };

@@ -164,7 +164,10 @@ const emptySlice = (): TFilterValueSlice => ({ contactAttributes: null, data: {}
 
 /** One slice per row, holding only that key/value under `field`. */
 const dataRowsToSlices = (rows: TFilterValueRow[]): TFilterValueSlice[] =>
-  rows.map(({ key, value }) => ({ ...emptySlice(), data: { [key]: JSON.parse(value) } }));
+  rows.map(({ key, value }) => ({
+    ...emptySlice(),
+    data: { [key]: JSON.parse(value) as TResponse["data"][string] },
+  }));
 
 /** The column is jsonb, so a value stored as a number or boolean becomes its text here, where it is read. */
 const contactAttributeRowsToSlices = (rows: TFilterValueRow[]): TFilterValueSlice[] =>
@@ -180,7 +183,7 @@ export const metaRowsToSlices = (rows: TMetaFilterValueRow[]): TFilterValueSlice
   });
 
 const variableRowsToSlices = (rows: TFilterValueRow[]): Pick<TResponse, "variables">[] =>
-  rows.map(({ key, value }) => ({ variables: { [key]: JSON.parse(value) } }));
+  rows.map(({ key, value }) => ({ variables: { [key]: JSON.parse(value) as string } }));
 
 /**
  * A response that holds only one meta path, for `projectReservedValues`. The other fields are inert

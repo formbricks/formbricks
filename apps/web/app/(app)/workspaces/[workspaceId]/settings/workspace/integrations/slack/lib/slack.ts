@@ -1,4 +1,5 @@
 import { logger } from "@formbricks/logger";
+import type { TIntegrationAuthorizationResponse } from "../../lib/api-client";
 
 export const authorize = async (workspaceId: string, apiHost: string): Promise<string> => {
   const res = await fetch(`${apiHost}/api/v1/integrations/slack`, {
@@ -11,7 +12,6 @@ export const authorize = async (workspaceId: string, apiHost: string): Promise<s
     logger.error({ errorText }, "authorize: Could not fetch slack config");
     throw new Error("Could not create response");
   }
-  const resJSON: { data: { authUrl: string } } = await res.json();
-  const authUrl = resJSON.data.authUrl;
-  return authUrl;
+  const { data } = (await res.json()) as TIntegrationAuthorizationResponse;
+  return data.authUrl;
 };

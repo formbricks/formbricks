@@ -13,6 +13,8 @@ import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/inter
  * carries the reason in `details.reason` (read it with `getV3ApiErrorReason`).
  */
 
+export type TIntegrationAuthorizationResponse = { data: { authUrl: string } };
+
 const BASE_PATH = "/api/internal/integrations";
 
 const integrationUrl = (workspaceId: string, type: TIntegrationTypeParam, suffix = "") =>

@@ -15,7 +15,7 @@ export const validateCollectedChoiceIds = async (
   const shaped = mergeResponseChoiceIds(undefined, data, incoming, data);
   if (!Object.keys(shaped).length) return {};
   const survey = await tx.survey.findUnique({ where: { id: surveyId }, select: { blocks: true } });
-  const blocks: TSurveyBlock[] = survey?.blocks ?? [];
+  const blocks = (survey?.blocks ?? []) as TSurveyBlock[];
   const choices = new Map(
     blocks.flatMap((block) =>
       block.elements.flatMap((element) =>

@@ -107,7 +107,7 @@ const responses = Array.from({ length: BATCH }, (_unused, row) => ({
   data: Object.assign(
     { source: "newsletter", campaign: `spring-${row % 7}` },
     ...Array.from({ length: ELEMENT_GROUPS }, (_, group) => answerFor(group, row))
-  ),
+  ) as TResponseWithQuotas["data"],
   variables: { score: row % 50 },
   meta: { userAgent: { browser: "Chrome", os: "macOS", device: "desktop" }, country: "PT" },
   contactAttributes: { email: `person${row}@example.com`, userId: `user-${row}`, plan: "pro", country: "PT" },

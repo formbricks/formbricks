@@ -42,7 +42,7 @@ export const verifyRecaptchaToken = async (token: string, threshold: number): Pr
       return false;
     }
 
-    const data = await response.json();
+    const data = (await response.json()) as { success: boolean; score?: number };
 
     // Check if verification was successful
     if (!data.success) {

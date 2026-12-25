@@ -37,7 +37,7 @@ const fetchPages = async (config: TIntegrationNotionConfig) =>
       }),
       signal,
     });
-    const body: { results: TIntegrationNotionDatabase[] } = await res.json();
+    const body = (await res.json()) as { results: TIntegrationNotionDatabase[] };
     return body.results;
   });
 

@@ -37,7 +37,7 @@ export const getBases = async (key: string) => {
     throw new Error(`Airtable API error fetching bases: ${req.status} ${req.statusText} ${body}`);
   }
 
-  const res = await req.json();
+  const res: unknown = await req.json();
   return ZIntegrationAirtableBases.parse(res);
 };
 
@@ -209,7 +209,7 @@ const addField = async (
   });
 
   // Airtable answers a refused field with an `error` object; the caller only checks for it.
-  const res: { error?: unknown } | null = await req.json();
+  const res = (await req.json()) as { error?: unknown } | null;
   return res;
 };
 

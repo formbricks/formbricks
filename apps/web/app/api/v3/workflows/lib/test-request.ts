@@ -5,6 +5,7 @@ import {
   type TWorkflowDefinition,
   type TWorkflowHttpRequestActionNode,
   type TWorkflowRunContext,
+  type TWorkflowSampleData,
   type TWorkflowTestRequestParams,
   type TWorkflowTestRequestResult,
   WORKFLOW_HTTP_RUN_LIMITS,
@@ -78,7 +79,9 @@ const loadTestContext = async (
         }),
     loadResponse(),
   ]);
-  const bySource = new Map(samples.map((sample) => [sample.source, sample.sample]));
+  const bySource = new Map<string, TWorkflowSampleData>(
+    samples.map((sample) => [sample.source, sample.sample])
+  );
 
   const steps: TWorkflowRunContext["steps"] = variables?.steps ?? {};
   if (!variables?.steps) {
@@ -179,7 +182,7 @@ export const sendWorkflowTestRequest = async ({
       throw new WorkflowInvalidStateError("Archived workflows are read-only; unarchive before editing.");
     }
 
-    const definition: TWorkflowDefinition = workflow.definition;
+    const definition = workflow.definition as TWorkflowDefinition;
     const savedNode = definition.nodes.find((node) => node.id === params.stepId);
     if (!savedNode || !isHttpRequestNode(savedNode)) {
       return problemNotFound(requestId, "HTTP request step", params.stepId, instance);

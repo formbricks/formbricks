@@ -9,7 +9,8 @@ import { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { PUBLIC_API_SURVEY_NAME_PLACEHOLDER } from "@formbricks/types/js-constants";
 import { isCustomOverlay, resolveOverlayAppearance } from "@formbricks/types/overlay";
 import { type TBaseFilters, buildSurveyInteractionRefreshMap } from "@formbricks/types/segment";
-import type { TSurveyWorkspaceOverwrites } from "@formbricks/types/surveys/types";
+import type { TSurveyStyling, TSurveyWorkspaceOverwrites } from "@formbricks/types/surveys/types";
+import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
@@ -41,7 +42,18 @@ export const liveAppSurveyWhere = {
   archivedAt: null,
 } satisfies Prisma.SurveyWhereInput;
 
-type TAppSurveyRow = Prisma.SurveyGetPayload<{ select: typeof appSurveySelect }>;
+// Supply the stored JSON types until the database package publishes PrismaJson (ENG-7897).
+export type TStoredKitLook = { styling: TWorkspaceStyling; customCss: TCustomCssStored | null };
+type TAppSurveyRow = Omit<
+  Prisma.SurveyGetPayload<{ select: typeof appSurveySelect }>,
+  "customCss" | "styling" | "workspaceOverwrites" | "brandKit"
+> & {
+  customCss: TCustomCssStored | null;
+  styling: TSurveyStyling | null;
+  workspaceOverwrites: TSurveyWorkspaceOverwrites | null;
+  // Older kits can lack allowStyleOverwrite, which leaves survey styling locked.
+  brandKit: { id: string; styling: Partial<TWorkspaceStyling>; customCss: TCustomCssStored | null };
+};
 
 /** The workspace fields `buildAppSurvey` reads. */
 const appSurveyWorkspaceSelect = {
@@ -214,15 +226,12 @@ export const toRespondentCssInputs = (surveys: TAppSurveyRow[], defaultBrandKitI
   const otherKits = new Map(
     surveys
       .filter((survey) => survey.brandKit.id !== defaultBrandKitId)
-      .map((survey) => [
-        survey.brandKit.id,
-        { id: survey.brandKit.id, customCss: survey.brandKit.customCss as TCustomCssStored | null },
-      ])
+      .map((survey) => [survey.brandKit.id, { id: survey.brandKit.id, customCss: survey.brandKit.customCss }])
   );
   return {
     surveys: surveys.map((survey) => ({
       id: survey.id,
-      customCss: survey.customCss as TCustomCssStored | null,
+      customCss: survey.customCss,
       styling: survey.styling,
       // The survey's own kit decides; a kit that never turned survey-level styling on is locked.
       allowStyleOverwrite: survey.brandKit.styling?.allowStyleOverwrite === true,
@@ -256,7 +265,7 @@ export const getAppSurveyData = async (
         },
       },
     });
-    const survey = workspaceData?.surveys[0];
+    const survey: TAppSurveyRow | undefined = workspaceData?.surveys[0];
     if (!workspaceData || !survey) return null;
 
     // Its gate depends on the other live surveys' filters, so it is read against the ones the
@@ -277,7 +286,7 @@ export const getAppSurveyData = async (
         workspaceCustomCss: null,
         allowStyleOverwrite: undefined,
         surveys: toRespondentCssInputs([survey], workspaceData.defaultBrandKitId).surveys,
-        kits: [{ id: survey.brandKit.id, customCss: survey.brandKit.customCss as TCustomCssStored | null }],
+        kits: [{ id: survey.brandKit.id, customCss: survey.brandKit.customCss }],
       }),
     ]);
 

@@ -10,7 +10,7 @@ export const typescriptOverrides: OxlintOverride[] = [
      */
     files: ["**/*.{ts,tsx,mts,cts}"],
     rules: {
-      // 1,807: mostly test mocks typed through vi.fn() without a signature.
+      // Enforce outside modules/ and tests while their backlog remains (ENG-8581).
       "typescript/no-unsafe-assignment": "off",
       // 1,446, nearly all in tests.
       "typescript/no-unsafe-member-access": "off",
@@ -85,6 +85,11 @@ export const typescriptOverrides: OxlintOverride[] = [
     // The next preset checks return values everywhere except Playwright (ENG-8551).
     files: ["**/playwright/**"],
     rules: { "typescript/no-unsafe-return": "off" },
+  },
+  {
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    excludeFiles: [...TEST_FILES, "**/playwright/**", "modules/**"],
+    rules: { "typescript/no-unsafe-assignment": "error" },
   },
   {
     // Check arguments in source files while tests still have a backlog (ENG-7413).

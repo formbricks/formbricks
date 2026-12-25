@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { retryOnTransactionConflict } from "@formbricks/database/errors";
 import type { Prisma } from "@formbricks/database/prisma";
-import type { TWidgetLayout } from "@formbricks/types/analysis";
+import type { TChartConfig, TChartQuery, TWidgetLayout } from "@formbricks/types/analysis";
 import { V3_NAME_MAX_LENGTH } from "@/app/api/v3/charts/lib/schemas";
 import { lockDashboard } from "@/app/api/v3/dashboards/lib/dashboard-lock";
 import {
@@ -125,8 +125,8 @@ export const duplicateChartRow = ({
         data: {
           name: resolvedName,
           type: source.type,
-          query: source.query,
-          config: source.config ?? {},
+          query: source.query as TChartQuery,
+          config: (source.config as TChartConfig | null) ?? {},
           workspaceId: source.workspaceId,
           feedbackDirectoryId: source.feedbackDirectoryId,
           createdBy,

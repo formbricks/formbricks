@@ -19,7 +19,11 @@ export async function startHubIntegrationReceiver(
     requests.push(url);
     const receive = async () => {
       const raw = (await buffer(request)).toString("utf8");
-      const call = { method: request.method ?? "GET", url, body: raw ? JSON.parse(raw) : null };
+      const call: THubIntegrationCall = {
+        method: request.method ?? "GET",
+        url,
+        body: raw ? (JSON.parse(raw) as unknown) : null,
+      };
       calls.push(call);
       const reply = respond?.(call) ?? { body, status };
       response.writeHead(reply.status, { "Content-Type": "application/json" });
