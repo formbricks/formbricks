@@ -79,7 +79,7 @@ export const INITIAL_AI_CREATE_STATE: TAiCreateState<never, never> = {
  * blocks, so a payload can have blocks and still have nothing to answer.
  */
 function isEmptyPayload(payload: TDraftPayload): boolean {
-  const blocks = Array.isArray(payload?.blocks) ? payload.blocks : [];
+  const blocks: NonNullable<TDraftPayload["blocks"]> = Array.isArray(payload?.blocks) ? payload.blocks : [];
 
   return !blocks.some((block) => Array.isArray(block?.elements) && block.elements.length > 0);
 }

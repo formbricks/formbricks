@@ -5,6 +5,7 @@ import {
   type TWorkflowDefinition,
   type TWorkflowHttpRequestActionNode,
   type TWorkflowRunContext,
+  type TWorkflowSampleData,
   type TWorkflowTestRequestParams,
   type TWorkflowTestRequestResult,
   WORKFLOW_HTTP_RUN_LIMITS,
@@ -78,7 +79,9 @@ const loadTestContext = async (
         }),
     loadResponse(),
   ]);
-  const bySource = new Map(samples.map((sample) => [sample.source, sample.sample]));
+  const bySource = new Map<string, TWorkflowSampleData>(
+    samples.map((sample) => [sample.source, sample.sample])
+  );
 
   const steps: TWorkflowRunContext["steps"] = variables?.steps ?? {};
   if (!variables?.steps) {

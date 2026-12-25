@@ -87,7 +87,7 @@ export const getResponseForPipeline = async (
       contact: responsePrisma.contact
         ? {
             id: responsePrisma.contact.id,
-            userId: responsePrisma.contactAttributes?.userId,
+            userId: (responsePrisma.contactAttributes as TResponse["contactAttributes"])?.userId,
           }
         : null,
       tags: responsePrisma.tags.map((t) => t.tag),

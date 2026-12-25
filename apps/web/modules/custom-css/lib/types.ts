@@ -1,6 +1,8 @@
 import type { Workspace } from "@formbricks/database/prisma-browser";
-import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import type { TLogo, TWorkspaceConfig, TWorkspaceStyling } from "@formbricks/types/workspace";
 import type { TOrganizationBranding } from "@/modules/ee/whitelabel/remove-branding/lib/organization-branding";
+
+export type TWorkspaceWithConfig = Omit<Workspace, "config"> & { config: TWorkspaceConfig };
 
 /**
  * A workspace row with the theme and logo of its Workspace default kit (ADR-0067), and without any Custom
@@ -11,7 +13,7 @@ import type { TOrganizationBranding } from "@/modules/ee/whitelabel/remove-brand
 // Knowledge Graph identity is read through its own authorized settings/context operation. Existing
 // presentation objects (including survey authoring) do not gain that unrelated required property.
 export type TWorkspaceWithoutCustomCss = Omit<
-  Workspace,
+  TWorkspaceWithConfig,
   "customCss" | "customCssPrevious" | "knowledgeGraphId"
 > & {
   styling: TWorkspaceStyling;

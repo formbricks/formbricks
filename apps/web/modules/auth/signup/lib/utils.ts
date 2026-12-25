@@ -19,7 +19,7 @@ export const verifyTurnstileToken = async (secretKey: string, token: string): Pr
       throw new Error(`Verification failed with status: ${response.status}`);
     }
 
-    const data = await response.json();
+    const data: { success?: unknown } = await response.json();
     return data.success === true;
   } catch {
     return false;
