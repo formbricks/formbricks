@@ -93,6 +93,8 @@ describe("AI schema context", () => {
     }
     // Its query is not a Cube query, so it is built by hand (ADR-0119).
     expect(guideline).not.toContain("`response_table`");
+    // Its query holds to rules of its own, so it is built by hand too.
+    expect(guideline).not.toContain("`key_drivers`");
     // Only the ids are backticked, so this catches `line` being offered as a type again without
     // tripping on the prose that tells the model area covers a line rendering. Steering the model
     // at `line` would produce a value the output schema rejects inside generateObject — before

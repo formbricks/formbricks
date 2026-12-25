@@ -6,7 +6,7 @@ const context = { t: ((key: string) => key) as never, locale: "en-US", timeZone:
 describe("getResponseTableCellText", () => {
   test("shows an instant in the reporting time zone", () => {
     const text = getResponseTableCellText({ type: "time" }, "2026-12-01T02:30:00.000Z", context);
-    expect(text.replaceAll(" ", " ")).toBe("Nov 30, 2026, 9:30 PM");
+    expect(text.replaceAll("\u202F", " ")).toBe("Nov 30, 2026, 9:30 PM");
   });
 
   test("shows an answered date as the day given, whatever the time zone", () => {

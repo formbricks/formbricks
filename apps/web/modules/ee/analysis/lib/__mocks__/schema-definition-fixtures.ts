@@ -22,6 +22,7 @@ export const readChartCubeSchema = (): string => readFileSync(chartCubeSchemaPat
 export const readDockerCubeSchema = (): string => readFileSync(dockerCubeSchemaPath, "utf8");
 
 export interface CubeDefinition {
+  sql?: string;
   dimensions: Record<string, CubeMember>;
   measures: Record<string, CubeMember>;
 }
@@ -47,7 +48,7 @@ const FILTER_PARAMS = {
  * resolved to the table alias `TBL`. Reading the evaluated model rather than the file text is what
  * keeps these assertions honest: a member added or renamed later cannot sidestep them.
  */
-export const evaluateCubeSchema = (path: string): CubeDefinition => {
+export const evaluateCubeSchema = (path: string, cubeName = "FeedbackRecords"): CubeDefinition => {
   let captured: CubeDefinition | undefined;
   // The model is compiled per dataset inside `asyncModule` (ENG-6893) and joins the AnswerFilterN
   // aliases (ENG-6894) and the taxonomy topic cubes (ENG-6989); it is evaluated here for a dataset
@@ -65,7 +66,7 @@ export const evaluateCubeSchema = (path: string): CubeDefinition => {
       void define();
     },
     cube: (name: string, definition: CubeDefinition) => {
-      if (name === "FeedbackRecords") captured = definition;
+      if (name === cubeName) captured = definition;
     },
   };
   for (let index = 1; index <= cubeConfig.ANSWER_FILTER_ALIAS_COUNT; index += 1) {
@@ -82,7 +83,7 @@ export const evaluateCubeSchema = (path: string): CubeDefinition => {
   runInContext(readFileSync(path, "utf8"), sandbox);
   if (!captured) throw new Error(`No cube() definition found in ${path}`);
   // A member built by a helper carries its SQL as a function of the table alias, as Cube accepts it.
-  for (const measure of Object.values(captured.measures) as {
+  for (const measure of Object.values(captured.measures ?? {}) as {
     sql?: string | ((alias: string, filterParams: unknown) => string);
   }[]) {
     if (typeof measure.sql === "function") measure.sql = measure.sql("TBL", FILTER_PARAMS);

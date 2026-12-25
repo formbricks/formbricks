@@ -25,7 +25,7 @@ export const useResponseTablePages = <TPage extends TResponseTablePage>({
   /** The first page in the table's own order, when it is already there (the builder's preview). */
   firstPage?: TPage;
 }>) => {
-  const [chosenSort, setSort] = useState<TResponseTableSort | null>(null);
+  const [chosenSort, setChosenSort] = useState<TResponseTableSort | null>(null);
   // An editor can remove the column this person sorted by.
   const sort = chosenSort && query.columns.some(({ id }) => id === chosenSort.columnId) ? chosenSort : null;
 
@@ -48,5 +48,5 @@ export const useResponseTablePages = <TPage extends TResponseTablePage>({
       : {}),
   });
 
-  return { pages, sort, setSort };
+  return { pages, sort, setSort: setChosenSort };
 };

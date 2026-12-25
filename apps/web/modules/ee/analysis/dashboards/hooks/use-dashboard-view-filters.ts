@@ -201,7 +201,9 @@ export const useDashboardViewFilters = ({
     [applyView, chosenView.picks, openFilters, picks]
   );
   const handleFiltersChange = useCallback(
-    (personal: TDashboardFilterState[]) => void handleViewChange(personal, {}),
+    (personal: TDashboardFilterState[]) => {
+      handleViewChange(personal, {});
+    },
     [handleViewChange]
   );
   /** Change the person's own values of one Open filter; an empty list is All. `false` when they do not fit. */
@@ -218,7 +220,9 @@ export const useDashboardViewFilters = ({
     [applyView, chosenView.picks, personalFilters, picks]
   );
   /** Drop the person's own filters and put every Open filter back to its defaults. */
-  const clearFilters = useCallback(() => void applyView({ personal: [], picks: {} }, {}), [applyView]);
+  const clearFilters = useCallback(() => {
+    applyView({ personal: [], picks: {} }, {});
+  }, [applyView]);
 
   return {
     dateFilter,

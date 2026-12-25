@@ -109,7 +109,9 @@ export const useOpenDashboardFilters = ({
         defaultValues: filter.values,
       })),
       hint: t("workspace.analysis.dashboards.open_filter_hint"),
-      onChange: (id, values) => void handleOpenPickChange(id, values),
+      onChange: (id, values) => {
+        handleOpenPickChange(id, values);
+      },
       onRemove: canEdit ? removeForEveryone : undefined,
       onMakeDefault: canEdit ? (id, values) => void makeDefault(id, values) : undefined,
     }),

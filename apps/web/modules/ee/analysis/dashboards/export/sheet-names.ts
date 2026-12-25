@@ -11,6 +11,13 @@ const cut = (text: string, max: number): string => {
   return result.trimEnd();
 };
 
+/** `text` without the apostrophes at its end. */
+const withoutTrailingApostrophes = (text: string): string => {
+  let end = text.length;
+  while (text[end - 1] === "'") end -= 1;
+  return text.slice(0, end);
+};
+
 /** Excel refuses `\ / ? * [ ] :` in a name, one that starts or ends with an apostrophe, and "History". */
 const cleanSheetName = (name: string, fallback: string): string => {
   const readable = name
@@ -19,7 +26,7 @@ const cleanSheetName = (name: string, fallback: string): string => {
     .replaceAll(/\s+/g, " ")
     .trim()
     .replace(/^'+/, "");
-  const cleaned = cut(readable, MAX_SHEET_NAME_LENGTH).replace(/'+$/, "").trim();
+  const cleaned = withoutTrailingApostrophes(cut(readable, MAX_SHEET_NAME_LENGTH)).trim();
   if (cleaned === "") return fallback;
   return cleaned.toLowerCase() === "history" ? `${cleaned} 1` : cleaned;
 };
@@ -33,9 +40,11 @@ export const toSheetNames = (names: readonly string[], fallback: string): string
   return names.map((name) => {
     const base = cleanSheetName(name, fallback);
     let candidate = base;
-    for (let count = 2; taken.has(candidate.toLowerCase()); count += 1) {
+    let count = 2;
+    while (taken.has(candidate.toLowerCase())) {
       const suffix = ` (${count})`;
       candidate = `${cut(base, MAX_SHEET_NAME_LENGTH - suffix.length)}${suffix}`;
+      count += 1;
     }
     taken.add(candidate.toLowerCase());
     return candidate;
