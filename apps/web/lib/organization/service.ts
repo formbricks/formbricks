@@ -14,7 +14,6 @@ import {
   TOrganizationUpdateInput,
   ZOrganizationCreateInput,
 } from "@formbricks/types/organizations";
-import { TUserNotificationSettings } from "@formbricks/types/user";
 import { lookupAuthorizedOrganizationIds } from "@/lib/authorization/resource-list";
 import { reconcileApiKeyRelationships } from "@/lib/authzed/api-key";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
@@ -28,6 +27,7 @@ import { cache } from "@/lib/cache";
 import { invalidateWorkspaceStates } from "@/lib/cache/invalidate-workspace-states";
 import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
 import { getDefaultOrganizationBilling, mapOrganization, select } from "@/lib/organization/organization-row";
+import { lockUserNotificationSettings } from "@/lib/user/notification-settings";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
 import { loggableError } from "@/lib/utils/loggable-error";
@@ -122,11 +122,8 @@ export const getOrganization = reactCache(async (organizationId: string): Promis
   }
 });
 
-// Serialize changes without blocking the key-share locks that concurrent survey inserts take on the creator.
 const lockNotificationSettings = async (tx: Prisma.TransactionClient, userId: string) => {
-  const [user] = await tx.$queryRaw<{ notificationSettings: Partial<TUserNotificationSettings> | null }[]>`
-    SELECT "notificationSettings" FROM "User" WHERE id = ${userId} AND "isActive" = true FOR NO KEY UPDATE
-  `;
+  const user = await lockUserNotificationSettings(tx, userId);
   if (!user) throw new ResourceNotFoundError("User", userId);
   return user.notificationSettings;
 };

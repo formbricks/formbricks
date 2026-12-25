@@ -9,7 +9,7 @@ export const GET = withV3ApiWrapper({
     getNotificationSettingsOperation({ authentication, requestId, instance }),
 });
 
-/** `PATCH /api/internal/users/me/notification-settings`: flip one switch; answers with every switch. */
+/** `PATCH /api/internal/users/me/notification-settings`: flip one switch. Only desktop requests get the full view. */
 export const PATCH = withV3ApiWrapper({
   auth: "session",
   schemas: { body: ZNotificationSettingPatchBody },

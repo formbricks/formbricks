@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { randomInt } from "node:crypto";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { waitForAuthzedOutbox } from "./utils/authzed";
 import { clickUntilURL } from "./utils/click-until";
 import { waitForEmailLink } from "./utils/mailbox";
 import { seedPublishedSurvey } from "./utils/seed";
@@ -54,6 +55,7 @@ test.describe("Account settings", () => {
         data: { name: `Account Second Workspace ${run}`, organizationId },
         select: { id: true },
       });
+      await waitForAuthzedOutbox([secondWorkspace.id]);
       const secondSurveys = new RegExp(`/workspaces/${secondWorkspace.id}/surveys`);
 
       await page.goto(`/workspaces/${secondWorkspace.id}/surveys`, { waitUntil: "domcontentloaded" });
@@ -103,15 +105,46 @@ test.describe("Account settings", () => {
         .toMatchObject({ alert: { [survey.id]: true }, unsubscribedOrganizationIds: [organizationId] });
     });
 
-    await test.step("turn the alert off from the link in an alert email", async () => {
-      await page.goto(`/account/settings/notifications?type=alert&elementId=${survey.id}`, {
-        waitUntil: "domcontentloaded",
+    await test.step("confirm both email opt-outs on a phone, including a repeat visit", async () => {
+      await autoSubscribeSwitch().click();
+      await expect(autoSubscribeSwitch()).toBeChecked();
+
+      const desktop = page.viewportSize();
+      await page.setViewportSize({ width: 375, height: 812 });
+      const settings = "/account/settings/notifications";
+      const checkOptOut = async (url: string, message: RegExp, confirm = false) => {
+        await page.goto(url);
+        const action = page.getByRole("button", { name: /Turn off notifications/ });
+        if (confirm) {
+          await expect(action).toBeInViewport({ ratio: 1 });
+          await action.click();
+        }
+        await expect(page.getByRole("status").filter({ hasText: message })).toBeInViewport({ ratio: 1 });
+        await expect(page.getByText("Oops, tiny screen detected!")).toBeHidden();
+        await expect(page.getByRole("link", { name: "Account settings" })).toHaveAttribute("href", settings);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+      };
+
+      const organizationLink = `${settings}?type=unsubscribedOrganizationIds&elementId=${organizationId}`;
+      const surveyLink = `${settings}?type=alert&elementId=${survey.id}`;
+      await checkOptOut(`${settings}?type=unknown&elementId=${survey.id}`, /link is not valid/);
+      await checkOptOut(organizationLink, /not be auto-subscribed/, true);
+      expect((await storedUser(user.id)).notificationSettings).toMatchObject({
+        alert: { [survey.id]: true },
+        unsubscribedOrganizationIds: [organizationId],
+      });
+      await checkOptOut(surveyLink, /not receive any more emails/, true);
+      await checkOptOut(organizationLink, /not be auto-subscribed/);
+      await checkOptOut(surveyLink, /not receive any more emails/);
+      expect((await storedUser(user.id)).notificationSettings).toMatchObject({
+        alert: { [survey.id]: false },
+        unsubscribedOrganizationIds: [organizationId],
       });
 
+      if (desktop) await page.setViewportSize(desktop);
+      await page.getByRole("link", { name: "Account settings" }).click();
       await expect(alertSwitch()).not.toBeChecked();
-      await expect
-        .poll(async () => (await storedUser(user.id)).notificationSettings)
-        .toMatchObject({ alert: { [survey.id]: false }, unsubscribedOrganizationIds: [organizationId] });
+      await expect(autoSubscribeSwitch()).not.toBeChecked();
     });
 
     await test.step("rename yourself", async () => {
