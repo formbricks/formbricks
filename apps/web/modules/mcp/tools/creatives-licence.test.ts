@@ -44,17 +44,19 @@ vi.mock("@/modules/ee/creatives/lib/repository", () => ({
   lockCreativeRecord: vi.fn(),
   findCreativeRecordsPage: vi.fn(),
   runInCreativeTransaction: vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn({})),
-  ensureCreativeLanguages: vi.fn(async () => [{ languageId: "lang_en", default: true, enabled: true }]),
-  findWorkspaceActionClassIds: vi.fn(async () => []),
-  lockDestinationSurvey: vi.fn(async () => null),
+  ensureCreativeLanguages: vi.fn(() =>
+    Promise.resolve([{ languageId: "lang_en", default: true, enabled: true }])
+  ),
+  findWorkspaceActionClassIds: vi.fn(() => Promise.resolve([])),
+  lockDestinationSurvey: vi.fn(() => Promise.resolve(null)),
   insertCreativeRecord: vi.fn(),
   replaceCreativeRecord: vi.fn(),
   updateCreativeLifecycleColumns: vi.fn(),
-  deleteCreativeRecord: vi.fn(async () => undefined),
+  deleteCreativeRecord: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/modules/ee/creatives/lib/stats-repository", () => ({
-  findCreativeDayDeviceCounts: vi.fn(async () => []),
-  findCreativePageCounts: vi.fn(async () => []),
+  findCreativeDayDeviceCounts: vi.fn(() => Promise.resolve([])),
+  findCreativePageCounts: vi.fn(() => Promise.resolve([])),
 }));
 vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() })) },
@@ -205,23 +207,29 @@ const expectNothingWritten = () => {
 beforeEach(() => {
   vi.clearAllMocks();
   const record = buildRecord();
-  vi.mocked(requireV3WorkspaceAccess).mockImplementation(async (_auth, id) => ({
-    workspaceId: id,
-    organizationId,
-  }));
+  vi.mocked(requireV3WorkspaceAccess).mockImplementation((_auth, id) =>
+    Promise.resolve({
+      workspaceId: id,
+      organizationId,
+    })
+  );
   vi.mocked(findCreativeWorkspaceId).mockResolvedValue(workspaceId);
   vi.mocked(findCreativeRecord).mockResolvedValue(record);
   vi.mocked(lockCreativeRecord).mockResolvedValue(record);
-  vi.mocked(updateCreativeLifecycleColumns).mockImplementation(async (_tx, _id, _workspaceId, columns) => ({
-    ...record,
-    ...columns,
-  }));
+  vi.mocked(updateCreativeLifecycleColumns).mockImplementation((_tx, _id, _workspaceId, columns) =>
+    Promise.resolve({
+      ...record,
+      ...columns,
+    })
+  );
   vi.mocked(findCreativeRecordsPage).mockResolvedValue([record]);
   vi.mocked(insertCreativeRecord).mockResolvedValue(record);
-  vi.mocked(replaceCreativeRecord).mockImplementation(async (_tx, _id, _workspaceId, data) => ({
-    ...record,
-    ...(data.row as Partial<TCreativeRecord>),
-  }));
+  vi.mocked(replaceCreativeRecord).mockImplementation((_tx, _id, _workspaceId, data) =>
+    Promise.resolve({
+      ...record,
+      ...(data.row as Partial<TCreativeRecord>),
+    })
+  );
 });
 
 describe("creative tools under the Creatives licence (ENG-6602)", () => {

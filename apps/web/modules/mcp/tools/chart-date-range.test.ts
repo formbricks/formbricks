@@ -80,7 +80,7 @@ describe("relative chart date ranges", () => {
   });
 
   test("presets and explicit ranges pass through as the tools already sent them, with no zone read", async () => {
-    const readTimeZone = vi.fn(async () => "UTC");
+    const readTimeZone = vi.fn(() => Promise.resolve("UTC"));
 
     expect(await resolveMcpChartDateRange("last 7 days", readTimeZone, NOW)).toEqual({
       bodyDateRange: "last 7 days",
@@ -100,7 +100,7 @@ describe("relative chart date ranges", () => {
   });
 
   test("a relative range reads the zone once and resolves to the same days in the body and the query", async () => {
-    const readTimeZone = vi.fn(async () => "Asia/Tokyo");
+    const readTimeZone = vi.fn(() => Promise.resolve("Asia/Tokyo"));
 
     // 20:00 UTC on the 24th is the 25th in Tokyo.
     expect(
