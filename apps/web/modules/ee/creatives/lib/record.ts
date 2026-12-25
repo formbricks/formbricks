@@ -114,7 +114,7 @@ export const getCreativeLanguageRequests = (
     .map(({ code, enabled }) => ({ code, default: false, enabled })),
 ];
 
-export const isSingleUseEnabled = (singleUse: TDestinationSurveyFacts["singleUse"]): boolean =>
+export const isSingleUseEnabled = (singleUse: unknown): boolean =>
   typeof singleUse === "object" &&
   singleUse !== null &&
   !Array.isArray(singleUse) &&

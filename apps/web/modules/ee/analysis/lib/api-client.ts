@@ -453,7 +453,7 @@ export const chartInUseDashboards = (error: unknown): { id: string; name: string
   const dashboards = isPlainRecord(error.details) ? error.details.dashboards : undefined;
   return Array.isArray(dashboards)
     ? dashboards.filter(
-        (dashboard): dashboard is { id: string; name: string } =>
+        (dashboard: { id?: unknown; name?: unknown } | null): dashboard is { id: string; name: string } =>
           typeof dashboard?.id === "string" && typeof dashboard?.name === "string"
       )
     : [];

@@ -17,6 +17,7 @@ import { V3ApiError, parseV3ApiError } from "@/modules/api/lib/v3-client";
 
 export const API_MUTATION_TIMEOUT_MS = 15_000;
 
+type TAbortReason = { name?: unknown } | null | undefined;
 type TSearchParams = Record<string, string | number | boolean | null | undefined>;
 
 /** A path plus its query string, skipping `null`/`undefined` values. */
@@ -58,7 +59,7 @@ const request = async <T>(
     response = await fetch(url, init);
   } catch (error) {
     // A query cancelled by TanStack keeps its own error, which TanStack recognizes and ignores.
-    if (init.signal?.aborted && init.signal.reason?.name === "AbortError") throw error;
+    if (init.signal?.aborted && (init.signal.reason as TAbortReason)?.name === "AbortError") throw error;
     throw transportError(error);
   }
   onResponse?.(response);
