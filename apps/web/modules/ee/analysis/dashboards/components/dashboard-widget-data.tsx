@@ -8,7 +8,11 @@ import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/q
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { type TDashboardChartRead, useChartData } from "../hooks/use-chart-data";
 import { DashboardResponseTable } from "./dashboard-response-table";
-import { DashboardWidgetError, DashboardWidgetUnfilterable } from "./dashboard-widget-notices";
+import {
+  DashboardWidgetError,
+  DashboardWidgetIgnoredFilters,
+  DashboardWidgetUnfilterable,
+} from "./dashboard-widget-notices";
 import { DashboardWidgetSkeleton } from "./dashboard-widget-skeleton";
 
 interface DashboardWidgetDataProps extends TDashboardChartRead {
@@ -60,8 +64,10 @@ function DashboardChartData({
   // The data view reuses the chart builder's table, so the numbers behind a widget read the same
   // way in both places — bare, because the widget's own title bar and body already provide the
   // heading and the scroll container.
-  if (view === "data") {
-    return (
+  // The query as it ran, not the saved one: the option-label lookup only applies when the x-axis
+  // dimension is the effective value_id dimension.
+  const content =
+    view === "data" ? (
       <DataViewer
         data={result.rows}
         optionLabels={result.optionLabels}
@@ -70,21 +76,30 @@ function DashboardChartData({
         query={result.query}
         bare
       />
+    ) : (
+      <ChartRenderer
+        chartType={chartType}
+        data={result.rows}
+        query={result.query}
+        optionLabels={result.optionLabels}
+        fieldLabels={result.fieldLabels}
+        memberLabels={result.memberLabels}
+        config={config}
+        comparison={result.comparison}
+        keyDrivers={result.keyDrivers}
+      />
     );
-  }
 
-  // The query as it ran, not the saved one: the option-label lookup only applies when the x-axis
-  // dimension is the effective value_id dimension.
+  const { keyDrivers } = result;
+  if (!keyDrivers || keyDrivers.ignoredFilters.length === 0) return content;
   return (
-    <ChartRenderer
-      chartType={chartType}
-      data={result.rows}
-      query={result.query}
-      optionLabels={result.optionLabels}
-      fieldLabels={result.fieldLabels}
-      memberLabels={result.memberLabels}
-      config={config}
-      comparison={result.comparison}
-    />
+    <div className="flex h-full flex-col gap-2">
+      <DashboardWidgetIgnoredFilters
+        filters={keyDrivers.ignoredFilters}
+        filterFieldLabel={filterFieldLabel}
+        highlightsPick={view === "chart" && keyDrivers.pickedTopics.length > 0}
+      />
+      <div className="min-h-0 flex-1">{content}</div>
+    </div>
   );
 }

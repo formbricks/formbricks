@@ -3,13 +3,14 @@
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
-import type { TV3ChartComparison } from "@/app/api/v3/charts/lib/resources";
+import type { TV3ChartComparison, TV3KeyDrivers } from "@/app/api/v3/charts/lib/resources";
 import { cn } from "@/lib/cn";
 import { AreaChartView } from "@/modules/ee/analysis/charts/components/area-chart-view";
 import { BarChartView } from "@/modules/ee/analysis/charts/components/bar-chart-view";
 import { BreakdownBars } from "@/modules/ee/analysis/charts/components/breakdown-bars";
 import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-empty-state";
 import { ComparisonLine } from "@/modules/ee/analysis/charts/components/comparison-line";
+import { KeyDriversChart } from "@/modules/ee/analysis/charts/components/key-drivers-chart";
 import { MatrixChart } from "@/modules/ee/analysis/charts/components/matrix-chart";
 import { PieChartView } from "@/modules/ee/analysis/charts/components/pie-chart-view";
 import { ResponseBaseFooter } from "@/modules/ee/analysis/charts/components/response-base-footer";
@@ -70,6 +71,8 @@ interface ChartRendererProps {
   config?: TChartConfig;
   /** The value over an earlier period, which a big number shows its change against. */
   comparison?: TV3ChartComparison;
+  /** How to read the rows of a Key drivers chart; there on no other. */
+  keyDrivers?: TV3KeyDrivers;
 }
 
 type TResponseBase = { key: string; family: TResponseBaseFamily; count: number };
@@ -384,8 +387,12 @@ const measureAxisLabelsFor = (measureKeys: string[], t: TFunction): Record<strin
   return Object.fromEntries(measureKeys.map((key, i) => [key, labels[i]]));
 };
 
-export function ChartRenderer({ fieldLabels, ...props }: Readonly<ChartRendererProps>) {
+export function ChartRenderer({ fieldLabels, keyDrivers, ...props }: Readonly<ChartRendererProps>) {
   const { t } = useTranslation();
+  // Before the shared empty state: its own names the minimum that left every Topic out.
+  if (keyDrivers) {
+    return <KeyDriversChart data={props.data} query={props.query} keyDrivers={keyDrivers} />;
+  }
   // One empty state for every chart type: a result with nothing in it would otherwise read as a
   // "0" big number or a bar chart with a single zero bar (see isChartResultEmpty for the rule).
   if (isChartResultEmpty(props.data, props.query)) {

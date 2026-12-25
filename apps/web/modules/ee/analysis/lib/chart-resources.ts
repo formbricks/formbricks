@@ -3,6 +3,7 @@ import type {
   TV3ChartComparison,
   TV3ChartData,
   TV3ChartResource,
+  TV3KeyDrivers,
   TV3ResponseTable,
 } from "@/app/api/v3/charts/lib/resources";
 import type { TResponseTableSort } from "@/modules/ee/analysis/lib/response-table/query";
@@ -41,6 +42,8 @@ export type TAppChartData = {
   comparison?: TV3ChartComparison;
   /** A Response table's columns, order and paging; its `rows` are then keyed by column (ENG-8564). */
   table?: TV3ResponseTable;
+  /** How to read the rows of a Key drivers chart (ENG-8565). */
+  keyDrivers?: TV3KeyDrivers;
 };
 
 const presentOrUndefined = (labels: Record<string, string> | undefined) =>
@@ -54,6 +57,7 @@ export const toAppChartData = (data: TV3ChartData): TAppChartData => ({
   query: data.query,
   comparison: data.comparison,
   table: data.table,
+  keyDrivers: data.keyDrivers,
 });
 
 /** A date range to read a chart for: a preset, `all-time`, or two ISO calendar dates. */

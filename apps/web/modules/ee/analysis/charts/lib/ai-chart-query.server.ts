@@ -18,7 +18,7 @@ import {
   FEEDBACK_TIME_DIMENSION_IDS,
 } from "@/modules/ee/analysis/lib/schema-definition";
 import { TOPIC_DIMENSION_IDS } from "@/modules/ee/analysis/lib/topic-field-definitions";
-import { CUBE_CHART_TYPE_IDS, type TChartType } from "@/modules/ee/analysis/types/analysis";
+import { GENERATED_CHART_TYPE_IDS, type TChartType } from "@/modules/ee/analysis/types/analysis";
 import { resolveAIDateRange } from "./ai-chart-date-range";
 import { AI_CHART_PROMPT_ERROR_CODE } from "./ai-chart-errors";
 import { getAIChartPromptError } from "./ai-chart-errors.server";
@@ -94,7 +94,7 @@ const buildZFilter = (memberIds: readonly string[]) =>
     });
 
 /** The chart types the model may choose: a Response table is built by hand, its query is not a Cube query. */
-const ZGeneratedChartType = z.enum(CUBE_CHART_TYPE_IDS);
+const ZGeneratedChartType = z.enum(GENERATED_CHART_TYPE_IDS);
 
 /**
  * The structured output the model fills, for one Feedback Dataset: its embedded-data fields are dimensions

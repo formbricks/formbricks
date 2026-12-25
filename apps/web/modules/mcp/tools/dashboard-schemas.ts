@@ -112,13 +112,13 @@ export const ZMcpChartOutput = mcpToolOutput(ZV3ChartResource);
 export const ZMcpChartListOutput = mcpToolOutput(z.array(ZV3ChartResource), ZMcpCursorListMeta);
 
 export const ZMcpChartType = ZChartType.describe(
-  "Chart type: area, bar, pie, big_number, matrix or response_table. A big_number shows one value, so its grouping is dropped. A response_table lists responses and has a query of its own."
+  "Chart type: area, bar, pie, big_number, matrix, response_table or key_drivers. A big_number shows one value, so its grouping is dropped. A response_table lists responses and has a query of its own. key_drivers shows how many points each topic moves NPS or CSAT."
 );
 
 export const ZMcpChartQuery = z
   .record(z.string(), z.unknown())
   .describe(
-    "The chart query in Cube's query format: measures, dimensions, timeDimensions ({ dimension, granularity?, dateRange? }), filters ({ member, operator, values } or { and: [...] } / { or: [...] }), order, limit. Use only field names from list_chart_fields. No timezone: ranges are read in the organization's time zone. Grouped by time alone, a dateRange may span at most 10,000 buckets of its granularity (about 13 months by the hour); use a coarser granularity for longer ranges. A response_table takes { columns, filters, timeDimensions, sort? } instead: up to 15 columns, each { id, type: 'field', field, label? } (collectedAt, sentiment, emotions, topic or an embedded-data field) or { id, type: 'answer', answerType, questionIds, label } with questions of one type from responseTableQuestions; sort is { columnId, direction } on collectedAt, a number answer or embedded data, newest first without it."
+    "The chart query in Cube's query format: measures, dimensions, timeDimensions ({ dimension, granularity?, dateRange? }), filters ({ member, operator, values } or { and: [...] } / { or: [...] }), order, limit. Use only field names from list_chart_fields. No timezone: ranges are read in the organization's time zone. Grouped by time alone, a dateRange may span at most 10,000 buckets of its granularity (about 13 months by the hour); use a coarser granularity for longer ranges. A response_table takes { columns, filters, timeDimensions, sort? } instead: up to 15 columns, each { id, type: 'field', field, label? } (collectedAt, sentiment, emotions, topic or an embedded-data field) or { id, type: 'answer', answerType, questionIds, label } with questions of one type from responseTableQuestions; sort is { columnId, direction } on collectedAt, a number answer or embedded data, newest first without it. key_drivers takes exactly one measure, FeedbackRecords.npsScore or FeedbackRecords.csatScore, and one dimension, FeedbackRecords.responseTopic or FeedbackRecords.responseSubtopic, without granularity, order or limit; config.minimumAnswers (default 30) leaves out topics with fewer answers to the score."
   );
 
 const ZMcpResponseTableCursor = z

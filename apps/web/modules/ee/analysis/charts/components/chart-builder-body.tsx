@@ -7,9 +7,11 @@ import { ChartDisplaySettings } from "@/modules/ee/analysis/charts/components/ch
 import { ChartNameField } from "@/modules/ee/analysis/charts/components/chart-name-field";
 import { ChartPreview } from "@/modules/ee/analysis/charts/components/chart-preview";
 import { ChartTypeSwitch } from "@/modules/ee/analysis/charts/components/chart-type-switch";
+import { KeyDriversBuilder } from "@/modules/ee/analysis/charts/components/key-drivers-builder";
 import { ResponseTableBuilder } from "@/modules/ee/analysis/charts/components/response-table-builder";
 import type { ChartQueryState } from "@/modules/ee/analysis/charts/hooks/use-chart-auto-run";
 import { hasChartDisplaySettings, supportsComparison } from "@/modules/ee/analysis/charts/lib/chart-display";
+import { getQueryShape } from "@/modules/ee/analysis/charts/lib/query-shape";
 import type { AnalyticsResponse, TChartType } from "@/modules/ee/analysis/types/analysis";
 
 interface ChartBuilderBodyProps {
@@ -74,7 +76,7 @@ export function ChartBuilderBody({
     onChartGenerated,
     onQueryStateChange,
   };
-  const isResponseTable = chartType === "response_table";
+  const shape = getQueryShape(chartType);
   const emptyMessages: Partial<Record<TChartType, string>> = {
     matrix: t("workspace.analysis.charts.matrix_empty_prompt"),
     response_table: t("workspace.analysis.charts.response_table_empty_prompt"),
@@ -85,8 +87,11 @@ export function ChartBuilderBody({
       <div className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto px-1 pb-1 lg:pr-3">
         <ChartNameField formId={formId} value={chartName} onChange={onChartNameChange} onSubmit={onSave} />
 
-        {!renameOnly && isResponseTable && <ResponseTableBuilder {...builderProps} />}
-        {!renameOnly && !isResponseTable && (
+        {!renameOnly && shape === "responseTable" && <ResponseTableBuilder {...builderProps} />}
+        {!renameOnly && shape === "keyDrivers" && (
+          <KeyDriversBuilder {...builderProps} config={chartConfig} onConfigChange={onChartConfigChange} />
+        )}
+        {!renameOnly && shape === "cube" && (
           <AdvancedChartBuilder
             {...builderProps}
             compareWith={supportsComparison(chartType) ? chartConfig.compareWith : undefined}
@@ -98,7 +103,7 @@ export function ChartBuilderBody({
         className="min-h-0 min-w-0"
         workspaceId={workspaceId}
         feedbackDirectoryId={feedbackDirectoryId}
-        hasDataTab={!isResponseTable}
+        hasDataTab={shape !== "responseTable"}
         chartData={chartData}
         config={chartConfig}
         isLoading={isLoadingChart || queryState.isLoading || isAwaitingFirstRun}

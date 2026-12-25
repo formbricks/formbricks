@@ -31,6 +31,10 @@ export const supportsEmptyValues = (chartType: TChartType | undefined): boolean 
 /** Only a big number has the one value an earlier period can be set against (ENG-8562). */
 export const supportsComparison = (chartType: TChartType | undefined): boolean => chartType === "big_number";
 
+/** Only Key drivers leaves out a group with too few answers (ENG-8565). */
+export const supportsMinimumAnswers = (chartType: TChartType | undefined): boolean =>
+  chartType === "key_drivers";
+
 /**
  * Whether a chart type has any display setting at all. The settings strip under the preview is only
  * rendered when it would hold something, so it never appears as an empty band.
@@ -116,6 +120,7 @@ export const sanitizeChartDisplay = (
     stacked,
     showEmptyValues,
     compareWith,
+    minimumAnswers,
     ...rest
   } = config ?? {};
 
@@ -128,5 +133,6 @@ export const sanitizeChartDisplay = (
     ...keepIf(supportsBarLayout(chartType), "stacked", stacked),
     ...keepIf(supportsEmptyValues(chartType), "showEmptyValues", showEmptyValues),
     ...keepIf(supportsComparison(chartType), "compareWith", compareWith),
+    ...keepIf(supportsMinimumAnswers(chartType), "minimumAnswers", minimumAnswers),
   };
 };

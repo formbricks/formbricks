@@ -69,6 +69,7 @@ const TYPES_AFTER_UPGRADE: Partial<Record<TChartType, string>> = {
   matrix: "Matrix charts",
   // Newer than the online upgrade, whose old pods would fail on a chart of a type they do not know.
   response_table: "Response tables",
+  key_drivers: "Key drivers charts",
 };
 
 /**

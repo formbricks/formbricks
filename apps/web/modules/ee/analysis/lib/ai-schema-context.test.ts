@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DATE_RANGE_PRESETS } from "@/lib/date-ranges";
-import { CUBE_CHART_TYPE_IDS } from "@/modules/ee/analysis/types/analysis";
+import { GENERATED_CHART_TYPE_IDS } from "@/modules/ee/analysis/types/analysis";
 import {
   MAX_PROMPT_ANSWER_QUESTIONS,
   MAX_PROMPT_EMBEDDED_FIELDS,
@@ -88,7 +88,7 @@ describe("AI schema context", () => {
     const guideline = context.split("\n").find((line) => line.includes("most appropriate chart type"));
 
     expect(guideline).toBeDefined();
-    for (const id of CUBE_CHART_TYPE_IDS) {
+    for (const id of GENERATED_CHART_TYPE_IDS) {
       expect(guideline).toContain(`\`${id}\``);
     }
     // Its query is not a Cube query, so it is built by hand (ADR-0119).

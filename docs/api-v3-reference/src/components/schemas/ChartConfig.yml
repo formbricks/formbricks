@@ -37,6 +37,13 @@ properties:
       and "last month" with the whole month before it, quarters and years alike; any other range compares with
       the same length right before it. `samePeriodLastYear`: the same dates one year earlier. Needs a date
       range on the chart or in the request.
+  minimumAnswers:
+    type: integer
+    minimum: 1
+    maximum: 10000
+    description: >-
+      Key drivers charts. How many NPS or CSAT answers a topic needs to be shown; topics with fewer are left
+      out. Defaults to 30.
   colors:
     type: array
     maxItems: 50

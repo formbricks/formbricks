@@ -21,11 +21,13 @@ properties:
       - big_number
       - matrix
       - response_table
+      - key_drivers
     description: The chart type. A `big_number` shows one value, so its grouping is dropped.
   query:
     $ref: ./ChartQueryByType.yml
   config:
-    description: Display settings, as a create takes them. Only `compareWith` changes the answer.
+    description: >-
+      Display settings, as a create takes them. Only `compareWith` and `minimumAnswers` change the answer.
     allOf:
       - $ref: ./ChartConfig.yml
   dateRange:

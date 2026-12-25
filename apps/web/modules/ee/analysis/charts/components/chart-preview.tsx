@@ -98,7 +98,7 @@ export function ChartPreview({
     }
 
     // The builder is where the settings change, so its empty state says to change them.
-    if (isEmptyResult) {
+    if (isEmptyResult && !chartData.keyDrivers) {
       return <ChartEmptyState message={t("workspace.analysis.charts.no_data_returned")} />;
     }
 
@@ -127,6 +127,7 @@ export function ChartPreview({
               memberLabels={chartData.memberLabels}
               config={config}
               comparison={chartData.comparison}
+              keyDrivers={chartData.keyDrivers}
             />
           </ChartErrorBoundary>
         </TabsContent>

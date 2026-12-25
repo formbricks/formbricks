@@ -29,9 +29,10 @@ properties:
       - big_number
       - matrix
       - response_table
+      - key_drivers
     description: >-
-      `matrix` and `response_table` are refused with 422 while an instance's online upgrade is
-      unfinished.
+      `matrix`, `response_table` and `key_drivers` are refused with 422 while an instance's online
+      upgrade is unfinished.
   query:
     $ref: ./ChartQueryByType.yml
   config:

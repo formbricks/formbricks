@@ -31,11 +31,13 @@ import {
 import { toEarlierPeriodQuery } from "@/modules/ee/analysis/lib/comparison-period";
 import { collectEmbeddedMemberNames } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import type { TDatasetChartFields } from "@/modules/ee/analysis/lib/field-catalog";
+import { validateKeyDriversQuery } from "@/modules/ee/analysis/lib/key-drivers/validator";
 import { runChartQuery } from "@/modules/ee/analysis/lib/run-chart-query";
 import { getResponseBaseMeasureId } from "@/modules/ee/analysis/lib/schema-definition";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { type TV3ChartOperationContext, loadAuthorizedChart } from "./access";
 import { loadDatasetChartFields } from "./dataset-fields";
+import { type TIgnoredTopicFilters, readKeyDrivers } from "./key-drivers-operations";
 import { refuseChartQuery, refuseTopicsUnavailable } from "./problems";
 import {
   applyChartQueryRateLimit,
@@ -112,6 +114,31 @@ const loadComparison = async (
   };
 };
 
+/** A chart's rows, the label maps to read them with, and what only its type answers with. */
+const readChart = async (
+  run: Parameters<typeof runChartQuery>[0],
+  type: TChartType,
+  config: TChartConfig | undefined,
+  ignoredTopicFilters: TIgnoredTopicFilters | undefined
+): Promise<Omit<TV3ChartData, "memberLabels">> => {
+  if (type === "key_drivers") {
+    const result = await readKeyDrivers(run, config, ignoredTopicFilters);
+    return { ...result, optionLabels: {}, fieldLabels: {}, query: run.query };
+  }
+  // One clock for both periods, or "last 24 hours" would be compared with hours it has moved past.
+  const now = new Date();
+  const { rows, optionLabels = {}, fieldLabels = {}, effectiveQuery } = await runChartQuery(run);
+  // After the chart's own query, not beside it: both run in the one slot this read holds.
+  const comparison = await loadComparison(run, type, config, now);
+  return {
+    rows: rows as TV3ChartData["rows"],
+    optionLabels,
+    fieldLabels,
+    query: effectiveQuery,
+    ...(comparison ? { comparison } : {}),
+  };
+};
+
 const refuseSortAndCursor = (paging: TResponseTablePaging): InvalidParam => ({
   name: paging.sort === undefined ? "cursor" : "sortColumn",
   reason:
@@ -142,6 +169,7 @@ export async function runV3ChartQuery({
   respond = (data) => data,
   viewerAccess,
   paging,
+  ignoredTopicFilters,
 }: {
   access: V3WorkspaceContext;
   datasetId: string;
@@ -158,13 +186,15 @@ export async function runV3ChartQuery({
    * and its filter values must be current labels (ENG-6989). A saved chart is read without the check.
    */
   checkTopics?: boolean;
-  /** The chart's display settings, read for the one that changes the answer: `compareWith`. */
+  /** The chart's display settings, read for those that change the answer: `compareWith`, `minimumAnswers`. */
   config?: TChartConfig;
   respond?: (data: TV3ChartData) => object;
   /** Dashboard Viewer access (ADR-0061) the query runs under; only dashboard-bound reads pass it. */
   viewerAccess?: NonNullable<Parameters<typeof runChartQuery>[0]["viewerAccess"]>;
   /** The order and page of a Response table; every other chart has neither. */
   paging?: TResponseTablePaging;
+  /** The caller's Topic filters a Key drivers chart was read without. */
+  ignoredTopicFilters?: TIgnoredTopicFilters;
 }): Promise<Response> {
   // Reads take the relative ranges older charts were saved with: a saved chart's, and a preview of one being
   // edited in the builder. Nothing is saved here; a write keeps such a range only if its chart already had it.
@@ -201,7 +231,8 @@ export async function runV3ChartQuery({
     return refuseChartQuery([refuseSortAndCursor(paging)], context, "This chart has no pages or sort order");
   }
 
-  const validated = validateChartQuery(query, { timeBuckets: false, legacyDateRanges: true, dataset });
+  const validate = type === "key_drivers" ? validateKeyDriversQuery : validateChartQuery;
+  const validated = validate(query, { timeBuckets: false, legacyDateRanges: true, dataset });
   const invalidParams: InvalidParam[] = [
     ...(validated.ok ? [] : validated.issues),
     ...(requested.ok ? [] : requested.issues),
@@ -231,30 +262,21 @@ export async function runV3ChartQuery({
 
   return withChartQuerySlot(context, async () => {
     try {
-      const input = {
-        query: runnable,
-        datasetId,
-        workspaceId: access.workspaceId,
-        organizationId: access.organizationId,
-        actor,
-        source,
-        viewerAccess,
-      };
-      // One clock for both periods, or "last 24 hours" would be compared with hours it has moved past.
-      const now = new Date();
-      const run = await runChartQuery(input);
-
-      // After the chart's own query, not beside it: both run in the one slot this read holds.
-      const comparison = await loadComparison(input, type, config, now);
-
-      const data: TV3ChartData = {
-        rows: run.rows as TV3ChartData["rows"],
-        optionLabels: run.optionLabels ?? {},
-        fieldLabels: run.fieldLabels ?? {},
-        memberLabels: getMemberLabels(run.effectiveQuery, dataset),
-        query: run.effectiveQuery,
-        ...(comparison ? { comparison } : {}),
-      };
+      const chart = await readChart(
+        {
+          query: runnable,
+          datasetId,
+          workspaceId: access.workspaceId,
+          organizationId: access.organizationId,
+          actor,
+          source,
+          viewerAccess,
+        },
+        type,
+        config,
+        ignoredTopicFilters
+      );
+      const data: TV3ChartData = { ...chart, memberLabels: getMemberLabels(chart.query, dataset) };
       return successResponse(respond(data), { requestId: context.requestId });
     } catch (error) {
       if (error instanceof CubeQueryError) return cubeFailure(error, context);

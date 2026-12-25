@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
-import type { TV3ChartComparison, TV3ResponseTable } from "@/app/api/v3/charts/lib/resources";
+import type { TV3ChartComparison, TV3KeyDrivers, TV3ResponseTable } from "@/app/api/v3/charts/lib/resources";
 import { getChartApiErrorMessage, previewChart } from "@/modules/ee/analysis/lib/api-client";
 import type { TChartDataRow, TChartLabelMaps, TChartType } from "@/modules/ee/analysis/types/analysis";
 
@@ -15,6 +15,7 @@ export interface QueryResult extends TChartLabelMaps {
   data: TChartDataRow[];
   comparison?: TV3ChartComparison;
   table?: TV3ResponseTable;
+  keyDrivers?: TV3KeyDrivers;
 }
 
 /** The chart builder's live preview, through `POST /api/v3/charts/preview`. */
@@ -88,6 +89,7 @@ export function useChartQuery(
         data: result.rows,
         comparison: result.comparison,
         table: result.table,
+        keyDrivers: result.keyDrivers,
         ...(result.optionLabels ? { optionLabels: result.optionLabels } : {}),
         ...(result.fieldLabels ? { fieldLabels: result.fieldLabels } : {}),
         ...(result.memberLabels ? { memberLabels: result.memberLabels } : {}),

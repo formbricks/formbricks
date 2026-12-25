@@ -8021,6 +8021,8 @@ paths:
         A `response_table` chart answers one row per response, 25 a page, with its columns, order and next
         cursor in `table`.
 
+        A `key_drivers` chart answers one row per topic with enough answers, and `keyDrivers`.
+
         Dashboards read their widgets' data through
         `GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data`, which also applies the
         dashboard's filter picks.
@@ -9017,6 +9019,10 @@ paths:
 
         A `response_table` chart answers one row per response, 25 a page (`table`). The filters and the date
         range choose which responses are listed; each row still shows all of its columns.
+
+        A `key_drivers` chart leaves out the request's own Topic, Subtopic, Response topic and Response subtopic
+        filters and names them in `keyDrivers.ignoredFilters`; `keyDrivers.pickedTopics` are the rows they pick.
+        The dashboard's locked filters and every other filter still apply.
 
         A chart that is not a widget on the dashboard answers 404, whether it exists elsewhere or not.
         Needs read access to the dashboard's workspace and to the chart's Feedback Dataset. Counts
@@ -25035,7 +25041,7 @@ components:
             - $ref: '#/components/schemas/ResponseTableSort'
       additionalProperties: false
     ChartQueryByType:
-      description: A `response_table` chart takes a Response table query, every other type a chart query. A query of the other kind is refused with 422, so send a new one along when an update switches between them.
+      description: A `response_table` chart takes a Response table query, every other type a chart query. A query of the other kind is refused with 422, so send a new one along when an update switches between them. A `key_drivers` chart takes a chart query with exactly one measure, `FeedbackRecords.npsScore` or `FeedbackRecords.csatScore`, and one dimension, `FeedbackRecords.responseTopic` or `FeedbackRecords.responseSubtopic`, without a granularity, order or limit.
       oneOf:
         - $ref: '#/components/schemas/ChartQuery'
         - $ref: '#/components/schemas/ResponseTableQuery'
@@ -25083,6 +25089,11 @@ components:
             - previousPeriod
             - samePeriodLastYear
           description: 'Big number charts. Compares the value with an earlier period, returned as `comparison`; leave it out for no comparison. `previousPeriod`: "this month" on 25 December compares 1–25 December with 1–25 November and "last month" with the whole month before it, quarters and years alike; any other range compares with the same length right before it. `samePeriodLastYear`: the same dates one year earlier. Needs a date range on the chart or in the request.'
+        minimumAnswers:
+          type: integer
+          minimum: 1
+          maximum: 10000
+          description: Key drivers charts. How many NPS or CSAT answers a topic needs to be shown; topics with fewer are left out. Defaults to 30.
         colors:
           type: array
           maxItems: 50
@@ -25165,6 +25176,7 @@ components:
             - big_number
             - matrix
             - response_table
+            - key_drivers
         query:
           $ref: '#/components/schemas/ChartQueryByType'
         config:
@@ -25232,7 +25244,8 @@ components:
             - big_number
             - matrix
             - response_table
-          description: '`matrix` and `response_table` are refused with 422 while an instance''s online upgrade is unfinished.'
+            - key_drivers
+          description: '`matrix`, `response_table` and `key_drivers` are refused with 422 while an instance''s online upgrade is unfinished.'
         query:
           $ref: '#/components/schemas/ChartQueryByType'
         config:
@@ -25488,11 +25501,12 @@ components:
             - big_number
             - matrix
             - response_table
+            - key_drivers
           description: The chart type. A `big_number` shows one value, so its grouping is dropped.
         query:
           $ref: '#/components/schemas/ChartQueryByType'
         config:
-          description: Display settings, as a create takes them. Only `compareWith` changes the answer.
+          description: Display settings, as a create takes them. Only `compareWith` and `minimumAnswers` change the answer.
           allOf:
             - $ref: '#/components/schemas/ChartConfig'
         dateRange:
@@ -25649,6 +25663,53 @@ components:
           description: The organization's display time zone.
           example: Europe/Berlin
       additionalProperties: false
+    KeyDrivers:
+      type: object
+      description: How to read a Key drivers chart's `rows`. Each row is one topic or subtopic, keyed by the chart's dimension, with `impact` (the score of all responses minus the score of the responses that don't mention it, in points), its own score and its number of answers to that score. The strongest negative impact comes first. Only on a `key_drivers` chart.
+      required:
+        - minimumAnswers
+        - score
+        - answers
+        - mentionedByAll
+        - ignoredFilters
+        - pickedTopics
+      properties:
+        minimumAnswers:
+          type: integer
+          description: Topics with fewer answers to the score are left out.
+        score:
+          type:
+            - number
+            - 'null'
+          description: The score of all responses; `null` when none answered.
+        answers:
+          type: integer
+          description: How many answers that score is made of, with or without a comment.
+        mentionedByAll:
+          type: array
+          description: 'Topics with enough answers that are left out because every response mentions them, so there is nothing to compare them with: under a locked filter on one topic, that topic.'
+          items:
+            type: string
+        ignoredFilters:
+          type: array
+          description: The caller's own Topic, Subtopic, Response topic and Response subtopic filters. The chart leaves them out, because it compares every topic; the dashboard's locked filters always apply.
+          items:
+            type: object
+            required:
+              - id
+              - label
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+            additionalProperties: false
+        pickedTopics:
+          type: array
+          description: The topics among `rows` that those filters pick, to highlight.
+          items:
+            type: string
+      additionalProperties: false
     ChartData:
       type: object
       description: 'What a chart query returns: one row per group, keyed by field name, the label maps to display stored ids with, and the query as it ran.'
@@ -25673,6 +25734,8 @@ components:
           $ref: '#/components/schemas/ChartComparison'
         table:
           $ref: '#/components/schemas/ResponseTable'
+        keyDrivers:
+          $ref: '#/components/schemas/KeyDrivers'
       additionalProperties: false
     ChartUpdateRequest:
       type: object
@@ -25692,6 +25755,7 @@ components:
             - big_number
             - matrix
             - response_table
+            - key_drivers
         query:
           $ref: '#/components/schemas/ChartQueryByType'
         config:
@@ -26435,6 +26499,8 @@ components:
           $ref: '#/components/schemas/ChartComparison'
         table:
           $ref: '#/components/schemas/ResponseTable'
+        keyDrivers:
+          $ref: '#/components/schemas/KeyDrivers'
         unfilterableFilters:
           type: array
           items:

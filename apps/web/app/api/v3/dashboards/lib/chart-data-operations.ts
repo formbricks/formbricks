@@ -43,6 +43,7 @@ import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dash
 import { getDatasetFieldMatcher } from "@/modules/ee/analysis/dashboards/lib/dataset-fields";
 import { chartExcludesTextAnswers } from "@/modules/ee/analysis/dashboards/lib/enrichment-filters";
 import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
+import { splitTopicFilters } from "@/modules/ee/analysis/lib/key-drivers/topic-picks";
 import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import { getViewerAccessClaimForDataset } from "@/modules/ee/dashboard-access/lib/viewer-data-access";
 import { getReadablePageIdsCached, refuseUnlessDashboardOpenable } from "./dashboard-read-access";
@@ -129,8 +130,6 @@ export const refuseUnlessDashboardDatasetReadable = async (
   );
   return decided instanceof Response ? decided : null;
 };
-
-/** The page of a Response table no response can be on. */
 
 /** A chart that is not a widget on the dashboard: the same 404 whether it exists elsewhere or not at all. */
 const chartNotOnDashboard = (chartId: string, { requestId, instance }: TV3ChartOperationContext): Response =>
@@ -258,9 +257,15 @@ export async function getV3DashboardChartData({
         invalid_params: pickIssues,
       });
     }
+    // Key drivers compares every Topic, so the caller's own Topic filters are left out of it (ADR-0026).
+    const type = resolveChartType(chart.type);
+    const topicFilters =
+      type === "key_drivers"
+        ? splitTopicFilters(requestFilters, query.picks ?? {})
+        : { applied: requestFilters, ignored: [] };
     const { filters: dashboardFilters, picks } = withLockedFilters(
       row.filters,
-      requestFilters,
+      topicFilters.applied,
       query.picks ?? {}
     );
     const timeZone = await getOrganizationReportingTimeZone(access.organizationId);
@@ -308,7 +313,7 @@ export async function getV3DashboardChartData({
     return await runV3ChartQuery({
       access,
       datasetId: chart.feedbackDirectoryId,
-      type: resolveChartType(chart.type),
+      type,
       query: chart.query,
       config: chart.config as TChartConfig,
       dateRange: requestedDateRangeOf(query),
@@ -318,6 +323,7 @@ export async function getV3DashboardChartData({
       respond,
       context,
       paging: responseTablePagingOf(query),
+      ignoredTopicFilters: { filters: topicFilters.ignored, picks },
       viewerAccess:
         (await getViewerAccessClaimForDataset(getViewerAccessReader(access), chart.feedbackDirectoryId)) ??
         undefined,

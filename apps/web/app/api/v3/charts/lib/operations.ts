@@ -2,6 +2,7 @@ import "server-only";
 import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
+import type { TChartQuery } from "@formbricks/types/analysis";
 import { InvalidInputError } from "@formbricks/types/errors";
 import {
   refuseUnlessFeedbackDatasetAccess,
@@ -31,6 +32,8 @@ import {
   validateChartQuery,
 } from "@/modules/ee/analysis/lib/chart-query-validator";
 import type { TDatasetChartFields } from "@/modules/ee/analysis/lib/field-catalog";
+import { readKeyDriversQuery } from "@/modules/ee/analysis/lib/key-drivers/query";
+import { validateKeyDriversQuery } from "@/modules/ee/analysis/lib/key-drivers/validator";
 import { validateResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/validator";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { type TV3ChartOperationContext, getSessionUserId, loadAuthorizedChart } from "./access";
@@ -225,18 +228,31 @@ export async function createV3Chart({
   }
 }
 
-/** A chart query against its type: a Response table's has a shape and a validator of its own (ADR-0119). */
+/** The chart types that ask more of a query, or, a Response table, another shape (ADR-0119). */
+const VALIDATORS: Partial<
+  Record<TChartType, typeof validateResponseTableQuery | typeof validateKeyDriversQuery>
+> = {
+  response_table: validateResponseTableQuery,
+  key_drivers: validateKeyDriversQuery,
+};
+
+/** A chart query against its type. */
 const validateQueryForType = (
   type: TChartType,
   query: unknown,
   options: { legacyDateRanges?: TLegacyDateRanges; dataset: TDatasetChartFields | undefined }
-) =>
-  type === "response_table" ? validateResponseTableQuery(query, options) : validateChartQuery(query, options);
+) => VALIDATORS[type]?.(query, options) ?? validateChartQuery(query, options);
 
 const QUERY_NEEDED_FOR_TYPE: TChartQueryIssue = {
   name: "type",
   reason:
     "A Response table's query names columns and other charts' name fields, so send the new query together with this type.",
+};
+
+const QUERY_NEEDED_FOR_KEY_DRIVERS: TChartQueryIssue = {
+  name: "type",
+  reason:
+    "Key drivers takes one NPS or CSAT score by Response topic or Response subtopic, which this chart's query is not, so send the new query together with this type.",
 };
 
 /** The string date ranges a stored chart query holds, read defensively: it is a JSON column. */
@@ -279,6 +295,8 @@ const chartUpdateOf = (
     data.query = validated.query;
   } else if ((type === "response_table") !== (stored.type === "response_table")) {
     return { ok: false, issues: [QUERY_NEEDED_FOR_TYPE] };
+  } else if (type === "key_drivers" && !readKeyDriversQuery(stored.query as TChartQuery)) {
+    return { ok: false, issues: [QUERY_NEEDED_FOR_KEY_DRIVERS] };
   }
   return { ok: true, data };
 };

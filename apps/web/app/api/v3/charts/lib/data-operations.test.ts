@@ -193,6 +193,79 @@ describe("chart queries within budget", () => {
       });
     });
 
+    describe("Key drivers (ENG-8565)", () => {
+      const TOPIC = "FeedbackRecords.responseTopic";
+      const SENTIMENT = { member: "FeedbackRecords.sentiment", operator: "equals", values: ["positive"] };
+      const counts = (answers: number, promoters: number, detractors: number) => ({
+        "FeedbackRecords.npsCount": answers,
+        "FeedbackRecords.promoterCount": promoters,
+        "FeedbackRecords.detractorCount": detractors,
+      });
+      const drivers = (overrides: Record<string, unknown> = {}) =>
+        preview({
+          type: "key_drivers",
+          query: {
+            measures: ["FeedbackRecords.npsScore"],
+            dimensions: [TOPIC],
+            filters: [SENTIMENT],
+            timeDimensions: [{ dimension: COLLECTED_AT, dateRange: "this year" }],
+          },
+          ...overrides,
+        });
+      const answer = () => {
+        vi.mocked(runChartQuery)
+          .mockResolvedValueOnce({ rows: [counts(100, 50, 30)], effectiveQuery: {} })
+          .mockResolvedValueOnce({
+            rows: [
+              { [TOPIC]: "Billing", ...counts(40, 10, 25) },
+              { [TOPIC]: "Loyalty", ...counts(29, 20, 1) },
+            ],
+            effectiveQuery: {},
+          });
+      };
+      const dataOf = async (response: Response) =>
+        z.object({ data: ZV3ChartData }).parse(await response.json()).data;
+
+      test("asks for every response and for each Topic under the same filters and range", async () => {
+        answer();
+        const data = await dataOf(await drivers());
+
+        const [totals, byTopic] = vi.mocked(runChartQuery).mock.calls.map(([input]) => input);
+        expect(totals.query.dimensions).toBeUndefined();
+        expect(totals.query.filters).toEqual([SENTIMENT]);
+        expect(byTopic).toEqual({ ...totals, query: { ...totals.query, dimensions: [TOPIC] } });
+
+        // All 100: 50 − 30 = 20. Without Billing 60: 40 − 5 = 58.33. Loyalty has 29 answers, one too few.
+        expect(data.rows.map((row) => row[TOPIC])).toEqual(["Billing"]);
+        expect(data.rows[0].impact).toBeCloseTo(-38.333, 2);
+        expect(data.keyDrivers).toEqual({
+          minimumAnswers: 30,
+          score: 20,
+          answers: 100,
+          mentionedByAll: [],
+          ignoredFilters: [],
+          pickedTopics: [],
+        });
+      });
+
+      test("takes the chart's own minimum", async () => {
+        answer();
+        const data = await dataOf(await drivers({ config: { minimumAnswers: 29 } }));
+        expect(data.rows.map((row) => row[TOPIC])).toEqual(["Billing", "Loyalty"]);
+      });
+
+      test("refuses a query that is no score by topic", async () => {
+        const response = await drivers({
+          query: { measures: ["FeedbackRecords.count"], dimensions: [TOPIC] },
+        });
+        expect(response.status).toBe(422);
+        expect((await problemOf(response)).invalid_params?.map(({ name }) => name)).toEqual([
+          "query.measures",
+        ]);
+        expect(runChartQuery).not.toHaveBeenCalled();
+      });
+    });
+
     test("holds no slot for a query the validator refuses", async () => {
       vi.mocked(acquireInFlightSlot).mockClear();
       expect((await preview({ query: { measures: ["FeedbackRecords.nope"] } })).status).toBe(422);

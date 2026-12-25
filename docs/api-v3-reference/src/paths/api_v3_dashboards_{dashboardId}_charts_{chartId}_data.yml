@@ -24,6 +24,10 @@ get:
     A `response_table` chart answers one row per response, 25 a page (`table`). The filters and the date
     range choose which responses are listed; each row still shows all of its columns.
 
+    A `key_drivers` chart leaves out the request's own Topic, Subtopic, Response topic and Response subtopic
+    filters and names them in `keyDrivers.ignoredFilters`; `keyDrivers.pickedTopics` are the rows they pick.
+    The dashboard's locked filters and every other filter still apply.
+
     A chart that is not a widget on the dashboard answers 404, whether it exists elsewhere or not.
     Needs read access to the dashboard's workspace and to the chart's Feedback Dataset. Counts
     against the chart-query budget (600 per minute, 20 at once, per user or API key), not the v3

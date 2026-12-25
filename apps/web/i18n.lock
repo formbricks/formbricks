@@ -2070,6 +2070,7 @@ checksums:
     workspace/analysis/charts/chart_type_area: 5d5650c423a4066d5165f5620184bc69
     workspace/analysis/charts/chart_type_bar: 06c6871083f76c237d5881f91789885b
     workspace/analysis/charts/chart_type_big_number: c4cfaeb80bce1d845f93449d8d981af4
+    workspace/analysis/charts/chart_type_key_drivers: 23b8a9117b7423725458c3bb29ffe240
     workspace/analysis/charts/chart_type_matrix: ff18f26a7020ec89bef25eee6aa800f8
     workspace/analysis/charts/chart_type_not_supported: 0f1c7c7a3feabe6aa7ecd18bdd9b8277
     workspace/analysis/charts/chart_type_pie: f76d0aa04be86a2bc36e87908c503316
@@ -2251,6 +2252,24 @@ checksums:
     workspace/analysis/charts/is_any_of: 692ceecb91b61066de37aa869014e7b6
     workspace/analysis/charts/is_not_set: 906801489132487ef457652af4835142
     workspace/analysis/charts/is_set: 9850468156356f95884bbaf56b6687aa
+    workspace/analysis/charts/key_drivers_by_subtopic: 4f6aeecbaa76e3facbc5f0a6a24ab828
+    workspace/analysis/charts/key_drivers_by_topic: 7f542b783cd528f00f4f485e35b48dc1
+    workspace/analysis/charts/key_drivers_empty_csat_subtopic: 8255bec80c38bc57fb1dec66034892f9
+    workspace/analysis/charts/key_drivers_empty_csat_topic: 656df27463d835ec2ba5df851f0159dc
+    workspace/analysis/charts/key_drivers_empty_nps_subtopic: 905e5e2521341f35703abd8ad6b5c58e
+    workspace/analysis/charts/key_drivers_empty_nps_topic: 5f74b0e6e951d03d07d6f216c5c91045
+    workspace/analysis/charts/key_drivers_footer_csat_subtopic: 0c76e4c3d2ca41e5cec5d6ae3ad4c8df
+    workspace/analysis/charts/key_drivers_footer_csat_topic: 7b84c2718070d996eb921a32fc559f3a
+    workspace/analysis/charts/key_drivers_footer_nps_subtopic: fc0b8a3cb384b34e216719a096d27cc7
+    workspace/analysis/charts/key_drivers_footer_nps_topic: 57f62f33ef681c354661f27c58e7207e
+    workspace/analysis/charts/key_drivers_impact: 9419c16af83da3c0cf7e536b058c235f
+    workspace/analysis/charts/key_drivers_mentioned_by_all: 838b5f7b579f89fa1dae8e6ada24a220
+    workspace/analysis/charts/key_drivers_minimum_csat_subtopic: 26672c74d83ef8c78e7dede1000f3669
+    workspace/analysis/charts/key_drivers_minimum_csat_topic: d29d8f10ef316ca7ea7c1bb77b4eda2c
+    workspace/analysis/charts/key_drivers_minimum_help_subtopic: 99ad4bbdedecdea4d7b193bf31e7d917
+    workspace/analysis/charts/key_drivers_minimum_help_topic: c036fe91375e49fe22c64fe6e5287834
+    workspace/analysis/charts/key_drivers_minimum_nps_subtopic: 8de86b0e42f5d23ea2987b09bf32e01c
+    workspace/analysis/charts/key_drivers_minimum_nps_topic: c718129603732cff48484610f2786d1b
     workspace/analysis/charts/language_value_unspecified: 85dba018c7aea3e0590a113361f419c5
     workspace/analysis/charts/less_than: fb41255dd44bb6de78617b078610c91b
     workspace/analysis/charts/less_than_or_equal: da4a2816aadf788d33efcdcc3c61802e
@@ -2467,6 +2486,8 @@ checksums:
     workspace/analysis/dashboards/image_size: 227fadeeff951e041ff42031a11a4626
     workspace/analysis/dashboards/image_types: 14e679ce09240867049727a6876c03e4
     workspace/analysis/dashboards/image_upload_failed: fdc2791957f698315e7807ef4897bdf9
+    workspace/analysis/dashboards/key_drivers_filter_highlighted: 209cdebfe4cc0226c3f159382a12b22c
+    workspace/analysis/dashboards/key_drivers_filter_not_applied: 95080a4f3f81471dd67f911afd4d74d6
     workspace/analysis/dashboards/lock_filters: 23c03896f31682272a68c2d6140b19fd
     workspace/analysis/dashboards/lock_filters_tooltip: b53c856195ee607a516e655976977cfd
     workspace/analysis/dashboards/locked_filter_hint: e5c57a9ffae20d0939ef8a292d00769e

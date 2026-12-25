@@ -214,6 +214,23 @@ describe("updateV3Chart", () => {
     expect((await update({ query: TABLE_QUERY })).status).toBe(200);
   });
 
+  test("switches to Key drivers with the stored query only when that is a score by topic (ENG-8565)", async () => {
+    const DRIVERS = { measures: ["FeedbackRecords.npsScore"], dimensions: ["FeedbackRecords.responseTopic"] };
+    const alone = await update({ type: "key_drivers" });
+    expect(alone.status).toBe(422);
+    expect((await problemOf(alone)).invalid_params?.map((param) => param.name)).toEqual(["type"]);
+    const refused = await update({ type: "key_drivers", query: { ...DRIVERS, limit: 5 } });
+    expect((await problemOf(refused)).invalid_params?.map((param) => param.name)).toEqual(["query.limit"]);
+    expect(updateChartRow).not.toHaveBeenCalled();
+
+    vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "bar", query: DRIVERS }));
+    expect((await update({ type: "key_drivers" })).status).toBe(200);
+    vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "key_drivers", query: DRIVERS }));
+    expect((await update({ query: { ...VALID_QUERY } })).status).toBe(422);
+    // Its query is an ordinary chart query, so any chart but a Response table can show it.
+    expect((await update({ type: "bar" })).status).toBe(200);
+  });
+
   test("answers a chart that does not exist, or is not the caller's, with 403", async () => {
     vi.mocked(getChartResourceRow).mockResolvedValueOnce(null);
     expect((await update({ name: "Renamed" })).status).toBe(403);

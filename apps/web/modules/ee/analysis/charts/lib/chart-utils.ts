@@ -47,11 +47,11 @@ export const CHART_NOT_ENRICHED_COLOR = "#a3a3a3"; // neutral-400
 
 /** Red → green steps shared by every scale that runs from bad to good (sentiment, NPS and CSAT
  * bands), so "bad" and "good" read the same on every chart of a dashboard. */
-const CHART_SCALE_RED = "#e34948";
+export const CHART_SCALE_RED = "#e34948";
 const CHART_SCALE_ORANGE = "#eb6834";
 const CHART_SCALE_AMBER = "#eda100";
 const CHART_SCALE_LIGHT_GREEN = "#62b33f";
-const CHART_SCALE_GREEN = "#008300";
+export const CHART_SCALE_GREEN = "#008300";
 
 /**
  * Semantic scale for sentiment buckets, keyed by enum value (never by series index) so each bucket

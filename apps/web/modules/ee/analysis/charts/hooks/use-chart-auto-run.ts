@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { TChartQuery } from "@formbricks/types/analysis";
-import type { TCompareWith } from "@/modules/ee/analysis/lib/comparison-period";
+import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import type { AnalyticsResponse, TChartType } from "@/modules/ee/analysis/types/analysis";
 import { useChartQuery } from "./use-chart-query";
 
@@ -44,8 +43,8 @@ interface UseChartAutoRunProps extends ChartBuilderFormProps {
   currentQuery: TChartQuery;
   /** Whether it can run. An incomplete form is skipped silently; the preview keeps its last valid state. */
   isComplete: boolean;
-  /** The earlier period a Big number is compared with; the server computes it, so a change re-runs the query. */
-  compareWith?: TCompareWith;
+  /** The display settings that change the answer, not only its look: a change to one re-runs the query. */
+  config?: Pick<TChartConfig, "compareWith" | "minimumAnswers">;
   /** A stored query serialised as the form would run it, and as the form holds it once loaded. Stable. */
   toComparableJson: (query: TChartQuery | undefined, chartType: TChartType) => string;
   toAdoptedJson: (query: TChartQuery | undefined, chartType: TChartType) => string;
@@ -69,7 +68,7 @@ export const useChartAutoRun = ({
   onQueryStateChange,
   currentQuery,
   isComplete,
-  compareWith,
+  config,
   toComparableJson,
   toAdoptedJson,
   onInitialQuery,
@@ -87,6 +86,7 @@ export const useChartAutoRun = ({
   const [adoptedQueryJson, setAdoptedQueryJson] = useState(() => toAdoptedJson(initialQuery, chartType));
 
   const currentQueryJson = JSON.stringify(currentQuery);
+  const configJson = JSON.stringify(config ?? {});
   const hasUnadoptedEdit = currentQueryJson !== adoptedQueryJson;
 
   useEffect(() => {
@@ -105,7 +105,7 @@ export const useChartAutoRun = ({
   const lastRunQueryJsonRef = useRef<string | null>(
     initialQuery && !runInitialQuery ? toComparableJson(initialQuery, chartType) : null
   );
-  const lastRunCompareWithRef = useRef(compareWith);
+  const lastRunConfigRef = useRef(configJson);
   // Read by the effect below without re-running it; this effect is declared first, so it runs first.
   const runInitialQueryRef = useRef(runInitialQuery);
   useEffect(() => {
@@ -120,12 +120,12 @@ export const useChartAutoRun = ({
     lastRunQueryJsonRef.current = runInitialQueryRef.current
       ? null
       : toComparableJson(initialQuery, chartType);
-    lastRunCompareWithRef.current = compareWith;
+    lastRunConfigRef.current = configJson;
     setAdoptedQueryJson(toAdoptedJson(initialQuery, chartType));
     onInitialQueryRef.current(initialQuery);
     // chartType only feeds the baseline above; a later switch is caught by the guard and left to
     // drift detection, which is what re-runs the query for the new type.
-  }, [initialQuery, chartType, compareWith, toComparableJson, toAdoptedJson]);
+  }, [initialQuery, chartType, configJson, toComparableJson, toAdoptedJson]);
 
   // Latest-value ref so the debounce timer is not reset by parent re-renders or
   // identity changes of runQuery/onChartGenerated.
@@ -133,9 +133,9 @@ export const useChartAutoRun = ({
   useEffect(() => {
     executeQueryRef.current = () => {
       lastRunQueryJsonRef.current = currentQueryJson;
-      lastRunCompareWithRef.current = compareWith;
+      lastRunConfigRef.current = configJson;
       setIsConfigDirty(false);
-      void runQuery(currentQuery, chartTypeRef.current, compareWith && { compareWith }).then((result) => {
+      void runQuery(currentQuery, chartTypeRef.current, config).then((result) => {
         if (result) {
           onChartGenerated?.({ ...result, chartType: chartTypeRef.current });
         }
@@ -145,7 +145,7 @@ export const useChartAutoRun = ({
 
   useEffect(() => {
     const hasDrift =
-      currentQueryJson !== lastRunQueryJsonRef.current || compareWith !== lastRunCompareWithRef.current;
+      currentQueryJson !== lastRunQueryJsonRef.current || configJson !== lastRunConfigRef.current;
     setIsConfigDirty(hasDrift);
 
     if (!feedbackDirectoryId || !isComplete || !hasDrift) return undefined;
@@ -154,7 +154,7 @@ export const useChartAutoRun = ({
       executeQueryRef.current();
     }, AUTO_RUN_DEBOUNCE_MS);
     return () => clearTimeout(timeout);
-  }, [currentQueryJson, compareWith, isComplete, feedbackDirectoryId]);
+  }, [currentQueryJson, configJson, isComplete, feedbackDirectoryId]);
 
   const runNow = useCallback(() => {
     if (feedbackDirectoryId && isComplete) executeQueryRef.current();

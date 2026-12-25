@@ -284,6 +284,67 @@ describe("a pick on the response's topic (ENG-6989)", () => {
   });
 });
 
+describe("a person's Topic filter on Key drivers (ADR-0026, ENG-8565)", () => {
+  const field = "FeedbackRecords.responseTopic";
+  const TOPIC: TDashboardFilter = { id: "f4", field, operator: "equals", label: "Response topic" };
+  const CHANNEL: TDashboardFilter = {
+    id: "f5",
+    field: "FeedbackRecords.sourceName",
+    operator: "equals",
+    label: "Source",
+  };
+  const keyDrivers = (filters: unknown[] = []) =>
+    vi.mocked(getDashboardChartsRow).mockResolvedValue({
+      id: "cldb000000000000000000001",
+      workspaceId: "clws000000000000000000001",
+      updatedAt: new Date(),
+      filters,
+      widgets: [
+        {
+          chart: {
+            id: chartId,
+            type: "key_drivers",
+            query: { measures: ["FeedbackRecords.npsScore"], dimensions: [field] },
+            feedbackDirectoryId: "clds000000000000000000001",
+            updatedAt: new Date(),
+          },
+        },
+      ],
+    } as never);
+  const pickBoth = () =>
+    read({
+      [`filter[${TOPIC.id}]`]: encodeFilterRule(TOPIC),
+      [`picks[${TOPIC.id}]`]: "Billing",
+      [`filter[${CHANNEL.id}]`]: encodeFilterRule(CHANNEL),
+      [`picks[${CHANNEL.id}]`]: "Web",
+    });
+
+  test("is left out and handed on to highlight, while the other filters apply", async () => {
+    keyDrivers();
+    expect((await pickBoth()).status).toBe(200);
+
+    const [input] = vi.mocked(runV3ChartQuery).mock.calls[0];
+    expect(input.extraFilters).toEqual([{ member: CHANNEL.field, operator: "equals", values: ["Web"] }]);
+    expect(input.ignoredTopicFilters?.filters.map(({ id }) => id)).toEqual([TOPIC.id]);
+    expect(input.ignoredTopicFilters?.picks[TOPIC.id]).toEqual(["Billing"]);
+  });
+
+  test("goes unmentioned while nothing is picked in it", async () => {
+    keyDrivers();
+    await read({ [`filter[${TOPIC.id}]`]: encodeFilterRule(TOPIC) });
+    expect(vi.mocked(runV3ChartQuery).mock.calls[0][0].ignoredTopicFilters?.filters).toEqual([]);
+  });
+
+  test("still applies when an editor locked it", async () => {
+    keyDrivers([{ ...TOPIC, id: "clfi000000000000000000001", values: ["Payments"] }]);
+    expect((await read({})).status).toBe(200);
+
+    const [input] = vi.mocked(runV3ChartQuery).mock.calls[0];
+    expect(input.extraFilters).toEqual([{ member: field, operator: "equals", values: ["Payments"] }]);
+    expect(input.ignoredTopicFilters?.filters).toEqual([]);
+  });
+});
+
 describe("a refusal of the chart's embedded-data fields", () => {
   test.each([
     ["rare keys of several buckets", new RareEmbeddedKeysConflictError(), "Remove one of them"],

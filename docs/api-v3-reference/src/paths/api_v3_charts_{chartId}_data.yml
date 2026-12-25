@@ -14,6 +14,8 @@ get:
     A `response_table` chart answers one row per response, 25 a page, with its columns, order and next
     cursor in `table`.
 
+    A `key_drivers` chart answers one row per topic with enough answers, and `keyDrivers`.
+
     Dashboards read their widgets' data through
     `GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data`, which also applies the
     dashboard's filter picks.

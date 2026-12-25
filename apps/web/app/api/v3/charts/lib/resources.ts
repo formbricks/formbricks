@@ -136,6 +136,27 @@ export const ZV3ResponseTable = z
   .strict();
 export type TV3ResponseTable = z.infer<typeof ZV3ResponseTable>;
 
+/**
+ * How to read a Key drivers chart's rows (ENG-8565): each row has its Topic, `impact` (the points the Topic
+ * moves the score by), the Topic's own score and its number of answers.
+ */
+export const ZV3KeyDrivers = z
+  .object({
+    /** Topics with fewer answers to the score are left out. */
+    minimumAnswers: z.number().int(),
+    /** The score of every response, and the answers it is made of. Null without an answer. */
+    score: z.number().nullable(),
+    answers: z.number().int(),
+    /** Topics left out because every response mentions them, as under a locked filter on one Topic. */
+    mentionedByAll: z.array(z.string()),
+    /** The caller's own Topic filters, which the chart does not apply (ADR-0026). */
+    ignoredFilters: z.array(z.object({ id: z.string(), label: z.string() }).strict()),
+    /** The Topics among the rows that those filters pick, to highlight. */
+    pickedTopics: z.array(z.string()),
+  })
+  .strict();
+export type TV3KeyDrivers = z.infer<typeof ZV3KeyDrivers>;
+
 /** What a chart query returns: the rows a renderer draws, the label maps it reads them with, and the
  * query as it ran (after option grouping and the requested date range). */
 export const ZV3ChartData = z
@@ -149,6 +170,8 @@ export const ZV3ChartData = z
     comparison: ZV3ChartComparison.optional(),
     /** Only on a Response table. */
     table: ZV3ResponseTable.optional(),
+    /** Only on a Key drivers chart. */
+    keyDrivers: ZV3KeyDrivers.optional(),
   })
   .strict();
 

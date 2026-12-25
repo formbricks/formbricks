@@ -38,6 +38,7 @@ properties:
       - big_number
       - matrix
       - response_table
+      - key_drivers
   query:
     $ref: ./ChartQueryByType.yml
   config:

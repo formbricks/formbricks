@@ -143,7 +143,7 @@ export function AdvancedChartBuilder({
     onQueryStateChange,
     currentQuery,
     isComplete: isConfigComplete,
-    compareWith,
+    config: compareWith ? { compareWith } : undefined,
     toComparableJson: toComparableQueryJson,
     toAdoptedJson: toAdoptedQueryJson,
     onInitialQuery: (query) => {

@@ -10,6 +10,7 @@ import {
   type THubSentiment,
 } from "@formbricks/types/feedback-source";
 import { type TDateRangePreset } from "@/lib/date-ranges";
+import { IMPACT_COLUMN } from "./key-drivers/query";
 import {
   RESPONSE_SUBTOPIC_DIMENSION_ID,
   RESPONSE_TOPIC_DIMENSION_ID,
@@ -1154,6 +1155,7 @@ export function formatCubeColumnHeader(
   // An embedded-data member reads as its key's own name (ENG-6893), which only the server knows.
   const memberLabel = memberLabels?.[key];
   if (memberLabel !== undefined) return memberLabel;
+  if (key === IMPACT_COLUMN && t) return t("workspace.analysis.charts.key_drivers_impact");
   const granularity = TIME_GRANULARITIES.find((g) => key.endsWith(`.${g}`));
   if (granularity) {
     return t

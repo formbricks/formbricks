@@ -3,6 +3,7 @@ import {
   ActivityIcon,
   AreaChartIcon,
   BarChart3Icon,
+  ChartBarDecreasingIcon,
   Grid3x3Icon,
   PieChartIcon,
   Table2Icon,
@@ -22,6 +23,7 @@ export const CHART_TYPE_ICONS: Record<
   big_number: ActivityIcon,
   matrix: Grid3x3Icon,
   response_table: Table2Icon,
+  key_drivers: ChartBarDecreasingIcon,
 };
 
 export function getChartTypes(t: TFunction): readonly {
@@ -45,6 +47,11 @@ export function getChartTypes(t: TFunction): readonly {
       id: "response_table",
       icon: CHART_TYPE_ICONS.response_table,
       label: t("workspace.analysis.charts.chart_type_response_table"),
+    },
+    {
+      id: "key_drivers",
+      icon: CHART_TYPE_ICONS.key_drivers,
+      label: t("workspace.analysis.charts.chart_type_key_drivers"),
     },
   ];
 }
