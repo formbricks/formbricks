@@ -7,6 +7,7 @@ import type { TFinishLater } from "@formbricks/types/surveys/finish-later";
 import { FinishLaterSetting } from "@/modules/survey/components/finish-later-setting";
 import { getFinishLaterDurationLabel } from "@/modules/survey/components/finish-later-setting/duration-label";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
+import { SkippedByInvites } from "./skipped-by-invites";
 
 interface FinishLaterPanelProps {
   value: TFinishLater;
@@ -26,6 +27,7 @@ export const FinishLaterPanel = ({
 }: Readonly<FinishLaterPanelProps>) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
+  const invitesNote = t("workspace.surveys.distributions.editor.finish_later_invites");
   const ownSummary = value.enabled ? getFinishLaterDurationLabel(value.duration, t) : t("common.off");
 
   return (
@@ -35,15 +37,17 @@ export const FinishLaterPanel = ({
       open={open}
       onOpenChange={setOpen}
       summary={isInviteOnly ? t("common.on") : ownSummary}>
-      <FinishLaterSetting
-        htmlId="distributionFinishLater"
-        customContainerClass="px-0"
-        value={value}
-        onChange={onChange}
-        note={hasInvites && t("workspace.surveys.distributions.editor.finish_later_invites")}
-        isAlwaysOn={isInviteOnly}
-        disabled={disabled}
-      />
+      <SkippedByInvites isSkipped={isInviteOnly} reason={invitesNote}>
+        <FinishLaterSetting
+          htmlId="distributionFinishLater"
+          customContainerClass="px-0"
+          value={value}
+          onChange={onChange}
+          note={hasInvites && !isInviteOnly && invitesNote}
+          isAlwaysOn={isInviteOnly}
+          disabled={disabled}
+        />
+      </SkippedByInvites>
     </EditorPanel>
   );
 };

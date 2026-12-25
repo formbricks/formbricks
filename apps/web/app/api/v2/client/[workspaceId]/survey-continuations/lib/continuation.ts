@@ -4,7 +4,11 @@ import type { TResponseData } from "@formbricks/types/responses";
 import { getSurvey } from "@/lib/survey/service";
 import { findResponseByContinueKey } from "@/modules/finish-later/lib/continue-key";
 import { getContinuedResponse } from "@/modules/finish-later/lib/continued-response";
-import { isResponseInProgress, readFinishLater } from "@/modules/finish-later/lib/in-progress";
+import {
+  isAppSurveyOpenForResponses,
+  isResponseInProgress,
+  readFinishLater,
+} from "@/modules/finish-later/lib/in-progress";
 import type { TSurveyContinuationBody } from "../schemas";
 
 export type TSurveyContinuation = {
@@ -24,17 +28,13 @@ export const getSurveyContinuation = async (
   { surveyId, key }: TSurveyContinuationBody
 ): Promise<TSurveyContinuation | null> => {
   const survey = await getSurvey(surveyId);
-  const isOpen =
-    survey?.workspaceId === workspaceId &&
-    survey.type === "app" &&
-    survey.status === "inProgress" &&
-    !survey.archivedAt;
-  if (!isOpen) return null;
+  if (survey?.workspaceId !== workspaceId || !isAppSurveyOpenForResponses(survey)) return null;
 
   const response = await findResponseByContinueKey(key);
   if (!response?.isKeyValid || response.surveyId !== survey.id) return NOTHING_TO_CONTINUE;
   const finishLater = readFinishLater(survey.finishLater);
-  if (!isResponseInProgress({ response, finishLater, isOpen, now: new Date() })) return NOTHING_TO_CONTINUE;
+  if (!isResponseInProgress({ response, finishLater, isOpen: true, now: new Date() }))
+    return NOTHING_TO_CONTINUE;
 
   return (await getContinuedResponse(response.id, survey)) ?? NOTHING_TO_CONTINUE;
 };

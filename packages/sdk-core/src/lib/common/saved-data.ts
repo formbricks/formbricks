@@ -36,7 +36,7 @@ const SAVED_DATA: TLevel = {
   },
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const keepUnknown = (previous: unknown, next: unknown, level: TLevel): unknown => {

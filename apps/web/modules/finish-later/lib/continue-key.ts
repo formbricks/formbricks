@@ -11,9 +11,13 @@ import { constantTimeEqual, hashSha256 } from "@/lib/crypto";
 
 const KEY_SHAPE = /^([0-9a-z]{20,40})\.([\w-]{43})$/;
 
-export type TIssuedContinueSecret = { secret: string; hash: string };
+/** The response a key names and its secret's hash; null for anything that isn't a key. */
+const parseContinueKey = (key: string): { responseId: string; hash: string } | null => {
+  const [, responseId, secret] = KEY_SHAPE.exec(key) ?? [];
+  return responseId ? { responseId, hash: hashSha256(secret) } : null;
+};
 
-export const issueContinueSecret = (): TIssuedContinueSecret => {
+export const issueContinueSecret = (): { secret: string; hash: string } => {
   const secret = randomBytes(32).toString("base64url");
   return { secret, hash: hashSha256(secret) };
 };
@@ -44,15 +48,15 @@ export type TResponseOfContinueKey = {
  * survey or distribution at hand, and must answer alike for every reason not to continue.
  */
 export const findResponseByContinueKey = async (key: string): Promise<TResponseOfContinueKey | null> => {
-  const [, responseId, secret] = KEY_SHAPE.exec(key) ?? [];
-  if (!responseId) return null;
+  const parsed = parseContinueKey(key);
+  if (!parsed) return null;
   const response = await prisma.response.findUnique({
-    where: { id: responseId },
+    where: { id: parsed.responseId },
     select: continuedResponseSelect,
   });
   if (!response) return null;
   const { continueKeyHash, ...row } = response;
-  return { ...row, isKeyValid: constantTimeEqual(continueKeyHash ?? "", hashSha256(secret)) };
+  return { ...row, isKeyValid: constantTimeEqual(continueKeyHash ?? "", parsed.hash) };
 };
 
 /**
@@ -61,13 +65,13 @@ export const findResponseByContinueKey = async (key: string): Promise<TResponseO
  * or one of another distribution, changes nothing.
  */
 export const endContinueKey = async (key: string, distributionId: string): Promise<void> => {
-  const [, responseId, secret] = KEY_SHAPE.exec(key) ?? [];
-  if (!responseId) return;
+  const parsed = parseContinueKey(key);
+  if (!parsed) return;
   await prisma.$executeRaw`
     UPDATE "Response" SET "continueKeyHash" = NULL
-    WHERE "id" = ${responseId}
+    WHERE "id" = ${parsed.responseId}
       AND "distributionId" = ${distributionId}
-      AND "continueKeyHash" = ${hashSha256(secret)}`;
+      AND "continueKeyHash" = ${parsed.hash}`;
 };
 
 /** The same for a website survey's key, which counts only for that survey in that workspace. */
@@ -75,14 +79,14 @@ export const endWebsiteContinueKey = async (
   key: string,
   { surveyId, workspaceId }: { surveyId: string; workspaceId: string }
 ): Promise<void> => {
-  const [, responseId, secret] = KEY_SHAPE.exec(key) ?? [];
-  if (!responseId) return;
+  const parsed = parseContinueKey(key);
+  if (!parsed) return;
   await prisma.$executeRaw`
     UPDATE "Response" SET "continueKeyHash" = NULL
-    WHERE "id" = ${responseId}
+    WHERE "id" = ${parsed.responseId}
       AND "surveyId" = (
         SELECT "id" FROM "Survey"
         WHERE "id" = ${surveyId} AND "workspaceId" = ${workspaceId} AND "type" = 'app'
       )
-      AND "continueKeyHash" = ${hashSha256(secret)}`;
+      AND "continueKeyHash" = ${parsed.hash}`;
 };

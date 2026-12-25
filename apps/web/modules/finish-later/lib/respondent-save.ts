@@ -1,4 +1,5 @@
 import type { Prisma } from "@formbricks/database/prisma";
+import type { TResponseWithQuotaFull } from "@formbricks/types/quota";
 
 /**
  * What a respondent's own create stores for Finish later. A route sets it beside the parsed input, never from
@@ -14,6 +15,11 @@ export const getRespondentSaveColumns = (
   save: TRespondentSave | undefined
 ): Pick<Prisma.ResponseCreateInput, "lastAnsweredAt" | "continueKeyHash"> =>
   save ? { lastAnsweredAt: save.answeredAt, continueKeyHash: save.continueKeyHash } : {};
+
+/** Whether the create left the response finished: by itself, or by a quota that ends the survey. */
+export const isFinishedByCreate = (
+  created: Pick<TResponseWithQuotaFull, "finished" | "quotaFull">
+): boolean => created.finished || created.quotaFull?.action === "endSurvey";
 
 /**
  * What an update changes: the time only on the respondent's own save, the key's end on every finish. Every

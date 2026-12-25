@@ -2,11 +2,8 @@
 
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  FINISH_LATER_DURATIONS,
-  type TFinishLater,
-  ZFinishLater,
-} from "@formbricks/types/surveys/finish-later";
+import { type TFinishLater, ZFinishLater } from "@formbricks/types/surveys/finish-later";
+import { FINISH_LATER_DURATIONS } from "@formbricks/types/surveys/finish-later-duration";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Label } from "@/modules/ui/components/label";
 import {
@@ -61,6 +58,13 @@ export const FinishLaterSetting = ({
       {!isAlwaysOn && (
         <div className="w-full space-y-2 p-4">
           <Label htmlFor={durationId}>{t("workspace.surveys.finish_later.duration")}</Label>
+          <div id={`${durationId}-help`} className="space-y-2 text-xs text-slate-500">
+            {value.duration === "browserClose" && (
+              <p>{t("workspace.surveys.finish_later.browser_close_limit")}</p>
+            )}
+            <p>{t("workspace.surveys.finish_later.duration_description")}</p>
+            <p>{t("workspace.surveys.finish_later.shared_device_hint")}</p>
+          </div>
           <Select
             value={value.duration}
             onValueChange={(duration) => onChange(ZFinishLater.parse({ ...value, duration }))}
@@ -76,13 +80,6 @@ export const FinishLaterSetting = ({
               ))}
             </SelectContent>
           </Select>
-          <div id={`${durationId}-help`} className="space-y-2 text-xs text-slate-500">
-            {value.duration === "browserClose" && (
-              <p>{t("workspace.surveys.finish_later.browser_close_limit")}</p>
-            )}
-            <p>{t("workspace.surveys.finish_later.duration_description")}</p>
-            <p>{t("workspace.surveys.finish_later.shared_device_hint")}</p>
-          </div>
         </div>
       )}
     </AdvancedOptionToggle>

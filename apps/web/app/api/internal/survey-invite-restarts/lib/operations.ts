@@ -8,8 +8,7 @@ import type { TSurveyInviteRestartBody } from "../schemas";
 import type { TSurveyInviteRestartResource } from "../serializers";
 
 /**
- * `POST /api/internal/survey-invite-restarts`: deletes the answers of the invite's response (ADR 0122) and
- * returns that response, empty. It asks the gate for opening, not the one for saving: an invite that can't be
+ * Deletes the answers of the invite's response and returns that response, empty. It asks the gate for opening, not the one for saving: an invite that can't be
  * opened again, such as an expired one, must not lose the answers it still has. Every refusal is the same 404.
  */
 export async function restartSurveyInviteOperation({

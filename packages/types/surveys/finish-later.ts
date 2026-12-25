@@ -1,7 +1,5 @@
 import { z } from "zod";
-
-/** How long a response stays in progress, counted from the respondent's last answer. */
-export const FINISH_LATER_DURATIONS = ["browserClose", "24h", "1w", "1m"] as const;
+import { FINISH_LATER_DURATIONS } from "./finish-later-duration";
 
 /**
  * "Allow respondents to finish later" (`GLOSSARY.md`, "Finish later"), as it is stored on a distribution

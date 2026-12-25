@@ -1,19 +1,17 @@
 "use client";
 
-import { LockIcon, ShieldCheckIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { ShieldCheckIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertTitle } from "@/modules/ui/components/alert";
-import { Button } from "@/modules/ui/components/button";
 import { EditorPanel } from "@/modules/ui/components/editor-panel";
 import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
 import { Slider } from "@/modules/ui/components/slider";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { FeatureUpsellInline } from "@/modules/upsell/components/feature-upsell-context";
 import type { TLinkEditorForm } from "../../lib/link-editor-form";
+import { SkippedByInvites } from "./skipped-by-invites";
 
 type TProtection = Pick<TLinkEditorForm, "pinEnabled" | "pin" | "isVerifyEmailEnabled" | "recaptcha">;
 
@@ -34,23 +32,6 @@ interface ProtectionPanelProps {
   /** Read-only. The slider is not a form control, so the page's disabled fieldset doesn't reach it. */
   disabled: boolean;
 }
-
-/** A switch that doesn't apply on an invite-only Link: shown disabled, with a lock whose tooltip says why. */
-const SkippedByInvites = ({ isSkipped, children }: Readonly<{ isSkipped: boolean; children: ReactNode }>) => {
-  const { t } = useTranslation();
-  if (!isSkipped) return <>{children}</>;
-  const reason = t("workspace.surveys.distributions.editor.invites_skip_this");
-  return (
-    <div className="flex items-center">
-      <div className="min-w-0 flex-1">{children}</div>
-      <TooltipRenderer tooltipContent={reason}>
-        <Button type="button" variant="ghost" size="icon-sm" aria-label={reason} className="text-slate-400">
-          <LockIcon aria-hidden="true" />
-        </Button>
-      </TooltipRenderer>
-    </div>
-  );
-};
 
 export const ProtectionPanel = ({
   value,

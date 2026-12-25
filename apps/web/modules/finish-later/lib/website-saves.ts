@@ -3,7 +3,7 @@ import type { TResponseWithQuotaFull } from "@formbricks/types/quota";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { formatContinueKey, issueContinueSecret } from "./continue-key";
 import { readFinishLater } from "./in-progress";
-import type { TRespondentSave } from "./respondent-save";
+import { type TRespondentSave, isFinishedByCreate } from "./respondent-save";
 
 type TWebsiteCreate = {
   /** What the create stores beside its time. */
@@ -33,10 +33,7 @@ export const prepareWebsiteCreate = (
   const { secret, hash } = issueContinueSecret();
   return {
     save: { continueKeyHash: hash },
-    // A quota that ends the survey finished the response in the same create.
     getAnswerFields: (created) =>
-      created.finished || created.quotaFull?.action === "endSurvey"
-        ? {}
-        : { continueKey: formatContinueKey(created.id, secret) },
+      isFinishedByCreate(created) ? {} : { continueKey: formatContinueKey(created.id, secret) },
   };
 };

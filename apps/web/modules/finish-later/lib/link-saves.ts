@@ -3,7 +3,6 @@ import { logger } from "@formbricks/logger";
 import type { TResponseWithQuotaFull } from "@formbricks/types/quota";
 import { getCrossOriginRefusal } from "@/app/lib/api/origin-check";
 import {
-  type TIssuedContinueSecret,
   type TResponseOfContinueKey,
   findResponseByContinueKey,
   formatContinueKey,
@@ -16,7 +15,7 @@ import {
   readContinueCookie,
   setContinueCookie,
 } from "./link-cookie";
-import type { TRespondentSave } from "./respondent-save";
+import { type TRespondentSave, isFinishedByCreate } from "./respondent-save";
 
 /**
  * Finish later on the two public response calls of a survey link (ADR 0119). Those calls answer every origin,
@@ -64,12 +63,11 @@ export const prepareLinkCreate = (
     getCrossOriginRefusal(request) === null;
   if (!mayGiveKey) return { save: { answeredAt }, giveKey: (answer) => answer };
 
-  const issued: TIssuedContinueSecret = issueContinueSecret();
+  const issued = issueContinueSecret();
   return {
     save: { answeredAt, continueKeyHash: issued.hash },
     giveKey: (answer, created) => {
-      // A quota that ends the survey finished the response in the same create.
-      if (created.finished || created.quotaFull?.action === "endSurvey") return answer;
+      if (isFinishedByCreate(created)) return answer;
       setContinueCookie(answer, request, {
         distribution,
         key: formatContinueKey(created.id, issued.secret),

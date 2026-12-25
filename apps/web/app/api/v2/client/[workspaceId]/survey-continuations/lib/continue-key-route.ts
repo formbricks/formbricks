@@ -6,11 +6,8 @@ import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
-import {
-  SURVEY_CONTINUATION_BODY_LIMIT_BYTES,
-  type TSurveyContinuationBody,
-  ZSurveyContinuationBody,
-} from "../schemas";
+import { SURVEY_CONTINUATION_BODY_LIMIT_BYTES } from "@/modules/finish-later/lib/limits";
+import { type TSurveyContinuationBody, ZSurveyContinuationBody } from "../schemas";
 
 /**
  * A call the web script makes with the key a browser holds for a survey (ADR 0119). Always a POST with the key

@@ -1,19 +1,6 @@
-import {
-  type FINISH_LATER_DURATIONS,
-  type TFinishLater,
-  ZFinishLater,
-} from "@formbricks/types/surveys/finish-later";
-
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
-
-/** `browserClose` has an end too: some browsers restore their last session with its cookies (ADR 0120). */
-const DURATION_MS: Record<(typeof FINISH_LATER_DURATIONS)[number], number> = {
-  browserClose: DAY_MS,
-  "24h": DAY_MS,
-  "1w": 7 * DAY_MS,
-  "1m": 30 * DAY_MS,
-};
+import { type TFinishLater, ZFinishLater } from "@formbricks/types/surveys/finish-later";
+import { FINISH_LATER_DURATION_MS } from "@formbricks/types/surveys/finish-later-duration";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 
 /** The setting as stored in a JSON column; null when nothing usable is stored, which is off. */
 export const readFinishLater = (stored: unknown): TFinishLater | null =>
@@ -25,8 +12,13 @@ export const getInProgressEnd = (
   lastAnsweredAt: Date | null
 ): Date | null =>
   finishLater?.enabled && lastAnsweredAt
-    ? new Date(lastAnsweredAt.getTime() + DURATION_MS[finishLater.duration])
+    ? new Date(lastAnsweredAt.getTime() + FINISH_LATER_DURATION_MS[finishLater.duration])
     : null;
+
+/** Whether a Website & App survey takes answers now. */
+export const isAppSurveyOpenForResponses = (
+  survey: Pick<TSurvey, "type" | "status"> & { archivedAt?: Date | null }
+): boolean => survey.type === "app" && survey.status === "inProgress" && !survey.archivedAt;
 
 /**
  * Whether a response is in progress (ADR 0120): the one place this is decided, and never stored. `finishLater`

@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { checkResponsesInProgress } from "../lib/api-client";
+import { checkResponsesInProgress, finishLaterKeys } from "../lib/api-client";
 
 /**
  * The warning of a delete dialog whose responses may still be in progress, asked from the server each time
@@ -20,7 +20,7 @@ export const useInProgressWarning = ({
 }): { isChecking: boolean; text: string | undefined } => {
   const { t } = useTranslation();
   const { data, isError, isFetching } = useQuery({
-    queryKey: ["responses-in-progress", surveyId, responseIds],
+    queryKey: finishLaterKeys.inProgressCheck(surveyId, responseIds),
     queryFn: ({ signal }) => checkResponsesInProgress(surveyId, responseIds, { signal }),
     enabled: isOpen,
     staleTime: 0,

@@ -71,7 +71,8 @@ export const triggerSurvey = async (
   const logger = Logger.getInstance();
 
   // ENG-7620 #6: one survey at a time. While one is open or waiting out its delay, a new match is
-  // ignored and logged, before any other check spends a roll on it.
+  // ignored and logged, before any other check spends a roll on it. The web build's `letThroughId`
+  // (`web/show-unfinished.ts`) relies on it: it remembers one trigger.
   if (isSurveyRunning) {
     logger.debug("A survey is already running. Skipping.");
     emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "anotherSurveyOpen" });

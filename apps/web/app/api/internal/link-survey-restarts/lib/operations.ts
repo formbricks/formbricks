@@ -5,9 +5,8 @@ import { clearContinueCookie, readContinueCookie } from "@/modules/finish-later/
 import type { TLinkSurveyRestartBody } from "../schemas";
 
 /**
- * `POST /api/internal/link-survey-restarts`: ends the key this browser holds for the link, on the server and in
- * the browser. The response keeps its answers and stays a partial one (ADR 0122). The answer is the same
- * without a key or with a wrong one.
+ * Ends the key on the server and in the browser. The response keeps its answers and stays a partial one
+ * (ADR 0122). The answer is the same without a key or with a wrong one.
  */
 export async function restartLinkSurveyOperation({
   request,

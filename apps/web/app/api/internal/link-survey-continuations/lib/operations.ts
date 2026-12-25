@@ -52,10 +52,9 @@ const findResponseToContinue = async (
 };
 
 /**
- * `POST /api/internal/link-survey-continuations`: the earlier answers of the response the cookie's key
- * continues (ADR 0119), and the cookie renewed for the time that is left. Every reason not to continue gets
- * one plain answer, which also removes the key. A link that can't be answered right now is a 404, which the
- * page takes as "re-render"; the key stays, because the link can open again.
+ * The cookie is renewed for the time that is left. Every reason not to continue gets one plain answer, which also
+ * removes the key. A link that can't be answered right now is a 404, which the page takes as "re-render"; the key
+ * stays, because the link can open again.
  */
 export async function continueLinkSurveyOperation({
   request,

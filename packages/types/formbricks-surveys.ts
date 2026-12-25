@@ -262,12 +262,9 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
   applyLinkAnswers?: boolean;
   /**
    * An unfinished response to continue (ADR 0090): the earlier answers of a survey invite, or of the response
-   * this browser has in progress on a survey link (ADR 0119). It creates no Display (ADR 0121). Before the first
-   * block is drawn the survey replays itself from the start over them, with the function the Next
-   * button uses, and opens on the first block on that path that was never submitted, without the
-   * welcome card. A response without any answers, which Restart leaves on an invite, opens like a new survey.
-   * `startAtQuestionId` is then ignored, and so are `prefillResponseData` and `skipPrefilled` unless
-   * `applyLinkAnswers` is set. Only the link and invite pages and the web SDK set it.
+   * this browser has in progress (ADR 0119). The survey opens on the first block that was never submitted, and
+   * creates no Display (ADR 0121). `startAtQuestionId` is then ignored, and so are `prefillResponseData` and
+   * `skipPrefilled` unless `applyLinkAnswers` is set. One without answers opens like a new survey.
    */
   continuedResponse?: TSurveyContinuedResponse;
   /**

@@ -1,8 +1,10 @@
 import { getContinuedLanguage } from "@formbricks/i18n-utils/survey-language-match";
+import { FINISH_LATER_DURATION_MS } from "@formbricks/types/surveys/finish-later-duration";
 import { httpRequest } from "@/bridge/http";
 import { startTimer } from "@/bridge/timers";
 import type { TSurveyProps } from "@/bridge/types";
 import { Config } from "@/lib/common/config";
+import { isRecord } from "@/lib/common/saved-data";
 import { filterSurveys } from "@/lib/common/utils";
 import { getOpenSurveyIds, getShowSurveyId } from "@/lib/survey/show";
 import { getActiveState } from "@/lib/workspace/active-state";
@@ -18,15 +20,8 @@ import { sendWebMessage } from "@/web/host";
  * answers. The key goes nowhere else: never into a URL, an event or a log line.
  */
 
-const DAY_MS = 24 * 60 * 60_000;
-
-/** As the server has them (`apps/web/modules/finish-later/lib/in-progress.ts`). */
-const DURATION_MS: Partial<Record<string, number>> = {
-  browserClose: DAY_MS,
-  "24h": DAY_MS,
-  "1w": 7 * DAY_MS,
-  "1m": 30 * DAY_MS,
-};
+/** A newer server can send a time this script doesn't know, which then keeps no key. */
+const DURATION_MS: Partial<Record<string, number>> = FINISH_LATER_DURATION_MS;
 
 const findListed = (surveyId: string) =>
   Config.getInstance()
@@ -153,9 +148,6 @@ interface TContinuation {
   continuedResponse: unknown;
   embeddedData: Record<string, unknown>;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The one call for the earlier answers; `null` when there is nothing to continue. The key goes in the body. */
 const fetchContinuation = async (

@@ -5,7 +5,7 @@ import { getShowSurveyId } from "@/lib/survey/show";
 import { getActiveState } from "@/lib/workspace/active-state";
 import type { TTargetingSurvey } from "@/types/config";
 import type { TUnfinishedState } from "@/types/survey";
-import { forgetDismissedId, isDismissed, rememberDismissed } from "@/web/dismissed-creatives";
+import { isDismissed, rememberDismissed } from "@/web/dismissed-creatives";
 import { holdsKey, isFinishLaterOn } from "@/web/finish-later";
 
 /**
@@ -32,9 +32,6 @@ export const handleSurveyClosing = (showId: string): void => {
   const surveyId = getShowSurveyId(showId);
   if (surveyId) rememberClosed(surveyId);
 };
-
-/** The survey is on screen again: an earlier close no longer counts, so going to another page doesn't hide it. */
-export const forgetClosed = forgetDismissedId;
 
 /** The survey the last trigger let through because it was unfinished. */
 let letThroughId: string | null = null;

@@ -4,7 +4,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import { decideSurveyInviteAccess } from "@/modules/survey-invites/lib/gate";
 import { getDistributionPauseReason } from "@/modules/survey/lib/survey-link";
 import { isLinkSurveyOpenForResponses } from "@/modules/survey/link/lib/public-access";
-import { isResponseInProgress, readFinishLater } from "./in-progress";
+import { isAppSurveyOpenForResponses, isResponseInProgress, readFinishLater } from "./in-progress";
 
 /** Without Finish later, how long after its last change an unfinished response may still be being answered. */
 const RECENT_CHANGE_MS = 5 * 60 * 1000;
@@ -50,7 +50,7 @@ const getFinishLaterState = (survey: TSurvey, { distribution }: TResponse) => {
   if (survey.type === "app") {
     return {
       finishLater: readFinishLater(survey.finishLater),
-      isOpen: survey.status === "inProgress" && !survey.archivedAt,
+      isOpen: isAppSurveyOpenForResponses(survey),
     };
   }
   return {

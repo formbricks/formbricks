@@ -9,10 +9,11 @@ import {
   removeCreatives,
   showCachedCreatives,
 } from "@/web/creatives";
+import { forgetDismissedId } from "@/web/dismissed-creatives";
 import { fetchWithEarlierAnswers, forgetInProgress, reconcileInProgress } from "@/web/finish-later";
 import { sendClickActions } from "@/web/no-code";
 import { closePopup, forgetPopupTurns, sendPopupSurveyShow } from "@/web/popups";
-import { forgetClosed, getUnfinishedState, passesSkippedRules } from "@/web/show-unfinished";
+import { getUnfinishedState, passesSkippedRules } from "@/web/show-unfinished";
 import { extendSurveyProps } from "@/web/survey-props";
 import { passesShowConditions, startVisitTracking } from "@/web/visit";
 
@@ -55,7 +56,8 @@ export const webExtensions: TWebExtensions = {
     (stage === "beforeShow" && isOpenedByCreative(survey.id)) ||
     (passesShowConditions(survey, action, stage) && passesSkippedRules(survey, action, stage)),
   extendSurveyProps: (props, survey, action) => {
-    forgetClosed(survey.id);
+    // On screen again: an earlier close no longer counts, so going to another page doesn't hide it.
+    forgetDismissedId(survey.id);
     return extendSurveyProps(props, survey, action);
   },
 };

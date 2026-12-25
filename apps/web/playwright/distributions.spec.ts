@@ -270,10 +270,13 @@ test.describe("Distribution editors", () => {
       await expect(page.getByRole("dialog")).toContainText("Change who may answer?");
       await page.getByRole("button", { name: "Change", exact: true }).click();
       expect((await stored()).access).toBe("anyone");
-      // Invites can always be continued, so the switch is locked on and says so.
-      const finishLater = page.getByRole("switch", { name: /Invites can always be finished later/ });
+      // Invites can always be continued, so the switch is locked on and its lock says so.
+      const finishLater = page.getByRole("switch", { name: /Allow respondents to finish later/ });
       await expect(finishLater).toBeDisabled();
       await expect(finishLater).toBeChecked();
+      await expect(
+        page.getByRole("button", { name: "Invites can always be finished later, until they expire." })
+      ).toBeVisible();
       await expect(page.getByRole("combobox", { name: "Incomplete survey responses" })).toHaveCount(0);
 
       await page.getByRole("button", { name: "Back" }).click();

@@ -5,10 +5,7 @@ import { readContinueCookie } from "@/modules/finish-later/lib/link-cookie";
 import type { TLinkSurveyContinuationCheckBody } from "../schemas";
 import type { TLinkSurveyContinuationCheckResource } from "../serializers";
 
-/**
- * `POST /api/internal/link-survey-continuation-checks`: whether the browser sent the key of this very response
- * back. A cookie of an earlier response, or none, is a plain no, which says nothing about the response.
- */
+/** A cookie of an earlier response, or none, is a plain no, which says nothing about the response. */
 export async function checkLinkSurveyContinuationOperation({
   request,
   body: { distributionId, responseId },
