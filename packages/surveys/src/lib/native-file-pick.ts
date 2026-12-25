@@ -49,7 +49,7 @@ const toFile = (entry: unknown): { file: File } | { oversizedName: string } | nu
     if (isDomException(error)) return null;
     throw error;
   }
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const bytes = Uint8Array.from(binary, (char) => char.codePointAt(0) ?? 0);
   return { file: new File([bytes], name, { type: typeof type === "string" ? type : "" }) };
 };
 

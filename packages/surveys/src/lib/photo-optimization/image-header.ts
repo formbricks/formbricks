@@ -23,7 +23,7 @@ export const readImageSize = (bytes: Uint8Array): TImageSize | null => {
 
 const isAscii = (view: DataView, offset: number, text: string): boolean =>
   offset + text.length <= view.byteLength &&
-  Array.from(text).every((char, index) => view.getUint8(offset + index) === char.charCodeAt(0));
+  Array.from(text).every((char, index) => view.getUint8(offset + index) === char.codePointAt(0));
 
 const turned = (size: TImageSize, quarterTurn: boolean): TImageSize =>
   quarterTurn ? { width: size.height, height: size.width } : size;
@@ -88,7 +88,7 @@ const forEachBox = (
   let offset = start;
   while (offset + 8 <= end) {
     const size = view.getUint32(offset);
-    const type = String.fromCharCode(...new Uint8Array(view.buffer, view.byteOffset + offset + 4, 4));
+    const type = String.fromCodePoint(...new Uint8Array(view.buffer, view.byteOffset + offset + 4, 4));
     // Size 0 runs to the end of the file; size 1 (a 64-bit size) is only used for media data.
     const boxEnd = size === 0 ? end : offset + size;
     if (truncated && (size === 1 || boxEnd > end)) return;
@@ -104,7 +104,7 @@ const forEachBox = (
  */
 const readHeifSize = (view: DataView): TImageSize | null => {
   if (!isAscii(view, 4, "ftyp")) return null;
-  const brand = String.fromCharCode(...new Uint8Array(view.buffer, view.byteOffset + 8, 4));
+  const brand = String.fromCodePoint(...new Uint8Array(view.buffer, view.byteOffset + 8, 4));
   if (!HEIF_BRANDS.has(brand)) return null;
   // An object, not two lets: TypeScript doesn't see assignments made inside the callbacks below.
   const found: { largest: TImageSize | null; quarterTurn: boolean } = { largest: null, quarterTurn: false };
