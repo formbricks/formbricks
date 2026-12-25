@@ -16,10 +16,7 @@ import {
   type TSurveySchedulingConfig,
   getSurveySchedulingTimeLabel,
 } from "@/modules/survey/scheduling/lib/config";
-import {
-  createSurveySchedulingDateUtils,
-  toDateOnlySelection,
-} from "@/modules/survey/scheduling/lib/date-utils";
+import { createSurveySchedulingDateUtils } from "@/modules/survey/scheduling/lib/date-utils";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertTitle } from "@/modules/ui/components/alert";
 import { DatePicker } from "@/modules/ui/components/date-picker";
@@ -71,7 +68,7 @@ export const ResponseOptionsCard = ({
   locale,
 }: Readonly<ResponseOptionsCardProps>) => {
   const { t } = useTranslation();
-  const { toCalendarDate, getMinimumSurveySchedulingCalendarDate } = useMemo(
+  const { fromCalendarDate, toCalendarDate, getMinimumSurveySchedulingCalendarDate } = useMemo(
     () => createSurveySchedulingDateUtils(surveySchedulingConfig),
     [surveySchedulingConfig]
   );
@@ -226,7 +223,7 @@ export const ResponseOptionsCard = ({
       return;
     }
 
-    const nextPublishOn = toDateOnlySelection(minPublishDate);
+    const nextPublishOn = fromCalendarDate(minPublishDate);
     const nextPublishCalendarDate = toCalendarDate(nextPublishOn);
 
     setLocalSurvey((currentSurvey) => ({
@@ -251,7 +248,7 @@ export const ResponseOptionsCard = ({
 
     setLocalSurvey((currentSurvey) => ({
       ...currentSurvey,
-      closeOn: toDateOnlySelection(minCloseDate),
+      closeOn: fromCalendarDate(minCloseDate),
     }));
   };
 
@@ -373,7 +370,7 @@ export const ResponseOptionsCard = ({
                 }));
               }}
               onChange={(date) => {
-                const nextPublishOn = toDateOnlySelection(date);
+                const nextPublishOn = fromCalendarDate(date);
                 const nextPublishCalendarDate = toCalendarDate(nextPublishOn);
 
                 setLocalSurvey((currentSurvey) => ({
@@ -415,7 +412,7 @@ export const ResponseOptionsCard = ({
               onChange={(date) => {
                 setLocalSurvey((currentSurvey) => ({
                   ...currentSurvey,
-                  closeOn: toDateOnlySelection(date),
+                  closeOn: fromCalendarDate(date),
                 }));
               }}
             />

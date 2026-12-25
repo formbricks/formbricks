@@ -4,7 +4,11 @@ import {
   SURVEY_SCHEDULING_LOCAL_MINUTE,
   SURVEY_SCHEDULING_TIME_ZONE,
 } from "./constants";
-import { createSurveySchedulingDateUtils, toDateOnlySelection } from "./date-utils";
+import { createSurveySchedulingDateUtils } from "./date-utils";
+
+// Older editors encoded a picked day as noon UTC. Keep exercising that payload on re-selection.
+const toDateOnlySelection = (date: Date): Date =>
+  new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), 12));
 
 const defaultConfig = {
   timeZone: "Europe/Berlin",
@@ -19,11 +23,41 @@ const {
 } = createSurveySchedulingDateUtils(defaultConfig);
 
 describe("survey scheduling date utils", () => {
-  test("stores selected dates as noon UTC date-only values", () => {
-    const selectedDate = new Date("2026-04-17T09:15:00.000Z");
-    const storedDate = toDateOnlySelection(selectedDate);
+  test.each([
+    ["Pacific/Auckland", "2026-12-17", "2026-12-16T20:00:00Z"],
+    ["Pacific/Auckland", "2026-09-26", "2026-09-25T21:00:00Z"],
+    ["Pacific/Auckland", "2026-09-27", "2026-09-26T20:00:00Z"],
+    ["Pacific/Kiritimati", "2026-12-17", "2026-12-16T19:00:00Z"],
+    ["Pacific/Midway", "2026-12-17", "2026-12-17T20:00:00Z"],
+    ["Etc/GMT+12", "2026-12-17", "2026-12-17T21:00:00Z"],
+    ["Europe/Berlin", "2026-12-17", "2026-12-17T08:00:00Z"],
+    ["UTC", "2026-12-17", "2026-12-17T09:00:00Z"],
+    ["America/New_York", "2026-12-17", "2026-12-17T14:00:00Z"],
+    ["Asia/Kolkata", "2026-12-17", "2026-12-17T03:30:00Z"],
+    ["Asia/Tokyo", "2026-12-17", "2026-12-17T00:00:00Z"],
+  ])("schedules the picked day at 09:00 in %s on %s across saves", (timeZone, day, expected) => {
+    const {
+      fromCalendarDate,
+      toCalendarDate: toPickerDate,
+      normalizeDateOnlySelectionToSurveySchedulingDateTime: normalize,
+    } = createSurveySchedulingDateUtils({ timeZone, localHour: 9, localMinute: 0 });
+    const selection = fromCalendarDate(new Date(`${day}T00:00:00`));
+    const saved = normalize(selection);
 
-    expect(storedDate.toISOString()).toBe("2026-04-17T12:00:00.000Z");
+    expect(saved).toEqual(new Date(expected));
+    expect(selection).toEqual(saved);
+    expect(toPickerDate(selection)).toEqual(new Date(`${day}T12:00:00`));
+    expect(fromCalendarDate(toPickerDate(selection))).toEqual(saved);
+    expect(normalize(normalize(saved))).toEqual(saved);
+  });
+
+  test("keeps a noon UTC instant on its scheduling day in Auckland", () => {
+    const utils = createSurveySchedulingDateUtils({ ...defaultConfig, timeZone: "Pacific/Auckland" });
+    const stored = new Date("2026-12-17T12:00:00Z");
+
+    expect(utils.normalizeDateOnlySelectionToSurveySchedulingDateTime(stored)).toEqual(
+      new Date("2026-12-18T00:00:00+13:00")
+    );
   });
 
   test("round-trips stored date-only values back to the selected calendar day", () => {
