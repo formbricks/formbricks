@@ -47,6 +47,12 @@ export type TEmbeddedValueResponse = Pick<
   inviteId?: string | null;
 };
 
+/** Older rows can contain values outside the write schema. The resolver checks each value it reads. */
+export type TStoredEmbeddedValueResponse = Omit<TEmbeddedValueResponse, "data" | "variables"> & {
+  data: Record<string, unknown>;
+  variables: Record<string, unknown>;
+};
+
 /**
  * The slice a client holds **mid-survey**, while the respondent is still answering.
  *
@@ -59,7 +65,7 @@ export type TEmbeddedValueResponse = Pick<
  * resolve to values no response ever carried.
  */
 export type TClientEmbeddedValueResponse = Pick<
-  TEmbeddedValueResponse,
+  TStoredEmbeddedValueResponse,
   "surveyId" | "language" | "data" | "variables" | "ttc" | "meta"
 >;
 
@@ -214,7 +220,7 @@ export interface TServerReservedFieldCatalogEntry extends TReservedFieldCatalogE
    * accessor's. Accessors should be total functions; one that throws is treated as "nothing
    * captured" by the resolver rather than crashing the caller.
    */
-  read: (response: TEmbeddedValueResponse) => TReservedFieldRawValue;
+  read: (response: TStoredEmbeddedValueResponse) => TReservedFieldRawValue;
   /**
    * Present only on a server entry an **ending** may recall (ending copy and the redirect URL),
    * reading from the id the server acknowledged for this response (ENG-6864). Absent means the entry
@@ -1044,7 +1050,7 @@ const projectEntries = <TSlice>(
  */
 export const resolveEmbeddedValue = (
   ref: TEmbeddedValueRef,
-  response: TEmbeddedValueResponse
+  response: TStoredEmbeddedValueResponse
 ): TResolvedEmbeddedValue | undefined => {
   // Definedness, not `"entry" in ref`: the `entry?: never` exclusion prop keeps the `in` operator
   // from narrowing the union, and this way a degenerate `{ field, link, entry: undefined }` object

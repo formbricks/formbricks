@@ -603,7 +603,7 @@ export const replaceDashboardRow = (input: TReplaceInput): Promise<TDashboardRep
           widgets: stored.widgets.map(({ id, pageId, layout, order }) => ({
             id,
             pageId,
-            layout: layout as TWidgetLayout,
+            layout: layout as unknown,
             order,
           })),
         },

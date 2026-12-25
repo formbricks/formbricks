@@ -2,7 +2,6 @@ import "server-only";
 import { createId } from "@paralleldrive/cuid2";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
-import type { TDashboardWidgetContent } from "@formbricks/types/analysis";
 import { V3_NAME_MAX_LENGTH } from "@/app/api/v3/charts/lib/schemas";
 import { selectChartResource } from "@/app/api/v3/charts/lib/service";
 import { escapeLikePattern } from "@/lib/utils/like-pattern";
@@ -326,7 +325,7 @@ export const duplicateDashboardRow = ({
         pageId: id,
         kind: widget.kind,
         chartId: widget.chartId,
-        content: (widget.content as TDashboardWidgetContent | null) ?? Prisma.DbNull,
+        content: (widget.content as Prisma.JsonValue) ?? Prisma.DbNull,
         // An unreadable stored layout is copied as the size it is drawn at, so the copy looks the same.
         layout: parseStoredLayout(widget.layout),
         order,

@@ -1,6 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { TIntegrationAirtableTables } from "@formbricks/types/integration/airtable";
-import type { TIntegrationAuthorizationResponse } from "../../lib/api-client";
+import { readAuthorizationUrl } from "../../lib/authorization";
 
 export const fetchTables = async (workspaceId: string, baseId: string) => {
   const res = await fetch(`/api/v1/integrations/airtable/tables?baseId=${baseId}`, {
@@ -8,7 +8,7 @@ export const fetchTables = async (workspaceId: string, baseId: string) => {
     headers: { workspaceId },
     cache: "no-store",
   });
-  const resJson = (await res.json()) as { data: TIntegrationAirtableTables };
+  const resJson = (await res.json()) as { data?: TIntegrationAirtableTables };
   return resJson.data;
 };
 
@@ -23,6 +23,5 @@ export const authorize = async (workspaceId: string, apiHost: string): Promise<s
     logger.error({ errorText }, "authorize: Could not fetch airtable config");
     throw new Error("Could not create response");
   }
-  const { data } = (await res.json()) as TIntegrationAuthorizationResponse;
-  return data.authUrl;
+  return readAuthorizationUrl(res);
 };

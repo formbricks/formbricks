@@ -37,12 +37,14 @@ const fetchPages = async (config: TIntegrationNotionConfig) =>
       }),
       signal,
     });
-    const body = (await res.json()) as { results: TIntegrationNotionDatabase[] };
+    const body = (await res.json()) as { results?: TIntegrationNotionDatabase[] };
     return body.results;
   });
 
-export const getNotionDatabases = async (workspaceId: string): Promise<TIntegrationNotionDatabase[]> => {
-  let results: TIntegrationNotionDatabase[] = [];
+export const getNotionDatabases = async (
+  workspaceId: string
+): Promise<TIntegrationNotionDatabase[] | undefined> => {
+  let results: TIntegrationNotionDatabase[] | undefined = [];
   const notionIntegration = await getIntegrationByType(workspaceId, "notion");
   if (notionIntegration && notionIntegration.config?.key.bot_id) {
     results = await fetchPages(notionIntegration.config);

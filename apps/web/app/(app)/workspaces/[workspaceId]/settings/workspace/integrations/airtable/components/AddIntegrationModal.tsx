@@ -294,6 +294,7 @@ export const AddIntegrationModal = ({
 
   const handleTable = async (baseId: string) => {
     const data = await fetchTables(workspaceId, baseId);
+    if (!data) throw new TypeError("Missing Airtable table data");
 
     if (data.tables) {
       setTables(data.tables);

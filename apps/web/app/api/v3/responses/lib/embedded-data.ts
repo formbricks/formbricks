@@ -1,9 +1,9 @@
 import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
 import {
   RESERVED_FIELD_CATALOG,
-  type TEmbeddedValueResponse,
   type TLinkedEmbeddedField,
   type TReservedFieldCatalogEntry,
+  type TStoredEmbeddedValueResponse,
   redactUrlQuery,
   resolveEmbeddedValue,
 } from "@formbricks/types/embedded-data-resolver";
@@ -118,7 +118,7 @@ const declaredType = (dataType: TEmbeddedDataType): TV3ResponseEmbeddedDatum["ty
  */
 const collectDeclared = (
   plan: TV3EmbeddedDataPlan,
-  response: TEmbeddedValueResponse,
+  response: TStoredEmbeddedValueResponse,
   entries: TV3ResponseEmbeddedDatum[],
   unresolved: TV3ResponseUnresolvedEntry[]
 ): void => {
@@ -166,7 +166,7 @@ const collectDeclared = (
 /** The reserved half of the catalog — submission metadata the response carries rather than declares. */
 const collectReserved = (
   plan: TV3EmbeddedDataPlan,
-  response: TEmbeddedValueResponse,
+  response: TStoredEmbeddedValueResponse,
   entries: TV3ResponseEmbeddedDatum[]
 ): void => {
   for (const entry of plan.reserved) {
@@ -198,7 +198,7 @@ const collectReserved = (
  */
 const collectOrphanedVariables = (
   plan: TV3EmbeddedDataPlan,
-  response: TEmbeddedValueResponse,
+  response: TStoredEmbeddedValueResponse,
   unresolved: TV3ResponseUnresolvedEntry[]
 ): void => {
   for (const [storageKey, rawValue] of Object.entries(response.variables ?? {})) {
@@ -227,7 +227,7 @@ const collectOrphanedVariables = (
  */
 export const serializeEmbeddedData = (
   plan: TV3EmbeddedDataPlan,
-  response: TEmbeddedValueResponse
+  response: TStoredEmbeddedValueResponse
 ): { embeddedData: TV3ResponseEmbeddedDatum[]; unresolved: TV3ResponseUnresolvedEntry[] } => {
   const entries: TV3ResponseEmbeddedDatum[] = [];
   const unresolved: TV3ResponseUnresolvedEntry[] = [];
@@ -250,5 +250,5 @@ export const serializeEmbeddedData = (
 const storedValueFor = (
   source: "ingested" | "computed",
   storageKey: string,
-  response: TEmbeddedValueResponse
+  response: TStoredEmbeddedValueResponse
 ): unknown => (source === "computed" ? response.variables[storageKey] : response.data[storageKey]);

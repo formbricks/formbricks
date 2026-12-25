@@ -162,12 +162,9 @@ const queryVariableValues = (surveyId: string, keys: string[], limit: number): P
 
 const emptySlice = (): TFilterValueSlice => ({ contactAttributes: null, data: {}, meta: {} });
 
-/** One slice per row, holding only that key/value under `field`. */
-const dataRowsToSlices = (rows: TFilterValueRow[]): TFilterValueSlice[] =>
-  rows.map(({ key, value }) => ({
-    ...emptySlice(),
-    data: { [key]: JSON.parse(value) as TResponse["data"][string] },
-  }));
+// The query includes booleans too. Let displayEmbeddedValue narrow the stored value.
+const dataRowsToSlices = (rows: TFilterValueRow[]) =>
+  rows.map(({ key, value }) => ({ data: { [key]: JSON.parse(value) as unknown } }));
 
 /** The column is jsonb, so a value stored as a number or boolean becomes its text here, where it is read. */
 const contactAttributeRowsToSlices = (rows: TFilterValueRow[]): TFilterValueSlice[] =>
