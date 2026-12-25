@@ -7,12 +7,13 @@ import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { successResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getResponseCountBySurveyId, getResponses } from "@/lib/response/service";
-import type { TSurveyResponseCountResource } from "../serializers";
+import { hasResponseInProgress } from "@/modules/finish-later/lib/responses-in-progress";
+import type { TSurveyResponseCountResource, TSurveyResponsesInProgressCheckResource } from "../serializers";
 
 /**
- * The survey's Responses page reads: a page of its responses and how many match the filter. Both are
- * reads sent as `POST` only because the filter is too large and nested for a query string; neither writes
- * anything or is audited. Each asks `survey.response_read` on the survey, as the server actions they
+ * The survey's Responses page reads: a page of its responses, how many match the filter, and whether a
+ * selection holds a response in progress. All are reads sent as `POST` only because the filter or the IDs are
+ * too large for a query string; none writes anything or is audited. Each asks `survey.response_read` on the survey, as the server actions they
  * replace did, so a restricted survey (ENG-3282) and an unknown id answer the same 403.
  */
 
@@ -98,6 +99,39 @@ export async function countSurveyResponsesOperation({
       requestId,
       instance,
       operation: "survey-responses.count",
+    });
+  }
+}
+
+/**
+ * `POST /api/internal/surveys/{surveyId}/responses/in-progress-checks`: whether a delete of these responses
+ * should warn, because a respondent could still finish one of them.
+ */
+export async function checkSurveyResponsesInProgressOperation({
+  responseIds,
+  ...context
+}: TRequestContext & { responseIds: string[] }): Promise<Response> {
+  const { authentication, surveyId, requestId, instance } = context;
+  const access = await requireSurveyActionAccess({
+    authentication,
+    surveyId,
+    action: "survey.response_read",
+    requestId,
+    instance,
+  });
+  if (access instanceof Response) return access;
+
+  try {
+    const resource: TSurveyResponsesInProgressCheckResource = {
+      hasResponseInProgress: await hasResponseInProgress({ surveyId, responseIds }),
+    };
+    return successResponse(resource, { requestId, cache: READ_CACHE });
+  } catch (error) {
+    return mapV3ThrownError(error, {
+      log: logger.withContext({ requestId }),
+      requestId,
+      instance,
+      operation: "survey-responses.in-progress-check",
     });
   }
 }
