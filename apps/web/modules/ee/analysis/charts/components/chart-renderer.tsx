@@ -24,6 +24,7 @@ import {
   prepareGroupedRows,
   stripSharedLabelPrefix,
 } from "@/modules/ee/analysis/charts/lib/chart-series";
+import { NO_DATA_PLACEHOLDER } from "@/modules/ee/analysis/charts/lib/matrix-pivot";
 import {
   formatMeasureAxisTick,
   formatMeasureValue,
@@ -55,7 +56,6 @@ import type { TChartDataRow, TChartType } from "@/modules/ee/analysis/types/anal
 import type { ChartConfig } from "@/modules/ui/components/chart";
 
 /** Shown instead of a number when a measure had nothing to compute (an en dash, not a zero). */
-const NO_DATA_PLACEHOLDER = "\u2013";
 
 interface ChartRendererProps {
   chartType: TChartType;

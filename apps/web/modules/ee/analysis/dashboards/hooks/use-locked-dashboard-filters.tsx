@@ -11,6 +11,15 @@ import { toStatedFilters, toToolbarFilters } from "../lib/dashboard-toolbar-filt
 import { toSavedFilters } from "../lib/stated-filters";
 import type { useDashboardFiltersWrite } from "./use-dashboard-filters-write";
 
+/** The filters that were unlocked, beside the ones the dashboard has by then: a filter locked meanwhile stays. */
+const withFiltersBack = (
+  unlocked: TAppDashboard["filters"],
+  current: TAppDashboard["filters"]
+): TAppDashboard["filters"] => {
+  const kept = new Set(current.map(({ id }) => id));
+  return [...unlocked.filter(({ id }) => !kept.has(id)), ...current];
+};
+
 /**
  * The filters an editor locks on a dashboard (ADR-0026): saved on it with their values, applied by the
  * server to every read whoever reads it, and shown locked before each person's own. An editor locks the
@@ -55,7 +64,11 @@ export const useLockedDashboardFilters = ({
     const previous = dashboard.filters;
     await save({ filters: [] }, t("workspace.analysis.dashboards.filters_unlocked"), {
       label: t("common.undo"),
-      onClick: () => void save({ filters: previous }, t("workspace.analysis.dashboards.filters_locked")),
+      onClick: () =>
+        void save(
+          (current) => ({ filters: withFiltersBack(previous, current.filters) }),
+          t("workspace.analysis.dashboards.filters_locked")
+        ),
     });
   }, [dashboard.filters, save, t]);
 

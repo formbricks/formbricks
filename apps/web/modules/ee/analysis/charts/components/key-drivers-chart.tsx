@@ -12,7 +12,10 @@ import {
 } from "@/modules/ee/analysis/charts/components/topic-pick";
 import { CHART_SCALE_GREEN, CHART_SCALE_RED } from "@/modules/ee/analysis/charts/lib/chart-utils";
 import { formatImpact } from "@/modules/ee/analysis/charts/lib/impact-format";
-import { getKeyDriversTexts } from "@/modules/ee/analysis/charts/lib/key-drivers-texts";
+import {
+  getKeyDriversEmptyReason,
+  getKeyDriversTexts,
+} from "@/modules/ee/analysis/charts/lib/key-drivers-texts";
 import { formatMeasureValue } from "@/modules/ee/analysis/charts/lib/measure-format";
 import {
   DRIVER_SCORES,
@@ -48,11 +51,8 @@ export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDrivers
   const isSubtopic = isSubtopicDimensionId(drivers.dimension);
   const texts = getKeyDriversTexts(t, { family, isSubtopic, count: keyDrivers.minimumAnswers });
   if (data.length === 0) {
-    const [topic] = keyDrivers.mentionedByAll;
-    const message = topic
-      ? t("workspace.analysis.charts.key_drivers_mentioned_by_all", { topic })
-      : texts.empty;
-    return <ChartEmptyState fitContainer message={message} />;
+    const reason = getKeyDriversEmptyReason(t, texts, keyDrivers.mentionedByAll);
+    return <ChartEmptyState fitContainer message={reason} />;
   }
 
   const impacts = data.map((row) => Number(row[IMPACT_COLUMN]));

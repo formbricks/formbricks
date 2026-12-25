@@ -9,9 +9,10 @@ import {
 } from "@/app/api/v3/charts/lib/query-run";
 import type { TWholeResponseTable } from "@/app/api/v3/charts/lib/response-table-operations";
 import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
+import type { TDashboardsAccessContext } from "@/app/api/v3/lib/dashboards-access";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
-import { problemBadGateway, problemUnprocessableContent } from "@/app/api/v3/lib/response";
+import { problemBadGateway, problemForbidden, problemUnprocessableContent } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { getSessionUserId } from "@/app/api/v3/surveys/lib/operations";
 import { getUserLocaleOrDefault } from "@/lib/user/locale";
@@ -51,7 +52,11 @@ import { isLabelledValueDimension } from "@/modules/ee/analysis/lib/schema-defin
 import { getViewAsMember } from "@/modules/ee/dashboard-access/lib/dashboard-access-overview";
 import { EXCEL_EXPORT_CONTENT_TYPE, EXCEL_EXPORT_EXTENSION } from "@/modules/survey/excel-export/write";
 import type { TFilterProperty } from "@/modules/ui/components/table-toolbar/lib/types";
-import { authorizeDashboardRead, getV3DashboardChartData } from "./chart-data-operations";
+import {
+  authorizeDashboardRead,
+  getV3DashboardChartData,
+  refuseUnlessDashboardDatasetReadable,
+} from "./chart-data-operations";
 import { listV3DashboardFilterFields } from "./filter-fields-operations";
 import { getV3Dashboard } from "./operations";
 import { checkRequestFilters } from "./request-filters";
@@ -128,18 +133,30 @@ const readChartSheets = async (
   });
 };
 
-/** The names of the survey, option and ending ids the filters hold, from the datasets of the charts. */
+/** A dashboard the caller was let into, with what its datasets are checked against. */
+type TReadableDashboard = {
+  row: NonNullable<Awaited<ReturnType<typeof getDashboardChartsRow>>>;
+  access: TDashboardsAccessContext;
+  context: TV3ChartOperationContext;
+};
+
+/** The names of the survey, option and ending ids the filters hold, from the charts' datasets the caller may read. */
 const labelFilterValues = async (
   properties: readonly TFilterProperty[],
   fields: ReadonlySet<string>,
-  { workspaceId, widgets }: TV3DashboardResource
+  { widgets }: TV3DashboardResource,
+  { row, access, context }: TReadableDashboard
 ): Promise<TFilterProperty[]> => {
-  const datasetIds = new Set(widgets.flatMap(({ chart }) => (chart ? [chart.datasetId] : [])));
+  const ofCharts = [...new Set(widgets.flatMap(({ chart }) => (chart ? [chart.datasetId] : [])))];
+  const refusals = await Promise.all(
+    ofCharts.map((datasetId) => refuseUnlessDashboardDatasetReadable(access, datasetId, row, context))
+  );
+  const datasetIds = ofCharts.filter((_, index) => !refusals[index]);
   return Promise.all(
     properties.map(async (property) => {
       if (!fields.has(property.id) || !isLabelledValueDimension(property.id)) return property;
       const labels = await Promise.all(
-        [...datasetIds].map((datasetId) => resolveDatasetValueLabels(property.id, workspaceId, datasetId))
+        datasetIds.map((datasetId) => resolveDatasetValueLabels(property.id, access.workspaceId, datasetId))
       );
       return { ...property, valueLabels: Object.assign({}, ...labels) as Record<string, string> };
     })
@@ -151,9 +168,9 @@ const readFilterProperties = async (
   dashboard: TV3DashboardResource,
   requested: readonly TDashboardFilter[],
   t: TExportContext["t"],
-  context: TV3ChartOperationContext
+  readable: TReadableDashboard
 ): Promise<TFilterProperty[]> => {
-  const response = await listV3DashboardFilterFields({ dashboardId: dashboard.id, ...context });
+  const response = await listV3DashboardFilterFields({ dashboardId: dashboard.id, ...readable.context });
   // Without them an embedded key is named by its id, which is no reason to refuse the download.
   const fields = toFilterFields(
     response.ok
@@ -169,7 +186,7 @@ const readFilterProperties = async (
     ...withPinnedFields(fields, pinnedOnlyFields(dashboard.openFilters, fields.embeddedFields)),
   });
   const named = new Set([...dashboard.filters, ...requested].map(({ field }) => field));
-  return labelFilterValues(properties, named, dashboard);
+  return labelFilterValues(properties, named, dashboard, readable);
 };
 
 /**
@@ -216,6 +233,7 @@ export async function exportV3Dashboard({
     const row = await getDashboardChartsRow(dashboardId);
     const access = await authorizeDashboardRead(row, context);
     if (access instanceof Response) return access;
+    if (!row) return problemForbidden(requestId, undefined, instance);
     const dates = parseRequestedDateRange(requestedDateRangeOf(query), DATA_ROUTE_DATE_RANGE_NAMES);
     if (!dates.ok) {
       return problemUnprocessableContent(requestId, "The date range is not valid", {
@@ -233,7 +251,7 @@ export async function exportV3Dashboard({
       getOrganizationReportingTimeZone(access.organizationId),
       context.viewAs ? getViewAsMember(access.organizationId, context.viewAs) : null,
     ]);
-    const properties = await readFilterProperties(dashboard, requested.filters, t, context);
+    const properties = await readFilterProperties(dashboard, requested.filters, t, { row, access, context });
     const labels = new Map(properties.map(({ id, label }) => [id, label]));
     const sheetContext: TExportContext = {
       t,
@@ -296,7 +314,7 @@ export async function exportV3Dashboard({
         "Content-Type": EXCEL_EXPORT_CONTENT_TYPE,
         "Content-Disposition": buildAttachmentContentDisposition(fileName),
         "Content-Length": String(body.byteLength),
-        "Cache-Control": "no-store",
+        "Cache-Control": "private, no-store",
         "X-Content-Type-Options": "nosniff",
         "X-Request-Id": requestId,
       },

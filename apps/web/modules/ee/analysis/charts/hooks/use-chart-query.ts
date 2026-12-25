@@ -3,21 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
-import type { TV3ChartComparison, TV3KeyDrivers, TV3ResponseTable } from "@/app/api/v3/charts/lib/resources";
 import { getChartApiErrorMessage, previewChart } from "@/modules/ee/analysis/lib/api-client";
-import { toBuilderChartData } from "@/modules/ee/analysis/lib/chart-resources";
-import type { TChartDataRow, TChartLabelMaps, TChartType } from "@/modules/ee/analysis/types/analysis";
+import { type TBuilderChartData, toBuilderChartData } from "@/modules/ee/analysis/lib/chart-resources";
+import type { TChartDataRow, TChartType } from "@/modules/ee/analysis/types/analysis";
 
-export interface QueryResult extends TChartLabelMaps {
-  /** The effective (server-rewritten) query used by Cube. May differ from the query the user
-   * built when resolveOptionGrouping rewrote a value dimension (e.g. valueText → valueId for
-   * single-select). Renderers must use this so xAxisKey matches the returned data keys. */
-  query: TChartQuery;
-  data: TChartDataRow[];
-  comparison?: TV3ChartComparison;
-  table?: TV3ResponseTable;
-  keyDrivers?: TV3KeyDrivers;
-}
+/**
+ * `query` is the effective (server-rewritten) query used by Cube. It may differ from the query the user
+ * built when resolveOptionGrouping rewrote a value dimension (e.g. valueText → valueId for
+ * single-select). Renderers must use this so xAxisKey matches the returned data keys.
+ */
+export type QueryResult = TBuilderChartData;
 
 /** The chart builder's live preview, through `POST /api/v3/charts/preview`. */
 export function useChartQuery(

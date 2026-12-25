@@ -45,8 +45,8 @@ get:
           schema:
             type: string
             enum:
-              - no-store
-          example: no-store
+              - private, no-store
+          example: private, no-store
         X-Content-Type-Options:
           required: true
           schema:

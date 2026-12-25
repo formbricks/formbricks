@@ -1,9 +1,8 @@
 import { expect, test } from "vitest";
 import { createCellBudget } from "./cell-budget";
 
-const sheet = (rows: number, columns: number) => ({
-  header: Array.from({ length: columns }, () => "Column"),
-  rows: Array.from({ length: rows }, () => []),
+const sheet = (rows: number, columns: number, text = "") => ({
+  rows: Array.from({ length: rows }, () => Array.from({ length: columns }, () => text || null)),
 });
 
 test("sheets fit up to the last cell, and one that does not leaves its room to others", () => {
@@ -14,4 +13,10 @@ test("sheets fit up to the last cell, and one that does not leaves its room to o
   expect(budget.take(sheet(5, 1))).toBe(true);
   expect(budget.isSpent()).toBe(true);
   expect(budget.take(sheet(0, 4))).toBe(true);
+});
+
+test("a long text counts as several cells", () => {
+  expect(createCellBudget(1).take(sheet(1, 1, "x".repeat(199)))).toBe(true);
+  expect(createCellBudget(1).take(sheet(1, 1, "x".repeat(200)))).toBe(false);
+  expect(createCellBudget(2).take(sheet(1, 1, "x".repeat(200)))).toBe(true);
 });

@@ -5,7 +5,11 @@ import { computeBigNumberValue } from "@/modules/ee/analysis/charts/lib/big-numb
 import { isChartResultEmpty } from "@/modules/ee/analysis/charts/lib/chart-emptiness";
 import { formatPeriod } from "@/modules/ee/analysis/charts/lib/comparison-change";
 import { getChartDimensionValueLabel } from "@/modules/ee/analysis/charts/lib/dimension-value-label";
-import { getKeyDriversTexts } from "@/modules/ee/analysis/charts/lib/key-drivers-texts";
+import {
+  getKeyDriversEmptyReason,
+  getKeyDriversSplitLabel,
+  getKeyDriversTexts,
+} from "@/modules/ee/analysis/charts/lib/key-drivers-texts";
 import { getMeasureFormat } from "@/modules/ee/analysis/charts/lib/measure-format";
 import { isInjectedResponseBaseColumn } from "@/modules/ee/analysis/charts/lib/response-base";
 import { formatTimeBucket, getTimeGranularityFromKey } from "@/modules/ee/analysis/charts/lib/time-axis";
@@ -146,16 +150,13 @@ const keyDriversTable = (
     count: drivers.minimumAnswers,
   });
   if (data.rows.length === 0) {
-    const [topic] = drivers.mentionedByAll;
-    const reason = topic ? t("workspace.analysis.charts.key_drivers_mentioned_by_all", { topic }) : empty;
+    const reason = getKeyDriversEmptyReason(t, { empty }, drivers.mentionedByAll);
     return { header: [], rows: [], notes: [reason] };
   }
   const ignored = [...new Set(drivers.ignoredFilters.map(({ label }) => context.fieldLabel(label)))];
   return {
     header: [
-      isSubtopic
-        ? t("workspace.analysis.charts.key_drivers_by_subtopic")
-        : t("workspace.analysis.charts.key_drivers_by_topic"),
+      getKeyDriversSplitLabel(t, isSubtopic),
       t("workspace.analysis.charts.key_drivers_impact"),
       measureHeader(read.score, context),
       formatCubeColumnHeader(answers, t),

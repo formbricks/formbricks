@@ -11,6 +11,7 @@ import {
 import { type TCubeCall, cubeFake } from "@/integration/cube-fake";
 import { createTestWidget } from "@/integration/dashboard-rows";
 import type { TCubeViewerAccessClaim } from "@/modules/ee/dashboard-access/lib/viewer-access-claim";
+import { toRowId } from "./response-table/row-id";
 
 /**
  * A Response table shows respondents' own words, so its read is the one where a Dashboard Viewer's access
@@ -121,11 +122,14 @@ beforeEach(() => {
   cubeFake.respond = answer;
 });
 
+/** What the table calls those responses: never their own ids. */
+const rowIds = (...responses: string[]) => responses.map((id) => toRowId(fixture.datasetId, id));
+
 describe("a Response table read by a Dashboard Viewer", () => {
   test("shows no response and no record outside their access", async () => {
     const data = await read(ids.viewer);
 
-    expect(data.table?.rowIds).toEqual(["german", "shared"]);
+    expect(data.table?.rowIds).toEqual(rowIds("german", "shared"));
     expect(data.rows).toEqual([{ comment: "Germany says a" }, { comment: "Germany says b" }]);
     expect(JSON.stringify(data)).not.toContain("France");
   });
@@ -145,6 +149,6 @@ describe("a Response table read by a Dashboard Viewer", () => {
 
   test("shows a viewer without the attribute nothing, and a member every response", async () => {
     expect((await read(ids.manageViewer)).rows).toEqual([]);
-    expect((await read(fixture.users.owner)).table?.rowIds).toEqual(["german", "shared", "french"]);
+    expect((await read(fixture.users.owner)).table?.rowIds).toEqual(rowIds("german", "shared", "french"));
   });
 });

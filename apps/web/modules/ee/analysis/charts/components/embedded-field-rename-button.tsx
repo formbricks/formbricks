@@ -1,9 +1,9 @@
 "use client";
 
-import { PencilIcon } from "lucide-react";
 import { type SubmitEvent, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { ChipEditPopover } from "@/modules/ee/analysis/charts/components/chip-edit-popover";
 import { useRenameEmbeddedField } from "@/modules/ee/analysis/charts/hooks/use-rename-embedded-field";
 import { getChartApiErrorMessage } from "@/modules/ee/analysis/lib/api-client";
 import {
@@ -14,7 +14,6 @@ import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalo
 import { Button } from "@/modules/ui/components/button";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 
 interface EmbeddedFieldRenameButtonProps {
   workspaceId: string;
@@ -69,64 +68,39 @@ export function EmbeddedFieldRenameButton({
   };
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label={t("workspace.analysis.charts.rename_field", { field: shownName })}
-          className="ring-offset-background ml-1 rounded-full outline-hidden focus:ring-2 focus:ring-ring focus:ring-offset-2"
-          // The chip list's command root cancels every Enter before it can click this trigger, so open on
-          // Enter here, as the chip's remove button handles Enter itself.
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              handleOpenChange(true);
-            }
-          }}
-          // Keep the chip list's own input from taking focus, as its remove button does.
-          onMouseDown={(event) => {
-            event.preventDefault();
-            event.stopPropagation();
-          }}>
-          <PencilIcon className="text-muted-foreground hover:text-foreground size-3" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="w-80"
-        // The popover is portalled, but React still bubbles its events to the chip list: keep Backspace in
-        // this input from removing the last chosen field there.
-        onKeyDown={(event) => event.stopPropagation()}>
-        <form className="space-y-3" onSubmit={handleSubmit}>
-          <div className="space-y-1">
-            <Label htmlFor={`rename-${field.name}`}>{t("workspace.analysis.charts.rename_field_name")}</Label>
-            <p className="text-xs text-slate-500">
-              {t("workspace.analysis.charts.rename_field_description", { key: field.key })}
-            </p>
-            <Input
-              id={`rename-${field.name}`}
-              value={draft}
-              maxLength={MAX_EMBEDDED_FIELD_LABEL_LENGTH}
-              onChange={(event) => setDraft(event.target.value)}
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            {field.label !== undefined && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={rename.isPending}
-                onClick={() => save("")}>
-                {t("workspace.analysis.charts.rename_field_reset")}
-              </Button>
-            )}
-            <Button type="submit" size="sm" loading={rename.isPending}>
-              {t("common.save")}
+    <ChipEditPopover
+      label={t("workspace.analysis.charts.rename_field", { field: shownName })}
+      open={open}
+      onOpenChange={handleOpenChange}>
+      <form className="space-y-3" onSubmit={handleSubmit}>
+        <div className="space-y-1">
+          <Label htmlFor={`rename-${field.name}`}>{t("workspace.analysis.charts.rename_field_name")}</Label>
+          <p className="text-xs text-slate-500">
+            {t("workspace.analysis.charts.rename_field_description", { key: field.key })}
+          </p>
+          <Input
+            id={`rename-${field.name}`}
+            value={draft}
+            maxLength={MAX_EMBEDDED_FIELD_LABEL_LENGTH}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+        </div>
+        <div className="flex justify-end gap-2">
+          {field.label !== undefined && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={rename.isPending}
+              onClick={() => save("")}>
+              {t("workspace.analysis.charts.rename_field_reset")}
             </Button>
-          </div>
-        </form>
-      </PopoverContent>
-    </Popover>
+          )}
+          <Button type="submit" size="sm" loading={rename.isPending}>
+            {t("common.save")}
+          </Button>
+        </div>
+      </form>
+    </ChipEditPopover>
   );
 }

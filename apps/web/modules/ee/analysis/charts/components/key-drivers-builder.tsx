@@ -20,7 +20,10 @@ import {
   parseKeyDriversState,
   toKeyDriversQueryJson,
 } from "@/modules/ee/analysis/charts/lib/key-drivers-builder";
-import { getKeyDriversTexts } from "@/modules/ee/analysis/charts/lib/key-drivers-texts";
+import {
+  getKeyDriversSplitLabel,
+  getKeyDriversTexts,
+} from "@/modules/ee/analysis/charts/lib/key-drivers-texts";
 import {
   DEFAULT_MINIMUM_ANSWERS,
   DRIVER_DIMENSION_IDS,
@@ -29,6 +32,7 @@ import {
 } from "@/modules/ee/analysis/lib/key-drivers/query";
 import { getTranslatedFieldLabel } from "@/modules/ee/analysis/lib/schema-definition";
 import { isSubtopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
+import { FieldError } from "@/modules/ui/components/field-error";
 import { FormDescription } from "@/modules/ui/components/form";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
@@ -85,9 +89,7 @@ export function KeyDriversBuilder({ config, onConfigChange, ...props }: Readonly
           value={state.dimension}
           options={DRIVER_DIMENSION_IDS.map((id) => ({
             id,
-            label: isSubtopicDimensionId(id)
-              ? t("workspace.analysis.charts.key_drivers_by_subtopic")
-              : t("workspace.analysis.charts.key_drivers_by_topic"),
+            label: getKeyDriversSplitLabel(t, isSubtopicDimensionId(id)),
           }))}
           onChange={(dimension) => update({ dimension })}
         />
@@ -174,6 +176,9 @@ const MinimumAnswersField = ({
   const { t } = useTranslation();
   const [draft, setDraft] = useState<string | null>(null);
   const isInvalid = draft !== null && readMinimum(draft) === null;
+  const error = isInvalid
+    ? t("workspace.analysis.charts.key_drivers_minimum_invalid", { max: MAX_KEY_DRIVERS_MINIMUM_ANSWERS })
+    : null;
   return (
     <div className="space-y-2">
       <Label htmlFor={id} className="text-sm">
@@ -187,7 +192,7 @@ const MinimumAnswersField = ({
         max={MAX_KEY_DRIVERS_MINIMUM_ANSWERS}
         step={1}
         className="bg-white"
-        aria-describedby={`${id}-help`}
+        aria-describedby={error ? `${id}-help ${id}-error` : `${id}-help`}
         isInvalid={isInvalid}
         value={draft ?? value}
         onChange={(event) => {
@@ -197,13 +202,7 @@ const MinimumAnswersField = ({
         }}
         onBlur={() => setDraft(null)}
       />
-      {isInvalid && (
-        <p className="text-sm text-red-600">
-          {t("workspace.analysis.charts.key_drivers_minimum_invalid", {
-            max: MAX_KEY_DRIVERS_MINIMUM_ANSWERS,
-          })}
-        </p>
-      )}
+      <FieldError id={`${id}-error`} message={error} />
     </div>
   );
 };

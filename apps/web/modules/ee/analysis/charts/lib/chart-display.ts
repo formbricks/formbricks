@@ -1,4 +1,5 @@
-import type { TChartConfig } from "@formbricks/types/analysis";
+import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
+import { canCompare } from "@/modules/ee/analysis/lib/comparison-period";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 
 export type TBarOrientation = NonNullable<TChartConfig["barOrientation"]>;
@@ -32,8 +33,7 @@ export const supportsEmptyValues = (chartType: TChartType | undefined): boolean 
 export const supportsComparison = (chartType: TChartType | undefined): boolean => chartType === "big_number";
 
 /** Only Key drivers leaves out a group with too few answers (ENG-8565). */
-export const supportsMinimumAnswers = (chartType: TChartType | undefined): boolean =>
-  chartType === "key_drivers";
+const supportsMinimumAnswers = (chartType: TChartType | undefined): boolean => chartType === "key_drivers";
 
 /**
  * Whether a chart type has any display setting in the strip under the preview, which is only rendered when it
@@ -104,11 +104,13 @@ const keepIf = <K extends keyof TChartConfig>(
 /**
  * Config to persist for a chart type: settings that the type does not support are dropped
  * rather than saved as dead values, so switching a bar chart to a pie chart doesn't keep a
- * stale orientation around to surprise whoever switches it back.
+ * stale orientation around to surprise whoever switches it back. A comparison goes too when the query has
+ * no date range to compare: the builder shows it as off.
  */
 export const sanitizeChartDisplay = (
   config: TChartConfig | null | undefined,
-  chartType: TChartType | undefined
+  chartType: TChartType | undefined,
+  query: TChartQuery | undefined
 ): TChartConfig => {
   const {
     barOrientation,
@@ -133,7 +135,7 @@ export const sanitizeChartDisplay = (
     ...(supportsMatrixDisplay(chartType) ? pickMatrixDisplay(config ?? {}) : {}),
     ...keepIf(supportsBarLayout(chartType), "stacked", stacked),
     ...keepIf(supportsEmptyValues(chartType), "showEmptyValues", showEmptyValues),
-    ...keepIf(supportsComparison(chartType), "compareWith", compareWith),
+    ...keepIf(supportsComparison(chartType) && canCompare(query), "compareWith", compareWith),
     ...keepIf(supportsMinimumAnswers(chartType), "minimumAnswers", minimumAnswers),
   };
 };

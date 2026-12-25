@@ -9348,8 +9348,8 @@ paths:
               schema:
                 type: string
                 enum:
-                  - no-store
-              example: no-store
+                  - private, no-store
+              example: private, no-store
             X-Content-Type-Options:
               required: true
               schema:
@@ -25808,7 +25808,7 @@ components:
             - type: 'null'
         rowIds:
           type: array
-          description: The response each row is, in the order of `rows`.
+          description: An opaque id per row, in the order of `rows`. A response has the same id on every page.
           items:
             type: string
         nextCursor:

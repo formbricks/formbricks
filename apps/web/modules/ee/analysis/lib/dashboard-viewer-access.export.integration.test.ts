@@ -164,7 +164,7 @@ describe("a dashboard's download", () => {
   test("holds every chart in page order, with text that looks like a formula as text", async () => {
     const response = await download(fixture.users.owner);
     expect(response.headers.get("Content-Disposition")).toContain(`filename="Visit NPS.xlsx"`);
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
 
     const sheets = await sheetsOf(response);

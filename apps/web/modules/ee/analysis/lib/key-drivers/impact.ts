@@ -12,7 +12,7 @@ const toCount = (value: TChartDataRow[string]): number => {
 const scoreOf = ({ answers, net }: TScoreCounts): number | null =>
   answers > 0 ? (net / answers) * 100 : null;
 
-export type TKeyDriversResult = {
+type TKeyDriversResult = {
   /** One row per Topic with enough answers, strongest negative impact first. */
   rows: Record<string, string | number>[];
   /** The score of every response, and how many answers it is made of. */

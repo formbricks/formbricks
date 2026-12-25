@@ -128,3 +128,7 @@ export const toEarlierPeriodQuery = (
     },
   };
 };
+
+/** Whether a chart has a date range on Collected at that can be moved back, so it can be compared. */
+export const canCompare = (query: TChartQuery | null | undefined): boolean =>
+  Boolean(query && toEarlierPeriodQuery(query, "previousPeriod", { timeZone: "UTC" }));

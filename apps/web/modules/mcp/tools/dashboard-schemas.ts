@@ -151,7 +151,7 @@ export const ZMcpChartDateRange = z
   );
 
 const ZMcpChartConfig = ZV3ChartConfig.describe(
-  "Display settings, separate from the query: e.g. showLegend, stacked (bars, default true), showEmptyValues (default false), barOrientation (vertical|horizontal), pieDisplay (pie|breakdown), areaDisplay (filled|line), compareWith (big_number only: previousPeriod|samePeriodLastYear, needs a date range), colors, axis labels."
+  "Display settings, separate from the query: e.g. showLegend, stacked (bars, default true), showEmptyValues (default false), barOrientation (vertical|horizontal), pieDisplay (pie|breakdown), areaDisplay (filled|line), compareWith (big_number only: previousPeriod|samePeriodLastYear, needs a date range), minimumAnswers (key_drivers only: answers a Topic needs to show, default 30), colors, axis labels."
 );
 
 export const ZMcpPreviewChartInput = z

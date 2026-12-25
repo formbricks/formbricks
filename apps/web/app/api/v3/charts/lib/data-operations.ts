@@ -291,7 +291,8 @@ export async function runV3ChartQuery({
 }
 
 /**
- * `POST /api/v3/charts/preview` → 200 `{ data: { rows, optionLabels, fieldLabels, query } }`.
+ * `POST /api/v3/charts/preview` → 200 `{ data: { rows, optionLabels, fieldLabels, memberLabels, query } }`,
+ * with `comparison` for a compared Big number, `table` for a Response table, `keyDrivers` for Key drivers.
  *
  * Runs an unsaved chart, so an agent can check it shows what was meant before saving it. Saves nothing.
  */
@@ -367,7 +368,8 @@ export const requestedDateRangeOf = (
 };
 
 /**
- * `GET /api/v3/charts/{chartId}/data` → 200 `{ data: { rows, optionLabels, fieldLabels, query } }`.
+ * `GET /api/v3/charts/{chartId}/data` → 200 `{ data: { rows, optionLabels, fieldLabels, memberLabels, query } }`,
+ * with `comparison` for a compared Big number, `table` for a Response table, `keyDrivers` for Key drivers.
  *
  * A requested date range replaces the chart's own on `collectedAt` — the dashboard date filter's rule
  * (ADR-0026) — so the numbers match what a person sees on a dashboard filtered the same way; no range

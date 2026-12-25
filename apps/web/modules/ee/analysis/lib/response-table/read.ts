@@ -26,7 +26,7 @@ export const MAX_ROWS_PER_READ = 50_000;
 /** Most responses whose records one read asks for. */
 export const MAX_RESPONSES_PER_RECORD_READ = 500;
 /** Most records whose topics one read asks for: past a few hundred, Hub's topic view slows down sharply. */
-export const MAX_RECORDS_PER_TOPIC_READ = 500;
+const MAX_RECORDS_PER_TOPIC_READ = 500;
 /** The deepest offset a cursor may hold; only there so a forged one is refused. */
 const MAX_CURSOR_OFFSET = 1_000_000;
 

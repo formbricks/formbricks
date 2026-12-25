@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TChartQuery } from "@formbricks/types/analysis";
 import { CubeQueryError, executeTenantScopedQuery } from "@/modules/ee/analysis/api/lib/cube-client";
 import type { TResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
+import { toRowId } from "@/modules/ee/analysis/lib/response-table/row-id";
 import { runChartQuery } from "@/modules/ee/analysis/lib/run-chart-query";
 import { runV3ChartQuery } from "./data-operations";
 import { loadDatasetChartFields } from "./dataset-fields";
@@ -107,7 +108,7 @@ describe("a Response table's data (ENG-8564)", () => {
         { id: "comment", label: "Comment", type: "text", sortable: false },
       ],
       sort: null,
-      rowIds: ["r0"],
+      rowIds: [toRowId(datasetId, "r0")],
       nextCursor: null,
       timeZone: "Europe/Berlin",
     });
@@ -159,7 +160,10 @@ describe("a Response table's data (ENG-8564)", () => {
       .mockResolvedValue([]);
     const second = await dataOf(await run({ paging: { cursor: first.table?.nextCursor ?? "" } }));
     expect(cubeCalls()[0].query).toMatchObject({ offset: 25, limit: 26 });
-    expect(second.table).toMatchObject({ rowIds: ["r25", "r26", "r27"], nextCursor: null });
+    expect(second.table).toMatchObject({
+      rowIds: ["r25", "r26", "r27"].map((id) => toRowId(datasetId, id)),
+      nextCursor: null,
+    });
   });
 
   test("sorts as asked in place of the saved order, and refuses another order's cursor", async () => {

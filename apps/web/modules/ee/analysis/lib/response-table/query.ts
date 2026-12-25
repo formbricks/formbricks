@@ -97,7 +97,7 @@ export type TResponseTableQuery = {
 /** What a column's cells hold. */
 export type TResponseTableCellType = "time" | "date" | "number" | "text";
 
-export const isNumberAnswerType = (answerType: TResponseTableAnswerType): boolean =>
+const isNumberAnswerType = (answerType: TResponseTableAnswerType): boolean =>
   NUMBER_ANSWER_TYPES.has(answerType);
 
 export const getColumnCellType = (column: TResponseTableColumn): TResponseTableCellType => {

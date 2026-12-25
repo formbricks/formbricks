@@ -26,6 +26,7 @@ import {
   encodeResponseTableCursor,
   readResponseTablePage,
 } from "@/modules/ee/analysis/lib/response-table/read";
+import { toRowId } from "@/modules/ee/analysis/lib/response-table/row-id";
 import {
   checkResponseTableSort,
   toFilterOnlyChartQuery,
@@ -108,10 +109,11 @@ const toResponseTableData = (
   query: TResponseTableQuery,
   { rows, rowIds, hasMore }: TResponseTablePage,
   {
+    datasetId,
     dataset,
     offset,
     timeZone,
-  }: { dataset: TDatasetChartFields | undefined; offset: number; timeZone: string }
+  }: { datasetId: string; dataset: TDatasetChartFields | undefined; offset: number; timeZone: string }
 ): TV3ChartData => ({
   rows,
   optionLabels: {},
@@ -121,7 +123,7 @@ const toResponseTableData = (
   table: {
     columns: describeColumns(query.columns, dataset),
     sort: query.sort ?? null,
-    rowIds,
+    rowIds: rowIds.map((id) => toRowId(datasetId, id)),
     nextCursor: hasMore ? encodeResponseTableCursor(offset + rows.length, query) : null,
     timeZone,
   },
@@ -188,7 +190,7 @@ export const answerEmptyResponseTable = async ({
   const data = toResponseTableData(
     { ...query, ...(page.sort ? { sort: page.sort } : {}) },
     { rows: [], rowIds: [], hasMore: false },
-    { dataset, offset: 0, timeZone }
+    { datasetId, dataset, offset: 0, timeZone }
   );
   return successResponse(respond(data), { requestId: context.requestId });
 };
@@ -264,7 +266,12 @@ export const runV3ResponseTable = async ({
         embeddedKeys: embeddedKeysOf(dataset),
         run: runOne,
       });
-      const data = toResponseTableData(runnable, table, { dataset, offset: page.offset, timeZone });
+      const data = toResponseTableData(runnable, table, {
+        datasetId,
+        dataset,
+        offset: page.offset,
+        timeZone,
+      });
       if (whole && data.table && table.hasMore) {
         const totalResponses = await countResponses(runnable, runOne);
         return successResponse(respond({ ...data, table: { ...data.table, totalResponses } }), {

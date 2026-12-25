@@ -7,7 +7,7 @@ import {
 } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TDashboardFilterState } from "./dashboard-filter-state";
 import { NO_VALUE_PICK } from "./dashboard-filters";
-import type { TPickedOpenFilter } from "./open-filter-picks";
+import { type TPickedOpenFilter, toAppliedOpenFilters } from "./open-filter-picks";
 
 /** A Topic or Subtopic clicked on a chart: the chart's field, and its value or `null` for "Unclassified". */
 export type TTopicPick = { dimension: string; value: string | null };
@@ -18,7 +18,7 @@ type TTopicView = {
 };
 
 /** What a click changes: the person's own filters, and their picks in the Open ones by filter id. */
-export type TTopicViewChange = { personal: TDashboardFilterState[]; openPicks: Record<string, string[]> };
+type TTopicViewChange = { personal: TDashboardFilterState[]; openPicks: Record<string, string[]> };
 
 /**
  * The person's own filter a click stands for. Always the response's Topic, whichever Topic field the chart
@@ -53,12 +53,7 @@ const findPinned = (open: readonly TPickedOpenFilter[], pick: TTopicPick): TPick
 
 /** The filters a click replaces, as they stand: the person's own, and the pinned ones with a pick. */
 const getTopicFiltersInEffect = ({ personal, open }: TTopicView): TDashboardFilterState[] =>
-  [
-    ...personal,
-    ...open
-      .filter(({ values }) => values.length > 0)
-      .map(({ filter, values }) => ({ field: filter.field, operator: filter.operator, values: [...values] })),
-  ].filter(isTopicPickFilter);
+  [...personal, ...toAppliedOpenFilters(open)].filter(isTopicPickFilter);
 
 /**
  * Whether the dashboard is filtered by this Topic and no other, so clicking it again clears it. However the

@@ -282,7 +282,7 @@ export function useChartDialog({
 
     setIsSaving(true);
     let newlyCreatedChartId: string | null = null;
-    const configToSave = sanitizeChartDisplay(chartConfig, chartData.chartType);
+    const configToSave = sanitizeChartDisplay(chartConfig, chartData.chartType, chartData.query);
     try {
       let savedChartId = currentChartId;
 
@@ -341,7 +341,7 @@ export function useChartDialog({
         name: chartName.trim(),
         type: data.chartType,
         query: data.query,
-        config: sanitizeChartDisplay(chartConfig, data.chartType),
+        config: sanitizeChartDisplay(chartConfig, data.chartType, data.query),
       });
       setCurrentChartId(created.id);
       return created.id;

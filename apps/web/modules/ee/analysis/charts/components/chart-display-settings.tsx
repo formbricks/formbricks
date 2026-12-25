@@ -33,7 +33,7 @@ import {
 } from "@/modules/ee/analysis/charts/lib/chart-display";
 import { getChartGrouping, hasStackableSeries } from "@/modules/ee/analysis/charts/lib/chart-series";
 import { type TMatrixCellValue, resolveMatrixDisplay } from "@/modules/ee/analysis/charts/lib/matrix-pivot";
-import { type TCompareWith, toEarlierPeriodQuery } from "@/modules/ee/analysis/lib/comparison-period";
+import { type TCompareWith, canCompare } from "@/modules/ee/analysis/lib/comparison-period";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { ControlBar, type TControlBarItem } from "@/modules/ui/components/control-bar";
 import { Label } from "@/modules/ui/components/label";
@@ -60,7 +60,7 @@ function ComparisonSetting({
   const { t } = useTranslation();
   const labelId = useId();
   // Which zone the range is cut in decides its dates, not whether it has any.
-  const isAvailable = Boolean(query && toEarlierPeriodQuery(query, "previousPeriod", { timeZone: "UTC" }));
+  const isAvailable = canCompare(query);
   const setCompareWith = (value: string) => {
     const { compareWith: _compareWith, ...rest } = config;
     onChange(value === NO_COMPARISON ? rest : { ...rest, compareWith: value as TCompareWith });

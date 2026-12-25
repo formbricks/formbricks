@@ -132,13 +132,15 @@ const chartNotOnDashboard = (chartId: string, { requestId, instance }: TV3ChartO
 
 /**
  * `GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data` → 200 `{ data: { rows, optionLabels,
- * fieldLabels, memberLabels, query, unfilterableFilters } }`.
+ * fieldLabels, memberLabels, query, unfilterableFilters } }`, with `comparison` for a compared Big number,
+ * `table` for a Response table and `keyDrivers` for Key drivers.
  *
  * A widget's data, read through the dashboard it sits on: what every dashboard widget and the MCP chart
  * data tool load. The dashboard date range replaces the chart's saved range, and each of the person's
  * filters (`filter[<id>]`, with its values in `picks[<id>]`) is ANDed onto the chart's saved filters
  * (ADR-0026) — a saved rule on the same field is kept — and so is every filter an editor locked on the
- * dashboard, whoever reads it. A filter on a field the chart's Feedback Dataset
+ * dashboard, whoever reads it. The exception is a person's Topic filter on a Key drivers chart, which only
+ * highlights its Topic. A filter on a field the chart's Feedback Dataset
  * lacks leaves the chart empty, naming the filter; so does a filter on Sentiment, Sentiment Score, Emotions,
  * Topic or Subtopic that needs a value, on a chart whose saved query reads no text answer
  * (`chartExcludesTextAnswers`), and a Response topic or Response subtopic filter whose topics clash with the
