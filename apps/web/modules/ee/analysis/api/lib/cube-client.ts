@@ -75,6 +75,8 @@ type TScopedCubeQueryInput = {
   embeddedKeys?: readonly string[];
   /** Dashboard Viewer access for this read (ADR-0061), with the embedded keys it matches on. */
   viewerAccess?: { claim: TCubeViewerAccessClaim; embeddedKeys: readonly string[] } | null;
+  /** The moment a relative date range counts from; the time of the read when left out. */
+  now?: Date;
 };
 
 /**
@@ -316,7 +318,7 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
     // the response annotates as `number`; string members such as a text answer of "123", and nulls,
     // are left alone.
     const load = (query: TChartQuery) =>
-      client.load(expandPresetDateRanges(query, timeZone) as Query, { castNumerics: true });
+      client.load(expandPresetDateRanges(query, timeZone, input.now) as Query, { castNumerics: true });
     let resultSet: ResultSet;
     try {
       resultSet = await load(executedQuery);

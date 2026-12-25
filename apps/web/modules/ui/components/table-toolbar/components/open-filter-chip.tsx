@@ -44,11 +44,13 @@ export const OpenFilterChip = ({
   const valueId = useId();
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState(() => draftFromRule(listedProperty, filter));
+  // What the popover opened with: a filter that changes underneath it is no edit of this person's.
+  const [openedDraft, setOpenedDraft] = useState(draft);
   const [isInvalid, setIsInvalid] = useState(false);
   const property = useLabelledProperty(listedProperty, filter.values);
   const parts = getOpenChipParts(filter, property, t, i18n.resolvedLanguage ?? i18n.language ?? "en-US");
   const draftValues = draftToOpenValues(property, draft);
-  const isUntouched = isSameDraft(draft, draftFromRule(property, filter));
+  const isUntouched = isSameDraft(draft, openedDraft);
   const isDefault = draftValues !== null && isSameValues(draftValues, defaultValues);
   const changeDraft = (next: Partial<typeof draft>) => {
     setDraft({ ...draft, ...next });
@@ -57,7 +59,9 @@ export const OpenFilterChip = ({
 
   const handleOpenChange = (open: boolean) => {
     if (open) {
-      setDraft(draftFromRule(property, filter));
+      const opened = draftFromRule(property, filter);
+      setDraft(opened);
+      setOpenedDraft(opened);
       setIsInvalid(false);
     } else if (draftValues && !isUntouched) {
       onChange(draftValues);

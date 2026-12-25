@@ -25,6 +25,7 @@ export const createBusyRetry = (maxWaitSeconds: number, signal: AbortSignal): TB
       if (wait > secondsLeft) return answer;
       secondsLeft -= wait;
       await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+      if (signal.aborted) return answer;
       answer = await run();
     }
   };

@@ -272,6 +272,14 @@ describe("a pick on the response's topic (ENG-6989)", () => {
       ((await response.json()) as { data: { unfilterableFilters: unknown } }).data.unfilterableFilters
     ).toEqual([expect.objectContaining({ id: TOPIC.id })]);
     expect(runV3ChartQuery).not.toHaveBeenCalled();
+
+    // A sort or cursor is refused all the same, as it is where the chart runs.
+    const paged = await read({
+      [`filter[${TOPIC.id}]`]: encodeFilterRule(TOPIC),
+      [`picks[${TOPIC.id}]`]: "Login",
+      sortColumn: "nps",
+    });
+    expect(paged.status).toBe(422);
   });
 
   test("narrows the chart when its topic is the chart's own", async () => {

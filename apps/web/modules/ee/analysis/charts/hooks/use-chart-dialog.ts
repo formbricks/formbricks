@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
@@ -72,6 +72,11 @@ export function useChartDialog({
   // the one the form now starts from.
   const [shapeQueries, setShapeQueries] = useState<Partial<Record<TQueryShape, TChartQuery>>>({});
   const [draftQuery, setDraftQuery] = useState<TChartQuery | undefined>();
+  // An edit in the form that has not run yet. Only read when the shape changes, so it never renders.
+  const unrunQueryRef = useRef<TChartQuery | undefined>(undefined);
+  const handleDraftChange = useCallback((query: TChartQuery | undefined) => {
+    unrunQueryRef.current = query;
+  }, []);
   const [isAddToDashboardDialogOpen, setIsAddToDashboardDialogOpen] = useState(false);
   const [chartName, setChartName] = useState("");
   // Saved name of the chart being edited; unlike chartName it stays stable while the user types.
@@ -436,7 +441,7 @@ export function useChartDialog({
       setChartData((prev) => (prev ? { ...prev, chartType: type } : null));
       return;
     }
-    const current = chartData?.query ?? draftQuery ?? savedQuery;
+    const current = unrunQueryRef.current ?? chartData?.query ?? draftQuery ?? savedQuery;
     const next = switchQueryShape({ query: current, remembered: shapeQueries[to], to });
     if (current) setShapeQueries({ ...shapeQueries, [from]: current });
     // One that can run is run by its builder form; one that cannot yet waits there for its first column or
@@ -483,5 +488,6 @@ export function useChartDialog({
     handleAddToDashboard,
     handleClose,
     handleChartTypeChange,
+    handleDraftChange,
   };
 }

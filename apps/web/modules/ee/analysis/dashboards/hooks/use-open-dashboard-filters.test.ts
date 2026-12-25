@@ -38,9 +38,9 @@ const setup = ({
   const view = {
     personalFilters,
     pickedOpenFilters: openFilters.map((filter) => ({ filter, values: filter.values, isChanged: false })),
-    handleFiltersChange: vi.fn(),
     handleOpenPickChange: vi.fn(() => true),
     forgetOpenPick: vi.fn(),
+    dropPersonalFilters: vi.fn(),
   };
   const dashboard = { id: "d1", openFilters } as TAppDashboard;
   const { result } = renderHook(() =>
@@ -70,7 +70,7 @@ describe("useOpenDashboardFilters", () => {
       { openFilters: [OPEN, { ...source, id: expect.any(String), label: "Source" }] },
       "workspace.analysis.dashboards.filters_pinned"
     );
-    expect(view.handleFiltersChange).toHaveBeenCalledWith([isSet]);
+    expect(view.dropPersonalFilters).toHaveBeenCalledWith([source]);
   });
 
   test("has nothing to pin while every filter can only be locked", () => {
@@ -89,7 +89,7 @@ describe("useOpenDashboardFilters", () => {
     const failed = setup({ personalFilters });
     failed.save.mockResolvedValue(false);
     await act(() => failed.result.current.pinPersonalFilters());
-    expect(failed.view.handleFiltersChange).not.toHaveBeenCalled();
+    expect(failed.view.dropPersonalFilters).not.toHaveBeenCalled();
   });
 
   test("makes picks the default, after which the editor follows it like everyone", async () => {

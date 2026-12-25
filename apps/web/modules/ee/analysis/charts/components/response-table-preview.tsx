@@ -32,7 +32,7 @@ export function ResponseTablePreview({
     <ResponseTablePages
       // Each run starts over: from the page it read, in the table's own order.
       key={JSON.stringify([query, table.rowIds])}
-      queryKey={[...chartKeys.allData(), "preview", workspaceId, feedbackDirectoryId, query, table]}
+      queryKey={[...chartKeys.allData(), "preview", workspaceId, feedbackDirectoryId, query, table, rows]}
       query={query}
       firstPage={{ rows, table }}
       readPage={async ({ sort, ...input }) => {

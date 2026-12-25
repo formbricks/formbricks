@@ -87,6 +87,7 @@ export function AdvancedChartBuilder({
   runInitialQuery = false,
   onChartGenerated,
   onQueryStateChange,
+  onDraftChange,
   feedbackDirectoryId,
 }: Readonly<AdvancedChartBuilderProps>) {
   const { t } = useTranslation();
@@ -141,6 +142,7 @@ export function AdvancedChartBuilder({
     runInitialQuery,
     onChartGenerated,
     onQueryStateChange,
+    onDraftChange,
     currentQuery,
     isComplete: isConfigComplete,
     config: compareWith ? { compareWith } : undefined,

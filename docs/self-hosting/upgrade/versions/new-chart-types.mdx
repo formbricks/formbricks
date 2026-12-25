@@ -26,9 +26,16 @@ Key drivers chart or Response table after the upgrade is complete.
 
 The previous version can't read Key drivers charts and Response tables, and lists that hold one fail to load.
 
-1. Remove these charts from their dashboards.
-2. Delete them under **Analyze → Analysis → Charts**.
-3. Then deploy the previous version.
+<Steps>
+  <Step title="Remove these charts from their dashboards" />
+  <Step title="Delete them">
+    Under **Analyze → Analysis → Charts**.
+  </Step>
+  <Step title="Deploy the previous version" />
+</Steps>
+
+Charts that use the new NPS and CSAT percentages can stay: they show an error in the previous version and work again after
+the next upgrade.
 
 Open filters and comparisons need no cleanup: the previous version ignores them, and they are back after the next upgrade.
 Only a big number that someone edits in the previous version loses its comparison.

@@ -86,6 +86,26 @@ describe("useDashboardViewFilters", () => {
     expect(result.current.filters).toEqual([filter("country")]);
   });
 
+  test("what follows a save leaves alone what the person changed while it ran", () => {
+    const pinned = [open("o1", ["Free"])];
+    const { result } = setup({ openFilters: [open("o1", ["Pro"])], storedOpenPicks: { o1: ["Free"] } });
+    const { forgetOpenPick, dropPersonalFilters } = result.current;
+
+    act(() => result.current.handleFiltersChange([filter("country"), filter("city")]));
+    act(() => dropPersonalFilters([filter("country")]));
+    expect(result.current.personalFilters).toEqual([filter("city")]);
+
+    act(() => forgetOpenPick("o1", pinned));
+    expect(writeStoredOpenPicks).toHaveBeenLastCalledWith("d1", {});
+    expect(result.current.personalFilters).toEqual([filter("city")]);
+
+    act(() => {
+      result.current.handleOpenPickChange("o1", ["Enterprise"]);
+    });
+    act(() => forgetOpenPick("o1", pinned));
+    expect(writeStoredOpenPicks).toHaveBeenLastCalledWith("d1", { o1: ["Enterprise"] });
+  });
+
   test("a date range pinned in the URL wins over the remembered one", () => {
     const { result } = setup({ search: "dateRange=custom&dateRangeFrom=2026-01-01&dateRangeTo=2026-01-31" });
     expect(result.current.dateFilter).toEqual({ type: "custom", range: ["2026-01-01", "2026-01-31"] });

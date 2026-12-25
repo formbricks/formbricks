@@ -48,4 +48,15 @@ describe("switching between a Response table and the other chart types", () => {
     act(() => result.current.handleChartTypeChange("response_table"));
     expect(result.current.chartData).toEqual({ query: table, chartType: "response_table" });
   });
+
+  test("an edit that has not run yet is still there after a switch away and back", () => {
+    const { result } = renderHook(() => useChartDialog(baseProps));
+    act(() => result.current.handleChartTypeChange("response_table"));
+    const table = { columns } as TChartQuery;
+    act(() => result.current.handleDraftChange(table));
+    act(() => result.current.handleChartTypeChange("bar"));
+    act(() => result.current.handleDraftChange(undefined));
+    act(() => result.current.handleChartTypeChange("response_table"));
+    expect(result.current.initialQuery).toEqual(table);
+  });
 });

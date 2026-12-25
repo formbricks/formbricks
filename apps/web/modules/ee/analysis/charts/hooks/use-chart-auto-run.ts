@@ -36,6 +36,8 @@ export interface ChartBuilderFormProps {
   runInitialQuery?: boolean;
   onChartGenerated?: (data: AnalyticsResponse) => void;
   onQueryStateChange?: (state: ChartQueryState) => void;
+  /** Told of a complete query the preview does not hold yet, and of `undefined` once there is none. */
+  onDraftChange?: (query: TChartQuery | undefined) => void;
 }
 
 interface UseChartAutoRunProps extends ChartBuilderFormProps {
@@ -66,6 +68,7 @@ export const useChartAutoRun = ({
   runInitialQuery = false,
   onChartGenerated,
   onQueryStateChange,
+  onDraftChange,
   currentQuery,
   isComplete,
   config,
@@ -92,6 +95,13 @@ export const useChartAutoRun = ({
   useEffect(() => {
     onQueryStateChange?.({ isLoading, error, isPending: isConfigDirty || isLoading, hasUnadoptedEdit });
   }, [isLoading, error, isConfigDirty, hasUnadoptedEdit, onQueryStateChange]);
+
+  // Its serialised form says when the query changed; the object is a new one on every render of some forms.
+  const draftJson = hasUnadoptedEdit && isComplete ? currentQueryJson : null;
+  useEffect(() => {
+    onDraftChange?.(draftJson === null ? undefined : (JSON.parse(draftJson) as TChartQuery));
+    return () => onDraftChange?.(undefined);
+  }, [draftJson, onDraftChange]);
 
   // The dialog outlives the builder, so hand it back an idle state rather than this session's last one.
   const onQueryStateChangeRef = useRef(onQueryStateChange);

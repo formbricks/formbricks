@@ -9,6 +9,8 @@ import {
 } from "./dashboard-filter-state";
 import {
   MAX_DASHBOARD_FILTERS,
+  MAX_DASHBOARD_FILTER_PICK_VALUES,
+  MAX_DASHBOARD_FILTER_PICK_VALUE_LENGTH,
   type TOpenDashboardFilter,
   dashboardFilterTakesSeveralValues,
 } from "./dashboard-filters";
@@ -33,9 +35,11 @@ const OPEN_PICK_PARAM = /^open\[([^\]]+)\]$/;
 
 const nonBlank = (values: readonly string[]): string[] => values.filter((value) => value.trim() !== "");
 
-/** Whether the filter still takes a remembered pick: no more values than its operator, each of its type. */
+/** Whether the filter still takes a remembered pick: no more values, nor longer ones, than a read does, each of its type. */
 const takesPick = (filter: TOpenDashboardFilter, values: string[]): boolean =>
   (values.length <= 1 || dashboardFilterTakesSeveralValues(filter)) &&
+  values.length <= MAX_DASHBOARD_FILTER_PICK_VALUES &&
+  values.every((value) => value.length <= MAX_DASHBOARD_FILTER_PICK_VALUE_LENGTH) &&
   findPickIssues([filter], { [filter.id]: values }).length === 0;
 
 const toDefault = (filter: TOpenDashboardFilter): TPickedOpenFilter => ({

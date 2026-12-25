@@ -29,9 +29,9 @@ export const useOpenDashboardFilters = ({
     ReturnType<typeof useDashboardViewFilters>,
     | "personalFilters"
     | "pickedOpenFilters"
-    | "handleFiltersChange"
     | "handleOpenPickChange"
     | "forgetOpenPick"
+    | "dropPersonalFilters"
   >;
   properties: readonly TFilterProperty[];
   fieldLabel: (field: string) => string;
@@ -40,7 +40,7 @@ export const useOpenDashboardFilters = ({
 }>) => {
   const { t } = useTranslation();
   const { save, isSaving } = write;
-  const { personalFilters, pickedOpenFilters, handleFiltersChange, handleOpenPickChange, forgetOpenPick } =
+  const { personalFilters, pickedOpenFilters, handleOpenPickChange, forgetOpenPick, dropPersonalFilters } =
     viewFilters;
   const { openFilters } = dashboard;
 
@@ -58,7 +58,7 @@ export const useOpenDashboardFilters = ({
       { openFilters: [...openFilters, ...added] },
       t("workspace.analysis.dashboards.filters_pinned")
     );
-    if (isSaved) handleFiltersChange(personalFilters.filter((filter) => !pinnable.includes(filter)));
+    if (isSaved) dropPersonalFilters(pinnable);
   };
 
   const removeForEveryone = useCallback(

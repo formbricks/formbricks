@@ -10,7 +10,11 @@ const properties = [
   { id: TOPIC, label: "Response topic", valueType: "string" as const },
   { id: CHANNEL, label: "Channel", valueType: "string" as const, valueLabels: { ch1: "Email" } },
 ];
-const filter = (field: string, values: string[], operator: "equals" | "notEquals" = "equals") => ({
+const filter = (
+  field: string,
+  values: string[],
+  operator: "equals" | "notEquals" | "set" | "notSet" = "equals"
+) => ({
   id: `${field}-${operator}`,
   field,
   operator,
@@ -58,6 +62,17 @@ describe("buildFilterSheet", () => {
       ["Email", "Locked for everyone"],
       ["Pricing", "Pinned for everyone"],
       ["Booking", "You"],
+    ]);
+  });
+
+  test("is set and is not set keep their condition, and never read All", () => {
+    const { rows } = sheetOf({
+      locked: [filter(CHANNEL, [], "set")],
+      requested: [filter(TOPIC, [], "notSet")],
+    });
+    expect(rows.slice(1)).toEqual([
+      ["Channel is set", null, "Locked for everyone"],
+      ["Response topic is not set", null, "You"],
     ]);
   });
 

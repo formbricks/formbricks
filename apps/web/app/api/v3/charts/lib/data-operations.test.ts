@@ -150,6 +150,7 @@ describe("chart queries within budget", () => {
         const [current, earlier] = vi.mocked(runChartQuery).mock.calls.map(([input]) => input);
         expect(earlier).toEqual({
           ...current,
+          now: undefined,
           query: {
             ...current.query,
             measures: [NPS, "FeedbackRecords.count", "FeedbackRecords.npsCount"],
@@ -370,6 +371,7 @@ describe("chart queries within budget", () => {
         organizationId,
         actor: { type: "apiKey", id: "key_1" },
         source: "v3.charts.preview",
+        now: expect.any(Date),
       });
     });
 

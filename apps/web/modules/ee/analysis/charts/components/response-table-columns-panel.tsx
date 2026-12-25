@@ -13,7 +13,6 @@ import {
   toFieldOption,
   toQuestionOption,
 } from "@/modules/ee/analysis/charts/lib/response-table-builder";
-import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import {
   MAX_RESPONSE_TABLE_COLUMNS,
   RESPONSE_TABLE_FIELDS,
@@ -94,17 +93,14 @@ export function ResponseTableColumnsPanel({
     groupIcon: <LayersIcon className="size-3" />,
   }));
 
-  const needsDatasetFields = columns.some(
-    (column) => column.type === "answer" || isEmbeddedMemberName(column.field)
-  );
-
   return (
     <div className="flex w-full flex-col gap-3">
       <div className="space-y-1">
         <Label className="text-sm">{t("workspace.analysis.charts.response_table_columns")}</Label>
         <FormDescription>{t("workspace.analysis.charts.response_table_columns_help")}</FormDescription>
       </div>
-      <DatasetFieldsGate status={datasetFields} isNeeded={needsDatasetFields}>
+      {/* The questions and embedded data to choose from are the dataset's own, so the list waits for them. */}
+      <DatasetFieldsGate status={datasetFields} isNeeded>
         <MultiSelect
           label={t("workspace.analysis.charts.response_table_columns")}
           options={[...chosen, ...answers, ...embedded, ...fields]}

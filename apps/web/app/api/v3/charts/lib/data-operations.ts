@@ -128,7 +128,7 @@ const readChart = async (
   }
   // One clock for both periods, or "last 24 hours" would be compared with hours it has moved past.
   const now = new Date();
-  const { rows, optionLabels = {}, fieldLabels = {}, effectiveQuery } = await runChartQuery(run);
+  const { rows, optionLabels = {}, fieldLabels = {}, effectiveQuery } = await runChartQuery({ ...run, now });
   // After the chart's own query, not beside it: both run in the one slot this read holds.
   const comparison = await loadComparison(run, type, config, now);
   return {
@@ -140,11 +140,20 @@ const readChart = async (
   };
 };
 
-const refuseSortAndCursor = (paging: TResponseTablePaging): InvalidParam => ({
+const sortOrCursorIssue = (paging: TResponseTablePaging): InvalidParam => ({
   name: paging.sort === undefined ? "cursor" : "sortColumn",
   reason:
     "Only a Response table is read page by page and in another order. Leave out the cursor and the sort.",
 });
+
+/** Why a chart other than a Response table refuses this paging, or nothing when there is none. */
+export const refuseSortAndCursor = (
+  paging: TResponseTablePaging | undefined,
+  context: TV3ChartOperationContext
+): Response | null => {
+  if (!paging || Object.keys(paging).length === 0) return null;
+  return refuseChartQuery([sortOrCursorIssue(paging)], context, "This chart has no pages or sort order");
+};
 
 /**
  * Validate, apply the requested date range, shape for the chart type, and run — the part preview and
@@ -232,9 +241,8 @@ export async function runV3ChartQuery({
       viewerAccess,
     });
   }
-  if (paging && Object.keys(paging).length > 0) {
-    return refuseChartQuery([refuseSortAndCursor(paging)], context, "This chart has no pages or sort order");
-  }
+  const pagingRefused = refuseSortAndCursor(paging, context);
+  if (pagingRefused) return pagingRefused;
 
   const validate = type === "key_drivers" ? validateKeyDriversQuery : validateChartQuery;
   const validated = validate(query, { timeBuckets: false, legacyDateRanges: true, dataset });

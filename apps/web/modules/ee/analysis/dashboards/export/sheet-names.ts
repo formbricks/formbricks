@@ -11,11 +11,15 @@ const cut = (text: string, max: number): string => {
   return result.trimEnd();
 };
 
-/** `text` without the apostrophes at its end. */
-const withoutTrailingApostrophes = (text: string): string => {
+const isEdgeCharacter = (character: string | undefined): boolean => character === "'" || character === " ";
+
+/** `text` without the apostrophes and spaces at either end. */
+const trimEdges = (text: string): string => {
+  let start = 0;
   let end = text.length;
-  while (text[end - 1] === "'") end -= 1;
-  return text.slice(0, end);
+  while (isEdgeCharacter(text[start])) start += 1;
+  while (end > start && isEdgeCharacter(text[end - 1])) end -= 1;
+  return text.slice(start, end);
 };
 
 /** Excel refuses `\ / ? * [ ] :` in a name, one that starts or ends with an apostrophe, and "History". */
@@ -23,10 +27,8 @@ const cleanSheetName = (name: string, fallback: string): string => {
   const readable = name
     // eslint-disable-next-line no-control-regex -- control characters cannot stand in a sheet name
     .replaceAll(/[\\/?*[\]:\u0000-\u001F]/g, " ")
-    .replaceAll(/\s+/g, " ")
-    .trim()
-    .replace(/^'+/, "");
-  const cleaned = withoutTrailingApostrophes(cut(readable, MAX_SHEET_NAME_LENGTH)).trim();
+    .replaceAll(/\s+/g, " ");
+  const cleaned = trimEdges(cut(trimEdges(readable), MAX_SHEET_NAME_LENGTH));
   if (cleaned === "") return fallback;
   return cleaned.toLowerCase() === "history" ? `${cleaned} 1` : cleaned;
 };

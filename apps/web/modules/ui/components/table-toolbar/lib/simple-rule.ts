@@ -44,7 +44,7 @@ export const groupFilterProperties = (
 
 /** Whether two lists hold the same values, in whatever order they were ticked. */
 export const isSameValues = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((value) => b.includes(value));
+  a.every((value) => b.includes(value)) && b.every((value) => a.includes(value));
 
 /** One rule while its popover is open: the operator and what is picked or typed for it. */
 export type TRuleDraft = {

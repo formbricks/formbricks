@@ -59,6 +59,13 @@ describe("pickOpenFilters", () => {
 });
 
 describe("pickOpenFilters over a read's budget", () => {
+  test("leaves out a pick with more values, or a longer one, than a read takes", () => {
+    const many = Array.from({ length: 101 }, (_, index) => `v${index}`);
+    expect(pickOpenFilters([source(["Web"])], { [SOURCE]: many })[0].values).toEqual(["Web"]);
+    expect(pickOpenFilters([text], { [TEXT]: ["x".repeat(1001)] })[0].isChanged).toBe(false);
+    expect(pickOpenFilters([text], { [TEXT]: ["x".repeat(1000)] })[0].isChanged).toBe(true);
+  });
+
   test("puts the last picks back to the defaults until all the values fit", () => {
     const long = (letter: string) => Array.from({ length: 3 }, (_, index) => letter.repeat(900 + index));
     const first = source(["Web"]);
@@ -70,6 +77,12 @@ describe("pickOpenFilters over a read's budget", () => {
 });
 
 describe("setOpenPick", () => {
+  test("takes a pick beside a default that repeats a value for a change", () => {
+    expect(setOpenPick([source(["Web", "Web"])], {}, SOURCE, ["Web", "Email"])).toEqual({
+      [SOURCE]: ["Web", "Email"],
+    });
+  });
+
   test("records a change, forgets it when it is the default again, and drops filters that are gone", () => {
     const filters = [source(["Web"])];
     const changed = setOpenPick(filters, { gone: ["x"] }, SOURCE, ["App"]);

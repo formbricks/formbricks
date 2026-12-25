@@ -38,6 +38,14 @@ export const refuseTopicsUnavailable = (
 export const chartNameTaken = ({ requestId, instance }: TV3ChartOperationContext): Response =>
   problemConflict(requestId, "A chart with this name already exists in this workspace.", instance);
 
+/** 409 for an update checked against a type the chart no longer has. */
+export const chartTypeChanged = ({ requestId, instance }: TV3ChartOperationContext): Response =>
+  problemConflict(
+    requestId,
+    "The chart's type was changed meanwhile. Read the chart again and retry.",
+    instance
+  );
+
 /** 409 for an add to a dashboard at the widget cap a whole-dashboard save carries. */
 export const dashboardFull = ({ requestId, instance }: { requestId: string; instance?: string }): Response =>
   problemConflict(

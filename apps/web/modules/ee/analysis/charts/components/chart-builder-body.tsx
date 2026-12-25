@@ -29,6 +29,7 @@ interface ChartBuilderBodyProps {
   onChartTypeSelect: (type: TChartType) => void;
   onChartGenerated: (data: AnalyticsResponse) => void;
   onQueryStateChange: (state: ChartQueryState) => void;
+  onDraftChange: (query: TChartQuery | undefined) => void;
   queryState: ChartQueryState;
   isLoadingChart: boolean;
   chartLoadError: string | null;
@@ -56,6 +57,7 @@ export function ChartBuilderBody({
   onChartTypeSelect,
   onChartGenerated,
   onQueryStateChange,
+  onDraftChange,
   queryState,
   isLoadingChart,
   chartLoadError,
@@ -75,6 +77,7 @@ export function ChartBuilderBody({
     runInitialQuery: isAwaitingFirstRun,
     onChartGenerated,
     onQueryStateChange,
+    onDraftChange,
   };
   const shape = getQueryShape(chartType);
   const emptyMessages: Partial<Record<TChartType, string>> = {

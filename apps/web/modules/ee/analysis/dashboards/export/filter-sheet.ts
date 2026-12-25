@@ -6,7 +6,7 @@ import {
   toOpenFilterProperty,
   toOpenToolbarFilter,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-toolbar-filters";
-import { getOpenChipParts } from "@/modules/ui/components/table-toolbar/lib/chip-label";
+import { getChipParts, getOpenChipParts } from "@/modules/ui/components/table-toolbar/lib/chip-label";
 import type { TFilterProperty } from "@/modules/ui/components/table-toolbar/lib/types";
 import { dateRangeText } from "./date-range-text";
 import type { TExportContext, TExportSheet } from "./types";
@@ -69,8 +69,13 @@ export const buildFilterSheet = (
   const { t, locale, timeZone, now } = context;
   const { pinned, own } = splitRequested(filters);
 
-  const toRow = (filter: TDashboardFilterValues, setBy: string): TXlsxCell[] => {
-    const { label, value } = getOpenChipParts(
+  // Only an Open filter without a value reads "All"; "is set" has none and still narrows.
+  const toRow = (
+    filter: TDashboardFilterValues,
+    setBy: string,
+    getParts: typeof getChipParts = getChipParts
+  ): TXlsxCell[] => {
+    const { label, value } = getParts(
       toOpenToolbarFilter(filter, filter.values),
       toOpenFilterProperty(filter, properties),
       t,
@@ -112,7 +117,9 @@ export const buildFilterSheet = (
       ...filters.locked.map((filter) =>
         toRow(filter, t("workspace.analysis.dashboards.export_set_by_locked"))
       ),
-      ...pinned.map((filter) => toRow(filter, t("workspace.analysis.dashboards.export_set_by_pinned"))),
+      ...pinned.map((filter) =>
+        toRow(filter, t("workspace.analysis.dashboards.export_set_by_pinned"), getOpenChipParts)
+      ),
       ...own.map((filter) => toRow(filter, t("workspace.analysis.dashboards.export_set_by_you"))),
     ],
   };

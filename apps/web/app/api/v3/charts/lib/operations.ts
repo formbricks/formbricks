@@ -42,6 +42,7 @@ import { type TV3ChartOperationContext, getSessionUserId, loadAuthorizedChart } 
 import { loadDatasetChartFields } from "./dataset-fields";
 import {
   chartNameTaken,
+  chartTypeChanged,
   refuseChartQuery,
   refuseTopicsUnavailable,
   refuseTypeUntilUpgraded,
@@ -53,6 +54,7 @@ import {
   type TChartWrite,
   createChartRow,
   deleteChartRow,
+  getChartResourceRow,
   isFeedbackDatasetGrantable,
   listChartResourceRows,
   updateChartRow,
@@ -329,6 +331,24 @@ const refuseChartDatasetWrite = async (
   );
 };
 
+/** Write a chart update, or say why it can't be: a name that is taken, another type by now, or no chart. */
+const writeChartUpdate = async (
+  chartId: string,
+  data: Partial<TChartWrite>,
+  onlyIfType: TChartType | undefined,
+  context: TV3ChartOperationContext
+): Promise<TChartResourceRow | Response> => {
+  try {
+    return await updateChartRow(chartId, data, onlyIfType);
+  } catch (error) {
+    if (isUniqueConstraintError(error)) return chartNameTaken(context);
+    if (!isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) throw error;
+    if (onlyIfType && (await getChartResourceRow(chartId))) return chartTypeChanged(context);
+    // Deleted since it was loaded: the same 403 as a chart that never existed.
+    return problemForbidden(context.requestId, undefined, context.instance);
+  }
+};
+
 /**
  * `PATCH /api/v3/charts/{chartId}` → 200 `{ data }`.
  *
@@ -377,17 +397,13 @@ export async function updateV3Chart({
     const typeRefused = await refuseTypeUntilUpgraded(body.type, context);
     if (typeRefused) return typeRefused;
 
-    let row: TChartResourceRow;
-    try {
-      row = await updateChartRow(chartId, update.data);
-    } catch (error) {
-      if (isUniqueConstraintError(error)) return chartNameTaken(context);
-      // Deleted since it was loaded: the same 403 as a chart that never existed.
-      if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
-        return problemForbidden(requestId, undefined, instance);
-      }
-      throw error;
-    }
+    const row = await writeChartUpdate(
+      chartId,
+      update.data,
+      changesWhatItReads ? loaded.row.type : undefined,
+      context
+    );
+    if (row instanceof Response) return row;
 
     const chart = serializeV3Chart(row);
     if (auditLog) {

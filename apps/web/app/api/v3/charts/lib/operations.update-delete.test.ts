@@ -146,10 +146,11 @@ describe("updateV3Chart", () => {
       requestId,
       instance
     );
-    expect(updateChartRow).toHaveBeenCalledWith(chartId, {
-      name: "Renamed",
-      config: { showLegend: false },
-    });
+    expect(updateChartRow).toHaveBeenCalledWith(
+      chartId,
+      { name: "Renamed", config: { showLegend: false } },
+      undefined
+    );
     const chart = await dataOf(response);
     expect(chart).toMatchObject({ name: "Renamed" });
     expect(auditLog).toMatchObject({
@@ -160,13 +161,21 @@ describe("updateV3Chart", () => {
     });
   });
 
+  test("writes a query only while the chart has the type it was checked for", async () => {
+    vi.mocked(updateChartRow).mockRejectedValueOnce(prismaError("P2025"));
+    const response = await update({ query: { measures: ["FeedbackRecords.count"] } });
+    expect(response.status).toBe(409);
+    expect((await problemOf(response)).detail).toContain("type was changed");
+  });
+
   test("writes a validated query and a new type", async () => {
     await update({ type: "pie", query: { measures: ["FeedbackRecords.count"], limit: 10 } });
 
-    expect(updateChartRow).toHaveBeenCalledWith(chartId, {
-      type: "pie",
-      query: { measures: ["FeedbackRecords.count"], limit: 10 },
-    });
+    expect(updateChartRow).toHaveBeenCalledWith(
+      chartId,
+      { type: "pie", query: { measures: ["FeedbackRecords.count"], limit: 10 } },
+      rowOf().type
+    );
   });
 
   test("refuses an empty update with 400 naming the body", async () => {
@@ -205,7 +214,11 @@ describe("updateV3Chart", () => {
     expect(updateChartRow).not.toHaveBeenCalled();
 
     expect((await update({ type: "response_table", query: TABLE_QUERY })).status).toBe(200);
-    expect(updateChartRow).toHaveBeenCalledWith(chartId, { type: "response_table", query: TABLE_QUERY });
+    expect(updateChartRow).toHaveBeenCalledWith(
+      chartId,
+      { type: "response_table", query: TABLE_QUERY },
+      rowOf().type
+    );
 
     vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "response_table", query: TABLE_QUERY }));
     expect((await update({ type: "bar" })).status).toBe(422);

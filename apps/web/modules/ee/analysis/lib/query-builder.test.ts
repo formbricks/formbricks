@@ -1,5 +1,5 @@
 import { baseState, stripIds } from "./__mocks__/query-builder-fixtures";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { TChartQuery } from "@formbricks/types/analysis";
 import {
   type ChartBuilderState,
@@ -284,6 +284,27 @@ describe("query-builder", () => {
         { field: "FeedbackRecords.userId", operator: "equals", values: ["positive"] },
       ]);
     });
+
+    test.each(["America/Los_Angeles", "UTC", "Asia/Tokyo"])(
+      "keeps the days of a custom date range in %s",
+      (timeZone) => {
+        vi.stubEnv("TZ", timeZone);
+        const timeDimensions = [
+          { dimension: "FeedbackRecords.collectedAt", dateRange: ["2026-12-01", "2026-12-31"] },
+        ] as TChartQuery["timeDimensions"];
+        const { timeDimension } = parseQueryToState({ timeDimensions });
+        expect(
+          buildCubeQuery({
+            selectedMeasures: [],
+            selectedDimensions: [],
+            filters: [],
+            filterLogic: "and",
+            timeDimension: timeDimension ?? null,
+          }).timeDimensions
+        ).toEqual(timeDimensions);
+        vi.unstubAllEnvs();
+      }
+    );
 
     test("parses time dimension with granularity and dateRange", () => {
       const query: TChartQuery = {

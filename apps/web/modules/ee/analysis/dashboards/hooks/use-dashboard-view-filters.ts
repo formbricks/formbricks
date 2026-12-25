@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TChartDateRangeInput } from "@/modules/ee/analysis/lib/api-client";
@@ -185,6 +185,12 @@ export const useDashboardViewFilters = ({
     [dashboardId, openFilters, pathname, searchParams, t, isViewingAs]
   );
 
+  // The view as it stands, for what follows a save: the person can change it while the save runs.
+  const latestView = useRef({ applyView, personal: personalFilters, picks, remembered: chosenView.picks });
+  useEffect(() => {
+    latestView.current = { applyView, personal: personalFilters, picks, remembered: chosenView.picks };
+  }, [applyView, personalFilters, picks, chosenView.picks]);
+
   /**
    * Change the person's own filters together with their values in some Open filters, by filter id; an empty
    * list is All. `false`, with nothing changed, when they do not fit.
@@ -212,13 +218,20 @@ export const useDashboardViewFilters = ({
     [handleViewChange, personalFilters]
   );
   /** Follow the editor's defaults of one Open filter again, as `saved` holds them by now. */
-  const forgetOpenPick = useCallback(
-    (id: string, saved: readonly TOpenDashboardFilter[]) => {
-      const without = ({ [id]: _forgotten, ...rest }: TOpenFilterPicks): TOpenFilterPicks => rest;
-      applyView({ personal: personalFilters, picks: without(picks) }, without(chosenView.picks), saved);
-    },
-    [applyView, chosenView.picks, personalFilters, picks]
-  );
+  const forgetOpenPick = useCallback((id: string, saved: readonly TOpenDashboardFilter[]) => {
+    const view = latestView.current;
+    // Values picked while the save ran are no longer the defaults, so they stay.
+    const follow = (current: TOpenFilterPicks): TOpenFilterPicks =>
+      Object.hasOwn(current, id) ? setOpenPick(saved, current, id, current[id]) : current;
+    view.applyView({ personal: view.personal, picks: follow(view.picks) }, follow(view.remembered), saved);
+  }, []);
+  /** Take filters off the person's own, once they are pinned for everyone; one added meanwhile stays. */
+  const dropPersonalFilters = useCallback((dropped: readonly TDashboardFilterState[]) => {
+    const view = latestView.current;
+    const keys = new Set(dropped.map((filter) => JSON.stringify(filter)));
+    const personal = view.personal.filter((filter) => !keys.has(JSON.stringify(filter)));
+    view.applyView({ personal, picks: view.picks }, view.remembered);
+  }, []);
   /** Drop the person's own filters and put every Open filter back to its defaults. */
   const clearFilters = useCallback(() => {
     applyView({ personal: [], picks: {} }, {});
@@ -236,6 +249,7 @@ export const useDashboardViewFilters = ({
     handleFiltersChange,
     handleOpenPickChange,
     forgetOpenPick,
+    dropPersonalFilters,
     clearFilters,
   };
 };

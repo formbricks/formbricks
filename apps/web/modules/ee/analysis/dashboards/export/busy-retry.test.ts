@@ -42,6 +42,17 @@ test("a failure that is no refusal is answered at once", async () => {
   expect(run).toHaveBeenCalledTimes(1);
 });
 
+test("does not ask again when the download stops during the wait", async () => {
+  const download = new AbortController();
+  const run = vi.fn().mockResolvedValue(answerOf(429, 20));
+  const answer = createBusyRetry(60, download.signal)(run, refusalOf);
+  await vi.advanceTimersByTimeAsync(5000);
+  download.abort();
+  await vi.runAllTimersAsync();
+  expect((await answer).status).toBe(429);
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
 test("does not ask again once the download was stopped", async () => {
   const run = vi.fn().mockResolvedValue(answerOf(429));
   expect((await createBusyRetry(60, AbortSignal.abort())(run, refusalOf)).status).toBe(429);

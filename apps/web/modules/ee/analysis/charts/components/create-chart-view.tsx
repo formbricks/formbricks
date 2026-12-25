@@ -74,6 +74,7 @@ export function CreateChartView({
     isSaving,
     selectedDirectoryId,
     handleClose,
+    handleDraftChange,
   } = useChartDialog({
     open,
     onOpenChange,
@@ -190,6 +191,7 @@ export function CreateChartView({
                 onChartTypeSelect={handleChartTypeChange}
                 onChartGenerated={handleChartGenerated}
                 onQueryStateChange={setQueryState}
+                onDraftChange={handleDraftChange}
                 queryState={queryState}
                 isLoadingChart={isLoadingChart}
                 chartLoadError={chartLoadError}

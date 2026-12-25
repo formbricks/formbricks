@@ -311,7 +311,8 @@ export const readResponseTablePage = async ({
   const records: TChartDataRow[] = [];
   for (let start = 0; start < rowIds.length; start += MAX_RESPONSES_PER_RECORD_READ) {
     const ids = rowIds.slice(start, start + MAX_RESPONSES_PER_RECORD_READ);
-    records.push(...(await readRecords(query.columns, ids, run)));
+    // One by one: an export batch can hold more records than a call takes arguments.
+    for (const record of await readRecords(query.columns, ids, run)) records.push(record);
   }
   const showsTopic = query.columns.some((column) => column.type === "field" && column.field === TOPIC);
   return {

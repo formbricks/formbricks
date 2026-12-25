@@ -238,6 +238,18 @@ describe("buildChartSheet", () => {
     ]);
   });
 
+  test("groups named by a number keep every digit, and NaN or Infinity stays text", () => {
+    const version = "FeedbackRecords.ed_version_0a1b2c3d";
+    const groups = (...values: string[]) =>
+      sheetOf({
+        query: { measures: ["FeedbackRecords.count"], dimensions: [version] },
+        rows: values.map((value) => ({ [version]: value, "FeedbackRecords.count": "1" })),
+      }).rows.map(([group]) => group);
+    expect(groups("1.001", "1.002")).toEqual([1.001, 1.002]);
+    expect(groups("3", "NaN")).toEqual(["3", "NaN"]);
+    expect(groups("Infinity")).toEqual(["Infinity"]);
+  });
+
   test("a chart the file goes without says why", () => {
     const leftOut = (reason: "size" | "time") =>
       buildChartSheet({ name: "My chart", type: "bar", pages: [], result: { leftOut: reason } }, context);

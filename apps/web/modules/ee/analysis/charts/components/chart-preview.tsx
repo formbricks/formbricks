@@ -63,7 +63,9 @@ export function ChartPreview({
   const responseTable = table && isResponseTableQuery(query) ? { table, query } : null;
   const isEmptyResult =
     !chartData || (responseTable ? data.length === 0 : isChartResultEmpty(data, chartData.query));
-  const hasRenderableData = !isLoading && !error && !chartData?.error && !isEmptyResult;
+  // An empty Key drivers chart says why in its Chart tab, so the tabs stay usable.
+  const hasRenderableData =
+    !isLoading && !error && !chartData?.error && (!isEmptyResult || Boolean(chartData?.keyDrivers));
 
   const handleTabChange = (value: string) => {
     if (value === "chart" || value === "data") {

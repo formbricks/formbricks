@@ -34,11 +34,17 @@ import type { TExportChart, TExportChartData, TExportContext, TExportSheet } fro
 
 type TTable = Pick<TExportSheet, "header" | "rows"> & { notes?: string[] };
 
-/** A number as a number, with the two decimals the app's own tables keep; null for a missing one. */
-const toNumberCell = (value: unknown): number | null => {
+/** A number as it is, for what names a group; null for a missing one. */
+const toExactNumberCell = (value: unknown): number | null => {
   if (value === null || value === undefined || value === "" || typeof value === "boolean") return null;
   const number = Number(value);
-  return Number.isFinite(number) ? Math.round(number * 100) / 100 : null;
+  return Number.isFinite(number) ? number : null;
+};
+
+/** A measured number, with the two decimals the app's own tables keep; null for a missing one. */
+const toNumberCell = (value: unknown): number | null => {
+  const number = toExactNumberCell(value);
+  return number === null ? null : Math.round(number * 100) / 100;
 };
 
 /** A share is written 0–100 without a sign, so its heading says what it is. */
@@ -53,7 +59,10 @@ const measureHeader = (measure: string, { t }: TExportContext, memberLabels?: Re
  */
 const isNumberColumn = (values: readonly unknown[]): boolean => {
   const present = values.filter((value) => value !== null && value !== undefined && value !== "");
-  return present.length > 0 && present.every((value) => String(Number(value)) === String(value));
+  return (
+    present.length > 0 &&
+    present.every((value) => Number.isFinite(Number(value)) && String(Number(value)) === String(value))
+  );
 };
 
 const dimensionCell = (
@@ -71,7 +80,7 @@ const dimensionCell = (
   if (label !== undefined) return label;
   if (value === null || value === undefined || value === "") return t("workspace.analysis.charts.no_value");
   const type = getFieldById(key)?.type;
-  if (type === "number") return toNumberCell(value);
+  if (type === "number") return toExactNumberCell(value);
   const time = type === "time" ? new Date(String(value)) : null;
   if (time && !Number.isNaN(time.getTime())) {
     return formatDateTimeForDisplay(time, locale, { dateStyle: "medium", timeStyle: "short", timeZone });
@@ -89,19 +98,18 @@ const groupedTable = (data: TExportChartData, context: TExportContext): TTable =
   const numberColumns = new Set(
     columns.filter((key) => isEmbeddedMemberName(key) && isNumberColumn(data.rows.map((row) => row[key])))
   );
-  const isNumber = (key: string, value: unknown) =>
-    measures.has(key) || (numberColumns.has(key) && toNumberCell(value) !== null);
+  const toCell = (key: string, row: TChartDataRow): TXlsxCell => {
+    if (measures.has(key)) return toNumberCell(row[key]);
+    const number = numberColumns.has(key) ? toExactNumberCell(row[key]) : null;
+    return number ?? dimensionCell(key, row[key], data, context);
+  };
   return {
     header: columns.map((key) =>
       measures.has(key)
         ? measureHeader(key, context, data.memberLabels)
         : formatCubeColumnHeader(key, context.t, data.memberLabels)
     ),
-    rows: data.rows.map((row) =>
-      columns.map((key) =>
-        isNumber(key, row[key]) ? toNumberCell(row[key]) : dimensionCell(key, row[key], data, context)
-      )
-    ),
+    rows: data.rows.map((row) => columns.map((key) => toCell(key, row))),
   };
 };
 

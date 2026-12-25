@@ -13,6 +13,15 @@ describe("toSheetNames", () => {
     ]);
   });
 
+  test("leaves no apostrophe at an edge, behind a space either", () => {
+    expect(names("NPS' '", "' 'CSAT", `${"x".repeat(29)} 'y`, "' '")).toEqual([
+      "NPS",
+      "CSAT",
+      "x".repeat(29),
+      "Chart",
+    ]);
+  });
+
   test("names a chart without a readable name", () => {
     expect(names("///", "", "???")).toEqual(["Chart", "Chart (2)", "Chart (3)"]);
   });

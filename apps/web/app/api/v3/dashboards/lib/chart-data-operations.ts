@@ -5,6 +5,7 @@ import type { TV3ChartOperationContext } from "@/app/api/v3/charts/lib/access";
 import {
   DATA_ROUTE_DATE_RANGE_NAMES,
   emptyChartData,
+  refuseSortAndCursor,
   requestedDateRangeOf,
   runV3ChartQuery,
 } from "@/app/api/v3/charts/lib/data-operations";
@@ -243,6 +244,8 @@ export async function getV3DashboardChartData({
           respond,
         });
       }
+      const pagingRefused = refuseSortAndCursor(responseTablePagingOf(query), context);
+      if (pagingRefused) return pagingRefused;
       return successResponse(respond(emptyChartData(chart.query as TChartQuery)), {
         requestId: context.requestId,
       });
