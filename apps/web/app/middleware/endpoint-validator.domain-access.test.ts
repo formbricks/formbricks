@@ -90,6 +90,7 @@ describe("endpoint-validator", () => {
         expect(isRouteAllowedForDomain("/s/survey-id-with-dashes", false)).toBe(false);
         expect(isRouteAllowedForDomain("/c/jwt-token", false)).toBe(false);
         expect(isRouteAllowedForDomain("/i/aB3dE5gH7jK9mN1pQ3sT5v", false)).toBe(false);
+        expect(isRouteAllowedForDomain("/preview/aB3dE5gH7jK9mN1pQ3sT5v", false)).toBe(false);
         expect(isRouteAllowedForDomain("/c/very-long-jwt-token-123", false)).toBe(false);
         expect(isRouteAllowedForDomain("/p/pretty123", false)).toBe(false);
         expect(isRouteAllowedForDomain("/p/pretty-name-with-dashes", false)).toBe(false);

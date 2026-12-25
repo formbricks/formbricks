@@ -45,6 +45,9 @@ export interface TCspRoute {
 // Link surveys (/s), contact survey links (/c) and survey invite links (/i). Pretty URLs (/p) only redirect
 // to /s.
 const SURVEY_PATH = /^\/[sci](?:\/|$)/;
+// A survey's preview, by its link (/preview) or signed in: the same content, but nobody embeds it (embeds
+// use /s).
+const PREVIEW_PATH = /^\/(?:preview(?:\/|$)|workspaces\/[^/]+\/surveys\/[^/]+\/preview\/?$)/;
 const WORKSPACE_PATH = /^\/workspaces(?:\/|$)/;
 const SSO_RECOVERY_PATH = /^\/sso-recovery(?:\/|$)/;
 
@@ -57,6 +60,7 @@ export const getCspRoute = (pathname: string): TCspRoute => {
   if (SURVEY_PATH.test(pathname)) {
     return { profile: "survey", frameAncestors: "*" };
   }
+  if (PREVIEW_PATH.test(pathname)) return { profile: "survey", frameAncestors: "'self'" };
   if (SSO_RECOVERY_PATH.test(pathname)) return { profile: "app", frameAncestors: "'none'" };
   if (WORKSPACE_PATH.test(pathname)) return { profile: "workspace", frameAncestors: "'self'" };
   return { profile: "app", frameAncestors: "'self'" };

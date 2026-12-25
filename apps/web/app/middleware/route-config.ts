@@ -8,6 +8,7 @@ const PUBLIC_ROUTES = {
     /^\/s\/[^/]+/, // /s/[surveyId] - survey pages
     /^\/c\/[^/]+/, // /c/[jwt] - contact survey pages
     /^\/i\/[^/]+/, // /i/[token] - survey invite pages
+    /^\/preview\/[^/]+/, // /preview/[token] - survey preview links
     /^\/p\/[^/]+/, // /p/[prettyUrl] - pretty URL pages
   ],
 

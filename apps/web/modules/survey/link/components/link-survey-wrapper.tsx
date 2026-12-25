@@ -1,5 +1,4 @@
 import { type JSX, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { SurveyType } from "@formbricks/database/prisma-browser";
 import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import { TSurveyStyling } from "@formbricks/types/surveys/types";
@@ -12,10 +11,10 @@ import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { hasVisibleSurveyLogo } from "@/modules/survey/lib/survey-look";
 import { LegalFooter } from "@/modules/survey/link/components/legal-footer";
 import { SurveyLoadingAnimation } from "@/modules/survey/link/components/survey-loading-animation";
+import { SurveyPreviewBar } from "@/modules/survey/link/survey-preview/components/survey-preview-bar";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
 import { MediaBackground } from "@/modules/ui/components/media-background";
-import { ResetProgressButton } from "@/modules/ui/components/reset-progress-button";
 
 interface LinkSurveyWrapperProps {
   children: JSX.Element;
@@ -54,7 +53,6 @@ export const LinkSurveyWrapper = ({
   isBrandingEnabled,
   dir = "auto",
 }: Readonly<LinkSurveyWrapperProps>) => {
-  const { t } = useTranslation();
   //for embedded survey strip away all surrounding css
   const [isBackgroundLoaded, setIsBackgroundLoaded] = useState(false);
 
@@ -121,7 +119,8 @@ export const LinkSurveyWrapper = ({
               : "max-h-dvh min-h-dvh items-center overflow-clip"
           )}>
           {!showCardlessLogo && hasLogo && !logoLayout.onCard && (
-            <header>
+            // The logo pins to the page's top edge, which the preview bar covers.
+            <header className={cn(isPreview && "absolute inset-x-0 top-9")}>
               <ClientLogo
                 workspaceLogo={workspace.logo}
                 surveyLogo={styling.logo}
@@ -136,13 +135,7 @@ export const LinkSurveyWrapper = ({
               isCardless ? "flex min-h-0 w-full flex-1 flex-col" : "mx-auto h-full space-y-6 px-1.5"
             )}
             style={cardMaxWidthStyle}>
-            {isPreview && (
-              <div className="fixed top-0 left-0 flex w-full items-center justify-between bg-slate-600 p-2 px-4 text-center text-sm text-white shadow-xs">
-                <div />
-                {t("workspace.surveys.edit.survey_preview")}
-                <ResetProgressButton onClick={handleResetSurvey} />
-              </div>
-            )}
+            {isPreview && <SurveyPreviewBar className="fixed top-0 left-0" onRestart={handleResetSurvey} />}
             <main
               className={cn(
                 "flex min-h-0 w-full flex-1 flex-col",

@@ -16,6 +16,7 @@ import {
 } from "@/modules/survey/link/lib/single-use-link";
 import { getUnansweredLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-unanswered";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
+import { resolvePreviewLanguage } from "@/modules/survey/link/survey-preview/lib/preview-survey";
 import { getBasicSurveyMetadata, getSurveyOpenGraphMetadata } from "./lib/metadata-utils";
 
 /**
@@ -90,6 +91,17 @@ const getServableSurveyMetadata = async (
     ...baseMetadata,
     ...(look.faviconUrl && { icons: look.faviconUrl }),
   };
+};
+
+/** The same for a page whose address must not travel with its link preview. */
+const getUnaddressedSurveyMetadata = async (
+  survey: TLinkSurvey,
+  languageCode: string | undefined,
+  acceptedLanguages: string[]
+): Promise<Metadata> => {
+  const metadata = await getServableSurveyMetadata(survey, languageCode, acceptedLanguages);
+  if (metadata.openGraph) delete metadata.openGraph.url;
+  return { ...metadata, robots: getSurveyNoIndexRobots() };
 };
 
 export const getMetadataForLinkSurvey = async ({
@@ -201,7 +213,23 @@ export const getMetadataForInviteSurvey = async ({
 }): Promise<Metadata> => {
   if (!survey || !isLinkSurveyServable(survey)) return getGenericSurveyMetadata();
 
-  const metadata = await getServableSurveyMetadata(survey, languageCode, acceptedLanguages);
-  if (metadata.openGraph) delete metadata.openGraph.url;
-  return { ...metadata, robots: getSurveyNoIndexRobots() };
+  return getUnaddressedSurveyMetadata(survey, languageCode, acceptedLanguages);
+};
+
+/**
+ * Metadata for a survey's preview (ADR 0119), whatever the survey's type or status: what `/s/` shows for a
+ * live one. Like an invite's it names no address, and no preview is ever indexed.
+ */
+export const getMetadataForSurveyPreview = async (
+  surveyId: string | null,
+  languageCode: string | undefined,
+  acceptedLanguages: string[]
+): Promise<Metadata> => {
+  if (!surveyId) return getGenericSurveyMetadata();
+  const survey = await getSurveyWithMetadata(surveyId);
+  // In the language the page opens in, so it is settled here and matched against every language, and the
+  // browser's languages have already had their say.
+  const previewLanguage = resolvePreviewLanguage({ survey, lang: languageCode, acceptedLanguages });
+  const languages = survey.languages.map((language) => ({ ...language, enabled: true }));
+  return getUnaddressedSurveyMetadata({ ...survey, languages }, previewLanguage, []);
 };

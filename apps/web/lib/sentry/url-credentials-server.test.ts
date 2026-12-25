@@ -13,6 +13,7 @@ const ORIGIN = "https://app.example.com";
 const REQUESTS = [
   { path: `/c/${TOKEN}`, routePath: "/c/[jwt]" },
   { path: `/i/${TOKEN}`, routePath: "/i/[token]" },
+  { path: `/preview/${TOKEN}`, routePath: "/preview/[token]" },
   { path: `/invite?token=${TOKEN}`, routePath: "/invite" },
   { path: `/auth/forgot-password/reset?token=${TOKEN}`, routePath: "/auth/forgot-password/reset" },
   { path: `/api/auth/reset-password/${TOKEN}?callbackURL=%2F`, routePath: "/api/auth/[...all]" },

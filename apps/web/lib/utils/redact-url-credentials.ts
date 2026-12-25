@@ -1,10 +1,10 @@
 export const REDACTED_URL_CREDENTIAL = "[redacted]";
 
 /**
- * Path segments followed by a credential: contact survey links (`/c/<jwt>`), survey invites (`/i/<token>`)
- * and Better Auth's reset callback (`/api/auth/reset-password/<token>`).
+ * Path segments followed by a credential: contact survey links (`/c/<jwt>`), survey invites (`/i/<token>`),
+ * survey preview links (`/preview/<token>`) and Better Auth's reset callback (`/api/auth/reset-password/<token>`).
  */
-export const CREDENTIAL_PATH_SEGMENTS = ["c", "i", "reset-password"];
+export const CREDENTIAL_PATH_SEGMENTS = ["c", "i", "preview", "reset-password"];
 
 /** The `%` of a character encoded one to four times: each further round turns `%2F` into `%252F`, `%25252F`, … */
 const PERCENT = "%(?:25){0,3}";

@@ -1,0 +1,59 @@
+---
+title: "Preview Surveys"
+description: "Go through a survey without collecting answers, and share a preview link so people without an account can check its content, logic and translations."
+icon: "eye"
+---
+
+A preview shows the last saved version of a survey as respondents will see it. It works for link surveys and website and app surveys, in every status, from draft to archived. Nothing entered in a preview is saved: it adds no response or display, counts toward no quota and sends no notification.
+
+## Open a preview
+
+<Steps>
+  <Step title="Open the Preview dialog">
+    In the survey list, open the survey's **⋮** menu and click **Preview**. On the survey's summary page, click the eye at the top.
+  </Step>
+  <Step title="Click Open internal preview">
+    The preview opens in a new tab.
+  </Step>
+</Steps>
+
+Everyone who can see the survey can open it, also while the preview link is off.
+
+![The Preview survey dialog of a draft survey, with its preview link turned on: the address, Copy, Reset link, Open internal preview and Done](/images/surveys/preview-surveys/preview-dialog.webp)
+
+## Share a preview link
+
+Turn on **Share a preview link** in the same dialog, then click **Copy**. The person you send the link to needs no account.
+
+<Warning>
+  Anyone who has the address can see the whole survey, also before it is live. Send it only to people who may see it, and turn the link off when the review is done.
+</Warning>
+
+A survey's preview link is off until someone turns it on. Only people who can edit the survey can turn it on or off or reset it. With **Read** access you can copy a link that is on. See [Teams and roles](/platform/features/user-management/teams-and-roles).
+
+- **Turn it off** and the address shows "Survey not found". Turn it on again and the same address works.
+- **Reset link** makes a new address. The old one stops working right away and never comes back.
+- **The link stays the same** when you edit, activate, pause, close or archive the survey. A reviewer reloads the page to see what you saved since.
+- **A copy of the survey** starts with its preview link off.
+
+Turning the link on or off and resetting it is recorded in the [audit log](/self-hosting/advanced/enterprise-features/audit-logging).
+
+## What reviewers see
+
+A bar at the top says that this is a preview and that answers are not saved. **Restart** begins again from the first question.
+
+- **Logic and required questions** work as they will for respondents.
+- **Languages**: the language switch lists every language of the survey, also those that are off for respondents. A text without a translation shows in the default language. To open the preview in one language, add its code to the address, such as `?lang=de`.
+- **Nothing in the way**: the preview skips the PIN, email verification, single-use links and spam protection. A survey that is scheduled, paused or closed opens like an active one.
+- **Endings** that send respondents to another page don't do so in a preview.
+- **[Embedded Data](/surveys/embedded-data/overview)** can be filled from the address, such as `?plan=pro`, to check texts and logic that use it.
+- **Cal.com questions** show the real booking page, so a booking made there is real.
+- **[Custom Head Scripts](/surveys/link-surveys/custom-head-scripts)** don't run.
+
+A website and app survey shows in its widget on a neutral page, with the placement, overlay and styling it has on your site. Below it you can switch between desktop and mobile, and between light and dark. It closes as it does on your site, for example three seconds after the ending card, and **Restart** brings it back.
+
+![The preview of a website survey: its widget at the bottom right of a neutral page, with the switches for desktop and mobile and for light and dark below](/images/surveys/preview-surveys/widget-preview.webp)
+
+## Use the API or an AI assistant
+
+The [Management API](/api-v3-reference/introduction) and the [MCP server](/platform/mcp/overview) can read, turn on, turn off and reset a survey's preview link.

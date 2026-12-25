@@ -208,7 +208,8 @@ test.describe("Survey overview", () => {
       page.getByTestId("duplicate-survey")
     );
     await expect(page.getByText("Copy...", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("Preview", { exact: true })).toHaveCount(0);
+    // A draft can be previewed, but its own link opens nothing yet.
+    await expect(page.getByRole("menuitem", { name: "Preview", exact: true })).toBeVisible();
     await expect(page.getByTestId("copy-link")).toHaveCount(0);
     await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete survey", exact: true }).click();
@@ -221,7 +222,7 @@ test.describe("Survey overview", () => {
     await expect(page.getByText("Survey deleted successfully", { exact: true })).toBeVisible();
   });
 
-  test("shows preview and copy link for published link surveys and only Export for a read-only app survey", async ({
+  test("shows Preview and Export for every survey to a read-only member, and Copy link for a published link survey", async ({
     page,
     users,
   }) => {
@@ -305,13 +306,13 @@ test.describe("Survey overview", () => {
 
     await page.keyboard.press("Escape");
 
-    // Anyone who can see a survey can export it, so a read-only member's app survey row now has a menu
-    // holding only Export.
+    // Anyone who can see a survey can preview and export it, so a read-only member's app survey row has a
+    // menu holding just those two.
     const appRow = tableRow(page, "survey-list-table", appSurveyName);
     await clickUntilVisible(
       appRow.getByTestId("survey-dropdown-trigger"),
       page.getByTestId("survey-export-submenu")
     );
-    await expect(page.getByTestId("copy-link")).toHaveCount(0);
+    await expect(page.getByRole("menuitem")).toHaveText(["Preview", "Export"]);
   });
 });

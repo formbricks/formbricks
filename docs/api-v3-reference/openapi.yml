@@ -4863,6 +4863,185 @@ paths:
         - sessionAuth: []
         - apiKeyAuth: []
         - bearerAuth: []
+  /api/v3/surveys/{surveyId}/preview-link:
+    get:
+      operationId: getSurveyPreviewLinkV3
+      summary: Get a survey's preview link
+      description: Returns whether the survey's preview link is on, and its address while it is. Needs read on the survey. A survey whose link was never turned on reads as off.
+      tags:
+        - V3 Survey Preview Links
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+      responses:
+        '200':
+          description: Preview link retrieved
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SurveyPreviewLink'
+              examples:
+                'on':
+                  summary: The link is on
+                  value:
+                    data:
+                      surveyId: clsv1234567890123456789012
+                      enabled: true
+                      link: https://app.formbricks.com/preview/Q8xT2mVb7LpZ4nRc9KdWfA
+                'off':
+                  summary: The link is off, or was never on
+                  value:
+                    data:
+                      surveyId: clsv1234567890123456789012
+                      enabled: false
+                      link: null
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: updateSurveyPreviewLinkV3
+      summary: Turn a survey's preview link on or off
+      description: Turns the link on or off, in any survey status, archived included. Off, then on, brings back the same address. **While the link is on, anyone with the address can see the survey, also before it is published.** Asking for the state the link already has changes nothing. Needs write on the workspace and on the survey.
+      tags:
+        - V3 Survey Preview Links
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSurveyPreviewLinkRequest'
+            examples:
+              turnOn:
+                summary: Turn the link on
+                value:
+                  enabled: true
+              turnOff:
+                summary: Turn the link off
+                value:
+                  enabled: false
+      responses:
+        '200':
+          description: Preview link turned on or off, or already so
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SurveyPreviewLink'
+              examples:
+                'on':
+                  summary: Turned on
+                  value:
+                    data:
+                      surveyId: clsv1234567890123456789012
+                      enabled: true
+                      link: https://app.formbricks.com/preview/Q8xT2mVb7LpZ4nRc9KdWfA
+                'off':
+                  summary: Turned off
+                  value:
+                    data:
+                      surveyId: clsv1234567890123456789012
+                      enabled: false
+                      link: null
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/preview-link/reset:
+    post:
+      operationId: resetSurveyPreviewLinkV3
+      summary: Reset a survey's preview link
+      description: 'Replaces the link''s address. The old address stops working for good; reviewers need the new one. Each call makes another address, so don''t retry one that succeeded. The link stays on or off as it was: a link that is off gets its new address when it is turned on. A link that was never on has no address to replace, so nothing changes. Takes no body; a body sent is ignored. Needs write on the workspace and on the survey.'
+      tags:
+        - V3 Survey Preview Links
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+      responses:
+        '200':
+          description: Preview link reset
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SurveyPreviewLink'
+              examples:
+                'on':
+                  summary: Reset while on, with the new address
+                  value:
+                    data:
+                      surveyId: clsv1234567890123456789012
+                      enabled: true
+                      link: https://app.formbricks.com/preview/h3NcYw6RkD0sJvE5uXqB1G
+                'off':
+                  summary: Reset while off
+                  value:
+                    data:
+                      surveyId: clsv1234567890123456789012
+                      enabled: false
+                      link: null
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/responses:
     get:
       operationId: getResponsesV3
@@ -20872,6 +21051,38 @@ components:
             - 'null'
           format: date-time
           description: The new expiry, as a time with an offset, or `null` to remove it. A time that is not later than now is **422**.
+    SurveyPreviewLink:
+      type: object
+      description: 'A survey''s preview link: its one link for reviewing it without a Formbricks account. It opens a link survey or a web/app survey in any status and saves nothing. The token is only ever part of `link`.'
+      additionalProperties: false
+      required:
+        - surveyId
+        - enabled
+        - link
+      properties:
+        surveyId:
+          type: string
+          format: cuid2
+          description: The survey the link belongs to.
+        enabled:
+          type: boolean
+          description: Whether the link is on. Off until someone who can edit the survey turns it on.
+        link:
+          type:
+            - string
+            - 'null'
+          format: uri
+          description: The address to hand to reviewers, for every caller who can read the survey. `null` while the link is off, for every caller.
+    UpdateSurveyPreviewLinkRequest:
+      type: object
+      description: Whether the survey's preview link is on.
+      additionalProperties: false
+      required:
+        - enabled
+      properties:
+        enabled:
+          type: boolean
+          description: '`true` turns the link on, with the address it had before if it was ever on. `false` turns it off: the address opens nothing until the link is on again.'
     ResponseNotShown:
       type: object
       additionalProperties: false

@@ -17,6 +17,7 @@ import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useIsSurveyLinkPaused } from "@/modules/distributions/hooks/use-distributions";
 import { getDistributionsPath } from "@/modules/distributions/lib/paths";
+import { PreviewSurveyDialog } from "@/modules/survey-preview-link/components/preview-survey-dialog";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
@@ -53,6 +54,7 @@ export const SurveyAnalysisCTA = ({
   const [loading, setLoading] = useState(false);
   const [isAppSurveyDialogOpen, setIsAppSurveyDialogOpen] = useState(false);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [isPreviewDialogOpen, setIsPreviewDialogOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isGeneratingExamples, setIsGeneratingExamples] = useState(false);
@@ -61,8 +63,7 @@ export const SurveyAnalysisCTA = ({
   const { survey } = useSurvey();
   const { refreshAnalysisData } = useResponseFilter();
   // The Survey link keeps the survey's ID (ADR 0114). While it takes only invites (a survey that had
-  // single-use links on) or is paused, its bare address opens nothing, so it is neither previewed nor
-  // copied here.
+  // single-use links on) or is paused, its bare address opens nothing, so it is not copied here.
   const surveyLinkUrl = getSurveyLinkUrl(publicDomain, survey.id);
   const isSurveyLinkPaused = useIsSurveyLinkPaused(survey.id, {
     enabled: survey.type === "link" && !survey.archivedAt,
@@ -219,13 +220,8 @@ export const SurveyAnalysisCTA = ({
     {
       icon: Eye,
       tooltip: t("common.preview"),
-      onClick: () => {
-        const previewUrl = new URL(surveyLinkUrl);
-        previewUrl.searchParams.set("preview", "true");
-        window.open(previewUrl.toString(), "_blank", "noopener,noreferrer");
-      },
-      disabledReason: surveyLinkUnavailableReason,
-      isVisible: survey.type === "link" && !survey.archivedAt,
+      onClick: () => setIsPreviewDialogOpen(true),
+      isVisible: true,
     },
     {
       icon: AiGlyph,
@@ -265,6 +261,12 @@ export const SurveyAnalysisCTA = ({
       )}
 
       <IconBar actions={iconActions} />
+      <PreviewSurveyDialog
+        open={isPreviewDialogOpen}
+        setOpen={setIsPreviewDialogOpen}
+        survey={survey}
+        isReadOnly={isReadOnly}
+      />
       {/* A link survey is distributed from its Distributions tab; an app survey, which has none, shows how
           it reaches people. */}
       {!survey.archivedAt && survey.type === "link" && !isOnDistributionsTab && (

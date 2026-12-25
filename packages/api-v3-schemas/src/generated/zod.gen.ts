@@ -1,6 +1,6 @@
 // GENERATED FILE — do not edit. Source of truth: docs/api-v3-reference/src/ (bundled to openapi.yml).
 // Regenerate with `pnpm api:v3:schemas`; CI verifies freshness with `pnpm api:v3:schemas:check`.
-// Scope: V3 Taxonomy, V3 Knowledge Graphs, V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts, V3 Contact Attribute Keys, V3 Distributions, V3 Survey Invites — see packages/api-v3-schemas/scripts/adopted.ts.
+// Scope: V3 Taxonomy, V3 Knowledge Graphs, V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts, V3 Contact Attribute Keys, V3 Distributions, V3 Survey Invites, V3 Survey Preview Links — see packages/api-v3-schemas/scripts/adopted.ts.
 import * as z from "zod";
 
 export const zGenerateTaxonomyRequest = z.strictObject({
@@ -733,6 +733,26 @@ export const zPatchSurveyInviteRequest = z.strictObject({
 });
 
 export type PatchSurveyInviteRequestZodType = z.infer<typeof zPatchSurveyInviteRequest>;
+
+/**
+ * A survey's preview link: its one link for reviewing it without a Formbricks account. It opens a link survey or a web/app survey in any status and saves nothing. The token is only ever part of `link`.
+ */
+export const zSurveyPreviewLink = z.strictObject({
+  surveyId: z.cuid2(),
+  enabled: z.boolean(),
+  link: z.url().nullable(),
+});
+
+export type SurveyPreviewLinkZodType = z.infer<typeof zSurveyPreviewLink>;
+
+/**
+ * Whether the survey's preview link is on.
+ */
+export const zUpdateSurveyPreviewLinkRequest = z.strictObject({
+  enabled: z.boolean(),
+});
+
+export type UpdateSurveyPreviewLinkRequestZodType = z.infer<typeof zUpdateSurveyPreviewLinkRequest>;
 
 /**
  * What the respondent was **not shown**: the parts of the survey a show-if, a hidden option or a question left with no options kept from them, by stable ids. The survey records it while the respondent answers, so it says what was decided at answer time; editing a show-if later never changes it. Anything not listed was shown, or never reached.
@@ -3348,6 +3368,28 @@ export const zRevokeSurveyInviteV3Path = z.object({
 });
 
 export type RevokeSurveyInviteV3PathZodType = z.infer<typeof zRevokeSurveyInviteV3Path>;
+
+export const zGetSurveyPreviewLinkV3Path = z.object({
+  surveyId: z.cuid2(),
+});
+
+export type GetSurveyPreviewLinkV3PathZodType = z.infer<typeof zGetSurveyPreviewLinkV3Path>;
+
+export const zUpdateSurveyPreviewLinkV3Body = zUpdateSurveyPreviewLinkRequest;
+
+export type UpdateSurveyPreviewLinkV3BodyZodType = z.infer<typeof zUpdateSurveyPreviewLinkV3Body>;
+
+export const zUpdateSurveyPreviewLinkV3Path = z.object({
+  surveyId: z.cuid2(),
+});
+
+export type UpdateSurveyPreviewLinkV3PathZodType = z.infer<typeof zUpdateSurveyPreviewLinkV3Path>;
+
+export const zResetSurveyPreviewLinkV3Path = z.object({
+  surveyId: z.cuid2(),
+});
+
+export type ResetSurveyPreviewLinkV3PathZodType = z.infer<typeof zResetSurveyPreviewLinkV3Path>;
 
 export const zGetResponsesV3Query = z.object({
   workspaceId: z.cuid2(),

@@ -1,0 +1,58 @@
+post:
+  operationId: resetSurveyPreviewLinkV3
+  summary: Reset a survey's preview link
+  description: >-
+    Replaces the link's address. The old address stops working for good; reviewers need the new one. Each
+    call makes another address, so don't retry one that succeeded. The link stays on or off as it was: a
+    link that is off gets its new address when it is turned on. A link that was never on has no address to
+    replace, so nothing changes. Takes no body; a body sent is ignored. Needs write on the workspace and on the survey.
+  tags:
+    - V3 Survey Preview Links
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+  responses:
+    "200":
+      description: Preview link reset
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/SurveyPreviewLink.yml
+          examples:
+            on:
+              summary: Reset while on, with the new address
+              value:
+                data:
+                  surveyId: clsv1234567890123456789012
+                  enabled: true
+                  link: https://app.formbricks.com/preview/h3NcYw6RkD0sJvE5uXqB1G
+            off:
+              summary: Reset while off
+              value:
+                data:
+                  surveyId: clsv1234567890123456789012
+                  enabled: false
+                  link: null
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

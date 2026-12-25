@@ -230,6 +230,7 @@ const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   RetentionExemption_surveyId_entity_active_key: ["surveyId", "entity"],
   RetentionSurveyRestore_pkey: ["surveyId"],
   SurveyLanguage_pkey: ["languageId", "surveyId"],
+  SurveyPreviewLink_pkey: ["surveyId"],
   SurveyTeamCollaborator_pkey: ["surveyId", "teamId"],
   SurveyUserCollaborator_pkey: ["surveyId", "userId"],
   TagsOnResponses_pkey: ["responseId", "tagId"],

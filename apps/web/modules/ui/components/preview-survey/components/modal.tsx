@@ -18,6 +18,10 @@ interface ModalProps {
   overlayOpacity?: number | null;
   borderRadius?: number | string;
   background?: string;
+  /** Draws the modal smaller on a desktop frame, which the editor's narrow preview column needs. */
+  isScaledDown?: boolean;
+  /** What a click outside does; without it the modal closes and comes back by itself. */
+  onClickOutside?: () => void;
 }
 
 /** Whether the preview modal shows: follows `isOpen` whenever it changes, adjusted during render. */
@@ -42,6 +46,8 @@ export const Modal = ({
   overlayOpacity = null,
   borderRadius,
   background,
+  isScaledDown = true,
+  onClickOutside,
 }: Readonly<ModalProps>) => {
   const [show, setShow] = useShownWhileOpen(isOpen);
   const modalRef = useRef<HTMLDivElement | null>(null);
@@ -61,7 +67,7 @@ export const Modal = ({
   }, []);
 
   const calculateScaling = () => {
-    if (windowWidth === null) return {};
+    if (!isScaledDown || windowWidth === null) return {};
 
     let scaleValue = "1";
 
@@ -111,6 +117,10 @@ export const Modal = ({
         // Picking an option there is a click in the survey, not outside it.
         !isInsideSurveyRoot(e.target)
       ) {
+        if (onClickOutside) {
+          onClickOutside();
+          return;
+        }
         setShow(false);
         setTimeout(() => {
           setShow(true);
@@ -122,7 +132,7 @@ export const Modal = ({
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [clickOutsideClose, setShow]);
+  }, [clickOutsideClose, onClickOutside, setShow]);
 
   useEffect(() => {
     if (modalRef.current) {
@@ -133,7 +143,11 @@ export const Modal = ({
 
   const slidingAnimationClass = getSlidingAnimationClass(previewMode, show);
 
-  const customOverlayStyle = getOverlayPreviewStyle({ overlay, overlayColor, overlayOpacity });
+  // As on a site, the overlay goes with the survey.
+  const shownOverlay = show ? overlay : "none";
+  const customOverlayStyle = show
+    ? getOverlayPreviewStyle({ overlay, overlayColor, overlayOpacity })
+    : undefined;
 
   return (
     <div
@@ -144,8 +158,8 @@ export const Modal = ({
       className={cn(
         "h-full w-full rounded-b-md",
         PREVIEW_BOUNDARY_CLASS_NAME,
-        !customOverlayStyle && overlay === "dark" ? "bg-slate-700/80" : "",
-        !customOverlayStyle && overlay === "light" ? "bg-slate-400/50" : "",
+        !customOverlayStyle && shownOverlay === "dark" ? "bg-slate-700/80" : "",
+        !customOverlayStyle && shownOverlay === "light" ? "bg-slate-400/50" : "",
         "transition-all duration-500 ease-in-out"
       )}
       style={customOverlayStyle}>
@@ -163,7 +177,9 @@ export const Modal = ({
         className={cn(
           "pointer-events-auto absolute max-h-[90%] w-full max-w-sm no-scrollbar transition-all duration-500 ease-in-out",
           previewMode === "desktop" ? getPlacementStyle(placement) : "max-w-full",
-          slidingAnimationClass
+          slidingAnimationClass,
+          // Out of reach for the keyboard and screen readers too, once it has slid out.
+          !show && "invisible"
         )}>
         {children}
       </div>

@@ -48,6 +48,8 @@ const CONTRACT_IDS = {
   SURVEY_VISIBILITY: "clctsurveyvisibility0001",
   SURVEY_VISIBILITY_PRIVATE: "clctsurveyvisibilityp001",
   SURVEY_PAUSE_CREATIVES: "clctsurveypausecreatives",
+  // ENG-8495: the survey whose preview link the change and reset operations write.
+  SURVEY_PREVIEW_LINK: "clctsurveypreviewlink001",
   EMBEDDED_DATA_LIBRARY: "clctembeddeddatalib00001",
   EMBEDDED_DATA_LOCAL: "clctembeddeddatalocal001",
   EMBEDDED_DATA_LOCAL_KEY: "clctembeddeddatascore001",
@@ -1101,35 +1103,55 @@ async function seedCreative(
 /**
  * The token's encrypted copy, in the format `symmetricEncrypt` in apps/web/lib/crypto.ts writes (AES-256-GCM,
  * `iv:ciphertext:tag` in hex, the key read as latin1 when it is 32 characters and as hex otherwise). This
- * package can't import the app's crypto module, and unlike the Webhook fixture (hash only) an invite needs
- * the copy: every read by the seed key, which can write, returns the link, so a missing copy would answer 500.
+ * package can't import the app's crypto module, and unlike the Webhook fixture (hash only) an invite and a
+ * preview link need the copy: reads by the seed key return the link, so a missing copy would answer 500.
  */
 function encryptLikeTheApp(text: string): string {
   const key = process.env.ENCRYPTION_KEY;
-  if (!key) throw new Error("ENCRYPTION_KEY is not set; the invite fixtures need it to store their links.");
+  if (!key)
+    throw new Error(
+      "ENCRYPTION_KEY is not set; the invite and preview link fixtures need it to store their links."
+    );
   const iv = randomBytes(16);
   const cipher = createCipheriv("aes-256-gcm", Buffer.from(key, key.length === 32 ? "latin1" : "hex"), iv);
   const ciphered = cipher.update(text, "utf8", "hex") + cipher.final("hex");
   return `${iv.toString("hex")}:${ciphered}:${cipher.getAuthTag().toString("hex")}`;
 }
 
+/** The stored forms of a link token of the shape the app issues (22 letters and digits), fixed per id. */
+function storedLinkToken(id: string): { tokenHash: string; tokenEncrypted: string } {
+  const token = `ct${id.slice(-20)}`
+    .replaceAll(/[^0-9A-Za-z]/g, "0")
+    .padEnd(22, "0")
+    .slice(0, 22);
+  return {
+    tokenHash: createHash("sha256").update(token).digest("hex"),
+    tokenEncrypted: encryptLikeTheApp(token),
+  };
+}
+
+/** A survey's preview link, turned on, so the read returns an address and the writes have one to change. */
+async function seedPreviewLink(surveyId: string): Promise<void> {
+  const fields = { enabled: true, ...storedLinkToken(surveyId) };
+  await prisma.surveyPreviewLink.upsert({
+    where: { surveyId },
+    update: fields,
+    create: { surveyId, ...fields },
+  });
+}
+
 /**
- * One survey invite on the read survey, with a token of the shape the app issues (22 letters and digits).
+ * One survey invite on the read survey, with a token of the shape the app issues.
  * The timestamps say which status it reads; a completed invite gets the response its link created.
  */
 async function seedInvite(
   id: string,
   timestamps: { openedAt?: Date; startedAt?: Date; completedAt?: Date; revokedAt?: Date } = {}
 ): Promise<void> {
-  const token = `ct${id.slice(-20)}`
-    .replaceAll(/[^0-9A-Za-z]/g, "0")
-    .padEnd(22, "0")
-    .slice(0, 22);
   const fields = {
     surveyId: CONTRACT_IDS.SURVEY_READ,
     workspaceId: SEED_IDS.WORKSPACE,
-    tokenHash: createHash("sha256").update(token).digest("hex"),
-    tokenEncrypted: encryptLikeTheApp(token),
+    ...storedLinkToken(id),
     embeddedData: {},
     externalReference: `contract-${id}`,
     source: "api" as const,
@@ -1428,6 +1450,10 @@ async function main(): Promise<void> {
     select: { id: true },
   });
 
+  await seedPreviewLink(CONTRACT_IDS.SURVEY_READ);
+  await seedSurvey(CONTRACT_IDS.SURVEY_PREVIEW_LINK, "Contract fixture — preview link", false);
+  await seedPreviewLink(CONTRACT_IDS.SURVEY_PREVIEW_LINK);
+
   // No tag fixtures: tags are managed through the session-only `/api/internal/tags` routes, which the
   // v3 spec does not document and the contract run never calls (ENG-2533).
 
@@ -1512,6 +1538,9 @@ async function main(): Promise<void> {
         },
       },
       restoreSurveyV3: { path: { surveyId: CONTRACT_IDS.SURVEY_RESTORE } },
+      // Their own survey, so turning the link off cannot change what the read operation returns.
+      updateSurveyPreviewLinkV3: { path: { surveyId: CONTRACT_IDS.SURVEY_PREVIEW_LINK } },
+      resetSurveyPreviewLinkV3: { path: { surveyId: CONTRACT_IDS.SURVEY_PREVIEW_LINK } },
       // API keys never manage visibility (K-4), and this harness authenticates with one, so both
       // operations are checked against their documented 403 — on a real, readable survey, not an
       // unknown id, which is the same body by design.

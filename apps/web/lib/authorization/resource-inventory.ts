@@ -123,6 +123,9 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   // the survey they belong to (`read` to list and read, `write` to create, change, revoke and delete).
   SurveyInvite: "parent_derived_or_data_integrity",
   SurveyLanguage: "parent_derived_or_data_integrity",
+  // Like invites, a preview link is authorized through its survey: `read` to get the address, `write` to
+  // turn it on, off or reset it.
+  SurveyPreviewLink: "parent_derived_or_data_integrity",
   SurveyQuota: "parent_derived_or_data_integrity",
   SurveyTrigger: "parent_derived_or_data_integrity",
   // Who a survey is shared with (ADR-0117), managed through the survey's `change_visibility`.

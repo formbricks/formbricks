@@ -105,6 +105,10 @@ paths:
     $ref: paths/api_v3_surveys_{surveyId}_invites_{inviteId}.yml
   /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke:
     $ref: paths/api_v3_surveys_{surveyId}_invites_{inviteId}_revoke.yml
+  /api/v3/surveys/{surveyId}/preview-link:
+    $ref: paths/api_v3_surveys_{surveyId}_preview-link.yml
+  /api/v3/surveys/{surveyId}/preview-link/reset:
+    $ref: paths/api_v3_surveys_{surveyId}_preview-link_reset.yml
   /api/v3/responses:
     $ref: paths/api_v3_responses.yml
   /api/v3/responses/count:

@@ -29,7 +29,7 @@ import {
   previewBoundaryProps,
 } from "@/modules/ui/components/preview-survey/lib/containment";
 import { ResetProgressButton } from "@/modules/ui/components/reset-progress-button";
-import { PreviewAppearanceSwitch } from "@/modules/ui/components/styling-appearance";
+import { PreviewAppearanceSwitch } from "@/modules/ui/components/styling-appearance/preview-appearance-switch";
 import { SurveyInline } from "@/modules/ui/components/survey";
 import { BrowserTabTitle } from "./components/browser-tab-title";
 import { PreviewTypeSwitch } from "./components/preview-type-switch";

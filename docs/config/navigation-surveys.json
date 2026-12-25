@@ -7,6 +7,7 @@
         "surveys/survey-editor",
         "surveys/create-with-ai",
         "surveys/manage-surveys",
+        "surveys/preview-surveys",
         "surveys/analysis/reading-results",
         "surveys/analysis/export-responses"
       ]
