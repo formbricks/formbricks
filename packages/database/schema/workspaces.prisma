@@ -175,6 +175,8 @@ model WorkspaceTeam {
   team        Team                    @relation(fields: [teamId], references: [id], onDelete: Cascade)
   permission  WorkspaceTeamPermission @default(read)
 
+  surveyCollaborators SurveyTeamCollaborator[]
+
   @@id([workspaceId, teamId])
   @@index([teamId])
 }

@@ -28,6 +28,8 @@ export const ZSurvey = z.object({
   visibility: ZSurveyVisibility,
   ownerId: z.string().nullable(),
   owner: z.object({ name: z.string() }).nullable(),
+  /** The first ones by name, teams first, and how many there are. */
+  collaborators: z.object({ names: z.array(z.string()), total: z.number().int() }),
   visibilityVersion: z.number().int(),
   visibilityProjectedVersion: z.number().int(),
 });

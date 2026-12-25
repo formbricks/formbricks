@@ -5,7 +5,7 @@ import { omitCustomCssSource } from "@/modules/survey/link/lib/respondent-custom
 import { resolveLinkSurveyLanguage } from "@/modules/survey/link/lib/utils";
 
 /**
- * The language a preview opens in (ADR 0117): `?lang=` opens any survey language, also one that is off for
+ * The language a preview opens in (ADR 0119): `?lang=` opens any survey language, also one that is off for
  * respondents. Without it, or when it matches nothing, the language is picked as on the live survey, so one
  * that is off never opens by itself.
  */

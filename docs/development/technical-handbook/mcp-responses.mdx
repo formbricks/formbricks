@@ -93,7 +93,7 @@ never this caller's, so repeating the call converges rather than compounding.
 `reassign_knowledge_graph_assignment_group` use the same gate as the response deletes (`runConfirmedDelete` in `tools/delete-confirmation.ts`): they take an optional `confirm` argument
 and ask first, with the pending confirmation sealed to the tool and the exact resource. A new irreversible
 delete should use it too. So do two writes whose harm a later call cannot undo: `archive_survey` (it pauses
-collection and starts the purge clock) and `set_survey_visibility` to `workspace` (it exposes responses).
+collection and starts the purge clock) and `set_survey_visibility` to `workspace` or with collaborators (it exposes responses).
 A write that is not a delete passes its own `wording`, so a refusal never says "nothing was deleted".
 
 Tool results carry text that third parties wrote: an anonymous respondent's answer, a feedback record, a

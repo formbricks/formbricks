@@ -216,7 +216,7 @@ export const getMetadataForInviteSurvey = async ({
 };
 
 /**
- * Metadata for a survey's preview (ADR 0117), whatever the survey's type or status: what `/s/` shows for a
+ * Metadata for a survey's preview (ADR 0119), whatever the survey's type or status: what `/s/` shows for a
  * live one. Like an invite's it names no address, and no preview is ever indexed.
  */
 export const getMetadataForSurveyPreview = async (

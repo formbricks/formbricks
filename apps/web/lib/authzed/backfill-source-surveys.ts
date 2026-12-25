@@ -1,9 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import { surveyProjectionSelect } from "./backfill-source-targets";
 import { type TAuthzedSurveySource } from "./backfill-source-types";
 import { AUTHZED_BACKFILL_SURVEY_PAGE_SIZE } from "./constants";
-import { expectedSurveyRelationships } from "./survey-relationships";
+import { expectedSurveyRelationships, surveyProjectionSelect } from "./survey-relationships";
 
 /** One keyset page of survey IDs for the `survey` scope. Keyset for the same reasons as organizations. */
 export const readSurveyIdPage = async (

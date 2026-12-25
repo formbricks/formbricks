@@ -152,11 +152,3 @@ export const getFeedbackDirectorySource = (
 
   return { assignments, invalidAssignments, relationships };
 };
-
-export const surveyProjectionSelect = {
-  id: true,
-  ownerId: true,
-  visibility: true,
-  visibilityVersion: true,
-  workspaceId: true,
-} as const;

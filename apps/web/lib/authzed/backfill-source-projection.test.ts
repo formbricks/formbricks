@@ -211,13 +211,14 @@ describe("dashboard sources (ADR-0060)", () => {
 });
 
 describe("survey sources (ENG-3282)", () => {
-  const surveyRow = (id: string, overrides: Partial<TSurveyProjectionRow> = {}): TSurveyProjectionRow => ({
+  const surveyRow = (id: string, { visibility = "restricted" }: Partial<TSurveyProjectionRow> = {}) => ({
     id,
     ownerId: "user-1",
-    visibility: "restricted",
+    teamCollaborators: [],
+    userCollaborators: [],
+    visibility,
     visibilityVersion: 0,
     workspaceId: "ws-1",
-    ...overrides,
   });
 
   test("pages survey ids by keyset", async () => {

@@ -28,10 +28,17 @@ enum displayOptions {
 }
 
 /// Who may read a survey. `workspace` is everyone with workspace access (the behaviour before ENG-3282);
-/// `restricted` is the owner and the organization's owners and managers only.
+/// `restricted` is the owner, the survey's collaborators, and the organization's owners and managers.
 enum SurveyVisibility {
   restricted
   workspace
+}
+
+/// A collaborator's level on a survey: `read` views it and its responses, `write` also edits, archives and
+/// deletes it. Neither changes its visibility or its collaborators.
+enum SurveyCollaboratorPermission {
+  read
+  write
 }
 
 enum SurveyScriptMode {
@@ -75,21 +82,23 @@ model Survey {
 
   /// ENG-3282: authorization facts, projected into SpiceDB by the survey outbox trigger. `ownerId` is
   /// the durable ownership source; `createdBy` stays pure attribution and is never rewritten.
-  visibility                 SurveyVisibility @default(workspace)
-  owner                      User?            @relation("SurveyOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  visibility                 SurveyVisibility         @default(workspace)
+  owner                      User?                    @relation("SurveyOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   ownerId                    String?
   /// Incremented by every accepted visibility change; fences projection work. An INSERT starts at 0
   /// with `visibilityProjectedVersion` -1 (the `survey_visibility_pending` trigger): the initial
   /// projection, decided from PostgreSQL facts until the projector acknowledges it.
-  visibilityVersion          Int              @default(0)
+  visibilityVersion          Int                      @default(0)
   /// The `visibilityVersion` SpiceDB last acknowledged; -1 while none ever was.
-  visibilityProjectedVersion Int              @default(0)
+  visibilityProjectedVersion Int                      @default(0)
   /// "visibilityVersion" <> "visibilityProjectedVersion", kept by the `survey_visibility_pending`
   /// trigger (a BEFORE trigger overrides whatever an INSERT or UPDATE supplies). Read-only: never put it
   /// in create/update data.
-  visibilityPending          Boolean          @default(false)
+  visibilityPending          Boolean                  @default(false)
   visibilityChangedAt        DateTime?
   visibilityChangedById      String?
+  teamCollaborators          SurveyTeamCollaborator[]
+  userCollaborators          SurveyUserCollaborator[]
 
   // Maintained by the survey_question_number trigger. Read only on survey edits.
   highestQuestionNumber Int @default(0)
@@ -210,6 +219,43 @@ model Survey {
   @@index([archivedAt])
   // Built concurrently after the migrations (ONLINE_INDEXES in packages/database/src/scripts/online-indexes.ts).
   @@index([brandKitId])
+}
+
+/// A team collaborating on a survey (ADR-0117). The stored level is kept as chosen and capped by the team's
+/// own workspace access when it is checked, so a team whose access is lowered and raised again gets it back.
+///
+/// The row references the team's access to the workspace, so losing that access removes it for good
+/// (ADR-0118).
+model SurveyTeamCollaborator {
+  createdAt     DateTime                     @default(now()) @map(name: "created_at")
+  updatedAt     DateTime                     @updatedAt @map(name: "updated_at")
+  surveyId      String
+  workspaceId   String
+  survey        Survey                       @relation(fields: [surveyId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  teamId        String
+  workspaceTeam WorkspaceTeam                @relation(fields: [workspaceId, teamId], references: [workspaceId, teamId], onDelete: Cascade)
+  permission    SurveyCollaboratorPermission @default(read)
+
+  @@id([surveyId, teamId])
+  @@index([workspaceId, teamId])
+}
+
+/// A member collaborating on a survey by name, capped by their own workspace access (ADR-0117).
+///
+/// The `survey_collaborator_route_*` triggers remove the row when the member loses their last route to the
+/// workspace, and refuse one for a member without a route (ADR-0118).
+model SurveyUserCollaborator {
+  createdAt   DateTime                     @default(now()) @map(name: "created_at")
+  updatedAt   DateTime                     @updatedAt @map(name: "updated_at")
+  surveyId    String
+  workspaceId String
+  survey      Survey                       @relation(fields: [surveyId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  userId      String
+  user        User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission  SurveyCollaboratorPermission @default(read)
+
+  @@id([surveyId, userId])
+  @@index([userId, workspaceId])
 }
 
 /// Represents a quota configuration for a survey.

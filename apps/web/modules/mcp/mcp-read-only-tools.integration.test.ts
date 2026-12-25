@@ -38,6 +38,7 @@ const readOnlyTools = () => {
 
 const EXCEPTIONS = {
   get_survey_visibility: "Even reading visibility requires survey.change_visibility.",
+  list_survey_collaborator_candidates: "Only someone who may change a survey's visibility can list them.",
 };
 
 const setUpReader = async () => {

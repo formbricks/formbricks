@@ -25,7 +25,7 @@ export const generateMetadata = async (props: PreviewLinkPageProps): Promise<Met
 };
 
 /**
- * `/preview/<token>`, a survey's preview link (ADR 0117): no login, any status. The token is the only thing
+ * `/preview/<token>`, a survey's preview link (ADR 0119): no login, any status. The token is the only thing
  * checked; a wrong, reset or turned-off one shows the page `/s/` shows for a survey that isn't there.
  */
 export const PreviewLinkPage = async (props: PreviewLinkPageProps) => {

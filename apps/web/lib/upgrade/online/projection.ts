@@ -8,19 +8,13 @@ import { reconcileSurveyRelationships } from "@/lib/authzed/survey";
 import {
   type TSurveyProjectionRow,
   expectedSurveyRelationships,
+  surveyProjectionSelect,
   surveyRelationshipsMatch,
 } from "@/lib/authzed/survey-relationships";
 import { ONLINE_UPGRADE_RELEASE } from "../compatibility";
 import { OnlineUpgradeBlocked } from "./coordinator";
 
 const PAGE_SIZE = 100;
-const select = {
-  id: true,
-  workspaceId: true,
-  ownerId: true,
-  visibility: true,
-  visibilityVersion: true,
-} as const;
 
 export const backfillOnlineSurveys = async (assertLock: () => Promise<void>): Promise<void> => {
   let state = await prisma.onlineUpgradeState.findUniqueOrThrow({
@@ -64,13 +58,13 @@ const verifySurveyProjection = async (row: TSurveyProjectionRow): Promise<void> 
   });
   if (surveyRelationshipsMatch(relationships, expectedSurveyRelationships(row))) return;
 
-  const current = await prisma.survey.findUnique({ where: { id: row.id }, select });
+  const current = await prisma.survey.findUnique({ where: { id: row.id }, select: surveyProjectionSelect });
   if (
     current &&
     current.visibilityVersion === row.visibilityVersion &&
-    current.ownerId === row.ownerId &&
-    current.visibility === row.visibility &&
-    current.workspaceId === row.workspaceId
+    // The rest of what the row projects, collaborators included: losing the workspace removes those
+    // without a new version.
+    surveyRelationshipsMatch(expectedSurveyRelationships(current), expectedSurveyRelationships(row))
   ) {
     // Repair first, but require a new verification pass before activation.
     await reconcileSurveyRelationships([row.id]);
@@ -89,7 +83,7 @@ export const verifyOnlineProjection = async (assertLock: () => Promise<void>): P
     await assertLock();
     const rows = await prisma.survey.findMany({
       where: cursor ? { id: { gt: cursor } } : {},
-      select,
+      select: surveyProjectionSelect,
       orderBy: { id: "asc" },
       take: PAGE_SIZE,
     });

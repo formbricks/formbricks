@@ -75,7 +75,9 @@ import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 interface SurveyDropDownMenuProps {
   survey: TSurveyListItem;
   publicDomain: string;
-  isSurveyCreationDeletionDisabled?: boolean;
+  /** The viewer can't add surveys to this workspace, so nothing here copies one. */
+  isSurveyCreationDisabled: boolean;
+  /** The viewer can't change this survey. */
   isReadOnly: boolean;
   deleteSurvey: (surveyId: string) => Promise<void>;
   updateSurveyStatus: (surveyId: string, status: TSurveyStatus) => Promise<void>;
@@ -84,7 +86,6 @@ interface SurveyDropDownMenuProps {
   renameSurvey: (surveyId: string, name: string) => Promise<void>;
   /** ENG-3395: the restricted-surveys gate; Collaborate also needs the right to change visibility. */
   surveyVisibilityGate: TSurveyVisibilityUiGate;
-  workspaceName: string;
   listQueryKey: ReturnType<typeof surveyKeys.list>;
   onVisibilityNotEnabled: () => void;
   /**
@@ -98,7 +99,7 @@ interface SurveyDropDownMenuProps {
 export const SurveyDropDownMenu = ({
   survey,
   publicDomain,
-  isSurveyCreationDeletionDisabled,
+  isSurveyCreationDisabled,
   isReadOnly,
   deleteSurvey,
   updateSurveyStatus,
@@ -106,7 +107,6 @@ export const SurveyDropDownMenu = ({
   restoreSurvey,
   renameSurvey,
   surveyVisibilityGate,
-  workspaceName,
   listQueryKey,
   onVisibilityNotEnabled,
   onDeleteBlocked,
@@ -132,7 +132,8 @@ export const SurveyDropDownMenu = ({
 
   const surveyLink = useMemo(() => getSurveyLinkUrl(publicDomain, survey.id), [publicDomain, survey.id]);
   const isArchived = survey.archivedAt !== null;
-  const canManageSurvey = !isSurveyCreationDeletionDisabled;
+  const canManageSurvey = !isReadOnly;
+  const canCopySurvey = !isSurveyCreationDisabled;
   const canCopyLink = !isArchived && survey.type === "link" && survey.status !== "draft";
   // Asked only once the menu opens, so a page of surveys doesn't send a request for each.
   const isSurveyLinkPaused = useIsSurveyLinkPaused(survey.id, {
@@ -391,7 +392,7 @@ export const SurveyDropDownMenu = ({
                 {t("common.collaborate")}
               </DropdownMenuItem>
             )}
-            {!isArchived && canManageSurvey && (
+            {!isArchived && canCopySurvey && (
               <DropdownMenuItem>
                 <button
                   type="button"
@@ -424,7 +425,7 @@ export const SurveyDropDownMenu = ({
                 </DropdownMenuItem>
               );
             })}
-            {!isArchived && canManageSurvey && workspace?.organizationId && (
+            {!isArchived && canCopySurvey && workspace?.organizationId && (
               <DropdownMenuItem
                 data-testid="copy-to-workspace"
                 onSelect={(e) => {
@@ -544,13 +545,12 @@ export const SurveyDropDownMenu = ({
           open={isCollaborateModalOpen}
           setOpen={setIsCollaborateModalOpen}
           surveyId={survey.id}
-          workspaceName={workspaceName}
           listQueryKey={listQueryKey}
           onVisibilityNotEnabled={onVisibilityNotEnabled}
         />
       )}
 
-      {canManageSurvey && workspace?.id && workspace.organizationId && (
+      {canCopySurvey && workspace?.id && workspace.organizationId && (
         <CopySurveyModal
           open={isCopyModalOpen}
           setOpen={setIsCopyModalOpen}

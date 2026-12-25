@@ -83,6 +83,8 @@ paths:
     $ref: paths/api_v3_surveys_{surveyId}_restore.yml
   /api/v3/surveys/{surveyId}/visibility:
     $ref: paths/api_v3_surveys_{surveyId}_visibility.yml
+  /api/v3/surveys/{surveyId}/collaborator-candidates:
+    $ref: paths/api_v3_surveys_{surveyId}_collaborator-candidates.yml
   /api/v3/surveys/{surveyId}/distributions:
     $ref: paths/api_v3_surveys_{surveyId}_distributions.yml
   /api/v3/surveys/{surveyId}/distributions/{distributionId}:

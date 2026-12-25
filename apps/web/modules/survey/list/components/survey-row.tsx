@@ -18,7 +18,6 @@ import { type TSurveyVisibilityUiGate, showVisibilityControls } from "@/modules/
 
 type MakeVisibleStripProps = {
   surveyId: string;
-  workspaceName: string;
   updateSurveyVisibility: (surveyId: string, visibility: TSurveyVisibility) => Promise<void>;
   onVisibilityNotEnabled: () => void;
 };
@@ -26,7 +25,6 @@ type MakeVisibleStripProps = {
 /** The author-gone row's one-click way out, in a strip under the row so its columns stay aligned. */
 export const MakeVisibleStrip = ({
   surveyId,
-  workspaceName,
   updateSurveyVisibility,
   onVisibilityNotEnabled,
 }: Readonly<MakeVisibleStripProps>) => {
@@ -54,11 +52,7 @@ export const MakeVisibleStrip = ({
   return (
     <div className="flex items-center justify-end gap-3 bg-amber-50 px-4 py-2">
       <p className="text-sm text-amber-800">{t("workspace.surveys.visibility.author_gone_notice")}</p>
-      <MakeVisibleToWorkspaceButton
-        workspaceName={workspaceName}
-        loading={isMakingVisible}
-        onClick={() => void handleMakeVisible()}
-      />
+      <MakeVisibleToWorkspaceButton loading={isMakingVisible} onClick={() => void handleMakeVisible()} />
     </div>
   );
 };
@@ -67,24 +61,26 @@ export const MakeVisibleStrip = ({
 export const SurveyNameCell = ({
   name,
   marker,
-  workspaceName,
   author,
+  collaborators,
 }: Readonly<{
   name: string;
   marker: TRowVisibilityMarker | null;
-  workspaceName: string;
   author: ReturnType<typeof getRestrictedAuthor>;
+  collaborators: TSurveyListItem["collaborators"];
 }>) => {
   if (!marker) return <div className="w-full truncate">{name}</div>;
   // Shrinks to the name, so a detail marker sits right after it rather than at the column's end.
   const nameNode = <div className="min-w-0 truncate">{name}</div>;
   if (marker.kind === "workspace") {
-    return <WorkspaceVisibilityMarker workspaceName={workspaceName}>{nameNode}</WorkspaceVisibilityMarker>;
+    return <WorkspaceVisibilityMarker>{nameNode}</WorkspaceVisibilityMarker>;
   }
   return (
     <>
-      <RestrictedVisibilityMarker author={author}>{nameNode}</RestrictedVisibilityMarker>
-      {marker.detail && <RoleAccessMarker kind={marker.detail} workspaceName={workspaceName} />}
+      <RestrictedVisibilityMarker author={author} collaborators={collaborators}>
+        {nameNode}
+      </RestrictedVisibilityMarker>
+      {marker.detail && <RoleAccessMarker kind={marker.detail} />}
     </>
   );
 };
@@ -93,6 +89,8 @@ export type TSurveyRowState = {
   visibilityMarker: TRowVisibilityMarker | null;
   isAuthorGone: boolean;
   canMakeVisible: boolean;
+  /** The viewer can't change this survey: read-only in the workspace, or a Read collaborator. */
+  isReadOnly: boolean;
   /** Where clicking the row goes; null when the row is not clickable. */
   href: string | null;
 };
@@ -100,16 +98,17 @@ export type TSurveyRowState = {
 /** Everything a survey row decides from the survey and the viewer, kept in one place for every cell. */
 export const getSurveyRowState = ({
   survey,
-  isReadOnly,
+  isWorkspaceReadOnly,
   surveyVisibilityGate,
   workspaceBasePath,
 }: {
   survey: TSurveyListItem;
-  isReadOnly: boolean;
+  isWorkspaceReadOnly: boolean;
   surveyVisibilityGate: TSurveyVisibilityUiGate;
   workspaceBasePath: string;
 }): TSurveyRowState => {
   const isArchived = survey.archivedAt !== null;
+  const isReadOnly = isWorkspaceReadOnly || survey.collaboratorPermission === "read";
   const visibilityMarker = getRowVisibilityMarker({
     enforced: surveyVisibilityGate.enforced,
     visibility: survey.visibility,
@@ -134,6 +133,7 @@ export const getSurveyRowState = ({
     visibilityMarker,
     isAuthorGone,
     canMakeVisible,
+    isReadOnly,
     href,
   };
 };

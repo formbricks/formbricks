@@ -128,6 +128,9 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   SurveyPreviewLink: "parent_derived_or_data_integrity",
   SurveyQuota: "parent_derived_or_data_integrity",
   SurveyTrigger: "parent_derived_or_data_integrity",
+  // Who a survey is shared with (ADR-0117), managed through the survey's `change_visibility`.
+  SurveyTeamCollaborator: "relationship_or_grant_source",
+  SurveyUserCollaborator: "relationship_or_grant_source",
   Tag: "workspace_inherited_resource",
   TaxonomyContextDelivery: "parent_derived_or_data_integrity",
   TaxonomyContextDeliveryCursor: "authentication_or_application",

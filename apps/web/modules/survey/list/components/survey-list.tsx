@@ -367,7 +367,6 @@ export const SurveysList = ({
         columnSizing={columnState.columnSizing}
         sizingOptions={columnState.sizingOptions}
         workspaceBasePath={`/workspaces/${workspace.id}`}
-        workspaceName={workspace.name}
         publicDomain={publicDomain}
         isReadOnly={isReadOnly}
         locale={locale}

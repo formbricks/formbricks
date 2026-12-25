@@ -77,7 +77,7 @@ Errors are returned as MCP error tool results with a structured v3 problem paylo
 Most tools advertise an `outputSchema` — responses, creatives, charts and dashboards, tags, workspace custom CSS,
 single contacts, contact attribute keys, contact directories, Knowledge Graphs, topics, survey invites,
 the workflow test tools `send_test_request`, `set_expected_response` and `run_test`, and on the survey side `generate_survey`, `import_survey_text`, `archive_survey`, `restore_survey`,
-`get_survey_visibility` and `set_survey_visibility`.
+`get_survey_visibility`, `list_survey_collaborator_candidates` and `set_survey_visibility`.
 A client can read the result shape off `tools/list` rather than inferring it from an example, and the SDK
 checks the structured result against the same schema it advertised. The remaining survey tools, the
 other workflow tools, feedback records, the Audience list and segment tools, brand kits, member attributes,

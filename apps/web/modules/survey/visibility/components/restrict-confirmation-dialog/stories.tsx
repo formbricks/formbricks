@@ -32,10 +32,15 @@ const meta: Meta<typeof RestrictConfirmationDialog> = {
       description: "Who keeps access: you, a named author, or an unknown one",
       table: { category: "Content", type: { summary: "TRestrictedAuthor" } },
     },
-    workspaceName: {
-      control: "text",
-      description: "The workspace losing access",
-      table: { category: "Content", type: { summary: "string" } },
+    collaborators: {
+      control: "object",
+      description: "The teams and people who keep access",
+      table: { category: "Content", type: { summary: "TSurveyCollaborator[]" } },
+    },
+    hasNewCollaborators: {
+      control: "boolean",
+      description: "The list has unsaved changes, so the impact gives no number",
+      table: { category: "Content", type: { summary: "boolean" } },
     },
     impact: {
       control: "object",
@@ -57,7 +62,8 @@ const baseArgs = {
   open: true,
   setOpen: () => undefined,
   onConfirm: () => undefined,
-  workspaceName: "Acme",
+  collaborators: [],
+  hasNewCollaborators: false,
   author: { kind: "you" as const },
   impact: { memberCount: 12, responseCount: 348 },
   blockers: [],
@@ -67,6 +73,17 @@ export const Default: Story = { args: baseArgs };
 
 export const NamedAuthor: Story = {
   args: { ...baseArgs, author: { kind: "named", name: "Ada Lovelace" } },
+};
+
+const team = (name: string) =>
+  ({ type: "team", id: name, name, memberCount: 4, workspaceAccess: "write", permission: "write" }) as const;
+
+export const WithCollaborators: Story = {
+  args: { ...baseArgs, collaborators: ["Compliance", "Lending", "Mortgages", "Research"].map(team) },
+};
+
+export const WithUnsavedCollaborators: Story = {
+  args: { ...baseArgs, collaborators: [team("Mortgages")], hasNewCollaborators: true },
 };
 
 export const SingleColleagueNoResponses: Story = {

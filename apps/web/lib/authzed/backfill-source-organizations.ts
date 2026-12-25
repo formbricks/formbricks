@@ -34,6 +34,7 @@ import {
   WORKSPACE_API_KEY_RELATIONS,
   WORKSPACE_TEAM_RELATIONS,
 } from "./relationship-map";
+import { workspaceTeamObjectRelationship } from "./workspace-team-object";
 
 /**
  * One keyset page of organization IDs.
@@ -205,6 +206,7 @@ export const readOrganizationSource = async (organizationId: string): Promise<TA
       resource: { objectId: workspaceId, objectType: "workspace" },
       subject: { objectId: teamId, objectType: "team", relation: "member" },
     })),
+    ...teamGrants.valid.map((grant) => workspaceTeamObjectRelationship(grant, grant.permission)),
     ...apiKeys.flatMap(getApiKeyRelationships),
     ...keyGrants.valid.map(({ apiKeyId, permission, workspaceId }) => ({
       relation: WORKSPACE_API_KEY_RELATIONS[permission],

@@ -139,6 +139,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/surveys/{surveyId}/segment` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/segment/route.ts` |
 | `/api/internal/surveys/{surveyId}/segment-invites` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/segment-invites/route.ts` |
 | `/api/internal/surveys/{surveyId}/segment/resets` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/segment/resets/route.ts` |
+| `/api/internal/surveys/{surveyId}/suggested-collaborators` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/suggested-collaborators/route.ts` |
 | `/api/internal/surveys/{surveyId}/summary/queries` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/summary/queries/route.ts` |
 | `/api/internal/surveys/{surveyId}/translations/preview` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/translations/preview/route.ts` |
 | `/api/internal/surveys/generate/stream` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/generate/stream/route.ts` |

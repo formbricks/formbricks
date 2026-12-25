@@ -20,7 +20,7 @@ import { resolvePreviewLanguage, toPreviewSurvey } from "./lib/preview-survey";
 import { getWorkspaceWidgetSettings } from "./lib/widget-settings";
 
 /**
- * A survey's preview (ADR 0117): the last saved version of a link survey or a web/app survey, in any status,
+ * A survey's preview (ADR 0119): the last saved version of a link survey or a web/app survey, in any status,
  * with nothing in front of it and nothing saved. The reviewer's page (`/preview/<token>`) and the signed-in
  * one draw it alike; each decides first who may see the survey.
  */

@@ -1429,7 +1429,7 @@ paths:
       summary: List surveys
       description: |
         Returns the surveys in the workspace **that the caller may read**. A restricted survey is listed only
-        to its owner and to the organisation's owners and managers; to everyone else, API keys included, it
+        to its owner, its collaborators and the organisation's owners and managers; to everyone else, API keys included, it
         does not exist here. `meta.totalCount` and `meta.workspaceSurveyCount` count that same readable set,
         so neither number reveals a restricted survey to someone who cannot see it. The visibility predicate
         is applied in the query and the cursor, never after the fact: `limit` keeps its meaning and
@@ -1516,7 +1516,7 @@ paths:
               $ref: '#/components/schemas/SurveyVisibility'
           style: form
           explode: true
-          description: 'Keep only surveys with one of these visibilities, as each item reports it (a survey with a change in flight counts as `restricted`). Same repeat-or-comma rules as `filter[status][in]`; unknown values → **400**. Filters within the readable set: a workspace member asking for `restricted` gets their own restricted surveys, an organisation manager gets everyone''s.'
+          description: 'Keep only surveys with one of these visibilities, as each item reports it (a survey with a change in flight counts as `restricted`). Same repeat-or-comma rules as `filter[status][in]`; unknown values → **400**. Filters within the readable set: a workspace member asking for `restricted` gets their own and the ones shared with them, an organisation manager gets everyone''s.'
         - in: query
           name: filter[owner][in]
           schema:
@@ -3230,13 +3230,15 @@ paths:
   /api/v3/surveys/{surveyId}/visibility:
     get:
       operationId: getSurveyVisibilityV3
-      summary: Read a survey's visibility and the impact of changing it
+      summary: Read a survey's visibility, its collaborators and the impact of a change
       description: |
-        Returns the survey's enforced visibility, its owner, the caller's access, and what a change would do: `blockers[]` lists the outbound connections that currently make `restricted` refusable (webhooks, integrations, active feedback sources, draft or enabled workflows, and non-archived creatives that open it), `impact` carries the numbers the confirmation dialogues show, `allowedTargets[]` the values a `POST` would act on right now, and `pending` / `version` describe a change still in flight. Read this before offering "Make restricted"; the `POST` answers **409** while `blockers[]` is non-empty.
+        Returns the survey's enforced visibility, its owner, its collaborators, the caller's access, and what a change would do: `blockers[]` lists the outbound connections that currently make `restricted` refusable (webhooks, integrations, active feedback sources, draft or enabled workflows, and non-archived creatives that open it), `impact` carries the numbers the confirmation dialogues show, `allowedTargets[]` the values a `POST` would act on right now, and `pending` / `version` describe a change still in flight. Read this before offering "Make restricted"; the `POST` answers **409** while `blockers[]` is non-empty.
 
-        Requires `survey.change_visibility`, the same permission as the `POST`: the survey's owner while they still hold read access to the workspace, or an organisation owner/manager, with the feature enabled. Everyone else — read or write members, team-level managers, every API key, and anyone who cannot see the survey at all — answers **403** with the same body as an unknown id. Connection names and ids are configuration, not survey content, and only the people who may act on them get to read them.
+        Requires `survey.change_visibility`, the same permission as the `POST`: the survey's owner while they still hold read access to the workspace, or an organisation owner/manager, with the feature enabled. Everyone else — read or write members, collaborators, team-level managers, every API key, and anyone who cannot see the survey at all — answers **403** with the same body as an unknown id. Connection names and ids are configuration, not survey content, and only the people who may act on them get to read them. The same goes for the collaborators' names and email addresses.
 
-        While `pending` is non-null the survey is restricted for everyone but its owner (within their workspace access: read to view, write to edit) and the organisation's owners and managers, whichever direction is queued — the application fails closed until the graph acknowledges the change — so `visibility` reads `restricted` in that state and `allowedTargets` includes the value that cancels the pending change.
+        `collaborators[]` lists the teams and people the survey is shared with. `permission` is the level someone chose, `effectivePermission` the one in effect: a collaborator never gets more than their access to the workspace. A team that loses the workspace, or a person who loses their last way into it, is removed from the list for good.
+
+        While `pending` is non-null the survey is restricted for everyone but its owner (within their workspace access: read to view, write to edit) and the organisation's owners and managers, whichever direction is queued — the application fails closed, collaborators included, until the graph acknowledges the change — so `visibility` reads `restricted` in that state and `allowedTargets` includes the value that cancels the pending change.
       tags:
         - V3 Surveys
       parameters:
@@ -3284,6 +3286,8 @@ paths:
                       access:
                         via: workspace
                         canManageVisibility: true
+                      callerIsOwner: true
+                      collaborators: []
                       blockers:
                         - type: webhook
                           id: clwh1234567890123456789012
@@ -3298,7 +3302,7 @@ paths:
                       version: 2
                       allowedTargets: []
                 privateDraft:
-                  summary: Restricted draft seen by its owner
+                  summary: Restricted draft shared with a team and one person, seen by its owner
                   value:
                     data:
                       id: clsv2234567890123456789012
@@ -3308,6 +3312,22 @@ paths:
                       access:
                         via: owner
                         canManageVisibility: true
+                      callerIsOwner: true
+                      collaborators:
+                        - type: team
+                          id: cltm1234567890123456789012
+                          name: Research
+                          memberCount: 6
+                          workspaceAccess: read
+                          permission: write
+                          effectivePermission: read
+                        - type: user
+                          id: clus4234567890123456789012
+                          name: Dave Example
+                          email: dave@example.com
+                          workspaceAccess: write
+                          permission: write
+                          effectivePermission: write
                       blockers: []
                       impact:
                         memberCount: 7
@@ -3327,6 +3347,8 @@ paths:
                       access:
                         via: owner
                         canManageVisibility: true
+                      callerIsOwner: true
+                      collaborators: []
                       blockers: []
                       impact:
                         memberCount: 7
@@ -3346,6 +3368,8 @@ paths:
                       access:
                         via: organizationRole
                         canManageVisibility: true
+                      callerIsOwner: false
+                      collaborators: []
                       blockers: []
                       impact:
                         memberCount: 7
@@ -3370,25 +3394,27 @@ paths:
         - bearerAuth: []
     post:
       operationId: changeSurveyVisibilityV3
-      summary: Change a survey's visibility
+      summary: Change a survey's visibility and collaborators
       description: |
-        Sets the survey to `restricted` or `workspace`.
+        Sets the survey to `restricted` or `workspace`, and with `collaborators` also the teams and people a restricted survey is shared with.
 
-        **Restrictions take effect at once.** A `workspace → restricted` request stores the flag, a new `version` and a pending marker in one transaction. From that instant the survey is restricted on every path — single reads, lists and counts, responses, exports — for everyone but the owner and the organisation's owners and managers, whether or not the graph has caught up (fail closed). The owner keeps only the access their workspace role gives them — read to view, write to edit; an owner who loses workspace access loses the survey too. The relationships are then projected; the answer is **200** either way, with `pending: null` when the graph acknowledged this `version` inside the request and `pending: "restricted"` when the outbox will finish it.
+        **Collaborators.** `collaborators` replaces the whole list and is saved together with the visibility, or neither is. Send the `version` you read as `expectedVersion`: if anything changed since, the answer is **409** `survey_visibility_changed` and nothing is saved. A collaborator who loses the workspace is taken off the list and changes `version` too; a Restricted survey then shows `pending` until the graph has caught up. Repeat the stored `visibility` to change only the list. Teams and people need access to the survey's workspace; find them with `GET /api/v3/surveys/{surveyId}/collaborator-candidates`. Removing someone, or lowering them to Read, has taken effect when the answer arrives, whether or not the rest is still pending; if it can't, the request fails and nothing is stored. Someone it was about to remove can then be without access for a moment, until a queued repair restores it. A new collaborator, or one raised to Write, may have to wait for the graph, like a grant. A copy of a survey starts without collaborators, and publishing adds none.
 
-        **Grants take effect when enforced.** A `restricted → workspace` request answers **200** only once the graph has acknowledged this exact `version`; until then the survey stays restricted. If the in-request projection fails, the answer is **503** `projection_pending`: the change is stored and queued, `GET …/visibility` shows `pending: "workspace"`, and retrying is safe.
+        **Restrictions take effect at once.** A `workspace → restricted` request stores the flag, a new `version` and a pending marker in one transaction. From that instant the survey is restricted on every path — single reads, lists and counts, responses, exports — for everyone but the owner and the organisation's owners and managers, whether or not the graph has caught up (fail closed). Collaborators get in once it has. The owner keeps only the access their workspace role gives them — read to view, write to edit; an owner who loses workspace access loses the survey too. The relationships are then projected; unless the request also gives a collaborator more access (see grants below), the answer is **200** either way, with `pending: null` when the graph acknowledged this `version` inside the request and `pending: "restricted"` when the outbox will finish it.
+
+        **Grants take effect when enforced.** A `restricted → workspace` request, or one that gives a collaborator more access, answers **200** only once the graph has acknowledged this exact `version`; until then the survey stays restricted. If the in-request projection fails, the answer is **503** `projection_pending`: the change is stored and queued, `GET …/visibility` shows it as `pending`, and retrying without `collaborators` is safe.
 
         **Fencing.** Every accepted change increments the survey's `version`. Projection work carries the version it was issued for, and a projector holding an older version never writes, so a worker leased before a newer change cannot overtake it — including one that crashed before its verification pass. A **200** for a grant means the graph holds this exact version.
 
-        **No-ops and cancellation.** Requesting the value the survey already enforces, with nothing pending, is a **200** no-op: nothing is written or audited and `changedAt` / `changedBy` are unchanged. Requesting the enforced value while the *opposite* is pending **cancels** the pending change: a new version is stored, the queued work is superseded, and the answer is **200** with `pending: null`. Requesting the pending value again re-attempts the projection (200 or 503).
+        **No-ops and cancellation.** Requesting the value the survey already enforces, with nothing pending and `collaborators` omitted or unchanged, is a **200** no-op: nothing is written or audited and `changedAt` / `changedBy` are unchanged. Requesting the enforced value while the *opposite* is pending **cancels** the pending change: a new version is stored, the queued work is superseded, and the answer is **200** with `pending: null`, unless the request also gives a collaborator more access (see grants above). Requesting the pending value again re-attempts the projection (200 or 503).
 
         When `restricted` is refused for two reasons at once — no owner **and** outbound connections — the **422** wins: the missing owner cannot be fixed, so listing connections to remove would send the caller down a dead end.
 
-        Allowed for the survey's owner (while they still hold read access to the workspace) and for the organisation's owners and managers. **Not** for workspace members with write or team-level manage rights, and never for API keys. Every successful change is audit-logged with the actor.
+        Allowed for the survey's owner (while they still hold read access to the workspace) and for the organisation's owners and managers. **Not** for workspace members with write or team-level manage rights, not for collaborators, and never for API keys. Every successful change is audit-logged with the actor.
 
         Going `workspace → restricted` is refused with **409** while any outbound connection depends on the survey; resolve them first. Archived creatives don't block it: a restriction unlinks them (each unlink is audited as an update of that creative), so restoring one later needs a new Destination. It is refused with **422** when the survey has no owner, because "restricted" would then mean "administrators only" — duplicate the survey for a restricted copy. Going `restricted → workspace` has no preconditions.
 
-        This is the only way to change visibility: `PATCH /api/v3/surveys/{surveyId}` accepts `visibility`, `owner` and `access` only as the exact values `GET` returned (so a fetched survey round-trips), and rejects any other value as an unsupported field. Publishing does not change visibility; the publish dialogue chains this call before the status change.
+        This is the only way to change visibility and collaborators: `PATCH /api/v3/surveys/{surveyId}` accepts `visibility`, `owner` and `access` only as the exact values `GET` returned (so a fetched survey round-trips), and rejects any other value as an unsupported field. Publishing does not change visibility; the publish dialogue chains this call before the status change.
       tags:
         - V3 Surveys
       parameters:
@@ -3414,6 +3440,18 @@ paths:
                 summary: Hide from the workspace
                 value:
                   visibility: restricted
+              share:
+                summary: Restrict to a team and one person
+                value:
+                  visibility: restricted
+                  collaborators:
+                    - type: team
+                      id: cltm1234567890123456789012
+                      permission: write
+                    - type: user
+                      id: clus4234567890123456789012
+                      permission: read
+                  expectedVersion: 2
       responses:
         '200':
           description: Visibility changed, or already at the requested value
@@ -3492,6 +3530,118 @@ paths:
           $ref: '#/components/responses/V3InternalServerError'
         '503':
           $ref: '#/components/responses/V3ProjectionPending'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/collaborator-candidates:
+    get:
+      operationId: listSurveyCollaboratorCandidatesV3
+      summary: List the teams and people a survey can be shared with
+      description: |
+        Returns the teams with access to the survey's workspace, then the active members of those teams, each group
+        by name: what `collaborators` on `POST /api/v3/surveys/{surveyId}/visibility` accepts. Organisation owners and
+        managers see every survey already and are not listed. The survey's owner can be, but can't be a collaborator.
+
+        Not paginated: `limit` bounds the teams and, separately, the people, and `meta.truncated` says whether more
+        match, so a picker can ask the user to narrow the search.
+
+        Allowed for whoever may change the survey's visibility: its owner while they can read the workspace, and
+        the organisation's owners and managers, with the feature enabled. Everyone else, every API key included,
+        answers **403**, because the result names colleagues and their email addresses.
+      tags:
+        - V3 Surveys
+      parameters:
+        - in: path
+          name: surveyId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Survey identifier.
+        - in: query
+          name: filter[name][contains]
+          schema:
+            type: string
+            maxLength: 255
+          description: Case-insensitive substring of a team's name, or of a person's name or email address.
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          description: Most teams, and separately most people, to return (max 100). Not paginated.
+      responses:
+        '200':
+          description: Candidates retrieved
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SurveyCollaboratorCandidate'
+                  meta:
+                    type: object
+                    required:
+                      - limit
+                      - truncated
+                    properties:
+                      limit:
+                        type: integer
+                        minimum: 1
+                        description: The limit applied to each group.
+                      truncated:
+                        type: boolean
+                        description: True when more teams or people match than were returned.
+                    additionalProperties: false
+                additionalProperties: false
+              example:
+                data:
+                  - type: team
+                    id: cltm1234567890123456789012
+                    name: Research
+                    memberCount: 6
+                    workspaceAccess: read
+                  - type: user
+                    id: clus4234567890123456789012
+                    name: Dave Example
+                    email: dave@example.com
+                    workspaceAccess: write
+                    isSurveyOwner: false
+                meta:
+                  limit: 50
+                  truncated: false
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3VisibilityForbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -11790,7 +11940,7 @@ paths:
       description: |
         Unlinks a workspace from the contact directory, which only clears the link (ADR 0063): the contacts, attribute keys and segments stay in the directory, and the workspace's surveys keep their segments, so linking the workspace again restores its contacts and targeting. Surveys paused with `targetedSurveys=pause` stay paused and scheduled ones lose their publish date, so resume or reschedule them. Unlinking a workspace the directory doesn't have changes nothing and answers **204**, so a retry is safe. A directory left with no workspace stays active; archive it with **POST …/archive**.
 
-        Once unlinked, the workspace can identify no one, so its in-progress or scheduled app surveys whose segment has filters reach nobody. While it has such surveys, say what happens to them with `targetedSurveys`: `pause` pauses them in the same write, `keep` leaves them as they are. `pause` answers **403** and changes nothing while one of them is a survey you can't change (an API key can't change a member's restricted survey); `keep` it, or have someone who can change it unlink. Without it the request answers **409** `contact_directory_workspace_has_targeted_surveys` and nothing changes; `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`, `hiddenCount`). Only surveys you could read anyway are named; a restricted survey you don't own (an API key never sees one) is counted in `hiddenCount` instead. **GET …/targeted-surveys** lists them beforehand.
+        Once unlinked, the workspace can identify no one, so its in-progress or scheduled app surveys whose segment has filters reach nobody. While it has such surveys, say what happens to them with `targetedSurveys`: `pause` pauses them in the same write, `keep` leaves them as they are. `pause` answers **403** and changes nothing while one of them is a survey you can't change (an API key can't change a member's restricted survey); `keep` it, or have someone who can change it unlink. Without it the request answers **409** `contact_directory_workspace_has_targeted_surveys` and nothing changes; `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`, `hiddenCount`). Only surveys you could read anyway are named; a restricted survey not shared with you (an API key never sees one) is counted in `hiddenCount` instead. **GET …/targeted-surveys** lists them beforehand.
 
         Needs the Contact directories permission (write) in the directory's organization, and manage on the workspace. An unknown or unreachable directory, a workspace you can't manage, and a workspace of another organization all answer **403**, as does an organization without Contacts on its plan. Takes no body.
       tags:
@@ -11869,7 +12019,7 @@ paths:
       description: |
         Lists, for each workspace linked to the contact directory, the surveys that would stop reaching anyone if that workspace were unlinked: app surveys, not archived, in progress or scheduled, whose segment (saved or their own) has at least one filter. Each workspace lists its first 100 such surveys by name and counts them all. Read it before **DELETE …/workspaces/{workspaceId}** to choose `pause` or `keep`.
 
-        Only surveys you could read anyway are listed: ones in a linked workspace you have read access to, and, of those, the ones survey visibility shows you (a restricted survey only to its owner and the organization's Owners and Managers; an API key never sees one). The others are counted, per workspace, in `hiddenCount`, never named.
+        Only surveys you could read anyway are listed: ones in a linked workspace you have read access to, and, of those, the ones survey visibility shows you (a restricted survey only to its owner, its collaborators and the organization's Owners and Managers; an API key never sees one). The others are counted, per workspace, in `hiddenCount`, never named.
 
         Needs the Contact directories permission (read) in the directory's organization. An unknown or unreachable directory answers **403**, as does an organization without Contacts on its plan. Takes no query parameters: any query parameter answers **400**.
       tags:
@@ -15767,9 +15917,12 @@ components:
             - spam_protection_not_enabled
             - stored_survey_invalid
             - survey_archived
+            - survey_collaborator_limit_reached
+            - survey_collaborators_refused
             - survey_has_linked_creatives
             - survey_link_not_removable
             - survey_not_workspace_visible
+            - survey_visibility_changed
             - too_many_requests
             - unprocessable_content
             - unsupported_media_type
@@ -16303,7 +16456,7 @@ components:
       enum:
         - restricted
         - workspace
-      description: '`restricted`: readable by the owner and the organisation''s owners and managers only. The owner''s access is conditional on their workspace access, level for level: they read the survey only while they can read the workspace, and edit it only while they can write to it — being the owner grants nothing the workspace does not. `workspace`: readable by everyone with access to the workspace — today''s behaviour.'
+      description: '`restricted`: readable by the owner, its collaborators and the organisation''s owners and managers only. The owner''s access is conditional on their workspace access, level for level: they read the survey only while they can read the workspace, and edit it only while they can write to it — being the owner grants nothing the workspace does not. `workspace`: readable by everyone with access to the workspace — today''s behaviour.'
     SurveyOwner:
       type: object
       description: 'The authorization owner — the person whose restricted surveys these are. Distinct from `creator`, which is attribution only and is never rewritten. Display only, like `creator`: no user id is exposed, because `access.via === "owner"` already answers "is this mine" and `filter[owner][in]=me` filters server-side. Ownership transfer can add an identifier later, additively. Durable source: `Survey.ownerId` in PostgreSQL, projected to `survey#owner@user`; the graph never holds ownership alone, so a rebuild from an empty graph restores it.'
@@ -16322,10 +16475,11 @@ components:
       properties:
         via:
           type: string
-          description: 'Why this caller can see the survey. Known values today: `workspace` (the survey is workspace-visible and the caller has workspace read — always the value for API keys), `owner` (restricted, the caller owns it), `organizationRole` (restricted, the caller reaches it only as an organisation owner or manager — the case that shows the admin banner). **Open set, deliberately not an enum**: named person and team sharing will add values, so clients treat an unknown string as "some other access path" and never branch exhaustively. Explanatory metadata, not authorization truth — the server re-authorises every call.'
+          description: 'Why this caller can see the survey. Known values today: `workspace` (the survey is workspace-visible and the caller has workspace read — always the value for API keys), `owner` (restricted, the caller owns it), `collaborator` (restricted, shared with the caller by name or through a team), `organizationRole` (restricted, the caller reaches it as an organisation owner or manager, also when it is shared with them — the case that shows the admin banner). **Open set, deliberately not an enum**, so clients treat an unknown string as "some other access path" and never branch exhaustively. Explanatory metadata, not authorization truth — the server re-authorises every call.'
           examples:
             - workspace
             - owner
+            - collaborator
             - organizationRole
         canManageVisibility:
           type: boolean
@@ -16370,6 +16524,8 @@ components:
             - responseCount
             - completedResponseCount
             - creator
+            - collaborators
+            - collaboratorPermission
           properties:
             id:
               type: string
@@ -16426,6 +16582,33 @@ components:
                 name:
                   type: string
               additionalProperties: false
+            collaborators:
+              type:
+                - object
+                - 'null'
+              description: 'Who a restricted survey is shared with, in short: the first three collaborators by name, teams first, and how many there are. `null` for a survey visible to the workspace. The whole list, with levels, is in `GET /api/v3/surveys/{surveyId}/visibility`.'
+              required:
+                - names
+                - total
+              properties:
+                names:
+                  type: array
+                  maxItems: 3
+                  items:
+                    type: string
+                total:
+                  type: integer
+                  minimum: 0
+              additionalProperties: false
+            collaboratorPermission:
+              type:
+                - string
+                - 'null'
+              enum:
+                - read
+                - write
+                - null
+              description: 'What this caller can do with a restricted survey shared with them (`access.via` is `collaborator`): the level in effect, which can be lower than their access to the workspace. `null` for every other survey. A rendering hint: every call is authorized again.'
         - $ref: '#/components/schemas/SurveyVisibilityFields'
     TranslatableTextMap:
       type: object
@@ -20034,6 +20217,81 @@ components:
           format: date-time
           description: |
             Optimistic-concurrency precondition: the survey's `updatedAt` from your last read. If the survey changed since, the write is rejected with **409**.
+    SurveyCollaboratorPermission:
+      type: string
+      enum:
+        - read
+        - write
+      description: '`read`: view the survey, its responses and its results. `write`: also edit, archive and delete the survey. Neither may change the survey''s visibility or its collaborators. A collaborator never gets more than their access to the workspace: a team is capped by that team''s own workspace access, a person added by name by theirs.'
+    SurveyCollaborator:
+      description: A team or person the survey is shared with, and the level they have.
+      oneOf:
+        - type: object
+          required:
+            - type
+            - id
+            - name
+            - memberCount
+            - workspaceAccess
+            - permission
+            - effectivePermission
+          properties:
+            type:
+              type: string
+              const: team
+            id:
+              type: string
+            name:
+              type: string
+            memberCount:
+              type: integer
+              minimum: 0
+              description: People in the team. The team counts as one collaborator.
+            workspaceAccess:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The highest level this team's access to the workspace allows.
+            permission:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The level that was chosen. Kept while a lower workspace access caps it.
+            effectivePermission:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: 'The level in effect: `permission`, capped by `workspaceAccess`.'
+          additionalProperties: false
+        - type: object
+          required:
+            - type
+            - id
+            - name
+            - email
+            - workspaceAccess
+            - permission
+            - effectivePermission
+          properties:
+            type:
+              type: string
+              const: user
+            id:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+            workspaceAccess:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The highest level this person's access to the workspace allows.
+            permission:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The level that was chosen. Kept while a lower workspace access caps it.
+            effectivePermission:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: 'The level in effect: `permission`, capped by `workspaceAccess`.'
+          additionalProperties: false
     SurveyVisibilityBlocker:
       type: object
       description: |-
@@ -20070,7 +20328,7 @@ components:
         memberCount:
           type: integer
           minimum: 0
-          description: People other than the owner and the organisation's owners/managers who can see the survey now (if workspace-visible) or would gain access (if restricted).
+          description: People other than the owner, the stored collaborators and the organisation's owners/managers who can see the survey now (if workspace-visible) or would gain access (if restricted).
         responseCount:
           type: integer
           minimum: 0
@@ -20088,9 +20346,20 @@ components:
         - $ref: '#/components/schemas/SurveyVisibilityFields'
         - type: object
           required:
+            - callerIsOwner
+            - collaborators
             - blockers
             - impact
           properties:
+            callerIsOwner:
+              type: boolean
+              description: Whether **this caller** owns the survey, whatever its visibility. `access.via` answers `workspace` for everyone while the survey is workspace-visible, its owner included.
+            collaborators:
+              type: array
+              maxItems: 100
+              items:
+                $ref: '#/components/schemas/SurveyCollaborator'
+              description: Everyone the survey is shared with, teams first, each group by name. Listed whatever the visibility; they take effect while the survey is `restricted`.
             blockers:
               type: array
               items:
@@ -20108,17 +20377,37 @@ components:
               anyOf:
                 - $ref: '#/components/schemas/SurveyVisibility'
                 - type: 'null'
-              description: The value a `POST` stored that the graph has not yet acknowledged. While non-null the survey is restricted for everyone but the owner (for as long as they keep the workspace access the action needs — read to view, write to edit) and the organisation's owners and managers, whichever value is pending — `visibility` reads `restricted`. Always `null` for a survey just created or copied whose visibility has not been changed yet — its stored value is in effect at once. `"restricted"` means the restriction is already enforced and only the graph is catching up; `"workspace"` means the grant is not yet in effect. `null` normally. Clears when the outbox delivers (within 60 seconds, or the deployment fails closed), or when a later `POST` cancels or supersedes it.
+              description: The value a `POST` stored that the graph has not yet acknowledged. While non-null the survey is restricted for everyone but the owner (for as long as they keep the workspace access the action needs — read to view, write to edit) and the organisation's owners and managers, whichever value is pending — `visibility` reads `restricted`, and its collaborators are locked out until the graph has caught up. Always `null` for a survey just created or copied whose visibility has not been changed yet — its stored value is in effect at once. `"restricted"` means the restriction is already enforced and only the graph is catching up; `"workspace"` means the grant is not yet in effect. `null` normally. Clears when the outbox delivers (within 60 seconds, or the deployment fails closed), or when a later `POST` cancels or supersedes it.
             version:
               type: integer
               minimum: 0
-              description: 'Monotonic per survey; incremented by every accepted `POST`, including cancellations. Projection work is fenced on it: a projector holding an older version never writes. `0` for a survey whose visibility was never changed through this endpoint.'
+              description: 'Monotonic per survey; incremented by every accepted `POST`, including cancellations and a new list of collaborators. Send it as `expectedVersion`. Projection work is fenced on it: a projector holding an older version never writes. `0` for a survey whose visibility was never changed through this endpoint.'
             allowedTargets:
               type: array
               items:
                 $ref: '#/components/schemas/SurveyVisibility'
               uniqueItems: true
               description: Values a `POST …/visibility` by this caller would act on right now. Never the enforced value — **except** when a different value is pending, in which case the enforced value is listed because requesting it cancels the pending change. Never `restricted` while `blockers[]` is non-empty or `owner` is `null`. Empty when nothing would happen. Drives the row menu and the editor control.
+    SurveyCollaboratorInput:
+      type: object
+      description: One team or person to share the survey with.
+      required:
+        - type
+        - id
+        - permission
+      properties:
+        type:
+          type: string
+          enum:
+            - team
+            - user
+        id:
+          type: string
+          format: cuid2
+          description: The team's or user's identifier. It must have access to the survey's workspace and must not be the survey's owner.
+        permission:
+          $ref: '#/components/schemas/SurveyCollaboratorPermission'
+      additionalProperties: false
     SurveyVisibilityChangeRequest:
       type: object
       required:
@@ -20126,6 +20415,19 @@ components:
       properties:
         visibility:
           $ref: '#/components/schemas/SurveyVisibility'
+        collaborators:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/SurveyCollaboratorInput'
+          description: The complete list of teams and people the survey is shared with. It replaces the stored list; `[]` removes everyone, and leaving it out keeps the list as it is. At most 100, a team counting as one (**422** `survey_collaborator_limit_reached`). An entry listed twice is a **400**. Collaborators are stored whatever the visibility and take effect while the survey is `restricted`.
+        expectedVersion:
+          type: integer
+          minimum: 0
+          description: The `version` the caller read from `GET …/visibility`. Required with `collaborators`, optional without. When the survey has another version by now, nothing is saved and the answer is **409** `survey_visibility_changed`.
+      dependentRequired:
+        collaborators:
+          - expectedVersion
       additionalProperties: false
     SurveyVisibilityActor:
       type: object
@@ -20199,6 +20501,59 @@ components:
                   items:
                     $ref: '#/components/schemas/SurveyVisibilityBlocker'
                   description: The same list `GET …/visibility` returns as `blockers[]`.
+    SurveyCollaboratorCandidate:
+      description: A team or person the survey can be shared with.
+      oneOf:
+        - type: object
+          required:
+            - type
+            - id
+            - name
+            - memberCount
+            - workspaceAccess
+          properties:
+            type:
+              type: string
+              const: team
+            id:
+              type: string
+            name:
+              type: string
+            memberCount:
+              type: integer
+              minimum: 0
+              description: People in the team. The team counts as one collaborator.
+            workspaceAccess:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The highest level this team's access to the workspace allows.
+          additionalProperties: false
+        - type: object
+          required:
+            - type
+            - id
+            - name
+            - email
+            - workspaceAccess
+            - isSurveyOwner
+          properties:
+            type:
+              type: string
+              const: user
+            id:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+            workspaceAccess:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The highest level this person's access to the workspace allows.
+            isSurveyOwner:
+              type: boolean
+              description: The survey's owner is listed, but has access already and can't be added.
+          additionalProperties: false
     DistributionStatus:
       type: string
       enum:
@@ -29030,7 +29385,7 @@ components:
     ContactDirectoryWorkspaceTargetedSurveys:
       type: object
       additionalProperties: false
-      description: 'One linked workspace''s surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can''t read elsewhere (in a workspace you have no read access to, or a restricted survey you don''t own) is never listed or named; it is only counted, in `hiddenCount`.'
+      description: 'One linked workspace''s surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can''t read elsewhere (in a workspace you have no read access to, or a restricted survey not shared with you) is never listed or named; it is only counted, in `hiddenCount`.'
       required:
         - workspaceId
         - surveys
@@ -29053,7 +29408,7 @@ components:
         hiddenCount:
           type: integer
           minimum: 0
-          description: 'How many of them you can''t read, so they are counted but never listed: surveys of a workspace you have no read access to, or restricted surveys you don''t own. Always 0 for an organization Owner or Manager.'
+          description: 'How many of them you can''t read, so they are counted but never listed: surveys of a workspace you have no read access to, or restricted surveys not shared with you. Always 0 for an organization Owner or Manager.'
     ContactDirectoryTargetedSurveys:
       type: object
       additionalProperties: false
@@ -31078,7 +31433,7 @@ components:
                 - id: clcr1234567890123456789012
                   name: Feedback tab
     V3VisibilityForbidden:
-      description: 'Forbidden, one of two codes. `forbidden`: the caller cannot see the survey, **or** sees it but may not change its visibility — workspace members without ownership, team-level managers, and every API key — with the same body as any unreadable survey. `visibility_not_enabled`: the organisation lacks the RBAC / access-control entitlement, or the deployment''s readiness marker for survey visibility is not set; this answer does not depend on the survey.'
+      description: 'Forbidden, one of two codes. `forbidden`: the caller cannot see the survey, **or** sees it but may not change its visibility — workspace members without ownership, collaborators whatever their level, team-level managers, and every API key — with the same body as any unreadable survey. `visibility_not_enabled`: the organisation lacks the RBAC / access-control entitlement, or the deployment''s readiness marker for survey visibility is not set; this answer does not depend on the survey.'
       headers:
         X-Request-Id:
           required: true
@@ -31113,7 +31468,7 @@ components:
                 code: visibility_not_enabled
                 requestId: req_01j8z4
     V3VisibilityBlocked:
-      description: Conflict — `restricted` was requested while outbound connections depend on the survey. Remove or re-point them, then retry. `details.blockers` matches `blockers[]` from the `GET`.
+      description: 'Conflict, one of two codes; nothing was saved. `visibility_blocked_by_connections`: `restricted` was requested while outbound connections depend on the survey. Remove or re-point them, then retry; `details.blockers` matches `blockers[]` from the `GET`. `survey_visibility_changed`: the survey''s visibility or collaborators changed since the `expectedVersion` was read. Read the state again and decide on top of it; `details.currentVersion` is the stored version.'
       headers:
         X-Request-Id:
           required: true
@@ -31129,23 +31484,38 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/VisibilityBlockedProblem'
-          example:
-            title: Conflict
-            status: 409
-            detail: Make this survey visible to the workspace to keep using it in 2 connections, or remove them before restricting it.
-            code: visibility_blocked_by_connections
-            requestId: req_01j8z5
-            details:
-              blockers:
-                - type: webhook
-                  id: clwh1234567890123456789012
-                  name: Zapier — new responses
-                - type: workflow
-                  id: clwf1234567890123456789012
-                  name: 'Notify #product on completion'
+            anyOf:
+              - $ref: '#/components/schemas/VisibilityBlockedProblem'
+              - $ref: '#/components/schemas/Problem'
+          examples:
+            blockedByConnections:
+              summary: Connections still use the survey
+              value:
+                title: Conflict
+                status: 409
+                detail: Make this survey visible to the workspace to keep using it in 2 connections, or remove them before restricting it.
+                code: visibility_blocked_by_connections
+                requestId: req_01j8z5
+                details:
+                  blockers:
+                    - type: webhook
+                      id: clwh1234567890123456789012
+                      name: Zapier — new responses
+                    - type: workflow
+                      id: clwf1234567890123456789012
+                      name: 'Notify #product on completion'
+            changedSinceRead:
+              summary: Someone else saved first
+              value:
+                title: Conflict
+                status: 409
+                detail: Someone else changed who can see this survey. Read its visibility again, then repeat your change.
+                code: survey_visibility_changed
+                requestId: req_01j8z8
+                details:
+                  currentVersion: 4
     V3VisibilityNotAllowed:
-      description: 'Unprocessable — `restricted` was requested on a survey with no owner (`owner: null`). Restricted means "the owner and the organisation''s administrators"; with no owner it would mean administrators only, which is not a state the product offers. Duplicate the survey to get a restricted copy you own.'
+      description: 'Unprocessable, one of three codes; nothing was saved. `visibility_change_not_allowed`: `restricted` was requested on a survey with no owner (`owner: null`). Restricted means the owner, the people the owner shares it with and the organisation''s administrators; without an owner it is not a state the product offers. Duplicate the survey to get a restricted copy you own. `survey_collaborator_limit_reached`: more collaborators than `details.limit`. `survey_collaborators_refused`: `invalid_params` names the entries without access to the survey''s workspace, unknown ids included, or the survey''s owner.'
       headers:
         X-Request-Id:
           required: true
@@ -31162,14 +31532,38 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-          example:
-            title: Unprocessable Content
-            status: 422
-            detail: This survey has no author and can't be restricted. Duplicate it to get a restricted copy you own.
-            code: visibility_change_not_allowed
-            requestId: req_01j8z6
+          examples:
+            noOwner:
+              summary: The survey has no owner
+              value:
+                title: Unprocessable Content
+                status: 422
+                detail: This survey has no author and can't be restricted. Duplicate it to get a restricted copy you own.
+                code: visibility_change_not_allowed
+                requestId: req_01j8z6
+            tooManyCollaborators:
+              summary: More than 100 collaborators
+              value:
+                title: Unprocessable Content
+                status: 422
+                detail: A survey can have at most 100 collaborators. A team counts as one.
+                code: survey_collaborator_limit_reached
+                requestId: req_01j8z9
+                details:
+                  limit: 100
+            collaboratorsRefused:
+              summary: A team without access to the workspace
+              value:
+                title: Unprocessable Content
+                status: 422
+                detail: Collaborators must be teams or people with access to the survey's workspace, other than its owner
+                code: survey_collaborators_refused
+                requestId: req_01j8za
+                invalid_params:
+                  - name: collaborators.1.id
+                    reason: This team or person has no access to the survey's workspace
     V3ProjectionPending:
-      description: 'Service Unavailable — only for a **grant** (`restricted → workspace`): the flag and a new `version` were stored, but the graph did not acknowledge the projection within the request. The survey stays restricted meanwhile (fail closed); the change is queued durably and lands within 60 seconds or the deployment fails closed. `GET …/visibility` shows `pending: "workspace"`. Retrying the `POST` is safe: it re-attempts the projection and answers **200** only when the graph holds this exact version. A `POST` for `restricted` cancels the pending grant. A restriction never answers 503 — it is enforced the moment it is stored. Chosen over **202 Accepted** so the pending state stays an exception, not the normal path every client must poll.'
+      description: 'Service Unavailable — only for a **grant** (`restricted → workspace`, a new collaborator, or one raised to Write): the change and a new `version` were stored, but the graph did not acknowledge the projection within the request. The survey stays restricted meanwhile, and closed to its collaborators (fail closed); the change is queued durably and lands within 60 seconds or the deployment fails closed. `GET …/visibility` shows `pending`. Retrying the `POST` without `collaborators` is safe: it re-attempts the projection and answers **200** only when the graph holds this exact version. A `POST` for `restricted` cancels a pending `workspace` grant. It keeps collaborators: to undo a new one, send the earlier list with the current `version`. A restriction that adds nobody is enforced the moment it is stored and answers 200; only repeating it while its collaborators still wait can answer 503. Chosen over **202 Accepted** so the pending state stays an exception, not the normal path every client must poll.'
       headers:
         Retry-After:
           schema:

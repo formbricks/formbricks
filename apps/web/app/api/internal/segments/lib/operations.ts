@@ -19,7 +19,11 @@ import {
 import { can } from "@/lib/authorization";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { loadNewSegmentInSurvey } from "@/lib/survey/service";
-import { getUserVisibleSurveyWhere, resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import {
+  type TSurveyActorContext,
+  getUserVisibleSurveyWhere,
+  resolveSurveyActorContext,
+} from "@/lib/survey/visibility/actor-context";
 import {
   getOrganizationIdFromSurveyId,
   getOrganizationIdFromWorkspaceId,
@@ -315,9 +319,6 @@ const requireSurveyWrite = async (
     ? null
     : problemForbidden(requestId, undefined, instance);
 
-/** The caller's survey-visibility clause (`getUserVisibleSurveyWhere`). */
-type TVisibleSurveyWhere = Awaited<ReturnType<typeof getUserVisibleSurveyWhere>>;
-
 /**
  * ENG-7269: `survey.write` on every survey of the caller's workspace a segment write targets, the ones it is
  * already connected to included — its stored filters are their targeting (`hasUnwritableTargetedSurveys`,
@@ -326,10 +327,10 @@ type TVisibleSurveyWhere = Awaited<ReturnType<typeof getUserVisibleSurveyWhere>>
 const requireTargetSurveyWrite = async (
   surveyIds: ReadonlyArray<string>,
   workspaceId: string,
-  visibleSurveyWhere: TVisibleSurveyWhere,
+  actor: TSurveyActorContext,
   { requestId, instance }: TRequestContext
 ): Promise<Response | null> =>
-  (await hasUnwritableTargetedSurveys(surveyIds, { workspaceScope: workspaceId, visibleSurveyWhere }))
+  (await hasUnwritableTargetedSurveys(surveyIds, { workspaceScope: workspaceId, actor }))
     ? problemForbidden(requestId, TARGETS_UNWRITABLE_SURVEYS_MESSAGE, instance)
     : null;
 
@@ -462,7 +463,7 @@ async function writeSegmentUpdate(
   segment: { id: string; workspaceId: string; directoryId: string | null },
   data: TSegmentUpdateInput,
   guards: TSegmentUpdateOptions & { connectedSurveyIds: ReadonlyArray<string> },
-  visibleSurveyWhere: TVisibleSurveyWhere
+  actor: TSurveyActorContext
 ): Promise<TSegment> {
   const { id: segmentId, workspaceId, directoryId } = segment;
   const { filters } = data;
@@ -475,11 +476,7 @@ async function writeSegmentUpdate(
         const nestingSurveyIds = await getSurveyIdsTargetedThroughNesting(segmentId, tx);
         const targetedSurveyIds = [...new Set([...guards.connectedSurveyIds, ...nestingSurveyIds])];
         if (
-          await hasUnwritableTargetedSurveys(
-            targetedSurveyIds,
-            { workspaceScope: workspaceId, visibleSurveyWhere },
-            tx
-          )
+          await hasUnwritableTargetedSurveys(targetedSurveyIds, { workspaceScope: workspaceId, actor }, tx)
         ) {
           throw new OperationNotAllowedError(TARGETS_UNWRITABLE_SURVEYS_MESSAGE);
         }
@@ -605,7 +602,7 @@ export async function updateSegmentOperation({
     const refused = await requireTargetSurveyWrite(
       [...new Set([...connectedSurveyIds, ...nestingSurveyIds])],
       workspaceId,
-      visibleSurveyWhere,
+      actor,
       context
     );
     if (refused) return refused;
@@ -654,7 +651,7 @@ export async function updateSegmentOperation({
       { id: segmentId, workspaceId, directoryId: oldObject.directoryId },
       data,
       guards,
-      visibleSurveyWhere
+      actor
     );
   } catch (error) {
     return updateRefusalOrThrow(error, context);

@@ -45,7 +45,7 @@ interface PreviewSurveyDialogProps {
   isReadOnly: boolean;
 }
 
-/** *Preview* on a survey: open it yourself, or share a link that needs no account (ADR 0117). */
+/** *Preview* on a survey: open it yourself, or share a link that needs no account (ADR 0119). */
 export const PreviewSurveyDialog = ({
   open,
   setOpen,

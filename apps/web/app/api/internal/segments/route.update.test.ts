@@ -15,6 +15,7 @@ import {
   storedSegment,
   update,
   visibleWhere,
+  writableWhere,
 } from "./__mocks__/route-setup";
 import { describe, expect, test } from "vitest";
 import { DatabaseError, InvalidInputError } from "@formbricks/types/errors";
@@ -125,7 +126,7 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(
       WORKSPACE_ID,
       [SURVEY_ID, SURVEY_2_ID],
-      visibleWhere
+      writableWhere
     );
     expect(mocks.updateSegment).not.toHaveBeenCalled();
 
@@ -151,7 +152,11 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.getOtherWorkspaceSurveyIds).toHaveBeenCalledWith(WORKSPACE_ID, [SURVEY_ID, SURVEY_2_ID]);
-    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(WORKSPACE_ID, [SURVEY_ID], visibleWhere);
+    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(
+      WORKSPACE_ID,
+      [SURVEY_ID],
+      writableWhere
+    );
     // The write stays guarded on every connected survey, the other workspace's included.
     expect(mocks.updateSegment).toHaveBeenCalledWith(
       SEGMENT_ID,
@@ -168,7 +173,11 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     mocks.getExistingWorkspaceSurveyIds.mockResolvedValue(new Set([SURVEY_ID]));
 
     expect((await update({ filters: FILTERS })).status).toBe(200);
-    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(WORKSPACE_ID, [SURVEY_ID], visibleWhere);
+    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(
+      WORKSPACE_ID,
+      [SURVEY_ID],
+      writableWhere
+    );
   });
 
   test("refuses a change when the caller cannot write a stored connected survey", async () => {
@@ -180,7 +189,11 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     expect((await response.json()).detail).toBe(
       "This segment targets surveys you can't edit, so you can't change it. Copy it to change your own survey's targeting."
     );
-    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(WORKSPACE_ID, [SURVEY_ID], visibleWhere);
+    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(
+      WORKSPACE_ID,
+      [SURVEY_ID],
+      writableWhere
+    );
     expect(mocks.updateSegment).not.toHaveBeenCalled();
   });
 
@@ -196,7 +209,7 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(
       WORKSPACE_ID,
       [SURVEY_ID, SURVEY_2_ID],
-      visibleWhere
+      writableWhere
     );
     expect(mocks.updateSegment).not.toHaveBeenCalled();
   });
@@ -227,7 +240,7 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenLastCalledWith(
       WORKSPACE_ID,
       [SURVEY_ID, SURVEY_2_ID],
-      visibleWhere,
+      writableWhere,
       FILTER_TX
     );
     expect(mocks.updateSegment).not.toHaveBeenCalled();
@@ -256,7 +269,11 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
 
     expect((await update(body)).status).toBe(200);
     expect(mocks.getSurveyIdsTargetedThroughNesting).not.toHaveBeenCalled();
-    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(WORKSPACE_ID, [SURVEY_ID], visibleWhere);
+    expect(mocks.getExistingWorkspaceSurveyIds).toHaveBeenCalledWith(
+      WORKSPACE_ID,
+      [SURVEY_ID],
+      writableWhere
+    );
     // Unchanged filters are not written back, so a concurrent filter change isn't undone by a rename.
     expect(mocks.updateSegment).toHaveBeenCalledWith(
       SEGMENT_ID,
@@ -305,6 +322,7 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
 
   test("scopes the connected-survey lookup to the workspace where the caller sees every survey", async () => {
     mocks.getUserVisibleSurveyWhere.mockResolvedValue({});
+    mocks.resolveSurveyActorContext.mockResolvedValue({ ...memberActor, isOrganizationAdmin: true });
 
     await update({ surveys: [SURVEY_ID], filters: EDITED_FILTERS });
 

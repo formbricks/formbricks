@@ -54,6 +54,7 @@ describe("scope and observation completeness", () => {
       { resourceType: "organization" },
       { resourceType: "team" },
       { resourceType: "workspace" },
+      { resourceType: "workspace_team" },
       // The closing freshness capture, which wants one relationship rather than a page.
       { resourceType: "organization" },
     ]);

@@ -1,5 +1,5 @@
 description: "Forbidden, one of two codes. `forbidden`: the caller cannot see the survey, **or** sees it but
-  may not change its visibility — workspace members without ownership, team-level managers, and every
+  may not change its visibility — workspace members without ownership, collaborators whatever their level, team-level managers, and every
   API key — with the same body as any unreadable survey. `visibility_not_enabled`: the organisation
   lacks the RBAC / access-control entitlement, or the deployment's readiness marker for survey visibility is
   not set; this answer does not depend on the survey."

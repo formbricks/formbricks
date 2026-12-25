@@ -21,7 +21,7 @@ import { runMcpMutation } from "./run-mcp-mutation";
 import { DESTRUCTIVE_WRITE_ANNOTATIONS, READ_ANNOTATIONS, toolContext } from "./tool-context";
 
 /**
- * MCP tools over the v3 preview link API (ADR 0117), one per operation. Each parses its input, runs the
+ * MCP tools over the v3 preview link API (ADR 0119), one per operation. Each parses its input, runs the
  * operation as the authenticated caller and relays the answer: none queries the database or checks access.
  *
  * Turning the link on shows an unpublished survey to anyone with the address, and a reset breaks the one

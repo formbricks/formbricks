@@ -1,4 +1,4 @@
--- Survey preview links (ENG-8495, ADR 0117): one row per survey, made the first time its link is turned on.
+-- Survey preview links (ENG-8495, ADR 0119): one row per survey, made the first time its link is turned on.
 -- Additive only: the previous release never reads the table. Every statement is guarded, so the file reruns
 -- on a database built with `db:push`.
 --

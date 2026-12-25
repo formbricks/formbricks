@@ -6,7 +6,7 @@ hidden: true
 ---
 
 Three tools over the v3 preview link API, one per operation. A preview link is a survey's one link for reviewing it
-without a Formbricks account (see `GLOSSARY.md` and ADR 0117): it opens a link survey or a web/app survey in any
+without a Formbricks account (see `GLOSSARY.md` and ADR 0119): it opens a link survey or a web/app survey in any
 status and saves nothing. Each tool is a thin adapter in `modules/mcp/tools/preview-link.ts`: it parses its input,
 runs the operation in `app/api/v3/surveys/[surveyId]/preview-link/lib/operations.ts` as the caller, and relays the
 answer. None queries the database or checks access itself.

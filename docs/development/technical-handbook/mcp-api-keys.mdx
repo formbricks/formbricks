@@ -56,7 +56,7 @@ API key permissions use the same authority checks as the v3 REST API. Knowledge 
 | `set_survey_block_order` | `write` or `manage` |
 | `archive_survey` | `write` or `manage` |
 | `restore_survey` | `write` or `manage` |
-| `get_survey_visibility`, `set_survey_visibility` | not available: visibility needs a signed-in owner or organization owner/manager, so both tools refuse API keys |
+| `get_survey_visibility`, `list_survey_collaborator_candidates`, `set_survey_visibility` | not available: visibility needs a signed-in owner or organization owner/manager, so all three tools refuse API keys |
 | `list_survey_invites`, `get_survey_invite` | `read`; `link` is `null` without `write` or `manage` |
 | `create_survey_invites`, `update_survey_invite`, `revoke_survey_invite`, `delete_survey_invite` | `write` or `manage`; a create that names a contact also needs the Contacts entitlement |
 | `get_workspace_custom_css` | `read` |

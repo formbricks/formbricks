@@ -234,7 +234,8 @@ describe("team and workspace relationship projection", () => {
         ({ relationship }) =>
           relationship.relation !== "organization" && relationship.relation !== "dashboard_limited"
       );
-    expect(pairUpdates).toHaveLength(5);
+    // Two role alternatives, three grant alternatives, and the same three on the `workspace_team` object.
+    expect(pairUpdates).toHaveLength(8);
     expect(pairUpdates.every(({ operation }) => operation === "delete")).toBe(true);
   });
 
@@ -251,6 +252,38 @@ describe("team and workspace relationship projection", () => {
       resourceType: "workspace",
       subject: { objectId: TEAM_ID, objectType: "team", relation: "member" },
     });
+    expect(clientMocks.deleteRelationships).toHaveBeenNthCalledWith(3, {
+      resourceType: "workspace_team",
+      subject: { objectId: TEAM_ID, objectType: "team", relation: "member" },
+    });
+  });
+
+  // ADR-0117: the object a survey names to cap a collaborating team by the team's own access.
+  test.each([
+    ["read", "reader"],
+    ["readWrite", "writer"],
+    ["manage", "manager"],
+  ] as const)("writes a %s grant as the %s of the team's workspace object", async (permission, relation) => {
+    setStableSnapshot({ teamRole: null, workspacePermission: permission });
+
+    await reconcileTeamWorkspaceRelationships({
+      workspaceTeamGrants: [{ teamId: TEAM_ID, workspaceId: WORKSPACE_ID }],
+    });
+
+    const objectUpdates = clientMocks.writeRelationships.mock.calls
+      .flatMap(([batch]) => batch)
+      .filter(({ relationship }) => relationship.resource.objectType === "workspace_team");
+    expect(objectUpdates).toHaveLength(3);
+    expect(objectUpdates.filter(({ operation }) => operation === "touch")).toEqual([
+      {
+        operation: "touch",
+        relationship: {
+          relation,
+          resource: { objectId: `${WORKSPACE_ID}/${TEAM_ID}`, objectType: "workspace_team" },
+          subject: { objectId: TEAM_ID, objectType: "team", relation: "member" },
+        },
+      },
+    ]);
   });
 
   test("cleans every relationship on a missing workspace resource", async () => {
@@ -283,7 +316,7 @@ describe("team and workspace relationship projection", () => {
 
     await reconcileTeamWorkspaceRelationships({ teamIds: missingTeamIds });
 
-    expect(clientMocks.deleteRelationships).toHaveBeenCalledTimes(missingTeamIds.length * 2);
+    expect(clientMocks.deleteRelationships).toHaveBeenCalledTimes(missingTeamIds.length * 3);
     expect(maxActiveDeletes).toBe(AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES);
   });
 
@@ -302,8 +335,9 @@ describe("team and workspace relationship projection", () => {
     });
 
     const updates = clientMocks.writeRelationships.mock.calls.flatMap(([batch]) => batch);
-    // Two parents, the team's dashboard limit marker, two role alternatives and three grant alternatives.
-    expect(updates).toHaveLength(8);
+    // Two parents, the team's dashboard limit marker, two role alternatives, and three grant
+    // alternatives on the workspace and on the `workspace_team` object.
+    expect(updates).toHaveLength(11);
   });
 
   // ADR-0060: the team reconciler owns every edge on a `team`, so it writes the dashboard limit marker.
@@ -349,9 +383,9 @@ describe("team and workspace relationship projection", () => {
     });
   });
 
-  test("packs at most 1,000 updates without splitting a three-update grant", async () => {
+  test("packs at most 1,000 updates without splitting a six-update grant", async () => {
     // Each team is a two-update group (parent and dashboard limit marker): 499 of them and the workspace
-    // parent fill 999, and the three-update grant does not fit in the last slot.
+    // parent fill 999, and the six-update grant does not fit in the last slot.
     const teamIds = Array.from({ length: 499 }, (_, index) => `team-${index}`);
     const grantTeamId = teamIds[0];
     vi.mocked(prisma.team.findMany).mockResolvedValue(
@@ -372,7 +406,7 @@ describe("team and workspace relationship projection", () => {
 
     expect(clientMocks.writeRelationships).toHaveBeenCalledTimes(2);
     expect(clientMocks.writeRelationships.mock.calls[0][0]).toHaveLength(999);
-    expect(clientMocks.writeRelationships.mock.calls[1][0]).toHaveLength(3);
+    expect(clientMocks.writeRelationships.mock.calls[1][0]).toHaveLength(6);
     const finalBatch = clientMocks.writeRelationships.mock
       .calls[1][0] as ReadonlyArray<TAuthzedRelationshipUpdate>;
     expect(finalBatch.every(({ relationship }) => relationship.subject.objectType === "team")).toBe(true);
