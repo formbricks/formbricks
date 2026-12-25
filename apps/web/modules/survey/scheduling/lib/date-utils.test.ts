@@ -63,6 +63,21 @@ describe("survey scheduling date utils", () => {
     }
   );
 
+  test("keeps consecutive dates distinct when a skipped evening time moves past midnight", () => {
+    const utils = createSurveySchedulingDateUtils({
+      timeZone: "America/Nuuk",
+      localHour: 23,
+      localMinute: 30,
+    });
+    const opening = new Date("2027-03-28T00:30:00-01:00");
+    const closing = new Date("2027-03-28T23:30:00-01:00");
+
+    const selected = toDateOnlySelection(utils.toCalendarDate(opening));
+    expect(selected).toEqual(new Date("2027-03-27T12:00:00Z"));
+    expect(utils.normalizeDateOnlySelectionToSurveySchedulingDateTime(selected)).toEqual(opening);
+    expect(toDateOnlySelection(utils.toCalendarDate(closing))).toEqual(new Date("2027-03-28T12:00:00Z"));
+  });
+
   test.each([
     ["Europe/Berlin", "2027-10-31", 2, "2027-10-31T02:30:00+01:00"],
     ["America/New_York", "2027-11-07", 1, "2027-11-07T01:30:00-04:00"],
