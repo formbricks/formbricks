@@ -399,18 +399,20 @@ authoritative metrics; it does not select an evaluator.
 ## Survey projection
 
 ENG-3282 projects survey ownership and visibility. PostgreSQL is the durable source — `Survey.workspaceId`,
-`Survey.ownerId` and `Survey.visibility` — and `apps/web/lib/authzed/survey.ts` writes exactly the edges a
+`Survey.ownerId`, `Survey.visibility` and the rows of `SurveyTeamCollaborator` and `SurveyUserCollaborator` — and `apps/web/lib/authzed/survey.ts` writes exactly the edges a
 row implies:
 
-| Fact                                 | Edge                                  |
-| ------------------------------------ | ------------------------------------- |
-| always                               | `survey#workspace@workspace:W`        |
-| an owner is set                      | `survey#owner@user:O`                 |
-| `visibility = workspace`             | `survey#shared_workspace@workspace:W` |
-| `visibility = private` with an owner | `survey#private_owner@user:O`         |
+| Fact                                   | Edge                                                                               |
+| -------------------------------------- | ---------------------------------------------------------------------------------- |
+| always                                 | `survey#workspace@workspace:W`                                                     |
+| an owner is set                        | `survey#owner@user:O`                                                              |
+| `visibility = workspace`               | `survey#shared_workspace@workspace:W`                                              |
+| `visibility = private` with an owner   | `survey#private_owner@user:O`                                                      |
+| a team collaborates at Read or Write   | `survey#reader_team@workspace_team:W/T` or `survey#writer_team@workspace_team:W/T` |
+| a person collaborates at Read or Write | `survey#reader_user@user:U` or `survey#writer_user@user:U`                         |
 
 A workspace-visible survey therefore resolves exactly as it did before the projection existed; a restricted one
-is reachable only by its owner along their own workspace ladder, and by organization owners and managers
+is reachable only by its owner and its collaborators, each along their own workspace ladder, and by organization owners and managers
 through `workspace#administer`. `shared_workspace` is only ever derived from `Survey.workspaceId`: an edge to
 another tenant's workspace would grant that tenant's members read, and the survey audit reports one as a
 mismatched parent.
@@ -443,6 +445,8 @@ mismatched parent.
   decisions collapse to workspace permissions exactly as before, so a fresh deploy changes nothing. It is
   set only by `pnpm authzed:backfill --scope=survey --apply --mark-ready`, which marks only after two
   further dry runs come back clean, and cleared with `--scope=survey --clear-ready`.
+  While it is cleared, collaborators are locked out of Restricted surveys and no list names those surveys to
+  them; the stored lists are kept.
   `SURVEY_VISIBILITY_FORCE_DISABLED=1` is the emergency override that ignores the row. A failed read of
   the row never counts as "not set": a process that last saw it set keeps enforcing, and one that has no
   successful read fails the request instead of deciding.

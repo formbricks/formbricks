@@ -13,7 +13,7 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { capturePostHogEvent } from "@/lib/posthog";
-import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
+import { getUserVisibleSurveyWhere, getUserWritableSurveyWhere } from "@/lib/survey/visibility/actor-context";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
@@ -143,8 +143,18 @@ export async function listContactActivityOperation({
   }
 
   const organizationId = await getOrganizationIdFromWorkspaceId(workspaceId);
-  const visibleSurveyWhere = await getUserVisibleSurveyWhere(access.userId, organizationId);
-  const page = await getContactActivityPage({ contactId, workspaceId, visibleSurveyWhere, order, after });
+  const [visibleSurveyWhere, writableSurveyWhere] = await Promise.all([
+    getUserVisibleSurveyWhere(access.userId, organizationId),
+    getUserWritableSurveyWhere(access.userId, organizationId),
+  ]);
+  const page = await getContactActivityPage({
+    contactId,
+    workspaceId,
+    visibleSurveyWhere,
+    writableSurveyWhere,
+    order,
+    after,
+  });
 
   return successResponse(serializeContactActivityPage(page), { requestId });
 }

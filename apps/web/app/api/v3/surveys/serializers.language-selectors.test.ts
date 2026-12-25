@@ -184,6 +184,7 @@ describe("serializeV3SurveyListItem", () => {
     owner: null,
     visibilityVersion: 0,
     visibilityProjectedVersion: 0,
+    collaborators: { names: ["Mortgages"], total: 1 },
   } satisfies Omit<TSurveyListRecord, "creator">;
 
   test("allowlists nested creator fields", () => {
@@ -206,6 +207,26 @@ describe("serializeV3SurveyListItem", () => {
     } satisfies TSurveyListRecord;
 
     expect(serializeV3SurveyListItem(survey, TEST_VISIBILITY).creator).toBeNull();
+  });
+
+  test("names collaborators on a restricted survey only, and never to an API key", () => {
+    const enforced = { ...TEST_VISIBILITY, gates: { ...TEST_VISIBILITY.gates, ready: true } };
+    const restricted = {
+      ...baseListSurvey,
+      creator: null,
+      visibility: "restricted",
+    } satisfies TSurveyListRecord;
+    const collaboratorsFor = (survey: TSurveyListRecord, context: typeof enforced) =>
+      serializeV3SurveyListItem(survey, context).collaborators;
+
+    expect(collaboratorsFor(restricted, enforced)).toEqual({ names: ["Mortgages"], total: 1 });
+    expect(collaboratorsFor({ ...restricted, visibility: "workspace" }, enforced)).toBeNull();
+    expect(
+      collaboratorsFor(restricted, {
+        ...enforced,
+        actorContext: { ...enforced.actorContext, kind: "apiKey" } as never,
+      })
+    ).toBeNull();
   });
 
   test("exposes the total and the completed response counts", () => {

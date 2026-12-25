@@ -24,7 +24,10 @@ vi.mock("@/app/api/v3/lib/auth", () => ({
   requireV3WorkspaceAccess: vi.fn(),
 }));
 
-vi.mock("@/lib/authorization/resource-list", () => ({ filterReadableSurveyIds: vi.fn() }));
+vi.mock("@/lib/authorization/resource-list", () => ({
+  filterReadableSurveyIds: vi.fn(),
+  filterWritableSurveyIds: vi.fn(),
+}));
 
 // ENG-3641: the dry-run half of the custom CSS service; the save rules have their own suite.
 vi.mock("@/modules/custom-css/lib/service", () => ({

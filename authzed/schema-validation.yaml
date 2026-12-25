@@ -46,6 +46,25 @@
 #   survey:leaky (workspace:main) with a FORGED `#shared_workspace@workspace:foreign` edge, where
 #     workspace:foreign belongs to organization:globex (owner user:gary). Documents why the projector
 #     must derive that edge from `Survey.workspaceId` alone: the edge alone hands another tenant read.
+#   ADR-0117 survey collaborators, in their own organization:collab and workspace:cw, so the exact lists
+#   of acme stay as they are. owner user:cora, manager user:cody, billing user:cbill (on team:c_write),
+#   viewer user:cview (on team:c_read), and api_key:c_key manages workspace:cw.
+#     team:c_read    read on workspace:cw        alice, nate, rita, cbill, cview, cghost (no membership)
+#     team:c_write   readWrite on workspace:cw   alice, sam, wes
+#     team:c_ops     manage on workspace:cw      nate, max
+#     team:c_other   read on workspace:cw        una         (collaborates on nothing)
+#     team:c_none    NOT granted workspace:cw    zoe
+#     user:mel is a member on no team
+#   Every survey is private with owner user:sam unless noted:
+#     survey:c_by_read    team:c_read at Write (capped to read)
+#     survey:c_by_write   team:c_write at Write, team:c_ops at Read
+#     survey:c_by_ops     team:c_ops at Write (cap manage)
+#     survey:c_named      by name: alice, una (capped to read), nate, mel (no workspace access) and cbill
+#                         at Write; wes at Read
+#     survey:c_both       team:c_read at Write, alice at Write by name
+#     survey:c_shared     workspace-visible, team:c_read and wes at Read
+#     survey:c_lost       team:c_none at Write, with a workspace_team object that has no relation
+#     survey:c_pending    only `workspace` and `owner`: the state before the first projection
 #   dashboard:insights (workspace:main)
 #   ADR-0025 Dashboard viewers of acme (`dashboard_viewer` relation):
 #     user:vera  contributor on team:analysts (read on workspace:main)
@@ -203,6 +222,89 @@ relationships: |-
   dashboard_page:dac_blue_page#limited_team@team:dac_blue
   dashboard_page:dac_two_page#dashboard@dashboard:dac_two
   dashboard_page:dac_two_page#open_on@dashboard:dac_two
+  organization:collab#owner@user:cora
+  organization:collab#manager@user:cody
+  organization:collab#billing@user:cbill
+  organization:collab#dashboard_viewer@user:cview
+  organization:collab#member@user:alice
+  organization:collab#member@user:nate
+  organization:collab#member@user:rita
+  organization:collab#member@user:sam
+  organization:collab#member@user:wes
+  organization:collab#member@user:max
+  organization:collab#member@user:una
+  organization:collab#member@user:zoe
+  organization:collab#member@user:mel
+  team:c_read#organization@organization:collab
+  team:c_read#contributor@user:alice
+  team:c_read#contributor@user:nate
+  team:c_read#contributor@user:rita
+  team:c_read#contributor@user:cbill
+  team:c_read#contributor@user:cview
+  team:c_read#contributor@user:cghost
+  team:c_write#organization@organization:collab
+  team:c_write#contributor@user:alice
+  team:c_write#contributor@user:sam
+  team:c_write#contributor@user:wes
+  team:c_write#contributor@user:cbill
+  team:c_ops#organization@organization:collab
+  team:c_ops#contributor@user:nate
+  team:c_ops#contributor@user:max
+  team:c_other#organization@organization:collab
+  team:c_other#contributor@user:una
+  team:c_none#organization@organization:collab
+  team:c_none#contributor@user:zoe
+  api_key:c_key#organization@organization:collab
+  workspace:cw#organization@organization:collab
+  workspace:cw#manager@api_key:c_key
+  workspace:cw#reader_team@team:c_read#member
+  workspace_team:cw/c_read#reader@team:c_read#member
+  workspace:cw#writer_team@team:c_write#member
+  workspace_team:cw/c_write#writer@team:c_write#member
+  workspace:cw#manager_team@team:c_ops#member
+  workspace_team:cw/c_ops#manager@team:c_ops#member
+  workspace:cw#reader_team@team:c_other#member
+  workspace_team:cw/c_other#reader@team:c_other#member
+  survey:c_by_read#workspace@workspace:cw
+  survey:c_by_read#owner@user:sam
+  survey:c_by_read#private_owner@user:sam
+  survey:c_by_write#workspace@workspace:cw
+  survey:c_by_write#owner@user:sam
+  survey:c_by_write#private_owner@user:sam
+  survey:c_by_ops#workspace@workspace:cw
+  survey:c_by_ops#owner@user:sam
+  survey:c_by_ops#private_owner@user:sam
+  survey:c_named#workspace@workspace:cw
+  survey:c_named#owner@user:sam
+  survey:c_named#private_owner@user:sam
+  survey:c_both#workspace@workspace:cw
+  survey:c_both#owner@user:sam
+  survey:c_both#private_owner@user:sam
+  survey:c_shared#workspace@workspace:cw
+  survey:c_shared#owner@user:sam
+  survey:c_shared#shared_workspace@workspace:cw
+  survey:c_lost#workspace@workspace:cw
+  survey:c_lost#owner@user:sam
+  survey:c_lost#private_owner@user:sam
+  survey:c_pending#workspace@workspace:cw
+  survey:c_pending#owner@user:sam
+  survey:c_by_read#writer_team@workspace_team:cw/c_read
+  survey:c_by_write#writer_team@workspace_team:cw/c_write
+  survey:c_by_write#reader_team@workspace_team:cw/c_ops
+  survey:c_by_ops#writer_team@workspace_team:cw/c_ops
+  survey:c_named#writer_user@user:alice
+  survey:c_named#writer_user@user:una
+  survey:c_named#writer_user@user:nate
+  survey:c_named#writer_user@user:mel
+  survey:c_named#writer_user@user:cbill
+  survey:c_named#reader_user@user:wes
+  survey:c_both#writer_team@workspace_team:cw/c_read
+  survey:c_both#writer_user@user:alice
+  survey:c_shared#reader_team@workspace_team:cw/c_read
+  survey:c_shared#reader_user@user:wes
+  survey:c_lost#writer_team@workspace_team:cw/c_none
+  response:c_read_response#survey@survey:c_by_read
+  response:c_ops_response#survey@survey:c_by_ops
   brand_kit:kit_all#organization@organization:acme
   brand_kit:kit_all#all_workspaces@brand_kit:kit_all
   brand_kit:kit_main#organization@organization:acme
@@ -491,7 +593,83 @@ assertions:
     - dashboard_page:dac_red_page#read@user:vboth
     - dashboard_page:dac_blue_page#read@user:vpair
 
+    # ------------------------------------------------------------------
+    # Scenario 10 (ADR-0117): survey collaborators, capped by workspace access.
+    # ------------------------------------------------------------------
+    # The case the workspace_team object exists for: alice writes the workspace through team:c_write,
+    # but reaches c_by_read only through team:c_read, which reads it.
+    - workspace:cw#write@user:alice
+    - survey:c_by_read#read_v2@user:alice
+    - survey:c_by_read#response_read_v2@user:alice
+    - survey:c_by_read#response_export_v2@user:alice
+    - response:c_read_response#read_v2@user:alice
+    - survey:c_by_read#read_v2@user:rita
+    # Write on a team that writes: edit, archive, publish and delete.
+    - survey:c_by_write#write_v2@user:alice
+    - survey:c_by_write#delete_v2@user:alice
+    - survey:c_by_write#publish_v2@user:wes
+    # Read stays Read however much access the team has to the workspace.
+    - survey:c_by_write#read_v2@user:max
+    # Manage-only operations need manage from the collaborating team itself.
+    - survey:c_by_ops#manage_v2@user:max
+    - response:c_ops_response#manage_v2@user:max
+    # Someone added by name is capped by their own access to the workspace, through any team.
+    - survey:c_named#write_v2@user:alice
+    - survey:c_named#manage_v2@user:nate
+    - survey:c_named#read_v2@user:una
+    - survey:c_named#read_v2@user:wes
+    # Through a team and by name: the higher of the two capped levels.
+    - survey:c_both#write_v2@user:alice
+    - survey:c_both#read_v2@user:nate
+    # Collaborators on a workspace-visible survey take nothing away from the workspace ladder.
+    - survey:c_shared#write_v2@user:wes
+    - survey:c_shared#read_v2@user:una
+    # Owner and administrators keep what they had.
+    - survey:c_by_read#change_visibility@user:sam
+    - survey:c_by_read#manage_v2@user:cody
+    - survey:c_pending#manage_v2@user:cora
+
   assertFalse:
+    # ADR-0117 survey collaborators (scenario 10).
+    # alice writes the workspace through team:c_write, which does not collaborate here.
+    - survey:c_by_read#write_v2@user:alice
+    - survey:c_by_read#delete_v2@user:alice
+    - response:c_read_response#write_v2@user:alice
+    - survey:c_by_read#write_v2@user:rita
+    # nate manages the workspace through team:c_ops, but collaborates here through team:c_read only.
+    - survey:c_by_read#write_v2@user:nate
+    - survey:c_by_read#manage_v2@user:nate
+    - response:c_read_response#manage_v2@user:nate
+    - survey:c_both#write_v2@user:nate
+    - survey:c_by_write#write_v2@user:max
+    - survey:c_by_write#manage_v2@user:max
+    - survey:c_by_write#manage_v2@user:alice
+    - survey:c_named#write_v2@user:una
+    - survey:c_named#write_v2@user:wes
+    - survey:c_named#manage_v2@user:alice
+    # No workspace access, billing, dashboard viewer, or a team row without a membership: nothing.
+    - survey:c_named#read_v2@user:mel
+    - survey:c_named#read_v2@user:cbill
+    - survey:c_by_write#read_v2@user:cbill
+    - survey:c_by_read#read_v2@user:cview
+    - survey:c_by_read#read_v2@user:cghost
+    # Workspace access alone is not enough: nobody outside the collaborators reaches the survey.
+    - survey:c_by_read#read_v2@user:una
+    - survey:c_by_read#read_v2@user:wes
+    - survey:c_by_read#read_v2@user:max
+    - survey:c_by_ops#read_v2@user:alice
+    # A team without a grant on the survey's workspace, even with the survey's edge written.
+    - survey:c_lost#read_v2@user:zoe
+    # Before the first projection nobody but the administrators gets in.
+    - survey:c_pending#read_v2@user:alice
+    - survey:c_pending#read_v2@user:sam
+    # No collaborator changes who can see the survey.
+    - survey:c_by_write#change_visibility@user:alice
+    - survey:c_by_ops#change_visibility@user:max
+    - survey:c_named#change_visibility@user:nate
+    # API keys never reach a private survey, collaborators or not.
+    - survey:c_by_read#read_v2@api_key:c_key
+    - survey:c_by_ops#manage_v2@api_key:c_key
     # ------------------------------------------------------------------
     # Knowledge Graphs: never inferred from accessControl, contact directories, workspace access or
     # membership; read never manages or creates; workspace-scoped MCP grants never reach them; a key

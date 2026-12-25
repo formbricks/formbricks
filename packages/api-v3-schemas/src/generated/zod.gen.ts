@@ -173,9 +173,12 @@ export const zProblem = z.object({
       "spam_protection_not_enabled",
       "stored_survey_invalid",
       "survey_archived",
+      "survey_collaborator_limit_reached",
+      "survey_collaborators_refused",
       "survey_has_linked_creatives",
       "survey_link_not_removable",
       "survey_not_workspace_visible",
+      "survey_visibility_changed",
       "too_many_requests",
       "unprocessable_content",
       "unsupported_media_type",
@@ -2602,7 +2605,7 @@ export const zContactDirectoryTargetedSurvey = z.strictObject({
 export type ContactDirectoryTargetedSurveyZodType = z.infer<typeof zContactDirectoryTargetedSurvey>;
 
 /**
- * One linked workspace's surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can't read elsewhere (in a workspace you have no read access to, or a restricted survey you don't own) is never listed or named; it is only counted, in `hiddenCount`.
+ * One linked workspace's surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can't read elsewhere (in a workspace you have no read access to, or a restricted survey not shared with you) is never listed or named; it is only counted, in `hiddenCount`.
  */
 export const zContactDirectoryWorkspaceTargetedSurveys = z.strictObject({
   workspaceId: z.cuid2(),

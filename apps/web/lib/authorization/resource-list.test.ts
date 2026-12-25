@@ -15,6 +15,7 @@ import { recordAuthorizationDecision } from "./metrics";
 import {
   filterReadableDashboardPageIds,
   filterReadableSurveyIds,
+  filterWritableSurveyIds,
   lookupAuthorizedOrganizationIds,
   lookupAuthorizedWorkspaceIds,
   lookupAuthorizedWorkspaceIdsAmong,
@@ -143,6 +144,9 @@ describe("survey list graph confirmation", () => {
     await expect(filterReadableSurveyIds({ type: "user", id: "u1" }, ["old-survey"])).resolves.toEqual(
       new Set(["old-survey"])
     );
+    await expect(filterWritableSurveyIds({ type: "user", id: "u1" }, ["old-survey"])).resolves.toEqual(
+      new Set()
+    );
     expect(getAuthzedClient).not.toHaveBeenCalled();
   });
   test("uses visibility-aware permissions once projection is ready", async () => {
@@ -154,6 +158,11 @@ describe("survey list graph confirmation", () => {
       filterReadableSurveyIds({ type: "apiKey", id: "k1" }, ["shared", "private"])
     ).resolves.toEqual(new Set(["shared"]));
     expect(checkBulkPermissions).toHaveBeenCalledWith(expect.objectContaining({ permission: "read_v2" }));
+
+    await filterWritableSurveyIds({ type: "user", id: "u1" }, ["shared"]);
+    expect(checkBulkPermissions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ permission: "write_v2", resourceIds: ["shared"] })
+    );
   });
   test("fails closed when readiness cannot be determined", async () => {
     vi.mocked(isSurveyVisibilityReady).mockRejectedValue(new Error("database unavailable"));

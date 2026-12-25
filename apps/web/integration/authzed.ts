@@ -17,6 +17,7 @@ export const removeKnowledgeGraphRelationshipsForPreviousSchema = async (): Prom
     "brand_kit",
     "dashboard_page",
     "mcp_grant",
+    "workspace_team",
   ]) {
     await forEachRelationshipPage(client, { resourceType }, async (relationships) => {
       const ids = [...new Set(relationships.map(({ resource }) => resource.objectId))];

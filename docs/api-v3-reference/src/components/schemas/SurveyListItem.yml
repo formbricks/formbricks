@@ -21,6 +21,8 @@ allOf:
       - responseCount
       - completedResponseCount
       - creator
+      - collaborators
+      - collaboratorPermission
     properties:
       id:
         type: string
@@ -78,4 +80,37 @@ allOf:
           name:
             type: string
         additionalProperties: false
+      collaborators:
+        type:
+          - object
+          - "null"
+        description: >-
+          Who a restricted survey is shared with, in short: the first three collaborators by name, teams
+          first, and how many there are. `null` for a survey visible to the workspace. The whole list, with
+          levels, is in `GET /api/v3/surveys/{surveyId}/visibility`.
+        required:
+          - names
+          - total
+        properties:
+          names:
+            type: array
+            maxItems: 3
+            items:
+              type: string
+          total:
+            type: integer
+            minimum: 0
+        additionalProperties: false
+      collaboratorPermission:
+        type:
+          - string
+          - "null"
+        enum:
+          - read
+          - write
+          - null
+        description: >-
+          What this caller can do with a restricted survey shared with them (`access.via` is `collaborator`):
+          the level in effect, which can be lower than their access to the workspace. `null` for every
+          other survey. A rendering hint: every call is authorized again.
   - $ref: ./SurveyVisibilityFields.yml

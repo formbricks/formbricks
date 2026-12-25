@@ -39,7 +39,7 @@ programming or UI concepts, and no implementation details.
 
 **Permission** — One row of a grant: a kind of data, such as Surveys or Responses, with its access level. _Avoid_: scope (the OAuth string), data model, resource.
 
-**Access level** — How far a permission goes: **No access**, **Read** or **Write**. Write includes Read, and includes deleting. A permission with only read tools offers No access and Read. _Avoid_: role, privilege.
+**Access level** — How far a permission or a collaborator goes: **No access**, **Read** or **Write**. Write includes Read, and includes deleting. A permission with only read tools offers No access and Read. _Avoid_: role, privilege.
 
 **Category** — A group of permissions shown as one expandable row, such as Surveys (Surveys, Creatives, Survey styling). _Avoid_: area, permission group.
 
@@ -280,6 +280,16 @@ programming or UI concepts, and no implementation details.
 **Skipped question** — In an import, a question of the file that the import could not bring over (not a respondent's skipped answer, see Not shown). The import report names it by its file label, the start of its text and a plain reason; the editor keeps listing it, in that browser, until dismissed. _Avoid_: unmapped question, dropped element.
 
 **Excel export** — A survey written as a workbook for reviewers and translators: one row per question and option, one column per language, plus a Survey sheet of its properties. It is not a Formbricks file, but it names its survey: imported back, it matches that survey, its rows match the survey's texts by id, and it only changes and adds, never removes.
+
+## Survey access
+
+**Visibility** — Whether a survey is **Restricted** (its survey owner, its collaborators, and the organization's Owners and Managers can see it) or **Visible to workspace** (everyone in its workspace can). It says nothing about who can answer a survey. _Avoid_: private, hidden, public.
+
+**Survey owner** — The member who controls a survey's visibility and collaborators, normally the one who created it. The organization's Owners and Managers can change both too, without being its survey owner. _Avoid_: author, creator, owner alone (it clashes with the organization role).
+
+**Collaborate** — The dialog on a survey where its visibility and its collaborators are set. It opens from the survey's row menu, and when a Restricted draft is activated. _Avoid_: share, share panel, permissions.
+
+**Collaborator** — A team or a member added to a survey with an access level, Read or Write, which applies while the survey is Restricted. Only teams and members with access to the survey's workspace can be added, a collaborator never gets more than that access, and one that loses it entirely stops being a collaborator for good. _Avoid_: grant, shared team, named sharing, invitee.
 
 ## Survey links and invites
 

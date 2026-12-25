@@ -27,6 +27,10 @@ export const pageTeamLimitedMigration = readMigration("20261126120000_add_dashbo
 // removing a selected workspace). Replayed last for the same reason.
 export const brandKitMigration = readMigration("20261201140000_brand_kit_projection");
 
+// ADR-0117, ADR-0118: the collaborator tables, their two outbox triggers, the route triggers, and both
+// functions re-declared with the collaborator cases. Replayed last for the same reason.
+export const surveyCollaboratorMigration = readMigration("20261223100000_add_survey_collaborators");
+
 /**
  * The durable outbox against a real PostgreSQL (ENG-2408).
  *

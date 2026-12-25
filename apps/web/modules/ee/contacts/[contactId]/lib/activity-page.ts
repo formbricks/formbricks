@@ -13,13 +13,15 @@ import { getDisplaysByContactId } from "@/lib/display/service";
 import { getResponsesByContactId } from "@/lib/response/service";
 import type { TCreatedAtOrder, TCreatedAtPosition } from "@/lib/utils/created-at-keyset";
 import { CONTACT_ACTIVITY_PAGE_SIZE, mergeActivityPage } from "./activity-merge";
-import { getContactActivitySurveys } from "./activity-surveys";
+import { getContactActivitySurveys, getWritableActivitySurveyIds } from "./activity-surveys";
 
 /** One page of a contact's activity timeline, with the surveys its items reference. */
 export type TContactActivityPage = {
   responses: TResponseWithQuotas[];
   displays: Pick<TDisplay, "id" | "createdAt" | "surveyId">[];
   surveys: TSurvey[];
+  /** Of the surveys with a response here, the ones the viewer may change: a collaborator can hold Read. */
+  writableSurveyIds: string[];
   /** Where the next page starts, or `null` when this page reaches the end. */
   nextCursor: string | null;
 };
@@ -66,10 +68,12 @@ export const getContactActivityPage = async ({
   contactId,
   workspaceId,
   visibleSurveyWhere,
+  writableSurveyWhere,
   order,
   after,
 }: TActivityScope & {
   visibleSurveyWhere: Prisma.SurveyWhereInput;
+  writableSurveyWhere: Prisma.SurveyWhereInput;
   after: TCreatedAtPosition | null;
 }): Promise<TContactActivityPage> => {
   const keyset = { take: CONTACT_ACTIVITY_PAGE_SIZE + 1, order, after };
@@ -79,17 +83,16 @@ export const getContactActivityPage = async ({
   ]);
 
   const page = mergeActivityPage({ responses, displays, limit: CONTACT_ACTIVITY_PAGE_SIZE, order });
-  const surveys = await getContactActivitySurveys(
-    workspaceId,
-    page.responses,
-    page.displays,
-    visibleSurveyWhere
-  );
+  const [surveys, writableSurveyIds] = await Promise.all([
+    getContactActivitySurveys(workspaceId, page.responses, page.displays, visibleSurveyWhere),
+    getWritableActivitySurveyIds(workspaceId, page.responses, writableSurveyWhere),
+  ]);
 
   return {
     responses: page.responses,
     displays: page.displays,
     surveys,
+    writableSurveyIds,
     nextCursor: page.next ? encodeContactActivityCursor(page.next, { contactId, workspaceId, order }) : null,
   };
 };

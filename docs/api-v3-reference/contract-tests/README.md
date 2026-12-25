@@ -100,9 +100,10 @@ Three things to know before reading the result:
   rather than test a proxy without an upstream. Their contract is checked by the Hub's own suite and
   the live smoke recorded in ENG-1259. The bundle therefore documents 63 operations and this job
   exercises 55.
-- **The two survey visibility operations answer 403 to every API key** (ENG-3282, K-4), and this
-  harness authenticates with one, so `GET`/`POST /api/v3/surveys/{surveyId}/visibility` are checked
-  against their documented 403 on a real, readable fixture survey. Their 200/409/422/503 shapes are
+- **The three survey visibility operations answer 403 to every API key** (ENG-3282, K-4; ENG-8432), and this
+  harness authenticates with one, so `GET`/`POST /api/v3/surveys/{surveyId}/visibility` and
+  `GET /api/v3/surveys/{surveyId}/collaborator-candidates` are checked against their documented 403
+  on a real, readable fixture survey. Their 200/409/422/503 shapes are
   covered by the unit and integration suites. The job marks the survey projection ready
   (`authzed:backfill --scope=survey --apply --mark-ready`) so every other operation runs with
   visibility enforced, then drains the outbox (`authzed:outbox drain`). The fixtures make surveys

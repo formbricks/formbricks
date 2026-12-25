@@ -84,3 +84,32 @@ definition workspace {
      */
     permission mcp_reach: mcp_grant = mcp_grant + organization->mcp_reach
 }
+
+/**
+ * One team's own access to one workspace, identified by `<Workspace.id>/<Team.id>` and projected from the
+ * same `WorkspaceTeam` row as the workspace's team relations (ADR-0117). At most one relation is written,
+ * always naming the team in the object's own ID.
+ *
+ * It exists so that a survey can cap each collaborating team by that team's access alone. An intersection
+ * with `workspace->write` asks about the person instead, and would hand a member who writes through another
+ * team the edit access that their collaborating team does not have.
+ */
+definition workspace_team {
+    /** The team, while its `WorkspaceTeam.permission` is `read`. */
+    relation reader: team#member
+
+    /** The team, while its `WorkspaceTeam.permission` is `readWrite`. */
+    relation writer: team#member
+
+    /** The team, while its `WorkspaceTeam.permission` is `manage`. */
+    relation manager: team#member
+
+    /** Members of the team, while the team manages the workspace. */
+    permission manage: user = manager
+
+    /** Members of the team, while the team writes to the workspace. */
+    permission write: user = writer + manage
+
+    /** Members of the team, while the team reaches the workspace at all. */
+    permission read: user = reader + write
+}

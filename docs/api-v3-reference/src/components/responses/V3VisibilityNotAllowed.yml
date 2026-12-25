@@ -1,7 +1,10 @@
 description:
-  'Unprocessable — `restricted` was requested on a survey with no owner (`owner: null`). Restricted means
-  "the owner and the organisation''s administrators"; with no owner it would mean administrators only, which
-  is not a state the product offers. Duplicate the survey to get a restricted copy you own.'
+  "Unprocessable, one of three codes; nothing was saved. `visibility_change_not_allowed`: `restricted` was requested
+  on a survey with no owner (`owner: null`). Restricted means the owner, the people the owner shares it with and the
+  organisation's administrators; without an owner it is not a state the product offers. Duplicate the survey to get a
+  restricted copy you own. `survey_collaborator_limit_reached`: more collaborators than `details.limit`.
+  `survey_collaborators_refused`: `invalid_params` names the entries without access to the survey's workspace,
+  unknown ids included, or the survey's owner."
 headers:
   X-Request-Id:
     required: true
@@ -18,9 +21,33 @@ content:
   application/problem+json:
     schema:
       $ref: ../schemas/Problem.yml
-    example:
-      title: Unprocessable Content
-      status: 422
-      detail: This survey has no author and can't be restricted. Duplicate it to get a restricted copy you own.
-      code: visibility_change_not_allowed
-      requestId: req_01j8z6
+    examples:
+      noOwner:
+        summary: The survey has no owner
+        value:
+          title: Unprocessable Content
+          status: 422
+          detail: This survey has no author and can't be restricted. Duplicate it to get a restricted copy you own.
+          code: visibility_change_not_allowed
+          requestId: req_01j8z6
+      tooManyCollaborators:
+        summary: More than 100 collaborators
+        value:
+          title: Unprocessable Content
+          status: 422
+          detail: A survey can have at most 100 collaborators. A team counts as one.
+          code: survey_collaborator_limit_reached
+          requestId: req_01j8z9
+          details:
+            limit: 100
+      collaboratorsRefused:
+        summary: A team without access to the workspace
+        value:
+          title: Unprocessable Content
+          status: 422
+          detail: Collaborators must be teams or people with access to the survey's workspace, other than its owner
+          code: survey_collaborators_refused
+          requestId: req_01j8za
+          invalid_params:
+            - name: collaborators.1.id
+              reason: This team or person has no access to the survey's workspace

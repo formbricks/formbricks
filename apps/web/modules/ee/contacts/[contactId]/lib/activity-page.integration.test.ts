@@ -67,7 +67,12 @@ const walk = async (order: TCreatedAtOrder) => {
   let cursor: string | null = null;
   do {
     const after: TCreatedAtPosition | null = cursor ? decodeContactActivityCursor(cursor, scope) : null;
-    const page = await getContactActivityPage({ ...scope, visibleSurveyWhere, after });
+    const page = await getContactActivityPage({
+      ...scope,
+      visibleSurveyWhere,
+      writableSurveyWhere: visibleSurveyWhere,
+      after,
+    });
     const items: (TCreatedAtPosition & { surveyId: string })[] = [...page.responses, ...page.displays];
     pages.push(
       items
@@ -79,6 +84,7 @@ const walk = async (order: TCreatedAtOrder) => {
         .map((item) => item.id)
     );
     expect(page.surveys.map((survey) => survey.id)).toEqual(items.length ? [ids.visibleSurvey] : []);
+    expect(page.writableSurveyIds).toEqual(page.responses.length ? [ids.visibleSurvey] : []);
     cursor = page.nextCursor;
   } while (cursor && pages.length < 10);
   return pages;
@@ -95,6 +101,21 @@ describe("getContactActivityPage (ENG-7962)", () => {
     ]);
     expect(pages.flat()).toEqual(expectedNewestFirst);
     expect(pages.flat().filter((id) => hiddenIds.has(id))).toEqual([]);
+  });
+
+  test("a survey the viewer may read but not change is shown, and not named as writable", async () => {
+    const page = await getContactActivityPage({
+      contactId: ids.contact,
+      workspaceId: ids.workspace,
+      visibleSurveyWhere,
+      writableSurveyWhere: { visibility: "restricted" },
+      order: "desc",
+      after: null,
+    });
+
+    expect(page.surveys.map(({ id }) => id)).toEqual([ids.visibleSurvey]);
+    expect(page.responses.length).toBeGreaterThan(0);
+    expect(page.writableSurveyIds).toEqual([]);
   });
 
   test("oldest first walks the same items in the exact reverse order", async () => {

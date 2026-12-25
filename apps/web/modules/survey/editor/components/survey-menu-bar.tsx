@@ -50,15 +50,8 @@ import {
 import { resolveSegmentToSave } from "@/modules/survey/editor/lib/temporary-segment";
 import { hasUnsavedSurveyChanges, isJustSavedBypassValid } from "@/modules/survey/editor/lib/unsaved-changes";
 import { TSurveyDraft } from "@/modules/survey/editor/types/survey";
-import { ActivateDialog } from "@/modules/survey/visibility/components/activate-dialog";
 import { CollaborateModal } from "@/modules/survey/visibility/components/collaborate-modal";
-import { useUpdateSurveyVisibility } from "@/modules/survey/visibility/hooks/use-update-survey-visibility";
-import {
-  type TActivationStep,
-  planActivation,
-  shouldAskWhoCanView,
-} from "@/modules/survey/visibility/lib/activate-flow";
-import { getRestrictedAuthor } from "@/modules/survey/visibility/lib/collaborate";
+import { shouldAskWhoCanView } from "@/modules/survey/visibility/lib/activate-flow";
 import { type TSurveyVisibilityUiGate, showVisibilityControls } from "@/modules/survey/visibility/lib/state";
 import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
@@ -145,8 +138,6 @@ interface SurveyMenuBarProps {
   persistedSurvey: TSurvey;
   /** Why this user can see the survey; `null` while the gate is off. */
   surveyAccess: TSurveyAccess | null;
-  /** The author's display name; `null` when the survey has no owner or the gate is off. */
-  ownerName: string | null;
   /**
    * Where the check of the survey's Custom CSS draft stands (ENG-3553). Saving and publishing are
    * blocked while it is `invalid`; the autosave sends the draft only once it is `valid` (or there is
@@ -223,7 +214,6 @@ export const SurveyMenuBar = ({
   onManualSave,
   persistedSurvey,
   surveyAccess,
-  ownerName,
   customCssValidationStatus = "empty",
   isOpenedByCreative,
   sharedSegmentEdit = null,
@@ -265,10 +255,7 @@ export const SurveyMenuBar = ({
 
   const [isActivateDialogOpen, setIsActivateDialogOpen] = useState(false);
   const [isCollaborateModalOpen, setIsCollaborateModalOpen] = useState(false);
-  const [isChangingVisibility, setIsChangingVisibility] = useState(false);
-  const updateSurveyVisibility = useUpdateSurveyVisibility();
   const canManageVisibility = showVisibilityControls(visibilityGate, surveyAccess);
-  const restrictedAuthor = getRestrictedAuthor(surveyAccess, ownerName);
 
   // Stable: the Collaborate modal runs it from an effect.
   const handleVisibilityNotEnabled = useCallback(() => {
@@ -839,41 +826,6 @@ export const SurveyMenuBar = ({
     if (isReadyToActivate()) setIsActivateDialogOpen(true);
   };
 
-  const storeVisibilityForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
-    setIsChangingVisibility(true);
-    try {
-      await updateSurveyVisibility.mutateAsync({ surveyId: localSurvey.id, visibility: choice });
-      onVisibilityChanged();
-      return planActivation(choice, { ok: true });
-    } catch (error) {
-      const step = planActivation(choice, { ok: false, error });
-      if (step.kind === "activate") {
-        // The grant is stored but not in effect yet: the survey stays restricted until it settles.
-        onVisibilityChanged();
-      } else {
-        toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
-      }
-      return step;
-    } finally {
-      setIsChangingVisibility(false);
-    }
-  };
-
-  const handleActivateConfirm = async (choice: TSurveyVisibility) => {
-    let step = planActivation(choice);
-    if (step.kind === "change_visibility") step = await storeVisibilityForActivation(step.visibility);
-
-    if (step.kind === "abort") {
-      if (step.hideControls) handleVisibilityNotEnabled();
-      return;
-    }
-    if (step.kind === "activate" && step.pending) {
-      toast.success(t("workspace.surveys.visibility.visibility_update_pending"));
-    }
-    setIsActivateDialogOpen(false);
-    await runActivation();
-  };
-
   return (
     <>
       <EditorMenuBar
@@ -1035,18 +987,20 @@ export const SurveyMenuBar = ({
             open={isCollaborateModalOpen}
             setOpen={setIsCollaborateModalOpen}
             surveyId={localSurvey.id}
-            workspaceName={workspace.name}
             onVisibilityChanged={onVisibilityChanged}
             onVisibilityNotEnabled={handleVisibilityNotEnabled}
           />
-          <ActivateDialog
+          <CollaborateModal
             open={isActivateDialogOpen}
             setOpen={setIsActivateDialogOpen}
-            workspaceName={workspace.name}
-            author={restrictedAuthor}
-            isScheduling={isPublishScheduled}
-            isSubmitting={isChangingVisibility || isSurveyPublishing}
-            onConfirm={(choice) => void handleActivateConfirm(choice)}
+            surveyId={localSurvey.id}
+            onVisibilityChanged={onVisibilityChanged}
+            onVisibilityNotEnabled={handleVisibilityNotEnabled}
+            activation={{
+              isScheduling: isPublishScheduled,
+              isActivating: isSurveyPublishing,
+              onActivate: runActivation,
+            }}
           />
         </>
       )}

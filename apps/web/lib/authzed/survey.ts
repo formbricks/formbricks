@@ -20,6 +20,7 @@ import { readAllRelationships } from "./relationship-reads";
 import {
   type TSurveyProjectionRow,
   expectedSurveyRelationships,
+  surveyProjectionSelect,
   surveyRelationshipKey,
 } from "./survey-relationships";
 
@@ -28,8 +29,8 @@ export { expectedSurveyRelationships, type TSurveyProjectionRow } from "./survey
 /**
  * Survey ownership and visibility, projected from PostgreSQL into SpiceDB (ENG-3282).
  *
- * PostgreSQL is the durable source: `Survey.workspaceId`, `ownerId` and `visibility`. The graph never
- * holds a fact on its own, so a rebuild from an empty graph restores everything.
+ * PostgreSQL is the durable source: `Survey.workspaceId`, `ownerId`, `visibility` and the survey's
+ * collaborators. The graph never holds a fact on its own, so a rebuild from an empty graph restores everything.
  *
  * Each survey is reconciled inside a transaction holding a per-survey advisory lock — the same lock
  * the visibility endpoint takes to write a change. So a projector that read the row before a newer
@@ -47,14 +48,6 @@ export const SURVEY_VISIBILITY_LOCK_PREFIX = "survey-visibility:";
  */
 const SURVEY_PROJECTION_TRANSACTION_TIMEOUT_MS = 30_000;
 const SURVEY_PROJECTION_TRANSACTION_MAX_WAIT_MS = 10_000;
-
-const surveyProjectionSelect = {
-  id: true,
-  ownerId: true,
-  visibility: true,
-  visibilityVersion: true,
-  workspaceId: true,
-} as const satisfies Prisma.SurveySelect;
 
 /**
  * Updates that turn `current` into exactly `expected`: touch everything expected, delete everything
@@ -125,7 +118,8 @@ const reconcileSurvey = async (client: TAuthzedClient, surveyId: string): Promis
         }
 
         // The lock fences visibility changes, but not every fact: deleting the owner's account sets
-        // `ownerId` to null without it. Re-read, and only acknowledge a row that held still.
+        // `ownerId` to null without it, and losing workspace access removes a collaborator (ADR-0118).
+        // Re-read, and only acknowledge a row that held still.
         if (sameFacts(row, await readProjectionRow(tx, surveyId))) {
           await acknowledgeVersion(tx, surveyId, row.visibilityVersion);
           return pass;

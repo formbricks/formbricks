@@ -80,20 +80,19 @@ export const SurveyEditorPage = async (props: {
   // (app)/workspaces/[workspaceId]/surveys/[surveyId]/layout.tsx.
   const {
     session,
-    isMember,
-    hasReadAccess,
+    isReadOnly,
     currentUserMembership,
     workspacePermission,
-    canManage,
+    canManageWorkspace,
     workspace,
     organization,
     isOwner,
     isManager,
   } = await getSurveyAuth(params.workspaceId, params.surveyId);
 
-  // A viewer who may only read this workspace may not edit the survey, and 404s like any other
-  // inaccessible resource. Known from the auth context alone, so it is decided before anything loads.
-  if (isMember && hasReadAccess) {
+  // A viewer who may only read this survey may not edit it, and 404s like any other inaccessible
+  // resource. Known from the auth context alone, so it is decided before anything loads.
+  if (isReadOnly) {
     return notFound();
   }
 
@@ -245,7 +244,7 @@ export const SurveyEditorPage = async (props: {
       finishedResponseCount={finishedResponseCount}
       membershipRole={currentUserMembership.role}
       workspacePermission={workspacePermission}
-      canManageWorkspace={canManage}
+      canManageWorkspace={canManageWorkspace}
       colors={SURVEY_BG_COLORS}
       segments={segments}
       isUserTargetingAllowed={isUserTargetingAllowed}

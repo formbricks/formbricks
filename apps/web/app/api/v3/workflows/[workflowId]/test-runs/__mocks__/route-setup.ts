@@ -89,6 +89,7 @@ vi.mock("@/lib/response/service", () => ({ getResponse: mocks.getResponse }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: mocks.getSurvey }));
 // Survey visibility (ENG-3282): an organization administrator sees every survey; anyone else not the
 // surveys listed in `db.hiddenSurveyIds`.
+vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: () => Promise.resolve(true) }));
 vi.mock("@/lib/authorization", () => ({ can: mocks.isOrganizationAdmin }));
 vi.mock("@/modules/ee/workflows/lib/secret-headers/workflow-secret-store", () => ({
   loadWorkflowSecretValues: async () => new Map(),
