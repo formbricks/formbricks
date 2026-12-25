@@ -4,10 +4,10 @@ import { type ColumnDef, type SortingState, getCoreRowModel, useReactTable } fro
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
-import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import {
   type TCellTextContext,
   getResponseTableCellText,
+  readResponseTableColumn,
   splitSentiments,
 } from "@/modules/ee/analysis/lib/response-table/cell-text";
 import {
@@ -20,7 +20,7 @@ import {
   type TResponseTableColumn,
   type TResponseTableSort,
 } from "@/modules/ee/analysis/lib/response-table/query";
-import { SENTIMENT_DIMENSION_ID, getTranslatedFieldLabel } from "@/modules/ee/analysis/lib/schema-definition";
+import { SENTIMENT_DIMENSION_ID } from "@/modules/ee/analysis/lib/schema-definition";
 import { Badge } from "@/modules/ui/components/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 import { ListTable } from "@/modules/ui/components/table-toolbar";
@@ -86,13 +86,11 @@ const toColumnDef = (
 ): ColumnDef<TResponseTableRow> => {
   const { t } = context;
   const column = columns.find((candidate) => candidate.id === id);
-  const field = column?.type === "field" ? column.field : undefined;
+  const { header, field } = readResponseTableColumn({ id, label }, columns, t);
   const isComment = column?.type === "answer" && column.answerType === "text";
   return {
     id,
-    // The server names an unnamed field in English; an embedded key's name is its own in every language.
-    header:
-      field && !column?.label && !isEmbeddedMemberName(field) ? getTranslatedFieldLabel(field, t) : label,
+    header,
     accessorFn: (row) => row.cells[id],
     size: getColumnWidth(type, isComment),
     enableSorting: sortable,

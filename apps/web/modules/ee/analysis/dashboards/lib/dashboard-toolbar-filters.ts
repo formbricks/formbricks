@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { HUB_EMOTION_VALUES, HUB_SENTIMENT_VALUES } from "@formbricks/types/feedback-source";
+import type { TV3DashboardFilterFields } from "@/app/api/v3/dashboards/lib/resources";
 import {
   FILTER_FIELD_GROUP,
   type TTopicFilterField,
@@ -274,6 +275,44 @@ export const pinnedOnlyFields = (
     if (!first || (!picksFromList(first) && picksFromList(filter))) byField.set(filter.field, filter);
   }
   return [...byField.values()].map(({ field, label, operator }) => ({ name: field, key: label, operator }));
+};
+
+/** The fields a dashboard's filters can use, as `GET …/filter-fields` lists them. */
+export type TDashboardFilterFields = {
+  embeddedFields: TEmbeddedChartField[];
+  /** The embedded-data keys that are numbers on this dashboard, by member. */
+  numericFields: ReadonlySet<string>;
+  /** The topic fields, listed when a chart's dataset has an active taxonomy (ENG-6990). */
+  topicFields: TTopicFilterField[];
+};
+
+export const toFilterFields = (data: TV3DashboardFilterFields): TDashboardFilterFields => ({
+  // A label equal to the key carries no rename; keep it off so the key stays the fallback.
+  embeddedFields: data.fields.map(({ name, key, label }) => ({
+    name,
+    key,
+    ...(label && label !== key ? { label } : {}),
+  })),
+  numericFields: new Set(data.fields.flatMap(({ name, type }) => (type === "number" ? [name] : []))),
+  topicFields: data.topicFields.map(({ name }) => ({ name })),
+});
+
+/** The operators that compare an embedded-data key as a number. */
+const NUMBER_OPERATORS: readonly TDashboardFilterOperator[] = ["gt", "gte", "lt", "lte"];
+
+/** The fields the filter bar names: those anyone may filter by, and the keys only an Open filter offers. */
+export const withPinnedFields = (
+  { embeddedFields, numericFields, topicFields }: TDashboardFilterFields,
+  pinnedOnly: ReturnType<typeof pinnedOnlyFields>
+) => {
+  const namesWith = (operators: readonly TDashboardFilterOperator[]): string[] =>
+    pinnedOnly.filter(({ operator }) => operators.includes(operator)).map(({ name }) => name);
+  return {
+    embeddedFields: [...embeddedFields, ...pinnedOnly],
+    topicFields,
+    numericFields: new Set([...numericFields, ...namesWith(NUMBER_OPERATORS)]),
+    notEqualsFields: new Set(namesWith(["notEquals"])),
+  };
 };
 
 /** The toolbar's filters as the dashboard takes them. One with an operator it has no name for is left out. */

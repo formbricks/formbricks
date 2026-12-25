@@ -41,6 +41,7 @@ export {
   type TAppDashboardChartData,
   VIEW_AS_PARAM,
   getDashboard,
+  fetchDashboardExport,
   getDashboardChartData,
   listDashboardFilterFields,
   listDashboardFilterValues,

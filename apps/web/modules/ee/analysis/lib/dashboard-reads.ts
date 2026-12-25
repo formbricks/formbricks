@@ -5,6 +5,7 @@ import type {
   TV3DashboardResource,
   TV3DashboardWidget,
 } from "@/app/api/v3/dashboards/lib/resources";
+import { type TApiFile, fetchApiFile } from "@/modules/api/lib/api-file";
 import { getApiData } from "@/modules/api/lib/internal-api-client";
 import {
   type TDashboardFilterState,
@@ -170,6 +171,28 @@ export const getDashboardChartData = async ({
   const url = withViewAs(search ? `${base}?${search}` : base, viewAs);
   const data = await getApiData<TV3DashboardChartData>(url, { signal });
   return { ...toAppChartData(data), unfilterableFilters: data.unfilterableFilters };
+};
+
+/** The dashboard's data as an Excel file, read with the date range and filters its charts are read with. */
+export const fetchDashboardExport = ({
+  dashboardId,
+  viewAs,
+  dateRange,
+  filters,
+  signal,
+}: {
+  dashboardId: string;
+  viewAs?: string | null;
+  dateRange?: TChartDateRangeInput;
+  filters?: readonly TDashboardFilterState[];
+  signal?: AbortSignal;
+}): Promise<TApiFile> => {
+  const search = dashboardReadParams(dateRange, filters).toString();
+  const base = `${dashboardPath(dashboardId)}/export`;
+  return fetchApiFile(withViewAs(search ? `${base}?${search}` : base, viewAs), {
+    fallbackFileName: "dashboard.xlsx",
+    signal,
+  });
 };
 
 /**

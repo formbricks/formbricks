@@ -3,9 +3,11 @@ import { formatDateTimeForDisplay, formatStoredDateValue } from "@/lib/utils/dat
 import {
   SENTIMENT_DIMENSION_ID,
   getTranslatedDimensionValueLabel,
+  getTranslatedFieldLabel,
 } from "@/modules/ee/analysis/lib/schema-definition";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
-import type { TResponseTableCellType } from "./query";
+import { isEmbeddedMemberName } from "../embedded-data-fields";
+import type { TResponseTableCellType, TResponseTableColumn } from "./query";
 
 /** What reading a cell takes: the reader's language, and the organization's reporting time zone. */
 export type TCellTextContext = { t: TFunction; locale: string; timeZone: string };
@@ -43,4 +45,19 @@ export const getResponseTableCellText = (
   }
   if (type === "date") return formatStoredDateValue(text, locale, timeZone) ?? text;
   return field ? getFieldValueText(field, text, t) : text;
+};
+
+/**
+ * What heads a column the server described, and the field its cells are read by. The server names an unnamed
+ * field in English; an embedded key's name is its own in every language.
+ */
+export const readResponseTableColumn = (
+  { id, label }: { id: string; label: string },
+  columns: readonly TResponseTableColumn[],
+  t: TFunction
+): { header: string; field: string | undefined } => {
+  const column = columns.find((candidate) => candidate.id === id);
+  const field = column?.type === "field" ? column.field : undefined;
+  const isUnnamed = field !== undefined && !column?.label && !isEmbeddedMemberName(field);
+  return { header: isUnnamed ? getTranslatedFieldLabel(field, t) : label, field };
 };

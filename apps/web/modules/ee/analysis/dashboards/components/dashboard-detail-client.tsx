@@ -39,6 +39,7 @@ import { useDashboardToolbarFilters } from "../hooks/use-dashboard-toolbar-filte
 import { useDashboardViewFilters } from "../hooks/use-dashboard-view-filters";
 import { useDashboardViewModeWrites } from "../hooks/use-dashboard-view-mode-writes";
 import { useDashboardViewerAccessMatch } from "../hooks/use-dashboard-viewer-access-match";
+import { useDownloadDashboard } from "../hooks/use-download-dashboard";
 import { useEditHotkey } from "../hooks/use-edit-hotkey";
 import { useLockedDashboardFilters } from "../hooks/use-locked-dashboard-filters";
 import { useOpenDashboardFilters } from "../hooks/use-open-dashboard-filters";
@@ -238,6 +239,11 @@ function DashboardDetailView({
   });
 
   const topicPicker = useTopicPicker(viewFilters, editor.isEditing);
+  const { download, isDownloading } = useDownloadDashboard({
+    dashboardId: dashboard.id,
+    dateRange: viewFilters.dateRange,
+    filters: viewFilters.filters,
+  });
 
   // The filter bar acts on the dashboard's charts, on every page; the grid shows the selected page.
   const hasCharts = datasetIds.length > 0;
@@ -273,6 +279,8 @@ function DashboardDetailView({
               hasChanges={editor.hasChanges}
               isReadOnly={isReadOnly}
               onRefresh={refreshCharts}
+              onDownload={download}
+              isDownloading={isDownloading}
               onAddChart={() => setIsAddChartsOpen(true)}
               onAddBlock={editor.handleAddBlock}
               editHotkey={EDIT_HOTKEY}

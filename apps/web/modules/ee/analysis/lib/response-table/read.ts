@@ -32,6 +32,7 @@ const MAX_CURSOR_OFFSET = 1_000_000;
 
 const RECORD_ID = "FeedbackRecords.id";
 const RESPONSE_ID = "FeedbackRecords.responseId";
+const RESPONSES = "FeedbackRecords.uniqueResponses";
 const FIELD_ID = "FeedbackRecords.fieldId";
 const FIELD_LABEL = "FeedbackRecords.fieldLabel";
 const FIELD_TYPE = "FeedbackRecords.fieldType";
@@ -318,6 +319,15 @@ export const readResponseTablePage = async ({
     rowIds,
     hasMore: groups.length > limit,
   };
+};
+
+/** How many responses match a table's filters and dates, however many are read. */
+export const countResponses = async (
+  { filters, timeDimensions }: Pick<TResponseTableQuery, "filters" | "timeDimensions">,
+  run: TRunQuery
+): Promise<number> => {
+  const [row] = await run({ measures: [RESPONSES], filters, timeDimensions });
+  return Number(row?.[RESPONSES] ?? 0);
 };
 
 /** What decides which rows a table shows and in what order: a cursor is good for one such reading only. */

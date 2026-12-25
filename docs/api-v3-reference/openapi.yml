@@ -9296,6 +9296,160 @@ paths:
         - sessionAuth: []
         - apiKeyAuth: []
         - bearerAuth: []
+  /api/v3/dashboards/{dashboardId}/export:
+    get:
+      operationId: exportDashboardV3
+      summary: Download a dashboard's data as an Excel file
+      description: |
+        The data of every chart on the dashboard pages the caller can open, as one `.xlsx` file. The first
+        sheet lists the date range and filters the numbers were read with; then comes one sheet per chart, in
+        the order of the pages. A chart on several pages has one sheet that names them all.
+
+        Every chart is read as `GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data` reads it, with the
+        same date range, filters and access: a Dashboard Viewer's file holds the data within their access, and
+        `viewAs` exports what that member sees. As on that endpoint, the values an Open filter is pinned with
+        are not applied unless the request sends them; its row then reads All.
+
+        - A Big number with a comparison has the earlier value and the dates of both periods.
+        - A Response table holds up to 5,000 responses in its saved order. When there are more, its sheet says
+          so: "First 5,000 of 12,400 responses".
+        - A chart that cannot be read has a sheet saying why, and the rest of the file is still delivered.
+        - Labels and dates are in the language of the person downloading (English for an API key) and in the
+          organization's reporting time zone. Numbers are numbers; every other cell is text, never a formula.
+
+        Needs read access to the dashboard's workspace. Limited to 20 downloads per 10 minutes and one at a
+        time per user or API key. Its chart queries also count against the chart-query budget. Each download is
+        recorded in the audit log. There is no MCP tool for it.
+      tags:
+        - V3 Dashboards
+      parameters:
+        - $ref: '#/components/parameters/DashboardIdPath'
+        - $ref: '#/components/parameters/DashboardDateRangeQuery'
+        - $ref: '#/components/parameters/DashboardDateFromQuery'
+        - $ref: '#/components/parameters/DashboardDateToQuery'
+        - $ref: '#/components/parameters/DashboardFilterRulesQuery'
+        - $ref: '#/components/parameters/DashboardFilterPicksQuery'
+        - $ref: '#/components/parameters/ViewAsQuery'
+      responses:
+        '200':
+          description: The Excel file, sent whole
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - no-store
+              example: no-store
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - nosniff
+              example: nosniff
+            Content-Disposition:
+              required: true
+              schema:
+                type: string
+              description: Names the file after the dashboard, in UTF-8 with an ASCII fallback
+              example: attachment; filename="NPS Overview.xlsx"; filename*=UTF-8''NPS%20Overview.xlsx
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3DashboardsForbidden'
+        '422':
+          description: The date range, a filter or its picks are not valid.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Unprocessable Content
+                status: 422
+                detail: The date range is not valid
+                code: unprocessable_content
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                invalid_params:
+                  - name: from
+                    reason: Must not be after to.
+        '429':
+          description: 'Too Many Requests: more than 20 downloads in 10 minutes, or one is still running. `Retry-After` says when to retry.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds until a retry can succeed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+        '503':
+          description: The server is busy with other downloads. `Retry-After` says when to retry.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds until a retry can succeed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/dashboards/{dashboardId}/filter-fields:
     get:
       operationId: listDashboardFilterFieldsV3

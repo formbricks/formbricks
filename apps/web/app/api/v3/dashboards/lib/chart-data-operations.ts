@@ -14,6 +14,7 @@ import {
 } from "@/app/api/v3/charts/lib/query-run";
 import type { TV3ChartData } from "@/app/api/v3/charts/lib/resources";
 import {
+  type TWholeResponseTable,
   answerEmptyResponseTable,
   responseTablePagingOf,
 } from "@/app/api/v3/charts/lib/response-table-operations";
@@ -29,31 +30,25 @@ import {
   problemForbidden,
   problemNotFound,
   problemUnauthorized,
-  problemUnprocessableContent,
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { resolveChartType } from "@/modules/ee/analysis/charts/lib/chart-utils";
 import {
-  findPickIssues,
   resolvePicksForDataset,
   withLockedFilters,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-picks";
-import { resolveFilterRules } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-rules";
-import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { getDatasetFieldMatcher } from "@/modules/ee/analysis/dashboards/lib/dataset-fields";
 import { chartExcludesTextAnswers } from "@/modules/ee/analysis/dashboards/lib/enrichment-filters";
-import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import { splitTopicFilters } from "@/modules/ee/analysis/lib/key-drivers/topic-picks";
 import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import { getViewerAccessClaimForDataset } from "@/modules/ee/dashboard-access/lib/viewer-data-access";
 import { getReadablePageIdsCached, refuseUnlessDashboardOpenable } from "./dashboard-read-access";
-import { refuseNonNumericComparisons } from "./numeric-filter-fields";
 import { getDashboardReadPrincipal, withCachedDashboardDecision } from "./read-decision-cache";
+import { checkRequestFilters } from "./request-filters";
 import type { TV3DashboardChartData } from "./resources";
 import type { TV3DashboardChartDataQuery } from "./schemas";
-import { getDashboardChartsRow, keepChartsOnPages } from "./service";
+import { getDashboardChartsRow } from "./service";
 import { refuseUnreadableLockedFilters } from "./unreadable-locked-filters";
-import { refuseUngroupedFieldsForViewer } from "./viewer-filter-fields";
 
 /**
  * Dashboard-bound reads: a chart's data, and a dashboard filter's value list, read through the dashboard
@@ -136,40 +131,6 @@ const chartNotOnDashboard = (chartId: string, { requestId, instance }: TV3ChartO
   problemNotFound(requestId, "Chart", chartId, instance);
 
 /**
- * A viewer's own filters may name only the embedded data the dashboard's charts group by — the charts on
- * the pages they open — or an Open filter pins. A chart-data read carries one chart, so the dashboard's others are read for it,
- * and only when an embedded key is named.
- */
-const refuseUngroupedViewerFilters = async (
-  access: TDashboardsAccessContext,
-  dashboardId: string,
-  requestFilters: readonly Pick<TDashboardFilter, "field" | "operator">[],
-  context: TV3ChartOperationContext
-): Promise<Response | null> => {
-  if (!access.asDashboardViewer || !requestFilters.some(({ field }) => isEmbeddedMemberName(field))) {
-    return null;
-  }
-  const all = await getDashboardChartsRow(dashboardId);
-  const visible = all
-    ? keepChartsOnPages(
-        all,
-        await getReadablePageIdsCached(
-          access,
-          all,
-          all.widgets.flatMap(({ pageIds }) => pageIds),
-          context
-        )
-      )
-    : null;
-  return refuseUngroupedFieldsForViewer(
-    access,
-    requestFilters,
-    { widgets: visible?.widgets ?? [], openFilters: visible?.openFilters },
-    context
-  );
-};
-
-/**
  * `GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data` → 200 `{ data: { rows, optionLabels,
  * fieldLabels, memberLabels, query, unfilterableFilters } }`.
  *
@@ -189,11 +150,14 @@ export async function getV3DashboardChartData({
   dashboardId,
   chartId,
   query,
+  wholeTable,
   ...context
 }: TV3ChartOperationContext & {
   dashboardId: string;
   chartId: string;
   query: TV3DashboardChartDataQuery;
+  /** Read a Response table in one go, for a download, instead of its first page. */
+  wholeTable?: TWholeResponseTable;
 }): Promise<Response> {
   const log = logger.withContext({ requestId: context.requestId, dashboardId, chartId });
 
@@ -226,37 +190,9 @@ export async function getV3DashboardChartData({
 
     // The caller's own filters, named by the request. The dashboard's locked ones are added after these
     // are checked: they were checked when an editor saved them.
-    const { filters: requestFilters, issues: filterIssues } = resolveFilterRules(query.rules);
-    if (filterIssues.length > 0) {
-      return problemUnprocessableContent(context.requestId, "The filters are not valid", {
-        instance: context.instance,
-        invalid_params: filterIssues,
-      });
-    }
-    // A viewer's own filters may name only the embedded data the dashboard's charts group by. This read
-    // carries one chart, so the dashboard's others are read for it, and only when an embedded key is named.
-    const ungrouped = await refuseUngroupedViewerFilters(access, dashboardId, requestFilters, context);
-    if (ungrouped) return ungrouped;
-    // A number comparison on an embedded-data key holds only where the key is a number on this dashboard.
-    const nonNumeric = await refuseNonNumericComparisons(requestFilters, {
-      workspaceId: access.workspaceId,
-      datasetIds: async () =>
-        ((await getDashboardChartsRow(dashboardId))?.widgets ?? []).map(
-          ({ chart: widgetChart }) => widgetChart.feedbackDirectoryId
-        ),
-      requestId: context.requestId,
-      instance: context.instance,
-    });
-    if (nonNumeric) return nonNumeric;
-    // Picks are checked before any query: a value its field cannot hold, or more than the total budget,
-    // is the caller's to fix (422), not a Cube failure (C6, C9).
-    const pickIssues = findPickIssues(requestFilters, query.picks ?? {});
-    if (pickIssues.length > 0) {
-      return problemUnprocessableContent(context.requestId, "The filter picks are not valid", {
-        instance: context.instance,
-        invalid_params: pickIssues,
-      });
-    }
+    const requested = await checkRequestFilters(query, { access, dashboardId, context });
+    if (requested instanceof Response) return requested;
+    const { filters: requestFilters } = requested;
     // Key drivers compares every Topic, so the caller's own Topic filters are left out of it (ADR-0026).
     const type = resolveChartType(chart.type);
     const topicFilters =
@@ -323,6 +259,7 @@ export async function getV3DashboardChartData({
       respond,
       context,
       paging: responseTablePagingOf(query),
+      wholeTable,
       ignoredTopicFilters: { filters: topicFilters.ignored, picks },
       viewerAccess:
         (await getViewerAccessClaimForDataset(getViewerAccessReader(access), chart.feedbackDirectoryId)) ??

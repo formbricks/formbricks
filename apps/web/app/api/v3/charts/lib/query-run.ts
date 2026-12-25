@@ -43,6 +43,14 @@ export const holdChartQuerySlot = <T>(
 ): Promise<{ value: T } | { refused: Response }> =>
   holdV3OperationSlot({ config: rateLimitConfigs.api.v3ChartQueriesInFlight, ...context }, query);
 
+/** Every slot stayed taken for one query of an operation that runs several; `response` says so to the caller. */
+export class ChartQuerySlotRefusedError extends Error {
+  constructor(readonly response: Response) {
+    super("Every chart query slot stayed taken");
+    this.name = "ChartQuerySlotRefusedError";
+  }
+}
+
 /**
  * A chart query that could not run: Cube unreachable, rejected, or out of time. Cube's own error never
  * reaches the caller — it can name members or infrastructure — only whether it timed out.

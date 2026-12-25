@@ -5,23 +5,16 @@ import { useTranslation } from "react-i18next";
 import type { TChartDateRangeInput } from "@/modules/ee/analysis/lib/api-client";
 import type { TFilterProperty, TTableFilter } from "@/modules/ui/components/table-toolbar/lib/types";
 import type { TDashboardFilterState } from "../lib/dashboard-filter-state";
-import type { TDashboardFilterOperator, TOpenDashboardFilter } from "../lib/dashboard-filters";
+import type { TOpenDashboardFilter } from "../lib/dashboard-filters";
 import {
   buildToolbarProperties,
   fromToolbarFilters,
   pinnedOnlyFields,
   toToolbarFilters,
+  withPinnedFields,
 } from "../lib/dashboard-toolbar-filters";
 import { useDashboardViewAs } from "./dashboard-view-as";
 import { useDashboardEmbeddedFields } from "./use-dashboard-embedded-fields";
-
-/** The operators that compare an embedded-data key as a number. */
-const NUMBER_OPERATORS: readonly TDashboardFilterOperator[] = ["gt", "gte", "lt", "lte"];
-
-const namesWith = (
-  fields: ReturnType<typeof pinnedOnlyFields>,
-  operators: readonly TDashboardFilterOperator[]
-): string[] => fields.filter(({ operator }) => operators.includes(operator)).map(({ name }) => name);
 
 /**
  * A dashboard's filters for the table toolbar: its properties (the charts' datasets' dimensions and
@@ -47,35 +40,25 @@ export const useDashboardToolbarFilters = ({
 }>) => {
   const { t } = useTranslation();
   const viewAs = useDashboardViewAs();
-  const fields = useDashboardEmbeddedFields({ dashboardId, datasetIds });
+  const { embeddedFields, topicFields, numericFields } = useDashboardEmbeddedFields({
+    dashboardId,
+    datasetIds,
+  });
   const pinnedOnly = useMemo(
-    () => pinnedOnlyFields(openFilters, fields.embeddedFields),
-    [openFilters, fields.embeddedFields]
+    () => pinnedOnlyFields(openFilters, embeddedFields),
+    [openFilters, embeddedFields]
   );
   const allProperties = useMemo(
     () =>
       buildToolbarProperties({
         t,
-        embeddedFields: [...fields.embeddedFields, ...pinnedOnly],
-        topicFields: fields.topicFields,
-        numericFields: new Set([...fields.numericFields, ...namesWith(pinnedOnly, NUMBER_OPERATORS)]),
-        notEqualsFields: new Set(namesWith(pinnedOnly, ["notEquals"])),
+        ...withPinnedFields({ embeddedFields, topicFields, numericFields }, pinnedOnly),
         dashboardId,
         viewAs,
         filters,
         dateRange,
       }),
-    [
-      t,
-      fields.embeddedFields,
-      pinnedOnly,
-      fields.topicFields,
-      fields.numericFields,
-      dashboardId,
-      viewAs,
-      filters,
-      dateRange,
-    ]
+    [t, embeddedFields, topicFields, numericFields, pinnedOnly, dashboardId, viewAs, filters, dateRange]
   );
   // What this person can add a filter on themselves: a key only an Open filter offers takes no other.
   const properties = useMemo(() => {

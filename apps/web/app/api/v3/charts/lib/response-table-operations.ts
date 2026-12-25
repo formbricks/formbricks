@@ -21,6 +21,7 @@ import {
 } from "@/modules/ee/analysis/lib/response-table/query";
 import {
   type TResponseTablePage,
+  countResponses,
   decodeResponseTableCursor,
   encodeResponseTableCursor,
   readResponseTablePage,
@@ -36,6 +37,7 @@ import type { TV3ChartOperationContext } from "./access";
 import { loadDatasetChartFields } from "./dataset-fields";
 import { refuseChartQuery } from "./problems";
 import {
+  ChartQuerySlotRefusedError,
   cubeFailure,
   getOrganizationReportingTimeZone,
   validatePicks,
@@ -52,6 +54,19 @@ import type { TV3ChartData, TV3ResponseTable } from "./resources";
 
 /** Which rows of a table a read asks for: another order than the saved one, and the page to start from. */
 export type TResponseTablePaging = { sort?: unknown; cursor?: string };
+
+/**
+ * A table read in one go, up to `maxResponses`, for a download. It takes far more queries than a page, so
+ * each holds a slot of its own, waiting for one through `holdSlot`, which throws
+ * `ChartQuerySlotRefusedError` when it gives up.
+ */
+export type TWholeResponseTable = {
+  maxResponses: number;
+  holdSlot: <T>(context: TV3ChartOperationContext, query: () => Promise<T>) => Promise<T>;
+};
+
+/** A table's data as this read hands it over: a whole table that was cut also says how many responses match. */
+type TReadTableData = TV3ChartData & { table?: { totalResponses?: number } };
 
 /** The paging a data route's query asks for; the operation checks it (422). */
 export const responseTablePagingOf = (query: {
@@ -188,6 +203,7 @@ export const runV3ResponseTable = async ({
   context,
   extraFilters,
   paging = {},
+  whole,
   respond,
   viewerAccess,
 }: {
@@ -200,7 +216,8 @@ export const runV3ResponseTable = async ({
   context: TV3ChartOperationContext;
   extraFilters: readonly TCubeFilter[];
   paging?: TResponseTablePaging;
-  respond: (data: TV3ChartData) => object;
+  whole?: TWholeResponseTable;
+  respond: (data: TReadTableData) => object;
   viewerAccess?: { claim: TCubeViewerAccessClaim; embeddedKeys: readonly string[] };
 }): Promise<Response> => {
   const validated = validateResponseTableQuery(query, { legacyDateRanges: true, dataset });
@@ -237,20 +254,29 @@ export const runV3ResponseTable = async ({
       viewerAccess,
     });
 
-  return withChartQuerySlot(context, async () => {
+  const read = async (): Promise<Response> => {
     try {
-      const read = await readResponseTablePage({
+      const runOne: typeof run = whole ? (cubeQuery) => whole.holdSlot(context, () => run(cubeQuery)) : run;
+      const table = await readResponseTablePage({
         query: runnable,
         offset: page.offset,
-        limit: RESPONSE_TABLE_PAGE_SIZE,
+        limit: whole?.maxResponses ?? RESPONSE_TABLE_PAGE_SIZE,
         embeddedKeys: embeddedKeysOf(dataset),
-        run,
+        run: runOne,
       });
-      const data = toResponseTableData(runnable, read, { dataset, offset: page.offset, timeZone });
+      const data = toResponseTableData(runnable, table, { dataset, offset: page.offset, timeZone });
+      if (whole && data.table && table.hasMore) {
+        const totalResponses = await countResponses(runnable, runOne);
+        return successResponse(respond({ ...data, table: { ...data.table, totalResponses } }), {
+          requestId: context.requestId,
+        });
+      }
       return successResponse(respond(data), { requestId: context.requestId });
     } catch (error) {
       if (error instanceof CubeQueryError) return cubeFailure(error, context);
+      if (error instanceof ChartQuerySlotRefusedError) return error.response;
       throw error;
     }
-  });
+  };
+  return whole ? read() : withChartQuerySlot(context, read);
 };

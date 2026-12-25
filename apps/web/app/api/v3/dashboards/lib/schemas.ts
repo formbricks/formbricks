@@ -587,6 +587,20 @@ export const ZV3DashboardChartDataQuery = z.preprocess(
 );
 export type TV3DashboardChartDataQuery = z.infer<typeof ZV3DashboardChartDataQuery>;
 
+/** A dashboard's download, narrowed like its charts. */
+export const ZV3DashboardExportQuery = z.preprocess(
+  splitPickParams,
+  z
+    .object({
+      ...dashboardDateRange,
+      ...viewAsParam,
+      rules: ZDashboardFilterRules.optional(),
+      picks: ZDashboardFilterPicks.optional(),
+    })
+    .strict()
+);
+export type TV3DashboardExportQuery = z.infer<typeof ZV3DashboardExportQuery>;
+
 /** A filter's value list: narrowed like the charts, and by a case-insensitive `search`. */
 export const ZV3DashboardFilterValuesQuery = z.preprocess(
   splitPickParams,

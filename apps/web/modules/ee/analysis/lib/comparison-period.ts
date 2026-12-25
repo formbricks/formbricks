@@ -60,6 +60,19 @@ const toInstants = ([from, to]: [Date, Date]): TPeriod => ({
   to: to.toISOString(),
 });
 
+/** The days a date range covers in the reporting zone, or null for a relative one only Cube can read. */
+export const resolvePeriod = (
+  dateRange: string | [string, string],
+  { timeZone, now = new Date() }: TDateClock
+): TPeriod | null => {
+  if (Array.isArray(dateRange)) {
+    return dateRange.every(isRealIsoDate) ? { from: dateRange[0], to: dateRange[1] } : null;
+  }
+  const range = resolveDateRangePreset(dateRange, timeZone, now);
+  if (!range) return null;
+  return isSubDayDateRangePreset(dateRange) ? toInstants(range) : toDays(range);
+};
+
 /**
  * The days a date range covers in the reporting zone, and the earlier days it is compared with. Null for
  * a relative range only Cube can read (one older charts were saved with), which has no dates to move.

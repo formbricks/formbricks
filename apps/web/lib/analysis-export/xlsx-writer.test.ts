@@ -111,6 +111,46 @@ describe("createXlsxWorkbook", () => {
     expect(sheetXml).toContain('<autoFilter ref="A1:B1"/>');
   });
 
+  test("lines above the header move the table down, frozen and filtered from its header on", async () => {
+    const workbook = createXlsxWorkbook();
+    const intro = ["NPS", "=1+1"];
+    workbook.addSheet("NPS", ["a", "b"], { intro }).addRow(["x", 1]);
+    workbook.addSheet("Failed", [], { intro: ["CSAT", "Failed to load"] });
+    const buffer = await workbook.toBuffer();
+    const book = readBack(buffer);
+    expect(xlsx.utils.sheet_to_json(book.Sheets.NPS, { header: 1 })).toEqual([
+      ["NPS"],
+      ["=1+1"],
+      ["a", "b"],
+      ["x", 1],
+    ]);
+    expect(book.Sheets.NPS.A2.f).toBeUndefined();
+    expect(book.Sheets.NPS["!autofilter"]).toEqual({ ref: "A3:B4" });
+    const [sheet] = readZip(buffer).filter(({ name }) => name === "xl/worksheets/sheet1.xml");
+    expect(sheet.data.toString("utf8")).toContain('ySplit="3" topLeftCell="A4"');
+    expect(xlsx.utils.sheet_to_json(book.Sheets.Failed, { header: 1 })).toEqual([
+      ["CSAT"],
+      ["Failed to load"],
+    ]);
+    expect(book.Sheets.Failed["!autofilter"]).toBeUndefined();
+  });
+
+  test("a column made to fit is as wide as its longest cell, up to a point", async () => {
+    const workbook = createXlsxWorkbook();
+    const row = ["Dec 24, 2026, 5:13 PM", 3, "x".repeat(500)];
+    workbook
+      .addSheet("Fitted", ["When", "A longer title than its cells", "Comment"], { fitColumns: true })
+      .addRow(row);
+    workbook.addSheet("Plain", ["When"]).addRow([row[0]]);
+    const xml = Object.fromEntries(
+      readZip(await workbook.toBuffer()).map(({ name, data }) => [name, data.toString("utf8")])
+    );
+    const widths = (sheet: string) =>
+      [...xml[sheet].matchAll(/ width="(\d+)"/g)].map(([, width]) => Number(width));
+    expect(widths("xl/worksheets/sheet1.xml")).toEqual([23, 31, 60]);
+    expect(widths("xl/worksheets/sheet2.xml")).toEqual([10]);
+  });
+
   test("text over Excel's 32,767 character cell limit is cut so the file still opens", async () => {
     const buffer = await build([{ name: "S", header: ["a"], rows: [["x".repeat(40000)]] }]);
     expect(String(readBack(buffer).Sheets.S.A2.v)).toHaveLength(32767);

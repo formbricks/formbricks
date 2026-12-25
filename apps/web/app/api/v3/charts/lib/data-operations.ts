@@ -50,6 +50,7 @@ import {
 import type { TV3ChartComparison, TV3ChartData } from "./resources";
 import {
   type TResponseTablePaging,
+  type TWholeResponseTable,
   responseTablePagingOf,
   runV3ResponseTable,
 } from "./response-table-operations";
@@ -169,6 +170,7 @@ export async function runV3ChartQuery({
   respond = (data) => data,
   viewerAccess,
   paging,
+  wholeTable,
   ignoredTopicFilters,
 }: {
   access: V3WorkspaceContext;
@@ -193,6 +195,8 @@ export async function runV3ChartQuery({
   viewerAccess?: NonNullable<Parameters<typeof runChartQuery>[0]["viewerAccess"]>;
   /** The order and page of a Response table; every other chart has neither. */
   paging?: TResponseTablePaging;
+  /** Read a Response table in one go instead of a page of it. */
+  wholeTable?: TWholeResponseTable;
   /** The caller's Topic filters a Key drivers chart was read without. */
   ignoredTopicFilters?: TIgnoredTopicFilters;
 }): Promise<Response> {
@@ -223,6 +227,7 @@ export async function runV3ChartQuery({
       context,
       extraFilters,
       paging,
+      whole: wholeTable,
       respond,
       viewerAccess,
     });
