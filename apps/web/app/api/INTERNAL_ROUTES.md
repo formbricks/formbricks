@@ -62,8 +62,10 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/languages/{languageId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/languages/[languageId]/route.ts` |
 | `/api/internal/languages/{languageId}/surveys` | GET | session | dashboard | `/api/internal` | `app/api/internal/languages/[languageId]/surveys/route.ts` |
 | `/api/internal/license-checks` | POST | session | dashboard | `/api/internal` | `app/api/internal/license-checks/route.ts` |
+| `/api/internal/link-survey-continuation-checks` | POST | none | dashboard | `/api/internal` | `app/api/internal/link-survey-continuation-checks/route.ts` |
 | `/api/internal/link-survey-continuations` | POST | none | dashboard | `/api/internal` | `app/api/internal/link-survey-continuations/route.ts` |
 | `/api/internal/link-survey-pin-verifications` | POST | none | dashboard | `/api/internal` | `app/api/internal/link-survey-pin-verifications/route.ts` |
+| `/api/internal/link-survey-restarts` | POST | none | dashboard | `/api/internal` | `app/api/internal/link-survey-restarts/route.ts` |
 | `/api/internal/link-survey-verification-emails` | POST | none | dashboard | `/api/internal` | `app/api/internal/link-survey-verification-emails/route.ts` |
 | `/api/internal/matrix-questions` | GET | session | dashboard | `/api/internal` | `app/api/internal/matrix-questions/route.ts` |
 | `/api/internal/mcp-grants` | GET | session | dashboard | `/api/internal` | `app/api/internal/mcp-grants/route.ts` |
@@ -119,6 +121,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/segments/{segmentId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/segments/[segmentId]/copies/route.ts` |
 | `/api/internal/signups` | POST | none | dashboard | `/api/internal` | `app/api/internal/signups/route.ts` |
 | `/api/internal/survey-invite-opens` | POST | none | dashboard | `/api/internal` | `app/api/internal/survey-invite-opens/route.ts` |
+| `/api/internal/survey-invite-restarts` | POST | none | dashboard | `/api/internal` | `app/api/internal/survey-invite-restarts/route.ts` |
 | `/api/internal/survey-retention/{surveyId}` | GET | session | dashboard | `/api/internal` | `app/api/internal/survey-retention/[surveyId]/route.ts` |
 | `/api/internal/surveys/{surveyId}` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/route.ts` |
 | `/api/internal/surveys/{surveyId}/brand-kit` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/brand-kit/route.ts` |

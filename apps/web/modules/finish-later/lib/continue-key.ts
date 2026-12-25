@@ -54,3 +54,18 @@ export const findResponseByContinueKey = async (key: string): Promise<TResponseO
   const { continueKeyHash, ...row } = response;
   return { ...row, isKeyValid: constantTimeEqual(continueKeyHash ?? "", hashSha256(secret)) };
 };
+
+/**
+ * Ends a key on the server (Restart): from then on nobody gets the response's answers back with it. The response
+ * itself didn't change, so its `updated_at` stays: a teammate would otherwise see it as just edited. A wrong key,
+ * or one of another distribution, changes nothing.
+ */
+export const endContinueKey = async (key: string, distributionId: string): Promise<void> => {
+  const [, responseId, secret] = KEY_SHAPE.exec(key) ?? [];
+  if (!responseId) return;
+  await prisma.$executeRaw`
+    UPDATE "Response" SET "continueKeyHash" = NULL
+    WHERE "id" = ${responseId}
+      AND "distributionId" = ${distributionId}
+      AND "continueKeyHash" = ${hashSha256(secret)}`;
+};
