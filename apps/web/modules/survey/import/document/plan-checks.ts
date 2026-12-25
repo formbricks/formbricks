@@ -161,7 +161,7 @@ export const collapseWhitespace = (text: string): string => text.replaceAll(/\s+
  */
 export class DocumentPlanContext {
   private readonly lineIndex = new Map<string, number>();
-  private readonly cellLine = new Map<string, number>();
+  private readonly cellPositions = new Map<string, { line: number; column: string }>();
   // A sheet is one grid (undefined), while each Word or Markdown table has its own key.
   private readonly gridColumns = new Map<string | undefined, Set<string>>();
   languages: TDocumentLanguages | null = null;
@@ -174,21 +174,29 @@ export class DocumentPlanContext {
       // are A1, B2, ... and table keys append the column (C1, C2, ...) to the row key.
       const columns = this.gridColumns.get(line.table) ?? new Set<string>();
       for (const cell of line.cells) {
-        this.cellLine.set(cell.key, index);
-        columns.add(line.table ? cell.key.slice(line.key.length) : cell.key.replace(/\d+$/u, ""));
+        const column = line.table ? cell.key.slice(line.key.length) : cell.key.replace(/\d+$/u, "");
+        this.cellPositions.set(cell.key, { line: index, column });
+        columns.add(column);
       }
       this.gridColumns.set(line.table, columns);
     });
   }
 
   /** A paragraph or list with one text column (optionally beside an ID) has no translation column. */
-  isStandaloneCell(key: string, idCell: string | null): boolean {
-    const index = this.cellLineAt(key);
-    if (index === undefined) return false;
-    const count = this.gridColumns.get(this.model.lines[index].table)?.size;
-    return (
-      count === 1 || (count === 2 && idCell !== null && idCell !== key && this.cellLineAt(idCell) === index)
-    );
+  isStandaloneQuestion(pieces: readonly TDocumentPlanPiece[], idCell: string | null): boolean {
+    const headline = this.cellPositions.get(pieces[0].cell);
+    if (!headline) return false;
+    const { table } = this.model.lines[headline.line];
+    const count = this.gridColumns.get(table)?.size;
+    const id = idCell === null ? undefined : this.cellPositions.get(idCell);
+    const besideId = id?.line === headline.line && id.column !== headline.column;
+    if (count !== 1 && !(count === 2 && besideId)) return false;
+
+    // Options and descriptions can continue down the text column without repeating the ID.
+    return pieces.every((piece) => {
+      const position = this.cellPositions.get(piece.cell);
+      return position?.column === headline.column && this.model.lines[position.line].table === table;
+    });
   }
 
   /** The line's position in the document, or `undefined` for a key that is not a line. */
@@ -198,7 +206,7 @@ export class DocumentPlanContext {
 
   /** The position of the line a cell is on, or `undefined` for a key that is not a cell. */
   cellLineAt(key: string): number | undefined {
-    return this.cellLine.get(key);
+    return this.cellPositions.get(key)?.line;
   }
 
   /**
@@ -613,13 +621,8 @@ function normalizeStandaloneQuestionLanguage(
     ...entry.options.flatMap((option) => option.texts),
     ...entry.columns.flatMap((column) => column.texts),
   ];
-  if (
-    !pieces.every(
-      (piece) =>
-        context.isStandaloneCell(piece.cell, entry.idCell) && context.sourceCodeOf(piece.language) === code
-    )
-  )
-    return;
+  if (!context.isStandaloneQuestion(pieces, entry.idCell)) return;
+  if (!pieces.every((piece) => context.sourceCodeOf(piece.language) === code)) return;
   for (const piece of pieces) piece.language = languages.defaultLanguage;
 }
 

@@ -17,18 +17,27 @@ describe("checkDocumentPlanResponses", () => {
     expect(context.languages?.codes).toEqual(["en-US"]);
   });
 
-  test("keeps a standalone question beside its ID", () => {
+  test("keeps a standalone question beside its ID with choices on the following rows", () => {
     const context = new DocumentPlanContext(
       buildGridModel("csv", [
         ["ID", "Question"],
-        ["Q1", "Warum?"],
+        ["Q1", "Einverstanden?"],
+        ["", "Ja"],
+        ["", "Nein"],
       ])
     );
-    const question = entry("R2", { idCell: "A2", headline: [piece("de", "B2")] });
+    const question = entry("R2", {
+      kind: "multipleChoiceSingle",
+      idCell: "A2",
+      headline: [piece("de", "B2")],
+      options: ["B3", "B4"].map((cell) => ({ code: null, isOther: false, texts: [piece("de", cell)] })),
+    });
 
     const plan = checkDocumentPlanResponses(context, [answer(["R2"], [question])], { retry: false });
 
-    expect(plan.entries.get("R2")?.headline).toEqual(new Map([["en-US", "Warum?"]]));
+    const planned = plan.entries.get("R2");
+    expect(planned?.headline).toEqual(new Map([["en-US", "Einverstanden?"]]));
+    expect(planned?.options.map((option) => option.text.get("en-US"))).toEqual(["Ja", "Nein"]);
   });
 
   test("refuses a lone translation in a second column even if every row has just one filled cell", () => {
