@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { TResponseData } from "@formbricks/types/responses";
 import { sendToPipeline } from "@/app/lib/pipelines";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
@@ -67,7 +68,7 @@ export const GET = async (request: Request, props: { params: Promise<{ responseI
 
       return responses.successResponse({
         ...response,
-        data: { ...response.data, data: resolveStorageUrlsInObject(response.data.data) },
+        data: { ...response.data, data: resolveStorageUrlsInObject(response.data.data as TResponseData) },
       });
     },
   });
@@ -306,7 +307,7 @@ export const PUT = (request: Request, props: { params: Promise<{ responseId: str
 
       return responses.successResponse({
         ...response,
-        data: { ...response.data, data: resolveStorageUrlsInObject(response.data.data) },
+        data: { ...response.data, data: resolveStorageUrlsInObject(response.data.data as TResponseData) },
       });
     },
     action: "updated",

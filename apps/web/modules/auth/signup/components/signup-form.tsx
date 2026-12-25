@@ -88,7 +88,7 @@ export const SignupForm = ({
 
   // react-turnstile types this hook with `turnstile-types`, which it ships only as a devDependency, so it
   // resolves to `any`. Its own bound object types the one method used here.
-  const turnstile: Pick<BoundTurnstileObject, "reset"> = useTurnstile();
+  const turnstile = useTurnstile() as Pick<BoundTurnstileObject, "reset">;
 
   // An SSO sign-up rejected by the Cloud domain policy redirects back here with ?error=<code>.
   // Match the known code exactly (never echo the raw param). The message carries support guidance,

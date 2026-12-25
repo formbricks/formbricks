@@ -269,7 +269,7 @@ export const toBannerLikeFields = async (
   if (!base) return null;
 
   const customCss = await compileAppliedCustomCss(groups.type, groups.styling.theme);
-  const kitStyling: TWorkspaceStylingInput | null | undefined = row.survey?.brandKit.styling;
+  const kitStyling = row.survey?.brandKit.styling as TCreativeDeliveryContext["defaultKitStyling"];
   const common = {
     ...base,
     style: getCreativeStyle(groups, kitStyling ?? defaultKitStyling, customCss),

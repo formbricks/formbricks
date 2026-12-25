@@ -61,7 +61,7 @@ const ZProblemWithCssErrors = z.union([
 
 /** Reads the problem body once for the generic fields and once for the located CSS errors. */
 const parseCustomCssProblem = async (response: Response): Promise<V3ApiError> => {
-  const body = await response
+  const body: unknown = await response
     .clone()
     .json()
     .catch(() => null);
