@@ -110,7 +110,7 @@ describe("validateResponseTableQuery", () => {
     expect(withIds("nps")).toBe(false);
   });
 
-  test.each([
+  test.each<[string | number, string]>([
     ["FeedbackRecords.npsScore", "a measure"],
     ["FeedbackRecords.valueText", "another dimension"],
     ["FeedbackRecords.tenantId", "a hidden member"],
@@ -128,6 +128,15 @@ describe("validateResponseTableQuery", () => {
       { name: "query.columns[0].field", code: "invalid_reference" },
     ]);
     expect(validate(query).ok).toBe(true);
+  });
+
+  test("refuses a NULL byte, which Postgres cannot store", () => {
+    expect(issuesOf({ columns: [{ ...score, label: "N\u0000PS" }] })).toMatchObject([
+      { name: "query.columns[0].label" },
+    ]);
+    expect(issuesOf({ columns: [{ ...score, questionIds: ["n\u0000ps"] }] })).toMatchObject([
+      { name: "query.columns[0].questionIds" },
+    ]);
   });
 
   test("names every answer column, trims labels and bounds them", () => {

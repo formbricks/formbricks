@@ -20,6 +20,10 @@ export const MAX_RESPONSE_TABLE_COLUMN_ID_LENGTH = 64;
 export const MAX_RESPONSE_TABLE_COLUMN_LABEL_LENGTH = 255;
 /** The rows one page holds. */
 export const RESPONSE_TABLE_PAGE_SIZE = 25;
+/** Longest question id a column may name. */
+export const MAX_RESPONSE_TABLE_QUESTION_ID_LENGTH = 255;
+/** Longest page cursor a read takes; one made here is about 45 characters. */
+export const MAX_RESPONSE_TABLE_CURSOR_LENGTH = 512;
 
 export const RESPONSE_COLLECTED_AT_FIELD = "FeedbackRecords.collectedAt";
 

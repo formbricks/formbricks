@@ -2,6 +2,10 @@ import { z } from "zod";
 import { ZChartConfig } from "@formbricks/types/analysis";
 import { V3_LIST_DEFAULT_LIMIT, V3_LIST_MAX_LIMIT } from "@/app/api/v3/lib/cursor-pagination";
 import { FIELD_VALUE_SEARCH_MAX_LENGTH } from "@/modules/ee/analysis/lib/dimension-value-lookup";
+import {
+  MAX_RESPONSE_TABLE_COLUMN_ID_LENGTH,
+  MAX_RESPONSE_TABLE_CURSOR_LENGTH,
+} from "@/modules/ee/analysis/lib/response-table/query";
 import { ZChartType } from "@/modules/ee/analysis/types/analysis";
 
 /**
@@ -67,7 +71,7 @@ export const ZV3ChartConfig = ZChartConfig.extend({
 }).strict();
 
 /** A Response table's cursor, as `table.nextCursor` gave it. */
-const ZV3ResponseTableCursor = z.string().min(1).max(512);
+const ZV3ResponseTableCursor = z.string().min(1).max(MAX_RESPONSE_TABLE_CURSOR_LENGTH);
 
 /**
  * The order and page of a Response table on the two data routes: a column of the table with a direction, in
@@ -75,7 +79,7 @@ const ZV3ResponseTableCursor = z.string().min(1).max(512);
  * other chart.
  */
 export const responseTablePagingParams = {
-  sortColumn: z.string().min(1).max(64).optional(),
+  sortColumn: z.string().min(1).max(MAX_RESPONSE_TABLE_COLUMN_ID_LENGTH).optional(),
   sortDirection: z.string().min(1).max(8).optional(),
   cursor: ZV3ResponseTableCursor.optional(),
 };

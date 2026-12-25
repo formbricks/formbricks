@@ -14,8 +14,8 @@ import {
 } from "@/app/api/v3/charts/lib/query-run";
 import type { TV3ChartData } from "@/app/api/v3/charts/lib/resources";
 import {
+  answerEmptyResponseTable,
   responseTablePagingOf,
-  toResponseTableData,
 } from "@/app/api/v3/charts/lib/response-table-operations";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import {
@@ -131,7 +131,6 @@ export const refuseUnlessDashboardDatasetReadable = async (
 };
 
 /** The page of a Response table no response can be on. */
-const NO_RESPONSES = { rows: [], rowIds: [], hasMore: false };
 
 /** A chart that is not a widget on the dashboard: the same 404 whether it exists elsewhere or not at all. */
 const chartNotOnDashboard = (chartId: string, { requestId, instance }: TV3ChartOperationContext): Response =>
@@ -290,10 +289,20 @@ export async function getV3DashboardChartData({
     const respond = (data: TV3ChartData): TV3DashboardChartData => ({ ...data, unfilterableFilters });
 
     if (unfilterable.length > 0) {
-      const empty = isResponseTableQuery(chart.query)
-        ? toResponseTableData(chart.query, NO_RESPONSES, { dataset: undefined, offset: 0, timeZone })
-        : emptyChartData(chart.query as TChartQuery);
-      return successResponse(respond(empty), { requestId: context.requestId });
+      if (isResponseTableQuery(chart.query)) {
+        return await answerEmptyResponseTable({
+          access,
+          datasetId: chart.feedbackDirectoryId,
+          query: chart.query,
+          paging: responseTablePagingOf(query),
+          context,
+          timeZone,
+          respond,
+        });
+      }
+      return successResponse(respond(emptyChartData(chart.query as TChartQuery)), {
+        requestId: context.requestId,
+      });
     }
 
     return await runV3ChartQuery({

@@ -33,6 +33,7 @@ import {
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
 import type { TCubeViewerAccessClaim } from "@/modules/ee/dashboard-access/lib/viewer-access-claim";
 import type { TV3ChartOperationContext } from "./access";
+import { loadDatasetChartFields } from "./dataset-fields";
 import { refuseChartQuery } from "./problems";
 import {
   cubeFailure,
@@ -45,7 +46,8 @@ import type { TV3ChartData, TV3ResponseTable } from "./resources";
 /**
  * A Response table's read (ENG-8564, ADR-0119), the counterpart of the one Cube query every other chart runs
  * (`runV3ChartQuery`, which has checked the caller and hands over here). Same order: validate the query, the
- * date range and the picks, apply them, run. The two reads of a page hold one in-flight slot together.
+ * date range and the picks, apply them, run. All reads of a page hold one in-flight slot
+ * together.
  */
 
 /** Which rows of a table a read asks for: another order than the saved one, and the page to start from. */
@@ -63,7 +65,7 @@ export const responseTablePagingOf = (query: {
   ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
 });
 
-const toParamNames: Readonly<Record<string, string>> = {
+const PARAM_OF_SORT_PATH: Readonly<Record<string, string>> = {
   "sort.columnId": "sortColumn",
   "sort.direction": "sortDirection",
 };
@@ -87,7 +89,7 @@ const describeColumns = (
 };
 
 /** The success body of a table read, or of one no response can match (`page` with no rows). */
-export const toResponseTableData = (
+const toResponseTableData = (
   query: TResponseTableQuery,
   { rows, rowIds, hasMore }: TResponseTablePage,
   {
@@ -105,7 +107,7 @@ export const toResponseTableData = (
     columns: describeColumns(query.columns, dataset),
     sort: query.sort ?? null,
     rowIds,
-    nextCursor: hasMore ? encodeResponseTableCursor(offset + rows.length, query.sort) : null,
+    nextCursor: hasMore ? encodeResponseTableCursor(offset + rows.length, query) : null,
     timeZone,
   },
 });
@@ -121,20 +123,59 @@ const checkPaging = (
   if (requested && !requested.ok) {
     return {
       ok: false,
-      issues: requested.issues.map((issue) => ({ ...issue, name: toParamNames[issue.name] ?? issue.name })),
+      issues: requested.issues.map((issue) => ({
+        ...issue,
+        name: PARAM_OF_SORT_PATH[issue.name] ?? issue.name,
+      })),
     };
   }
   const sort = requested?.sort ?? query.sort;
-  const offset = paging.cursor === undefined ? 0 : decodeResponseTableCursor(paging.cursor, sort);
+  const offset =
+    paging.cursor === undefined ? 0 : decodeResponseTableCursor(paging.cursor, { ...query, sort });
   if (offset === null) {
     return {
       ok: false,
       issues: [
-        { name: "cursor", reason: "Not a cursor of this table in this order. Start from the first page." },
+        {
+          name: "cursor",
+          reason:
+            "Not a cursor of this table with these filters, dates and order. Start from the first page.",
+        },
       ],
     };
   }
   return { ok: true, sort, offset };
+};
+
+const PAGING_NOT_VALID = "The sort or the cursor is not valid";
+
+/** A table read no response can match, such as under a filter on a field its dataset lacks: headings, no rows. */
+export const answerEmptyResponseTable = async ({
+  access,
+  datasetId,
+  query,
+  paging,
+  context,
+  timeZone,
+  respond,
+}: {
+  access: V3WorkspaceContext;
+  datasetId: string;
+  query: TResponseTableQuery;
+  paging: TResponseTablePaging;
+  context: TV3ChartOperationContext;
+  timeZone: string;
+  respond: (data: TV3ChartData) => object;
+}): Promise<Response> => {
+  const page = checkPaging(paging, query);
+  if (!page.ok) return refuseChartQuery(page.issues, context, PAGING_NOT_VALID);
+  const dataset = await loadDatasetChartFields(context.authentication, access, datasetId, query);
+  const data = toResponseTableData(
+    { ...query, ...(page.sort ? { sort: page.sort } : {}) },
+    { rows: [], rowIds: [], hasMore: false },
+    { dataset, offset: 0, timeZone }
+  );
+  return successResponse(respond(data), { requestId: context.requestId });
 };
 
 export const runV3ResponseTable = async ({
@@ -168,20 +209,20 @@ export const runV3ResponseTable = async ({
   const picks = validatePicks(toFilterOnlyChartQuery(validated.query), extraFilters, dataset);
   if (!picks.ok) return refuseChartQuery(picks.issues, context, "The filter picks are not valid");
 
-  const page = checkPaging(paging, validated.query);
-  if (!page.ok) return refuseChartQuery(page.issues, context, "The sort or the cursor is not valid");
-
   const actor = getV3AuthorizationActor(context.authentication);
   if (!actor) return problemUnauthorized(context.requestId, "Not authenticated", context.instance);
 
   const { timeDimensions } = applyDashboardDateFilter(toFilterOnlyChartQuery(validated.query), dateFilter);
   const filters = [...(validated.query.filters ?? []), ...picks.filters];
-  const runnable: TResponseTableQuery = {
+  const narrowed: TResponseTableQuery = {
     columns: validated.query.columns,
     ...(filters.length > 0 ? { filters } : {}),
     ...(timeDimensions && timeDimensions.length > 0 ? { timeDimensions } : {}),
-    ...(page.sort ? { sort: page.sort } : {}),
+    ...(validated.query.sort ? { sort: validated.query.sort } : {}),
   };
+  const page = checkPaging(paging, narrowed);
+  if (!page.ok) return refuseChartQuery(page.issues, context, PAGING_NOT_VALID);
+  const runnable: TResponseTableQuery = { ...narrowed, ...(page.sort ? { sort: page.sort } : {}) };
   const timeZone = await getOrganizationReportingTimeZone(access.organizationId);
 
   // Both steps run through this one function, so both carry the viewer's access (ADR-0061).

@@ -8,7 +8,7 @@ description: >-
 
   Refused with **422** (`invalid_params` names each problem): more than 15 columns, a repeated column
   id, a field that is not a Response table column, a question the Feedback Dataset does not have or of
-  another answer type than its column, more than 25 questions in all, a sort by a column that is not
+  another answer type than its column, more than 25 questions in one column, a sort by a column that is not
   sortable, and every filter or date range a chart query would refuse.
 required:
   - columns

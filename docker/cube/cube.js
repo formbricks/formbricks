@@ -323,6 +323,32 @@ const JS_TRIM_WHITESPACE_SQL = JS_TRIM_WHITESPACE_CODE_POINTS.map((codePoint) =>
 );
 const trimLikeJavaScript = (sql) => `BTRIM(${sql}, ${JS_TRIM_WHITESPACE_SQL})`;
 
+const SORT_ACCESS_MEMBER = "FeedbackRecords.sortAccess";
+const ANSWER_SORT_MEMBERS = new Set([
+  "FeedbackRecords.sortAnswerRising",
+  "FeedbackRecords.sortAnswerFalling",
+]);
+
+/**
+ * Whether `answer`, a record in the subquery below, is one the Dashboard Viewer may read: `access` is the SQL
+ * parameter holding `getSortAccessFilter`'s JSON. A value that is missing matches no condition.
+ */
+function getSortAccessSql(access) {
+  const claim = `(${access})::jsonb`;
+  const name = "condition->>'name'";
+  const value =
+    `CASE condition->>'place' ` +
+    `WHEN 'embedded' THEN LOWER(${trimLikeJavaScript(`answer.metadata->'embedded_data'->>(${name})`)}) ` +
+    `WHEN 'metadata' THEN LOWER(TRIM(answer.metadata->>(${name}))) ` +
+    `WHEN 'column' THEN LOWER(TRIM(CASE ${name} WHEN 'source_name' THEN answer.source_name ` +
+    `WHEN 'source_type' THEN answer.source_type WHEN 'language' THEN answer.language END)) END`;
+  const matches = `COALESCE(condition->'values' @> to_jsonb(${value}), FALSE)`;
+  return (
+    `(SELECT CASE WHEN ${claim}->>'join' = 'any' THEN BOOL_OR(${matches}) ELSE BOOL_AND(${matches}) END ` +
+    `FROM jsonb_array_elements(${claim}->'conditions') condition)`
+  );
+}
+
 /**
  * The members a Response table (ENG-8564) orders its page of response ids by, every query grouped by
  * `responseId`: when the response came in, its highest number answer to the questions named, or its value of
@@ -336,7 +362,9 @@ const trimLikeJavaScript = (sql) => `BTRIM(${sql}, ${JS_TRIM_WHITESPACE_SQL})`;
  * both are always NULL, so the filter itself keeps every record. The answer is read by a subquery, not from
  * the group's own records, because the caller's filters may leave the score's record out ("Topic is Delivery"
  * keeps the comment only), and it names the group through aggregates so that it runs once per response: run per
- * record, it took seven seconds on 100,000 responses instead of one. Written with explicit parameters: Cube
+ * record, it took seven seconds on 100,000 responses instead of one. The subquery reads records the query's
+ * own filters never saw, so a Dashboard Viewer's access is checked again in it: queryRewrite passes it through
+ * `sortAccess`, or a score out of their reach would show in the order. Written with explicit parameters: Cube
  * resolves a member's references by them.
  */
 function getResponseSortMembers() {
@@ -345,7 +373,7 @@ function getResponseSortMembers() {
     `(${CUBE}.metadata->'embedded_data'->>${FILTER_PARAMS.FeedbackRecords.sortKey.filter((key) => `(${key})::text`)})`;
   const missing = (sql) => `CASE WHEN ${sql} IS NULL THEN 1 ELSE 0 END`;
   const answerOr = (whenMissing) => (CUBE, FILTER_PARAMS) =>
-    `COALESCE((SELECT MAX(answer.value_number) FROM feedback_records answer WHERE answer.tenant_id = MAX(${CUBE}.tenant_id) AND answer.submission_id = MAX(${CUBE}.submission_id) AND ${FILTER_PARAMS.FeedbackRecords.sortQuestion.filter((...ids) => `answer.field_id IN (${ids.join(", ")})`)}), '${whenMissing}')`;
+    `COALESCE((SELECT MAX(answer.value_number) FROM feedback_records answer WHERE answer.tenant_id = MAX(${CUBE}.tenant_id) AND answer.submission_id = MAX(${CUBE}.submission_id) AND ${FILTER_PARAMS.FeedbackRecords.sortQuestion.filter((...ids) => `answer.field_id IN (${ids.join(", ")})`)} AND ${FILTER_PARAMS.FeedbackRecords.sortAccess.filter(getSortAccessSql)}), '${whenMissing}')`;
   return {
     measures: {
       sortCollectedAt: { type: "max", sql: (CUBE) => `${CUBE}.collected_at` },
@@ -367,6 +395,7 @@ function getResponseSortMembers() {
     dimensions: {
       sortQuestion: { type: "string", sql: () => "NULL::text" },
       sortKey: { type: "string", sql: () => "NULL::text" },
+      sortAccess: { type: "string", sql: () => "NULL::text" },
     },
   };
 }
@@ -677,7 +706,8 @@ function assertNoReservedMember(query) {
       ANSWER_FILTER_CUBE.test(cubeName) ||
       TOPIC_CUBES.has(cubeName) ||
       memberName.startsWith(EMBEDDED_EQUALS_MEMBER_PREFIX) ||
-      memberName.startsWith(EMBEDDED_NORMALIZED_MEMBER_PREFIX)
+      memberName.startsWith(EMBEDDED_NORMALIZED_MEMBER_PREFIX) ||
+      member === SORT_ACCESS_MEMBER
     ) {
       throw new Error("Cube query rejected: reserved member");
     }
@@ -719,17 +749,19 @@ function getCompilerCacheOptions() {
 const VIEWER_ACCESS_MAX_CONDITIONS = 10;
 const VIEWER_ACCESS_MAX_VALUES = 50;
 const VIEWER_ACCESS_MAX_VALUE_LENGTH = 255;
-const VIEWER_ACCESS_MEMBERS = new Set([
-  "FeedbackRecords.sourceName",
-  "FeedbackRecords.sourceType",
-  "FeedbackRecords.metadataCountry",
-  "FeedbackRecords.metadataSource",
-  "FeedbackRecords.metadataDevice",
-  "FeedbackRecords.metadataBrowser",
-  "FeedbackRecords.metadataOs",
-  "FeedbackRecords.metadataAction",
-  "FeedbackRecords.language",
-]);
+/** Where each member a condition may name reads its value: a column, or a key of `metadata`. */
+const VIEWER_ACCESS_PLACES = {
+  "FeedbackRecords.sourceName": ["column", "source_name"],
+  "FeedbackRecords.sourceType": ["column", "source_type"],
+  "FeedbackRecords.metadataCountry": ["metadata", "country"],
+  "FeedbackRecords.metadataSource": ["metadata", "source"],
+  "FeedbackRecords.metadataDevice": ["metadata", "device"],
+  "FeedbackRecords.metadataBrowser": ["metadata", "browser"],
+  "FeedbackRecords.metadataOs": ["metadata", "os"],
+  "FeedbackRecords.metadataAction": ["metadata", "action"],
+  "FeedbackRecords.language": ["column", "language"],
+};
+const VIEWER_ACCESS_MEMBERS = new Set(Object.keys(VIEWER_ACCESS_PLACES));
 // A filter no record passes: no tenant is ever named this. A condition the viewer holds no value for
 // becomes this, so an empty attribute fails closed instead of dropping the condition.
 const VIEWER_ACCESS_NO_MATCH = {
@@ -792,6 +824,33 @@ function getViewerAccessFilter(securityContext) {
   return claim.join === "all" ? { and: filters } : { or: filters };
 }
 
+/**
+ * The same access for the one place its filter group does not reach, the subquery a Response table sorts by an
+ * answer with (`getResponseSortMembers`): the claim as one JSON parameter, each condition a place to read and
+ * the values that count, normalized as the filter group normalizes them. `null` when the query has no such sort.
+ */
+function getSortAccessFilter(query, securityContext) {
+  const claim = securityContext?.viewerAccess;
+  const sorts = Array.isArray(query.measures) && query.measures.some((name) => ANSWER_SORT_MEMBERS.has(name));
+  if (!claim || !sorts) {
+    return null;
+  }
+  const embedded = new Map(
+    getEmbeddedDimensionSpecs({ securityContext }).map(({ name, key }) => [`FeedbackRecords.${name}`, key])
+  );
+  const conditions = claim.conditions.map(({ member, values }) => {
+    const [place, name] = embedded.has(member)
+      ? ["embedded", embedded.get(member)]
+      : (VIEWER_ACCESS_PLACES[member] ?? ["none", ""]);
+    return { place, name, values: values.map(normalizeFilterValue).filter((value) => value.length > 0) };
+  });
+  return {
+    member: SORT_ACCESS_MEMBER,
+    operator: "notEquals",
+    values: [JSON.stringify({ join: claim.join, conditions })],
+  };
+}
+
 function queryRewrite(query, rewriteContext) {
   const cubeQuery = query ?? {};
   let context;
@@ -822,6 +881,7 @@ function queryRewrite(query, rewriteContext) {
     ...(Array.isArray(expandedFilters) ? expandedFilters : []),
     ...(viewerAccessFilter ? [viewerAccessFilter] : []),
   ]);
+  const sortAccessFilter = getSortAccessFilter(cubeQuery, rewriteContext.securityContext);
   const embeddedFilters = Array.isArray(normalizedFilters)
     ? normalizedFilters.map(moveEmbeddedEqualsFilter)
     : normalizedFilters;
@@ -829,6 +889,7 @@ function queryRewrite(query, rewriteContext) {
     ...cubeQuery,
     filters: [
       ...(Array.isArray(embeddedFilters) ? embeddedFilters : []),
+      ...(sortAccessFilter ? [sortAccessFilter] : []),
       ...TENANT_MEMBERS.filter((member) => queriedCubePrefixes.has(member.split(".")[0])).map((member) => ({
         member,
         operator: "equals",

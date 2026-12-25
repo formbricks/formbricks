@@ -46,6 +46,11 @@ import {
   lockedValuesProblem,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { LAYOUT_BLOCK_KINDS } from "@/modules/ee/analysis/dashboards/lib/widget-blocks";
+import {
+  MAX_RESPONSE_TABLE_COLUMN_ID_LENGTH,
+  MAX_RESPONSE_TABLE_CURSOR_LENGTH,
+  RESPONSE_TABLE_PAGE_SIZE,
+} from "@/modules/ee/analysis/lib/response-table/query";
 import { ZChartType } from "@/modules/ee/analysis/types/analysis";
 import { ZMcpRelativeChartDateRange } from "./chart-date-range";
 import { ZMcpCursorListMeta, mcpToolOutput } from "./output-schemas";
@@ -119,9 +124,11 @@ export const ZMcpChartQuery = z
 const ZMcpResponseTableCursor = z
   .string()
   .min(1)
-  .max(512)
+  .max(MAX_RESPONSE_TABLE_CURSOR_LENGTH)
   .optional()
-  .describe("The next page of a response_table: the last result's table.nextCursor. 25 responses a page.");
+  .describe(
+    `The next page of a response_table: the last result's table.nextCursor. ${RESPONSE_TABLE_PAGE_SIZE} responses a page.`
+  );
 
 /**
  * A date range the read is for. It narrows the chart's own range on collectedAt, the way the dashboard
@@ -245,7 +252,11 @@ export const ZMcpGetChartDataInput = z
     ),
     sort: z
       .object({
-        columnId: z.string().min(1).max(64).describe("A column of the table marked sortable."),
+        columnId: z
+          .string()
+          .min(1)
+          .max(MAX_RESPONSE_TABLE_COLUMN_ID_LENGTH)
+          .describe("A column of the table marked sortable."),
         direction: z.enum(["asc", "desc"]),
       })
       .strict()

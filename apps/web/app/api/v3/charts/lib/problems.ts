@@ -67,7 +67,7 @@ export const dashboardNoSpace = ({
 const TYPES_AFTER_UPGRADE: Partial<Record<TChartType, string>> = {
   // Reads data the 6.1 online upgrade migrates.
   matrix: "Matrix charts",
-  // A type the pods still running the previous release cannot read back from the database.
+  // Newer than the online upgrade, whose old pods would fail on a chart of a type they do not know.
   response_table: "Response tables",
 };
 

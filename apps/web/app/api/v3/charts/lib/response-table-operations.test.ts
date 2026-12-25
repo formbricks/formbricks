@@ -18,6 +18,8 @@ import { getOrganizationReportingTimeZone } from "./query-run";
 import { ZV3ChartData } from "./resources";
 import type { TResponseTablePaging } from "./response-table-operations";
 
+vi.unmock("crypto");
+
 vi.mock("@/modules/ee/analysis/api/lib/cube-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/analysis/api/lib/cube-client")>()),
   executeTenantScopedQuery: vi.fn(),

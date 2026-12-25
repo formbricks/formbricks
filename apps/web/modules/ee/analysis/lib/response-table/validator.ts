@@ -1,4 +1,5 @@
 import type { TChartQuery } from "@formbricks/types/analysis";
+import { NULL_BYTE_REASON, hasNullByte } from "@/lib/utils/postgres-text";
 import {
   type TChartQueryIssue,
   type TLegacyDateRanges,
@@ -16,6 +17,7 @@ import {
   MAX_RESPONSE_TABLE_COLUMN_ID_LENGTH,
   MAX_RESPONSE_TABLE_COLUMN_LABEL_LENGTH,
   MAX_RESPONSE_TABLE_QUESTIONS,
+  MAX_RESPONSE_TABLE_QUESTION_ID_LENGTH,
   RESPONSE_TABLE_ANSWER_TYPES,
   RESPONSE_TABLE_FIELDS,
   type TResponseTableColumn,
@@ -61,6 +63,9 @@ const unknownKeys = (
 const checkLabel = (value: unknown, path: string, required: boolean): TChartQueryIssue[] => {
   if (value === undefined && !required) return [];
   const length = typeof value === "string" ? value.trim().length : 0;
+  if (length > 0 && hasNullByte(value as string)) {
+    return [{ name: `${path}.label`, reason: `The name ${NULL_BYTE_REASON}.` }];
+  }
   if (length >= 1 && length <= MAX_RESPONSE_TABLE_COLUMN_LABEL_LENGTH) return [];
   return [
     {
@@ -106,7 +111,13 @@ const checkQuestionIds = (
     !Array.isArray(value) ||
     value.length === 0 ||
     value.length > MAX_RESPONSE_TABLE_QUESTIONS ||
-    value.some((id) => typeof id !== "string" || id.length === 0 || id.length > 255) ||
+    value.some(
+      (id) =>
+        typeof id !== "string" ||
+        id.length === 0 ||
+        id.length > MAX_RESPONSE_TABLE_QUESTION_ID_LENGTH ||
+        hasNullByte(id)
+    ) ||
     new Set(value).size !== value.length
   ) {
     return [{ name: path, reason: `Must be 1 to ${MAX_RESPONSE_TABLE_QUESTIONS} different question ids.` }];

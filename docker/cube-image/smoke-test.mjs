@@ -39,6 +39,9 @@ const FIELDS_SUBMISSIONS = [
   { nps: 10, delivery: "on_time", region: "North", features: [] },
   { nps: 6, delivery: null, region: "North", features: ["opt_b"] },
 ];
+// The one submission whose NPS answer is French while everything else is German: a Dashboard Viewer limited
+// to German may see the response but not its score, nor where the score would sort it.
+const HIDDEN_SCORE = 2;
 const FIELDS_KEY = "Area 'region' $1$";
 const FIELDS_ANSWER_KINDS = { q_delivery: "choice", q_feat: "multi", q_nps: "number" };
 // The answer-filter benchmark: a large tenant where every submission answers 25 single-select
@@ -128,21 +131,21 @@ const printSeedSql = () => {
     const submission = sqlString(`${FIELDS_TENANT}-${index}`);
     const metadata = sqlString(JSON.stringify({ embedded_data: { [FIELDS_KEY]: region } }));
     return [
-      `('formbricks', 'q_nps', NULL, 'nps', ${nps}, NULL, ${tenant}, ${submission}, ${metadata}::jsonb)`,
+      `('formbricks', 'q_nps', NULL, 'nps', ${nps}, NULL, ${tenant}, ${submission}, ${metadata}::jsonb, ${sqlString(index === HIDDEN_SCORE ? "fr" : "de")})`,
       ...(delivery
         ? [
-            `('formbricks', 'q_delivery', NULL, 'categorical', NULL, ${sqlString(delivery)}, ${tenant}, ${submission}, ${metadata}::jsonb)`,
+            `('formbricks', 'q_delivery', NULL, 'categorical', NULL, ${sqlString(delivery)}, ${tenant}, ${submission}, ${metadata}::jsonb, 'de')`,
           ]
         : []),
       ...features.map(
         (option) =>
-          `('formbricks', ${sqlString(`q_feat__${option}`)}, 'q_feat', 'categorical', NULL, ${sqlString(option)}, ${tenant}, ${submission}, ${metadata}::jsonb)`
+          `('formbricks', ${sqlString(`q_feat__${option}`)}, 'q_feat', 'categorical', NULL, ${sqlString(option)}, ${tenant}, ${submission}, ${metadata}::jsonb, 'de')`
       ),
     ];
   });
   console.log(
     "INSERT INTO feedback_records " +
-      "(source_type, field_id, field_group_id, field_type, value_number, value_id, tenant_id, submission_id, metadata) VALUES\n" +
+      "(source_type, field_id, field_group_id, field_type, value_number, value_id, tenant_id, submission_id, metadata, language) VALUES\n" +
       `${fieldRows.join(",\n")};`
   );
 };
@@ -240,8 +243,13 @@ const checkQueries = async (composeJsonPath, baseUrl) => {
 const checkResponseOrder = async (environment, baseUrl) => {
   const claims = { edKeys: [FIELDS_KEY], answerKinds: FIELDS_ANSWER_KINDS };
   const member = (name) => `FeedbackRecords.${name}`;
-  const expectOrder = async (label, { measures, order, filters }, expected) => {
-    const token = createToken(environment, FIELDS_TENANT, { userId: "smoke-user" }, claims);
+  const expectOrder = async (label, { measures, order, filters, viewerAccess }, expected) => {
+    const token = createToken(
+      environment,
+      FIELDS_TENANT,
+      { userId: "smoke-user" },
+      { ...claims, ...(viewerAccess ? { viewerAccess } : {}) }
+    );
     const { status, body } = await load(baseUrl, token, {
       dimensions: [member("responseId")],
       measures: measures.map(member),
@@ -268,6 +276,27 @@ const checkResponseOrder = async (environment, baseUrl) => {
       expected
     );
   }
+  const german = { member: member("language"), values: [" DE "] };
+  const north = { member: embeddedMember(FIELDS_KEY), values: ["north"] };
+  for (const [label, join, conditions, expected] of [
+    ["a score out of the viewer's reach counts as missing", "all", [german], [0, 1, 2]],
+    ["an embedded condition keeps the scores it matches", "all", [north], [2, 0]],
+    ["either condition is enough", "any", [german, north], [2, 0, 1]],
+    ["a condition without a value matches nothing", "any", [{ ...german, values: [] }, north], [2, 0]],
+  ]) {
+    await expectOrder(
+      label,
+      {
+        measures: ["sortAnswerFalling"],
+        order: [["sortAnswerFalling", "desc"]],
+        filters: [byScore, deliveryOnly],
+        viewerAccess: { join, conditions },
+      },
+      expected
+    );
+  }
+  pass("a Dashboard Viewer's responses never sort by a score they may not read");
+
   const embedded = ["sortEmbeddedMissing", "sortEmbeddedNumber", "sortEmbeddedText"];
   await expectOrder(
     "sorting responses by an embedded key",

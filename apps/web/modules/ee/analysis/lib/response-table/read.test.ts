@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import type { TChartQuery } from "@formbricks/types/analysis";
+import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
 import type { TResponseTableColumn, TResponseTableQuery } from "./query";
 import {
   MAX_RESPONSES_PER_RECORD_READ,
@@ -10,6 +11,9 @@ import {
   pivotResponseRecords,
   readResponseTablePage,
 } from "./read";
+
+// The cursor carries a real fingerprint of what it was made for.
+vi.unmock("crypto");
 
 const M = (name: string) => `FeedbackRecords.${name}`;
 const REGION = M("ed_region_d3a008ef");
@@ -29,7 +33,7 @@ const answer = (id: string, values: Record<string, unknown>) =>
   ({ type: "answer", questionIds: [id], label: id, id, ...values }) as unknown as TResponseTableColumn;
 
 /** A record as Cube returns it, absent members null. */
-const record = (responseId: string, fieldId: string, values: Record<string, unknown> = {}) => ({
+const record = (responseId: string, fieldId: string, values: TChartDataRow = {}): TChartDataRow => ({
   [M("id")]: `${responseId}-${fieldId}`,
   [M("responseId")]: responseId,
   [M("fieldId")]: fieldId,
@@ -102,7 +106,7 @@ describe("buildResponsePageQuery", () => {
 });
 
 describe("pivotResponseRecords", () => {
-  const pivot = (columns: TResponseTableColumn[], records: Record<string, unknown>[], ids = ["r1"]) =>
+  const pivot = (columns: TResponseTableColumn[], records: TChartDataRow[], ids = ["r1"]) =>
     pivotResponseRecords(columns, ids, records);
 
   test("fills one row per response in the page's order, whichever records matched", () => {
@@ -321,23 +325,34 @@ describe("readResponseTablePage", () => {
 });
 
 describe("the cursor", () => {
+  const filters = [{ member: "FeedbackRecords.sentiment", operator: "equals", values: ["negative"] }];
+  const timeDimensions = [{ dimension: "FeedbackRecords.collectedAt", dateRange: "This month" }];
   const sort = { columnId: "nps", direction: "asc" } as const;
+  const reading = { filters, timeDimensions, sort };
 
-  test("gives back the offset for the sort it was made for", () => {
-    const cursor = encodeResponseTableCursor(25, sort);
-    expect(decodeResponseTableCursor(cursor, sort)).toBe(25);
-    expect(decodeResponseTableCursor(encodeResponseTableCursor(50, undefined), undefined)).toBe(50);
+  test("gives back the offset for the reading it was made for", () => {
+    expect(decodeResponseTableCursor(encodeResponseTableCursor(25, reading), reading)).toBe(25);
+    expect(decodeResponseTableCursor(encodeResponseTableCursor(50, {}), {})).toBe(50);
   });
 
-  test("is refused for another sort, and when it was not made here", () => {
-    const cursor = encodeResponseTableCursor(25, sort);
-    expect(decodeResponseTableCursor(cursor, { ...sort, direction: "desc" })).toBeNull();
-    expect(decodeResponseTableCursor(cursor, undefined)).toBeNull();
+  test.each([
+    ["another direction", { ...reading, sort: { ...sort, direction: "desc" as const } }],
+    ["no sort", { filters, timeDimensions }],
+    ["other filters", { ...reading, filters: [{ ...filters[0], values: ["positive"] }] }],
+    ["another date range", { ...reading, timeDimensions: [{ ...timeDimensions[0], dateRange: "Today" }] }],
+  ])("is refused for %s", (_, other) => {
+    expect(decodeResponseTableCursor(encodeResponseTableCursor(25, reading), other)).toBeNull();
+  });
+
+  test("is refused when it was not made here", () => {
+    const cursor = encodeResponseTableCursor(25, reading);
     for (const bad of ["", "x", "!!", Buffer.from("[]").toString("base64url"), `${cursor}=`]) {
-      expect(decodeResponseTableCursor(bad, sort)).toBeNull();
+      expect(decodeResponseTableCursor(bad, reading)).toBeNull();
     }
-    const offset = (value: unknown) =>
-      Buffer.from(JSON.stringify([value, "nps", "asc"]), "utf8").toString("base64url");
-    for (const bad of [-1, 1.5, "25", 1e9]) expect(decodeResponseTableCursor(offset(bad), sort)).toBeNull();
+    const [, print] = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8")) as [number, string];
+    for (const bad of [-1, 1.5, "25", 1e9]) {
+      const forged = Buffer.from(JSON.stringify([bad, print]), "utf8").toString("base64url");
+      expect(decodeResponseTableCursor(forged, reading)).toBeNull();
+    }
   });
 });

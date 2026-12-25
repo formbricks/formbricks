@@ -112,11 +112,11 @@ const loadComparison = async (
   };
 };
 
-const SORT_AND_CURSOR_REFUSED: InvalidParam = {
-  name: "cursor",
+const refuseSortAndCursor = (paging: TResponseTablePaging): InvalidParam => ({
+  name: paging.sort === undefined ? "cursor" : "sortColumn",
   reason:
     "Only a Response table is read page by page and in another order. Leave out the cursor and the sort.",
-};
+});
 
 /**
  * Validate, apply the requested date range, shape for the chart type, and run — the part preview and
@@ -198,7 +198,7 @@ export async function runV3ChartQuery({
     });
   }
   if (paging && Object.keys(paging).length > 0) {
-    return refuseChartQuery([SORT_AND_CURSOR_REFUSED], context, "This chart has no pages or sort order");
+    return refuseChartQuery([refuseSortAndCursor(paging)], context, "This chart has no pages or sort order");
   }
 
   const validated = validateChartQuery(query, { timeBuckets: false, legacyDateRanges: true, dataset });

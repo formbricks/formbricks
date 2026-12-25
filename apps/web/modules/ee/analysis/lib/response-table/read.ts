@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import type { TChartQuery } from "@formbricks/types/analysis";
 import { EMOTIONS_DIMENSION_ID } from "@/modules/ee/analysis/lib/schema-definition";
+import { TOPIC_DIMENSION_ID } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
 import {
   RESPONSE_COLLECTED_AT_FIELD,
@@ -7,7 +9,6 @@ import {
   type TResponseTableAnswerType,
   type TResponseTableColumn,
   type TResponseTableQuery,
-  type TResponseTableSort,
 } from "./query";
 
 /**
@@ -34,7 +35,7 @@ const RESPONSE_ID = "FeedbackRecords.responseId";
 const FIELD_ID = "FeedbackRecords.fieldId";
 const FIELD_LABEL = "FeedbackRecords.fieldLabel";
 const FIELD_TYPE = "FeedbackRecords.fieldType";
-const TOPIC = "FeedbackRecords.topic";
+const TOPIC = TOPIC_DIMENSION_ID;
 const VALUE_TEXT = "FeedbackRecords.valueText";
 const VALUE_NUMBER = "FeedbackRecords.valueNumber";
 const VALUE_DATE = "FeedbackRecords.valueDate";
@@ -51,7 +52,7 @@ const NEWEST_FIRST: TSortPlan = {
   order: [["FeedbackRecords.sortCollectedAt", "desc"]],
 };
 
-/** The hidden Cube members (`getResponseSortMembers` in cube.js) one sort needs, missing values last. */
+/** The Cube members made for sorting (`getResponseSortMembers` in cube.js) one sort needs, missing values last. */
 const planSort = (
   { columns, sort }: Pick<TResponseTableQuery, "columns" | "sort">,
   embeddedKeys: ReadonlyMap<string, string>
@@ -91,8 +92,8 @@ const planSort = (
 
 /**
  * The first step: the ids of one page of responses. What to sort by travels as an always-true `notEquals`
- * filter, the one way a value reaches a measure's SQL as a parameter. The id breaks ties, so a response
- * keeps its place from one page to the next.
+ * filter, the one way a value reaches a measure's SQL as a parameter. The id
+ * breaks ties, so responses with the same value keep their order from one page to the next.
  */
 export const buildResponsePageQuery = (
   query: TResponseTableQuery,
@@ -155,7 +156,7 @@ const buildRecordsQuery = (
   limit: MAX_ROWS_PER_READ,
 });
 
-/** Every record of `responseIds`; a read that fills Cube's limit is split, so no record is cut off unseen. */
+/** Every record of `responseIds`; a read that fills Cube's limit is split, down to one response. */
 const readRecords = async (
   columns: readonly TResponseTableColumn[],
   responseIds: readonly string[],
@@ -319,18 +320,24 @@ export const readResponseTablePage = async ({
   };
 };
 
-const cursorParts = (offset: number, sort: TResponseTableSort | undefined) =>
-  JSON.stringify([offset, sort?.columnId ?? null, sort?.direction ?? null]);
+/** What decides which rows a table shows and in what order: a cursor is good for one such reading only. */
+type TResponseTableReading = Pick<TResponseTableQuery, "filters" | "timeDimensions" | "sort">;
 
-/** An opaque cursor to the rows from `offset` on, good only for the sort it was made under. */
-export const encodeResponseTableCursor = (offset: number, sort: TResponseTableSort | undefined): string =>
-  Buffer.from(cursorParts(offset, sort), "utf8").toString("base64url");
+const fingerprint = ({ filters = [], timeDimensions = [], sort }: TResponseTableReading): string =>
+  createHash("sha256")
+    .update(JSON.stringify([filters, timeDimensions, sort?.columnId ?? null, sort?.direction ?? null]))
+    .digest("base64url")
+    .slice(0, 16);
 
-/** The offset a cursor stands for, or `null` for one not issued here or issued for another sort. */
-export const decodeResponseTableCursor = (
-  cursor: string,
-  sort: TResponseTableSort | undefined
-): number | null => {
+/**
+ * An opaque cursor to the rows from `offset` on. Cube pages by offset, so a response that comes in between
+ * two reads shifts the rows after it by one: a reader drops a row id it has already seen.
+ */
+export const encodeResponseTableCursor = (offset: number, reading: TResponseTableReading): string =>
+  Buffer.from(JSON.stringify([offset, fingerprint(reading)]), "utf8").toString("base64url");
+
+/** The offset a cursor stands for, or `null` for one not issued here or issued for another reading. */
+export const decodeResponseTableCursor = (cursor: string, reading: TResponseTableReading): number | null => {
   let offset: unknown;
   try {
     const parts: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString("utf8"));
@@ -340,5 +347,5 @@ export const decodeResponseTableCursor = (
   }
   if (typeof offset !== "number" || !Number.isInteger(offset)) return null;
   if (offset < 0 || offset > MAX_CURSOR_OFFSET) return null;
-  return encodeResponseTableCursor(offset, sort) === cursor ? offset : null;
+  return encodeResponseTableCursor(offset, reading) === cursor ? offset : null;
 };

@@ -15,7 +15,7 @@ import { validateChartQuery } from "@/modules/ee/analysis/lib/chart-query-valida
 import type { TDatasetChartFields } from "@/modules/ee/analysis/lib/field-catalog";
 import type { TV3ChartOperationContext } from "./access";
 
-/** What every chart read shares, whether it is one Cube query or a Response table's two. */
+/** What every chart read shares, whether it is one Cube query or a Response table's few. */
 
 /**
  * The chart query operations — preview, data and (in field-operations) field values. They share one

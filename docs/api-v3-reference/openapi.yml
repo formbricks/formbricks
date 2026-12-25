@@ -24971,6 +24971,8 @@ components:
               description: Ids from the field catalog's `responseTableQuestions`. Several questions of one type share a column, such as the NPS question of two surveys.
               items:
                 type: string
+                minLength: 1
+                maxLength: 255
             label:
               type: string
               minLength: 1
@@ -24996,7 +24998,7 @@ components:
       description: |-
         What a `response_table` chart shows: one row per response, with the columns named here (ADR 0119). It has its own shape because a chart query groups and counts, while a Response table lists responses. Filters and the date range choose the responses: a response is listed when one of its records matches, and its row then shows all of its columns, not only the matching cell.
 
-        Refused with **422** (`invalid_params` names each problem): more than 15 columns, a repeated column id, a field that is not a Response table column, a question the Feedback Dataset does not have or of another answer type than its column, more than 25 questions in all, a sort by a column that is not sortable, and every filter or date range a chart query would refuse.
+        Refused with **422** (`invalid_params` names each problem): more than 15 columns, a repeated column id, a field that is not a Response table column, a question the Feedback Dataset does not have or of another answer type than its column, more than 25 questions in one column, a sort by a column that is not sortable, and every filter or date range a chart query would refuse.
       required:
         - columns
       properties:
