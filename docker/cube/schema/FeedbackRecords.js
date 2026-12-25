@@ -881,14 +881,15 @@ for (let index = 1; index <= ANSWER_FILTER_ALIAS_COUNT; index += 1) {
 // dimensions read these members, and queryRewrite refuses a caller naming one (cube.js), since the
 // tenant filter is only added for FeedbackRecords. A query for named records (a Response table's) hands
 // RecordTopic their ids: the view then works out those records' topics, not the whole dataset's.
+// The view is worked out once per query, for the query's own tenant: joined as it is, PostgreSQL may work it
+// out again for every record of a dataset it has no statistics for, which takes minutes for 40 responses.
 const TOPIC_VIEW_SQL = `SELECT tenant_id, feedback_record_id, submission_id, topic_label, subtopic_label FROM taxonomy_current_record_topics WHERE NOT is_outlier`;
 
 for (const name of [`RecordTopic`, `ResponseTopic`]) {
   cube(name, {
-    sql:
-      name === `RecordTopic`
-        ? `${TOPIC_VIEW_SQL} AND ${FILTER_PARAMS.FeedbackRecords.id.filter(`feedback_record_id`)}`
-        : TOPIC_VIEW_SQL,
+    sql: `WITH topics AS MATERIALIZED (${TOPIC_VIEW_SQL} AND ${FILTER_PARAMS.FeedbackRecords.tenantId.filter(`tenant_id`)}${
+      name === `RecordTopic` ? ` AND ${FILTER_PARAMS.FeedbackRecords.id.filter(`feedback_record_id`)}` : ``
+    }) SELECT * FROM topics`,
 
     dimensions: {
       feedbackRecordId: { sql: `feedback_record_id`, type: `string`, primaryKey: true, shown: false },
