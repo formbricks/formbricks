@@ -117,12 +117,14 @@ describe("a run with a Create invite step (real worker, queue and database)", ()
   const sent: WorkflowHttpCall[] = [];
   let beforeDelivery: (data: TWorkflowHttpRequestDeliveryJobData) => Promise<void> = () => Promise.resolve();
 
+  const sendHttpRequest = (call: WorkflowHttpCall) => {
+    sent.push(call);
+    return Promise.resolve(echo(call));
+  };
+
   const effects: WorkflowRunEffects = {
     sendEmail: vi.fn(() => Promise.resolve(true)),
-    sendHttpRequest: (call) => {
-      sent.push(call);
-      return Promise.resolve(echo(call));
-    },
+    sendHttpRequest,
     enqueueHttpRequestDelivery: async (data) => {
       await beforeDelivery(data);
       await runtime?.queues["workflow-runs"].add(ONE_SHOT_JOB_NAMES.workflowHttpRequestDelivery, data, {
@@ -140,10 +142,7 @@ describe("a run with a Create invite step (real worker, queue and database)", ()
       now: () => new Date(),
     });
     const deliveryHandler = createWorkflowHttpRequestDeliveryJobHandler({
-      send: (call) => {
-        sent.push(call);
-        return Promise.resolve(echo(call));
-      },
+      send: sendHttpRequest,
       organizationConcurrency: () => 5,
     });
     const overrides: JobHandlerOverrides = {

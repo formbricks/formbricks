@@ -1,3 +1,5 @@
+import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getWorkflowEmailAuthoringContext } from "./email-authoring-context";
 
@@ -27,11 +29,6 @@ const {
   mockCanReadSurveyInWorkspace: vi.fn(),
 }));
 
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    organization: { findUnique: vi.fn(() => Promise.resolve({ displayTimeZone: "Europe/Berlin" })) },
-  },
-}));
 vi.mock("@formbricks/workflows/server", () => ({
   createWorkflowsService: () => ({ getWorkflowById: mockGetWorkflowById }),
 }));
@@ -77,6 +74,7 @@ const definitionForSurvey = (surveyId: string) => ({
 describe("getWorkflowEmailAuthoringContext", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockedPrisma(prisma).organization.findUnique.mockResolvedValue({ displayTimeZone: "Europe/Berlin" });
     mockGetSession.mockResolvedValue({ user: { id: "user1" } });
     mockGetWorkflowById.mockResolvedValue({
       id: "wf1",
