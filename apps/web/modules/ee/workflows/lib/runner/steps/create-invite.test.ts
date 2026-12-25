@@ -248,7 +248,7 @@ describe("createInviteStepExecutor", () => {
   });
 
   describe("fails the step for good, naming the field or the Variable, never the value", () => {
-    const expectRefusal = async (
+    const expectRefusal = (
       outcome: { status: string; error: string | null; retryable?: boolean },
       message: string
     ) => {
@@ -266,7 +266,7 @@ describe("createInviteStepExecutor", () => {
           issues: [{ name: "invites[0].contact", reason: "No contact matches.", code: "invalid_reference" }],
         })
       );
-      await expectRefusal(
+      expectRefusal(
         await run(),
         'No contact has the email in @customer.email, so no invite was created. To create the invite without a contact in this case, turn on "Create invite even when contact isn\'t found" on the step.'
       );
@@ -274,7 +274,7 @@ describe("createInviteStepExecutor", () => {
 
     test("a lapsed contacts licence", async () => {
       createSurveyInvite.mockResolvedValue(refused({ ok: false, reason: "contacts_not_entitled" }));
-      await expectRefusal(
+      expectRefusal(
         await run(),
         "This step ties its invite to a contact, and your plan no longer includes Contacts. No invite was created."
       );
@@ -294,7 +294,7 @@ describe("createInviteStepExecutor", () => {
           ],
         })
       );
-      await expectRefusal(
+      expectRefusal(
         await run(),
         'The Embedded Data field "agent" was removed from the survey or locked after this workflow was enabled. No invite was created.'
       );
@@ -302,7 +302,7 @@ describe("createInviteStepExecutor", () => {
 
     test("an archived survey, or one that is no longer a link survey", async () => {
       createSurveyInvite.mockResolvedValue(refused({ ok: false, reason: "survey_archived" }));
-      await expectRefusal(
+      expectRefusal(
         await run(),
         "The survey is archived, and an archived survey takes no new invites. No invite was created."
       );
@@ -312,7 +312,7 @@ describe("createInviteStepExecutor", () => {
 
     test("a Link that is archived, or no longer one of the survey's Links", async () => {
       createSurveyInvite.mockResolvedValue(refused({ ok: false, reason: "distribution_archived" }));
-      await expectRefusal(
+      expectRefusal(
         await run(),
         "The step's Link is archived, and an archived Link takes no new invites. No invite was created."
       );
@@ -328,7 +328,7 @@ describe("createInviteStepExecutor", () => {
     });
 
     test("an external reference that fills in empty, before any invite is made", async () => {
-      await expectRefusal(
+      expectRefusal(
         await run({ externalReference: "#recall:payload.blank/fallback:#" }),
         "The external reference was empty: @blank had no value. No invite was created."
       );
@@ -343,7 +343,7 @@ describe("createInviteStepExecutor", () => {
           issues: [{ name: "invites[0].expiresAt", reason: "The expiry must be later than now." }],
         })
       );
-      await expectRefusal(
+      expectRefusal(
         await run(
           { expiry: { type: "fromVariable", value: "#recall:payload.validUntil/fallback:#" } },
           {
@@ -368,7 +368,7 @@ describe("createInviteStepExecutor", () => {
           issues: [{ name: "invites[0].embeddedData", reason: "over", code: "limit_exceeded" }],
         })
       );
-      await expectRefusal(await run(), "The filled-in Embedded Data is over 16 KB. No invite was created.");
+      expectRefusal(await run(), "The filled-in Embedded Data is over 16 KB. No invite was created.");
     });
 
     test("a finished link over 2 KB, before any invite is made", async () => {
@@ -388,7 +388,7 @@ describe("createInviteStepExecutor", () => {
       createSurveyInvite.mockResolvedValue(
         rowIssue("invites[0].externalReference", "It is longer than 255 characters.")
       );
-      await expectRefusal(
+      expectRefusal(
         await run(),
         "The external reference from @ticket is not valid: It is longer than 255 characters. No invite was created."
       );
@@ -398,7 +398,7 @@ describe("createInviteStepExecutor", () => {
       createSurveyInvite.mockResolvedValue(
         rowIssue("invites[0].externalReference", "It has a control character.")
       );
-      await expectRefusal(
+      expectRefusal(
         await run({ externalReference: "fixed-ref" }),
         "The external reference is not valid: It has a control character. No invite was created."
       );
@@ -408,7 +408,7 @@ describe("createInviteStepExecutor", () => {
       createSurveyInvite.mockResolvedValue(
         rowIssue("invites[0].expiresAt", "The expiry must be later than now.")
       );
-      await expectRefusal(
+      expectRefusal(
         await run({ expiry: { type: "onDate", date: "2030-01-01T00:00:00.000Z" } }),
         "The expiry date set on the step is not later than the time the step ran. No invite was created."
       );
@@ -418,7 +418,7 @@ describe("createInviteStepExecutor", () => {
       createSurveyInvite.mockResolvedValue(
         rowIssue("invites[0].embeddedData.score", "'score' can't be stored as an Embedded Data value.")
       );
-      await expectRefusal(
+      expectRefusal(
         await run(),
         'The value filled in for the Embedded Data field "score" can\'t be stored in it. No invite was created.'
       );
@@ -449,7 +449,7 @@ describe("createInviteStepExecutor", () => {
 
     test("an error inside Formbricks while making the invite", async () => {
       createSurveyInvite.mockRejectedValue(new Error("connection reset"));
-      await expectRefusal(
+      expectRefusal(
         await run(),
         "The invite could not be created because of an error in Formbricks. No invite was created."
       );

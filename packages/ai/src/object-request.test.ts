@@ -43,7 +43,8 @@ const streamedAnswer = (content: string) =>
 const stubModel = (content: string) =>
   vi.stubGlobal(
     "fetch",
-    vi.fn((_url: unknown, init: { body: string }) => {
+    vi.fn<typeof fetch>((_url, init) => {
+      if (typeof init?.body !== "string") throw new Error("Expected a JSON request body");
       const body = JSON.parse(init.body) as Record<string, unknown>;
       requests.push(body);
       return Promise.resolve(body.stream === true ? streamedAnswer(content) : answer(content));

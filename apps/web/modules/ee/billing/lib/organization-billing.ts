@@ -71,9 +71,12 @@ const ORGANIZATION_BILLING_SELECT = {
   stripe: true,
 } satisfies Prisma.OrganizationBillingSelect;
 
-type TOrganizationBillingRecord = Prisma.OrganizationBillingGetPayload<{
-  select: typeof ORGANIZATION_BILLING_SELECT;
-}>;
+type TOrganizationBillingRecord = Omit<
+  Prisma.OrganizationBillingGetPayload<{
+    select: typeof ORGANIZATION_BILLING_SELECT;
+  }>,
+  "limits" | "stripe"
+> & { limits: TOrganizationBilling["limits"]; stripe: TOrganizationStripeBilling | null };
 
 const getBillingCacheKey = (organizationId: string) => createCacheKey.organization.billing(organizationId);
 

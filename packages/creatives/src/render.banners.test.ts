@@ -1,6 +1,6 @@
-import { PHONE, buttonRule, shadowOf, styleText } from "./__mocks__/render-setup";
+import { PHONE, buttonRule, mockOnClick, shadowOf, styleText } from "./__mocks__/render-setup";
 import { describe, expect, test, vi } from "vitest";
-import { render } from "./render";
+import { type TRenderOptions, render } from "./render";
 import { DEFAULT_CREATIVE_STYLE } from "./style";
 import type { TBannerView, TCreativeStyle } from "./types";
 
@@ -28,7 +28,7 @@ describe("render a banner (ENG-3576)", () => {
     const pageContent = document.createElement("header");
     document.body.append(pageContent);
 
-    const host = render(banner(), { onClick: vi.fn() });
+    const host = render(banner(), { onClick: mockOnClick() });
 
     expect(document.body.firstElementChild).toBe(host);
     expect(host.getAttribute("data-formbricks-creative")).toBe("banner-1");
@@ -39,7 +39,7 @@ describe("render a banner (ENG-3576)", () => {
   });
 
   test("announces the author's Accessible name instead of the default", () => {
-    const host = render(banner({ accessibleName: "Open Enrollment" }), { onClick: vi.fn() });
+    const host = render(banner({ accessibleName: "Open Enrollment" }), { onClick: mockOnClick() });
 
     expect(barOf(host).getAttribute("aria-label")).toBe("Open Enrollment");
   });
@@ -51,7 +51,7 @@ describe("render a banner (ENG-3576)", () => {
     header.append(slot);
     document.body.append(header);
 
-    const host = render(banner(), { onClick: vi.fn() });
+    const host = render(banner(), { onClick: mockOnClick() });
 
     expect(host.parentElement).toBe(slot);
   });
@@ -61,7 +61,7 @@ describe("render a banner (ENG-3576)", () => {
     root.append(document.createElement("main"));
     document.body.append(root);
 
-    const host = render(banner(), { onClick: vi.fn(), root });
+    const host = render(banner(), { onClick: mockOnClick(), root });
 
     expect(root.firstElementChild).toBe(host);
   });
@@ -79,7 +79,7 @@ describe("render a banner (ENG-3576)", () => {
           { text: "\n<img src=x onerror=alert(1)>" },
         ],
       }),
-      { onClick: vi.fn() }
+      { onClick: mockOnClick() }
     );
     const bar = barOf(host);
 
@@ -97,7 +97,7 @@ describe("render a banner (ENG-3576)", () => {
 
   test("keeps a link with a scheme it doesn't allow as plain text", () => {
     const host = render(banner({ message: [{ text: "Click me", href: "javascript:alert(1)" }] }), {
-      onClick: vi.fn(),
+      onClick: mockOnClick(),
     });
 
     expect(barOf(host).querySelector("a")).toBeNull();
@@ -105,7 +105,7 @@ describe("render a banner (ENG-3576)", () => {
   });
 
   test("opens its Destination from its button", () => {
-    const onClick = vi.fn();
+    const onClick = mockOnClick();
     const host = render(
       banner({
         buttonLabel: "Continue",
@@ -122,14 +122,14 @@ describe("render a banner (ENG-3576)", () => {
   });
 
   test("is a notice only without a button, and has no dismiss unless the author allows it", () => {
-    const host = render(banner(), { onClick: vi.fn() });
+    const host = render(banner(), { onClick: mockOnClick() });
 
     expect(barOf(host).querySelector("button")).toBeNull();
   });
 
   test("offers a Dismiss control when dismissible, and leaves closing to the caller", () => {
-    const onClick = vi.fn();
-    const onDismiss = vi.fn();
+    const onClick = mockOnClick();
+    const onDismiss = vi.fn<NonNullable<TRenderOptions["onDismiss"]>>();
     const host = render(banner({ dismissible: true }), { onClick, onDismiss });
     const dismiss = barOf(host).querySelector("button");
 
@@ -142,7 +142,7 @@ describe("render a banner (ENG-3576)", () => {
   });
 
   test("names the Dismiss control in the visitor's language when the view carries one", () => {
-    const host = render(banner({ dismissible: true, dismissLabel: "Schließen" }), { onClick: vi.fn() });
+    const host = render(banner({ dismissible: true, dismissLabel: "Schließen" }), { onClick: mockOnClick() });
 
     expect(barOf(host).querySelector("button")?.getAttribute("aria-label")).toBe("Schließen");
   });
@@ -159,7 +159,7 @@ describe("render a banner (ENG-3576)", () => {
         destination: { type: "link", url: "https://example.com" },
       }),
       {
-        onClick: vi.fn(),
+        onClick: mockOnClick(),
       }
     );
 
@@ -170,7 +170,7 @@ describe("render a banner (ENG-3576)", () => {
     const BAR = ".fb-creative-banner";
 
     test("In page sits in the page flow, full width, from a full reset", () => {
-      const host = render(banner(), { onClick: vi.fn() });
+      const host = render(banner(), { onClick: mockOnClick() });
       const bar = buttonRule(host, undefined, BAR);
 
       expect(styleText(host)).toMatch(/^:host\{all:initial;display:block\}/);
@@ -179,7 +179,7 @@ describe("render a banner (ENG-3576)", () => {
     });
 
     test("In page starts below the top Overlay banners, so at the top of the page both show", () => {
-      const bar = buttonRule(render(banner(), { onClick: vi.fn() }), undefined, BAR);
+      const bar = buttonRule(render(banner(), { onClick: mockOnClick() }), undefined, BAR);
 
       // The space the top Overlays take (`--fb-creative-top`), set by the SDK on the first In page banner.
       expect(bar.marginTop).toBe("var(--fb-creative-top,0px)");
@@ -189,7 +189,7 @@ describe("render a banner (ENG-3576)", () => {
       const host = render(
         banner({ position: { desktop: { placement: "top", layout: "overlay" }, phone: null } }),
         {
-          onClick: vi.fn(),
+          onClick: mockOnClick(),
         }
       );
       const bar = buttonRule(host, undefined, BAR);
@@ -205,7 +205,7 @@ describe("render a banner (ENG-3576)", () => {
     test("a bottom banner is an Overlay fixed at the bottom", () => {
       const host = render(
         banner({ position: { desktop: { placement: "bottom", layout: "overlay" }, phone: null } }),
-        { onClick: vi.fn() }
+        { onClick: mockOnClick() }
       );
       const bar = buttonRule(host, undefined, BAR);
 
@@ -222,7 +222,7 @@ describe("render a banner (ENG-3576)", () => {
             phone: { placement: "bottom", layout: "overlay" },
           },
         }),
-        { onClick: vi.fn() }
+        { onClick: mockOnClick() }
       );
       const phone = buttonRule(host, PHONE, BAR);
 
@@ -239,7 +239,7 @@ describe("render a banner (ENG-3576)", () => {
             phone: { placement: "bottom", layout: "overlay" },
           },
         }),
-        { onClick: vi.fn(), device: "phone" }
+        { onClick: mockOnClick(), device: "phone" }
       );
 
       expect(styleText(host)).not.toContain("@media");
@@ -247,7 +247,7 @@ describe("render a banner (ENG-3576)", () => {
     });
 
     test("appears in one step: nothing animates", () => {
-      const text = styleText(render(banner(), { onClick: vi.fn() }));
+      const text = styleText(render(banner(), { onClick: mockOnClick() }));
 
       expect(text).not.toMatch(/transition|animation/);
     });
@@ -287,7 +287,7 @@ describe("render a banner (ENG-3576)", () => {
           destination: { type: "link", url: "https://example.com" },
           ...overrides,
         }),
-        { onClick: vi.fn(), appearance }
+        { onClick: mockOnClick(), appearance }
       );
 
     test("draws the bar in the computed light look, with its border along the edge facing the page", () => {

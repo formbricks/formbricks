@@ -56,12 +56,15 @@ export const createMockRedisConnection = (
 export const asRedisConnection = (connection: MockRedisConnection): IORedis =>
   connection as unknown as IORedis;
 
+export const createMockWaitUntilReady = () =>
+  vi.mocked(vi.fn<Queue["waitUntilReady"]>(), { partial: true }).mockResolvedValue({ status: "ready" });
+
 export interface MockQueue {
   add: TQueueAddMethod;
   close: TAsyncVoidMethod;
   removeJobScheduler: TQueueRemoveSchedulerMethod;
   upsertJobScheduler: TQueueScheduleMethod;
-  waitUntilReady: TAsyncVoidMethod;
+  waitUntilReady: ReturnType<typeof createMockWaitUntilReady>;
 }
 
 export const createMockQueue = (overrides: Partial<MockQueue> = {}): MockQueue => ({
@@ -69,7 +72,7 @@ export const createMockQueue = (overrides: Partial<MockQueue> = {}): MockQueue =
   close: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   removeJobScheduler: vi.fn<(jobId: string) => Promise<boolean>>().mockResolvedValue(true),
   upsertJobScheduler: vi.fn<(jobId: string, schedule: unknown, template: unknown) => Promise<unknown>>(),
-  waitUntilReady: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+  waitUntilReady: createMockWaitUntilReady(),
   ...overrides,
 });
 
@@ -78,13 +81,13 @@ export const asQueue = (queue: MockQueue): Queue => queue as unknown as Queue;
 export interface MockWorker {
   close: TAsyncVoidMethod;
   on: TWorkerOnMethod;
-  waitUntilReady: TAsyncVoidMethod;
+  waitUntilReady: ReturnType<typeof createMockWaitUntilReady>;
 }
 
 export const createMockWorker = (overrides: Partial<MockWorker> = {}): MockWorker => ({
   close: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
   on: vi.fn<(event: string, handler: (...args: unknown[]) => void) => void>(),
-  waitUntilReady: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+  waitUntilReady: createMockWaitUntilReady(),
   ...overrides,
 });
 

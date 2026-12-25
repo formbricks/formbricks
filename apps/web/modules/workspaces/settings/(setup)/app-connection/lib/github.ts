@@ -27,7 +27,7 @@ const fetchLatestRelease = async (): Promise<{ tagName: string | null; failed: b
       return { tagName: null, failed: true };
     }
 
-    const release: { tag_name?: unknown } | null = await res.json();
+    const release = (await res.json()) as { tag_name?: unknown } | null;
     const tagName = typeof release?.tag_name === "string" ? release.tag_name : null;
 
     return { tagName, failed: false };

@@ -22,7 +22,7 @@ const setup = ({
   selectedValue?: string;
   rtl?: boolean;
 } = {}) => {
-  const onSelect = vi.fn();
+  const onSelect = vi.fn<Parameters<typeof useRovingRadioGroup>[0]["onSelect"]>();
   const view = renderHook(
     (props: { selectedValue: string | undefined }) =>
       useRovingRadioGroup({ values, selectedValue: props.selectedValue, onSelect }),
@@ -47,16 +47,17 @@ const setup = ({
   register();
 
   const keyDown = (value: string, key: string) => {
-    const event = {
+    const preventDefault = vi.fn<React.KeyboardEvent["preventDefault"]>();
+    const event: Partial<React.KeyboardEvent<HTMLInputElement>> = {
       key,
-      currentTarget: inputs.get(value),
-      preventDefault: vi.fn(),
-    } as unknown as React.KeyboardEvent<HTMLInputElement>;
+      currentTarget: inputs.get(value) ?? document.createElement("input"),
+      preventDefault,
+    };
     act(() => {
-      view.result.current.getRadioProps(value).onKeyDown(event);
+      view.result.current.getRadioProps(value).onKeyDown(event as React.KeyboardEvent<HTMLInputElement>);
     });
     register(); // re-register after the state update, like a re-render would
-    return event;
+    return { preventDefault };
   };
 
   const tabIndexes = () => values.map((value) => view.result.current.getRadioProps(value).tabIndex);
@@ -149,16 +150,9 @@ describe("useRovingRadioGroup", () => {
   });
 
   test("ignores keys from values that are not part of the group", () => {
-    const { view, onSelect } = setup();
+    const { keyDown, onSelect } = setup();
 
-    const event = {
-      key: "Enter",
-      currentTarget: document.createElement("input"),
-      preventDefault: vi.fn(),
-    } as unknown as React.KeyboardEvent<HTMLInputElement>;
-    act(() => {
-      view.result.current.getRadioProps("ghost").onKeyDown(event);
-    });
+    const event = keyDown("ghost", "Enter");
     expect(event.preventDefault).not.toHaveBeenCalled();
     expect(onSelect).not.toHaveBeenCalled();
   });

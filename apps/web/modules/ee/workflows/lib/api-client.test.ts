@@ -31,7 +31,7 @@ import {
 import { createEmptyWorkflowDefinition } from "./default-workflow";
 
 const workflow = { id: "wf1", name: "x" };
-const okResponse = (data: unknown) => ({ ok: true, json: async () => ({ data }) }) as unknown as Response;
+const okResponse = (data: unknown) => ({ ok: true, json: () => Promise.resolve({ data }) });
 
 const fetchMock = vi.fn();
 
@@ -116,7 +116,8 @@ describe("resetWorkflowSample", () => {
       ok: false,
       status: 422,
       headers: { get: () => null },
-      json: async () => ({ title: "Unprocessable", detail: "This workflow has no Webhook trigger." }),
+      json: () =>
+        Promise.resolve({ title: "Unprocessable", detail: "This workflow has no Webhook trigger." }),
     });
 
     await expect(resetWorkflowSample("wf1")).rejects.toBeInstanceOf(V3ApiError);
@@ -144,7 +145,7 @@ describe("getWorkflow", () => {
       status: 404,
       statusText: "Not Found",
       headers: { get: () => null },
-      json: async () => ({ detail: "missing" }),
+      json: () => Promise.resolve({ detail: "missing" }),
     });
 
     await expect(getWorkflow("wf1")).rejects.toBeInstanceOf(V3ApiError);

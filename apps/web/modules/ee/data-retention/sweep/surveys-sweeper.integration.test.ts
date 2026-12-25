@@ -69,7 +69,7 @@ describe("surveys sweeper (real Postgres)", () => {
     const stale = await createSurvey("Old feedback", { age: 400 });
     // The sweep reads the survey as untouched for 400 days and plans its notice from that clock...
     const run = (await openRetentionRun(organizationId, "surveys"))!;
-    const plan = await createSurveysSweeper(async (_actor, ids) => new Set(ids))({
+    const plan = await createSurveysSweeper((_actor, ids) => Promise.resolve(new Set(ids)))({
       ...run,
       deadline: Date.now() + 60_000,
     });

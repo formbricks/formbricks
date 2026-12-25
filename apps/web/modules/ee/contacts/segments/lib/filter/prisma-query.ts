@@ -480,7 +480,7 @@ export const segmentFilterToPrismaQuery = reactCache(
         workspaceId,
         deviceType,
         contactId: identify?.contactId,
-        unmigratedByKey: identify?.unmigratedByKey ?? new Map(),
+        unmigratedByKey: identify?.unmigratedByKey ?? new Map<string, boolean>(),
       });
 
       const whereClause = {

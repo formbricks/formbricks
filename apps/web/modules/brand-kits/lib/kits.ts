@@ -75,7 +75,8 @@ const summarySelect = {
   _count: { select: { surveys: true, creatives: true } },
 } as const;
 
-type TSummaryRow = BrandKitGetPayload<{ select: typeof summarySelect }>;
+type TSummaryRow = Omit<BrandKitGetPayload<{ select: typeof summarySelect }>, "styling" | "logo"> &
+  Pick<TBrandKitSummary, "styling" | "logo">;
 
 /** How many workflows use each kit (`countBrandKitWorkflows`); a kit none uses is absent. */
 type TWorkflowCounts = ReadonlyMap<string, number>;
@@ -650,8 +651,8 @@ export const deleteBrandKit = async (
       legacyKeys = await selectUnreferencedLegacyKitKeys(tx, { organizationId, brandKitId, kit: deleted });
       return {
         name: deleted.name,
-        styling: deleted.styling,
-        logo: deleted.logo ?? null,
+        styling: deleted.styling as TWorkspaceStyling,
+        logo: (deleted.logo as TLogo | null) ?? null,
         ...(replacement ? { replacement } : {}),
       };
     });

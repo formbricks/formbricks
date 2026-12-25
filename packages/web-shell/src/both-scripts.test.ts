@@ -59,10 +59,10 @@ const loadPage = (saved: string | null = null, { hasTargetingList = false } = {}
   });
   const page = dom.window;
   const server = createFakeServer({ workspace: makeWorkspaceState(SURVEYS), user: USER, hasTargetingList });
-  const warn = vi.fn();
+  const warn = vi.fn<typeof console.warn>();
   page.console.warn = warn;
-  page.console.error = vi.fn();
-  page.console.log = vi.fn();
+  page.console.error = vi.fn<typeof console.error>();
+  page.console.log = vi.fn<typeof console.log>();
   page.fetch = server.fetch as typeof fetch;
   if (saved !== null) page.localStorage.setItem("formbricks-js", saved);
 

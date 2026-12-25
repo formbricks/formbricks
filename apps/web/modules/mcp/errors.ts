@@ -49,7 +49,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 
 async function readJsonResponse(response: Response): Promise<Record<string, unknown>> {
   try {
-    const body = await response.json();
+    const body: unknown = await response.json();
     return body && typeof body === "object" ? (body as Record<string, unknown>) : {};
   } catch {
     return {};

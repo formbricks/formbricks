@@ -39,12 +39,12 @@ import { getMcpGrant } from "./grant-store";
 /** The signed-in user the internal grant routes read, as Authorized apps sends it. */
 const session = vi.hoisted(() => ({ userId: "" }));
 vi.mock("@/modules/auth/lib/session", () => ({
-  getSession: vi.fn(async () => (session.userId ? { user: { id: session.userId } } : null)),
+  getSession: vi.fn(() => Promise.resolve(session.userId ? { user: { id: session.userId } } : null)),
 }));
 
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>()),
-  queueAuditEventBackground: vi.fn(async () => undefined),
+  queueAuditEventBackground: vi.fn(() => Promise.resolve()),
 }));
 
 // The real grant claim, which a test can turn off for one token to mint one as the previous release did.

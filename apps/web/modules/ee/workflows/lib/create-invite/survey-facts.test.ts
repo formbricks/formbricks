@@ -48,7 +48,9 @@ const survey = (id: string, over: Partial<TSurveyInviteSurvey> = {}): TSurveyInv
 });
 
 const surveysById = (...surveys: TSurveyInviteSurvey[]) =>
-  getSurveyInviteSurvey.mockImplementation(async (id: string) => surveys.find((s) => s.id === id) ?? null);
+  getSurveyInviteSurvey.mockImplementation((id: string) =>
+    Promise.resolve(surveys.find((s) => s.id === id) ?? null)
+  );
 
 const load = (surveyIds: string[]) => loadWorkflowCreateInviteChecks({ workspaceId: "ws_1", surveyIds });
 

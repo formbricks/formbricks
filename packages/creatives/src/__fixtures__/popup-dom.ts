@@ -8,8 +8,8 @@ import { popupView, section } from "./popup";
 const handles: { remove: () => void }[] = [];
 
 export const draw = (view: TPopupView = popupView(), options: Partial<TRenderPopupOptions> = {}) => {
-  const onClose = vi.fn();
-  const onClick = vi.fn();
+  const onClose = vi.fn<TRenderPopupOptions["onClose"]>();
+  const onClick = vi.fn<TRenderPopupOptions["onClick"]>();
   const handle = renderPopup(view, { onClose, onClick, ...options });
   handles.push(handle);
   const shadow = handle.host.shadowRoot;

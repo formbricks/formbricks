@@ -357,7 +357,8 @@ export const updateResponseWithQuotaEvaluation = async (
       return responseResult;
     }
 
-    const response = responseResult.data;
+    const response: Omit<Response, "data" | "variables"> & Pick<TResponse, "data" | "variables"> =
+      responseResult.data;
 
     const quotaResult = await evaluateResponseQuotas({
       surveyId: response.surveyId,

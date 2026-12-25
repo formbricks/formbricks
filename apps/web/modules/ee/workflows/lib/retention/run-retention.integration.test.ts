@@ -10,7 +10,9 @@ import { resetDb } from "@/integration/reset-db";
 import { getOrganizationUsage } from "@/modules/organization/usage/lib/usage";
 import { runWorkflowRunRetention } from "./run-retention";
 
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsWorkflowsEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsWorkflowsEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = new Date();

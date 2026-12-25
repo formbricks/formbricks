@@ -15,7 +15,7 @@ export const TeamsLoading = () => {
           <div className="h-6 w-1/3 animate-pulse rounded-sm bg-slate-200" />
         </div>
         <div className="space-y-4">
-          {[...Array(3)].map((_, idx) => (
+          {[...Array<undefined>(3)].map((_, idx) => (
             <div
               key={`team-skeleton-${idx}`}
               className="flex animate-pulse items-center gap-x-4 rounded-sm border border-slate-200 p-4">

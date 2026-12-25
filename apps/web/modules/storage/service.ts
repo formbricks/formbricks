@@ -44,6 +44,12 @@ const hasTraversalSegmentOrEncodedForm = (fileName: string): boolean =>
   hasTraversalSegment(fileName) ||
   hasTraversalSegment(fileName.replaceAll(/%2e/gi, ".").replaceAll(/%2f/gi, "/"));
 
+export type TSignedUpload = {
+  signedUrl: string;
+  presignedFields: Record<string, string>;
+  fileUrl: string;
+};
+
 /**
  * Presigns an upload. The object's `Content-Type` is derived from the file's extension and signed into
  * the policy, so the uploader cannot store (and the storage route cannot later echo) a type of its own.
@@ -54,16 +60,7 @@ export const getSignedUrlForUpload = async (
   accessType: TAccessType,
   maxFileUploadSize: number = 1024 * 1024 * 10, // 10MB
   filePathSegments: string[] = []
-): Promise<
-  Result<
-    {
-      signedUrl: string;
-      presignedFields: Record<string, string>;
-      fileUrl: string;
-    },
-    StorageError
-  >
-> => {
+): Promise<Result<TSignedUpload, StorageError>> => {
   try {
     const safeFileName = sanitizeFileName(fileName);
     if (!safeFileName) {

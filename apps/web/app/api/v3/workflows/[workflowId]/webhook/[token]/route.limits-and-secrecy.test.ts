@@ -19,21 +19,21 @@ import { POST } from "./route";
 
 describe("limits", () => {
   const limitBy = (namespace: string) =>
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
-      if (config.namespace === namespace) throw new TooManyRequests(42);
-      return { allowed: true };
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
+      if (config.namespace === namespace) return Promise.reject(new TooManyRequests(42));
+      return Promise.resolve({ allowed: true });
     });
 
   /** A Redis-free fixed window: counts per namespace and identifier, like the real limiter. */
   const countCalls = () => {
     const counts = new Map<string, number>();
     mocks.applyRateLimit.mockImplementation(
-      async (config: { namespace: string; allowedPerInterval: number }, identifier: string) => {
+      (config: { namespace: string; allowedPerInterval: number }, identifier: string) => {
         const key = `${config.namespace}|${identifier}`;
         const count = (counts.get(key) ?? 0) + 1;
         counts.set(key, count);
-        if (count > config.allowedPerInterval) throw new TooManyRequests(60);
-        return { allowed: true };
+        if (count > config.allowedPerInterval) return Promise.reject(new TooManyRequests(60));
+        return Promise.resolve({ allowed: true });
       }
     );
   };
@@ -104,8 +104,8 @@ describe("limits", () => {
   test("a wrong token repeated past the limit gets the 429 an unknown id gets, before the database", async () => {
     countCalls();
     const unknownId = "cm9zr4unknown0008l8abcdefg";
-    mocks.workflowFindUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
-      where.id === WORKFLOW_ID ? webhookWorkflow() : null
+    mocks.workflowFindUnique.mockImplementation(({ where }: { where: { id: string } }) =>
+      Promise.resolve(where.id === WORKFLOW_ID ? webhookWorkflow() : null)
     );
     for (let i = 0; i < 100; i++) {
       await call({ token: OTHER_TOKEN });

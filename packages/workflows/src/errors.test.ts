@@ -1,4 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
+import { makeLogger } from "./__mocks__/logger";
+import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { ZCreateWorkflowInput } from "./contracts/inputs";
 import {
@@ -9,8 +10,6 @@ import {
 } from "./errors";
 import type { WorkflowsLogger } from "./services/ports";
 import { ZWorkflowConditionGroup, ZWorkflowConditionValue } from "./types/conditions/base";
-
-const makeLogger = (): WorkflowsLogger => ({ warn: vi.fn(), error: vi.fn() });
 
 interface ProblemCtx {
   requestId: string;

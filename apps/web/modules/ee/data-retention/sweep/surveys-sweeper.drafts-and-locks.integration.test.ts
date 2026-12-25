@@ -76,8 +76,8 @@ describe("surveys sweeper (real Postgres)", () => {
     const survey = await createSurvey("Old feedback", { age: 400 });
 
     await runDataRetentionSweep({
-      checkLicence: async () => true,
-      sweepers: { surveys: createSurveysSweeper(async () => new Set()) },
+      checkLicence: () => Promise.resolve(true),
+      sweepers: { surveys: createSurveysSweeper(() => Promise.resolve(new Set())) },
     });
 
     expect(sendSurveyRetentionNoticeEmail).not.toHaveBeenCalled();

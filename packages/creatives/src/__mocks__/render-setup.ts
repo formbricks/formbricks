@@ -1,4 +1,7 @@
-import { afterEach } from "vitest";
+import { afterEach, vi } from "vitest";
+import type { TRenderOptions } from "../render";
+
+export const mockOnClick = () => vi.fn<TRenderOptions["onClick"]>();
 
 export const shadowOf = (host: HTMLElement): ShadowRoot => {
   if (!host.shadowRoot) throw new Error("expected an open shadow root");

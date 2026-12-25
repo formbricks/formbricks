@@ -3,7 +3,11 @@ import { prisma } from "@formbricks/database";
 import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
-import { type TSurveyInviteEmbeddedValue, planSurveyInviteEmbeddedData } from "./embedded-data";
+import {
+  type TSurveyInviteEmbeddedData,
+  type TSurveyInviteEmbeddedValue,
+  planSurveyInviteEmbeddedData,
+} from "./embedded-data";
 import { expiryProblem } from "./row-checks";
 import {
   type TSurveyInviteRecord,
@@ -93,7 +97,7 @@ export const updateSurveyInvite = ({
             embeddedFields: survey.embeddedFields,
             elementIds: survey.elementIds,
             incoming: patch.embeddedData,
-            stored: before.embeddedData,
+            stored: before.embeddedData as TSurveyInviteEmbeddedData,
             path: "embeddedData",
           });
     if (embedded) issues.push(...embedded.issues);

@@ -177,8 +177,9 @@ describe("autosave", () => {
     // newer edits used to be dropped with no error at all, fully online.
     expect(updateWorkflow).toHaveBeenCalledTimes(1);
 
-    await act(async () => {
+    await act(() => {
       releaseFirstSave();
+      return Promise.resolve();
     });
 
     await waitFor(() => expect(updateWorkflow).toHaveBeenCalledTimes(2));
@@ -224,8 +225,9 @@ describe("autosave", () => {
       store.set(setWorkflowNameAtom, "Edited on the other workflow");
     });
 
-    await act(async () => {
+    await act(() => {
       releaseFirstSave();
+      return Promise.resolve();
     });
     await new Promise((resolve) => setTimeout(resolve, 100));
 

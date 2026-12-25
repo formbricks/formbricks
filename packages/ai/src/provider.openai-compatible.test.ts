@@ -234,7 +234,7 @@ describe("packages/ai provider helpers", () => {
       expect(getAiConfigurationStatus(oauthEnvironment).isConfigured).toBe(true);
       getAiModel(oauthEnvironment);
 
-      const options = mocks.createOpenAICompatible.mock.calls[0][0] as Record<string, unknown>;
+      const options = mocks.createOpenAICompatible.mock.calls[0][0];
       expect(options).toMatchObject({
         name: "openai-compatible",
         baseURL: "https://gateway.example.internal/v1",

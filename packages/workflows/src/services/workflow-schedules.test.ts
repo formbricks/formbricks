@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { WorkflowNotExecutableError } from "../errors";
 import type { TWorkflowExecutableDefinition } from "../types/document";
-import type { WorkflowRunListRow, WorkflowsDb, WorkflowsTransaction } from "./ports";
+import type {
+  WorkflowRunListRow,
+  WorkflowScheduleDelegate,
+  WorkflowScheduleRunDelegate,
+  WorkflowsDb,
+  WorkflowsTransaction,
+} from "./ports";
 import {
   WORKFLOW_SCHEDULE_LIMIT_FIELD,
   insertWorkflowSchedule,
@@ -13,9 +19,12 @@ const workspaceId = "cm9zr4mps000008l8btfy1vtz";
 const NOW = new Date("2026-12-04T09:10:00.000Z");
 
 const tx = {
-  $executeRaw: vi.fn(),
-  workflowSchedule: { count: vi.fn(), upsert: vi.fn() },
-  workflowRun: { findFirst: vi.fn() },
+  $executeRaw: vi.fn<WorkflowsTransaction["$executeRaw"]>(),
+  workflowSchedule: {
+    count: vi.fn<WorkflowScheduleDelegate["count"]>(),
+    upsert: vi.fn<WorkflowScheduleDelegate["upsert"]>(),
+  },
+  workflowRun: { findFirst: vi.fn<WorkflowScheduleRunDelegate["findFirst"]>() },
 };
 
 const definitionWith = (trigger: Record<string, unknown>) =>
@@ -108,7 +117,7 @@ describe("insertWorkflowSchedule", () => {
 });
 
 describe("withScheduleTriggerPayloads", () => {
-  const findMany = vi.fn();
+  const findMany = vi.fn<WorkflowsDb["workflowRun"]["findMany"]>();
   const db = { workflowRun: { findMany } } as unknown as WorkflowsDb;
   const row = (id: string, triggerType: string) => ({ id, triggerType }) as unknown as WorkflowRunListRow;
 

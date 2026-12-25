@@ -30,7 +30,9 @@ vi.mock("@/lib/survey/visibility/actor-context", () => ({ resolveSurveyActorCont
 vi.mock("@/lib/getPublicUrl", () => ({ getPublicDomain: vi.fn() }));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn() }));
 const visibility = vi.hoisted(() => ({ ready: false }));
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: async () => visibility.ready }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: () => Promise.resolve(visibility.ready),
+}));
 vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromWorkspaceId: vi.fn() }));
 vi.mock("@/lib/workspace/service", () => ({ getWorkspaceMemberEmails: vi.fn() }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsWorkflowsEnabled: vi.fn() }));

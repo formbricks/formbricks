@@ -1,3 +1,4 @@
+import type { Job, Queue, Worker, WorkerOptions } from "bullmq";
 import { vi } from "vitest";
 import {
   type MockRedisConnection,
@@ -10,7 +11,9 @@ import {
   createMockRedisConnection,
   createMockWorker,
 } from "../../test/boundary-mocks";
+import type { createProducerConnection, createWorkerConnection } from "../connection";
 import {
+  ATTACHMENT_EXPORT_QUEUE_NAME,
   AUTHZED_PROJECTION_QUEUE_NAME,
   AUTHZED_RECONCILIATION_QUEUE_NAME,
   DATA_RETENTION_QUEUE_NAME,
@@ -20,9 +23,17 @@ import {
 } from "../constants";
 import type * as QueueModule from "../queue";
 
+type WorkerProcessor = (
+  job: Pick<Job, "id" | "attemptsMade" | "name" | "queueName">,
+  token?: string
+) => Promise<void>;
+type CreateWorker = (queueName: string, processor: WorkerProcessor, options?: WorkerOptions) => Worker;
+
 vi.mock("../connection", () => ({
-  createProducerConnection: (config: unknown) => mockCreateProducerConnection(config),
-  createWorkerConnection: (config: unknown) => mockCreateWorkerConnection(config),
+  createProducerConnection: (config: Parameters<typeof createProducerConnection>[0]) =>
+    mockCreateProducerConnection(config),
+  createWorkerConnection: (config: Parameters<typeof createWorkerConnection>[0]) =>
+    mockCreateWorkerConnection(config),
   closeRedisConnection: (connection: unknown) => mockCloseRedisConnection(connection),
 }));
 
@@ -31,14 +42,15 @@ vi.mock("../queue", async () => {
 
   return {
     ...actual,
-    createJobsQueues: (options: unknown) => mockCreateJobsQueues(options),
+    createJobsQueues: (options: Parameters<TQueueModule["createJobsQueues"]>[0]) =>
+      mockCreateJobsQueues(options),
   };
 });
 
 vi.mock("bullmq", () => ({
-  Queue: vi.fn(),
-  Worker: function MockWorker(queueName: string, processor: unknown, options?: unknown) {
-    return mockWorkerConstructor(queueName, processor, options);
+  Queue: vi.fn<typeof Queue>(),
+  Worker: function MockWorker(...args: Parameters<CreateWorker>) {
+    return mockWorkerConstructor(...args);
   },
 }));
 
@@ -91,16 +103,19 @@ export let workerConnections: MockRedisConnection[] = [];
 
 export let workerMocks: MockWorker[] = [];
 
-export const mockCreateProducerConnection = vi.fn((_: unknown) => asRedisConnection(producerConnection));
+export const mockCreateProducerConnection = vi.fn<typeof createProducerConnection>(() =>
+  asRedisConnection(producerConnection)
+);
 
-export const mockCreateWorkerConnection = vi.fn((_: unknown) => {
+export const mockCreateWorkerConnection = vi.fn<typeof createWorkerConnection>(() => {
   const workerConnection = createMockRedisConnection();
   workerConnections.push(workerConnection);
   return asRedisConnection(workerConnection);
 });
 
-export const mockCreateJobsQueues = vi.fn((_: unknown) => ({
+export const mockCreateJobsQueues = vi.fn<TQueueModule["createJobsQueues"]>(() => ({
   [JOBS_QUEUE_NAME]: asQueue(queueMock),
+  [ATTACHMENT_EXPORT_QUEUE_NAME]: asQueue(createMockQueue()),
   [AUTHZED_PROJECTION_QUEUE_NAME]: asQueue(dedicatedQueueMock),
   [AUTHZED_RECONCILIATION_QUEUE_NAME]: asQueue(reconciliationQueueMock),
   [DATA_RETENTION_QUEUE_NAME]: asQueue(retentionQueueMock),
@@ -108,7 +123,7 @@ export const mockCreateJobsQueues = vi.fn((_: unknown) => ({
   [WORKFLOW_RUNS_QUEUE_NAME]: asQueue(workflowRunsQueueMock),
 }));
 
-export const mockWorkerConstructor = vi.fn(function MockWorker(_: string, __: unknown, ___?: unknown) {
+export const mockWorkerConstructor = vi.fn<CreateWorker>(function MockWorker() {
   const worker = createMockWorker();
   workerMocks.push(worker);
   return asWorker(worker);
