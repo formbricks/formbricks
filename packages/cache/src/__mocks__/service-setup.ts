@@ -1,16 +1,6 @@
 import { type Mock, vi } from "vitest";
-import type { logger } from "@formbricks/logger";
 import type { RedisClient } from "../types/client";
-
-// Mock logger
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    error: vi.fn<typeof logger.error>(),
-    warn: vi.fn<typeof logger.warn>(),
-    info: vi.fn<typeof logger.info>(),
-    debug: vi.fn<typeof logger.debug>(),
-  },
-}));
+import "./logger";
 
 export type MockRedisClient = {
   [K in "get" | "setEx" | "del" | "exists" | "ping"]: Mock<RedisClient[K]>;

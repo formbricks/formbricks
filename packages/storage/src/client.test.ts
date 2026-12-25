@@ -1,15 +1,7 @@
+import "./__mocks__/logger";
 import { S3Client } from "@aws-sdk/client-s3";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
-
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    error: vi.fn<typeof logger.error>(),
-    warn: vi.fn<typeof logger.warn>(),
-    info: vi.fn<typeof logger.info>(),
-    debug: vi.fn<typeof logger.debug>(),
-  },
-}));
 
 // Mock the AWS SDK S3Client
 vi.mock("@aws-sdk/client-s3", () => ({

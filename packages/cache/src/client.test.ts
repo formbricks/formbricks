@@ -1,3 +1,4 @@
+import "./__mocks__/logger";
 import { rootCertificates } from "node:tls";
 import type { createClient } from "redis";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -12,16 +13,6 @@ const mockCreateClient = vi.hoisted(() =>
 );
 
 vi.mock("redis", () => ({ createClient: mockCreateClient }));
-
-// Mock the logger
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    info: vi.fn<typeof logger.info>(),
-    error: vi.fn<typeof logger.error>(),
-    warn: vi.fn<typeof logger.warn>(),
-    debug: vi.fn<typeof logger.debug>(),
-  },
-}));
 
 const createMockClient = (ready = true) => {
   const client = {

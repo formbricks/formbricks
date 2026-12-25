@@ -12,7 +12,6 @@ import type { Upload } from "@aws-sdk/lib-storage";
 import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { beforeEach, vi } from "vitest";
-import type { logger } from "@formbricks/logger";
 import type { createS3Client } from "../client";
 
 export type Paginator<T> = AsyncGenerator<T, undefined, unknown>;
@@ -27,13 +26,6 @@ export async function* listingPages(
   }
   return undefined;
 }
-
-const mockLogger = vi.hoisted(() => ({
-  debug: vi.fn<typeof logger.debug>(),
-  error: vi.fn<typeof logger.error>(),
-  info: vi.fn<typeof logger.info>(),
-  warn: vi.fn<typeof logger.warn>(),
-}));
 
 // Mock AWS SDK modules
 vi.mock("@aws-sdk/client-s3", () => ({
@@ -71,10 +63,6 @@ vi.mock("@aws-sdk/lib-storage", () => ({
   },
 }));
 
-vi.mock("@formbricks/logger", () => ({
-  logger: mockLogger,
-}));
-
 // S3Client.send also has callback overloads. Model the promise calls and response fields the service uses.
 type Command = DeleteObjectCommand | DeleteObjectsCommand | GetObjectCommand | HeadObjectCommand;
 type S3Response = Pick<DeleteObjectsCommandOutput, "Deleted" | "Errors"> &
@@ -102,4 +90,5 @@ export const mockPaginateListObjectsV2 = vi.mocked(paginateListObjectsV2);
 export const mockCreatePresignedPost = vi.mocked(createPresignedPost);
 export const mockGetSignedUrl = vi.mocked(getSignedUrl);
 
-export { mockCreateS3Client, mockLogger, mockS3Client, mockUpload };
+export { mockCreateS3Client, mockS3Client, mockUpload };
+export { mockLogger } from "./logger";

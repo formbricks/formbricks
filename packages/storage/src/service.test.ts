@@ -150,9 +150,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      mockS3Client.send
-        .mockResolvedValueOnce({}) // HeadObjectCommand response (file exists)
-        .mockResolvedValueOnce({});
+      mockS3Client.send.mockResolvedValueOnce({}); // HeadObjectCommand response (file exists)
 
       const mockSignedUrl = "https://example.com/important-file.pdf?signature=abc123";
       mockGetSignedUrl.mockResolvedValueOnce(mockSignedUrl);
@@ -185,9 +183,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      mockS3Client.send
-        .mockResolvedValueOnce({}) // HeadObjectCommand response (file exists)
-        .mockResolvedValueOnce({});
+      mockS3Client.send.mockResolvedValueOnce({}); // HeadObjectCommand response (file exists)
 
       mockGetSignedUrl.mockResolvedValueOnce("https://example.com/nested/file.jpg");
 
@@ -220,9 +216,7 @@ describe("service.ts", () => {
     test("should handle getSignedUrl throwing an error", async () => {
       vi.doMock("./constants", () => mockConstants);
 
-      mockS3Client.send
-        .mockResolvedValueOnce({}) // HeadObjectCommand response (file exists)
-        .mockResolvedValueOnce({});
+      mockS3Client.send.mockResolvedValueOnce({}); // HeadObjectCommand response (file exists)
 
       mockGetSignedUrl.mockRejectedValueOnce(new Error("AWS Error"));
 
