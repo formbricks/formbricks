@@ -238,6 +238,27 @@ describe("schema-definition", () => {
         expect(scoreArms(model, "npsScore")).toContain(bucketPredicate(model, "npsCount"));
       });
 
+      // Each percentage divides one bucket by the answered records of its scale, so the three shares of a
+      // scale add up to 100 and a group without an answer has no share at all (ENG-8561).
+      test.each([
+        ["npsPromoterPercent", "promoterCount", "npsCount"],
+        ["npsPassivePercent", "passiveCount", "npsCount"],
+        ["npsDetractorPercent", "detractorCount", "npsCount"],
+        ["csatSatisfiedPercent", "csatSatisfiedCount", "csatCount"],
+        ["csatNeutralPercent", "csatNeutralCount", "csatCount"],
+        ["csatDissatisfiedPercent", "csatDissatisfiedCount", "csatCount"],
+      ])("%s is the share of %s in %s", (percent, bucket, base) => {
+        expect(scoreArms(model, percent)).toEqual(
+          new Set([bucketPredicate(model, base), bucketPredicate(model, bucket)])
+        );
+        const sql = (model.measures[percent]?.sql ?? "").replace(/\s+/g, " ").trim();
+        expect(sql).toMatch(
+          new RegExp(
+            String.raw`^CASE WHEN COUNT\(CASE WHEN TBL\.field_type = '(nps|csat)' AND TBL\.value_number IS NOT NULL THEN 1 END\) = 0 THEN NULL ELSE ROUND\(.* \* 100, 2 \) END$`
+          )
+        );
+      });
+
       test("csatScore counts the same satisfied responses as the bucket measure", () => {
         expect(scoreArms(model, "csatScore")).toEqual(
           new Set([
@@ -265,6 +286,12 @@ describe("schema-definition", () => {
         "csatSatisfiedCount",
         "csatNeutralCount",
         "csatDissatisfiedCount",
+        "npsPromoterPercent",
+        "npsPassivePercent",
+        "npsDetractorPercent",
+        "csatSatisfiedPercent",
+        "csatNeutralPercent",
+        "csatDissatisfiedPercent",
       ])("%s describes the same bucket in the schema and the chart picker", (measure) => {
         const pickerDescription = FEEDBACK_FIELDS.measures.find(
           (m) => m.id === `FeedbackRecords.${measure}`

@@ -126,6 +126,27 @@ describe("schema-definition", () => {
       expect(ids).not.toContain("FeedbackRecords.averageScore");
     });
 
+    test("offers a percentage per NPS and CSAT group, and none for CES (ENG-8561)", () => {
+      const percents = FEEDBACK_FIELDS.measures.filter((m) => m.label.endsWith("%"));
+      expect(percents.map((m) => [m.id.replace("FeedbackRecords.", ""), m.label])).toEqual([
+        ["npsPromoterPercent", "NPS: Promoters %"],
+        ["npsPassivePercent", "NPS: Passives %"],
+        ["npsDetractorPercent", "NPS: Detractors %"],
+        ["csatSatisfiedPercent", "CSAT: Satisfied %"],
+        ["csatNeutralPercent", "CSAT: Neutral %"],
+        ["csatDissatisfiedPercent", "CSAT: Dissatisfied %"],
+      ]);
+      for (const { group, axisDomain, responseBaseMeasureId, id } of percents) {
+        expect({ group, axisDomain, responseBaseMeasureId }).toEqual({
+          group: "score",
+          axisDomain: [0, 100],
+          responseBaseMeasureId: id.includes(".nps")
+            ? "FeedbackRecords.npsCount"
+            : "FeedbackRecords.csatCount",
+        });
+      }
+    });
+
     test("every measure has a valid UX group", () => {
       for (const m of FEEDBACK_FIELDS.measures) {
         expect(MEASURE_GROUP_ORDER).toContain(m.group);
@@ -149,6 +170,8 @@ describe("schema-definition", () => {
       // and whether per-group values may be folded into one.
       expect(isRatioMeasure("FeedbackRecords.npsScore")).toBe(true);
       expect(isRatioMeasure("FeedbackRecords.csatScore")).toBe(true);
+      expect(isRatioMeasure("FeedbackRecords.npsPromoterPercent")).toBe(true);
+      expect(isRatioMeasure("FeedbackRecords.csatNeutralPercent")).toBe(true);
       expect(isRatioMeasure("FeedbackRecords.npsAverage")).toBe(true);
       expect(isRatioMeasure("FeedbackRecords.sentimentAverage")).toBe(true);
 

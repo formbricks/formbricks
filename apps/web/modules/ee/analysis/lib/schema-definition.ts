@@ -399,6 +399,33 @@ export const FEEDBACK_FIELDS = {
       responseBaseMeasureId: NPS_COUNT_MEASURE_ID,
     },
     {
+      id: "FeedbackRecords.npsPromoterPercent",
+      label: "NPS: Promoters %",
+      type: "number",
+      group: "score",
+      description: "Share of answered NPS responses scoring 9–10",
+      axisDomain: [0, 100],
+      responseBaseMeasureId: NPS_COUNT_MEASURE_ID,
+    },
+    {
+      id: "FeedbackRecords.npsPassivePercent",
+      label: "NPS: Passives %",
+      type: "number",
+      group: "score",
+      description: "Share of answered NPS responses scoring 7–8",
+      axisDomain: [0, 100],
+      responseBaseMeasureId: NPS_COUNT_MEASURE_ID,
+    },
+    {
+      id: "FeedbackRecords.npsDetractorPercent",
+      label: "NPS: Detractors %",
+      type: "number",
+      group: "score",
+      description: "Share of answered NPS responses scoring 0–6",
+      axisDomain: [0, 100],
+      responseBaseMeasureId: NPS_COUNT_MEASURE_ID,
+    },
+    {
       id: "FeedbackRecords.npsAverage",
       label: "NPS: Average",
       type: "number",
@@ -446,6 +473,33 @@ export const FEEDBACK_FIELDS = {
       type: "number",
       group: "score",
       description: "CSAT Score: % of answered CSAT responses scoring >= 4 (CSAT scale is 1-5)",
+      axisDomain: [0, 100],
+      responseBaseMeasureId: CSAT_COUNT_MEASURE_ID,
+    },
+    {
+      id: "FeedbackRecords.csatSatisfiedPercent",
+      label: "CSAT: Satisfied %",
+      type: "number",
+      group: "score",
+      description: "Share of answered CSAT responses scoring 4–5",
+      axisDomain: [0, 100],
+      responseBaseMeasureId: CSAT_COUNT_MEASURE_ID,
+    },
+    {
+      id: "FeedbackRecords.csatNeutralPercent",
+      label: "CSAT: Neutral %",
+      type: "number",
+      group: "score",
+      description: "Share of answered CSAT responses scoring 3",
+      axisDomain: [0, 100],
+      responseBaseMeasureId: CSAT_COUNT_MEASURE_ID,
+    },
+    {
+      id: "FeedbackRecords.csatDissatisfiedPercent",
+      label: "CSAT: Dissatisfied %",
+      type: "number",
+      group: "score",
+      description: "Share of answered CSAT responses scoring 1–2",
       axisDomain: [0, 100],
       responseBaseMeasureId: CSAT_COUNT_MEASURE_ID,
     },
@@ -926,6 +980,30 @@ export function getTranslatedFieldDescription(
       t("workspace.analysis.charts.field_description_unique_respondents"),
     ],
     ["FeedbackRecords.uniqueResponses", t("workspace.analysis.charts.field_description_unique_responses")],
+    [
+      "FeedbackRecords.npsPromoterPercent",
+      t("workspace.analysis.charts.field_description_nps_promoter_percent"),
+    ],
+    [
+      "FeedbackRecords.npsPassivePercent",
+      t("workspace.analysis.charts.field_description_nps_passive_percent"),
+    ],
+    [
+      "FeedbackRecords.npsDetractorPercent",
+      t("workspace.analysis.charts.field_description_nps_detractor_percent"),
+    ],
+    [
+      "FeedbackRecords.csatSatisfiedPercent",
+      t("workspace.analysis.charts.field_description_csat_satisfied_percent"),
+    ],
+    [
+      "FeedbackRecords.csatNeutralPercent",
+      t("workspace.analysis.charts.field_description_csat_neutral_percent"),
+    ],
+    [
+      "FeedbackRecords.csatDissatisfiedPercent",
+      t("workspace.analysis.charts.field_description_csat_dissatisfied_percent"),
+    ],
     // Two response-context dimensions read wrong without their caveat: "Completed" is true for
     // everything the live pipeline publishes, and the duration is a per-response value repeated on
     // each of the submission's records.
@@ -994,6 +1072,14 @@ export function getTranslatedFieldLabel(id: string, t: TFunction): string {
     ),
     "FeedbackRecords.csatNeutralCount": t("workspace.analysis.charts.field_label_csat_neutral_count"),
     "FeedbackRecords.csatCount": t("workspace.analysis.charts.field_label_csat_count"),
+    "FeedbackRecords.npsPromoterPercent": t("workspace.analysis.charts.field_label_nps_promoter_percent"),
+    "FeedbackRecords.npsPassivePercent": t("workspace.analysis.charts.field_label_nps_passive_percent"),
+    "FeedbackRecords.npsDetractorPercent": t("workspace.analysis.charts.field_label_nps_detractor_percent"),
+    "FeedbackRecords.csatSatisfiedPercent": t("workspace.analysis.charts.field_label_csat_satisfied_percent"),
+    "FeedbackRecords.csatNeutralPercent": t("workspace.analysis.charts.field_label_csat_neutral_percent"),
+    "FeedbackRecords.csatDissatisfiedPercent": t(
+      "workspace.analysis.charts.field_label_csat_dissatisfied_percent"
+    ),
     "FeedbackRecords.cesAverage": t("workspace.analysis.charts.field_label_ces_average"),
     "FeedbackRecords.cesCount": t("workspace.analysis.charts.field_label_ces_count"),
     "FeedbackRecords.ratingAverage": t("workspace.analysis.charts.field_label_rating_average"),

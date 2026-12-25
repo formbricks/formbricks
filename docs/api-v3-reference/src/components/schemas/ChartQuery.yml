@@ -19,7 +19,11 @@ properties:
     maxItems: 10
     items:
       type: string
-      description: A field of kind `measure`.
+      description: >-
+        A field of kind `measure`. The NPS and CSAT shares are 0 to 100, each a share of the answered
+        questions of that type: `npsPromoterPercent`, `npsPassivePercent`, `npsDetractorPercent`,
+        `csatSatisfiedPercent`, `csatNeutralPercent` and `csatDissatisfiedPercent`. With no answers the
+        value is null, not 0.
     example:
       - FeedbackRecords.npsScore
   dimensions:

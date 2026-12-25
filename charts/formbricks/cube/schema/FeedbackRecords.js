@@ -257,6 +257,59 @@ asyncModule(async () => {
         description: `Net Promoter Score: ((Promoters - Detractors) / Answered NPS responses) * 100. NULL when there are no answered NPS responses.`,
       },
 
+      // The shares of the three buckets above in the answered responses, 0-100 (ENG-8561). Same half-open
+      // ranges as the counts, so the three always add up to 100.
+      npsPromoterPercent: {
+        type: `number`,
+        sql: `
+          CASE
+            WHEN COUNT(CASE WHEN ${CUBE}.field_type = 'nps' AND ${CUBE}.value_number IS NOT NULL THEN 1 END) = 0 THEN NULL
+            ELSE ROUND(
+              (
+                COUNT(CASE WHEN ${CUBE}.field_type = 'nps' AND ${CUBE}.value_number >= 9 THEN 1 END)::numeric
+                / COUNT(CASE WHEN ${CUBE}.field_type = 'nps' AND ${CUBE}.value_number IS NOT NULL THEN 1 END)::numeric
+              ) * 100,
+              2
+            )
+          END
+        `,
+        description: `Share of answered NPS responses scoring 9–10. NULL when there are no answered NPS responses.`,
+      },
+
+      npsPassivePercent: {
+        type: `number`,
+        sql: `
+          CASE
+            WHEN COUNT(CASE WHEN ${CUBE}.field_type = 'nps' AND ${CUBE}.value_number IS NOT NULL THEN 1 END) = 0 THEN NULL
+            ELSE ROUND(
+              (
+                COUNT(CASE WHEN ${CUBE}.field_type = 'nps' AND ${CUBE}.value_number >= 7 AND ${CUBE}.value_number < 9 THEN 1 END)::numeric
+                / COUNT(CASE WHEN ${CUBE}.field_type = 'nps' AND ${CUBE}.value_number IS NOT NULL THEN 1 END)::numeric
+              ) * 100,
+              2
+            )
+          END
+        `,
+        description: `Share of answered NPS responses scoring 7–8. NULL when there are no answered NPS responses.`,
+      },
+
+      npsDetractorPercent: {
+        type: `number`,
+        sql: `
+          CASE
+            WHEN COUNT(CASE WHEN ${CUBE}.field_type = 'nps' AND ${CUBE}.value_number IS NOT NULL THEN 1 END) = 0 THEN NULL
+            ELSE ROUND(
+              (
+                COUNT(CASE WHEN ${CUBE}.field_type = 'nps' AND ${CUBE}.value_number < 7 THEN 1 END)::numeric
+                / COUNT(CASE WHEN ${CUBE}.field_type = 'nps' AND ${CUBE}.value_number IS NOT NULL THEN 1 END)::numeric
+              ) * 100,
+              2
+            )
+          END
+        `,
+        description: `Share of answered NPS responses scoring 0–6. NULL when there are no answered NPS responses.`,
+      },
+
       npsAverage: {
         type: `avg`,
         sql: `${CUBE}.value_number`,
@@ -307,6 +360,57 @@ asyncModule(async () => {
           END
         `,
         description: `CSAT Score: % of answered CSAT responses scoring >= 4 (CSAT scale is 1-5). NULL when there are no answered CSAT responses.`,
+      },
+
+      csatSatisfiedPercent: {
+        type: `number`,
+        sql: `
+          CASE
+            WHEN COUNT(CASE WHEN ${CUBE}.field_type = 'csat' AND ${CUBE}.value_number IS NOT NULL THEN 1 END) = 0 THEN NULL
+            ELSE ROUND(
+              (
+                COUNT(CASE WHEN ${CUBE}.field_type = 'csat' AND ${CUBE}.value_number >= 4 THEN 1 END)::numeric
+                / COUNT(CASE WHEN ${CUBE}.field_type = 'csat' AND ${CUBE}.value_number IS NOT NULL THEN 1 END)::numeric
+              ) * 100,
+              2
+            )
+          END
+        `,
+        description: `Share of answered CSAT responses scoring 4–5. NULL when there are no answered CSAT responses.`,
+      },
+
+      csatNeutralPercent: {
+        type: `number`,
+        sql: `
+          CASE
+            WHEN COUNT(CASE WHEN ${CUBE}.field_type = 'csat' AND ${CUBE}.value_number IS NOT NULL THEN 1 END) = 0 THEN NULL
+            ELSE ROUND(
+              (
+                COUNT(CASE WHEN ${CUBE}.field_type = 'csat' AND ${CUBE}.value_number >= 3 AND ${CUBE}.value_number < 4 THEN 1 END)::numeric
+                / COUNT(CASE WHEN ${CUBE}.field_type = 'csat' AND ${CUBE}.value_number IS NOT NULL THEN 1 END)::numeric
+              ) * 100,
+              2
+            )
+          END
+        `,
+        description: `Share of answered CSAT responses scoring 3. NULL when there are no answered CSAT responses.`,
+      },
+
+      csatDissatisfiedPercent: {
+        type: `number`,
+        sql: `
+          CASE
+            WHEN COUNT(CASE WHEN ${CUBE}.field_type = 'csat' AND ${CUBE}.value_number IS NOT NULL THEN 1 END) = 0 THEN NULL
+            ELSE ROUND(
+              (
+                COUNT(CASE WHEN ${CUBE}.field_type = 'csat' AND ${CUBE}.value_number < 3 THEN 1 END)::numeric
+                / COUNT(CASE WHEN ${CUBE}.field_type = 'csat' AND ${CUBE}.value_number IS NOT NULL THEN 1 END)::numeric
+              ) * 100,
+              2
+            )
+          END
+        `,
+        description: `Share of answered CSAT responses scoring 1–2. NULL when there are no answered CSAT responses.`,
       },
 
       csatAverage: {

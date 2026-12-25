@@ -6,6 +6,7 @@ import type { TChartQuery } from "@formbricks/types/analysis";
 import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-empty-state";
 import { isChartResultEmpty } from "@/modules/ee/analysis/charts/lib/chart-emptiness";
 import { formatCellValue } from "@/modules/ee/analysis/charts/lib/chart-utils";
+import { formatPercentTableCell } from "@/modules/ee/analysis/charts/lib/measure-format";
 import { isInjectedResponseBaseColumn } from "@/modules/ee/analysis/charts/lib/response-base";
 import {
   formatCubeColumnHeader,
@@ -40,7 +41,8 @@ export function DataViewer({
   bare = false,
   query,
 }: Readonly<DataViewerProps>) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   // The same empty state as the chart, so flipping a widget to its data says the same thing rather
   // than a lone "0" row (see isChartResultEmpty).
   if (
@@ -63,7 +65,11 @@ export function DataViewer({
     if (key === "FeedbackRecords.fieldId" && fieldLabels && typeof value === "string") {
       return fieldLabels[value] ?? value;
     }
-    return getTranslatedDimensionValueLabel(key, value, t) ?? formatCellValue(value);
+    return (
+      getTranslatedDimensionValueLabel(key, value, t) ??
+      formatPercentTableCell(key, value, locale) ??
+      formatCellValue(value)
+    );
   };
 
   return (

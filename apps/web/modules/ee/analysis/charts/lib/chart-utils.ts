@@ -132,9 +132,15 @@ const BAND_MEASURE_POLARITY = new Map<string, TValueBandPolarity>([
   ["FeedbackRecords.csatSatisfiedCount", "positive"],
   ["FeedbackRecords.csatNeutralCount", "neutral"],
   ["FeedbackRecords.csatDissatisfiedCount", "negative"],
+  ["FeedbackRecords.npsPromoterPercent", "positive"],
+  ["FeedbackRecords.npsPassivePercent", "neutral"],
+  ["FeedbackRecords.npsDetractorPercent", "negative"],
+  ["FeedbackRecords.csatSatisfiedPercent", "positive"],
+  ["FeedbackRecords.csatNeutralPercent", "neutral"],
+  ["FeedbackRecords.csatDissatisfiedPercent", "negative"],
 ]);
 
-/** Band polarity color for the NPS/CSAT bucket count measures, matching the valueBand dimension. */
+/** Band polarity color for the NPS/CSAT bucket counts and shares, matching the valueBand dimension. */
 export const getBandMeasureColor = (measureId: string): string | undefined => {
   const polarity = BAND_MEASURE_POLARITY.get(measureId);
   return polarity ? CHART_VALUE_BAND_COLORS[polarity] : undefined;

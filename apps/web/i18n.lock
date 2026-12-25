@@ -2128,6 +2128,12 @@ checksums:
     workspace/analysis/charts/field: cfd632297d7809a3539e90c9cd4728d9
     workspace/analysis/charts/field_description_completed: c4d0a62abdc2ec375a6bfe15d81b0ce6
     workspace/analysis/charts/field_description_count: 2b6f5cbf709a37078e593b4d872b62e5
+    workspace/analysis/charts/field_description_csat_dissatisfied_percent: 840a60e30b95f7e3068c7e6e90685fb8
+    workspace/analysis/charts/field_description_csat_neutral_percent: 6108783ed1d6988c113b69f01b887741
+    workspace/analysis/charts/field_description_csat_satisfied_percent: 49ce1a6e2b9aaed330643050d6f1d386
+    workspace/analysis/charts/field_description_nps_detractor_percent: ba4bb9d6d0187ce18c0bfec1b71830b5
+    workspace/analysis/charts/field_description_nps_passive_percent: f199ddae170255d2adc132d0e2d0cb1d
+    workspace/analysis/charts/field_description_nps_promoter_percent: cffda043a752ed8525d42ccacc27dc46
     workspace/analysis/charts/field_description_response_subtopic: bf1db3f097a633a0dce66ffc31d4a68d
     workspace/analysis/charts/field_description_response_topic: da9d49d21bbf63f7f81c121787795b2a
     workspace/analysis/charts/field_description_subtopic: b71107915a848085cff20e9bca6c7c07
@@ -2149,8 +2155,11 @@ checksums:
     workspace/analysis/charts/field_label_csat_average: 342a07ae9ff87a75b60d8cdc50c9225a
     workspace/analysis/charts/field_label_csat_count: c7201bda7ab4cb4a1cccfceedadc9221
     workspace/analysis/charts/field_label_csat_dissatisfied_count: cffec80cb2546865fbc28fe6782464a5
+    workspace/analysis/charts/field_label_csat_dissatisfied_percent: 634cd3387789a4d1529170ab16f5d397
     workspace/analysis/charts/field_label_csat_neutral_count: 0b7da7e3cbb47d9801abb32389704c8c
+    workspace/analysis/charts/field_label_csat_neutral_percent: 1cd6489534276a978a26a9a12b191c1d
     workspace/analysis/charts/field_label_csat_satisfied_count: b5cdd879d5bf7e2edceb724045bd9e64
+    workspace/analysis/charts/field_label_csat_satisfied_percent: 59cb397d810918412cfa3eada449f9fe
     workspace/analysis/charts/field_label_csat_score: 23330014b021e5e677ffa37d314e6528
     workspace/analysis/charts/field_label_detractor_count: eea170636b3fb5ab038fc33f07f6941f
     workspace/analysis/charts/field_label_device: c009f849d689c745de9e38ad17644c7a
@@ -2169,6 +2178,9 @@ checksums:
     workspace/analysis/charts/field_label_neutral_count: b8ee4cd0e5f7a5f2c0a2d7242f4528a2
     workspace/analysis/charts/field_label_nps_average: 6620fa7368f625ebf68e72af30423683
     workspace/analysis/charts/field_label_nps_count: e05165cfda71885f5135714ccd7a5a0a
+    workspace/analysis/charts/field_label_nps_detractor_percent: d31cad907a7403a2757bd3cba2be63fe
+    workspace/analysis/charts/field_label_nps_passive_percent: 25743b267fbb39ae279dddc9cff2f53e
+    workspace/analysis/charts/field_label_nps_promoter_percent: 9f9821ca5183e5ea94317e394cebea74
     workspace/analysis/charts/field_label_nps_score: 2b0c5712d01ae74ca6171821d3910927
     workspace/analysis/charts/field_label_operating_system: 6c8e6f4070a5a8291ecc3fa8c5a5f966
     workspace/analysis/charts/field_label_page_url: be321bd63cf738d3fa413cb66b8106d0
