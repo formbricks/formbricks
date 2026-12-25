@@ -138,7 +138,7 @@ export function getV3ApiErrorMessage(error: unknown, fallbackMessage: string): s
 export function getV3ApiErrorReason(error: unknown, fallbackMessage: string): string {
   if (error instanceof V3ApiError) {
     const { details } = error;
-    const reason =
+    const reason: unknown =
       typeof details === "object" && details !== null ? Reflect.get(details, "reason") : undefined;
     return typeof reason === "string" ? reason : error.detail || fallbackMessage;
   }

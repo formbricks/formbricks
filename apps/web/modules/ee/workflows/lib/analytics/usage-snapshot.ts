@@ -102,7 +102,9 @@ const toOrganizationContext = (
 };
 
 type WorkspaceRow = Awaited<ReturnType<typeof fetchWorkspaces>>[number];
-type WorkflowDefinitionRow = Awaited<ReturnType<typeof fetchDefinitionPage>>[number];
+type WorkflowDefinitionRow = Omit<Awaited<ReturnType<typeof fetchDefinitionPage>>[number], "definition"> & {
+  definition: TWorkflowDefinition;
+};
 type CountRow = { workspaceId: string; status: string; _count: { _all: number } };
 
 const fetchWorkspaces = (workspaceIds: string[]) =>
@@ -168,7 +170,7 @@ const addRunRow = (usage: OrganizationWorkflowUsage, row: CountRow): void => {
 
 /** Node-type mix, counting workflows (not nodes): a workflow with two emails is one send_email user. */
 const addDefinition = (usage: OrganizationWorkflowUsage, workflow: WorkflowDefinitionRow): void => {
-  const definition: TWorkflowDefinition = workflow.definition;
+  const definition = workflow.definition;
   const summary = summarizeWorkflowDefinition(definition);
   const seen: Array<[string, NodeKind]> = [
     ...(summary.triggerType ? [[summary.triggerType, "trigger"] as [string, NodeKind]] : []),

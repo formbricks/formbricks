@@ -31,7 +31,11 @@ export const brandKitEmailSourceSelect = {
   email: true,
 } as const;
 
-type TEmailSourceRow = BrandKitGetPayload<{ select: typeof brandKitEmailSourceSelect }>;
+type TEmailSourceRow = Omit<
+  BrandKitGetPayload<{ select: typeof brandKitEmailSourceSelect }>,
+  "styling" | "logo"
+> &
+  Pick<TBrandKitEmailSource, "styling" | "logo">;
 
 export const toBrandKitEmailSource = (row: TEmailSourceRow): TBrandKitEmailSource => ({
   id: row.id,

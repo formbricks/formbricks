@@ -305,9 +305,9 @@ export const moveKitFilesToSurveys = async (
     const keys = [...publicStorageKeysIn(styling)].filter((key) => storageIdOf(key) === brandKitId);
     for (const key of keys) await copyStorageFile(key, `${workspaceId}${key.slice(brandKitId.length)}`);
     // Only storage paths inside strings change, so the rewritten value keeps the styling's shape.
-    const rewritten: TSurveyStyling = JSON.parse(
+    const rewritten = JSON.parse(
       JSON.stringify(styling).replaceAll(kitPath, `/storage/${workspaceId}/public/`)
-    );
+    ) as TSurveyStyling;
     await db.survey.update({ where: { id }, data: { styling: rewritten } });
   }
 };

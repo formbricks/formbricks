@@ -87,6 +87,12 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/no-unsafe-return": "off" },
   },
   {
+    // Enforce safe assignments in module source while tests still depend on untyped mocks (ENG-8580).
+    files: ["modules/**/*.{ts,tsx,mts,cts}"],
+    excludeFiles: [...TEST_FILES, "**/playwright/**"],
+    rules: { "typescript/no-unsafe-assignment": "error" },
+  },
+  {
     // Check arguments in source files while tests still have a backlog (ENG-7413).
     files: ["**/*.{ts,tsx,mts,cts}"],
     excludeFiles: [...TEST_FILES, "**/playwright/**"],

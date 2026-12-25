@@ -468,7 +468,7 @@ class QsfReader {
       // QC, STAT, RS, SCO, PROJ, Notes and anything newer carry nothing the import uses.
     });
 
-    return { questions, blocks: blocks ?? new Map(), flow, options };
+    return { questions, blocks: blocks ?? new Map<string, TRawBlock>(), flow, options };
   }
 
   /** One `SQ` element: kept under its question id when the id is one, reported otherwise. */

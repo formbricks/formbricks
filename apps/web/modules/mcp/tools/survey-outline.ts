@@ -28,7 +28,7 @@ const lengthOf = (value: unknown): number | undefined => (Array.isArray(value) ?
  * the outline must count every condition, not stop reporting at some depth (ENG-7264).
  */
 const countConditions = (group: unknown): number => {
-  if (!isRecord(group) || !Array.isArray(group.conditions)) return 0;
+  if (!isRecord(group) || !isUnknownArray(group.conditions)) return 0;
   let count = 0;
   const open: unknown[] = [...group.conditions];
   while (open.length > 0) {

@@ -1,4 +1,5 @@
 import { STORAGE_CONFIGURATION_ERROR_CODES, type TStorageApiErrorDetails } from "@formbricks/types/storage";
+import type { TSignedUpload } from "./service";
 
 export enum FileUploadError {
   NO_FILE = "no_file",
@@ -116,14 +117,9 @@ export const handleSignedFileUpload = async (
       };
     }
 
-    const json = await response.json();
+    const json = (await response.json()) as { data: TSignedUpload };
     const { data } = json;
-
-    const { signedUrl, fileUrl, presignedFields } = data as {
-      signedUrl: string;
-      presignedFields: Record<string, string>;
-      fileUrl: string;
-    };
+    const { signedUrl, fileUrl, presignedFields } = data;
 
     const fileBase64 = (await toBase64(file)) as string;
     const formDataForS3 = new FormData();

@@ -205,10 +205,11 @@ const getWebhookResponseColumns = async (
     (element) => element.type === TSurveyElementTypeEnum.Cal
   );
 
-  const row = await prisma.response.findUnique({
-    where: { id: responseId },
-    select: { inviteId: true, ...(hasCalElement && { calBookings: true as const }) },
-  });
+  const row: { inviteId: string | null; calBookings?: TCalBookingsByQuestionId | null } | null =
+    await prisma.response.findUnique({
+      where: { id: responseId },
+      select: { inviteId: true, ...(hasCalElement && { calBookings: true as const }) },
+    });
   return {
     inviteId: row?.inviteId ?? null,
     calBookings: (row && "calBookings" in row ? row.calBookings : undefined) ?? undefined,

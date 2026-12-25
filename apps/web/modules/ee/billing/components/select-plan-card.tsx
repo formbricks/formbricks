@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckIcon, GiftIcon, XCircleIcon } from "lucide-react";
-import Image from "next/image";
+import Image, { type StaticImageData } from "next/image";
 import { useRouter } from "next/navigation";
 import posthog from "posthog-js";
 import { useState } from "react";
@@ -31,8 +31,8 @@ interface SelectPlanCardProps {
 
 const CUSTOMER_LOGOS = [
   { src: siemensLogo, alt: "Siemens" },
-  { src: calLogo, alt: "Cal.com" },
-  { src: flixbusLogo, alt: "FlixBus" },
+  { src: calLogo as StaticImageData, alt: "Cal.com" },
+  { src: flixbusLogo as StaticImageData, alt: "FlixBus" },
   { src: githubLogo, alt: "GitHub" },
   { src: ethereumLogo, alt: "Ethereum" },
 ];

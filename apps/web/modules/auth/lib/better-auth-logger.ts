@@ -133,7 +133,7 @@ export const betterAuthLogger: NonNullable<BetterAuthOptions["logger"]> = {
   // now safe from a PII standpoint — see redactEmailsInLogMessage above.
   level: "warn",
   disableColors: true,
-  log: (level, message, ...args) => {
+  log: (level, message, ...args: unknown[]) => {
     // Endpoint label for the request being served, or undefined outside the HTTP handler (instance
     // construction, a server-side `auth.api.*` call). Already reduced to a safe label — never a raw
     // path, which on `/reset-password/:token` would be a live credential (better-auth-path-label.ts).
