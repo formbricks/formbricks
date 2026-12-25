@@ -13,6 +13,7 @@ import {
   writeStoredWidgetView,
 } from "@/modules/ee/analysis/dashboards/lib/widget-view";
 import type { TChartDateRangeInput } from "@/modules/ee/analysis/lib/api-client";
+import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import type { TDashboardChartWidget } from "@/modules/ee/analysis/types/analysis";
 
 const MemoizedWidgetContent = memo(function WidgetContent({
@@ -90,7 +91,7 @@ export const DashboardChartWidgetItem = memo(function WidgetItem({
       title={title}
       isEditing={isEditing}
       // A Response table is its own data; there is no other view to switch to.
-      view={widget.chart.type === "response_table" ? undefined : view}
+      view={isResponseTableQuery(widget.chart.query) ? undefined : view}
       onViewChange={handleViewChange}
       onEdit={onEdit}
       onDuplicate={onDuplicate}

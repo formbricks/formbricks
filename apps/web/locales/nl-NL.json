@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "Geen andere vraag heeft dit antwoordtype.",
         "response_table_questions_help": "Combineer vragen met hetzelfde antwoordtype in één kolom.",
         "response_table_questions_placeholder": "Voeg een vraag toe…",
+        "response_table_sort_failed": "De antwoorden konden niet worden gesorteerd",
         "save_and_add_to_dashboard": "Opslaan en toevoegen aan dashboard",
         "save_chart": "Grafiek opslaan",
         "save_chart_dialog_title": "Grafiek opslaan",

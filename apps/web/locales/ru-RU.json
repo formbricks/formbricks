@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "Больше нет вопросов с таким типом ответа.",
         "response_table_questions_help": "Объединяй вопросы с одинаковым типом ответа в один столбец.",
         "response_table_questions_placeholder": "Добавить вопрос…",
+        "response_table_sort_failed": "Не удалось отсортировать ответы",
         "save_and_add_to_dashboard": "Сохранить и добавить на панель управления",
         "save_chart": "Сохранить диаграмму",
         "save_chart_dialog_title": "Сохранить диаграмму",

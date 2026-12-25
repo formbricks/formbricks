@@ -31,8 +31,8 @@ interface ChartPreviewProps {
   workspaceId: string;
   feedbackDirectoryId: string;
   className?: string;
-  /** A Response table: its rows are its data, so there is nothing to switch to. */
-  hasNoDataTab?: boolean;
+  /** Off for a Response table: its rows are its data, so there is nothing to switch to. */
+  hasDataTab?: boolean;
 }
 
 /**
@@ -51,7 +51,7 @@ export function ChartPreview({
   workspaceId,
   feedbackDirectoryId,
   className,
-  hasNoDataTab = false,
+  hasDataTab = true,
 }: Readonly<ChartPreviewProps>) {
   const [activeTab, setActiveTab] = useState<"chart" | "data">("chart");
   const { t } = useTranslation();
@@ -158,7 +158,7 @@ export function ChartPreview({
             query resolves moved everything beside it, and the header is the one row in this dialog
             that must not shift while the user is aiming at it.
           */}
-          <TabsList className={cn("ml-auto shrink-0", hasNoDataTab && "hidden")}>
+          <TabsList className={cn("ml-auto shrink-0", !hasDataTab && "hidden")}>
             <TabsTrigger value="chart" disabled={!hasRenderableData} icon={<BarChart className="size-4" />}>
               {t("workspace.analysis.charts.chart")}
             </TabsTrigger>

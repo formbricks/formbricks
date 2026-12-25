@@ -10,6 +10,7 @@ import {
   type TResponseTableQuestion,
 } from "@/modules/ee/analysis/lib/response-table/query";
 import { Button } from "@/modules/ui/components/button";
+import { FormDescription } from "@/modules/ui/components/form";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
@@ -118,9 +119,9 @@ export function ResponseTableColumnEditor({
           {isAnswer && (
             <div className="space-y-1">
               <Label>{t("common.questions")}</Label>
-              <p className="text-xs text-slate-500">
+              <FormDescription>
                 {t("workspace.analysis.charts.response_table_questions_help")}
-              </p>
+              </FormDescription>
               <MultiSelect
                 label={t("common.questions")}
                 options={questionOptions}

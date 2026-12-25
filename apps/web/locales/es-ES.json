@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "Ninguna otra pregunta tiene este tipo de respuesta.",
         "response_table_questions_help": "Combina preguntas con el mismo tipo de respuesta en una sola columna.",
         "response_table_questions_placeholder": "Añade una pregunta…",
+        "response_table_sort_failed": "No se han podido ordenar las respuestas",
         "save_and_add_to_dashboard": "Guardar y agregar al panel",
         "save_chart": "Guardar gráfico",
         "save_chart_dialog_title": "Guardar gráfico",

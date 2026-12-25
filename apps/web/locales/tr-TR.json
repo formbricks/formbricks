@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "Bu yanıt türüne sahip başka soru yok.",
         "response_table_questions_help": "Aynı yanıt türüne sahip soruları tek bir sütunda birleştir.",
         "response_table_questions_placeholder": "Bir soru ekle…",
+        "response_table_sort_failed": "Yanıtlar sıralanamadı",
         "save_and_add_to_dashboard": "Kaydet ve kontrol paneline ekle",
         "save_chart": "Grafiği kaydet",
         "save_chart_dialog_title": "Grafiği kaydet",

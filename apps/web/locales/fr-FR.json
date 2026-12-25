@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "Aucune autre question n’a ce type de réponse.",
         "response_table_questions_help": "Regroupe les questions ayant le même type de réponse dans une seule colonne.",
         "response_table_questions_placeholder": "Ajouter une question…",
+        "response_table_sort_failed": "Impossible de trier les réponses",
         "save_and_add_to_dashboard": "Enregistrer et ajouter au tableau de bord",
         "save_chart": "Enregistrer le graphique",
         "save_chart_dialog_title": "Enregistrer le graphique",

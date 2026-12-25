@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { ResponseTableView } from "@/modules/ee/analysis/charts/components/response-table-view";
@@ -27,7 +27,15 @@ export function ResponseTablePages<TPage extends TResponseTablePage>({
   const { t } = useTranslation();
   const { pages, sort, setSort } = useResponseTablePages<TPage>(input);
 
-  if (pages.isPending) return loading;
+  // A failed order goes back to the one that worked, whose rows are still there to be read.
+  const isReorderFailed = pages.isError && !pages.isFetchNextPageError && sort !== null;
+  useEffect(() => {
+    if (!isReorderFailed) return;
+    toast.error(t("workspace.analysis.charts.response_table_sort_failed"));
+    setSort(null);
+  }, [isReorderFailed, setSort, t]);
+
+  if (pages.isPending || isReorderFailed) return loading;
   // A failed page after the first keeps the rows already read; it is reported by the button that asked.
   if (!pages.data || (pages.isError && !pages.isFetchNextPageError)) return renderError(pages.error);
 

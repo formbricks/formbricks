@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "No other question has this type of answer.",
         "response_table_questions_help": "Combine questions with the same type of answer in one column.",
         "response_table_questions_placeholder": "Add a question…",
+        "response_table_sort_failed": "Could not sort the responses",
         "save_and_add_to_dashboard": "Save & add to dashboard",
         "save_chart": "Save chart",
         "save_chart_dialog_title": "Save chart",

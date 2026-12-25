@@ -42,7 +42,14 @@ export function ResponseTableBuilder(props: Readonly<ChartBuilderFormProps>) {
       <ResponseTableColumnsPanel
         datasetFields={datasetFields}
         columns={state.columns}
-        onColumnsChange={(columns) => update({ columns })}
+        onColumnsChange={(columns) =>
+          // The order goes with its column, or a column added later could inherit it with the freed id.
+          setState(({ sort, ...previous }) => ({
+            ...previous,
+            columns,
+            ...(sort && columns.some(({ id }) => id === sort.columnId) ? { sort } : {}),
+          }))
+        }
       />
       <ChartFiltersSection
         workspaceId={workspaceId}

@@ -346,10 +346,14 @@ export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
     };
 
     updatePosition();
+    // The field grows when its chips wrap, and the list would then cover the input.
+    const sizeObserver = new ResizeObserver(updatePosition);
+    sizeObserver.observe(containerRef.current);
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
 
     return () => {
+      sizeObserver.disconnect();
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };

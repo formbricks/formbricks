@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "Ingen annan fråga har den här svarstypen.",
         "response_table_questions_help": "Kombinera frågor med samma svarstyp i en kolumn.",
         "response_table_questions_placeholder": "Lägg till en fråga…",
+        "response_table_sort_failed": "Det gick inte att sortera svaren",
         "save_and_add_to_dashboard": "Spara och lägg till i instrumentpanelen",
         "save_chart": "Spara diagram",
         "save_chart_dialog_title": "Spara diagram",

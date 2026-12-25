@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "同じ回答形式の質問はほかにありません。",
         "response_table_questions_help": "回答形式が同じ質問を1つの列にまとめられます。",
         "response_table_questions_placeholder": "質問を追加…",
+        "response_table_sort_failed": "回答を並べ替えられませんでした",
         "save_and_add_to_dashboard": "保存してダッシュボードに追加",
         "save_chart": "チャートを保存",
         "save_chart_dialog_title": "グラフを保存",

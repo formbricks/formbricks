@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "Nicio altă întrebare nu are acest tip de răspuns.",
         "response_table_questions_help": "Combină întrebările cu același tip de răspuns într-o singură coloană.",
         "response_table_questions_placeholder": "Adaugă o întrebare…",
+        "response_table_sort_failed": "Nu s-au putut sorta răspunsurile",
         "save_and_add_to_dashboard": "Salvați și adăugați în tabloul de bord",
         "save_chart": "Salvează graficul",
         "save_chart_dialog_title": "Salvează graficul",

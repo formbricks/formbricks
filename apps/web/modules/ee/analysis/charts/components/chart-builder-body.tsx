@@ -98,7 +98,7 @@ export function ChartBuilderBody({
         className="min-h-0 min-w-0"
         workspaceId={workspaceId}
         feedbackDirectoryId={feedbackDirectoryId}
-        hasNoDataTab={isResponseTable}
+        hasDataTab={!isResponseTable}
         chartData={chartData}
         config={chartConfig}
         isLoading={isLoadingChart || queryState.isLoading || isAwaitingFirstRun}
@@ -108,7 +108,11 @@ export function ChartBuilderBody({
         }
         typeControl={
           renameOnly ? undefined : (
-            <ChartTypeSwitch selectedChartType={chartType} onChartTypeSelect={onChartTypeSelect} />
+            <ChartTypeSwitch
+              selectedChartType={chartType}
+              onChartTypeSelect={onChartTypeSelect}
+              disabled={isLoadingChart}
+            />
           )
         }
         displaySettings={

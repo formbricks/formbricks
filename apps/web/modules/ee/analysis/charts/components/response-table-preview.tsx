@@ -30,8 +30,8 @@ export function ResponseTablePreview({
   const { t } = useTranslation();
   return (
     <ResponseTablePages
-      // Keyed on its first page: another run brings another one, and the order chosen here starts over.
-      key={table.rowIds.join()}
+      // Each run starts over: from the page it read, in the table's own order.
+      key={JSON.stringify([query, table.rowIds])}
       queryKey={[...chartKeys.allData(), "preview", workspaceId, feedbackDirectoryId, query, table]}
       query={query}
       firstPage={{ rows, table }}

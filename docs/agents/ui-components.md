@@ -119,8 +119,6 @@ disagree, the code is right.
 | Need                                                                            | Use                                                           |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | List page: search, filters, sort, column settings and the table under it        | `table-toolbar` (`TableToolbar`, `ListTable`, `TableNoMatch`) |
-| Table sorted by clicking a column header                                        | `ListTable` with TanStack's `manualSorting`                   |
-| Filter chip whose values an editor pinned for everyone                          | `OpenFilterChip` in `table-toolbar`                           |
 | Settings list with fixed columns, loading skeleton and empty message            | `settings-table`                                              |
 | Bare table markup for anything else                                             | `table`                                                       |
 | Row selection column and bulk-action bar for a TanStack table                   | `data-table`, `control-bar`                                   |

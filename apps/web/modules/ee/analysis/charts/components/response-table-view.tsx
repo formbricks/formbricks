@@ -22,7 +22,6 @@ import {
 } from "@/modules/ee/analysis/lib/response-table/query";
 import { SENTIMENT_DIMENSION_ID, getTranslatedFieldLabel } from "@/modules/ee/analysis/lib/schema-definition";
 import { Badge } from "@/modules/ui/components/badge";
-import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 import { ListTable } from "@/modules/ui/components/table-toolbar";
 
@@ -47,7 +46,8 @@ const SENTIMENT_BADGES: Record<string, "success" | "error" | "gray"> = {
 };
 
 const SentimentBadges = ({ value, context }: Readonly<{ value: string; context: TCellTextContext }>) => (
-  <TruncationTooltip className="flex gap-1">
+  // Several wrap onto more lines: cut off, the second one would be missed.
+  <span className="flex flex-wrap gap-1">
     {splitSentiments(value).map((sentiment) => (
       <Badge
         key={sentiment}
@@ -56,11 +56,14 @@ const SentimentBadges = ({ value, context }: Readonly<{ value: string; context: 
         text={getResponseTableCellText({ type: "text", field: SENTIMENT_DIMENSION_ID }, sentiment, context)}
       />
     ))}
-  </TruncationTooltip>
+  </span>
 );
 
-/** A written answer: one line in the table, all of it on click, so a long one reads on a phone too. */
-const Comment = ({ text }: Readonly<{ text: string }>) => (
+/** Shorter text always fits its column, so it needs no way to be read in full. */
+const FITTING_LENGTH = 14;
+
+/** Text on one line, all of it on click, so a long comment or a list of topics reads on a phone too. */
+const LongText = ({ text }: Readonly<{ text: string }>) => (
   <Popover>
     <PopoverTrigger
       title={text}
@@ -100,8 +103,8 @@ const toColumnDef = (
       }
       const text = getResponseTableCellText({ type, field }, value, context);
       if (text === "") return null;
-      if (isComment) return <Comment text={text} />;
-      return <TruncationTooltip className={cn(type !== "text" && "tabular-nums")}>{text}</TruncationTooltip>;
+      if (type === "text" && text.length > FITTING_LENGTH) return <LongText text={text} />;
+      return <span className={cn(type !== "text" && "tabular-nums")}>{text}</span>;
     },
   };
 };
@@ -170,9 +173,12 @@ export function ResponseTableView({
   });
 
   return (
-    // Out to the edges of the tile, whose body pads what it holds.
+    // Out to the edges of the tile or preview, whose body pads what it holds, and scrolling in it.
     <div
-      className={cn("-mx-4 -mt-4 transition-opacity", isReordering && "opacity-60")}
+      className={cn(
+        "-m-4 h-[calc(100%+2rem)] overflow-auto pb-4 transition-opacity",
+        isReordering && "opacity-60"
+      )}
       aria-busy={isReordering}>
       <ListTable
         table={table}

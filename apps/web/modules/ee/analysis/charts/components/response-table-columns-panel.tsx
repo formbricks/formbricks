@@ -19,6 +19,8 @@ import {
   RESPONSE_TABLE_FIELDS,
   type TResponseTableColumn,
 } from "@/modules/ee/analysis/lib/response-table/query";
+import { TOPIC_DIMENSION_ID } from "@/modules/ee/analysis/lib/topic-field-definitions";
+import { FormDescription } from "@/modules/ui/components/form";
 import { Label } from "@/modules/ui/components/label";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
 
@@ -35,7 +37,7 @@ export function ResponseTableColumnsPanel({
   onColumnsChange,
 }: Readonly<ResponseTableColumnsPanelProps>) {
   const { t } = useTranslation();
-  const { responseTableQuestions: questions, embeddedFields } = datasetFields;
+  const { responseTableQuestions: questions, embeddedFields, topicFields } = datasetFields;
   const usedFields = new Set(columns.flatMap((column) => (column.type === "field" ? [column.field] : [])));
   const usedQuestions = new Set(
     columns.flatMap((column) => (column.type === "answer" ? column.questionIds : []))
@@ -81,7 +83,11 @@ export function ResponseTableColumnsPanel({
       group: t("workspace.analysis.charts.embedded_data"),
       groupIcon: <TagIcon className="size-3" />,
     }));
-  const fields = RESPONSE_TABLE_FIELDS.filter((field) => !usedFields.has(field)).map((field) => ({
+  // Without topics in the dataset there is no Topic to show, as under Group by.
+  const hasTopics = topicFields.length > 0;
+  const fields = RESPONSE_TABLE_FIELDS.filter(
+    (field) => !usedFields.has(field) && (hasTopics || field !== TOPIC_DIMENSION_ID)
+  ).map((field) => ({
     value: toFieldOption(field),
     label: getResponseTableFieldLabel(field, embeddedFields, t),
     group: t("workspace.analysis.charts.dimensions"),
@@ -96,7 +102,7 @@ export function ResponseTableColumnsPanel({
     <div className="flex w-full flex-col gap-3">
       <div className="space-y-1">
         <Label className="text-sm">{t("workspace.analysis.charts.response_table_columns")}</Label>
-        <p className="text-xs text-slate-500">{t("workspace.analysis.charts.response_table_columns_help")}</p>
+        <FormDescription>{t("workspace.analysis.charts.response_table_columns_help")}</FormDescription>
       </div>
       <DatasetFieldsGate status={datasetFields} isNeeded={needsDatasetFields}>
         <MultiSelect

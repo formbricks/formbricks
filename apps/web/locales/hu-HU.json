@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "Nincs másik kérdés, amelyhez ilyen típusú válasz tartozna.",
         "response_table_questions_help": "Kérjük, vonja össze egyetlen oszlopba az azonos válasz­típusú kérdéseket.",
         "response_table_questions_placeholder": "Kérjük, adjon hozzá egy kérdést…",
+        "response_table_sort_failed": "A válaszok rendezése nem sikerült.",
         "save_and_add_to_dashboard": "Mentés és hozzáadás a vezérlőpulthoz",
         "save_chart": "Diagram mentése",
         "save_chart_dialog_title": "Diagram mentése",

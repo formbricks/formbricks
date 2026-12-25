@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "沒有其他問題使用這種答案類型。",
         "response_table_questions_help": "將答案類型相同的問題合併到同一個欄位。",
         "response_table_questions_placeholder": "新增問題…",
+        "response_table_sort_failed": "無法排序回覆",
         "save_and_add_to_dashboard": "儲存並新增到儀表板",
         "save_chart": "儲存圖表",
         "save_chart_dialog_title": "儲存圖表",

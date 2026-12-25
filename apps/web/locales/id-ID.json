@@ -2440,6 +2440,7 @@
         "response_table_no_matching_questions": "Tidak ada pertanyaan lain dengan jenis jawaban ini.",
         "response_table_questions_help": "Gabungkan pertanyaan dengan jenis jawaban yang sama dalam satu kolom.",
         "response_table_questions_placeholder": "Tambahkan pertanyaan…",
+        "response_table_sort_failed": "Tidak dapat mengurutkan respons",
         "save_and_add_to_dashboard": "Simpan & tambahkan ke dasbor",
         "save_chart": "Simpan grafik",
         "save_chart_dialog_title": "Simpan grafik",
