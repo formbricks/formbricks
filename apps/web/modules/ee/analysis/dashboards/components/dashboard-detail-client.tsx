@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { CreateChartDialog } from "@/modules/ee/analysis/charts/components/create-chart-dialog";
+import { TopicPickProvider } from "@/modules/ee/analysis/charts/components/topic-pick";
 import { ListLoadError } from "@/modules/ee/analysis/components/list-load-error";
 import {
   AccessButton,
@@ -41,6 +42,7 @@ import { useDashboardViewerAccessMatch } from "../hooks/use-dashboard-viewer-acc
 import { useEditHotkey } from "../hooks/use-edit-hotkey";
 import { useLockedDashboardFilters } from "../hooks/use-locked-dashboard-filters";
 import { useOpenDashboardFilters } from "../hooks/use-open-dashboard-filters";
+import { useTopicPicker } from "../hooks/use-topic-picker";
 import { useViewWrites } from "../hooks/use-view-writes";
 
 interface DashboardDetailClientProps {
@@ -235,6 +237,8 @@ function DashboardDetailView({
     write: filtersWrite,
   });
 
+  const topicPicker = useTopicPicker(viewFilters, editor.isEditing);
+
   // The filter bar acts on the dashboard's charts, on every page; the grid shows the selected page.
   const hasCharts = datasetIds.length > 0;
   // A Dashboard Viewer whose attributes match nothing sees no charts at all (ENG-7372, ENG-7478). The read
@@ -316,28 +320,30 @@ function DashboardDetailView({
         />
       )}
 
-      <DashboardGrid
-        dashboardId={dashboard.id}
-        pageWidgets={editor.pageWidgets}
-        neededRows={blockHeights.neededRows}
-        isEditing={editor.isEditing}
-        isSaving={editor.isSaving}
-        isReadOnly={isReadOnly}
-        isUnmatched={isUnmatched}
-        dateRange={viewFilters.dateRange}
-        filters={viewFilters.filters}
-        filterFieldLabel={toolbar.fieldLabel}
-        onInteractionEnd={editor.handleInteractionEnd}
-        onBlockContentChange={editor.handleBlockContentChange}
-        onImageUploadStart={editor.handleImageUploadStart}
-        onImageUploadEnd={editor.handleImageUploadEnd}
-        onRemoveWidget={editor.handleRemoveWidget}
-        onMeasure={blockHeights.handleMeasure}
-        onEditChart={setEditingChartId}
-        onDuplicateWidget={viewModeWrites.handleDuplicateWidget}
-        onRemoveWidgetFromMenu={viewModeWrites.handleRemoveWidgetFromMenu}
-        onEnterEditMode={editor.handleEnterEditMode}
-      />
+      <TopicPickProvider picker={topicPicker}>
+        <DashboardGrid
+          dashboardId={dashboard.id}
+          pageWidgets={editor.pageWidgets}
+          neededRows={blockHeights.neededRows}
+          isEditing={editor.isEditing}
+          isSaving={editor.isSaving}
+          isReadOnly={isReadOnly}
+          isUnmatched={isUnmatched}
+          dateRange={viewFilters.dateRange}
+          filters={viewFilters.filters}
+          filterFieldLabel={toolbar.fieldLabel}
+          onInteractionEnd={editor.handleInteractionEnd}
+          onBlockContentChange={editor.handleBlockContentChange}
+          onImageUploadStart={editor.handleImageUploadStart}
+          onImageUploadEnd={editor.handleImageUploadEnd}
+          onRemoveWidget={editor.handleRemoveWidget}
+          onMeasure={blockHeights.handleMeasure}
+          onEditChart={setEditingChartId}
+          onDuplicateWidget={viewModeWrites.handleDuplicateWidget}
+          onRemoveWidgetFromMenu={viewModeWrites.handleRemoveWidgetFromMenu}
+          onEnterEditMode={editor.handleEnterEditMode}
+        />
+      </TopicPickProvider>
       {!isReadOnly && (
         <CreateChartDialog
           open={editingChartId !== null}

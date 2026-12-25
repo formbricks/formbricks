@@ -14,6 +14,7 @@ import { KeyDriversChart } from "@/modules/ee/analysis/charts/components/key-dri
 import { MatrixChart } from "@/modules/ee/analysis/charts/components/matrix-chart";
 import { PieChartView } from "@/modules/ee/analysis/charts/components/pie-chart-view";
 import { ResponseBaseFooter } from "@/modules/ee/analysis/charts/components/response-base-footer";
+import { useTopicPicks } from "@/modules/ee/analysis/charts/components/topic-pick";
 import { computeBigNumberValue } from "@/modules/ee/analysis/charts/lib/big-number";
 import { resolveChartDisplay } from "@/modules/ee/analysis/charts/lib/chart-display";
 import { isChartResultEmpty } from "@/modules/ee/analysis/charts/lib/chart-emptiness";
@@ -182,6 +183,8 @@ function SeriesChart({
 }: Readonly<Omit<ChartRendererProps, "fieldLabels"> & { responseBase?: TResponseBase }>) {
   const responseBaseKey = responseBase?.key;
   const { t, i18n } = useTranslation();
+  const grouping = getChartGrouping(query);
+  const { categoryPick, getSeriesPick } = useTopicPicks(grouping);
   const { barOrientation, pieDisplay, areaDisplay, stacked } = resolveChartDisplay(config);
   if (!data || data.length === 0) {
     return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
@@ -189,7 +192,6 @@ function SeriesChart({
 
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const rowKeys = Object.keys(data[0] ?? {});
-  const grouping = getChartGrouping(query);
   const timeDimKey = grouping.isTimeCategory ? grouping.categoryKey : undefined;
 
   const xAxisKey = grouping.categoryKey ?? rowKeys[0] ?? "key";
@@ -236,6 +238,7 @@ function SeriesChart({
     rows: chartRows,
     dataKeys,
     seriesMeasure,
+    seriesGroups,
     seriesConfig,
   } = buildSeriesModel({
     data,
@@ -249,6 +252,7 @@ function SeriesChart({
     formatGroupValue,
   });
   const chartConfig: ChartConfig = seriesConfig;
+  const seriesPick = getSeriesPick(seriesGroups);
 
   const seriesLabels = Object.fromEntries(
     Object.entries(chartConfig).map(([key, entry]) => [
@@ -291,6 +295,8 @@ function SeriesChart({
           isStacked={isStacked}
           yAxisScale={barScale}
           timeAxis={timeAxis}
+          categoryPick={categoryPick}
+          seriesPick={seriesPick}
           responseBaseKey={isGrouped ? undefined : responseBaseKey}
           seriesLabels={seriesLabels}
           tooltipValueFormatter={tooltipValueFormatter}
@@ -312,6 +318,8 @@ function SeriesChart({
           hasCategoryAxis={hasCategoryAxis}
           formatDimensionValue={formatDimensionValue}
           timeAxis={timeAxis}
+          categoryPick={categoryPick}
+          seriesPick={seriesPick}
           responseBaseKey={isGrouped ? undefined : responseBaseKey}
           seriesLabels={seriesLabels}
           tooltipValueFormatter={tooltipValueFormatter}
@@ -339,6 +347,7 @@ function SeriesChart({
             formatDimensionValue={formatDimensionValue}
             responseBaseKey={responseBaseKey}
             formatValue={formatValue}
+            categoryPick={categoryPick}
           />
         );
       }
@@ -356,6 +365,7 @@ function SeriesChart({
           responseBaseKey={responseBaseKey}
           formatValue={formatValue}
           measureLabels={measureLabels}
+          categoryPick={categoryPick}
         />
       );
     case "big_number": {
@@ -396,7 +406,7 @@ export function ChartRenderer({ fieldLabels, keyDrivers, ...props }: Readonly<Ch
   // One empty state for every chart type: a result with nothing in it would otherwise read as a
   // "0" big number or a bar chart with a single zero bar (see isChartResultEmpty for the rule).
   if (isChartResultEmpty(props.data, props.query)) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
   // A matrix lays out two groupings on its own two axes, so none of the single-axis setup applies.
   if (props.chartType === "matrix") {

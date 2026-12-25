@@ -5,6 +5,7 @@ import type { TChartQuery } from "@formbricks/types/analysis";
 import type { TV3KeyDrivers } from "@/app/api/v3/charts/lib/resources";
 import { cn } from "@/lib/cn";
 import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-empty-state";
+import { TopicPickHint, useTopicPickField } from "@/modules/ee/analysis/charts/components/topic-pick";
 import { CHART_SCALE_GREEN, CHART_SCALE_RED } from "@/modules/ee/analysis/charts/lib/chart-utils";
 import { formatImpact } from "@/modules/ee/analysis/charts/lib/impact-format";
 import { getKeyDriversTexts } from "@/modules/ee/analysis/charts/lib/key-drivers-texts";
@@ -36,6 +37,7 @@ export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDrivers
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const drivers = readKeyDriversQuery(query);
+  const pick = useTopicPickField(drivers?.dimension);
   if (!drivers) return null;
 
   const { family, answers } = DRIVER_SCORES[drivers.score];
@@ -68,8 +70,11 @@ export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDrivers
                 <Tooltip>
                   <TooltipTrigger
                     aria-label={`${topic}: ${points}`}
+                    aria-pressed={pick?.isPicked(topic)}
+                    onClick={pick && (() => pick.onPick(topic))}
                     className={cn(
-                      "flex w-full cursor-default items-center gap-2 rounded-md py-0.5 focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:outline-hidden focus-visible:ring-inset",
+                      "flex w-full items-center gap-2 rounded-md py-0.5 focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:outline-hidden focus-visible:ring-inset",
+                      pick ? "cursor-pointer hover:bg-slate-50" : "cursor-default",
                       isPicked && "bg-slate-100 ring-1 ring-slate-300 ring-inset"
                     )}>
                     <span
@@ -99,6 +104,7 @@ export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDrivers
                     <p className="mt-1 text-slate-300 tabular-nums">
                       {t("workspace.analysis.charts.tooltip_response_base", { count: Number(row[answers]) })}
                     </p>
+                    {pick && <TopicPickHint isPicked={pick.isPicked(topic)} />}
                   </TooltipContent>
                 </Tooltip>
               </li>

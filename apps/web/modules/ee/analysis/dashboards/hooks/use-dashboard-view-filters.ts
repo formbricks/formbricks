@@ -185,18 +185,29 @@ export const useDashboardViewFilters = ({
     [dashboardId, openFilters, pathname, searchParams, t, isViewingAs]
   );
 
+  /**
+   * Change the person's own filters together with their values in some Open filters, by filter id; an empty
+   * list is All. `false`, with nothing changed, when they do not fit.
+   */
+  const handleViewChange = useCallback(
+    (personal: TDashboardFilterState[], openPicks: TOpenFilterPicks): boolean => {
+      const withPicks = (current: TOpenFilterPicks) =>
+        Object.entries(openPicks).reduce(
+          (next, [id, values]) => setOpenPick(openFilters, next, id, values),
+          current
+        );
+      return applyView({ personal, picks: withPicks(picks) }, withPicks(chosenView.picks));
+    },
+    [applyView, chosenView.picks, openFilters, picks]
+  );
   const handleFiltersChange = useCallback(
-    (personal: TDashboardFilterState[]) => void applyView({ personal, picks }, chosenView.picks),
-    [applyView, chosenView.picks, picks]
+    (personal: TDashboardFilterState[]) => void handleViewChange(personal, {}),
+    [handleViewChange]
   );
   /** Change the person's own values of one Open filter; an empty list is All. `false` when they do not fit. */
   const handleOpenPickChange = useCallback(
-    (id: string, values: string[]): boolean =>
-      applyView(
-        { personal: personalFilters, picks: setOpenPick(openFilters, picks, id, values) },
-        setOpenPick(openFilters, chosenView.picks, id, values)
-      ),
-    [applyView, chosenView.picks, openFilters, personalFilters, picks]
+    (id: string, values: string[]): boolean => handleViewChange(personalFilters, { [id]: values }),
+    [handleViewChange, personalFilters]
   );
   /** Follow the editor's defaults of one Open filter again, as `saved` holds them by now. */
   const forgetOpenPick = useCallback(
@@ -217,6 +228,7 @@ export const useDashboardViewFilters = ({
     personalFilters,
     pickedOpenFilters,
     handleDateFilterChange,
+    handleViewChange,
     handleFiltersChange,
     handleOpenPickChange,
     forgetOpenPick,

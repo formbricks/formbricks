@@ -1,7 +1,13 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/cn";
 import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-empty-state";
+import {
+  type TTopicPickField,
+  TopicPickHint,
+  TopicPickLabel,
+} from "@/modules/ee/analysis/charts/components/topic-pick";
 import {
   type TDistributionEntry,
   buildDistributionSegments,
@@ -28,6 +34,8 @@ interface BreakdownBarsProps {
   responseBaseKey?: string;
   /** Prints a section's value by its measure, so a percentage keeps its sign as it does in a pie. */
   formatValue: (dataKey: string, value: unknown) => string;
+  /** The sections are Topics a click filters by. */
+  categoryPick?: TTopicPickField;
 }
 
 /**
@@ -51,11 +59,18 @@ export function BreakdownBars({
   formatDimensionValue,
   responseBaseKey,
   formatValue,
+  categoryPick,
 }: Readonly<BreakdownBarsProps>) {
   const { t, i18n } = useTranslation();
 
   // A section's base, keyed like its entry. Not shown when the base is the plotted measure itself.
   const baseBySection = new Map<string, number>();
+  /** The category behind a section, for its click. */
+  const categoryBySection = new Map<string, unknown>(
+    hasCategoryAxis
+      ? sortedData.map((row, index) => [`${String(row[xAxisKey] ?? "")}-${index}`, row[xAxisKey]])
+      : []
+  );
   let entries: TDistributionEntry[];
   if (hasCategoryAxis) {
     if (responseBaseKey && responseBaseKey !== dataKey) {
@@ -120,7 +135,12 @@ export function BreakdownBars({
                   the control it is. Shrink (never grow) so the gaps come out of the sections
                   proportionally and the widths stay a faithful read of each share. */}
               <TooltipTrigger
-                className="h-8 min-w-[3px] shrink grow-0 cursor-default rounded-sm focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:ring-offset-1 focus-visible:outline-hidden"
+                className={cn(
+                  "h-8 min-w-[3px] shrink grow-0 rounded-sm focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:ring-offset-1 focus-visible:outline-hidden",
+                  categoryPick ? "cursor-pointer" : "cursor-default"
+                )}
+                onClick={categoryPick && (() => categoryPick.onPick(categoryBySection.get(segment.key)))}
+                aria-pressed={categoryPick?.isPicked(categoryBySection.get(segment.key))}
                 style={{ flexBasis: `${segment.percent * 100}%`, backgroundColor: segment.color }}
                 aria-label={segment.ariaLabel}
               />
@@ -140,6 +160,9 @@ export function BreakdownBars({
                     })}
                   </div>
                 )}
+                {categoryPick && (
+                  <TopicPickHint isPicked={categoryPick.isPicked(categoryBySection.get(segment.key))} />
+                )}
               </TooltipContent>
             </Tooltip>
           ))}
@@ -154,7 +177,17 @@ export function BreakdownBars({
               style={{ backgroundColor: segment.color }}
               aria-hidden="true"
             />
-            <span className="text-foreground">{segment.label}</span>
+            {categoryPick ? (
+              <TopicPickLabel
+                field={categoryPick}
+                value={categoryBySection.get(segment.key)}
+                label={segment.label}
+                className="text-foreground">
+                {segment.label}
+              </TopicPickLabel>
+            ) : (
+              <span className="text-foreground">{segment.label}</span>
+            )}
             <span className="text-muted-foreground tabular-nums">{segment.valueShare}</span>
           </li>
         ))}

@@ -229,8 +229,10 @@ const ChartLegendContent = React.forwardRef<
     readonly verticalAlign?: "top" | "bottom" | "middle";
     readonly hideIcon?: boolean;
     readonly nameKey?: string;
+    /** Draws an entry's label, for entries that do something: a button in place of the plain name. */
+    readonly renderLabel?: (dataKey: string, label: string) => React.ReactNode;
   }
->(({ className, hideIcon = false, payload, verticalAlign = "bottom", nameKey }, ref) => {
+>(({ className, hideIcon = false, payload, verticalAlign = "bottom", nameKey, renderLabel }, ref) => {
   const { config } = useChart();
 
   if (!payload?.length) {
@@ -265,7 +267,9 @@ const ChartLegendContent = React.forwardRef<
                 }}
               />
             )}
-            {itemConfig?.label}
+            {renderLabel && typeof itemConfig?.label === "string"
+              ? renderLabel(key, itemConfig.label)
+              : itemConfig?.label}
           </div>
         );
       })}

@@ -5,6 +5,11 @@ import { useTranslation } from "react-i18next";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import { cn } from "@/lib/cn";
 import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-empty-state";
+import {
+  type TTopicPickField,
+  TopicPickLabel,
+  useTopicPickField,
+} from "@/modules/ee/analysis/charts/components/topic-pick";
 import { resolveChartDisplay } from "@/modules/ee/analysis/charts/lib/chart-display";
 import {
   EMPTY_GROUP_VALUE,
@@ -49,6 +54,23 @@ interface MatrixChartProps extends TChartLabelMaps {
   query: TChartQuery;
   config?: TChartConfig;
 }
+
+/** The name of a row or column: a button where it is a Topic a click filters by. */
+const MatrixHeaderLabel = ({
+  pick,
+  header,
+}: Readonly<{ pick?: TTopicPickField; header: { key: string; label: string } }>) =>
+  pick ? (
+    <TopicPickLabel
+      field={pick}
+      value={header.key}
+      label={header.label}
+      className="w-full [text-align:inherit] text-inherit">
+      <span className="line-clamp-2">{header.label}</span>
+    </TopicPickLabel>
+  ) : (
+    <span className="line-clamp-2">{header.label}</span>
+  );
 
 /** The checklist shown while the query is not yet a matrix — what to change, not just that it's wrong. */
 function MatrixSetupChecklist({ issues }: Readonly<{ issues: TMatrixQueryIssue[] }>) {
@@ -110,6 +132,9 @@ export function MatrixChart({
 }: Readonly<MatrixChartProps>) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
+
+  const rowPick = useTopicPickField(query.dimensions?.[0]);
+  const columnPick = useTopicPickField(query.dimensions?.[1]);
 
   const issues = getMatrixQueryIssues(query);
   if (issues.length > 0) return <MatrixSetupChecklist issues={issues} />;
@@ -181,6 +206,7 @@ export function MatrixChart({
   }
 
   const grid = toMatrixGrid(pivot, display.transpose);
+  const [sidePick, topPick] = display.transpose ? [columnPick, rowPick] : [rowPick, columnPick];
   const showTotals = display.showTotals && pivot.isAdditive;
   const formatValue = (value: number) => formatMeasureValue(measureKey, value, locale);
   const formatShare = (share: number) =>
@@ -233,7 +259,7 @@ export function MatrixChart({
                   scope="col"
                   title={column.label}
                   className="min-w-20 border-b border-slate-200 px-2 py-2 text-center text-xs font-medium text-slate-700">
-                  <span className="line-clamp-2">{column.label}</span>
+                  <MatrixHeaderLabel pick={topPick} header={column} />
                 </th>
               ))}
               {showTotals && (
@@ -252,7 +278,7 @@ export function MatrixChart({
                   scope="row"
                   title={row.label}
                   className="sticky left-0 z-10 max-w-56 min-w-32 bg-white px-3 py-2 text-left text-xs font-normal text-slate-700">
-                  <span className="line-clamp-2">{row.label}</span>
+                  <MatrixHeaderLabel pick={sidePick} header={row} />
                 </th>
                 {grid.cells[rowIndex].map((cell, columnIndex) => {
                   const step = display.colorScale ? getMatrixColorStep(cell, pivot, display.cellValue) : 0;
