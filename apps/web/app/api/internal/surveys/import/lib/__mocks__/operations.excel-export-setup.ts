@@ -47,7 +47,7 @@ vi.mock("@/lib/ai/service", async (importOriginal) => ({
 vi.mock("@/lib/user/locale", () => ({ getUserLocaleOrDefault: mocks.getUserLocaleOrDefault }));
 // The app's `getTranslate` can't format ICU under Vitest; the real messages are read instead.
 vi.mock("@/lingodotdev/server", () => ({
-  getTranslate: async (locale: string) => createIcuTranslate(locale),
+  getTranslate: (locale: string) => Promise.resolve(createIcuTranslate(locale)),
 }));
 // Vitest cannot start the app's worker, so the upload is read in this thread, across the same boundary.
 vi.mock("@/modules/survey/import/core/upload-thread", async (importOriginal) => ({
