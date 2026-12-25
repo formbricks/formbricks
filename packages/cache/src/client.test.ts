@@ -1,5 +1,5 @@
 import { rootCertificates } from "node:tls";
-import { createClient } from "redis";
+import type { createClient } from "redis";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import type { RedisClient } from "@/types/client";
@@ -7,56 +7,33 @@ import { ErrorCode } from "@/types/error";
 import { createRedisClientFromEnv, getCacheService, resetCacheFactory } from "./client";
 import { CacheService } from "./service";
 
-// Mock the redis module
-vi.mock("redis", () => ({
-  createClient: vi.fn(),
-}));
+const mockCreateClient = vi.hoisted(() =>
+  vi.fn<(...args: Parameters<typeof createClient>) => Partial<RedisClient>>()
+);
+
+vi.mock("redis", () => ({ createClient: mockCreateClient }));
 
 // Mock the logger
 vi.mock("@formbricks/logger", () => ({
   logger: {
-    info: vi.fn(),
-    error: vi.fn(),
-    warn: vi.fn(),
-    debug: vi.fn(),
+    info: vi.fn<typeof logger.info>(),
+    error: vi.fn<typeof logger.error>(),
+    warn: vi.fn<typeof logger.warn>(),
+    debug: vi.fn<typeof logger.debug>(),
   },
 }));
 
-// Mock CacheService
-vi.mock("./service", () => ({
-  CacheService: class MockCacheService {
-    private redis: RedisClient | null;
-
-    constructor(redis: RedisClient | null = null) {
-      this.redis = redis;
-    }
-
-    get = vi.fn();
-    set = vi.fn();
-    del = vi.fn();
-    exists = vi.fn();
-    withCache = vi.fn();
-
-    getRedisClient = vi.fn(() => {
-      if (!this.redis || !this.redis.isReady || !this.redis.isOpen) {
-        return null;
-      }
-      return this.redis;
-    });
-  },
-}));
-
-// Create a proper mock interface for Redis client
-interface MockRedisClient {
-  isOpen: boolean;
-  isReady: boolean;
-  on: ReturnType<typeof vi.fn>;
-  connect: ReturnType<typeof vi.fn>;
-  destroy: ReturnType<typeof vi.fn>;
-}
-
-// Get typed mocks
-const mockCreateClient = vi.mocked(createClient);
+const createMockClient = (ready = true) => {
+  const client = {
+    isOpen: ready,
+    isReady: ready,
+    on: vi.fn<RedisClient["on"]>(),
+    connect: vi.fn<RedisClient["connect"]>(),
+    destroy: vi.fn<RedisClient["destroy"]>(),
+  };
+  vi.mocked(client.connect, { partial: true }).mockResolvedValue(client);
+  return client;
+};
 
 describe("@formbricks/cache factory", () => {
   beforeEach(() => {
@@ -70,14 +47,8 @@ describe("@formbricks/cache factory", () => {
     test("passes private trust and strict verification to the cache connection", async () => {
       process.env.REDIS_URL = "rediss://127.0.0.1:6378";
       process.env.REDIS_TLS_CA = rootCertificates[0];
-      const client = {
-        isReady: true,
-        isOpen: true,
-        on: vi.fn(),
-        connect: vi.fn().mockResolvedValue(undefined),
-        destroy: vi.fn(),
-      };
-      mockCreateClient.mockReturnValue(client as unknown as ReturnType<typeof createClient>);
+      const client = createMockClient();
+      mockCreateClient.mockReturnValue(client);
 
       expect((await createRedisClientFromEnv()).ok).toBe(true);
       expect(mockCreateClient).toHaveBeenCalledWith(
@@ -113,16 +84,9 @@ describe("@formbricks/cache factory", () => {
     test("should create client when REDIS_URL is set", async () => {
       process.env.REDIS_URL = "redis://localhost:6379";
 
-      const mockClient: MockRedisClient = {
-        isOpen: true,
-        isReady: true,
-        on: vi.fn(),
-        connect: vi.fn().mockResolvedValue(undefined),
-        destroy: vi.fn().mockResolvedValue(undefined),
-      };
+      const mockClient = createMockClient();
 
-      // @ts-expect-error - Mock client type incompatibility with Redis types
-      mockCreateClient.mockReturnValue(mockClient as unknown as RedisClient);
+      mockCreateClient.mockReturnValue(mockClient);
 
       const result = await createRedisClientFromEnv();
 
@@ -149,16 +113,10 @@ describe("@formbricks/cache factory", () => {
     test("should return error when client connection fails", async () => {
       process.env.REDIS_URL = "redis://localhost:6379";
 
-      const mockClient: MockRedisClient = {
-        isOpen: false,
-        isReady: false,
-        on: vi.fn(),
-        connect: vi.fn().mockRejectedValue(new Error("Connection failed")),
-        destroy: vi.fn().mockResolvedValue(undefined),
-      };
+      const mockClient = createMockClient(false);
+      mockClient.connect.mockRejectedValueOnce(new Error("Connection failed"));
 
-      // @ts-expect-error - Mock client type incompatibility with Redis types
-      mockCreateClient.mockReturnValue(mockClient as unknown as RedisClient);
+      mockCreateClient.mockReturnValue(mockClient);
 
       const result = await createRedisClientFromEnv();
 
@@ -191,16 +149,9 @@ describe("@formbricks/cache factory", () => {
     test("should create cache service successfully with valid environment", async () => {
       process.env.REDIS_URL = "redis://localhost:6379";
 
-      const mockClient: MockRedisClient = {
-        isOpen: true,
-        isReady: true,
-        on: vi.fn(),
-        connect: vi.fn().mockResolvedValue(undefined),
-        destroy: vi.fn().mockResolvedValue(undefined),
-      };
+      const mockClient = createMockClient();
 
-      // @ts-expect-error - Mock client type incompatibility with Redis types
-      mockCreateClient.mockReturnValue(mockClient as unknown as RedisClient);
+      mockCreateClient.mockReturnValue(mockClient);
 
       const result = await getCacheService();
 
@@ -210,16 +161,9 @@ describe("@formbricks/cache factory", () => {
     test("should handle concurrent initialization safely", async () => {
       process.env.REDIS_URL = "redis://localhost:6379";
 
-      const mockClient: MockRedisClient = {
-        isOpen: true,
-        isReady: true,
-        on: vi.fn(),
-        connect: vi.fn().mockResolvedValue(undefined),
-        destroy: vi.fn().mockResolvedValue(undefined),
-      };
+      const mockClient = createMockClient();
 
-      // @ts-expect-error - Mock client type incompatibility with Redis types
-      mockCreateClient.mockReturnValue(mockClient as unknown as RedisClient);
+      mockCreateClient.mockReturnValue(mockClient);
 
       // Start multiple concurrent calls
       const promises = Array(3)
@@ -239,14 +183,8 @@ describe("@formbricks/cache factory", () => {
 
     test("discards a connection that becomes unready before opening another", async () => {
       process.env.REDIS_URL = "redis://localhost:6379";
-      const mockClient: MockRedisClient = {
-        isOpen: true,
-        isReady: true,
-        on: vi.fn(),
-        connect: vi.fn().mockResolvedValue(undefined),
-        destroy: vi.fn(),
-      };
-      mockCreateClient.mockReturnValue(mockClient as unknown as ReturnType<typeof createClient>);
+      const mockClient = createMockClient();
+      mockCreateClient.mockReturnValue(mockClient);
 
       expect((await getCacheService()).ok).toBe(true);
       mockClient.isReady = false;
@@ -266,23 +204,9 @@ describe("@formbricks/cache factory", () => {
       const now = Date.now();
       const clock = vi.spyOn(Date, "now").mockReturnValue(now);
       const random = vi.spyOn(Math, "random").mockReturnValue(0);
-      const firstClient: MockRedisClient = {
-        isOpen: true,
-        isReady: true,
-        on: vi.fn(),
-        connect: vi.fn().mockResolvedValue(undefined),
-        destroy: vi.fn(),
-      };
-      const nextClient: MockRedisClient = {
-        isOpen: true,
-        isReady: true,
-        on: vi.fn(),
-        connect: vi.fn().mockResolvedValue(undefined),
-        destroy: vi.fn(),
-      };
-      mockCreateClient
-        .mockReturnValueOnce(firstClient as unknown as ReturnType<typeof createClient>)
-        .mockReturnValueOnce(nextClient as unknown as ReturnType<typeof createClient>);
+      const firstClient = createMockClient();
+      const nextClient = createMockClient();
+      mockCreateClient.mockReturnValueOnce(firstClient).mockReturnValueOnce(nextClient);
 
       try {
         expect((await getCacheService()).ok).toBe(true);
@@ -292,9 +216,7 @@ describe("@formbricks/cache factory", () => {
 
         firstClient.isReady = false;
         firstClient.isOpen = false;
-        const onError = firstClient.on.mock.calls.find(([event]) => event === "error")?.[1] as
-          | ((error: Error) => void)
-          | undefined;
+        const onError = firstClient.on.mock.calls.find(([event]) => event === "error")?.[1];
         expect(onError).toBeDefined();
         onError?.(new Error("socket closed"));
 
@@ -313,19 +235,10 @@ describe("@formbricks/cache factory", () => {
       const clock = vi.spyOn(Date, "now").mockReturnValue(now);
       process.env.REDIS_URL = "redis://localhost:6379";
 
-      const mockClient: MockRedisClient = {
-        isOpen: true,
-        isReady: true,
-        on: vi.fn(),
-        connect: vi
-          .fn()
-          .mockRejectedValueOnce(new Error("Connection failed"))
-          .mockResolvedValueOnce(undefined),
-        destroy: vi.fn().mockResolvedValue(undefined),
-      };
+      const mockClient = createMockClient();
+      mockClient.connect.mockRejectedValueOnce(new Error("Connection failed"));
 
-      // @ts-expect-error - Mock client type incompatibility with Redis types
-      mockCreateClient.mockReturnValue(mockClient as unknown as RedisClient);
+      mockCreateClient.mockReturnValue(mockClient);
 
       // First call should fail
       const firstResult = await getCacheService();
@@ -342,16 +255,10 @@ describe("@formbricks/cache factory", () => {
     test("should handle connection failure and return error", async () => {
       process.env.REDIS_URL = "redis://localhost:6379";
 
-      const mockClient: MockRedisClient = {
-        isOpen: false,
-        isReady: false,
-        on: vi.fn(),
-        connect: vi.fn().mockRejectedValue(new Error("Connection failed")),
-        destroy: vi.fn().mockResolvedValue(undefined),
-      };
+      const mockClient = createMockClient(false);
+      mockClient.connect.mockRejectedValueOnce(new Error("Connection failed"));
 
-      // @ts-expect-error - Mock client type incompatibility with Redis types
-      mockCreateClient.mockReturnValue(mockClient as unknown as RedisClient);
+      mockCreateClient.mockReturnValue(mockClient);
 
       // Call should fail
       const result = await getCacheService();
@@ -364,16 +271,11 @@ describe("@formbricks/cache factory", () => {
       process.env.REDIS_URL = "redis://localhost:6379";
       const cause = Object.assign(new Error("private connection detail"), { code: "ECONNRESET" });
 
-      const mockClient: MockRedisClient = {
-        isOpen: false,
-        isReady: false,
-        on: vi.fn(),
-        connect: vi.fn().mockRejectedValue(new Error("Connection failed")),
-        destroy: vi.fn().mockRejectedValue(new AggregateError([cause], "private destroy detail")),
-      };
+      const mockClient = createMockClient(false);
+      mockClient.connect.mockRejectedValueOnce(new Error("Connection failed"));
+      mockClient.destroy.mockRejectedValueOnce(new AggregateError([cause], "private destroy detail"));
 
-      // @ts-expect-error - Mock client type incompatibility with Redis types
-      mockCreateClient.mockReturnValue(mockClient as unknown as RedisClient);
+      mockCreateClient.mockReturnValue(mockClient);
 
       // Call should fail with connection error
       const result = await getCacheService();
@@ -393,16 +295,9 @@ describe("@formbricks/cache factory", () => {
     test("should reset singleton and initializing state", async () => {
       process.env.REDIS_URL = "redis://localhost:6379";
 
-      const mockClient: MockRedisClient = {
-        isOpen: true,
-        isReady: true,
-        on: vi.fn(),
-        connect: vi.fn().mockResolvedValue(undefined),
-        destroy: vi.fn().mockResolvedValue(undefined),
-      };
+      const mockClient = createMockClient();
 
-      // @ts-expect-error - Mock client type incompatibility with Redis types
-      mockCreateClient.mockReturnValue(mockClient as unknown as RedisClient);
+      mockCreateClient.mockReturnValue(mockClient);
 
       // Create initial service
       const firstResult = await getCacheService();
