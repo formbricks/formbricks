@@ -1,8 +1,10 @@
 import "server-only";
+import { logger } from "@formbricks/logger";
 import type { TResponseWithQuotaFull } from "@formbricks/types/quota";
 import { getCrossOriginRefusal } from "@/app/lib/api/origin-check";
 import {
   type TIssuedContinueSecret,
+  type TResponseOfContinueKey,
   findResponseByContinueKey,
   formatContinueKey,
   issueContinueSecret,
@@ -95,10 +97,18 @@ export const renewLinkKeyAfterSave = async (
   }: { distribution: TFinishLaterDistribution | null; responseId: string; linkAnswers?: string }
 ): Promise<Response> => {
   if (!distribution) return answer;
-  const key = readContinueCookie(request.headers.get("cookie"), distribution.id);
+  const key = readContinueCookie(request.headers, distribution.id);
   if (!key?.startsWith(`${responseId}.`) || getCrossOriginRefusal(request) !== null) return answer;
 
-  const response = await findResponseByContinueKey(key);
+  let response: TResponseOfContinueKey | null;
+  try {
+    response = await findResponseByContinueKey(key);
+  } catch (error) {
+    // The answers are stored, so the save must not fail; the browser keeps its key as it is.
+    const errorName = error instanceof Error ? error.name : typeof error;
+    logger.error({ errorName }, "Renewing a survey link's continue key failed");
+    return answer;
+  }
   if (response?.finished) clearContinueCookie(answer, request, distribution.id);
   else if (response?.isKeyValid) {
     setContinueCookie(answer, request, {

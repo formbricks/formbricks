@@ -60,6 +60,25 @@ const finishers: Record<string, TFinish> = {
 };
 
 describe.each(Object.entries(finishers))("the %s Management API", (_version, finish) => {
+  // ADR 0119: a browser's key must not work again when a finished response is reopened later.
+  test("an update that finishes a response ends its continue key, and no other update does", async () => {
+    const fixture = await seedInviteSurvey();
+    const { id } = await prisma.response.create({
+      data: { surveyId: fixture.surveyId, finished: false, data: {}, continueKeyHash: "a".repeat(64) },
+      select: { id: true },
+    });
+    const storedHash = async () =>
+      (await prisma.response.findUniqueOrThrow({ where: { id }, select: { continueKeyHash: true } }))
+        .continueKeyHash;
+
+    await finish(fixture, id, { data: { [Q.rating]: "Better" } });
+    expect(await storedHash()).toBe("a".repeat(64));
+
+    await finish(fixture, id, { finished: true });
+    await finish(fixture, id, { finished: false });
+    expect(await storedHash()).toBeNull();
+  });
+
   test("an update that finishes an invite's response completes the invite", async () => {
     const fixture = await seedInviteSurvey();
     const { inviteId, responseId } = await seedStartedInvite(fixture);

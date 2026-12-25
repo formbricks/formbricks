@@ -18,7 +18,7 @@ export async function restartLinkSurveyOperation({
   body: TLinkSurveyRestartBody;
   requestId: string;
 }): Promise<Response> {
-  const key = readContinueCookie(request.headers.get("cookie"), distributionId);
+  const key = readContinueCookie(request.headers, distributionId);
   if (key) await endContinueKey(key, distributionId);
   const answer = noContentResponse({ requestId });
   clearContinueCookie(answer, request, distributionId);

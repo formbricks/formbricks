@@ -14,14 +14,26 @@ import { getInProgressEnd, readFinishLater } from "./in-progress";
 /** A distribution with its setting as stored. */
 export type TFinishLaterDistribution = { id: string; finishLater: unknown };
 
-export const getContinueCookieName = (distributionId: string): string =>
-  `formbricks.in-progress.${distributionId}`;
+type TRequestHeaders = Pick<Headers, "get">;
+
+/** By the address respondents use, or a proxy that ended TLS in front of an instance configured without it. */
+const isHttps = (headers: TRequestHeaders): boolean =>
+  getPublicDomain().startsWith("https://") ||
+  headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase() === "https";
+
+/**
+ * Over HTTPS with the `__Host-` prefix, which only this very host can set: a sibling subdomain could otherwise
+ * plant a key of its own and read what the visitor then answers. A browser refuses the prefix over plain HTTP.
+ */
+const getContinueCookieName = (headers: TRequestHeaders, distributionId: string): string =>
+  `${isHttps(headers) ? "__Host-" : ""}formbricks.in-progress.${distributionId}`;
 
 type TCookieValue = { key: string; fingerprint: string | undefined };
 
-const readCookieValue = (cookieHeader: string | null, distributionId: string): TCookieValue | null => {
-  const prefix = `${getContinueCookieName(distributionId)}=`;
-  const pair = cookieHeader
+const readCookieValue = (headers: TRequestHeaders, distributionId: string): TCookieValue | null => {
+  const prefix = `${getContinueCookieName(headers, distributionId)}=`;
+  const pair = headers
+    .get("cookie")
     ?.split(";")
     .map((part) => part.trim())
     .find((part) => part.startsWith(prefix));
@@ -31,8 +43,8 @@ const readCookieValue = (cookieHeader: string | null, distributionId: string): T
 };
 
 /** The key alone, without the fingerprint. */
-export const readContinueCookie = (cookieHeader: string | null, distributionId: string): string | null =>
-  readCookieValue(cookieHeader, distributionId)?.key ?? null;
+export const readContinueCookie = (headers: TRequestHeaders, distributionId: string): string | null =>
+  readCookieValue(headers, distributionId)?.key ?? null;
 
 /**
  * Answers are easy to guess, so a plain hash of "4" would tell the answer to whoever sees the cookie. This one
@@ -46,26 +58,21 @@ const getFingerprint = (key: string, linkAnswers: string): string =>
  * fingerprint had none applied yet.
  */
 export const isNewLinkClick = (
-  cookieHeader: string | null,
+  headers: TRequestHeaders,
   distributionId: string,
   linkAnswers: string | undefined
 ): boolean => {
-  const cookie = readCookieValue(cookieHeader, distributionId);
+  const cookie = readCookieValue(headers, distributionId);
   if (!cookie || !linkAnswers) return false;
   return !constantTimeEqual(cookie.fingerprint ?? "", getFingerprint(cookie.key, linkAnswers));
 };
-
-/** By the address respondents use, or a proxy that ended TLS in front of an instance configured without it. */
-const isHttps = (request: Request): boolean =>
-  getPublicDomain().startsWith("https://") ||
-  request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase() === "https";
 
 /**
  * Over HTTPS one shape works on our own page and in an embed on another website. Over plain HTTP a browser
  * refuses `SameSite=None`, so embeds don't continue there.
  */
 const getAttributes = (request: Request): string =>
-  `Path=/; HttpOnly; ${isHttps(request) ? "Secure; SameSite=None; Partitioned" : "SameSite=Lax"}`;
+  `Path=/; HttpOnly; ${isHttps(request.headers) ? "Secure; SameSite=None; Partitioned" : "SameSite=Lax"}`;
 
 const appendCookie = (response: Response, value: string): void =>
   response.headers.append("Set-Cookie", value);
@@ -73,7 +80,7 @@ const appendCookie = (response: Response, value: string): void =>
 export const clearContinueCookie = (response: Response, request: Request, distributionId: string): void =>
   appendCookie(
     response,
-    `${getContinueCookieName(distributionId)}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; ${getAttributes(request)}`
+    `${getContinueCookieName(request.headers, distributionId)}=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; ${getAttributes(request)}`
   );
 
 /**
@@ -104,7 +111,7 @@ export const setContinueCookie = (
     clearContinueCookie(response, request, distribution.id);
     return;
   }
-  const stored = readCookieValue(request.headers.get("cookie"), distribution.id);
+  const stored = readCookieValue(request.headers, distribution.id);
   const keptFingerprint = stored?.key === key ? stored.fingerprint : undefined;
   const fingerprint = linkAnswers ? getFingerprint(key, linkAnswers) : keptFingerprint;
   const value = fingerprint ? `${key}.${fingerprint}` : key;
@@ -112,6 +119,6 @@ export const setContinueCookie = (
   const maxAge = finishLater?.duration === "browserClose" ? "" : `Max-Age=${secondsLeft}; `;
   appendCookie(
     response,
-    `${getContinueCookieName(distribution.id)}=${value}; ${maxAge}${getAttributes(request)}`
+    `${getContinueCookieName(request.headers, distribution.id)}=${value}; ${maxAge}${getAttributes(request)}`
   );
 };

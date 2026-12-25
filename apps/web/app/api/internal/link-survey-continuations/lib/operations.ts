@@ -18,17 +18,19 @@ import { verifyLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 import type { TLinkSurveyContinuationBody } from "../schemas";
 import { serializeLinkSurveyContinuation } from "../serializers";
 
-/** Whether the visitor passed the Link's PIN and email check, which come before anything about a response. */
-const hasPassedGates = (
+/**
+ * The Link's PIN and email check, which come before anything about a response: null when the visitor didn't pass
+ * them, else the address they verified, if the link asks for one.
+ */
+const passGates = (
   survey: TLinkSurvey,
   distribution: TLinkEntryDistribution,
   { pinAuthToken, verifyToken }: TLinkSurveyContinuationBody
-): boolean => {
-  if (survey.pin && !verifyLinkSurveyPinToken(pinAuthToken, survey.id, distribution)) return false;
-  return (
-    !survey.isVerifyEmailEnabled ||
-    Boolean(verifyToken && verifyTokenForLinkSurvey(verifyToken, survey.id, distribution))
-  );
+): { verifiedEmail?: string } | null => {
+  if (survey.pin && !verifyLinkSurveyPinToken(pinAuthToken, survey.id, distribution)) return null;
+  if (!survey.isVerifyEmailEnabled) return {};
+  const verifiedEmail = verifyToken && verifyTokenForLinkSurvey(verifyToken, survey.id, distribution);
+  return verifiedEmail ? { verifiedEmail } : null;
 };
 
 /** The response the browser's key continues now, or null: no key, a wrong one, or one with nothing to continue. */
@@ -68,17 +70,17 @@ export async function continueLinkSurveyOperation({
   });
   if (!link) return problemNotFound(requestId, "Survey", body.surveyId, instance);
   const { survey, distribution } = link;
-  if (!hasPassedGates(survey, distribution, body)) {
+  const passed = passGates(survey, distribution, body);
+  if (!passed) {
     return problemForbidden(requestId, "Pass the link's PIN or email check first.", instance);
   }
 
   const now = new Date();
-  const cookieHeader = request.headers.get("cookie");
-  const key = readContinueCookie(cookieHeader, distribution.id);
+  const key = readContinueCookie(request.headers, distribution.id);
   const response = await findResponseToContinue(key, distribution, now);
-  const continued = response && (await getContinuedResponse(response.id, survey));
+  const continued = response && (await getContinuedResponse(response.id, survey, passed));
 
-  const isNewClick = isNewLinkClick(cookieHeader, distribution.id, body.linkAnswers);
+  const isNewClick = isNewLinkClick(request.headers, distribution.id, body.linkAnswers);
   const answer = successResponse(serializeLinkSurveyContinuation(continued, isNewClick), { requestId });
   if (key && response && continued) {
     const { lastAnsweredAt } = response;

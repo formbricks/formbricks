@@ -15,12 +15,15 @@ export const getRespondentSaveColumns = (
 ): Pick<Prisma.ResponseCreateInput, "lastAnsweredAt" | "continueKeyHash"> =>
   save ? { lastAnsweredAt: save.answeredAt, continueKeyHash: save.continueKeyHash } : {};
 
-/** What an update changes: the time only on the respondent's own save, the key's end on every finish. */
+/**
+ * What an update changes: the time only on the respondent's own save, the key's end on every finish. Every
+ * update that can write `finished` spreads this, or a response reopened later could be continued again.
+ */
 export const getFinishLaterUpdateColumns = ({
   answeredAt,
   finished,
 }: {
-  answeredAt: Date | undefined;
+  answeredAt?: Date;
   finished: boolean | undefined;
 }): { lastAnsweredAt?: Date; continueKeyHash?: null } => ({
   ...(answeredAt && { lastAnsweredAt: answeredAt }),

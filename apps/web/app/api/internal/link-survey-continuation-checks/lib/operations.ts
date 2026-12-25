@@ -18,7 +18,7 @@ export async function checkLinkSurveyContinuationOperation({
   body: TLinkSurveyContinuationCheckBody;
   requestId: string;
 }): Promise<Response> {
-  const key = readContinueCookie(request.headers.get("cookie"), distributionId);
+  const key = readContinueCookie(request.headers, distributionId);
   const response = key?.startsWith(`${responseId}.`) ? await findResponseByContinueKey(key) : null;
   const canContinue = Boolean(
     response?.isKeyValid && !response.finished && response.distributionId === distributionId

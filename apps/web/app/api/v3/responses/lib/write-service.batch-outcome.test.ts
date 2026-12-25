@@ -74,7 +74,8 @@ describe("updateScopedResponse — what actually reaches Prisma", () => {
       patch: { finished: true },
     });
 
-    expect(Object.keys(tx.response.update.mock.calls[0][0].data)).toEqual(["finished"]);
+    // Finishing also ends the browser's continue key (ADR 0119).
+    expect(tx.response.update.mock.calls[0][0].data).toEqual({ finished: true, continueKeyHash: null });
   });
 
   test("an explicit null does reach the update", async () => {

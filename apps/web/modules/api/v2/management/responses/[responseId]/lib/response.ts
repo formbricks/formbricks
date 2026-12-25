@@ -22,6 +22,7 @@ import {
   lockQuotaResponseCompletion,
 } from "@/modules/ee/license-check/lib/quotas-api";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
+import { getFinishLaterUpdateColumns } from "@/modules/finish-later/lib/respondent-save";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 
@@ -300,7 +301,11 @@ export const updateResponse = async (
         id: responseId,
       },
       // Canonicalize the language on write (ENG-1067) — see normalizeResponseLanguage.
-      data: { ...responseInput, language: normalizeResponseLanguage(responseInput.language) },
+      data: {
+        ...responseInput,
+        language: normalizeResponseLanguage(responseInput.language),
+        ...getFinishLaterUpdateColumns({ finished: responseInput.finished }),
+      },
     });
 
     if (previous) {

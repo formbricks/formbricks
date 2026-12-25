@@ -35,7 +35,7 @@ export type TResponseOfContinueKey = {
   distributionId: string | null;
   finished: boolean;
   lastAnsweredAt: Date | null;
-  /** Whether the secret is the response's. False once the respondent's save finished it, which removes the hash. */
+  /** Whether the secret is the response's. False once anyone finished it, which removes the hash. */
   isKeyValid: boolean;
 };
 

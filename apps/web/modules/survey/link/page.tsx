@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { ZId } from "@formbricks/types/common";
 import { findMatchingLocale, getAcceptedLanguages } from "@/lib/utils/locale";
 import { readFinishLater } from "@/modules/finish-later/lib/in-progress";
-import { getContinueCookieName } from "@/modules/finish-later/lib/link-cookie";
+import { readContinueCookie } from "@/modules/finish-later/lib/link-cookie";
 import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
 import { getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
@@ -116,7 +116,7 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
     !singleUseId &&
     searchParams.offlineSupport !== "true" &&
     readFinishLater(distribution.finishLater)?.enabled === true &&
-    (await cookies()).has(getContinueCookieName(distribution.id));
+    readContinueCookie(await headers(), distribution.id) !== null;
 
   // Stage 2: Parallel fetch of all remaining data
   const [workspaceContext, locale, acceptedLanguages, singleUseResponse, responseCount] = await Promise.all([

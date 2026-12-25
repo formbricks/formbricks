@@ -19,6 +19,7 @@ import {
 } from "@/integration/survey-invite-fixture";
 import { createTokenForLinkSurvey } from "@/lib/jwt";
 import { deleteResponse, updateResponse } from "@/lib/response/service";
+import * as continueKey from "@/modules/finish-later/lib/continue-key";
 import { createLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 import { POST as postContinue } from "./route";
 
@@ -376,6 +377,46 @@ describe("the PIN and the verified email come first", () => {
       (await browser.comeBack(fixture, distributionId, { verifyToken })).body.data?.continuedResponse
     ).not.toBeNull();
   });
+
+  test("someone who verified another email gets the plain answer, also when responses are anonymized", async () => {
+    const { fixture, distributionId, browser } = await setup({ isVerifyEmailEnabled: true });
+    await prisma.survey.update({
+      where: { id: fixture.surveyId },
+      data: { isAnonymizeResponsesEnabled: true },
+    });
+    const tokenOf = (email: string) => createTokenForLinkSurvey(fixture.surveyId, email, distributionId);
+    const { id } = (
+      await browser.answer(fixture, {
+        distributionId,
+        meta: { url: `http://localhost/s/${distributionId}?verify=${tokenOf("kim@example.com")}` },
+      })
+    ).body.data;
+
+    // Another token of the same person, as after a second verification.
+    const own = await browser.comeBack(fixture, distributionId, { verifyToken: tokenOf("kim@example.com") });
+    expect(own.body.data?.continuedResponse?.id).toBe(id);
+
+    const other = await browser.comeBack(fixture, distributionId, {
+      verifyToken: tokenOf("lee@example.com"),
+    });
+    expect(other.status).toBe(200);
+    expect(other.body.data).toEqual(NOTHING);
+    expect(other.text).not.toContain("kim@example.com");
+    expect(browser.jar.size).toBe(0);
+  });
+
+  test("a response from before the link asked for an email is nobody's, so nothing continues", async () => {
+    const { fixture, distributionId, browser } = await setup();
+    await browser.answer(fixture, { distributionId });
+    await prisma.distribution.update({
+      where: { id: distributionId },
+      data: { isVerifyEmailEnabled: true },
+      select: { id: true },
+    });
+
+    const verifyToken = createTokenForLinkSurvey(fixture.surveyId, "kim@example.com", distributionId);
+    expect((await browser.comeBack(fixture, distributionId, { verifyToken })).body.data).toEqual(NOTHING);
+  });
 });
 
 describe("which save gives a key", () => {
@@ -407,6 +448,21 @@ describe("which save gives a key", () => {
     const [setCookie] = (await browser.answer(fixture, { distributionId })).setCookies;
 
     expect(setCookie).toMatch(/; HttpOnly; Secure; SameSite=None; Partitioned$/);
+    // The browser takes a cookie with this prefix only from this very host, never from a sibling subdomain.
+    expect(setCookie).toMatch(new RegExp(`^__Host-formbricks\\.in-progress\\.${distributionId}=`));
+    expect(setCookie).toContain("; Path=/;");
+    expect(setCookie).not.toMatch(/domain/i);
+    expect((await browser.comeBack(fixture, distributionId)).body.data?.continuedResponse).not.toBeNull();
+  });
+
+  test("over HTTPS a key under the plain name, which another subdomain can set, counts for nothing", async () => {
+    const { fixture, distributionId } = await setup();
+    const attacker = createBrowser();
+    await attacker.answer(fixture, { distributionId });
+    const victim = createBrowser({ ...SAME_ORIGIN, "x-forwarded-proto": "https" });
+    for (const [name, value] of attacker.jar) victim.jar.set(name, value);
+
+    expect((await victim.comeBack(fixture, distributionId)).body.data).toEqual(NOTHING);
   });
 
   test("'when the browser closes' sets a session cookie", async () => {
@@ -539,6 +595,24 @@ describe("how the time runs", () => {
       expect(await storedState(id)).toMatchObject({ finished: true, continueKeyHash: null });
     }
   });
+});
+
+test("a save that is stored answers as usual when renewing its key fails", async () => {
+  const errors = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+  const { fixture, distributionId, browser } = await setup();
+  const { id } = (await browser.answer(fixture, { distributionId })).body.data;
+  const key = [...browser.jar.values()][0];
+  vi.spyOn(continueKey, "findResponseByContinueKey").mockRejectedValueOnce(new Error(`lost ${key}`));
+
+  const saved = await browser.save(fixture, id, { finished: false, data: { [Q.comment]: "x" } });
+
+  expect(saved.status).toBe(200);
+  expect(saved.setCookies).toEqual([]);
+  expect((await prisma.response.findUniqueOrThrow({ where: { id } })).data).toMatchObject({
+    [Q.comment]: "x",
+  });
+  expect(errors).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(errors.mock.calls)).not.toContain(key);
 });
 
 test("neither the key, its hash, the link's answers nor the time reaches the pipeline or a log", async () => {

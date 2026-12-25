@@ -7,6 +7,7 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { pickKeys } from "@/lib/utils/object";
 import { getBrowserReadStorageKeys } from "@/modules/survey/lib/field-use";
+import { VERIFIED_EMAIL_RESPONSE_KEY } from "@/modules/survey/link/lib/verify-email-gate";
 
 /**
  * What continuing an unfinished response hands the browser (ADR 0090): the response's ID, its answers to
@@ -17,11 +18,13 @@ import { getBrowserReadStorageKeys } from "@/modules/survey/lib/field-use";
  * `embeddedData` is the response's own, only the fields the browser reads (ADR 0095). An invite sends its
  * invite's instead.
  *
- * It checks no access: the caller has checked the invite's token or the browser's continue key.
+ * It checks no access: the caller has checked the invite's token or the browser's continue key. With
+ * `verifiedEmail`, the address the visitor verified, a response of another address or of none is null too.
  */
 export const getContinuedResponse = async (
   responseId: string,
-  survey: TSurvey
+  survey: TSurvey,
+  { verifiedEmail }: { verifiedEmail?: string } = {}
 ): Promise<{ continuedResponse: TSurveyContinuedResponse; embeddedData: TResponseData } | null> => {
   const response = await prisma.response.findUnique({
     where: { id: responseId },
@@ -30,6 +33,7 @@ export const getContinuedResponse = async (
   if (!response || response.finished) return null;
 
   const stored = response.data as TResponseData;
+  if (verifiedEmail !== undefined && stored[VERIFIED_EMAIL_RESPONSE_KEY] !== verifiedEmail) return null;
   const questionIds = new Set(getElementsFromBlocks(survey.blocks).map((element) => element.id));
   const data = pickKeys(stored, questionIds);
   const choiceIds = mergeResponseChoiceIds(

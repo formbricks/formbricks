@@ -84,7 +84,8 @@ shows only when their browser really can continue, so someone who blocks cookies
 - **`startAt` and prefilled answers** in the link are ignored too. The exception is a link with `skipPrefilled=true`,
   like the ones in an [Email embed](/surveys/link-surveys/embed-surveys#embedding-surveys-in-emails): a click on
   another answer replaces the earlier one and keeps the rest.
-- **A PIN or email check** comes first, before any earlier answer is shown.
+- **A PIN or email check** comes first, before any earlier answer is shown. Someone who verifies another email address
+  than the one the response was started with gets an empty survey.
 - **Displays.** Coming back doesn't count as another Display, so your completion rate stays true. After a Restart, the
   new response gets a Display of its own, except on an invite.
 - **Two open tabs** don't sync. The last save wins.
@@ -124,13 +125,14 @@ Add these to your cookie policy if you use Finish later. They hold a random key 
 
 | Name                                       | Where                                | Used for                           | Kept                                              |
 | ------------------------------------------ | ------------------------------------ | ---------------------------------- | ------------------------------------------------- |
-| Cookie `formbricks.in-progress.<distributionId>` | Your Formbricks domain, one per distribution | Link surveys and embeds | For the time you chose. With **When the browser closes**, it is a session cookie. |
+| Cookie `__Host-formbricks.in-progress.<distributionId>` | Your Formbricks domain, one per distribution | Link surveys and embeds | For the time you chose. With **When the browser closes**, it is a session cookie. |
 | Cookie `formbricks-in-progress-<surveyId>` | Your website, one per survey         | Website surveys set to **When the browser closes** | Session cookie                        |
 | Local storage `formbricks-js`, field `responsesInProgress` | Your website         | Website surveys with the other three times | For the time you chose                    |
 | Session storage `formbricks-dismissed-creatives` | Your website                   | Remembers that the visitor closed an unfinished survey. It holds the survey's ID, and no key. | Until the tab closes |
 
 - The first two and the storage field are set when the respondent submits a page without finishing, and removed when
   they finish or restart. In a link's cookie, scripts can't read the key.
+- If your Formbricks instance runs without HTTPS, the link's cookie has no `__Host-` in front of its name.
 - An Email embed's cookie also holds a signed code for the answer that was clicked. The answer can't be read from it.
 - `formbricks-js` is the script's own storage, which it uses with or without Finish later. It also uses
   `formbricks-dismissed-creatives` for [creatives](/surveys/creatives/overview) the visitor closed.

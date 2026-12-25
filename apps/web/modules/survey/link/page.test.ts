@@ -15,7 +15,9 @@ vi.mock("@/lib/constants", () => ({
 }));
 vi.mock("next/navigation", () => ({ notFound: vi.fn() }));
 const cookieNames = vi.hoisted(() => new Set<string>());
-vi.mock("next/headers", () => ({ cookies: () => Promise.resolve(cookieNames) }));
+vi.mock("next/headers", () => ({
+  headers: () => Promise.resolve(new Headers({ cookie: [...cookieNames].map((n) => `${n}=key`).join("; ") })),
+}));
 vi.mock("@/lib/getPublicUrl", () => ({ getPublicDomain: () => "https://surveys.example.com" }));
 vi.mock("@/lib/utils/locale", () => ({ findMatchingLocale: vi.fn(), getAcceptedLanguages: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/response-count", () => ({ getLinkSurveyResponseCount: vi.fn() }));
@@ -189,16 +191,18 @@ describe("LinkSurveyPage with an unfinished response in this browser", () => {
     vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve(null) as never);
   });
 
-  test("may continue with this link's cookie, not without one or with another link's", async () => {
+  test("may continue with this link's cookie, not without one, another link's or, over HTTPS, a plain-named one", async () => {
     expect(await open()).toBe(false);
-    cookieNames.add("formbricks.in-progress.anotherlink00000000000001");
+    cookieNames.add("__Host-formbricks.in-progress.anotherlink00000000000001");
     expect(await open()).toBe(false);
     cookieNames.add(`formbricks.in-progress.${distributionId}`);
+    expect(await open()).toBe(false);
+    cookieNames.add(`__Host-formbricks.in-progress.${distributionId}`);
     expect(await open()).toBe(true);
   });
 
   test("a preview, offline support, a single-use link and the setting off never continue", async () => {
-    cookieNames.add(`formbricks.in-progress.${distributionId}`);
+    cookieNames.add(`__Host-formbricks.in-progress.${distributionId}`);
 
     expect(await open({ searchParams: { preview: "true" } })).toBe(false);
     expect(await open({ searchParams: { offlineSupport: "true" } })).toBe(false);
