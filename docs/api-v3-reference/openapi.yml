@@ -3748,6 +3748,9 @@ paths:
                         recaptcha:
                           enabled: false
                           threshold: 0.1
+                        finishLater:
+                          enabled: true
+                          duration: 1w
                         shareCard: {}
                         slug: null
                         stats:
@@ -3918,6 +3921,9 @@ paths:
                       hasPin: false
                       isVerifyEmailEnabled: false
                       recaptcha: null
+                      finishLater:
+                        enabled: true
+                        duration: 1w
                       shareCard: {}
                       slug: null
                       stats:
@@ -20416,6 +20422,24 @@ components:
           maximum: 0.9
           description: Responses scoring below it are refused. In steps of 0.1 (**422** otherwise).
       additionalProperties: false
+    FinishLater:
+      type: object
+      description: '"Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser. Survey invites can always be continued until they expire, whatever this says.'
+      required:
+        - enabled
+        - duration
+      properties:
+        enabled:
+          type: boolean
+        duration:
+          type: string
+          enum:
+            - browserClose
+            - 24h
+            - 1w
+            - 1m
+          description: 'How long a response stays in progress, counted from the respondent''s last answer: 24 hours, 1 week, 1 month, or until the browser closes (24 hours at the latest).'
+      additionalProperties: false
     DistributionShareCard:
       type: object
       description: How the distribution's link looks when it is shared (its link preview). `title` and `description` are maps keyed by the survey's language codes, like the survey's own text; a key that isn't one of the survey's languages answers **422**, and the default language's key is required whenever a map is sent. A field left out falls back to the survey's name and description.
@@ -20491,6 +20515,7 @@ components:
         - hasPin
         - isVerifyEmailEnabled
         - recaptcha
+        - finishLater
         - shareCard
         - slug
         - stats
@@ -20528,6 +20553,11 @@ components:
           anyOf:
             - $ref: '#/components/schemas/DistributionRecaptcha'
             - type: 'null'
+        finishLater:
+          anyOf:
+            - $ref: '#/components/schemas/FinishLater'
+            - type: 'null'
+          description: Null, as on distributions from before the setting, means off.
         shareCard:
           $ref: '#/components/schemas/DistributionShareCard'
         slug:
@@ -20562,7 +20592,7 @@ components:
     CreateDistributionRequest:
       type: object
       description: |
-        A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, the survey's own share card, no pretty URL.
+        A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, respondents can finish later for one week, the survey's own share card, no pretty URL.
       required:
         - name
         - type
@@ -20588,6 +20618,11 @@ components:
           anyOf:
             - $ref: '#/components/schemas/DistributionRecaptcha'
             - type: 'null'
+        finishLater:
+          anyOf:
+            - $ref: '#/components/schemas/FinishLater'
+            - type: 'null'
+          description: On for one week when left out; `null` switches it off.
         shareCard:
           $ref: '#/components/schemas/DistributionShareCard'
         slug:
@@ -20620,6 +20655,11 @@ components:
           anyOf:
             - $ref: '#/components/schemas/DistributionRecaptcha'
             - type: 'null'
+        finishLater:
+          anyOf:
+            - $ref: '#/components/schemas/FinishLater'
+            - type: 'null'
+          description: '`null` switches it off.'
         shareCard:
           $ref: '#/components/schemas/DistributionShareCard'
         slug:

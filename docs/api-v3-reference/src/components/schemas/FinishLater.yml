@@ -1,0 +1,21 @@
+type: object
+description: >-
+  "Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the
+  same browser. Survey invites can always be continued until they expire, whatever this says.
+required:
+  - enabled
+  - duration
+properties:
+  enabled:
+    type: boolean
+  duration:
+    type: string
+    enum:
+      - browserClose
+      - 24h
+      - 1w
+      - 1m
+    description: >-
+      How long a response stays in progress, counted from the respondent's last answer: 24 hours, 1 week,
+      1 month, or until the browser closes (24 hours at the latest).
+additionalProperties: false

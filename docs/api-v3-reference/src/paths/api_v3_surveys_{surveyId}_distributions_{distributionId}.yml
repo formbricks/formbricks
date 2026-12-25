@@ -50,6 +50,9 @@ get:
                   hasPin: false
                   isVerifyEmailEnabled: false
                   recaptcha: null
+                  finishLater:
+                    enabled: true
+                    duration: 1w
                   shareCard: {}
                   slug: null
                   stats:

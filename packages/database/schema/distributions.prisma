@@ -35,6 +35,7 @@ enum DistributionAccess {
 /// @property pin - stored as the survey's was: four digits, plain text, never sent to the browser
 /// @property slug - the pretty URL, unique instance-wide
 /// @property config - type-specific settings
+/// @property finishLater - "Allow respondents to finish later"; empty (distributions from before it) is off
 model Distribution {
   id                   String             @id @default(cuid(2))
   createdAt            DateTime           @default(now()) @map(name: "created_at")
@@ -52,6 +53,8 @@ model Distribution {
   isVerifyEmailEnabled Boolean            @default(false)
   /// [SurveyRecaptcha]
   recaptcha            Json?              @default("{\"enabled\": false, \"threshold\":0.1}")
+  /// [FinishLater]
+  finishLater          Json?              @default("{\"enabled\": true, \"duration\": \"1w\"}")
   /// [SurveyLinkMetadata]
   metadata             Json               @default("{}")
   slug                 String?            @unique

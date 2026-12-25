@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
 import { type TApiOwner, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
 import { type TDistributionAction, distributionsApi } from "@/integration/distributions-api";
 import { startWhileLocked } from "@/integration/postgres-locks";
@@ -180,6 +181,75 @@ describe("update", () => {
       name: "Spring mailing",
       hasPin: false,
     });
+  });
+});
+
+describe("Finish later (ENG-8571)", () => {
+  const finishLaterOf = async (surveyId: string, distributionId: string): Promise<unknown> =>
+    (await read(surveyId, distributionId)).body.data.finishLater;
+
+  test("starts on for one week on the Survey link and on a new distribution of every type", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    for (const type of ["link", "qr_code", "social_post", "website_embed", "email_embed"]) {
+      await createLink(surveyId, { name: type, type });
+    }
+
+    const { body } = await list(surveyId);
+
+    expect(body.data).toHaveLength(6);
+    for (const distribution of body.data) {
+      expect(distribution.finishLater, distribution.name).toEqual({ enabled: true, duration: "1w" });
+    }
+  });
+
+  test("is set when a distribution is made and changed later, on any type", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const kiosk = await createLink(surveyId, {
+      type: "qr_code",
+      finishLater: { enabled: false, duration: "24h" },
+    });
+    expect(await finishLaterOf(surveyId, kiosk.id)).toEqual({ enabled: false, duration: "24h" });
+
+    const changed = await patch(surveyId, kiosk.id, {
+      finishLater: { enabled: true, duration: "browserClose" },
+    });
+
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
+    expect(changed.body.data.finishLater).toEqual({ enabled: true, duration: "browserClose" });
+    expect(await finishLaterOf(surveyId, kiosk.id)).toEqual({ enabled: true, duration: "browserClose" });
+  });
+
+  test("null switches it off, and a distribution from before the setting reads as null", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const link = await createLink(surveyId);
+
+    const cleared = await patch(surveyId, link.id, { finishLater: null });
+
+    expect(cleared.status, JSON.stringify(cleared.body)).toBe(200);
+    expect(await finishLaterOf(surveyId, link.id)).toBeNull();
+    expect(await prisma.distribution.count({ where: { finishLater: { equals: Prisma.DbNull } } })).toBe(1);
+  });
+
+  test("a time that isn't offered, or a half setting, is a 400 that changes nothing", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const link = await createLink(surveyId);
+
+    for (const finishLater of [{ enabled: true, duration: "1y" }, { enabled: false }]) {
+      expect((await patch(surveyId, link.id, { finishLater })).status).toBe(400);
+    }
+    expect(await finishLaterOf(surveyId, link.id)).toEqual({ enabled: true, duration: "1w" });
+  });
+
+  test("the Survey link keeps its own when the survey's link settings are saved", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const surveyLink = await surveyLinkOf(surveyId);
+    await patch(surveyId, surveyLink.id, { finishLater: { enabled: false, duration: "1m" } });
+
+    // Fires the `distribution_survey_link` trigger, which copies the survey's own link settings.
+    await prisma.survey.update({ where: { id: surveyId }, data: { pin: "1234" } });
+
+    const { body } = await read(surveyId, surveyLink.id);
+    expect(body.data).toMatchObject({ hasPin: true, finishLater: { enabled: false, duration: "1m" } });
   });
 });
 

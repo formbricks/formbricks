@@ -46,6 +46,7 @@ const distribution = {
   hasPin: false,
   isVerifyEmailEnabled: false,
   recaptcha: null,
+  finishLater: null,
   shareCard: {},
   slug: null,
   stats: { opens: 0, responses: 0, completedResponses: 0, completionRate: 0, invites: 0 },
@@ -199,7 +200,8 @@ describe("the tools reach the operations", () => {
       { ...ALL_INPUTS.create_survey_distribution, pin: "1234" },
       write
     );
-    await call("update_survey_distribution", ALL_INPUTS.update_survey_distribution, write);
+    const finishLater = { enabled: true, duration: "24h" };
+    await call("update_survey_distribution", { ...ids, finishLater }, write);
 
     expect(createV3SurveyDistribution).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -208,7 +210,7 @@ describe("the tools reach the operations", () => {
       })
     );
     expect(updateV3SurveyDistribution).toHaveBeenCalledWith(
-      expect.objectContaining({ ...ids, body: { name: "Footer" } })
+      expect.objectContaining({ ...ids, body: { finishLater } })
     );
   });
 

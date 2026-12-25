@@ -466,6 +466,16 @@ export const zDistributionRecaptcha = z.strictObject({
 export type DistributionRecaptchaZodType = z.infer<typeof zDistributionRecaptcha>;
 
 /**
+ * "Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser. Survey invites can always be continued until they expire, whatever this says.
+ */
+export const zFinishLater = z.strictObject({
+  enabled: z.boolean(),
+  duration: z.enum(["browserClose", "24h", "1w", "1m"]),
+});
+
+export type FinishLaterZodType = z.infer<typeof zFinishLater>;
+
+/**
  * How the distribution's link looks when it is shared (its link preview). `title` and `description` are maps keyed by the survey's language codes, like the survey's own text; a key that isn't one of the survey's languages answers **422**, and the default language's key is required whenever a map is sent. A field left out falls back to the survey's name and description.
  */
 export const zDistributionShareCard = z.strictObject({
@@ -507,6 +517,7 @@ export const zDistribution = z.strictObject({
   hasPin: z.boolean(),
   isVerifyEmailEnabled: z.boolean(),
   recaptcha: zDistributionRecaptcha.nullable(),
+  finishLater: zFinishLater.nullable(),
   shareCard: zDistributionShareCard,
   slug: z.string().nullable(),
   stats: zDistributionStats,
@@ -528,7 +539,7 @@ export const zCountedListMeta = z.strictObject({
 export type CountedListMetaZodType = z.infer<typeof zCountedListMeta>;
 
 /**
- * A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, the survey's own share card, no pretty URL.
+ * A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, respondents can finish later for one week, the survey's own share card, no pretty URL.
  *
  */
 export const zCreateDistributionRequest = z.strictObject({
@@ -541,6 +552,7 @@ export const zCreateDistributionRequest = z.strictObject({
     .nullish(),
   isVerifyEmailEnabled: z.boolean().optional(),
   recaptcha: zDistributionRecaptcha.nullish(),
+  finishLater: zFinishLater.nullish(),
   shareCard: zDistributionShareCard.optional(),
   slug: z
     .string()
@@ -564,6 +576,7 @@ export const zPatchDistributionRequest = z.strictObject({
     .nullish(),
   isVerifyEmailEnabled: z.boolean().optional(),
   recaptcha: zDistributionRecaptcha.nullish(),
+  finishLater: zFinishLater.nullish(),
   shareCard: zDistributionShareCard.optional(),
   slug: z
     .string()

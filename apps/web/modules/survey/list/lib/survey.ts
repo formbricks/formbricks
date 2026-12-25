@@ -140,6 +140,8 @@ const getExistingSurvey = async (surveyId: string) => {
       // the source's Survey link keeps in step (`updateDistributionLinkSettings`); its other distributions
       // stay behind.
       _count: { select: { distributions: { where: { isSurveyLink: false } } } },
+      // Its Survey link's Finish later is no survey column, so the copy writes it itself.
+      distributions: { where: { isSurveyLink: true }, select: { finishLater: true } },
       inlineTriggers: true,
       // `publishOn` and `closeOn` are the deliberate exceptions. The scheduler promotes a survey on
       // `paused` + publishOn <= now and closes it on `inProgress` + closeOn <= now, so a copy that
@@ -653,6 +655,7 @@ export const copySurveyToOtherWorkspace = async (
       customCss: sourceCustomCss,
       brandKit: sourceBrandKit,
       _count: { distributions: otherDistributionCount },
+      distributions: sourceSurveyLinks,
       ...restExistingSurvey
     } = existingSurvey;
     const copiedCustomCss = await resolveCopiedSurveyCustomCss({
@@ -799,6 +802,14 @@ export const copySurveyToOtherWorkspace = async (
             },
           },
         });
+
+        // The trigger made the copy's Survey link with Finish later on. An app survey has none.
+        for (const { finishLater } of sourceSurveyLinks) {
+          await tx.distribution.updateMany({
+            where: { surveyId: createdSurvey.id, isSurveyLink: true },
+            data: { finishLater: cloneJsonOr(finishLater, Prisma.DbNull) },
+          });
+        }
 
         // ENG-1978: the copy carries the source survey's Embedded Data, so the new survey needs its
         // own rows and links. ENG-3228: from the plan built off the source's ROWS, which is what

@@ -4969,6 +4969,7 @@
           "email_verification": "Email verification",
           "embed_code_copied": "Embed code copied",
           "embed_not_live": "This embed isn't live, so it doesn't show your survey. Publish or resume it to collect responses.",
+          "finish_later_invites": "Invites can always be finished later, until they expire.",
           "invites_skip_this": "Invites skip this: the invite is the access.",
           "keep_editing": "Keep editing",
           "member_read_only": "You can view this distribution but not change it.",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · Column: {column}",
         "shown_target_picture": "Picture {number}",
         "shown_target_row": "{question} · Row: {row}"
+      },
+      "finish_later": {
+        "allow": "Allow respondents to finish later",
+        "allow_description": "Respondents who leave can come back in the same browser and continue with their earlier answers.",
+        "browser_close_limit": "This ends after 24 hours at the latest, even if the browser stays open.",
+        "duration": "Incomplete survey responses",
+        "duration_1_month": "1 month",
+        "duration_1_week": "1 week",
+        "duration_24_hours": "24 hours",
+        "duration_browser_close": "When the browser closes",
+        "duration_description": "How long a response stays in progress, counted from the respondent's last answer. After that, it is kept as a partial response.",
+        "shared_device_hint": "On a shared device, the next person sees the earlier answers until they restart the survey. Switch this off for kiosks and shared computers.",
+        "title": "Finish later"
       },
       "import": {
         "ai_note": "Qualtrics, Word, Excel, CSV and Markdown files are read with Formbricks AI, word for word.",

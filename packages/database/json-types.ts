@@ -29,6 +29,7 @@ import {
 import { type TBaseFilters } from "@formbricks/types/segment";
 import type { TShowConditionGroup } from "@formbricks/types/show-conditions";
 import { type TSurveyBlock, type TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
+import type { TFinishLater } from "@formbricks/types/surveys/finish-later";
 import type { TSurveyFollowUpAction, TSurveyFollowUpTrigger } from "@formbricks/types/surveys/follow-up";
 import type { TResponseNotShown } from "@formbricks/types/surveys/not-shown";
 import {
@@ -86,6 +87,7 @@ declare global {
     export type SurveyClosedMessage = TSurveyClosedMessage;
     export type SurveySingleUse = TSurveySingleUse;
     export type SurveyRecaptcha = TSurveyRecaptcha;
+    export type FinishLater = TFinishLater;
     export type SurveyShowConditions = TShowConditionGroup;
     export type SurveyStartLogic = TSurveyBlockLogic[];
     export type SurveyLinkMetadata = TSurveyMetadata;
