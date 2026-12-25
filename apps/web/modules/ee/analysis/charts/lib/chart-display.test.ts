@@ -159,6 +159,10 @@ describe("supportsTimeGrouping", () => {
     expect(supportsTimeGrouping("pie")).toBe(false);
   });
 
+  test("a table has a row per response, which no time bucket groups", () => {
+    expect(supportsTimeGrouping("response_table")).toBe(false);
+  });
+
   test("bar and area/line can show a trend over time", () => {
     expect(supportsTimeGrouping("bar")).toBe(true);
     expect(supportsTimeGrouping("area")).toBe(true);

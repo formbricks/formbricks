@@ -21,6 +21,8 @@ import {
   type TAppChart,
   type TAppChartData,
   type TChartDateRangeInput,
+  type TResponseTablePageInput,
+  appendResponseTablePage,
   dateRangeSearchParams,
   toAppChart,
   toAppChartData,
@@ -108,6 +110,8 @@ export const previewChart = async ({
   query: TChartQuery;
   dateRange?: TChartDateRangeInput;
   config?: TChartConfig;
+  /** The next page of a Response table; its order is part of the query. */
+  cursor?: string;
   signal?: AbortSignal;
 }): Promise<TAppChartData> =>
   toAppChartData(
@@ -164,13 +168,15 @@ export const updateChart = async (chartId: string, update: Partial<TChartWriteIn
 export const getChartData = async ({
   chartId,
   dateRange,
+  sort,
+  cursor,
   signal,
-}: {
+}: TResponseTablePageInput & {
   chartId: string;
   dateRange?: TChartDateRangeInput;
   signal?: AbortSignal;
 }): Promise<TAppChartData> => {
-  const search = dateRangeSearchParams(dateRange).toString();
+  const search = appendResponseTablePage(dateRangeSearchParams(dateRange), { sort, cursor }).toString();
   const base = `${CHARTS_PATH}/${encodeURIComponent(chartId)}/data`;
   const path = search ? `${base}?${search}` : base;
   return toAppChartData(await getApiData<TV3ChartData>(path, { signal }));

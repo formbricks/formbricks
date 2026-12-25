@@ -2073,6 +2073,7 @@ checksums:
     workspace/analysis/charts/chart_type_matrix: ff18f26a7020ec89bef25eee6aa800f8
     workspace/analysis/charts/chart_type_not_supported: 0f1c7c7a3feabe6aa7ecd18bdd9b8277
     workspace/analysis/charts/chart_type_pie: f76d0aa04be86a2bc36e87908c503316
+    workspace/analysis/charts/chart_type_response_table: 2949a1537da32702ad445704d22879e7
     workspace/analysis/charts/chart_updated_successfully: a2c210523902c726aa1328bbeda0b357
     workspace/analysis/charts/compare_with: ca7df7068d16829671787080a25a1b51
     workspace/analysis/charts/compare_with_needs_date_range: bec90c00e0ef47a612e2901df90201d1
@@ -2334,6 +2335,20 @@ checksums:
     workspace/analysis/charts/response_base_csat: 7758042a66ad795ba460b4136d666c76
     workspace/analysis/charts/response_base_nps: f79fde6e68c08cacaf148a63c05d54e3
     workspace/analysis/charts/response_base_rating: 5d90a3e1d6d203fe9cd0d759240906c0
+    workspace/analysis/charts/response_table_answers: 7589736dea1320be93d96dd3652250ee
+    workspace/analysis/charts/response_table_column_name: 931da599dcc72c3278b8e7df5fc5c493
+    workspace/analysis/charts/response_table_columns: 14896556dc1535d70198854757f704ec
+    workspace/analysis/charts/response_table_columns_help: e6ca2f4ec9ddcbfb9bb0f3dc28100894
+    workspace/analysis/charts/response_table_columns_limit: 27364d35168e3fd4f38c318e5c60810e
+    workspace/analysis/charts/response_table_columns_placeholder: 3b1f2c00eb1ba98064287ce604696a85
+    workspace/analysis/charts/response_table_edit_column: e784cea5454ca96fd3bccfe6b5d07bdc
+    workspace/analysis/charts/response_table_empty_prompt: e11e582fc9bcdc73742d74b28ca3b1d8
+    workspace/analysis/charts/response_table_load_more_failed: 41570bde72fd9fc8ae0c82110faa6481
+    workspace/analysis/charts/response_table_move_left: d28e9036127dfcff2a867c41ed2b52bc
+    workspace/analysis/charts/response_table_move_right: 51cabc93b9fa02d01d6f281c7ca29e62
+    workspace/analysis/charts/response_table_no_matching_questions: 6dc786bde3377eba8437c79413907956
+    workspace/analysis/charts/response_table_questions_help: f2fa3c49000debd1af36f0813b70f3fa
+    workspace/analysis/charts/response_table_questions_placeholder: 1ff3771754cbe60b2fb4c11f44311727
     workspace/analysis/charts/save_and_add_to_dashboard: a76ed91c62dae10c5f8a9d48cbacd566
     workspace/analysis/charts/save_chart: 5ca3a2c850277cf4bcd24cc986fa0ea4
     workspace/analysis/charts/save_chart_dialog_title: 5ca3a2c850277cf4bcd24cc986fa0ea4

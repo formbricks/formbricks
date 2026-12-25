@@ -2,14 +2,13 @@
 
 import { useTranslation } from "react-i18next";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
-import {
-  AdvancedChartBuilder,
-  type ChartQueryState,
-} from "@/modules/ee/analysis/charts/components/advanced-chart-builder";
+import { AdvancedChartBuilder } from "@/modules/ee/analysis/charts/components/advanced-chart-builder";
 import { ChartDisplaySettings } from "@/modules/ee/analysis/charts/components/chart-display-settings";
 import { ChartNameField } from "@/modules/ee/analysis/charts/components/chart-name-field";
 import { ChartPreview } from "@/modules/ee/analysis/charts/components/chart-preview";
 import { ChartTypeSwitch } from "@/modules/ee/analysis/charts/components/chart-type-switch";
+import { ResponseTableBuilder } from "@/modules/ee/analysis/charts/components/response-table-builder";
+import type { ChartQueryState } from "@/modules/ee/analysis/charts/hooks/use-chart-auto-run";
 import { hasChartDisplaySettings, supportsComparison } from "@/modules/ee/analysis/charts/lib/chart-display";
 import type { AnalyticsResponse, TChartType } from "@/modules/ee/analysis/types/analysis";
 
@@ -66,35 +65,46 @@ export function ChartBuilderBody({
   // spins instead of flashing "no data returned".
   const isAwaitingFirstRun = Boolean(chartData && !chartData.data && !chartData.error && !queryState.error);
 
+  const builderProps = {
+    workspaceId,
+    feedbackDirectoryId,
+    chartType,
+    initialQuery: chartData?.query ?? initialQuery,
+    runInitialQuery: isAwaitingFirstRun,
+    onChartGenerated,
+    onQueryStateChange,
+  };
+  const isResponseTable = chartType === "response_table";
+  const emptyMessages: Partial<Record<TChartType, string>> = {
+    matrix: t("workspace.analysis.charts.matrix_empty_prompt"),
+    response_table: t("workspace.analysis.charts.response_table_empty_prompt"),
+  };
+
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
       <div className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto px-1 pb-1 lg:pr-3">
         <ChartNameField formId={formId} value={chartName} onChange={onChartNameChange} onSubmit={onSave} />
 
-        {!renameOnly && (
+        {!renameOnly && isResponseTable && <ResponseTableBuilder {...builderProps} />}
+        {!renameOnly && !isResponseTable && (
           <AdvancedChartBuilder
-            workspaceId={workspaceId}
-            chartType={chartType}
+            {...builderProps}
             compareWith={supportsComparison(chartType) ? chartConfig.compareWith : undefined}
-            initialQuery={chartData?.query ?? initialQuery}
-            runInitialQuery={isAwaitingFirstRun}
-            onChartGenerated={onChartGenerated}
-            onQueryStateChange={onQueryStateChange}
-            feedbackDirectoryId={feedbackDirectoryId}
           />
         )}
       </div>
 
       <ChartPreview
         className="min-h-0 min-w-0"
+        workspaceId={workspaceId}
+        feedbackDirectoryId={feedbackDirectoryId}
+        hasNoDataTab={isResponseTable}
         chartData={chartData}
         config={chartConfig}
         isLoading={isLoadingChart || queryState.isLoading || isAwaitingFirstRun}
         error={chartLoadError ?? queryState.error}
         emptyMessage={
-          chartType === "matrix"
-            ? t("workspace.analysis.charts.matrix_empty_prompt")
-            : t("workspace.analysis.charts.advanced_chart_builder_config_prompt")
+          emptyMessages[chartType] ?? t("workspace.analysis.charts.advanced_chart_builder_config_prompt")
         }
         typeControl={
           renameOnly ? undefined : (

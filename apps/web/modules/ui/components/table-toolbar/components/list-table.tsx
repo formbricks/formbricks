@@ -1,6 +1,7 @@
 "use client";
 
-import { type Row, type Table as TTable, flexRender } from "@tanstack/react-table";
+import { type Column, type Header, type Row, type Table as TTable, flexRender } from "@tanstack/react-table";
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "lucide-react";
 import { type CSSProperties, Fragment, type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
@@ -42,6 +43,41 @@ const HeaderLabel = ({
     );
   }
   return <TruncationTooltip className="block min-w-0">{children}</TruncationTooltip>;
+};
+
+const SORT_ICONS = { asc: ArrowUpIcon, desc: ArrowDownIcon };
+const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
+
+/** A table the server sorts says so with `manualSorting`; its columns then sort unless they opt out. */
+const isSortable = <TData,>(table: TTable<TData>, column: Column<TData>): boolean =>
+  Boolean(table.options.manualSorting) && column.getCanSort();
+
+const getAriaSort = <TData,>(table: TTable<TData>, column: Column<TData>) => {
+  if (!isSortable(table, column)) return undefined;
+  const direction = column.getIsSorted();
+  return direction ? ARIA_SORT[direction] : "none";
+};
+
+/** A header that sorts the table by its column (ENG-8317); the arrow says which way, or that it can. */
+const SortableHeader = <TData,>({ header }: { readonly header: Header<TData, unknown> }) => {
+  // TanStack mutates `header` in place, so a memoized read would keep the first arrow.
+  "use no memo";
+  const direction = header.column.getIsSorted();
+  const Icon = direction ? SORT_ICONS[direction] : ArrowUpDownIcon;
+  return (
+    <button
+      type="button"
+      onClick={header.column.getToggleSortingHandler()}
+      className="inline-flex max-w-full cursor-pointer items-center gap-1 rounded-sm outline-none hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2">
+      <TruncationTooltip className="block min-w-0 truncate">
+        {flexRender(header.column.columnDef.header, header.getContext())}
+      </TruncationTooltip>
+      <Icon
+        aria-hidden="true"
+        className={cn("size-3.5 shrink-0", direction ? "text-slate-700" : "text-slate-400")}
+      />
+    </button>
+  );
 };
 
 /**
@@ -265,6 +301,19 @@ export const ListTable = <TData,>({
     );
   };
 
+  const renderHeader = (header: Header<TData, unknown>) => {
+    if (header.isPlaceholder) return null;
+    if (isSortable(table, header.column)) return <SortableHeader header={header} />;
+    return (
+      // A control header (the select-all checkbox) holds no text to cut off.
+      <HeaderLabel
+        disabled={CONTROL_COLUMNS.has(header.column.id)}
+        tooltip={getHeaderTooltip(header.column.columnDef.meta)}>
+        {flexRender(header.column.columnDef.header, header.getContext())}
+      </HeaderLabel>
+    );
+  };
+
   return (
     <div ref={containerRef} className="space-y-4" data-testid={testId}>
       <div
@@ -287,20 +336,14 @@ export const ListTable = <TData,>({
                 {headerGroup.headers.map((header) => (
                   <TableHead
                     key={header.id}
+                    aria-sort={getAriaSort(table, header.column)}
                     style={pinStyle(header.column.id, header.getSize())}
                     className={cn(
                       "group/head relative h-10 text-xs font-medium whitespace-nowrap text-slate-600",
                       pinClass(header.column.id, true),
                       CONTROL_COLUMNS.has(header.column.id) ? "px-2" : "px-4"
                     )}>
-                    {!header.isPlaceholder && (
-                      // A control header (the select-all checkbox) holds no text to cut off.
-                      <HeaderLabel
-                        disabled={CONTROL_COLUMNS.has(header.column.id)}
-                        tooltip={getHeaderTooltip(header.column.columnDef.meta)}>
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                      </HeaderLabel>
-                    )}
+                    {renderHeader(header)}
                     {canResize && header.column.getCanResize() && !CONTROL_COLUMNS.has(header.column.id) && (
                       // Drag to resize; double-click puts the column back to its default width. A pointer
                       // affordance only, kept out of the header's accessible name.

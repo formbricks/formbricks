@@ -41,5 +41,10 @@ export function getChartTypes(t: TFunction): readonly {
       label: t("workspace.analysis.charts.chart_type_big_number"),
     },
     { id: "matrix", icon: CHART_TYPE_ICONS.matrix, label: t("workspace.analysis.charts.chart_type_matrix") },
+    {
+      id: "response_table",
+      icon: CHART_TYPE_ICONS.response_table,
+      label: t("workspace.analysis.charts.chart_type_response_table"),
+    },
   ];
 }

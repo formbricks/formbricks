@@ -8,7 +8,7 @@ import {
   ZChartQuery,
 } from "@formbricks/types/analysis";
 import { ZId } from "@formbricks/types/common";
-import type { TV3ChartComparison } from "@/app/api/v3/charts/lib/resources";
+import type { TV3ChartComparison, TV3ResponseTable } from "@/app/api/v3/charts/lib/resources";
 
 /** The chart types whose query is a Cube query: the ones "Describe it" may generate. */
 export const CUBE_CHART_TYPE_IDS = ["area", "bar", "pie", "big_number", "matrix"] as const;
@@ -132,6 +132,7 @@ export interface AnalyticsResponse extends TChartLabelMaps {
   data?: TChartDataRow[];
   error?: string;
   comparison?: TV3ChartComparison;
+  table?: TV3ResponseTable;
   suggestedName?: string;
   /** Display settings to start from, e.g. a preset's line style. */
   config?: TChartConfig;

@@ -1,5 +1,11 @@
 import type { TChartQuery } from "@formbricks/types/analysis";
-import type { TV3ChartComparison, TV3ChartData, TV3ChartResource } from "@/app/api/v3/charts/lib/resources";
+import type {
+  TV3ChartComparison,
+  TV3ChartData,
+  TV3ChartResource,
+  TV3ResponseTable,
+} from "@/app/api/v3/charts/lib/resources";
+import type { TResponseTableSort } from "@/modules/ee/analysis/lib/response-table/query";
 import type { TChartDataRow, TChartWithCreator } from "@/modules/ee/analysis/types/analysis";
 
 /**
@@ -33,6 +39,8 @@ export type TAppChartData = {
   query: TChartQuery;
   /** A Big number's earlier value, when the chart compares with one (ENG-8562). */
   comparison?: TV3ChartComparison;
+  /** A Response table's columns, order and paging; its `rows` are then keyed by column (ENG-8564). */
+  table?: TV3ResponseTable;
 };
 
 const presentOrUndefined = (labels: Record<string, string> | undefined) =>
@@ -45,10 +53,27 @@ export const toAppChartData = (data: TV3ChartData): TAppChartData => ({
   memberLabels: presentOrUndefined(data.memberLabels),
   query: data.query,
   comparison: data.comparison,
+  table: data.table,
 });
 
 /** A date range to read a chart for: a preset, `all-time`, or two ISO calendar dates. */
 export type TChartDateRangeInput = string | { from: string; to: string };
+
+/** Which page of a Response table to read, and in which order; without either, its first page as saved. */
+export type TResponseTablePageInput = { sort?: TResponseTableSort; cursor?: string };
+
+/** Adds a Response table's order and page to a data read's query string, as the routes spell them. */
+export const appendResponseTablePage = (
+  params: URLSearchParams,
+  { sort, cursor }: TResponseTablePageInput
+): URLSearchParams => {
+  if (sort) {
+    params.set("sortColumn", sort.columnId);
+    params.set("sortDirection", sort.direction);
+  }
+  if (cursor) params.set("cursor", cursor);
+  return params;
+};
 
 /** A date range as the data route's query string spells it. */
 export const dateRangeSearchParams = (dateRange?: TChartDateRangeInput): URLSearchParams => {

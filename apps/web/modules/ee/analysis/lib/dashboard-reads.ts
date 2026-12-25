@@ -21,6 +21,8 @@ import type { TDashboardPage, TDashboardWidget } from "@/modules/ee/analysis/typ
 import {
   type TAppChartData,
   type TChartDateRangeInput,
+  type TResponseTablePageInput,
+  appendResponseTablePage,
   dateRangeSearchParams,
   toAppChart,
   toAppChartData,
@@ -149,8 +151,10 @@ export const getDashboardChartData = async ({
   chartId,
   dateRange,
   filters,
+  sort,
+  cursor,
   signal,
-}: {
+}: TResponseTablePageInput & {
   dashboardId: string;
   viewAs?: string | null;
   chartId: string;
@@ -158,7 +162,10 @@ export const getDashboardChartData = async ({
   filters?: readonly TDashboardFilterState[];
   signal?: AbortSignal;
 }): Promise<TAppDashboardChartData> => {
-  const search = dashboardReadParams(dateRange, filters).toString();
+  const search = appendResponseTablePage(dashboardReadParams(dateRange, filters), {
+    sort,
+    cursor,
+  }).toString();
   const base = `${dashboardPath(dashboardId)}/charts/${encodeURIComponent(chartId)}/data`;
   const url = withViewAs(search ? `${base}?${search}` : base, viewAs);
   const data = await getApiData<TV3DashboardChartData>(url, { signal });

@@ -8,8 +8,14 @@ import { useTranslation } from "react-i18next";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { sanitizeChartDisplay } from "@/modules/ee/analysis/charts/lib/chart-display";
+import { DEFAULT_CHART_TYPE } from "@/modules/ee/analysis/charts/lib/chart-types";
 import { chartUpdateFromEditor } from "@/modules/ee/analysis/charts/lib/chart-update";
 import { resolveChartType } from "@/modules/ee/analysis/charts/lib/chart-utils";
+import {
+  type TQueryShape,
+  getQueryShape,
+  switchQueryShape,
+} from "@/modules/ee/analysis/charts/lib/query-shape";
 import { useDashboardOptions } from "@/modules/ee/analysis/dashboards/hooks/use-dashboard-options";
 import {
   addDashboardWidget,
@@ -61,6 +67,10 @@ export function useChartDialog({
   const [chartData, setChartData] = useState<AnalyticsResponse | null>(null);
   // Display settings saved alongside the chart (display type, bar direction).
   const [chartConfig, setChartConfig] = useState<TChartConfig>({});
+  // The query of each shape as it was left when the editor switched to a chart type of the other shape, and
+  // the one the form now starts from.
+  const [shapeQueries, setShapeQueries] = useState<Partial<Record<TQueryShape, TChartQuery>>>({});
+  const [draftQuery, setDraftQuery] = useState<TChartQuery | undefined>();
   const [isAddToDashboardDialogOpen, setIsAddToDashboardDialogOpen] = useState(false);
   const [chartName, setChartName] = useState("");
   // Saved name of the chart being edited; unlike chartName it stays stable while the user types.
@@ -157,6 +167,7 @@ export function useChartDialog({
           chartType,
           data: result.rows,
           comparison: result.comparison,
+          table: result.table,
           ...(result.optionLabels ? { optionLabels: result.optionLabels } : {}),
           ...(result.fieldLabels ? { fieldLabels: result.fieldLabels } : {}),
           ...(result.memberLabels ? { memberLabels: result.memberLabels } : {}),
@@ -410,6 +421,8 @@ export function useChartDialog({
     setSelectedChartType(undefined);
     setCurrentChartId(undefined);
     setChartConfig({});
+    setShapeQueries({});
+    setDraftQuery(undefined);
     setChartLoadError(null);
     setSelectedDirectoryId(directories?.[0]?.id ?? null);
   };
@@ -424,15 +437,30 @@ export function useChartDialog({
   };
 
   const handleChartTypeChange = (type: TChartType) => {
+    const from = getQueryShape(selectedChartType ?? DEFAULT_CHART_TYPE);
+    const to = getQueryShape(type);
     setSelectedChartType(type);
-    setChartData((prev) => (prev ? { ...prev, chartType: type } : null));
+    if (from === to) {
+      setChartData((prev) => (prev ? { ...prev, chartType: type } : null));
+      return;
+    }
+    const current = chartData?.query ?? draftQuery ?? savedQuery;
+    const next = switchQueryShape({ query: current, remembered: shapeQueries[to], to });
+    if (current) setShapeQueries({ ...shapeQueries, [from]: current });
+    // One that can run is run by its builder form; one that cannot yet waits there for its first column or
+    // measure.
+    setChartData(next.canRun ? { query: next.query, chartType: type } : null);
+    setDraftQuery(next.query);
+    setChartLoadError(null);
   };
 
   // The stored query, so the builder starts from it rather than empty — and so counts as unchanged — also
   // when the editor fetched the chart itself, as it does when opened from a dashboard.
-  const initialQuery = chartId
+  const savedQuery = chartId
     ? [initialChart, loadedChart].find((chart) => chart?.id === chartId)?.query
     : undefined;
+
+  const initialQuery = draftQuery ?? savedQuery;
 
   return {
     chartData,

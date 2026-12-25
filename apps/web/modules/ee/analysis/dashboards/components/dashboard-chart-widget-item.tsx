@@ -40,6 +40,7 @@ const MemoizedWidgetContent = memo(function WidgetContent({
       // carrying a retired value renders as its replacement instead of "not yet supported".
       chartType={resolveChartType(widget.chart.type)}
       config={widget.chart.config}
+      query={widget.chart.query}
       view={view}
     />
   );
@@ -88,7 +89,8 @@ export const DashboardChartWidgetItem = memo(function WidgetItem({
     <DashboardWidget
       title={title}
       isEditing={isEditing}
-      view={view}
+      // A Response table is its own data; there is no other view to switch to.
+      view={widget.chart.type === "response_table" ? undefined : view}
       onViewChange={handleViewChange}
       onEdit={onEdit}
       onDuplicate={onDuplicate}

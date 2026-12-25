@@ -56,7 +56,7 @@ export const hasChartDisplaySettings = (chartType: TChartType | undefined): bool
  * (the filters panel only supports absolute dates).
  */
 export const supportsTimeGrouping = (chartType: TChartType | undefined): boolean =>
-  chartType !== "big_number" && chartType !== "pie" && chartType !== "matrix";
+  chartType === undefined || chartType === "area" || chartType === "bar";
 
 /**
  * Resolves the display settings a chart renders with. Charts saved before these settings
