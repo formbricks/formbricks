@@ -4969,6 +4969,7 @@
           "email_verification": "電子郵件驗證",
           "embed_code_copied": "已複製嵌入程式碼",
           "embed_not_live": "這個嵌入元件尚未啟用，因此不會顯示你的問卷。發布或恢復啟用後，即可收集回覆。",
+          "finish_later_invites": "透過邀請填寫問卷時，只要邀請尚未到期，隨時都能稍後繼續填答。",
           "invites_skip_this": "受邀者無須進行此驗證：邀請連結本身就是存取憑證。",
           "keep_editing": "繼續編輯",
           "member_read_only": "你可以檢視此問卷發送，但無法變更。",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · 欄：{column}",
         "shown_target_picture": "圖片 {number}",
         "shown_target_row": "{question} · 列：{row}"
+      },
+      "finish_later": {
+        "allow": "允許填答者稍後繼續填答",
+        "allow_description": "填答者離開後，可以使用同一個瀏覽器返回，接續先前的答案繼續填答。",
+        "browser_close_limit": "即使瀏覽器保持開啟，最晚也會在 24 小時後結束。",
+        "duration": "未完成的問卷回覆",
+        "duration_1_month": "1 個月",
+        "duration_1_week": "1 週",
+        "duration_24_hours": "24 小時",
+        "duration_browser_close": "關閉瀏覽器時",
+        "duration_description": "從填答者最後一次作答起算，回覆維持填答中狀態的時間。超過這段時間後，回覆會以部分完成的狀態保留。",
+        "shared_device_hint": "在共用裝置上，下一位使用者會看到先前的答案，直到重新開始填寫問卷為止。若使用自助服務機台或共用電腦，請關閉此功能。",
+        "title": "稍後繼續填答"
       },
       "import": {
         "ai_note": "Qualtrics、Word、Excel、CSV 和 Markdown 檔案會由 Formbricks AI 逐字讀取。",

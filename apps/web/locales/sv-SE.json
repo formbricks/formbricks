@@ -4969,6 +4969,7 @@
           "email_verification": "E-postverifiering",
           "embed_code_copied": "Inbäddningskoden har kopierats",
           "embed_not_live": "Den här inbäddningen är inte aktiv och visar därför inte din enkät. Publicera eller återuppta den för att samla in svar.",
+          "finish_later_invites": "Inbjudna kan alltid slutföra enkäten senare, tills inbjudan löper ut.",
           "invites_skip_this": "Det här steget hoppas över för inbjudningar: inbjudan ger åtkomst.",
           "keep_editing": "Fortsätt redigera",
           "member_read_only": "Du kan visa den här distributionen men inte ändra den.",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · Kolumn: {column}",
         "shown_target_picture": "Bild {number}",
         "shown_target_row": "{question} · Rad: {row}"
+      },
+      "finish_later": {
+        "allow": "Låt respondenter slutföra senare",
+        "allow_description": "Respondenter som lämnar enkäten kan komma tillbaka i samma webbläsare och fortsätta med sina tidigare svar.",
+        "browser_close_limit": "Möjligheten upphör senast efter 24 timmar, även om webbläsaren är öppen.",
+        "duration": "Ofullständiga enkätsvar",
+        "duration_1_month": "1 månad",
+        "duration_1_week": "1 vecka",
+        "duration_24_hours": "24 timmar",
+        "duration_browser_close": "När webbläsaren stängs",
+        "duration_description": "Hur länge ett svar räknas som pågående, räknat från respondentens senaste svar. Därefter sparas det som ett delvis ifyllt svar.",
+        "shared_device_hint": "På en delad enhet ser nästa person de tidigare svaren tills personen börjar om med enkäten. Stäng av detta för kiosker och delade datorer.",
+        "title": "Slutför senare"
       },
       "import": {
         "ai_note": "Filer från Qualtrics, Word, Excel, CSV och Markdown läses med Formbricks AI, ord för ord.",

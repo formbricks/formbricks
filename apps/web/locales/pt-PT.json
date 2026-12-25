@@ -4969,6 +4969,7 @@
           "email_verification": "Verificação de e-mail",
           "embed_code_copied": "Código de incorporação copiado",
           "embed_not_live": "Este elemento incorporado não está ativo, por isso não mostra o teu inquérito. Publica-o ou reativa-o para recolheres respostas.",
+          "finish_later_invites": "Os inquéritos por convite podem sempre ser concluídos mais tarde, até os convites expirarem.",
           "invites_skip_this": "Os convites dispensam esta verificação: o convite dá acesso.",
           "keep_editing": "Continuar a editar",
           "member_read_only": "Podes ver esta distribuição, mas não podes alterá-la.",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · Coluna: {column}",
         "shown_target_picture": "Imagem {number}",
         "shown_target_row": "{question} · Linha: {row}"
+      },
+      "finish_later": {
+        "allow": "Permitir que os participantes concluam mais tarde",
+        "allow_description": "Os participantes que saírem podem voltar no mesmo navegador e continuar a partir das respostas anteriores.",
+        "browser_close_limit": "Esta possibilidade termina, no máximo, ao fim de 24 horas, mesmo que o navegador continue aberto.",
+        "duration": "Respostas incompletas ao inquérito",
+        "duration_1_month": "1 mês",
+        "duration_1_week": "1 semana",
+        "duration_24_hours": "24 horas",
+        "duration_browser_close": "Quando o navegador fechar",
+        "duration_description": "Durante quanto tempo uma resposta se mantém em curso, a contar da última resposta dada pelo participante. Após esse período, é guardada como resposta parcial.",
+        "shared_device_hint": "Num dispositivo partilhado, a pessoa seguinte vê as respostas anteriores até reiniciar o inquérito. Desativa esta opção em quiosques e computadores partilhados.",
+        "title": "Concluir mais tarde"
       },
       "import": {
         "ai_note": "Os ficheiros Qualtrics, Word, Excel, CSV e Markdown são lidos com a Formbricks AI, palavra por palavra.",

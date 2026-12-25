@@ -4969,6 +4969,7 @@
           "email_verification": "Verificación del correo electrónico",
           "embed_code_copied": "Código de inserción copiado",
           "embed_not_live": "Esta inserción no está activa, así que no muestra tu encuesta. Publícala o reanúdala para recopilar respuestas.",
+          "finish_later_invites": "Las encuestas con invitación siempre se pueden terminar más tarde, hasta que caduque la invitación.",
           "invites_skip_this": "Las invitaciones omiten este paso: la propia invitación da acceso.",
           "keep_editing": "Seguir editando",
           "member_read_only": "Puedes ver esta distribución, pero no modificarla.",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · Columna: {column}",
         "shown_target_picture": "Imagen {number}",
         "shown_target_row": "{question} · Fila: {row}"
+      },
+      "finish_later": {
+        "allow": "Permitir que los participantes terminen más tarde",
+        "allow_description": "Los participantes que salgan pueden volver desde el mismo navegador y continuar con sus respuestas anteriores.",
+        "browser_close_limit": "El plazo termina como máximo a las 24 horas, aunque el navegador siga abierto.",
+        "duration": "Respuestas incompletas a la encuesta",
+        "duration_1_month": "1 mes",
+        "duration_1_week": "1 semana",
+        "duration_24_hours": "24 horas",
+        "duration_browser_close": "Al cerrar el navegador",
+        "duration_description": "Tiempo durante el que una respuesta permanece en curso, contado desde la última respuesta del participante. Después, se conserva como respuesta parcial.",
+        "shared_device_hint": "En un dispositivo compartido, la siguiente persona verá las respuestas anteriores hasta que reinicie la encuesta. Desactiva esta opción para quioscos y ordenadores compartidos.",
+        "title": "Terminar más tarde"
       },
       "import": {
         "ai_note": "Los archivos de Qualtrics, Word, Excel, CSV y Markdown se leen con Formbricks AI, palabra por palabra.",

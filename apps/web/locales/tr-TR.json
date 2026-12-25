@@ -4969,6 +4969,7 @@
           "email_verification": "E-posta doğrulaması",
           "embed_code_copied": "Yerleştirme kodu kopyalandı",
           "embed_not_live": "Bu gömülü anket yayında olmadığı için anketini göstermiyor. Yanıt toplamak için yayına al veya yayını sürdür.",
+          "finish_later_invites": "Davetle başlanan anketler, davetin süresi dolana kadar her zaman daha sonra tamamlanabilir.",
           "invites_skip_this": "Davetle gelenler bu adımı atlar: davetin kendisi erişim sağlar.",
           "keep_editing": "Düzenlemeye devam et",
           "member_read_only": "Bu dağıtımı görüntüleyebilirsin ancak değiştiremezsin.",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · Sütun: {column}",
         "shown_target_picture": "Resim {number}",
         "shown_target_row": "{question} · Satır: {row}"
+      },
+      "finish_later": {
+        "allow": "Katılımcıların anketi daha sonra tamamlamasına izin ver",
+        "allow_description": "Anketten ayrılan katılımcılar aynı tarayıcıdan geri dönüp önceki yanıtlarıyla devam edebilir.",
+        "browser_close_limit": "Tarayıcı açık kalsa bile bu süre en geç 24 saat sonra sona erer.",
+        "duration": "Tamamlanmamış anket yanıtları",
+        "duration_1_month": "1 ay",
+        "duration_1_week": "1 hafta",
+        "duration_24_hours": "24 saat",
+        "duration_browser_close": "Tarayıcı kapatıldığında",
+        "duration_description": "Katılımcının son yanıtından itibaren, yanıtın ne kadar süre boyunca devam ediyor durumunda kalacağı. Bu sürenin sonunda yanıt, kısmi yanıt olarak saklanır.",
+        "shared_device_hint": "Paylaşılan bir cihazda, sonraki kişi anketi yeniden başlatana kadar önceki yanıtları görür. Kiosklar ve paylaşılan bilgisayarlar için bu ayarı kapat.",
+        "title": "Daha sonra tamamla"
       },
       "import": {
         "ai_note": "Qualtrics, Word, Excel, CSV ve Markdown dosyaları Formbricks AI ile kelimesi kelimesine okunur.",

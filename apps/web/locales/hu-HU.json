@@ -4969,6 +4969,7 @@
           "email_verification": "E-mail-cím ellenőrzése",
           "embed_code_copied": "A beágyazási kód másolása megtörtént",
           "embed_not_live": "Ez a beágyazás jelenleg nem aktív, ezért nem jeleníti meg az Ön kérdőívét. A válaszok gyűjtéséhez szíveskedjék közzétenni vagy ismét aktiválni.",
+          "finish_later_invites": "A meghívó alapján megkezdett kérdőívek kitöltése a meghívó lejártáig bármikor befejezhető.",
           "invites_skip_this": "Meghívó használata esetén ez a lépés kimarad: maga a meghívó biztosítja a hozzáférést.",
           "keep_editing": "Szerkesztés folytatása",
           "member_read_only": "Ön megtekintheti ezt a terjesztést, de nem módosíthatja.",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · Oszlop: {column}",
         "shown_target_picture": "{number}. kép",
         "shown_target_row": "{question} · Sor: {row}"
+      },
+      "finish_later": {
+        "allow": "A kitöltők számára a későbbi befejezés engedélyezése",
+        "allow_description": "A kitöltést megszakító válaszadók ugyanabban a böngészőben visszatérhetnek, és korábbi válaszaik megőrzésével folytathatják a kitöltést.",
+        "browser_close_limit": "Ez a lehetőség legkésőbb 24 óra elteltével megszűnik, akkor is, ha a böngésző nyitva marad.",
+        "duration": "Befejezetlen kérdőívkitöltések",
+        "duration_1_month": "1 hónap",
+        "duration_1_week": "1 hét",
+        "duration_24_hours": "24 óra",
+        "duration_browser_close": "A böngésző bezárásakor",
+        "duration_description": "Az az időtartam, ameddig a kérdőívkitöltés folyamatban marad, a kitöltő utolsó válaszától számítva. Ezt követően a rendszer részleges kitöltésként őrzi meg.",
+        "shared_device_hint": "Közösen használt eszközön a következő felhasználó mindaddig látja a korábbi válaszokat, amíg újra nem kezdi a kérdőív kitöltését. Kérjük, kapcsolja ki ezt a funkciót kioszkok és közösen használt számítógépek esetén.",
+        "title": "Későbbi befejezés"
       },
       "import": {
         "ai_note": "A Qualtrics-, Word-, Excel-, CSV- és Markdown-fájlokat a Formbricks AI szóról szóra olvassa be.",

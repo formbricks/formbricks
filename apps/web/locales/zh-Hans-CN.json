@@ -4969,6 +4969,7 @@
           "email_verification": "电子邮箱验证",
           "embed_code_copied": "嵌入代码已复制",
           "embed_not_live": "此嵌入内容尚未启用，因此不会显示你的问卷。发布或恢复后即可收集答卷。",
+          "finish_later_invites": "通过邀请参与的问卷，只要邀请未过期，就可以稍后继续填写。",
           "invites_skip_this": "通过邀请链接访问时无需验证，邀请本身即代表访问权限。",
           "keep_editing": "继续编辑",
           "member_read_only": "你可以查看此分发，但无法更改。",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · 列:{column}",
         "shown_target_picture": "图片 {number}",
         "shown_target_row": "{question} · 行:{row}"
+      },
+      "finish_later": {
+        "allow": "允许受访者稍后继续填写",
+        "allow_description": "受访者离开后，可以使用同一浏览器返回，接着之前的答案继续填写。",
+        "browser_close_limit": "即使浏览器一直开着，稍后继续填写的有效期最长也只有 24 小时。",
+        "duration": "未完成的问卷答卷",
+        "duration_1_month": "1 个月",
+        "duration_1_week": "1 周",
+        "duration_24_hours": "24 小时",
+        "duration_browser_close": "浏览器关闭时",
+        "duration_description": "从受访者最后一次作答起，答卷保持“填写中”状态的时长。超过此时长后，答卷将保留为部分完成的答卷。",
+        "shared_device_hint": "在共用设备上，下一位使用者会看到之前的答案，直到重新开始填写问卷。如果使用自助终端或共用电脑，请关闭此选项。",
+        "title": "稍后继续填写"
       },
       "import": {
         "ai_note": "Qualtrics、Word、Excel、CSV 和 Markdown 文件将由 Formbricks AI 逐字读取。",

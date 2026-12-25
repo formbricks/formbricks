@@ -4969,6 +4969,7 @@
           "email_verification": "Verificarea adresei de e-mail",
           "embed_code_copied": "Codul de încorporare a fost copiat",
           "embed_not_live": "Acest element încorporat nu este activ, așa că nu afișează sondajul tău. Publică-l sau reactivează-l pentru a colecta răspunsuri.",
+          "finish_later_invites": "Chestionarele accesate prin invitații pot fi finalizate oricând mai târziu, până la expirarea invitațiilor.",
           "invites_skip_this": "Acest pas nu se aplică invitațiilor: invitația în sine oferă acces.",
           "keep_editing": "Continuă editarea",
           "member_read_only": "Poți vedea această distribuire, dar nu o poți modifica.",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · Coloană: {column}",
         "shown_target_picture": "Imaginea {number}",
         "shown_target_row": "{question} · Rând: {row}"
+      },
+      "finish_later": {
+        "allow": "Permite respondenților să finalizeze mai târziu",
+        "allow_description": "Respondenții care părăsesc chestionarul pot reveni în același browser și pot continua cu răspunsurile date anterior.",
+        "browser_close_limit": "Această posibilitate expiră după cel mult 24 de ore, chiar dacă browserul rămâne deschis.",
+        "duration": "Răspunsuri incomplete la chestionar",
+        "duration_1_month": "1 lună",
+        "duration_1_week": "1 săptămână",
+        "duration_24_hours": "24 de ore",
+        "duration_browser_close": "La închiderea browserului",
+        "duration_description": "Cât timp rămâne un răspuns în curs de completare, calculat de la ultimul răspuns dat de respondent. După aceea, este păstrat ca răspuns parțial.",
+        "shared_device_hint": "Pe un dispozitiv partajat, următoarea persoană vede răspunsurile anterioare până când reîncepe chestionarul. Dezactivează această opțiune pentru terminalele de tip chioșc și calculatoarele partajate.",
+        "title": "Finalizează mai târziu"
       },
       "import": {
         "ai_note": "Fișierele Qualtrics, Word, Excel, CSV și Markdown sunt citite cu Formbricks AI, cuvânt cu cuvânt.",

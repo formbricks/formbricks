@@ -4969,6 +4969,7 @@
           "email_verification": "Vérification de l’adresse e-mail",
           "embed_code_copied": "Code d’intégration copié",
           "embed_not_live": "Cette intégration n’est pas active et n’affiche donc pas ton questionnaire. Publie-la ou réactive-la pour recueillir des réponses.",
+          "finish_later_invites": "Les questionnaires sur invitation peuvent toujours être terminés plus tard, jusqu’à l’expiration de l’invitation.",
           "invites_skip_this": "Cette vérification ne s’applique pas aux invitations : l’invitation donne accès au questionnaire.",
           "keep_editing": "Continuer à modifier",
           "member_read_only": "Tu peux consulter cette diffusion, mais pas la modifier.",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · Colonne : {column}",
         "shown_target_picture": "Image {number}",
         "shown_target_row": "{question} · Ligne : {row}"
+      },
+      "finish_later": {
+        "allow": "Autoriser les participants à terminer plus tard",
+        "allow_description": "Les participants qui quittent le questionnaire peuvent y revenir dans le même navigateur et reprendre avec leurs réponses précédentes.",
+        "browser_close_limit": "Cette possibilité prend fin au plus tard après 24 heures, même si le navigateur reste ouvert.",
+        "duration": "Réponses incomplètes au questionnaire",
+        "duration_1_month": "1 mois",
+        "duration_1_week": "1 semaine",
+        "duration_24_hours": "24 heures",
+        "duration_browser_close": "À la fermeture du navigateur",
+        "duration_description": "Durée pendant laquelle une réponse reste en cours, à compter de la dernière réponse du participant. Passé ce délai, elle est conservée comme réponse partielle.",
+        "shared_device_hint": "Sur un appareil partagé, la personne suivante voit les réponses précédentes tant qu’elle n’a pas recommencé le questionnaire. Désactive cette option pour les bornes et les ordinateurs partagés.",
+        "title": "Terminer plus tard"
       },
       "import": {
         "ai_note": "Les fichiers Qualtrics, Word, Excel, CSV et Markdown sont lus mot pour mot avec l'IA de Formbricks.",

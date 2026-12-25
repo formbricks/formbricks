@@ -4969,6 +4969,7 @@
           "email_verification": "E-mailverificatie",
           "embed_code_copied": "Insluitcode gekopieerd",
           "embed_not_live": "Deze ingesloten enquête is niet actief en wordt daarom niet weergegeven. Publiceer of hervat deze om antwoorden te verzamelen.",
+          "finish_later_invites": "Via uitnodigingen kunnen respondenten de enquête altijd later afmaken, totdat de uitnodiging verloopt.",
           "invites_skip_this": "Met een uitnodiging wordt deze stap overgeslagen: de uitnodiging geeft al toegang.",
           "keep_editing": "Verder bewerken",
           "member_read_only": "Je kunt deze distributie bekijken, maar niet wijzigen.",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · Kolom: {column}",
         "shown_target_picture": "Afbeelding {number}",
         "shown_target_row": "{question} · Rij: {row}"
+      },
+      "finish_later": {
+        "allow": "Respondenten toestaan de enquête later af te maken",
+        "allow_description": "Respondenten die de enquête verlaten, kunnen in dezelfde browser terugkomen en verdergaan met hun eerdere antwoorden.",
+        "browser_close_limit": "Dit eindigt uiterlijk na 24 uur, ook als de browser open blijft.",
+        "duration": "Onvolledige enquêtereacties",
+        "duration_1_month": "1 maand",
+        "duration_1_week": "1 week",
+        "duration_24_hours": "24 uur",
+        "duration_browser_close": "Wanneer de browser wordt gesloten",
+        "duration_description": "Hoelang een reactie in uitvoering blijft, gerekend vanaf het laatste antwoord van de respondent. Daarna wordt deze als gedeeltelijke reactie bewaard.",
+        "shared_device_hint": "Op een gedeeld apparaat ziet de volgende persoon de eerdere antwoorden totdat die de enquête opnieuw start. Schakel dit uit voor kiosken en gedeelde computers.",
+        "title": "Later afmaken"
       },
       "import": {
         "ai_note": "Qualtrics-, Word-, Excel-, CSV- en Markdown-bestanden worden woord voor woord ingelezen met Formbricks AI.",

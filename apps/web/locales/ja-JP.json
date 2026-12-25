@@ -4969,6 +4969,7 @@
           "email_verification": "メール認証",
           "embed_code_copied": "埋め込みコードをコピーしました",
           "embed_not_live": "この埋め込みは公開されていないため、アンケートは表示されません。回答を収集するには、公開または再開してください。",
+          "finish_later_invites": "招待からの回答は、有効期限が切れるまでいつでも再開して完了できます。",
           "invites_skip_this": "招待リンク自体でアクセスできるため、招待された人は認証をスキップします。",
           "keep_editing": "編集を続ける",
           "member_read_only": "この配信は閲覧できますが、変更はできません。",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · 列: {column}",
         "shown_target_picture": "画像{number}",
         "shown_target_row": "{question} · 行: {row}"
+      },
+      "finish_later": {
+        "allow": "回答を中断して後で再開できるようにする",
+        "allow_description": "途中で離れた回答者は、同じブラウザーで戻ると、それまでの回答を引き継いで続けられます。",
+        "browser_close_limit": "ブラウザーを開いたままでも、最長24時間で再開できなくなります。",
+        "duration": "未完了のアンケート回答",
+        "duration_1_month": "1か月",
+        "duration_1_week": "1週間",
+        "duration_24_hours": "24時間",
+        "duration_browser_close": "ブラウザーを閉じたとき",
+        "duration_description": "回答者の最後の回答から、回答を進行中として扱う期間です。この期間を過ぎると、未完了の回答として保存されます。",
+        "shared_device_hint": "共有端末では、アンケートを最初からやり直すまで、次の利用者に前の回答が表示されます。キオスク端末や共有パソコンでは、この設定をオフにしてください。",
+        "title": "後で再開"
       },
       "import": {
         "ai_note": "Qualtrics、Word、Excel、CSV、MarkdownのファイルはFormbricks AIで一字一句そのまま読み取られます。",

@@ -4969,6 +4969,7 @@
           "email_verification": "Verificação de e-mail",
           "embed_code_copied": "Código de incorporação copiado",
           "embed_not_live": "Esta incorporação não está ativa, por isso não exibe sua pesquisa. Publique ou reative a incorporação para coletar respostas.",
+          "finish_later_invites": "Os questionários enviados por convite sempre podem ser concluídos mais tarde, até que os convites expirem.",
           "invites_skip_this": "Quem tem convite pula esta etapa: o próprio convite dá acesso.",
           "keep_editing": "Continuar editando",
           "member_read_only": "Você pode visualizar esta distribuição, mas não pode alterá-la.",
@@ -6338,6 +6339,19 @@
         "shown_target_column": "{question} · Coluna: {column}",
         "shown_target_picture": "Imagem {number}",
         "shown_target_row": "{question} · Linha: {row}"
+      },
+      "finish_later": {
+        "allow": "Permitir que os participantes concluam mais tarde",
+        "allow_description": "Os participantes que saírem podem voltar pelo mesmo navegador e continuar de onde pararam, mantendo as respostas anteriores.",
+        "browser_close_limit": "Esse prazo termina em no máximo 24 horas, mesmo que o navegador continue aberto.",
+        "duration": "Respostas incompletas da pesquisa",
+        "duration_1_month": "1 mês",
+        "duration_1_week": "1 semana",
+        "duration_24_hours": "24 horas",
+        "duration_browser_close": "Quando o navegador for fechado",
+        "duration_description": "Por quanto tempo uma resposta fica em andamento, a partir da última resposta do participante. Depois desse prazo, ela é mantida como resposta parcial.",
+        "shared_device_hint": "Em um dispositivo compartilhado, a próxima pessoa verá as respostas anteriores até reiniciar a pesquisa. Desative essa opção em totens e computadores compartilhados.",
+        "title": "Concluir mais tarde"
       },
       "import": {
         "ai_note": "Arquivos do Qualtrics, Word, Excel, CSV e Markdown são lidos pela IA do Formbricks, palavra por palavra.",
