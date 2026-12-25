@@ -22,7 +22,7 @@ export async function restartSurveyInviteOperation({
     return problemNotFound(requestId, "Survey invite", null, instance);
   }
   if (!invite.response) {
-    return successResponse<TSurveyInviteRestartResource>({ continuedResponse: null }, { requestId });
+    return successResponse({ continuedResponse: null } satisfies TSurveyInviteRestartResource, { requestId });
   }
 
   const isEmptied = await emptySurveyInviteResponse({
@@ -32,8 +32,8 @@ export async function restartSurveyInviteOperation({
   });
   if (!isEmptied) return problemNotFound(requestId, "Survey invite", null, instance);
   const continued = await getContinuedResponse(invite.response.id, survey);
-  return successResponse<TSurveyInviteRestartResource>(
-    { continuedResponse: continued?.continuedResponse ?? null },
+  return successResponse(
+    { continuedResponse: continued?.continuedResponse ?? null } satisfies TSurveyInviteRestartResource,
     { requestId }
   );
 }

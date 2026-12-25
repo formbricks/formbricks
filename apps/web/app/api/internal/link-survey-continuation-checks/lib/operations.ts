@@ -23,5 +23,5 @@ export async function checkLinkSurveyContinuationOperation({
   const canContinue = Boolean(
     response?.isKeyValid && !response.finished && response.distributionId === distributionId
   );
-  return successResponse<TLinkSurveyContinuationCheckResource>({ canContinue }, { requestId });
+  return successResponse({ canContinue } satisfies TLinkSurveyContinuationCheckResource, { requestId });
 }

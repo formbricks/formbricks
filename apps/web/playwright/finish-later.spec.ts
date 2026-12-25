@@ -1,5 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type FrameLocator, type Page, expect } from "@playwright/test";
+import { createHash } from "node:crypto";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { serveFramingPage } from "./utils/framing-page";
@@ -185,5 +186,196 @@ test.describe("Finish a survey link later", () => {
       await context.close();
       await site.close();
     }
+  });
+});
+
+/** An invite made straight in the database; only its page's own calls are under test here. */
+const seedInviteLink = async (workspaceId: string, surveyId: string): Promise<string> => {
+  const token = createId().slice(0, 22);
+  await prisma.surveyInvite.create({
+    data: {
+      surveyId,
+      workspaceId,
+      tokenHash: createHash("sha256").update(token).digest("hex"),
+      tokenEncrypted: "only read to show the link in the app",
+      source: "api",
+    },
+    select: { id: true },
+  });
+  return `/i/${token}`;
+};
+
+const NOTE = "Progress saved";
+const restartButton = (page: Page) => page.getByRole("button", { name: "Restart survey", exact: true });
+const confirmButton = (page: Page) =>
+  page.getByRole("button", { name: "Confirm restart, clears your answers", exact: true });
+
+/** Tabs from the question to `target`, as a respondent without a mouse gets there. */
+const tabTo = async (page: Page, target: ReturnType<typeof restartButton>) => {
+  for (let presses = 0; presses < 12; presses++) {
+    await page.keyboard.press("Tab");
+    if (await target.evaluate((element) => element === document.activeElement)) return;
+  }
+  throw new Error("The keyboard does not reach Restart");
+};
+
+test.describe("Progress saved and Restart", () => {
+  test("Restart on a survey link starts over by keyboard and keeps the old response as a partial one", async ({
+    page,
+    users,
+  }) => {
+    const { surveyId, questions } = await seedSurvey(users);
+    const [first, second] = questions;
+
+    await page.goto(`/s/${surveyId}?source_code=mail`);
+    await expect(answerBox(page, first)).toBeVisible({ timeout: CARD_TIMEOUT });
+    await expect(page.getByText(NOTE)).toHaveCount(0);
+    await answer(page, first, "Customer research");
+    await expect(page.getByText(NOTE)).toBeVisible({ timeout: CARD_TIMEOUT });
+
+    await test.step("two presses restart; the first page is empty and has the focus", async () => {
+      await answerBox(page, second).focus();
+      await tabTo(page, restartButton(page));
+      await page.keyboard.press("Enter");
+      await expect(confirmButton(page)).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+      await expect(answerBox(page, first)).toBeFocused();
+      await expect(page.getByText(NOTE)).toHaveCount(0);
+    });
+
+    await test.step("a reload, with nothing new answered, shows an empty survey", async () => {
+      await page.reload();
+      await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+      expect((await page.context().cookies()).filter(({ name }) => name.includes("in-progress"))).toEqual([]);
+    });
+
+    await test.step("the next answer is a second response, which can be continued in turn", async () => {
+      await answer(page, first, "Product research");
+      await expect(page.getByText(NOTE)).toBeVisible({ timeout: CARD_TIMEOUT });
+      await pollStoredResponses(
+        surveyId,
+        (responses) => responses.map(({ finished, data }) => ({ finished, data })),
+        "Restart did not lead to a second response"
+      ).toEqual([
+        { finished: false, data: { source_code: "mail", [first.id]: "Product research" } },
+        { finished: false, data: { source_code: "mail", [first.id]: "Customer research" } },
+      ]);
+      await page.reload();
+      await expect(answerBox(page, second)).toBeVisible({ timeout: CARD_TIMEOUT });
+      await expect(page.getByText(NOTE)).toBeVisible();
+    });
+  });
+
+  test("a browser that blocks cookies never sees the line", async ({ page, users }) => {
+    const { surveyId, questions } = await seedSurvey(users);
+    // The page's own calls lose their cookies, as in a browser set to block them.
+    await page.route("**/api/**", async (route) => {
+      const response = await route.fetch({ headers: { ...route.request().headers(), cookie: "" } });
+      const { "set-cookie": _blocked, ...headers } = response.headers();
+      await route.fulfill({ response, headers });
+    });
+    await page.goto(`/s/${surveyId}`);
+    const checked = page.waitForResponse((response) =>
+      response.url().includes("/link-survey-continuation-checks")
+    );
+    await answer(page, questions[0], "Customer research");
+
+    expect(await (await checked).json()).toEqual({ data: { canContinue: false } });
+    await expect(answerBox(page, questions[1])).toBeVisible();
+    await expect(page.getByText(NOTE)).toHaveCount(0);
+  });
+
+  test("a Restart that fails says so and keeps the survey as it was", async ({ page, users }) => {
+    const { surveyId, questions } = await seedSurvey(users);
+    const [first, second] = questions;
+    await page.goto(`/s/${surveyId}`);
+    await answer(page, first, "Customer research");
+    await expect(page.getByText(NOTE)).toBeVisible({ timeout: CARD_TIMEOUT });
+    await answerBox(page, second).fill("Half an answer");
+    const RESTART_ROUTE = "**/api/internal/link-survey-restarts";
+    await page.route(RESTART_ROUTE, (route) => route.abort());
+
+    await restartButton(page).click();
+    await confirmButton(page).click();
+
+    await expect(page.getByRole("alert").filter({ hasText: "could not be restarted" })).toBeVisible({
+      timeout: CARD_TIMEOUT,
+    });
+    await expect(answerBox(page, second)).toHaveValue("Half an answer");
+
+    await page.unroute(RESTART_ROUTE);
+    await restartButton(page).click();
+    await confirmButton(page).click();
+    await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+  });
+
+  test("Restart on an invite empties its one response, by keyboard too, and shows the welcome card again", async ({
+    page,
+    users,
+  }) => {
+    const { user, workspaceId } = await createSurveyOwner(users);
+    const questions = [
+      openTextQuestion("What did you order?"),
+      openTextQuestion("How was the delivery?"),
+      openTextQuestion("What should we change?"),
+    ];
+    const [first, second, third] = questions;
+    const { id: surveyId } = await seedPublishedSurvey({
+      workspaceId,
+      userId: user.id,
+      elements: questions as unknown as TLegacyQuestions,
+      data: {
+        welcomeCard: {
+          enabled: true,
+          headline: { default: "Tell us about your delivery" },
+          buttonLabel: { default: "Start" },
+          timeToFinish: false,
+          showResponseCount: false,
+        },
+      },
+    });
+    const path = await seedInviteLink(workspaceId, surveyId);
+    const start = page.getByRole("button", { name: "Start" });
+
+    await page.goto(path);
+    await start.click({ timeout: CARD_TIMEOUT });
+    await expect(answerBox(page, first)).toBeVisible();
+    await expect(page.getByText(NOTE)).toHaveCount(0);
+    await answer(page, first, "A bicycle");
+    await expect(page.getByText(NOTE)).toBeVisible({ timeout: CARD_TIMEOUT });
+    const before = await prisma.response.findFirstOrThrow({ where: { surveyId }, select: { id: true } });
+
+    await answerBox(page, second).focus();
+    await tabTo(page, restartButton(page));
+    await page.keyboard.press("Space");
+    await expect(confirmButton(page)).toBeFocused();
+    await page.keyboard.press("Space");
+
+    await expect(start).toBeVisible({ timeout: CARD_TIMEOUT });
+    await pollStoredResponse(surveyId, ({ data }) => data, "The invite's answers were not deleted").toEqual(
+      {}
+    );
+    await page.reload();
+    await start.click({ timeout: CARD_TIMEOUT });
+    await expect(answerBox(page, first)).toHaveValue("");
+
+    await answer(page, first, "A tent");
+    await answer(page, second, "Fast");
+    await answer(page, third, "Nothing");
+    await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
+    const stored = await prisma.response.findMany({
+      where: { surveyId },
+      select: { id: true, finished: true, data: true },
+    });
+    expect(stored).toEqual([
+      {
+        id: before.id,
+        finished: true,
+        data: { [first.id]: "A tent", [second.id]: "Fast", [third.id]: "Nothing" },
+      },
+    ]);
+    expect(await prisma.display.count({ where: { surveyId } })).toBe(1);
+    expect(await page.context().cookies()).toEqual([]);
   });
 });

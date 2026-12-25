@@ -85,6 +85,11 @@ const setup = async () => {
 
 const stored = (id: string) => prisma.response.findUniqueOrThrow({ where: { id } });
 
+/** The delete warning reads this column too: a response without a hash is no longer in progress. */
+const storedKeyHash = async (id: string) =>
+  (await prisma.response.findUniqueOrThrow({ where: { id }, select: { continueKeyHash: true } }))
+    .continueKeyHash;
+
 beforeEach(async () => {
   await resetDb();
 });
@@ -120,6 +125,7 @@ describe("Restart", () => {
     const { fixture, distributionId, answer, restart, comeBack, canContinue } = await setup();
     const { id, cookie } = await answer();
     const before = await stored(id);
+    expect(await storedKeyHash(id)).not.toBeNull();
 
     const response = await restart(cookie);
 
@@ -127,6 +133,7 @@ describe("Restart", () => {
     expect(response.headers.getSetCookie()).toEqual([
       expect.stringMatching(new RegExp(`^formbricks\\.in-progress\\.${distributionId}=; .*Max-Age=0`)),
     ]);
+    expect(await storedKeyHash(id)).toBeNull();
     // Even a browser that kept its cookie gets nothing back.
     expect(await comeBack(cookie)).toBeNull();
     expect(await canContinue(id, cookie)).toBe(false);

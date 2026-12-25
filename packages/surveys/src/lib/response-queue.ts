@@ -208,6 +208,11 @@ export class ResponseQueue {
     }
   }
 
+  /** Resolves once nothing is being sent: every queued page has arrived, or sending them failed. */
+  async waitUntilSent(): Promise<void> {
+    while (this.isRequestInProgress) await delay(50);
+  }
+
   async processQueue(): Promise<{ success: boolean }> {
     if (this.isRequestInProgress || this.queue.length === 0) {
       return { success: false };
