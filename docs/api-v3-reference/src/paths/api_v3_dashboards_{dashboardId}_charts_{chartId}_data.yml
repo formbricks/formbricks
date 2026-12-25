@@ -21,6 +21,10 @@ get:
       (`MAX_DASHBOARD_FILTER_PICKS_CHARS`); past it the request answers 422 naming `picks` with
       `limit_exceeded`.
 
+    The values an Open filter is pinned with (`openFilters` of the dashboard) are not applied: they are where
+    the app starts each person, not a limit. Send them as `filter[<id>]` and `picks[<id>]` to read what
+    people see first. Locked filters (`filters`) always apply.
+
     A `response_table` chart answers one row per response, 25 a page (`table`). The filters and the date
     range choose which responses are listed; each row still shows all of its columns.
 

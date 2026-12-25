@@ -35,6 +35,8 @@ Charts live under **Analyze → Analysis**. Each chart is a query plus a visuali
 | **Pie** | Share-of-total across a small set of categories (channel mix, sentiment split). |
 | **Big number** | Headline KPI for a dashboard (total responses, avg NPS, % positive). |
 | **Matrix** | A grid of two groupings × one measure. Built for matrix (Likert) questions: statements as rows, scale points as columns, each cell the share of that statement's answers. Works for any two groupings too (country × source). |
+| **Key drivers** | Which Topics lift or lower your NPS or CSAT, in points. See [Key drivers](#key-drivers). |
+| **Response table** | One row per response: its answers, Topics, sentiment and embedded data side by side. See [Response tables](#response-tables). |
 
 Click **New chart** and choose how to start: from a prompt (**Describe it**), from an empty builder
 (**Blank chart**), or from a ready-made NPS or CSAT chart under **Start from a metric**. Every chart stays editable
@@ -43,6 +45,23 @@ in the builder.
 ### Manual builder
 
 Choose **Blank chart**. The builder reads the Feedback Dataset linked to your workspace. Pick measures (number of records, NPS score, ...), group and filter the data, and select a chart type. The live preview updates as you tweak.
+
+### NPS and CSAT percentages
+
+Next to **NPS: Score** and **CSAT: Score**, the **Score** group of the measure picker offers the share of answers in
+each band:
+
+| Measure | Answers it counts |
+| --- | --- |
+| **NPS: Promoters %** | 9–10 |
+| **NPS: Passives %** | 7–8 |
+| **NPS: Detractors %** | 0–6 |
+| **CSAT: Satisfied %** | 4–5 |
+| **CSAT: Neutral %** | 3 |
+| **CSAT: Dissatisfied %** | 1–2 |
+
+Each is a share of the people who answered the question, so the three NPS bands add up to 100%. A group without an
+answer has no percentage; it doesn't count as 0%. Like the scores, they go with **Response topic**, not **Topic**.
 
 ### Filter by embedded data
 
@@ -72,6 +91,23 @@ when a field and a measure don't fit, and names the field to use instead.
 - Answers without a topic are grouped as **Unclassified**. On a grouped chart, turn on **Show empty values** to see them.
 - If a topic you filter by is renamed or removed, replace it in the filter before you save the chart again.
 
+### Topic chart recipes
+
+Three charts answer most questions about Topics. For each, click **New chart → Blank chart**:
+
+| Chart | Chart type | Measure | Group data | Then |
+| --- | --- | --- | --- | --- |
+| **Topic volume by sentiment** | Bar | Number of records (**Count**) | **Topic**, then **Sentiment** | Set **Bar layout** to **Stacked** and **Bar direction** to **Horizontal bars** |
+| **Topics by segment** | Matrix | Number of records (**Count**) | **Topic**, then the embedded-data field with the segment | Choose **Percent**, **Count** or **Both** for the cells |
+| **Topics over time** | Area / line | Number of records (**Count**) | **Topic**, and a date range on **Collected at** with the granularity **Month** | Set **Display as** to **Line** |
+
+<Frame caption="The three charts on one dashboard, with made-up data">
+  <img
+    src="/images/unify-feedback/dashboards-charts/topic-charts.webp"
+    alt="A dashboard with a stacked bar chart of Topics by sentiment, a matrix of Topics by customer segment and a line chart of Topics per month"
+  />
+</Frame>
+
 ### Filter by answers to another question
 
 Use **Answer to question** in the filters to keep only the records whose submission answered another question of the
@@ -99,8 +135,34 @@ settings that fit the chart type are shown.
 - **Display as**: an area chart shows a **Filled area** or a **Line**; a pie chart shows a **Pie chart** or
   **Breakdown bars**.
 - **Bar direction**: a bar chart shows **Vertical bars** or **Horizontal bars**.
+- **Compare with**: a big number shows how far it moved from an earlier period. See
+  [Compare a big number with an earlier period](#compare-a-big-number-with-an-earlier-period).
 - **Show empty values**: on a grouped bar, area, pie or matrix chart, records with no value for a grouping are
   hidden. Turn this on to show them as their own **(no value)** group.
+
+### Compare a big number with an earlier period
+
+Under the preview of a **Big number**, set **Compare with** to **Previous period** or **Same period last year**. The
+chart needs a date range on **Collected at**. Below the number it then shows the change, for example "+10 pts vs
+previous period". Point at that line to see both values and the dates they cover.
+
+<Frame>
+  <img
+    src="/images/unify-feedback/dashboards-charts/big-number-comparison.webp"
+    alt="Chart builder with a big number of 25, the Compare with setting on Previous period, and the line +10 pts vs previous period"
+  />
+</Frame>
+
+- For a calendar range, **Previous period** is the same days of the period before. On December 25, **This month**
+  covers December 1–25 and is compared with November 1–25. **Last month** is compared with the whole month before it.
+- For any other range, such as **Last 30 days** or your own dates, it is the period of the same length right before.
+- **Same period last year** compares the same dates one year earlier.
+- Green is better, red is worse. Fewer detractors or dissatisfied answers is better, so that drop is green. Counts,
+  passives and neutral answers stay grey.
+- A period without answers shows "No data in the earlier period". **All time** has no earlier period, so the line is
+  left out.
+
+The comparison follows the dashboard: someone who picks another date range or filter sees both numbers for their choice.
 
 ### See the numbers behind a chart
 
@@ -134,11 +196,87 @@ Percentages are always taken per statement, so each statement adds up to 100%. H
 
 To build any other matrix, turn on **Group data** and pick two fields — the first becomes the rows, the second the columns — plus exactly one measure. A matrix shows up to 30 rows and 15 columns; add a filter to narrow a larger one down.
 
+### Key drivers
+
+**Key drivers** shows how many points each Topic moves your NPS or CSAT. A bar is the score of all responses minus the
+score of the responses that don't mention the Topic. With an NPS of 17 overall and 39 without the people who mention
+"App performance", that Topic costs you 22 points.
+
+<Steps>
+  <Step title="Pick the chart type">
+    In the chart builder, select **Key drivers** in the chart type switch.
+  </Step>
+  <Step title="Pick the score and the grouping">
+    Choose **NPS: Score** or **CSAT: Score**, and whether to compare **Topics** or **Subtopics**.
+  </Step>
+  <Step title="Set the minimum">
+    A Topic with few answers says little about the score. **Minimum NPS answers per Topic** leaves it out; the default
+    is 30. The line under the chart names the minimum.
+  </Step>
+</Steps>
+
+<Frame>
+  <img
+    src="/images/unify-feedback/dashboards-charts/key-drivers.webp"
+    alt="Key drivers chart: App performance and Pricing with red bars to the left, Customer support and Booking with green bars to the right"
+  />
+</Frame>
+
+- Point at a bar to see the Topic's own score and its number of answers.
+- A response that mentions two Topics counts for both, so the bars don't add up to the score.
+- The chart shows which Topics go along with high or low scores. It doesn't prove that a Topic caused them.
+- On a dashboard, someone's own Topic filter doesn't narrow this chart, because it needs every Topic to compare. The
+  picked Topic is highlighted and a note says so. A [locked](#lock-filters-for-everyone) Topic filter does apply, and so
+  does every other filter.
+
+### Response tables
+
+A **Response table** lists responses, one row each, newest first. Use it to read what people wrote next to the score
+they gave.
+
+<Steps>
+  <Step title="Pick the chart type">
+    In the chart builder, select **Response table** in the chart type switch.
+  </Step>
+  <Step title="Pick the columns">
+    Under **Columns**, choose questions, embedded data, and fields such as **Collected at**, **Topic** and
+    **Sentiment**. A table holds up to 15 columns.
+  </Step>
+  <Step title="Combine questions, if you need to">
+    Click the pencil on a column to rename it, move it, or add more questions with the same type of answer. A column
+    "NPS" can hold the NPS question of every survey in the dataset.
+  </Step>
+</Steps>
+
+<Frame>
+  <img
+    src="/images/unify-feedback/dashboards-charts/response-table.webp"
+    alt="Response table on a dashboard with the columns Collected at, NPS, Comment, Topic, Sentiment, Channel and Region"
+  />
+</Frame>
+
+- Click the header of a date, number or embedded-data column to sort by it. Responses without a value come last. The
+  sorting is yours alone.
+- **Load more** adds the next 25 responses.
+- A filter picks responses, not cells: a table filtered by **Sentiment is Negative** lists every response with a negative
+  answer, and still shows all its columns.
+- A response with several comments can have several Topics and sentiments; the cell lists each of them.
+- Click a long comment to read all of it.
+
+<Note>
+  Everyone who can open the dashboard can read the table, [Dashboard Viewers](#access-for-dashboard-viewers) included:
+  they see the comments of every response their access covers. An embedded-data column also lets them filter by that
+  field. Leave out columns they shouldn't see, or
+  [limit the records they see](#limit-the-records-a-dashboard-viewer-sees).
+</Note>
+
 ### AI builder
 
 Choose **Describe it** and say what you want in natural language ("Average NPS by month over the last 90 days") and Formbricks generates the Cube query for you. You can edit the result in the manual builder afterwards.
 
 The AI builder requires **Smart functionality (AI)** to be enabled at the organization level and a configured AI provider. See [AI Features](/platform/features/ai-features).
+
+**Describe it** doesn't build Key drivers or Response tables. Start those from **Blank chart**.
 
 ## Dashboards
 
@@ -204,7 +342,7 @@ saving yours would remove.
 
 ## Dashboard filters
 
-Dashboard filters narrow all of a dashboard's charts at once, for example to one region, one product, or one plan.
+Dashboard filters narrow a dashboard's charts all at once, for example to one region, one product, or one plan.
 They use the same **Filter** button, **Advanced filter** and filter chips as the responses page, and sit at the top
 of the dashboard next to the date range.
 
@@ -230,6 +368,19 @@ of the dashboard next to the date range.
 A filter can use any field the charts can be grouped by, including embedded-data fields. An embedded-data field
 named like another field reads, for example, "Channel · Embedded data", so the two are told apart. Answer filters are
 not offered here: they belong in each chart, in the chart builder.
+
+### Click a Topic to filter by it
+
+Click a Topic in a chart, and the whole dashboard shows only the responses that mention it. This works on bars, pie
+slices, rows and columns of a matrix, legend entries and Key drivers bars, for Topics and Subtopics.
+
+- Click another Topic to switch to it, or the same one again to clear the filter.
+- **Unclassified** filters for the responses without a Topic.
+- The scores follow too, because the click filters by **Response topic**: the NPS then is the NPS of the people who
+  mentioned the Topic.
+- If the dashboard has a Topic filter [pinned for everyone](#pin-filters-for-everyone), the click changes your pick in it.
+
+With the keyboard, tab to the Topic's name or legend entry and press Enter.
 
 ### Values to pick from
 
@@ -262,6 +413,41 @@ Your filters and date range are your own: they are remembered for this dashboard
 change what anyone else sees. They are also part of the page address, so a link you share opens the dashboard with
 the same filters.
 
+### Pin filters for everyone
+
+An owner, manager or member who can edit the dashboard can pin filters to its top bar, so that everyone finds them there
+and picks their own values. These are **Open filters**.
+
+<Steps>
+  <Step title="Set the filters">
+    Add the filters you want, as above. The values you pick become the defaults everyone starts on.
+  </Step>
+  <Step title="Pin them">
+    Click **Pin for everyone**. The filters show with a pin.
+  </Step>
+</Steps>
+
+<Frame>
+  <img
+    src="/images/unify-feedback/dashboards-charts/open-filter.webp"
+    alt="Dashboard top bar with a pinned Channel filter whose popover is open, with a value list, Make these picks the default and Done"
+  />
+</Frame>
+
+- Everyone, Dashboard Viewers included, can click a pinned filter and change its values for themselves. They can't
+  change its field or its operator.
+- A filter without a value reads **All** and narrows nothing.
+- Your picks are remembered in your browser. A filter you never touched keeps following the editor's defaults.
+- **Clear all** puts pinned filters back to their defaults.
+- To change the defaults, an editor opens the filter, picks values and clicks **Make these picks the default**.
+- To remove a pinned filter for everyone, an editor clicks the **×** on its chip.
+- **Is set** and **is not set** have no value to pick, so they can only be locked.
+- A dashboard holds up to 10 Open filters. A person can use 10 filters at a time, pinned ones with a value included.
+
+Defaults are a starting point, not a limit: anyone can change them. To keep people from seeing other data, lock the
+filter instead. The [API and MCP server](/platform/mcp/overview) list a dashboard's Open filters but don't apply their
+defaults.
+
 ### Lock filters for everyone
 
 An owner, manager or member who can edit the dashboard can lock filters for everyone who opens it:
@@ -283,7 +469,7 @@ The date range is never locked.
 ### Filters only narrow a chart
 
 A dashboard filter is added on top of each chart's own filters and never replaces them; the date range is the one
-exception, as above. A chart saved for
+exception, as above. [Key drivers](#key-drivers) leaves out your own Topic filters. A chart saved for
 products A and B shows nothing when you filter for product C, rather than showing product C. A looked-up value list
 only offers values that at least one chart on the dashboard can show.
 
@@ -297,13 +483,27 @@ without a value, such as **is not**, **contains none of** or **is not set**, sti
 
 <Note>
   A filter's value list shows the values of that field to everyone who can open the dashboard. A Dashboard Viewer
-  can filter only by embedded-data fields that a chart on the dashboard groups by, or that someone who edits the
-  dashboard pinned as an Open filter. Pinning a field like an email address lets them pick from its values. Locked filters still apply to them on any
-  field.
+  can filter only by embedded-data fields that a chart on the dashboard groups by or shows as a column, or that an
+  editor pinned as an Open filter. Pinning a field like an email address lets them pick from its values. Locked filters
+  still apply to them on any field.
 </Note>
 
 Charts and dashboards are also available through the [MCP server](/platform/mcp/overview), so an agent can build
 them for you and lock a dashboard's filters.
+
+## Download a dashboard's data
+
+Click **Download data (Excel)** at the top of a dashboard. Everyone who can open the dashboard can do this. The file holds
+what you see: your filters, your picks and your date range.
+
+- The first sheet lists the filters and dates the numbers were read with, and who set them.
+- Every chart has its own sheet, on all the pages you can open. A big number comes with its comparison.
+- A Response table brings up to 5,000 responses. If there are more, its sheet says "First 5,000 of 12,400 responses".
+- If a chart can't be loaded, its sheet says so and the rest is still there.
+- Dates use your organization's reporting time zone.
+
+A Dashboard Viewer's file has only the records their access covers. While you use **View as**, the file holds what that
+person sees. Every download is written to the [audit log](/self-hosting/advanced/enterprise-features/audit-logging).
 
 ## Access for Dashboard Viewers
 
@@ -358,11 +558,11 @@ Owners and Managers have two buttons on a dashboard:
 
 - Owners, Managers, and members with **Manage** or **Read & write** access can create and edit dashboards and charts.
 - Members with **Read** access can view dashboards and charts but cannot edit them.
-- Dashboard Viewers can open the dashboards of the Workspaces their teams have access to and use their filters, and
-  see nothing else. Owners and Managers can limit them further, see
+- Dashboard Viewers can open the dashboards of the Workspaces their teams have access to, use their filters and download
+  their data, and see nothing else. Owners and Managers can limit them further, see
   [Access for Dashboard Viewers](#access-for-dashboard-viewers). See [Dashboard Viewer](/platform/features/user-management/organizations-and-roles#dashboard-viewer-role).
 - Everyone who can open a dashboard can add their own filters, which only they see; only those who can edit it can
-  lock filters for everyone or unlock them.
+  pin or lock filters for everyone, or take them off again.
 
 ## Requirements
 
