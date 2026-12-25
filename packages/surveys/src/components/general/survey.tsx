@@ -7,6 +7,7 @@ import { TUploadFileConfig } from "@formbricks/types/storage";
 import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import { ApiClient } from "@/lib/api-client";
 import { getPageVisibility } from "@/lib/block-flow";
+import { hasEarlierAnswers } from "@/lib/continue-response";
 import { type TNotShownStep } from "@/lib/not-shown-record";
 import { type TPreselectionState, createPreselectionState, openPage } from "@/lib/preselection-state";
 import { useResponseProvenance } from "@/lib/response-provenance";
@@ -77,6 +78,8 @@ export function Survey({
   distributionId,
   requestContinueKey,
   continuedResponse,
+  isProgressSaved = false,
+  onRestart,
   isWebEnvironment = true,
   getRecaptchaToken,
   isSpamProtectionEnabled,
@@ -145,6 +148,11 @@ export function Survey({
     requestContinueKey,
   ]);
 
+  // An invite's Restart empties its response (ADR 0122): that one opens like a new survey, though its answers
+  // go into the same response and it needs no new Display.
+  const earlierAnswers =
+    continuedResponse && hasEarlierAnswers(continuedResponse) ? continuedResponse : undefined;
+
   // Update the responseQueue to use the stored responseId
 
   const [hasInteracted, setHasInteracted] = useState(false);
@@ -172,7 +180,7 @@ export function Survey({
     previewPageUrl,
     action,
     visit,
-    continuedResponse,
+    continuedResponse: earlierAnswers,
     isWebEnvironment,
     offlineSupport,
     workspaceId,
@@ -314,7 +322,7 @@ export function Survey({
   const [responseData, setResponseData] = useState<TResponseData>(
     continued?.responseData ?? ingestedFieldsRecord
   );
-  const responseProvenance = useResponseProvenance(continued?.responseData, continuedResponse?.choiceIds);
+  const responseProvenance = useResponseProvenance(continued?.responseData, earlierAnswers?.choiceIds);
   /**
    * Pre-select answer (ENG-7437): what rules pre-selected that no page opened with yet, what pages
    * opened with that is not submitted yet, and one step per submit so Back undoes it
@@ -619,6 +627,16 @@ export function Survey({
     reservedValues,
     blurOutgoingCard,
   });
+  const [isRestarting, setIsRestarting] = useState(false);
+  const restart = async () => {
+    setIsRestarting(true);
+    try {
+      await responseQueue?.waitUntilSent();
+      await onRestart?.();
+    } finally {
+      setIsRestarting(false);
+    }
+  };
   return renderSurveyCards({
     isPreviewMode,
     styling,
@@ -631,7 +649,9 @@ export function Survey({
     responseCount,
     shouldResetQuestionId,
     fullSizeCards,
-    continuedResponse,
+    continuedResponse: earlierAnswers,
+    restart: isProgressSaved && onRestart && !isPreviewMode ? restart : undefined,
+    isRestarting,
     isSpamProtectionEnabled,
     dir,
     setDir,

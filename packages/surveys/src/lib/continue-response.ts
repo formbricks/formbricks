@@ -32,6 +32,10 @@ import { getEntryBlockId } from "@/lib/survey-navigation";
  * that no longer fits its question (`answer-fit.ts`) counts as not given.
  */
 
+/** False for a response Restart emptied: there is nothing to replay, so the survey opens as new. */
+export const hasEarlierAnswers = ({ data, ttc }: Pick<TSurveyContinuedResponse, "data" | "ttc">): boolean =>
+  Object.keys(data).length > 0 || Object.keys(ttc).length > 0;
+
 export interface TContinueResponseInput {
   survey: TJsWorkspaceStateSurvey;
   continued: Pick<TSurveyContinuedResponse, "data" | "ttc">;

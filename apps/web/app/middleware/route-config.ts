@@ -16,12 +16,15 @@ const PUBLIC_ROUTES = {
     /^\/api\/v[12]\/client\//, // /api/v1/client/** and /api/v2/client/**
     // Only the anonymous receiver moves; the static regeneration endpoint stays admin-only.
     /^\/api\/v3\/workflows\/[^/]+\/webhook\/(?!regenerate$)[^/]+$/,
-    // The link-survey page's unauthenticated gate and continue calls and the invite page's open call, by exact path:
+    // The link-survey page's unauthenticated gate, continue and restart calls and the invite page's, by exact path:
     // the rest of `/api/internal` is the dashboard's and stays off the survey domain.
     /^\/api\/internal\/link-survey-verification-emails$/,
     /^\/api\/internal\/link-survey-pin-verifications$/,
     /^\/api\/internal\/link-survey-continuations$/,
+    /^\/api\/internal\/link-survey-continuation-checks$/,
+    /^\/api\/internal\/link-survey-restarts$/,
     /^\/api\/internal\/survey-invite-opens$/,
+    /^\/api\/internal\/survey-invite-restarts$/,
   ],
 } as const;
 

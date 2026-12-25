@@ -20,6 +20,7 @@ import { CustomScriptsInjector } from "@/modules/survey/link/components/custom-s
 import { LinkSurveyWrapper } from "@/modules/survey/link/components/link-survey-wrapper";
 import { OfflineAlert } from "@/modules/survey/link/components/offline-alert";
 import { useAppLocale } from "@/modules/survey/link/hooks/use-app-locale";
+import { useFinishLater } from "@/modules/survey/link/hooks/use-finish-later";
 import { buildSurveyDocumentTitle } from "@/modules/survey/link/lib/document-title";
 import {
   getHiddenFieldsFromSearchParams,
@@ -210,6 +211,14 @@ export const SurveyClientWrapper = ({
     return null;
   }, [survey.isVerifyEmailEnabled, verifiedEmail]);
 
+  const finishLater = useFinishLater({
+    distributionId,
+    inviteToken,
+    requestContinueKey,
+    continuedResponse,
+    hiddenFieldsRecord: { ...hiddenFieldsRecord, ...getVerifiedEmail },
+  });
+
   // Position label for the card the respondent is on, reported by the survey renderer and already
   // localized in the survey's active language (see SurveyBaseProps.onPageChange).
   const [pageLabel, setPageLabel] = useState<string | null>(null);
@@ -368,6 +377,7 @@ export const SurveyClientWrapper = ({
           pinAuthToken={pinAuthToken}
           inviteToken={inviteToken}
           continuedResponse={continuedResponse}
+          {...finishLater}
           getSetIsResponseSendingFinished={(_f: (value: boolean) => void) => {}}
           contactId={contactId}
           userId={userId}

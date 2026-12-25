@@ -20,6 +20,7 @@ module.exports = {
         placeholder: "var(--fb-placeholder-color)",
         "info-text": "var(--fb-info-text-color)",
         signature: "var(--fb-signature-text-color)",
+        "progress-saved": "var(--fb-progress-saved-text-color)",
         "branding-text": "var(--fb-branding-text-color)",
         "survey-bg": "var(--fb-survey-background-color)",
         "survey-border": "var(--fb-survey-border-color)",

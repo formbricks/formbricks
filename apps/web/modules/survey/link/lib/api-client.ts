@@ -3,10 +3,15 @@ import type { TSegment } from "@formbricks/types/segment";
 import type { TSurvey, TSurveyLanguage } from "@formbricks/types/surveys/types";
 import type { TUserLocale } from "@formbricks/types/user";
 import type { TLanguage } from "@formbricks/types/workspace";
+import type { TLinkSurveyContinuationCheckBody } from "@/app/api/internal/link-survey-continuation-checks/schemas";
+import type { TLinkSurveyContinuationCheckResource } from "@/app/api/internal/link-survey-continuation-checks/serializers";
 import type { TLinkSurveyContinuationBody } from "@/app/api/internal/link-survey-continuations/schemas";
 import type { TLinkSurveyContinuationResource } from "@/app/api/internal/link-survey-continuations/serializers";
 import type { TLinkSurveyPinVerificationResource } from "@/app/api/internal/link-survey-pin-verifications/serializers";
+import type { TLinkSurveyRestartBody } from "@/app/api/internal/link-survey-restarts/schemas";
 import type { TSurveyInviteOpenResource } from "@/app/api/internal/survey-invite-opens/serializers";
+import type { TSurveyInviteRestartBody } from "@/app/api/internal/survey-invite-restarts/schemas";
+import type { TSurveyInviteRestartResource } from "@/app/api/internal/survey-invite-restarts/serializers";
 import { sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import { type TJsonTimestamps, reviveTimestamps } from "@/modules/api/lib/json-timestamps";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
@@ -118,6 +123,26 @@ export const continueLinkSurvey = (
   body: TLinkSurveyContinuationBody
 ): Promise<TLinkSurveyContinuationResource> =>
   sendApiRequest<TLinkSurveyContinuationResource>("/api/internal/link-survey-continuations", {
+    method: "POST",
+    body,
+  });
+
+/** Whether this browser kept the key of the response its first save created, so it can continue it (ADR 0119). */
+export const checkLinkSurveyContinuation = (
+  body: TLinkSurveyContinuationCheckBody
+): Promise<TLinkSurveyContinuationCheckResource> =>
+  sendApiRequest<TLinkSurveyContinuationCheckResource>("/api/internal/link-survey-continuation-checks", {
+    method: "POST",
+    body,
+  });
+
+/** Restart on a survey link: ends this browser's key. The response keeps its answers (ADR 0122). */
+export const restartLinkSurvey = (body: TLinkSurveyRestartBody): Promise<void> =>
+  sendApiRequest<void>("/api/internal/link-survey-restarts", { method: "POST", body });
+
+/** Restart on a survey invite: deletes the answers of its one response and returns it empty (ADR 0122). */
+export const restartSurveyInvite = (body: TSurveyInviteRestartBody): Promise<TSurveyInviteRestartResource> =>
+  sendApiRequest<TSurveyInviteRestartResource>("/api/internal/survey-invite-restarts", {
     method: "POST",
     body,
   });
