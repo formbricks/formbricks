@@ -43,10 +43,10 @@ vi.mock("@/app/api/v3/lib/auth", async (importOriginal) => ({
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getIsWorkflowsEnabled: mocks.getIsWorkflowsEnabled,
-  getIsContactsEnabled: async () => false,
+  getIsContactsEnabled: () => Promise.resolve(false),
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: mocks.queueAuditEvent }));
-vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromWorkspaceId: async () => "org_1" }));
+vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromWorkspaceId: () => Promise.resolve("org_1") }));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: vi.fn() }));
 vi.mock("@formbricks/logger", () => {
   const log = { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() };
@@ -66,23 +66,25 @@ vi.mock("@/modules/ee/billing/lib/metering", () => ({ recordWorkflowRunCreatedMe
 
 // The run environment's reads, none of which matter to a Webhook workflow with a payload recipient.
 vi.mock("@/modules/email/lib/survey-response-email", () => ({
-  buildWorkflowEmailHtml: async () => "<p>Welcome</p>",
+  buildWorkflowEmailHtml: () => Promise.resolve("<p>Welcome</p>"),
   buildSurveyResponseEmailHtml: vi.fn(),
   resolveResponseRecipient: vi.fn(),
 }));
 vi.mock("@/lib/organization/service", () => ({
-  getOrganizationByWorkspaceId: async () => ({ id: "org_1", whitelabel: null }),
+  getOrganizationByWorkspaceId: () => Promise.resolve({ id: "org_1", whitelabel: null }),
 }));
-vi.mock("@/lib/workspace/service", () => ({ getWorkspaceMemberEmails: async () => new Set() }));
-vi.mock("@/modules/email/lib/email-actor", () => ({ resolveEmailActorUserId: async () => null }));
+vi.mock("@/lib/workspace/service", () => ({ getWorkspaceMemberEmails: () => Promise.resolve(new Set()) }));
+vi.mock("@/modules/email/lib/email-actor", () => ({ resolveEmailActorUserId: () => Promise.resolve(null) }));
 // Each Send email step's brand kit is read from Postgres (send-email-styles.test.ts); any style does here.
 vi.mock("@/modules/ee/workflows/lib/runner/send-email-styles", () => ({
-  loadSendEmailStyles: async ({ definition }: { definition: { nodes: { id: string }[] } }) =>
-    new Map(
-      definition.nodes.map((node) => [
-        node.id,
-        { style: {}, brandKit: { id: "clkitretail0000000000001", name: "Retail Banking" } },
-      ])
+  loadSendEmailStyles: ({ definition }: { definition: { nodes: { id: string }[] } }) =>
+    Promise.resolve(
+      new Map(
+        definition.nodes.map((node) => [
+          node.id,
+          { style: {}, brandKit: { id: "clkitretail0000000000001", name: "Retail Banking" } },
+        ])
+      )
     ),
 }));
 vi.mock("@/lib/response/service", () => ({ getResponse: mocks.getResponse }));
@@ -92,7 +94,7 @@ vi.mock("@/lib/survey/service", () => ({ getSurvey: mocks.getSurvey }));
 vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: () => Promise.resolve(true) }));
 vi.mock("@/lib/authorization", () => ({ can: mocks.isOrganizationAdmin }));
 vi.mock("@/modules/ee/workflows/lib/secret-headers/workflow-secret-store", () => ({
-  loadWorkflowSecretValues: async () => new Map(),
+  loadWorkflowSecretValues: () => Promise.resolve(new Map()),
   workflowSecretStore: {},
 }));
 
@@ -180,11 +182,11 @@ const findLog = (runId: string, stepId: string) =>
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
-    workflow: { findUnique: vi.fn(async () => mocks.db.workflow) },
+    workflow: { findUnique: vi.fn(() => Promise.resolve(mocks.db.workflow)) },
     // The tenant check under test: a response by id, within a survey, within a workspace.
     response: {
       findFirst: vi.fn(
-        async ({
+        ({
           where,
         }: {
           where: { id: string; surveyId: string; survey: { id: string; workspaceId: string } };
@@ -196,28 +198,32 @@ vi.mock("@formbricks/database", () => ({
               response.surveyId === where.survey.id &&
               response.workspaceId === where.survey.workspaceId
           );
-          return row
-            ? { id: row.id, surveyId: row.surveyId, endingId: row.endingId, data: { nps: 9 } }
-            : null;
+          return Promise.resolve(
+            row ? { id: row.id, surveyId: row.surveyId, endingId: row.endingId, data: { nps: 9 } } : null
+          );
         }
       ),
     },
     survey: {
-      findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
-        where.id.in.filter((id) => mocks.db.hiddenSurveyIds.includes(id)).map((id) => ({ id }))
+      findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
+        Promise.resolve(
+          where.id.in.filter((id) => mocks.db.hiddenSurveyIds.includes(id)).map((id) => ({ id }))
+        )
       ),
     },
     workflowSample: {
-      findUnique: vi.fn(async () => {
+      findUnique: vi.fn(() => {
         const trigger = mocks.db.samples.find((row) => row.source === "trigger");
-        return trigger
-          ? { workflowId: WORKFLOW_ID, workspaceId: WORKSPACE_ID, ...trigger, updatedAt: new Date() }
-          : null;
+        return Promise.resolve(
+          trigger
+            ? { workflowId: WORKFLOW_ID, workspaceId: WORKSPACE_ID, ...trigger, updatedAt: new Date() }
+            : null
+        );
       }),
-      findMany: vi.fn(async () => mocks.db.samples.filter((row) => row.source !== "trigger")),
+      findMany: vi.fn(() => Promise.resolve(mocks.db.samples.filter((row) => row.source !== "trigger"))),
     },
     workflowRun: {
-      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+      create: vi.fn(({ data }: { data: Record<string, unknown> }) => {
         const id = `cm9zr5run00000000000000${mocks.db.runs.size}a`;
         const now = new Date();
         mocks.db.runs.set(id, {
@@ -238,12 +244,12 @@ vi.mock("@formbricks/database", () => ({
           startedAt: null,
           finishedAt: null,
         });
-        return { id };
+        return Promise.resolve({ id });
       }),
-      findFirst: vi.fn(async ({ where }: { where: { id: string; workspaceId: string } }) => {
+      findFirst: vi.fn(({ where }: { where: { id: string; workspaceId: string } }) => {
         const run = mocks.db.runs.get(where.id);
-        if (!run || run.workspaceId !== where.workspaceId) return null;
-        return {
+        if (!run || run.workspaceId !== where.workspaceId) return Promise.resolve(null);
+        return Promise.resolve({
           ...run,
           // The relation the runner resolves its definition through: the version only when the run has one.
           workflowVersion: run.workflowVersionId === VERSION_ID ? { definition: versionDefinition } : null,
@@ -251,33 +257,33 @@ vi.mock("@formbricks/database", () => ({
             definition: (mocks.db.workflow as { definition: unknown }).definition,
             createdBy: USER_ID,
           },
-        };
+        });
       }),
       updateMany: vi.fn(
-        async ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+        ({ where, data }: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
           const run = mocks.db.runs.get(where.id as string);
-          if (!run || !matchesStatus(run.status, where.status)) return { count: 0 };
+          if (!run || !matchesStatus(run.status, where.status)) return Promise.resolve({ count: 0 });
           Object.assign(run, data);
-          return { count: 1 };
+          return Promise.resolve({ count: 1 });
         }
       ),
-      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
+      findUnique: vi.fn(({ where }: { where: { id: string } }) => {
         const run = mocks.db.runs.get(where.id);
-        if (!run) return null;
-        return {
+        if (!run) return Promise.resolve(null);
+        return Promise.resolve({
           ...run,
           workflowVersion: run.workflowVersionId ? { version: 3 } : null,
           logs: mocks.db.logs
             .filter((log) => log.runId === where.id)
             .sort((a, b) => (a.sequence as number) - (b.sequence as number)),
-        };
+        });
       }),
     },
     workflowRunLog: {
-      findFirst: vi.fn(async ({ where }: { where: { runId: string; stepId: string } }) =>
-        findLog(where.runId, where.stepId)
+      findFirst: vi.fn(({ where }: { where: { runId: string; stepId: string } }) =>
+        Promise.resolve(findLog(where.runId, where.stepId))
       ),
-      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
+      create: vi.fn(({ data }: { data: Record<string, unknown> }) => {
         mocks.db.logs.push({
           id: `cm9zr5log0000000000000000${mocks.db.logs.length}`,
           output: {},
@@ -285,9 +291,10 @@ vi.mock("@formbricks/database", () => ({
           finishedAt: null,
           ...data,
         });
+        return Promise.resolve();
       }),
       update: vi.fn(
-        async ({
+        ({
           where,
           data,
         }: {
@@ -295,9 +302,10 @@ vi.mock("@formbricks/database", () => ({
           data: Record<string, unknown>;
         }) => {
           Object.assign(findLog(where.runId_stepId.runId, where.runId_stepId.stepId) ?? {}, data);
+          return Promise.resolve();
         }
       ),
-      updateMany: vi.fn(async () => ({ count: 0 })),
+      updateMany: vi.fn(() => Promise.resolve({ count: 0 })),
     },
   },
 }));

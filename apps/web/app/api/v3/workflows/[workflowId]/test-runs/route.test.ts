@@ -95,13 +95,15 @@ describe("POST /api/v3/workflows/{workflowId}/test-runs", () => {
   });
 
   test("refuses read-only access without saving or running anything", async () => {
-    mocks.requireV3WorkspaceAccess.mockImplementation(async (_auth, _workspaceId, access: string) =>
-      access === "read"
-        ? { workspaceId: WORKSPACE_ID, organizationId: "org_1" }
-        : Response.json(
-            { code: "forbidden" },
-            { status: 403, headers: { "Content-Type": "application/problem+json" } }
-          )
+    mocks.requireV3WorkspaceAccess.mockImplementation((_auth, _workspaceId, access: string) =>
+      Promise.resolve(
+        access === "read"
+          ? { workspaceId: WORKSPACE_ID, organizationId: "org_1" }
+          : Response.json(
+              { code: "forbidden" },
+              { status: 403, headers: { "Content-Type": "application/problem+json" } }
+            )
+      )
     );
 
     const response = await post({ payload: { plan: "pro", email: "ana@example.com" } });

@@ -98,7 +98,9 @@ describe("POST /api/internal/surveys/{surveyId}/resets", () => {
   test.each(["a private survey", "a survey with a pending visibility change"])(
     "deletes nothing for a team Manage member on %s, and audits the refusal",
     async () => {
-      mocks.can.mockImplementation(async (_actor, action: string) => action === "workspace.manage");
+      mocks.can.mockImplementation((_actor, action: string) =>
+        Promise.resolve(action === "workspace.manage")
+      );
 
       const response = await reset();
 

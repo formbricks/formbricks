@@ -42,29 +42,11 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/prefer-nullish-coalescing": "error" },
   },
   {
-    // Internal API tests (ENG-7999). The 48 sites in surveys/ are still to do.
-    files: TEST_FILES.map((glob) => `app/api/internal/${glob}`),
-    excludeFiles: ["app/api/internal/surveys/**"],
-    rules: { "typescript/require-await": "error" },
-  },
-  {
-    // Enforce require-await in v3 tests as the backlog clears (ENG-7998).
-    files: TEST_FILES.map((glob) => `app/api/v3/${glob}`),
-    excludeFiles: [
-      "app/api/v3/{action-classes,brand-kits,charts,contact-attribute-keys,contacts,creatives,dashboards}/**",
-      // 43 sites remain in these three directories.
-      "app/api/v3/{contact-directories,taxonomy,workflows}/**",
-    ],
+    files: TEST_FILES.map((glob) => `app/${glob}`),
     rules: { "typescript/require-await": "error" },
   },
   {
     files: TEST_FILES.map((glob) => `modules/{account,ai,analysis,auth,billing}/${glob}`),
-    rules: { "typescript/require-await": "error" },
-  },
-  {
-    // App tests outside the separate v3 and internal API rollouts (ENG-8000).
-    files: ["app/**/*.test.{ts,tsx}", "app/**/__tests__/**", "app/**/__mocks__/**"],
-    excludeFiles: ["app/api/v3/**", "app/api/internal/**"],
     rules: { "typescript/require-await": "error" },
   },
   {
@@ -108,13 +90,6 @@ export const typescriptOverrides: OxlintOverride[] = [
       ...TEST_FILES.map((glob) => `{lib,lingodotdev}/${glob}`),
     ],
     excludeFiles: ["**/*.integration.test.ts"],
-    rules: { "typescript/require-await": "error" },
-  },
-  {
-    // Enforce require-await as each group of tests clears its backlog (ENG-7997).
-    files: TEST_FILES.map(
-      (glob) => `app/api/v3/{brand-kits,charts,contact-attribute-keys,contacts,creatives,dashboards}/${glob}`
-    ),
     rules: { "typescript/require-await": "error" },
   },
 ];

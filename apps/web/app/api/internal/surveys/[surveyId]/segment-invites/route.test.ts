@@ -105,7 +105,7 @@ beforeEach(() => {
     contact(1, { userId: "u1", firstName: "Ada", lastName: "Lovelace", email: "ada@example.com" }),
     contact(2, { email: "=HYPERLINK()" }),
   ]);
-  mocks.createSurveyInvites.mockImplementation(async (input) => madeFor(input));
+  mocks.createSurveyInvites.mockImplementation((input) => Promise.resolve(madeFor(input)));
 });
 
 describe("POST /api/internal/surveys/{surveyId}/segment-invites", () => {

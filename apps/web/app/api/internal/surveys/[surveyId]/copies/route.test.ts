@@ -159,7 +159,7 @@ describe("POST /api/internal/surveys/{surveyId}/copies", () => {
 
   // ENG-3282: workspace write does not reach a restricted survey.
   test("refuses a workspace writer who cannot read the source survey, copying nothing", async () => {
-    mocks.can.mockImplementation(async (_actor, action: string) => action !== "survey.read");
+    mocks.can.mockImplementation((_actor, action: string) => Promise.resolve(action !== "survey.read"));
 
     const response = await copy();
 
@@ -179,9 +179,8 @@ describe("POST /api/internal/surveys/{surveyId}/copies", () => {
     ["source", SOURCE_WORKSPACE_ID],
     ["target", TARGET_WORKSPACE_ID],
   ])("refuses a caller who can't write the %s workspace", async (_label, workspaceId) => {
-    mocks.can.mockImplementation(
-      async (_actor, action: string, resource: { id: string }) =>
-        !(action === "workspace.write" && resource.id === workspaceId)
+    mocks.can.mockImplementation((_actor, action: string, resource: { id: string }) =>
+      Promise.resolve(!(action === "workspace.write" && resource.id === workspaceId))
     );
 
     expect((await copy()).status).toBe(403);
@@ -189,8 +188,8 @@ describe("POST /api/internal/surveys/{surveyId}/copies", () => {
   });
 
   test("answers the uniform 403 for a target workspace in another organization, before any check", async () => {
-    mocks.getOrganizationIdFromWorkspaceId.mockImplementation(async (workspaceId: string) =>
-      workspaceId === TARGET_WORKSPACE_ID ? "clotherorg1111111111111111" : ORG_ID
+    mocks.getOrganizationIdFromWorkspaceId.mockImplementation((workspaceId: string) =>
+      Promise.resolve(workspaceId === TARGET_WORKSPACE_ID ? "clotherorg1111111111111111" : ORG_ID)
     );
 
     const response = await copy();
@@ -210,9 +209,10 @@ describe("POST /api/internal/surveys/{surveyId}/copies", () => {
     [
       "target workspace",
       () =>
-        mocks.getOrganizationIdFromWorkspaceId.mockImplementation(async (workspaceId: string) => {
-          if (workspaceId === TARGET_WORKSPACE_ID) throw new ResourceNotFoundError("Workspace", workspaceId);
-          return ORG_ID;
+        mocks.getOrganizationIdFromWorkspaceId.mockImplementation((workspaceId: string) => {
+          if (workspaceId === TARGET_WORKSPACE_ID)
+            return Promise.reject(new ResourceNotFoundError("Workspace", workspaceId));
+          return Promise.resolve(ORG_ID);
         }),
     ],
   ])("answers the uniform 403 for a %s that doesn't exist", async (_label, arrange) => {
@@ -226,10 +226,13 @@ describe("POST /api/internal/surveys/{surveyId}/copies", () => {
   });
 
   test("answers 429 once the target workspace's state-mutation budget is spent, copying nothing", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
       if (config.namespace === rateLimitConfigs.actions.stateMutation.namespace) {
-        throw new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60);
+        return Promise.reject(
+          new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60)
+        );
       }
+      return Promise.resolve();
     });
 
     expect((await copy()).status).toBe(429);
