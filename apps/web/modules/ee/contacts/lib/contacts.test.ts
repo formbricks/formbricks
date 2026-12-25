@@ -1,4 +1,5 @@
 import { mockContactId, mockPrismaContact, mockSegmentId, mockWorkspaceId } from "./__mocks__/contacts-setup";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
@@ -183,12 +184,15 @@ describe("Contacts Lib", () => {
       // A segment of ten pages: the database answers each page with as many contacts as it was asked for.
       const segmentSize = SEGMENT_CONTACTS_PAGE_SIZE * 10;
       let served = 0;
-      vi.mocked(prisma.contact.findMany).mockImplementation((async (args: { take: number }) =>
-        Array.from({ length: Math.min(args.take, segmentSize - served) }, () => ({
-          id: `contact-${served++}`,
-          createdAt,
-          attributes: [],
-        }))) as never);
+      mockedPrisma(prisma).contact.findMany.mockImplementation(({ take = 0 }) =>
+        Promise.resolve(
+          Array.from({ length: Math.min(take, segmentSize - served) }, () => ({
+            id: `contact-${served++}`,
+            createdAt,
+            attributes: [],
+          }))
+        )
+      );
       const cap = SEGMENT_CONTACTS_PAGE_SIZE + 500;
 
       const result = await getContactsInSegment(mockSegmentId, mockWorkspaceId, cap);

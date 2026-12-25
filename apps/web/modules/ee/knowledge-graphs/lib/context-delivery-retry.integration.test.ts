@@ -74,10 +74,11 @@ test.each([
     const earliest = Date.now() + 600_000;
     const header = format === "seconds" ? "600" : new Date(earliest).toUTCString();
     let requests = 0;
-    const client = await receiver(async (response) => {
+    const client = await receiver((response) => {
       requests++;
       response.writeHead(status, { "Content-Type": "application/json", "Retry-After": header });
       response.end('{"detail":"temporary capacity"}');
+      return Promise.resolve();
     });
     expect(await drainTaxonomyContextDeliveries({ client })).toEqual({ delivered: 0, failed: 1 });
     const state = await f.read();
@@ -93,9 +94,10 @@ test.each(["invalid", "-5", "1.5", "99999999999999999999999999999", "Sun, 06 Nov
   "an invalid, past or shorter Retry-After %s preserves the local retry backoff",
   async (header) => {
     const f = await fixture();
-    const client = await receiver(async (response) => {
+    const client = await receiver((response) => {
       response.writeHead(503, { "Content-Type": "application/json", "Retry-After": header });
       response.end("{}");
+      return Promise.resolve();
     });
     expect(await drainTaxonomyContextDeliveries({ client })).toEqual({ delivered: 0, failed: 1 });
     const state = await f.read();
@@ -116,9 +118,10 @@ test("a Retry-After shorter than the accumulated retry backoff does not shorten 
     data: { attempts: 4 },
   });
   const before = Date.now();
-  const client = await receiver(async (response) => {
+  const client = await receiver((response) => {
     response.writeHead(429, { "Content-Type": "application/json", "Retry-After": "120" });
     response.end("{}");
+    return Promise.resolve();
   });
   expect(await drainTaxonomyContextDeliveries({ client })).toEqual({ delivered: 0, failed: 1 });
   const state = await f.read();
@@ -159,10 +162,11 @@ test("a late throttled failure cannot cool down the newer desired graph revision
 test("a new graph revision replaces the previous revision's persisted retry cooldown", async () => {
   const f = await fixture();
   let requests = 0;
-  const client = await receiver(async (response, payload) => {
-    if (++requests > 1) return reply(response, payload);
+  const client = await receiver((response, payload) => {
+    if (++requests > 1) return Promise.resolve(reply(response, payload));
     response.writeHead(503, { "Content-Type": "application/json", "Retry-After": "600" });
     response.end("{}");
+    return Promise.resolve();
   });
   expect(await drainTaxonomyContextDeliveries({ client })).toEqual({ delivered: 0, failed: 1 });
   expect((await f.read()).nextAttemptAt.getTime() - Date.now()).toBeGreaterThan(599_000);

@@ -13,7 +13,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/app/lib/api/with-api-logging", () => ({
   withV1ApiWrapper: ({ handler }: { handler: unknown }) => handler,
 }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("@/modules/ee/contacts/lib/api-key-directory-access", () => ({
   findApiKeyWorkspaceOnDirectory: mocks.findApiKeyWorkspaceOnDirectory,
 }));

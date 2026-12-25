@@ -9,9 +9,13 @@ import { getResponse } from "./lib/response";
 import { getSurvey } from "./lib/surveys";
 import { GET } from "./route";
 
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
-vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromSurveyId: vi.fn(async () => "org-1") }));
+vi.mock("@/lib/utils/helper", () => ({
+  getOrganizationIdFromSurveyId: vi.fn(() => Promise.resolve("org-1")),
+}));
 vi.mock("@/modules/api/v2/auth/authenticated-api-client", () => ({ authenticatedApiClient: vi.fn() }));
 vi.mock("@/modules/api/v2/lib/response", () => ({
   responses: { successResponse: vi.fn((body: unknown) => Response.json(body)) },
@@ -22,7 +26,9 @@ vi.mock("./lib/contacts", () => ({ getContact: vi.fn() }));
 vi.mock("./lib/response", () => ({ getResponse: vi.fn() }));
 vi.mock("./lib/surveys", () => ({ getSurvey: vi.fn() }));
 vi.mock("@/modules/ee/contacts/lib/contact-survey-link", () => ({ getContactSurveyLink: vi.fn() }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 
 const params = { surveyId: "survey-1", contactId: "contact-1" };
 const request = new Request("http://localhost/api/v2/management/surveys/survey-1/contact-links/contacts/c");
@@ -30,9 +36,9 @@ const authentication = { apiKeyId: "key-1", type: "apiKey" };
 
 /** A key's permission, as `can` answers it: "read" holds read actions only, "write" holds both. */
 const grant = (level: "read" | "write") =>
-  vi.mocked(can).mockImplementation(async (_actor, action) => {
+  vi.mocked(can).mockImplementation((_actor, action) => {
     const name = action;
-    return name.endsWith(".read") || level === "write";
+    return Promise.resolve(name.endsWith(".read") || level === "write");
   });
 
 describe("GET /management/surveys/{surveyId}/contact-links/contacts/{contactId}", () => {
@@ -74,7 +80,7 @@ describe("GET /management/surveys/{surveyId}/contact-links/contacts/{contactId}"
   });
 
   test("refuses a key that can write the workspace but not reach the survey", async () => {
-    vi.mocked(can).mockImplementation(async (_actor, action) => action !== "survey.write");
+    vi.mocked(can).mockImplementation((_actor, action) => Promise.resolve(action !== "survey.write"));
 
     const response = await GET(request, { params: Promise.resolve(params) });
 
