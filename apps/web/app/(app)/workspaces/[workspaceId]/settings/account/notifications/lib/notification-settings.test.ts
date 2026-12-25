@@ -93,6 +93,7 @@ describe("updateNotificationSetting", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     db.$transaction.mockImplementation((run) => run(prisma));
+    db.survey.findFirst.mockResolvedValue({ name: "Feedback" });
     db.membership.findMany.mockResolvedValue([membership(["s1", "s2"])]);
   });
 
@@ -103,14 +104,28 @@ describe("updateNotificationSetting", () => {
 
     const after = { alert: { s1: true, s2: true }, unsubscribedOrganizationIds: [] };
     // `before` is the stored value as it was, not the completed view: the audit log records what changed.
-    expect(result).toEqual({ before: { alert: { s1: true } }, after });
+    expect(result).toEqual({ before: { alert: { s1: true } }, after, stored: after });
     expect(updateUser).toHaveBeenCalledWith("u1", { notificationSettings: after }, prisma);
+  });
+
+  test("keeps unrelated alerts even when their surveys are temporarily inaccessible", async () => {
+    db.$queryRaw.mockResolvedValue([{ notificationSettings: { alert: { s1: true, hidden: true } } }]);
+    await updateNotificationSetting("u1", { type: "alert", surveyId: "s1", enabled: false });
+    expect(updateUser).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({
+        notificationSettings: expect.objectContaining({ alert: { s1: false, hidden: true } }),
+      }),
+      prisma
+    );
   });
 
   test.each([
     { type: "alert", surveyId: "gone", enabled: false },
     { type: "organizationEmails", organizationId: "gone", subscribed: false },
   ] as const)("refuses an inaccessible $type target even when stored", async (toggle) => {
+    db.survey.findFirst.mockResolvedValue(null);
+    db.membership.findFirst.mockResolvedValue(null);
     db.$queryRaw.mockResolvedValue([
       {
         notificationSettings: { alert: { gone: true }, unsubscribedOrganizationIds: ["gone"] },

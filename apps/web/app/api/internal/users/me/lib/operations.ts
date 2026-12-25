@@ -109,13 +109,16 @@ export async function updateNotificationSettingOperation({
   const user = await requireCurrentUser(context);
   if (user instanceof Response) return user;
 
+  // The browser may have switched accounts since it displayed the confirmation.
+  if (body.expectedUserId && body.expectedUserId !== user.id)
+    return problemForbidden(requestId, undefined, instance);
   const result = await updateNotificationSetting(user.id, body);
   if (!result) return problemUnauthorized(requestId, "Session required", instance);
 
   if (auditLog) {
     auditLog.targetId = user.id;
     auditLog.oldObject = { notificationSettings: result.before };
-    auditLog.newObject = { notificationSettings: result.after };
+    auditLog.newObject = { notificationSettings: result.stored };
   }
   return successResponse(result.after, { requestId });
 }

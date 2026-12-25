@@ -112,8 +112,13 @@ test.describe("Account settings", () => {
       const desktop = page.viewportSize();
       await page.setViewportSize({ width: 375, height: 812 });
       const settings = "/account/settings/notifications";
-      const checkOptOut = async (url: string, message: RegExp) => {
+      const checkOptOut = async (url: string, message: RegExp, confirm = false) => {
         await page.goto(url);
+        const action = page.getByRole("button", { name: /Turn off notifications/ });
+        if (confirm) {
+          await expect(action).toBeInViewport({ ratio: 1 });
+          await action.click();
+        }
         await expect(page.getByRole("status").filter({ hasText: message })).toBeInViewport({ ratio: 1 });
         await expect(page.getByText("Oops, tiny screen detected!")).toBeHidden();
         await expect(page.getByRole("link", { name: "Account settings" })).toHaveAttribute("href", settings);
@@ -123,12 +128,12 @@ test.describe("Account settings", () => {
       const organizationLink = `${settings}?type=unsubscribedOrganizationIds&elementId=${organizationId}`;
       const surveyLink = `${settings}?type=alert&elementId=${survey.id}`;
       await checkOptOut(`${settings}?type=unknown&elementId=${survey.id}`, /link is not valid/);
-      await checkOptOut(organizationLink, /not be auto-subscribed/);
+      await checkOptOut(organizationLink, /not be auto-subscribed/, true);
       expect((await storedUser(user.id)).notificationSettings).toMatchObject({
         alert: { [survey.id]: true },
         unsubscribedOrganizationIds: [organizationId],
       });
-      await checkOptOut(surveyLink, /not receive any more emails/);
+      await checkOptOut(surveyLink, /not receive any more emails/, true);
       await checkOptOut(organizationLink, /not be auto-subscribed/);
       await checkOptOut(surveyLink, /not receive any more emails/);
       expect((await storedUser(user.id)).notificationSettings).toMatchObject({

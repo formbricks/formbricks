@@ -315,7 +315,7 @@ describe("/api/internal/users/me/notification-settings", () => {
 
   test("PATCH flips one switch for the caller only, and audits before and after", async () => {
     const after = { ...settings, alert: { [SURVEY_ID]: false } };
-    mocks.updateNotificationSetting.mockResolvedValue({ before: settings, after });
+    mocks.updateNotificationSetting.mockResolvedValue({ before: settings, after, stored: after });
 
     const toggle = { type: "alert", surveyId: SURVEY_ID, enabled: false };
     const response = await send(PATCH_NOTIFICATIONS, "/notification-settings", "PATCH", toggle);
@@ -330,6 +330,31 @@ describe("/api/internal/users/me/notification-settings", () => {
         newObject: { notificationSettings: after },
       })
     );
+  });
+
+  test("refuses an opt-out after the account shown on the confirmation page signed out", async () => {
+    const toggle = {
+      type: "alert",
+      surveyId: SURVEY_ID,
+      enabled: false,
+      expectedUserId: "clother111111111111111111",
+    };
+    expect((await send(PATCH_NOTIFICATIONS, "/notification-settings", "PATCH", toggle)).status).toBe(403);
+    expect(mocks.updateNotificationSetting).not.toHaveBeenCalled();
+  });
+
+  test("accepts a 128 character notification target but refuses a longer one", async () => {
+    mocks.updateNotificationSetting.mockResolvedValue({ before: settings, after: settings });
+    const toggle = { type: "alert", surveyId: "a".repeat(128), enabled: false };
+    expect((await send(PATCH_NOTIFICATIONS, "/notification-settings", "PATCH", toggle)).status).toBe(200);
+    expect(
+      (
+        await send(PATCH_NOTIFICATIONS, "/notification-settings", "PATCH", {
+          ...toggle,
+          surveyId: toggle.surveyId + "a",
+        })
+      ).status
+    ).toBe(400);
   });
 
   test.each([
