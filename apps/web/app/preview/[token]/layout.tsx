@@ -1,5 +1,1 @@
-import { LinkSurveyLayout, viewport } from "@/modules/survey/link/layout";
-
-export { viewport };
-
-export default LinkSurveyLayout;
+export { LinkSurveyLayout as default, viewport } from "@/modules/survey/link/layout";

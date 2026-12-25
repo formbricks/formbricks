@@ -24,6 +24,7 @@ Write. No new permission or scope.
 
 **Prompt injection.** None of the three returns text somebody else wrote: an answer is a survey id, a boolean and the
 address. A hostile text the agent read elsewhere (a response, a feedback record) can ask it to turn a link on and
-send the address out. That still needs a Surveys write grant and the user's confirmation, and `confirm: true` counts
-only where nobody can be asked. The worst case is that somebody sees an unpublished survey's questions: the link
+send the address out. That always needs a Surveys write grant. A client that can show a form also asks the user, and
+`confirm: true` doesn't replace their answer. An API key, or a client that can't show a form, is not asked: there the
+agent's own `confirm: true` is the only gate, as for the delete tools. The worst case is that somebody sees an unpublished survey's questions: the link
 opens no response, contact or other survey, and turning it off or resetting it ends the access.

@@ -114,6 +114,19 @@ export const PreviewSurveyDialog = ({
   );
 
   const renderShareLink = () => {
+    // Before the data: a failed read keeps the last address, which a reset may have ended.
+    if (previewLink.isError) {
+      return (
+        <Alert variant="error" size="small">
+          <AlertDescription>
+            {getV3ApiErrorMessage(previewLink.error, t("common.something_went_wrong_please_try_again"))}
+          </AlertDescription>
+          <AlertButton loading={previewLink.isFetching} onClick={() => void previewLink.refetch()}>
+            {t("common.try_again")}
+          </AlertButton>
+        </Alert>
+      );
+    }
     if (previewLink.data) {
       const { enabled, link } = previewLink.data;
       return (
@@ -142,18 +155,6 @@ export const PreviewSurveyDialog = ({
             </TooltipRenderer>
           )}
         </div>
-      );
-    }
-    if (previewLink.isError) {
-      return (
-        <Alert variant="error" size="small">
-          <AlertDescription>
-            {getV3ApiErrorMessage(previewLink.error, t("common.something_went_wrong_please_try_again"))}
-          </AlertDescription>
-          <AlertButton loading={previewLink.isFetching} onClick={() => void previewLink.refetch()}>
-            {t("common.try_again")}
-          </AlertButton>
-        </Alert>
       );
     }
     return (

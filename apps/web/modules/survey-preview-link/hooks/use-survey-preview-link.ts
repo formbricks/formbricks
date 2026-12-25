@@ -26,9 +26,13 @@ const usePreviewLinkMutation = <TVariables>(
 
   return useMutation({
     mutationFn,
-    // A read still on its way must not put the state from before the change back.
+    // A read still on its way must not put the state from before the change back, whether it began before the
+    // change or while it ran (returning to the tab starts one).
     onMutate: () => queryClient.cancelQueries({ queryKey }),
-    onSuccess: (previewLink) => queryClient.setQueryData<TSurveyPreviewLink>(queryKey, previewLink),
+    onSuccess: async (previewLink) => {
+      await queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<TSurveyPreviewLink>(queryKey, previewLink);
+    },
     // Someone else may have changed the link, or the change may have landed after all.
     onError: () => queryClient.invalidateQueries({ queryKey }),
   });

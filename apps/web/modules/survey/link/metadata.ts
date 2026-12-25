@@ -16,6 +16,7 @@ import {
 } from "@/modules/survey/link/lib/single-use-link";
 import { getUnansweredLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-unanswered";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
+import { resolvePreviewLanguage } from "@/modules/survey/link/survey-preview/lib/preview-survey";
 import { getBasicSurveyMetadata, getSurveyOpenGraphMetadata } from "./lib/metadata-utils";
 
 /**
@@ -225,5 +226,10 @@ export const getMetadataForSurveyPreview = async (
   acceptedLanguages: string[]
 ): Promise<Metadata> => {
   if (!surveyId) return getGenericSurveyMetadata();
-  return getUnaddressedSurveyMetadata(await getSurveyWithMetadata(surveyId), languageCode, acceptedLanguages);
+  const survey = await getSurveyWithMetadata(surveyId);
+  // In the language the page opens in, so it is settled here and matched against every language, and the
+  // browser's languages have already had their say.
+  const previewLanguage = resolvePreviewLanguage({ survey, lang: languageCode, acceptedLanguages });
+  const languages = survey.languages.map((language) => ({ ...language, enabled: true }));
+  return getUnaddressedSurveyMetadata({ ...survey, languages }, previewLanguage, []);
 };

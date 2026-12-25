@@ -9,7 +9,7 @@ import { resetDb } from "@/integration/reset-db";
 import { drainAuthzedOutbox } from "@/lib/authzed/outbox-processor";
 import { resetSurveyVisibilityReadinessMemo, setProjectionScopeReady } from "@/lib/authzed/scope-readiness";
 import type { TMcpGrantAccessSelection } from "./grant";
-import { lockMcpGrant, writeMcpGrant } from "./grant-store";
+import { lockMcpGrant, projectMcpGrants, writeMcpGrant } from "./grant-store";
 
 /** The preview link tools (ENG-8496) through `/api/mcp`, on real Postgres, SpiceDB and the OAuth flow. */
 
@@ -46,8 +46,8 @@ const setUp = async (role: "owner" | "member") => {
   const clientId = await registerClient("Preview link client");
   const { access_token: accessToken } = await grant(cookie, clientId, "surveys:read surveys:write");
 
-  const setGrant = (surveys: "read" | "write", access?: TMcpGrantAccessSelection) =>
-    prisma.$transaction(async (tx) => {
+  const setGrant = async (surveys: "read" | "write", access?: TMcpGrantAccessSelection) => {
+    const saved = await prisma.$transaction(async (tx) => {
       const ids = { userId, clientId };
       return writeMcpGrant(tx, {
         ...ids,
@@ -56,6 +56,8 @@ const setUp = async (role: "owner" | "member") => {
         access,
       });
     });
+    await projectMcpGrants([saved.after.id]);
+  };
   const call = (tool: string, surveyId: string, args: Record<string, unknown> = {}) =>
     callMcpTool({ accessToken }, tool, { surveyId, ...args });
 
@@ -113,6 +115,8 @@ describe("preview link tools", () => {
   test("a survey outside the grant's workspaces is refused", async () => {
     const { call, inside, outside, setGrant } = setup;
     await setGrant("write", { access: "workspaces", workspaceIds: [inside.workspaceId] });
+    // The selection reaches the survey inside it, so the refusals below come from the selection alone.
+    expect(dataOf(await call("get_survey_preview_link", inside.surveyId)).enabled).toBe(false);
     for (const [tool, args] of [
       ["get_survey_preview_link", {}],
       ["set_survey_preview_link", { enabled: true, confirm: true }],

@@ -84,4 +84,26 @@ describe("survey preview link hooks", () => {
       expect.objectContaining({ method: "POST" })
     );
   });
+
+  test("a read that starts while a reset is running can't bring the old address back", async () => {
+    const pending = { read: Promise.withResolvers<Response>(), reset: Promise.withResolvers<Response>() };
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(ok(on))
+      .mockReturnValueOnce(pending.reset.promise)
+      .mockReturnValueOnce(pending.read.promise);
+    const { result } = await renderHooks();
+
+    await act(async () => {
+      const resetting = result.current.reset.mutateAsync();
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+      void result.current.query.refetch();
+      await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+      pending.reset.resolve(ok(reset));
+      await resetting;
+      pending.read.resolve(ok(on));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    expect(result.current.query.data).toEqual(reset);
+  });
 });

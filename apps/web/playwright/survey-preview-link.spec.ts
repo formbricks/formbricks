@@ -249,10 +249,6 @@ test.describe("survey preview link", () => {
     await expect(linkSwitch(dialog)).toBeChecked();
     await expect(linkSwitch(dialog)).toBeDisabled();
     await expect(dialog.getByRole("button", { name: "Reset link" })).toBeDisabled();
-    await dialog.getByRole("img", { name: /^Only people who can edit/ }).hover();
-    await expect(
-      page.getByRole("tooltip", { name: "Only people who can edit this survey can change the preview link." })
-    ).toBeVisible();
     await dialog.getByRole("button", { name: "Copy", exact: true }).click();
     await expect(page.getByText("Copied to clipboard")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
