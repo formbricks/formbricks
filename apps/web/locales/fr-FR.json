@@ -6350,7 +6350,9 @@
         "duration_24_hours": "24 heures",
         "duration_browser_close": "À la fermeture du navigateur",
         "duration_description": "Durée pendant laquelle une réponse reste en cours, à compter de la dernière réponse du participant. Passé ce délai, elle est conservée comme réponse partielle.",
+        "needs_website_script": "Cette fonctionnalité nécessite le nouveau script pour site web. Elle ne fonctionne pas dans les applications mobiles.",
         "shared_device_hint": "Sur un appareil partagé, la personne suivante voit les réponses précédentes tant qu’elle n’a pas recommencé le questionnaire. Désactive cette option pour les bornes et les ordinateurs partagés.",
+        "shows_again": "Une enquête laissée inachevée peut s’afficher à nouveau, même si elle est configurée pour ne s’afficher qu’une seule fois ou si un délai entre deux affichages s’applique.",
         "title": "Terminer plus tard"
       },
       "import": {

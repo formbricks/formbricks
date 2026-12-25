@@ -6350,7 +6350,9 @@
         "duration_24_hours": "24 Stunden",
         "duration_browser_close": "Beim Schließen des Browsers",
         "duration_description": "So lange bleibt eine Beantwortung in Bearbeitung, gerechnet ab der letzten Antwort der teilnehmenden Person. Danach wird sie als unvollständige Beantwortung gespeichert.",
+        "needs_website_script": "Dafür brauchst du das neue Website-Skript. In mobilen Apps funktioniert das nicht.",
         "shared_device_hint": "Auf einem gemeinsam genutzten Gerät sieht die nächste Person die bisherigen Antworten, bis sie die Umfrage neu startet. Deaktiviere diese Option für Kiosk-Terminals und gemeinsam genutzte Computer.",
+        "shows_again": "Eine nicht abgeschlossene Umfrage kann erneut angezeigt werden, auch wenn sie nur einmal angezeigt werden soll oder eine Wartezeit gilt.",
         "title": "Später abschließen"
       },
       "import": {

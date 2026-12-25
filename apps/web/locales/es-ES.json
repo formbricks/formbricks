@@ -6350,7 +6350,9 @@
         "duration_24_hours": "24 horas",
         "duration_browser_close": "Al cerrar el navegador",
         "duration_description": "Tiempo durante el que una respuesta permanece en curso, contado desde la última respuesta del participante. Después, se conserva como respuesta parcial.",
+        "needs_website_script": "Para esto se necesita el nuevo script del sitio web. No funciona en aplicaciones móviles.",
         "shared_device_hint": "En un dispositivo compartido, la siguiente persona verá las respuestas anteriores hasta que reinicie la encuesta. Desactiva esta opción para quioscos y ordenadores compartidos.",
+        "shows_again": "Una encuesta sin terminar puede volver a mostrarse, aunque esté configurada para mostrarse solo una vez o se aplique un periodo de espera.",
         "title": "Terminar más tarde"
       },
       "import": {

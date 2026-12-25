@@ -81,6 +81,15 @@ properties:
       trigger fires and again when `delay` ends. The survey shows only if they hold. `null` (or an
       empty group) means no conditions. Available on every plan. At most 20 conditions, one nested
       group, 200 entries per list and 10 KB in total. Mobile SDKs ignore them.
+  finishLater:
+    anyOf:
+      - $ref: ./FinishLater.yml
+      - type: "null"
+    default: null
+    description: >
+      Whether a website visitor can continue an unfinished survey. `null` means off, which is how every
+      survey starts. While a response is in progress, the survey can show again despite `displayOption`
+      and `recontactDays`. Needs the new website script; mobile SDKs ignore it.
   triggers:
     type: array
     default: []

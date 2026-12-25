@@ -6350,7 +6350,9 @@
         "duration_24_hours": "24 óra",
         "duration_browser_close": "A böngésző bezárásakor",
         "duration_description": "Az az időtartam, ameddig a kérdőívkitöltés folyamatban marad, a kitöltő utolsó válaszától számítva. Ezt követően a rendszer részleges kitöltésként őrzi meg.",
+        "needs_website_script": "Ehhez az új webhelyszkript szükséges. Ez a funkció mobilalkalmazásokban nem működik.",
         "shared_device_hint": "Közösen használt eszközön a következő felhasználó mindaddig látja a korábbi válaszokat, amíg újra nem kezdi a kérdőív kitöltését. Kérjük, kapcsolja ki ezt a funkciót kioszkok és közösen használt számítógépek esetén.",
+        "shows_again": "A befejezetlenül hagyott kérdőív ismét megjelenhet akkor is, ha a beállítások szerint csak egyszer jelenhet meg, vagy az ismételt megjelenítésre várakozási idő vonatkozik.",
         "title": "Későbbi befejezés"
       },
       "import": {

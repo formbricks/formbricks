@@ -119,6 +119,7 @@ const getExistingSurvey = async (surveyId: string) => {
       displayPercentage: true,
       showConditions: true,
       startLogic: true,
+      finishLater: true,
       showLanguageSwitch: true,
       autoSelectLanguage: true,
       pin: true,
@@ -735,6 +736,7 @@ export const copySurveyToOtherWorkspace = async (
       showConditions: cloneJsonOr(existingSurvey.showConditions, Prisma.DbNull),
       // Names this survey's own blocks, endings and fields, whose ids the copy keeps.
       startLogic: cloneJsonOr(existingSurvey.startLogic, Prisma.DbNull),
+      finishLater: cloneJsonOr(existingSurvey.finishLater, Prisma.DbNull),
       // "replace" means "run only this survey's scripts, not the workspace's". In another workspace
       // that would silently switch off the target's own head scripts (analytics, consent), so the
       // copy keeps its scripts but adds them to the target's instead.

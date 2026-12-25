@@ -6350,7 +6350,9 @@
         "duration_24_hours": "24 hours",
         "duration_browser_close": "When the browser closes",
         "duration_description": "How long a response stays in progress, counted from the respondent's last answer. After that, it is kept as a partial response.",
+        "needs_website_script": "This needs the new website script. It doesn't work in mobile apps.",
         "shared_device_hint": "On a shared device, the next person sees the earlier answers until they restart the survey. Switch this off for kiosks and shared computers.",
+        "shows_again": "A survey left unfinished can show again, even if it is set to show only once or a cooldown period applies.",
         "title": "Finish later"
       },
       "import": {

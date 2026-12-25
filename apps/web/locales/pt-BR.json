@@ -6350,7 +6350,9 @@
         "duration_24_hours": "24 horas",
         "duration_browser_close": "Quando o navegador for fechado",
         "duration_description": "Por quanto tempo uma resposta fica em andamento, a partir da última resposta do participante. Depois desse prazo, ela é mantida como resposta parcial.",
+        "needs_website_script": "Este recurso precisa do novo script do site. Ele não funciona em aplicativos móveis.",
         "shared_device_hint": "Em um dispositivo compartilhado, a próxima pessoa verá as respostas anteriores até reiniciar a pesquisa. Desative essa opção em totens e computadores compartilhados.",
+        "shows_again": "Uma pesquisa não concluída pode aparecer novamente, mesmo que esteja configurada para aparecer apenas uma vez ou que haja um intervalo mínimo entre exibições.",
         "title": "Concluir mais tarde"
       },
       "import": {

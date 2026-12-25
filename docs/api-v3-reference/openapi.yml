@@ -18221,6 +18221,24 @@ components:
               - $ref: '#/components/schemas/SurveyShowCondition'
               - $ref: '#/components/schemas/SurveyShowConditionGroup'
       additionalProperties: false
+    FinishLater:
+      type: object
+      description: '"Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser. Each distribution of a link survey has its own, and an app survey has one in its `distribution` object. Survey invites can always be continued until they expire, whatever this says.'
+      required:
+        - enabled
+        - duration
+      properties:
+        enabled:
+          type: boolean
+        duration:
+          type: string
+          enum:
+            - browserClose
+            - 24h
+            - 1w
+            - 1m
+          description: 'How long a response stays in progress, counted from the respondent''s last answer: 24 hours, 1 week, 1 month, or until the browser closes (24 hours at the latest).'
+      additionalProperties: false
     SurveyTrigger:
       type: object
       description: |
@@ -18304,6 +18322,13 @@ components:
           default: null
           description: |
             Conditions on the page, the visit and the device, checked in the visitor's browser when a trigger fires and again when `delay` ends. The survey shows only if they hold. `null` (or an empty group) means no conditions. Available on every plan. At most 20 conditions, one nested group, 200 entries per list and 10 KB in total. Mobile SDKs ignore them.
+        finishLater:
+          anyOf:
+            - $ref: '#/components/schemas/FinishLater'
+            - type: 'null'
+          default: null
+          description: |
+            Whether a website visitor can continue an unfinished survey. `null` means off, which is how every survey starts. While a response is in progress, the survey can show again despite `displayOption` and `recontactDays`. Needs the new website script; mobile SDKs ignore it.
         triggers:
           type: array
           default: []
@@ -20421,24 +20446,6 @@ components:
           minimum: 0.1
           maximum: 0.9
           description: Responses scoring below it are refused. In steps of 0.1 (**422** otherwise).
-      additionalProperties: false
-    FinishLater:
-      type: object
-      description: '"Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser. Survey invites can always be continued until they expire, whatever this says.'
-      required:
-        - enabled
-        - duration
-      properties:
-        enabled:
-          type: boolean
-        duration:
-          type: string
-          enum:
-            - browserClose
-            - 24h
-            - 1w
-            - 1m
-          description: 'How long a response stays in progress, counted from the respondent''s last answer: 24 hours, 1 week, 1 month, or until the browser closes (24 hours at the latest).'
       additionalProperties: false
     DistributionShareCard:
       type: object

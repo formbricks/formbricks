@@ -234,6 +234,17 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(data.showConditions).not.toBe(showConditions);
   });
 
+  test.each([
+    ["on", { enabled: true, duration: "24h" }, { enabled: true, duration: "24h" }],
+    ["empty, which means off", null, Prisma.DbNull],
+  ])("a copied app survey keeps Finish later: %s (ENG-8573)", async (_case, finishLater, copied) => {
+    mockSourceSurvey({ type: "app", finishLater });
+
+    await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+
+    expect(vi.mocked(prisma.survey.create).mock.calls[0][0].data.finishLater).toEqual(copied);
+  });
+
   test("does not carry the scheduling dates onto the copy", async () => {
     // The scheduler closes an `inProgress` survey whose `closeOn` has passed, so a copy that
     // inherited a past date would complete itself on the first tick after the user publishes it.

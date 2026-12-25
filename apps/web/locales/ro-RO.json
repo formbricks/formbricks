@@ -6350,7 +6350,9 @@
         "duration_24_hours": "24 de ore",
         "duration_browser_close": "La închiderea browserului",
         "duration_description": "Cât timp rămâne un răspuns în curs de completare, calculat de la ultimul răspuns dat de respondent. După aceea, este păstrat ca răspuns parțial.",
+        "needs_website_script": "Pentru asta este necesar noul script pentru site. Nu funcționează în aplicațiile mobile.",
         "shared_device_hint": "Pe un dispozitiv partajat, următoarea persoană vede răspunsurile anterioare până când reîncepe chestionarul. Dezactivează această opțiune pentru terminalele de tip chioșc și calculatoarele partajate.",
+        "shows_again": "Un sondaj neterminat poate fi afișat din nou, chiar dacă este setat să apară o singură dată sau se aplică o perioadă de pauză între afișări.",
         "title": "Finalizează mai târziu"
       },
       "import": {

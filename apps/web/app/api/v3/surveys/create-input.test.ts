@@ -38,6 +38,7 @@ describe("buildV3AppSurveyScalarFields", () => {
     autoComplete: null,
     delay: 0,
     showConditions: null,
+    finishLater: { enabled: true, duration: "1w" },
     triggers: [{ actionClassId: "claa1234567890123456789012" }],
   } satisfies TV3SurveyDistribution;
   const base = parse([{ name: "Block", elements: [element(["A", "B"])] }]);
@@ -55,6 +56,7 @@ describe("buildV3AppSurveyScalarFields", () => {
       autoComplete: null,
       delay: 0,
       showConditions: null,
+      finishLater: { enabled: true, duration: "1w" },
       triggers: [],
     });
   });
