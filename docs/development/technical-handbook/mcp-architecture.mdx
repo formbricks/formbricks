@@ -64,6 +64,17 @@ The distribution tools call the same operations as the REST routes
 | `archive_survey_distribution`     | `POST /api/v3/surveys/{surveyId}/distributions/{distributionId}/archive`       |
 | `unarchive_survey_distribution`   | `POST /api/v3/surveys/{surveyId}/distributions/{distributionId}/unarchive`     |
 
+## Relationship to V3 Preview Link API
+
+The preview link tools call the same operations as the REST routes
+(`app/api/v3/surveys/[surveyId]/preview-link/lib/operations.ts`):
+
+| MCP Tool                    | REST Contract                                        |
+| --------------------------- | ---------------------------------------------------- |
+| `get_survey_preview_link`   | `GET /api/v3/surveys/{surveyId}/preview-link`        |
+| `set_survey_preview_link`   | `PATCH /api/v3/surveys/{surveyId}/preview-link`      |
+| `reset_survey_preview_link` | `POST /api/v3/surveys/{surveyId}/preview-link/reset` |
+
 ## Relationship to V3 Creatives API
 
 The creative tools call the same operations as the REST routes (`app/api/v3/creatives/lib/operations.ts`):

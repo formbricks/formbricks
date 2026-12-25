@@ -11,6 +11,7 @@ import * as distributionSchemas from "./distribution-schemas";
 import * as inviteSchemas from "./invite-schemas";
 import * as knowledgeGraphSchemas from "./knowledge-graph-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
+import * as previewLinkSchemas from "./preview-link-schemas";
 import * as surveyAndFeedbackSchemas from "./schemas";
 import * as segmentSchemas from "./segment-schemas";
 import * as surveyImportTextSchemas from "./survey-import-text-schemas";
@@ -140,6 +141,7 @@ const allExports: [string, unknown][] = Object.entries({
   ...memberAttributeSchemas,
   ...inviteSchemas,
   ...distributionSchemas,
+  ...previewLinkSchemas,
   ...brandKitSchemas,
   ...contactDirectorySchemas,
   ...contactSchemas,

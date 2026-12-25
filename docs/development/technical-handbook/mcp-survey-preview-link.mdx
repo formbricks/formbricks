@@ -1,0 +1,29 @@
+---
+title: "MCP survey preview link tools"
+description: "Developer reference for Formbricks MCP."
+icon: "robot"
+hidden: true
+---
+
+Three tools over the v3 preview link API, one per operation. A preview link is a survey's one link for reviewing it
+without a Formbricks account (see `GLOSSARY.md` and ADR 0117): it opens a link survey or a web/app survey in any
+status and saves nothing. Each tool is a thin adapter in `modules/mcp/tools/preview-link.ts`: it parses its input,
+runs the operation in `app/api/v3/surveys/[surveyId]/preview-link/lib/operations.ts` as the caller, and relays the
+answer. None queries the database or checks access itself.
+
+**Permission.** Surveys, on the existing `surveys:*` scope: the read tool needs Surveys at Read, the other two at
+Write. No new permission or scope.
+
+- `get_survey_preview_link`: `{ surveyId }`. Whether the link is on, and its address while it is. A caller who can
+  only read gets the address too, as in the app.
+- `set_survey_preview_link`: `{ surveyId, enabled, confirm? }`. Turning it on asks first where the client can, and
+  changes nothing when the user refuses. Turning it off runs without asking. Turning it on again brings back the
+  same address.
+- `reset_survey_preview_link`: `{ surveyId, confirm? }`. Asks first. The current address stops working at once and
+  for good; the link stays on or off as it was. A link that was never on is left unchanged.
+
+**Prompt injection.** None of the three returns text somebody else wrote: an answer is a survey id, a boolean and the
+address. A hostile text the agent read elsewhere (a response, a feedback record) can ask it to turn a link on and
+send the address out. That still needs a Surveys write grant and the user's confirmation, and `confirm: true` counts
+only where nobody can be asked. The worst case is that somebody sees an unpublished survey's questions: the link
+opens no response, contact or other survey, and turning it off or resetting it ends the access.
