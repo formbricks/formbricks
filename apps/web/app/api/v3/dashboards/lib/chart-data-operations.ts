@@ -39,6 +39,7 @@ import {
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-picks";
 import { getDatasetFieldMatcher } from "@/modules/ee/analysis/dashboards/lib/dataset-fields";
 import { chartExcludesTextAnswers } from "@/modules/ee/analysis/dashboards/lib/enrichment-filters";
+import { parseRequestedDateRange } from "@/modules/ee/analysis/lib/chart-query-validator";
 import { splitTopicFilters } from "@/modules/ee/analysis/lib/key-drivers/topic-picks";
 import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import { getViewerAccessClaimForDataset } from "@/modules/ee/dashboard-access/lib/viewer-data-access";
@@ -210,6 +211,7 @@ export async function getV3DashboardChartData({
           access,
           datasetId: chart.feedbackDirectoryId,
           query: chart.query,
+          dateRange: parseRequestedDateRange(requestedDateRangeOf(query), DATA_ROUTE_DATE_RANGE_NAMES),
           paging: responseTablePagingOf(query),
           context,
           timeZone,

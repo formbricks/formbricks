@@ -27,12 +27,17 @@ Key drivers chart or Response table after the upgrade is complete.
 The previous version can't read Key drivers charts and Response tables, and lists that hold one fail to load.
 
 <Steps>
-  <Step title="Remove these charts from their dashboards" />
-  <Step title="Delete them">
-    Under **Analyze → Analysis → Charts**.
+  <Step title="Ask editors to stop changing charts">
+    6.4 accepts new ones until its last server is gone, so nobody should create, convert or duplicate a chart
+    until the rollback is done.
   </Step>
+  <Step title="Remove these charts from their dashboards" />
+  <Step title="Delete them">Under **Analyze → Analysis → Charts**.</Step>
   <Step title="Deploy the previous version" />
 </Steps>
+
+If a chart list still fails after the rollback, a chart was added in between. Deploy 6.4 again, delete it, and repeat the
+steps.
 
 Charts that use the new NPS and CSAT percentages can stay: they show an error in the previous version and work again after
 the next upgrade.

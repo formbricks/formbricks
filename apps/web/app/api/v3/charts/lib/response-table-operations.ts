@@ -9,7 +9,10 @@ import {
   type TDashboardDateFilter,
   applyDashboardDateFilter,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-date-filter";
-import type { TChartQueryIssue } from "@/modules/ee/analysis/lib/chart-query-validator";
+import type {
+  TChartQueryIssue,
+  parseRequestedDateRange,
+} from "@/modules/ee/analysis/lib/chart-query-validator";
 import { type TDatasetChartFields, createChartFieldLookup } from "@/modules/ee/analysis/lib/field-catalog";
 import {
   RESPONSE_TABLE_PAGE_SIZE,
@@ -171,6 +174,7 @@ export const answerEmptyResponseTable = async ({
   access,
   datasetId,
   query,
+  dateRange,
   paging,
   context,
   timeZone,
@@ -179,11 +183,14 @@ export const answerEmptyResponseTable = async ({
   access: V3WorkspaceContext;
   datasetId: string;
   query: TResponseTableQuery;
+  /** The requested date range, read: no answer differs by it, but one that is not valid is refused as anywhere. */
+  dateRange: ReturnType<typeof parseRequestedDateRange>;
   paging: TResponseTablePaging;
   context: TV3ChartOperationContext;
   timeZone: string;
   respond: (data: TV3ChartData) => object;
 }): Promise<Response> => {
+  if (!dateRange.ok) return refuseChartQuery(dateRange.issues, context, "The date range is not valid");
   const page = checkPaging(paging, query);
   if (!page.ok) return refuseChartQuery(page.issues, context, PAGING_NOT_VALID);
   const dataset = await loadDatasetChartFields(context.authentication, access, datasetId, query);

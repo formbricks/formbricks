@@ -56,6 +56,9 @@ vi.mock("@/app/api/v3/charts/lib/data-operations", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/data-operations")>()),
   runV3ChartQuery: vi.fn(() => Promise.resolve(new Response("{}", { status: 200 }))),
 }));
+vi.mock("@/app/api/v3/charts/lib/dataset-fields", () => ({
+  loadDatasetChartFields: vi.fn(() => Promise.resolve(undefined)),
+}));
 vi.mock("@/app/api/v3/charts/lib/query-run", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/query-run")>()),
   applyChartQueryRateLimit: vi.fn(() => Promise.resolve(null)),
@@ -190,6 +193,38 @@ describe("getV3DashboardChartData filters", () => {
 
   test("a pick for a filter the request does not name is ignored", async () => {
     expect((await read({ [`picks[${SCORE.id}]`]: "7" })).status).toBe(200);
+  });
+});
+
+describe("a Response table no response can match", () => {
+  test("refuses a date range that is not valid with 422, as it does with rows", async () => {
+    vi.mocked(getDatasetFieldMatcher).mockResolvedValue(() => false);
+    vi.mocked(getDashboardChartsRow).mockResolvedValue({
+      id: "cldb000000000000000000001",
+      workspaceId: "clws000000000000000000001",
+      updatedAt: new Date(),
+      widgets: [
+        {
+          chart: {
+            id: chartId,
+            type: "response_table",
+            query: {
+              kind: "response_table",
+              columns: [{ type: "field", field: "FeedbackRecords.sourceName" }],
+            },
+            feedbackDirectoryId: "clds000000000000000000001",
+            updatedAt: new Date(),
+          },
+        },
+      ],
+    } as never);
+    const picked = { ...RULES, [`picks[${SCORE.id}]`]: "7" };
+
+    const response = await read({ ...picked, dateRange: "bogus" });
+    expect(response.status).toBe(422);
+    const body = (await response.json()) as { invalid_params: { name: string }[] };
+    expect(body.invalid_params[0].name).toBe("dateRange");
+    expect((await read({ ...picked, dateRange: "last 30 days" })).status).toBe(200);
   });
 });
 
