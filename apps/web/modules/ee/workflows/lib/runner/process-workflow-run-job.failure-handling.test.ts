@@ -155,14 +155,16 @@ describe("processWorkflowRunJob", () => {
       // The response changed since the first attempt took Else; the run must stay on Else.
       mockGetResponse.mockResolvedValue({ ...mockResponse, data: { ...mockResponse.data, score: 9 } });
       runWith(branchingDefinition(scoreAbove8("isGreaterThan")));
-      mockWorkflowRunLogFindFirst.mockImplementation(async ({ where }: { where: { stepId: string } }) =>
-        where.stepId === "check"
-          ? existingStepLog("succeeded", {
-              stepId: "check",
-              stepType: "if_else",
-              output: { branch: "else", matched: false, conditions: [] },
-            })
-          : null
+      mockWorkflowRunLogFindFirst.mockImplementation(({ where }: { where: { stepId: string } }) =>
+        Promise.resolve(
+          where.stepId === "check"
+            ? existingStepLog("succeeded", {
+                stepId: "check",
+                stepType: "if_else",
+                output: { branch: "else", matched: false, conditions: [] },
+              })
+            : null
+        )
       );
 
       await processWorkflowRunJob(data, baseContext);

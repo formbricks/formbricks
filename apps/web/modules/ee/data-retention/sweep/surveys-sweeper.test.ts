@@ -128,14 +128,14 @@ const database = ({
   recheck = (id: string): TRow[] => candidates.filter((row) => row.id === id),
 } = {}) => {
   const tx = {
-    $queryRaw: vi.fn(async (...args: unknown[]) => {
+    $queryRaw: vi.fn((...args: unknown[]) => {
       const { text, values } = statement(args);
-      if (text.includes('FROM "RetentionExemption" e JOIN "Survey" s')) return held;
+      if (text.includes('FROM "RetentionExemption" e JOIN "Survey" s')) return Promise.resolve(held);
       if (text.includes('FROM "Survey" s JOIN "Workspace" w')) {
         const surveyId = boundAt(text, values, 'AND s."id" = ?');
-        return surveyId === undefined ? candidates : recheck(surveyId as string);
+        return Promise.resolve(surveyId === undefined ? candidates : recheck(surveyId as string));
       }
-      return [];
+      return Promise.resolve([]);
     }),
   };
   vi.mocked(runSweepTransaction).mockImplementation(((fn: (client: typeof tx) => unknown) =>

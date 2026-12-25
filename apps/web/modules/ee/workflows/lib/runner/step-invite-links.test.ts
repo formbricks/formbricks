@@ -20,7 +20,7 @@ const execution = (
     node: { id: "call", type: "action", actionType: "http_request", config },
     context: { payload: {}, steps },
     environment: { workspaceId: "ws_1" },
-    saveOutput: vi.fn(async () => undefined),
+    saveOutput: vi.fn(() => Promise.resolve()),
   }) as unknown as WorkflowStepExecution<TWorkflowStepType> & { saveOutput: ReturnType<typeof vi.fn> };
 
 /** A step that records the link it was given, in its saved request, its output and its error. */

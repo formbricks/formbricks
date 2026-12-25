@@ -140,19 +140,19 @@ const database = ({
   // owners' lock, once it has read the member, and may see a different number by then.
   let acting = false;
   const tx = {
-    $queryRaw: vi.fn(async (...args: unknown[]) => {
+    $queryRaw: vi.fn((...args: unknown[]) => {
       const { text, values } = statement(args);
-      if (!text.includes('FROM "Membership" m JOIN "User" u')) return [];
+      if (!text.includes('FROM "Membership" m JOIN "User" u')) return Promise.resolve([]);
       const userId = boundAt(text, values, 'AND u."id" = ?');
-      return userId === undefined ? candidates : recheck(userId as string);
+      return Promise.resolve(userId === undefined ? candidates : recheck(userId as string));
     }),
     membership: {
-      findUnique: vi.fn(async ({ where }: { where: { userId_organizationId: { userId: string } } }) => {
+      findUnique: vi.fn(({ where }: { where: { userId_organizationId: { userId: string } } }) => {
         acting = true;
         const [row] = recheck(where.userId_organizationId.userId);
-        return row ? { role: row.role, user: { isActive: true } } : null;
+        return Promise.resolve(row ? { role: row.role, user: { isActive: true } } : null);
       }),
-      count: vi.fn(async () => (acting ? activeOwnersWhenActing : activeOwners)),
+      count: vi.fn(() => Promise.resolve(acting ? activeOwnersWhenActing : activeOwners)),
     },
     user: { update: vi.fn() },
   };

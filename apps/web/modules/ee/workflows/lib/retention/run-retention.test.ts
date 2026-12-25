@@ -41,8 +41,8 @@ beforeEach(() => {
   runFindMany.mockResolvedValue([]);
   sampleFindMany.mockResolvedValue([]);
   logUpdateMany.mockResolvedValue({ count: 0 });
-  runDeleteMany.mockImplementation(async ({ where }) => ({ count: where.id.in.length }));
-  sampleDeleteMany.mockImplementation(async ({ where }) => ({ count: where.id.in.length }));
+  runDeleteMany.mockImplementation(({ where }) => Promise.resolve({ count: where.id.in.length }));
+  sampleDeleteMany.mockImplementation(({ where }) => Promise.resolve({ count: where.id.in.length }));
 });
 
 describe("runWorkflowRunRetention — run content", () => {
@@ -113,8 +113,9 @@ describe("runWorkflowRunRetention — Test runs", () => {
 
   test("is bounded like the content batches", async () => {
     // Test runs fill every batch; there are no skipped rows to delete after them.
-    runFindMany.mockImplementation((async (args: { where: { isDryRun?: boolean } }) =>
-      args.where.isDryRun ? ids("t", 2) : []) as never);
+    runFindMany.mockImplementation((args: { where: { isDryRun?: boolean } }) =>
+      Promise.resolve(args.where.isDryRun ? ids("t", 2) : [])
+    );
 
     const result = await retention();
 
