@@ -80,7 +80,7 @@ export const setup = ({
 
   db.$transaction.mockImplementation(((fn: (client: typeof db) => unknown) => fn(db)) as never);
 
-  db.$queryRaw.mockImplementation(async (...args: unknown[]) => {
+  db.$queryRaw.mockImplementation((...args: unknown[]) => {
     const { text, values } = statement(args);
     if (text.includes('FROM "Survey"')) {
       // The confirm step's capped list: the readable workspaces first (an administrator's predicate adds
@@ -97,7 +97,7 @@ export const setup = ({
         totalCount: number;
         hiddenCount: number;
       };
-      return workspaceIds.flatMap((workspaceId): TRow[] => {
+      const rows = workspaceIds.flatMap((workspaceId): TRow[] => {
         const ofWorkspace = surveys
           .filter((s) => s.targeted && s.workspaceId === workspaceId)
           .sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
@@ -131,21 +131,26 @@ export const setup = ({
           ...counts,
         }));
       });
+      return Promise.resolve(rows);
     }
     const [organizationId, ...ids] = values;
     if (text.includes('FROM "Workspace"')) {
       log.push(`lock workspaces ${ids.join(",")}`);
-      return workspaces
-        .filter((w) => w.organizationId === organizationId && ids.includes(w.id))
-        .map(({ id, contactDirectoryId }) => ({ id, contactDirectoryId }));
+      return Promise.resolve(
+        workspaces
+          .filter((w) => w.organizationId === organizationId && ids.includes(w.id))
+          .map(({ id, contactDirectoryId }) => ({ id, contactDirectoryId }))
+      );
     }
     if (text.includes('FROM "ContactDirectory"')) {
       log.push(`lock directory ${ids.join(",")}`);
-      return directories
-        .filter((d) => d.organizationId === organizationId && ids.includes(d.id))
-        .map(({ id, name, isArchived }) => ({ id, name, isArchived, updatedAt: UPDATED_AT }));
+      return Promise.resolve(
+        directories
+          .filter((d) => d.organizationId === organizationId && ids.includes(d.id))
+          .map(({ id, name, isArchived }) => ({ id, name, isArchived, updatedAt: UPDATED_AT }))
+      );
     }
-    throw new Error(`Unexpected SQL: ${text}`);
+    return Promise.reject(new Error(`Unexpected SQL: ${text}`));
   });
 
   const publicDirectory = ({ id, organizationId, name, matchingKey, isArchived }: TDirectoryRow) => ({
@@ -157,30 +162,30 @@ export const setup = ({
     createdAt: CREATED_AT,
     updatedAt: UPDATED_AT,
   });
-  db.contactDirectory.findMany.mockImplementation(async ({ where }: { where: { organizationId: string } }) =>
-    directories.filter((d) => d.organizationId === where.organizationId).map(publicDirectory)
+  db.contactDirectory.findMany.mockImplementation(({ where }: { where: { organizationId: string } }) =>
+    Promise.resolve(directories.filter((d) => d.organizationId === where.organizationId).map(publicDirectory))
   );
   db.contactDirectory.findFirst.mockImplementation(
-    async ({ where }: { where: { id?: string; organizationId: string; name?: unknown } }) => {
+    ({ where }: { where: { id?: string; organizationId: string; name?: unknown } }) => {
       // The case-insensitive name check: no clash in these tests.
-      if (where.name) return null;
+      if (where.name) return Promise.resolve(null);
       const found = directories.find((d) => d.id === where.id && d.organizationId === where.organizationId);
-      return found ? publicDirectory(found) : null;
+      return Promise.resolve(found ? publicDirectory(found) : null);
     }
   );
   db.contactDirectory.create.mockImplementation(
-    async ({ data }: { data: Omit<TDirectoryRow, "id" | "isArchived"> }) => {
+    ({ data }: { data: Omit<TDirectoryRow, "id" | "isArchived"> }) => {
       log.push("create directory");
       const created = { id: "clnewdir00000000000000000", isArchived: false, ...data };
       directories.push(created);
-      return { id: created.id };
+      return Promise.resolve({ id: created.id });
     }
   );
   db.contactDirectory.update.mockImplementation(
-    async ({ where, data }: { where: { id: string }; data: { name: string; isArchived: boolean } }) => {
+    ({ where, data }: { where: { id: string }; data: { name: string; isArchived: boolean } }) => {
       log.push(`update directory ${where.id} ${JSON.stringify(data)}`);
       Object.assign(directories.find((d) => d.id === where.id)!, data);
-      return { id: where.id };
+      return Promise.resolve({ id: where.id });
     }
   );
   db.contactAttributeKey.createMany.mockResolvedValue({ count: 5 });
@@ -191,27 +196,31 @@ export const setup = ({
   db.segment.updateMany.mockResolvedValue({ count: 0 });
   db.contact.updateMany.mockResolvedValue({ count: 0 });
   db.contact.findFirst.mockResolvedValue(null);
-  db.contact.groupBy.mockImplementation(async ({ where }: { where: { directoryId: unknown } }) =>
+  db.contact.groupBy.mockImplementation(({ where }: { where: { directoryId: unknown } }) =>
     // `directoryId: null` asks for a joining workspace's directoryless contacts: none here (integration test).
-    where.directoryId === null
-      ? []
-      : directories
-          .filter((d) => inIds(where.directoryId).includes(d.id) && (d.contacts ?? 0) > 0)
-          .map((d) => ({ directoryId: d.id, _count: { _all: d.contacts } }))
+    Promise.resolve(
+      where.directoryId === null
+        ? []
+        : directories
+            .filter((d) => inIds(where.directoryId).includes(d.id) && (d.contacts ?? 0) > 0)
+            .map((d) => ({ directoryId: d.id, _count: { _all: d.contacts } }))
+    )
   );
 
   db.workspace.findMany.mockImplementation(
-    async ({ where }: { where: { organizationId?: string; contactDirectoryId?: string } }) =>
-      workspaces
-        .filter((w) =>
-          where.contactDirectoryId === undefined
-            ? w.organizationId === where.organizationId
-            : w.contactDirectoryId === where.contactDirectoryId
-        )
-        .map(({ id, name, contactDirectoryId }) => ({ id, name, contactDirectoryId }))
+    ({ where }: { where: { organizationId?: string; contactDirectoryId?: string } }) =>
+      Promise.resolve(
+        workspaces
+          .filter((w) =>
+            where.contactDirectoryId === undefined
+              ? w.organizationId === where.organizationId
+              : w.contactDirectoryId === where.contactDirectoryId
+          )
+          .map(({ id, name, contactDirectoryId }) => ({ id, name, contactDirectoryId }))
+      )
   );
   db.workspace.updateMany.mockImplementation(
-    async ({
+    ({
       where,
       data,
     }: {
@@ -223,23 +232,25 @@ export const setup = ({
       );
       log.push(`set ${matches.map((w) => w.id).join(",")} to ${data.contactDirectoryId}`);
       for (const w of matches) w.contactDirectoryId = data.contactDirectoryId;
-      return { count: matches.length };
+      return Promise.resolve({ count: matches.length });
     }
   );
 
-  db.survey.findMany.mockImplementation(async ({ where }: { where: { workspaceId: unknown } }) =>
-    surveys
-      .filter((s) => s.targeted && inIds(where.workspaceId).includes(s.workspaceId))
-      .map(({ id, name, workspaceId, status }) => ({ id, name, workspaceId, status }))
+  db.survey.findMany.mockImplementation(({ where }: { where: { workspaceId: unknown } }) =>
+    Promise.resolve(
+      surveys
+        .filter((s) => s.targeted && inIds(where.workspaceId).includes(s.workspaceId))
+        .map(({ id, name, workspaceId, status }) => ({ id, name, workspaceId, status }))
+    )
   );
   db.survey.updateManyAndReturn.mockImplementation(
-    async ({ where, data }: { where: { workspaceId: unknown }; data: { status: string } }) => {
+    ({ where, data }: { where: { workspaceId: unknown }; data: { status: string } }) => {
       const paused = surveys.filter(
         (s) => s.targeted && s.status !== "completed" && inIds(where.workspaceId).includes(s.workspaceId)
       );
       log.push(`pause ${paused.map(({ id }) => id).join(",")}`);
       for (const s of paused) s.status = data.status;
-      return paused.map(({ id }) => ({ id }));
+      return Promise.resolve(paused.map(({ id }) => ({ id })));
     }
   );
 };

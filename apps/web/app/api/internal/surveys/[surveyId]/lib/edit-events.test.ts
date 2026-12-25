@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { captureSurveyEditDiffEvents } from "./edit-events";
 
-const mocks = vi.hoisted(() => ({ capturePostHogEvent: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  capturePostHogEvent: vi.fn<typeof import("@/lib/posthog").capturePostHogEvent>(),
+}));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: mocks.capturePostHogEvent }));
 vi.mock("server-only", () => ({}));
 

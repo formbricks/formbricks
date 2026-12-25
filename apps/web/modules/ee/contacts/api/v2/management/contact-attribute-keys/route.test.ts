@@ -12,8 +12,10 @@ const { mockAuthenticatedApiClient } = vi.hoisted(() => ({ mockAuthenticatedApiC
 vi.mock("@/modules/api/v2/auth/authenticated-api-client", () => ({
   authenticatedApiClient: mockAuthenticatedApiClient,
 }));
-vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: vi.fn(async () => undefined) }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: vi.fn(() => Promise.resolve()) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("@/modules/ee/contacts/api/v2/management/contact-attribute-keys/lib/contact-attribute-key", () => ({
   createContactAttributeKey: vi.fn(),
   getContactAttributeKeys: vi.fn(),

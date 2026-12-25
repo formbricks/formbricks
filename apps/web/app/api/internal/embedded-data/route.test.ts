@@ -22,6 +22,7 @@ import {
 import { describe, expect, test } from "vitest";
 import { EMBEDDED_DATA_KEY_MAX_LENGTH } from "@formbricks/types/embedded-data";
 import { AuthorizationError } from "@formbricks/types/errors";
+import { readJson } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { GET as USAGE } from "./[embeddedDataId]/usage/route";
 import { GET as LIST } from "./route";
@@ -106,7 +107,7 @@ describe("reads", () => {
 
 describe("workspace scope", () => {
   const withoutRequestId = async (response: Response) => {
-    const { requestId: _requestId, ...rest } = await response.json();
+    const { requestId: _requestId, ...rest } = await readJson(response);
     return rest;
   };
 

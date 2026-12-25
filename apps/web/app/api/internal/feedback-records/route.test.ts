@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AuthorizationError } from "@formbricks/types/errors";
 import { IDENTIFIER_MAX_LENGTH } from "@/app/api/internal/lib/limits";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { NO_CONFIG_ERROR } from "@/modules/hub/utils";
 import { DELETE, GET as RETRIEVE } from "./[recordId]/route";
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   deleteFeedbackRecord: vi.fn(),
   getContactIdsByUserIds: vi.fn(),
   applyRateLimit: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: vi.fn() }));
@@ -104,7 +104,7 @@ const refuse = (refused: string) =>
   });
 const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
 const withoutRequestId = async (response: Response) => {
-  const { requestId: _requestId, ...rest } = await response.json();
+  const { requestId: _requestId, ...rest } = await readJson(response);
   return rest;
 };
 

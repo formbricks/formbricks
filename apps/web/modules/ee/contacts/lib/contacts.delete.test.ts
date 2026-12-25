@@ -1,4 +1,5 @@
 import { mockContactId, mockPrismaContact, mockSurveyId, mockWorkspaceId } from "./__mocks__/contacts-setup";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
@@ -50,13 +51,13 @@ describe("Contacts Lib", () => {
       vi.mocked(prisma.workspace.findUniqueOrThrow, { partial: true }).mockResolvedValue({
         organizationId: "org-123",
       });
-      vi.mocked(deleteResponsesInTransaction).mockImplementation(async (_tx, where) => {
+      vi.mocked(deleteResponsesInTransaction).mockImplementation((_tx, where) => {
         const ids = (where.id as { in: string[] }).in;
-        return {
+        return Promise.resolve({
           deleted: ids.length,
           deletedIds: ids,
           bySurvey: [{ surveyId: mockSurveyId, responseIds: ids, fileUrls: [`/storage/${ids[0]}.png`] }],
-        };
+        });
       });
       vi.mocked(enqueueResponsesDeletionCleanups).mockResolvedValue({ drainNowIds: ["cleanup-1"] });
       vi.mocked(drainDeletionCleanups).mockResolvedValue({ done: 1, again: 0, failed: 0 });
@@ -81,22 +82,22 @@ describe("Contacts Lib", () => {
         responseRows(2)
       );
       const order: string[] = [];
-      vi.mocked(enqueueResponsesDeletionCleanups).mockImplementation(async () => {
+      vi.mocked(enqueueResponsesDeletionCleanups).mockImplementation(() => {
         order.push("enqueue");
-        return { drainNowIds: ["cleanup-1"] };
+        return Promise.resolve({ drainNowIds: ["cleanup-1"] });
       });
-      vi.mocked(prisma.contact.deleteMany).mockImplementation((async () => {
+      mockedPrisma(prisma).contact.deleteMany.mockImplementation(() => {
         order.push("deleteContact");
-        return { count: 1 };
-      }) as never);
+        return Promise.resolve({ count: 1 });
+      });
       vi.mocked(prisma.$transaction).mockImplementationOnce((async (run: (tx: unknown) => unknown) => {
         const result = await run(prisma);
         order.push("commit");
         return result;
       }) as never);
-      vi.mocked(drainDeletionCleanups).mockImplementation(async () => {
+      vi.mocked(drainDeletionCleanups).mockImplementation(() => {
         order.push("drain");
-        return { done: 1, again: 0, failed: 0 };
+        return Promise.resolve({ done: 1, again: 0, failed: 0 });
       });
 
       await deleteContactInWorkspace(mockContactId, mockWorkspaceId);

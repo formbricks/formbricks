@@ -15,8 +15,8 @@ describe("findApiKeyWorkspaceOnDirectory", () => {
   test("returns the first of the key's workspaces on the directory that it may act on", async () => {
     vi.mocked(getWorkspacesOnDirectory).mockResolvedValue(["ws-a", "ws-b"]);
     // Read-only on A, manage on B: a delete goes through B.
-    vi.mocked(can).mockImplementation(
-      async (_actor, _action, resource) => "id" in resource && resource.id === "ws-b"
+    vi.mocked(can).mockImplementation((_actor, _action, resource) =>
+      Promise.resolve("id" in resource && resource.id === "ws-b")
     );
 
     await expect(

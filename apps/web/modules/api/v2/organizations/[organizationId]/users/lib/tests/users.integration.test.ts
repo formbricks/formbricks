@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { assert, beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { deleteMembership } from "@/modules/organization/settings/teams/lib/membership";
@@ -24,13 +24,11 @@ describe("createUser duplicate handling vs real Postgres (ENG-1801)", () => {
     expect(first.ok).toBe(true);
 
     const second = await createUser({ name: "Second", email, role: "member" }, org.id);
-    expect(second.ok).toBe(false);
-    if (!second.ok) {
-      expect(second.error.type).toBe("conflict");
-      expect(second.error.details).toEqual([
-        { field: "email", issue: "A user with this email already exists" },
-      ]);
-    }
+    assert.isFalse(second.ok);
+    expect(second.error.type).toBe("conflict");
+    expect(second.error.details).toEqual([
+      { field: "email", issue: "A user with this email already exists" },
+    ]);
   });
 });
 
@@ -123,8 +121,8 @@ describe("updateUser on a user who belongs to several organizations vs real Post
 
     const result = await updateUser({ email, isActive: true }, orgA.id);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.type).toBe("conflict");
+    assert.isFalse(result.ok);
+    expect(result.error.type).toBe("conflict");
     const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(after.isActive).toBe(false);
     expect(after.reactivatedAt).toBeNull();
@@ -135,11 +133,9 @@ describe("updateUser on a user who belongs to several organizations vs real Post
 
     const result = await updateUser({ email, name: "Renamed By A" }, orgA.id);
 
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.type).toBe("conflict");
-      expect(result.error.details?.map(({ field }) => field)).toEqual(["name"]);
-    }
+    assert.isFalse(result.ok);
+    expect(result.error.type).toBe("conflict");
+    expect(result.error.details?.map(({ field }) => field)).toEqual(["name"]);
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).name).toBe("Original Name");
   });
 
@@ -205,8 +201,8 @@ describe("updateUser on a user who belongs to several organizations vs real Post
     expect(blocked).toBe(true);
 
     const result = await deactivating;
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.type).toBe("conflict");
+    assert.isFalse(result.ok);
+    expect(result.error.type).toBe("conflict");
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).isActive).toBe(true);
   });
 
@@ -438,14 +434,10 @@ describe("updateUser deactivating an organization's owners vs real Postgres (ENG
       ]);
 
       expect(await activeOwners(org.id)).toBe(1);
-      const patchSucceeded = patched.status === "fulfilled" && patched.value.ok;
-      expect(patchSucceeded).toBe(removed.status === "rejected");
-      if (!patchSucceeded) {
-        expect(patched).toMatchObject({
-          status: "fulfilled",
-          value: { ok: false, error: { type: "conflict" } },
-        });
-      }
+      expect(patched).toMatchObject({
+        status: "fulfilled",
+        value: removed.status === "rejected" ? { ok: true } : { ok: false, error: { type: "conflict" } },
+      });
     }
   });
 });

@@ -34,11 +34,11 @@ const json = (body: unknown, status = 200): Response =>
 
 /** Answers `fetch` by method and URL, so an extra refetch gets its route's answer rather than another's. */
 const routeFetch = (routes: Record<string, Response[]>) =>
-  vi.mocked(global.fetch).mockImplementation(async (input, init) => {
+  vi.mocked(global.fetch).mockImplementation((input, init) => {
     const key = `${init?.method ?? "GET"} ${requestUrl(input)}`;
     const answers = routes[key];
-    if (!answers) throw new Error(`Unexpected request: ${key}`);
-    return (answers.length > 1 ? answers.shift()! : answers[0]).clone();
+    if (!answers) return Promise.reject(new Error(`Unexpected request: ${key}`));
+    return Promise.resolve((answers.length > 1 ? answers.shift()! : answers[0]).clone());
   });
 
 const requests = (method: string, url: string) =>

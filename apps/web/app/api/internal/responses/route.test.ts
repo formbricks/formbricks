@@ -1,3 +1,4 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { DatabaseError, ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
@@ -7,9 +8,9 @@ import { DELETE as DELETE_RESPONSE, GET } from "./[responseId]/route";
 import { DELETE as DELETE_TAG, PUT } from "./[responseId]/tags/[tagId]/route";
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<TApplyRateLimitStub>(),
   queueAuditEvent: vi.fn(),
   revalidatePath: vi.fn(),
   getResponse: vi.fn(),

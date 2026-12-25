@@ -23,5 +23,5 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
 }));
 
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  getWorkspaceContactDirectory: vi.fn(async () => ({ id: "cldirectory0000000000001" })),
+  getWorkspaceContactDirectory: vi.fn(() => Promise.resolve({ id: "cldirectory0000000000001" })),
 }));

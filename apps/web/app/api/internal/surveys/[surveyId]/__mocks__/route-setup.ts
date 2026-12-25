@@ -1,3 +1,4 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import {
   SAVED_SURVEY_ID as SURVEY_ID,
   SAVED_SURVEY_WORKSPACE_ID as WORKSPACE_ID,
@@ -18,11 +19,11 @@ const mocks = vi.hoisted(() => {
   };
   return {
     constants,
-    can: vi.fn(),
+    can: vi.fn<typeof import("@/lib/authorization").can>(),
     getSession: vi.fn(),
-    applyRateLimit: vi.fn(),
+    applyRateLimit: vi.fn<TApplyRateLimitStub>(),
     queueAuditEvent: vi.fn(),
-    capturePostHogEvent: vi.fn(),
+    capturePostHogEvent: vi.fn<typeof import("@/lib/posthog").capturePostHogEvent>(),
     revalidatePath: vi.fn(),
     getOrganizationIdFromSurveyId: vi.fn(),
     getWorkspaceIdFromSurveyId: vi.fn(),

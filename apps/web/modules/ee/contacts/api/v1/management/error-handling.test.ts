@@ -31,16 +31,17 @@ vi.mock("./contact-attribute-keys/lib/contact-attribute-keys", () => ({
 }));
 
 vi.mock("@/app/api/v1/management/lib/workspace-resolver", () => ({
-  resolveBodyIds: async (body: Record<string, unknown>) => ({
-    ok: true,
-    body: { ...body, workspaceId: "workspace-1" },
-    alreadyAuthorized: true,
-  }),
+  resolveBodyIds: (body: Record<string, unknown>) =>
+    Promise.resolve({
+      ok: true,
+      body: { ...body, workspaceId: "workspace-1" },
+      alreadyAuthorized: true,
+    }),
 }));
 
 // The workspace has a contact directory; the no-directory answer is covered by the route's own test.
 vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
-  requireWorkspaceContactDirectory: async () => ({ id: "directory-1", matchingKey: "email" }),
+  requireWorkspaceContactDirectory: () => Promise.resolve({ id: "directory-1", matchingKey: "email" }),
 }));
 
 vi.mock("./contact-attributes/lib/contact-attributes", () => ({

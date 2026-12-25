@@ -10,8 +10,10 @@ import { GET } from "./route";
 vi.mock("@/app/lib/api/with-api-logging", () => ({
   withV1ApiWrapper: ({ handler }: { handler: unknown }) => handler,
 }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: vi.fn(async () => true) }));
-vi.mock("./lib/contacts", () => ({ getContacts: vi.fn(async () => []) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(true)),
+}));
+vi.mock("./lib/contacts", () => ({ getContacts: vi.fn(() => Promise.resolve([])) }));
 // The real directory resolver runs over this read.
 vi.mock("@formbricks/database", () => ({ prisma: { workspace: { findUnique: vi.fn() } } }));
 
