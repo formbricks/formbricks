@@ -428,6 +428,60 @@ describe("ResponseQueue", () => {
     expect(apiMock.updateResponse.mock.lastCall?.[0]).not.toHaveProperty("requestContinueKey");
   });
 
+  describe("telling the host about a save (ADR 0119)", () => {
+    const onResponseSaved = vi.fn();
+    const partial = { ...responseUpdate, finished: false };
+
+    beforeEach(() => {
+      onResponseSaved.mockReset();
+      queue.config.onResponseSaved = onResponseSaved;
+    });
+
+    test("hands over the key of the create, and reports every later save without one", async () => {
+      apiMock.createResponse.mockResolvedValue({
+        ok: true,
+        data: { id: "newid", continueKey: "newid.k", quotaFull: false },
+      });
+      await queue.sendResponse(partial);
+      expect(onResponseSaved).toHaveBeenLastCalledWith({ continueKey: "newid.k", finished: false });
+
+      surveyState.responseId = "newid";
+      apiMock.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
+      await queue.sendResponse(partial);
+      expect(onResponseSaved).toHaveBeenLastCalledWith({ finished: false });
+
+      await queue.sendResponse(responseUpdate);
+      expect(onResponseSaved).toHaveBeenLastCalledWith({ finished: true });
+      expect(onResponseSaved).toHaveBeenCalledTimes(3);
+    });
+
+    test("reports the end when a quota ends the survey", async () => {
+      const quota = { id: "q1", action: "endSurvey", endingCardId: "e1" };
+      apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid", quotaFull: true, quota } });
+
+      await queue.sendResponse(partial);
+
+      expect(onResponseSaved).toHaveBeenCalledWith({ finished: true });
+    });
+
+    test("says nothing about a save that failed", async () => {
+      apiMock.createResponse.mockResolvedValue({ ok: false, error: { code: "network_error", status: 500 } });
+
+      await queue.sendResponse(partial);
+
+      expect(onResponseSaved).not.toHaveBeenCalled();
+    });
+
+    test("a host that throws does not turn the save into a failure", async () => {
+      onResponseSaved.mockImplementation(() => {
+        throw new Error("host");
+      });
+      apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+
+      expect((await queue.sendResponse(partial)).ok).toBe(true);
+    });
+  });
+
   test("without an invite, no token is sent", async () => {
     apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
     await queue.sendResponse(responseUpdate);

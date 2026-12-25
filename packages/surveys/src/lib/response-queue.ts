@@ -1,5 +1,6 @@
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { ApiErrorResponse } from "@formbricks/types/errors";
+import type { TSurveyResponseSave } from "@formbricks/types/formbricks-surveys";
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
@@ -558,6 +559,7 @@ export class ResponseQueue {
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     try {
       let response;
+      let continueKey: string | undefined;
       if (state.responseId !== null) {
         response = await this.api.updateResponse({
           ...responseUpdate,
@@ -595,12 +597,21 @@ export class ResponseQueue {
           return err(response.error);
         }
 
+        continueKey = response.data.continueKey;
         state.updateResponseId(response.data.id);
         state.disableBootstrapResponseCreate();
         if (state === this.surveyState) {
           this.config.onResponseCreated?.(response.data.id);
           this.config.setSurveyState?.(state);
         }
+      }
+
+      if (state === this.surveyState) {
+        const isEndedByQuota = response.data.quotaFull && response.data.quota.action === "endSurvey";
+        this.reportSave({
+          ...(continueKey && { continueKey }),
+          finished: responseUpdate.finished || isEndedByQuota,
+        });
       }
 
       // Check for quota-full response
@@ -621,6 +632,15 @@ export class ResponseQueue {
         message: "An error occurred while sending the response.",
         status: 500,
       });
+    }
+  }
+
+  /** Tells the host a save was stored. Its own failure never makes the save look failed. */
+  private reportSave(save: TSurveyResponseSave): void {
+    try {
+      this.config.onResponseSaved?.(save);
+    } catch (error) {
+      console.error("Formbricks: onResponseSaved handler threw", error);
     }
   }
 

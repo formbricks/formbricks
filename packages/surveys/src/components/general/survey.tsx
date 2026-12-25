@@ -50,6 +50,7 @@ export function Survey({
   onRetry,
   onDisplayCreated,
   onResponseCreated,
+  onResponseSaved,
   onOpenExternalURL,
   isRedirectDisabled = false,
   prefillResponseData,
@@ -270,6 +271,7 @@ export function Survey({
               console.error("Formbricks: onResponseCreated handler threw", error);
             }
           },
+          onResponseSaved: (save) => void onResponseSaved?.(save),
         },
         surveyState
       );
@@ -285,6 +287,7 @@ export function Survey({
     offlinePersistEnabled,
     persistSurveyStateSnapshot,
     triggerResponseCreatedOnce,
+    onResponseSaved,
     setBlockId,
     survey.id,
     displayKeyRef,

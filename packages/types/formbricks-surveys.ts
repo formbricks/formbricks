@@ -143,6 +143,14 @@ export interface SurveyModalProps extends SurveyBaseProps {
   placement: "bottomLeft" | "bottomRight" | "topLeft" | "topRight" | "center";
 }
 
+/** One stored save, as `onResponseSaved` reports it. */
+export interface TSurveyResponseSave {
+  /** Only from the save that created the response, when the server gave a key. Never log it. */
+  continueKey?: string;
+  /** This save finished the response, or a quota it filled ended the survey. */
+  finished: boolean;
+}
+
 export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUpload"> {
   appUrl?: string;
   workspaceId?: string;
@@ -158,6 +166,12 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
    * session replays); in preview mode it fires at submit time with no id, since nothing is stored.
    */
   onResponseCreated?: (responseId?: string) => void | Promise<void>;
+  /**
+   * Fires on every save the server stored, for a host that keeps this browser's key (Finish later, ADR
+   * 0119). Never in preview mode. The promise says whether the browser holds the key for this response now;
+   * a host that keeps none returns nothing.
+   */
+  onResponseSaved?: (save: TSurveyResponseSave) => void | Promise<boolean>;
   onFileUpload?: (file: TJsFileUploadParams["file"], config?: TUploadFileConfig) => Promise<string>;
   onOpenExternalURL?: (url: string) => void | Promise<void>;
   /** Notifies the host where the survey card is, and `null` once no card is on screen (while it
@@ -233,7 +247,7 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
    * block is drawn the survey replays itself from the start over them, with the function the Next
    * button uses, and opens on the first block on that path that was never submitted, without the
    * welcome card. `startAtQuestionId`, `prefillResponseData` and `skipPrefilled` are then ignored. Only
-   * the link and invite pages set it.
+   * the link and invite pages and the web SDK set it.
    */
   continuedResponse?: TSurveyContinuedResponse;
   isWebEnvironment?: boolean;

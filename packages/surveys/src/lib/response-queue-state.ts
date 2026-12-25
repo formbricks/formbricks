@@ -1,5 +1,6 @@
 import type { Result } from "@formbricks/types/error-handlers";
 import type { ApiErrorResponse } from "@formbricks/types/errors";
+import type { TSurveyResponseSave } from "@formbricks/types/formbricks-surveys";
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
@@ -20,6 +21,7 @@ export interface QueueConfig {
    */
   displayKey?: string;
   onResponseCreated?: (responseId: string) => void;
+  onResponseSaved?: (save: TSurveyResponseSave) => void;
   onResponseSendingFailed?: (responseUpdate: TResponseUpdate, errorCode?: TResponseErrorCodesEnum) => void;
   onResponseSendingFinished?: () => void;
   onQuotaFull?: (quotaInfo: TQuotaFullResponse) => void;

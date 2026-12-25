@@ -25,6 +25,8 @@ type TResponseQuota = TResponseCreateResponseQuotaFull | TResponseCreateResponse
 
 type TResponseCreateResponse = {
   id: string;
+  /** Only when the create asked for one and the server gives one; see `requestContinueKey`. */
+  continueKey?: string;
 } & TResponseQuota;
 
 type TResponseUpdateResponse = Record<string, unknown> & TResponseQuota;
