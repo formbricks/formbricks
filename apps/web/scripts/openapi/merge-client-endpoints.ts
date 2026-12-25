@@ -494,7 +494,7 @@ const v1ClientEndpoints = {
 const openapiContent = fs.readFileSync(0, "utf8");
 
 // Parse the YAML content
-const openapiDoc: { paths: Record<string, unknown> } = yaml.parse(openapiContent);
+const openapiDoc = yaml.parse(openapiContent) as { paths: Record<string, unknown> };
 
 // Merge the v1 client endpoints into the parsed content
 openapiDoc.paths = {

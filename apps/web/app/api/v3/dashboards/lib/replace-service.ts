@@ -600,7 +600,12 @@ export const replaceDashboardRow = (input: TReplaceInput): Promise<TDashboardRep
           filters: stored.filters,
           // As the API reads a page, so the audit's before and after compare field by field.
           pages: previousPages.map(({ teamIds, ...page }) => ({ ...page, ...toLimitFields(teamIds) })),
-          widgets: stored.widgets.map(({ id, pageId, layout, order }) => ({ id, pageId, layout, order })),
+          widgets: stored.widgets.map(({ id, pageId, layout, order }) => ({
+            id,
+            pageId,
+            layout: layout as unknown,
+            order,
+          })),
         },
       };
     }, REPLACE_TRANSACTION_OPTIONS)

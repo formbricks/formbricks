@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import {
   type TWorkflowIdInput,
+  type TWorkflowSampleData,
   type TWorkflowSampleList,
   WORKFLOW_SAMPLE_LAST_CALL_SOURCE,
 } from "@formbricks/workflows";
@@ -40,7 +41,7 @@ export const listWorkflowSamples = async ({
     });
     const data: TWorkflowSampleList = rows.map((row) => ({
       source: row.source,
-      sample: row.sample,
+      sample: row.sample as TWorkflowSampleData,
       updatedAt: row.updatedAt.toISOString(),
     }));
     return successResponse(data, { requestId });

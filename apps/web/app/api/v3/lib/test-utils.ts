@@ -3,8 +3,10 @@ import type { ProblemBody } from "./problem-response";
 
 /** Read either a success or a problem. Each operation checks its own data payload. */
 export const readJson = async (response: Response) => {
-  const body: Partial<ProblemBody> & { data?: unknown; meta?: Record<string, unknown> } =
-    await response.json();
+  const body = (await response.json()) as Partial<ProblemBody> & {
+    data?: unknown;
+    meta?: Record<string, unknown>;
+  };
   return body;
 };
 

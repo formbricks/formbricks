@@ -325,7 +325,7 @@ export const duplicateDashboardRow = ({
         pageId: id,
         kind: widget.kind,
         chartId: widget.chartId,
-        content: widget.content ?? Prisma.DbNull,
+        content: (widget.content as Prisma.JsonValue) ?? Prisma.DbNull,
         // An unreadable stored layout is copied as the size it is drawn at, so the copy looks the same.
         layout: parseStoredLayout(widget.layout),
         order,

@@ -1413,7 +1413,7 @@ const fetchResponsesForSummary = async (
       language: responsePrisma.language,
       ttc: (responsePrisma.ttc ?? {}) as TResponseTtc,
       finished: responsePrisma.finished,
-      notShown: responsePrisma.notShown,
+      notShown: responsePrisma.notShown as TResponseNotShown | null,
     }));
 
     return transformedResponses;

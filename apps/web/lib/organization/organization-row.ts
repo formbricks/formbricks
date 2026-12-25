@@ -50,9 +50,9 @@ export const mapOrganizationBilling = (
 
   return {
     stripeCustomerId: billing.stripeCustomerId,
-    limits: billing.limits,
+    limits: billing.limits as TOrganizationBilling["limits"],
     usageCycleAnchor: billing.usageCycleAnchor,
-    ...(billing.stripe == null ? {} : { stripe: billing.stripe }),
+    ...(billing.stripe == null ? {} : { stripe: billing.stripe as TOrganizationBilling["stripe"] }),
   };
 };
 

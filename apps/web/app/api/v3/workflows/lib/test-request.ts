@@ -182,7 +182,7 @@ export const sendWorkflowTestRequest = async ({
       throw new WorkflowInvalidStateError("Archived workflows are read-only; unarchive before editing.");
     }
 
-    const definition: TWorkflowDefinition = workflow.definition;
+    const definition = workflow.definition as TWorkflowDefinition;
     const savedNode = definition.nodes.find((node) => node.id === params.stepId);
     if (!savedNode || !isHttpRequestNode(savedNode)) {
       return problemNotFound(requestId, "HTTP request step", params.stepId, instance);

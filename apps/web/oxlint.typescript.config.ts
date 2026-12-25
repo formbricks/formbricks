@@ -10,7 +10,7 @@ export const typescriptOverrides: OxlintOverride[] = [
      */
     files: ["**/*.{ts,tsx,mts,cts}"],
     rules: {
-      // 1,807: mostly test mocks typed through vi.fn() without a signature.
+      // Only tests still have a backlog (ENG-8580, ENG-8581).
       "typescript/no-unsafe-assignment": "off",
       // Only tests and Playwright still have a backlog (ENG-8582).
       "typescript/no-unsafe-member-access": "off",
@@ -69,17 +69,12 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/no-unsafe-return": "off" },
   },
   {
-    // Enforce safe assignments in module source while tests still depend on untyped mocks (ENG-8580).
-    files: ["modules/**/*.{ts,tsx,mts,cts}"],
-    excludeFiles: [...TEST_FILES, "**/playwright/**"],
-    rules: { "typescript/no-unsafe-assignment": "error" },
-  },
-  {
-    // Check arguments and member access in source files (ENG-7413, ENG-8582).
+    // Tests still rely on untyped mocks.
     files: ["**/*.{ts,tsx,mts,cts}"],
     excludeFiles: [...TEST_FILES, "**/playwright/**"],
     rules: {
       "typescript/no-unsafe-argument": "error",
+      "typescript/no-unsafe-assignment": "error",
       "typescript/no-unsafe-member-access": "error",
     },
   },
