@@ -1,9 +1,11 @@
 import { getContinuedLanguage } from "@formbricks/i18n-utils/survey-language-match";
 import { httpRequest } from "@/bridge/http";
+import { startTimer } from "@/bridge/timers";
 import type { TSurveyProps } from "@/bridge/types";
 import { Config } from "@/lib/common/config";
-import { isNowExpired } from "@/lib/common/utils";
+import { filterSurveys, isNowExpired } from "@/lib/common/utils";
 import { getOpenSurveyIds, getShowSurveyId } from "@/lib/survey/show";
+import { getActiveState } from "@/lib/workspace/active-state";
 import type { TResponseInProgress, TWorkspaceStateSurvey } from "@/types/config";
 import type { TDebugFetchError } from "@/types/debug";
 import { type Result, err, ok } from "@/types/error";
@@ -68,6 +70,14 @@ const getSaved = (): TResponseInProgress[] =>
 const getHeld = (surveyId: string): TResponseInProgress | undefined =>
   cookies.get(surveyId) ?? getSaved().find((entry) => entry.surveyId === surveyId);
 
+/** A key whose time is still running, for a survey that has Finish later on. */
+const getValid = (surveyId: string): TResponseInProgress | undefined => {
+  const held = getHeld(surveyId);
+  return held && isFinishLaterOn(surveyId) && !isNowExpired(new Date(held.expiresAt)) ? held : undefined;
+};
+
+export const holdsKey = (surveyId: string): boolean => getValid(surveyId) !== undefined;
+
 const isSame = (before: TResponseInProgress | undefined, after: TResponseInProgress | null): boolean =>
   before?.key === after?.key &&
   before?.lastAnsweredAt === after?.lastAnsweredAt &&
@@ -94,9 +104,20 @@ const writeCookie = (surveyId: string, entry: TResponseInProgress | null): void 
   sendWebMessage({ type: "inProgress.cookie", surveyId, value });
 };
 
+/** Which surveys can show depends on the keys this browser holds. */
+const refilterSurveys = (): void => {
+  const config = Config.getInstance().get();
+  const filteredSurveys = filterSurveys(getActiveState(config), config.user);
+  const toIds = (surveys: readonly { id: string }[]): string => surveys.map(({ id }) => id).join();
+  if (toIds(filteredSurveys) !== toIds(config.filteredSurveys)) {
+    Config.getInstance().update({ ...config, filteredSurveys });
+  }
+};
+
 const drop = (surveyId: string): void => {
   writeSaved(surveyId, null);
   writeCookie(surveyId, null);
+  refilterSurveys();
 };
 
 /** Keeps the key where, and as long as, the survey's setting says now: not when it is off, or that end is over. */
@@ -108,6 +129,7 @@ const keep = (surveyId: string, key: string, lastAnsweredAt: number): string | n
   const isCookie = duration === "browserClose";
   writeSaved(surveyId, isCookie ? null : entry);
   writeCookie(surveyId, isCookie ? entry : null);
+  refilterSurveys();
   return entry && key;
 };
 
@@ -133,9 +155,9 @@ export const handleResponseSaved = (showId: string, message: Record<string, unkn
 };
 
 /**
- * After setup and every refresh of the Targeting list: a key whose time ran out goes, and a time the creator
- * changed counts from the last save. A survey that left the list, a paused one say, can come back: its key
- * stays until its end. One on screen is left alone, since its next save settles it.
+ * After setup, every refresh of the Targeting list and every tracked action: a key whose time ran out goes,
+ * and a time the creator changed counts from the last save. A survey that left the list, a paused one say, can
+ * come back: its key stays until its end. One on screen is left alone, since its next save settles it.
  */
 export const reconcileInProgress = (): void => {
   if (!Config.getInstance().peek()?.targeting) return;
@@ -198,8 +220,8 @@ export const fetchWithEarlierAnswers = async (
   surveyId: string,
   fetching: Promise<Result<TWorkspaceStateSurvey, TDebugFetchError>>
 ): Promise<Result<TWorkspaceStateSurvey, TDebugFetchError>> => {
-  const held = getHeld(surveyId);
-  if (!held || !isFinishLaterOn(surveyId) || isNowExpired(new Date(held.expiresAt))) return fetching;
+  const held = getValid(surveyId);
+  if (!held) return fetching;
   const [survey, continuation] = await Promise.all([fetching, fetchContinuation(surveyId, held.key)]);
   if (!survey.ok) return survey;
   if (!continuation.ok) return err(continuation.error);
@@ -219,9 +241,16 @@ export const getShownLanguage = (survey: TContinuedSurvey, languageCode: string)
 const isEmbeddedValue = (value: unknown): boolean =>
   typeof value === "string" || typeof value === "number" || Array.isArray(value);
 
+/** This page's hidden fields of each survey shown, which a continued response's own replace until a Restart. */
+const pageHiddenFields = new Map<string, TSurveyProps["hiddenFieldsRecord"]>();
+
 /** The renderer props of Finish later: whether to ask for a key, and what the survey continues. */
-export const getFinishLaterProps = (survey: TContinuedSurvey): Partial<TSurveyProps> => {
+export const getFinishLaterProps = (
+  survey: TContinuedSurvey,
+  hiddenFieldsRecord: TSurveyProps["hiddenFieldsRecord"]
+): Partial<TSurveyProps> => {
   const continuation = survey[CONTINUATION];
+  pageHiddenFields.set(survey.id, hiddenFieldsRecord);
   return {
     ...(isFinishLaterOn(survey.id) && { requestContinueKey: true }),
     // Not when the response was finished, or the visitor logged out, since the fetch.
@@ -234,6 +263,42 @@ export const getFinishLaterProps = (survey: TContinuedSurvey): Partial<TSurveyPr
         ),
       }),
   };
+};
+
+const RESTART_RETRY_MS = 1_000;
+
+/** Ends the key on the server, so the answers can't be opened with it again. Repeated once, like a page load. */
+const endKey = async (surveyId: string, key: string, retries = 1): Promise<boolean> => {
+  const { appUrl, workspaceId } = Config.getInstance().get();
+  const response = await httpRequest({
+    method: "POST",
+    url: `${appUrl}/api/v2/client/${workspaceId}/survey-restarts`,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ surveyId, key }),
+  });
+  if (response.ok && response.status < 500) return response.status === 200;
+  if (retries === 0) return false;
+  await new Promise<void>((resolve) => {
+    startTimer(resolve, RESTART_RETRY_MS);
+  });
+  return endKey(surveyId, key, retries - 1);
+};
+
+/**
+ * `survey.restart` (ADR 0122): the response stays as a partial one, and the next answer creates a new one.
+ * Always answered. The key stays when the server could not end it, so the visitor can try again.
+ */
+export const handleRestart = async (showId: string): Promise<void> => {
+  const surveyId = getShowSurveyId(showId);
+  const key = surveyId && getHeld(surveyId)?.key;
+  const isRestarted = !!surveyId && (!key || (await endKey(surveyId, key)));
+  if (isRestarted && key && getHeld(surveyId)?.key === key) drop(surveyId);
+  sendWebMessage({
+    type: "survey.restarted",
+    id: showId,
+    isRestarted,
+    ...(isRestarted && { hiddenFieldsRecord: pageHiddenFields.get(surveyId) }),
+  });
 };
 
 /** Logout and a user switch: the saved keys went with the user's data, the cookies go here. */

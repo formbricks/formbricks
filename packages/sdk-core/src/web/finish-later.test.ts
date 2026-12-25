@@ -1,119 +1,33 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { APP_URL, WORKSPACE_ID, inMinutes, makeUserState } from "@/tests/fixtures";
+import { type THarness, type THttpReply, createHarness, isSurveyRequest } from "@/tests/harness";
 import {
-  APP_URL,
-  WORKSPACE_ID,
-  environmentBody,
-  inMinutes,
-  makeSurvey,
-  makeTargetingList,
-  makeUserState,
-} from "@/tests/fixtures";
-import {
-  type THarness,
-  type THttpReply,
-  createHarness,
-  isSurveyRequest,
-  isTargetingRequest,
-} from "@/tests/harness";
-import type { TWorkspaceStateSurvey } from "@/types/config";
+  DAY_MS,
+  EARLIER,
+  HOUR_MS,
+  KEY,
+  RESPONSE_ID,
+  comeBack,
+  continueWith,
+  cookieWrites,
+  held,
+  isContinueRequest,
+  isRestartRequest,
+  leaveUnfinished,
+  loadPage,
+  save,
+  savedBy,
+  survey,
+  track,
+} from "@/web/tests/finish-later-fixtures";
 import { feedbackButton, popup, sentEvents } from "@/web/tests/popup-fixtures";
-import { DESKTOP, FRESH_STORAGE, PAGE, webMessages } from "@/web/tests/web-harness";
+import { PAGE, webMessages } from "@/web/tests/web-harness";
 
 /*
  * Finish later on a website (ENG-8577, ADR 0119-0121): the browser keeps the key of the response in progress
  * and continues it when the survey shows again. The fake shell reports each stored save
  * (`survey.responseSaved`), as the renderer does.
  */
-
-const HOUR_MS = 60 * 60_000;
-const DAY_MS = 24 * HOUR_MS;
-const RESPONSE_ID = "response-1";
-const KEY = `${RESPONSE_ID}.secret`;
-
-const survey = (
-  duration: string | null = "1w",
-  overrides: Partial<TWorkspaceStateSurvey> = {}
-): TWorkspaceStateSurvey =>
-  makeSurvey({
-    questions: [{ id: "q1" }],
-    ...(duration && { finishLater: { enabled: true, duration } }),
-    ...overrides,
-  });
-
-const isContinueRequest = ({ method, url }: { method: string; url: string }): boolean =>
-  method === "POST" && url === `${APP_URL}/api/v2/client/${WORKSPACE_ID}/survey-continuations`;
-
-const EARLIER = {
-  continuedResponse: { id: RESPONSE_ID, data: { q1: "Earlier" }, ttc: {}, language: "de-DE" },
-  embeddedData: { plan: "pro", broken: { nested: true } },
-};
-const continueWith = (data: unknown): THttpReply => ({ status: 200, body: JSON.stringify({ data }) });
-
-/** What a browser holds from one page load to the next. */
-interface TBrowser {
-  saved?: string | null;
-  inProgress?: Record<string, string>;
-}
-
-const loadPage = async (
-  surveys: TWorkspaceStateSurvey[],
-  { saved = null, inProgress = {} }: TBrowser = {},
-  { reply = continueWith(EARLIER), listed = {} }: { reply?: THttpReply; listed?: object } = {}
-): Promise<THarness> => {
-  const harness = await createHarness({ build: "web" });
-  harness.serveTargeting({ surveys });
-  const list = makeTargetingList({ surveys });
-  harness.route(isTargetingRequest, () => ({
-    status: 200,
-    body: environmentBody({ ...list, data: { ...list.data, ...listed } }),
-  }));
-  harness.route(isContinueRequest, () => reply);
-  harness.start({ platform: "web-shell", saved });
-  harness.receive({ type: "web.start", device: DESKTOP, page: PAGE, stored: FRESH_STORAGE, inProgress });
-  expect(await harness.run("setup", { workspaceId: WORKSPACE_ID, appUrl: APP_URL })).toMatchObject({
-    ok: true,
-  });
-  await harness.run("checkPageUrl", { url: PAGE.url });
-  return harness;
-};
-
-const track = (harness: THarness) => harness.run("track", { code: "checkout" });
-
-const save = (
-  harness: THarness,
-  message: { responseId?: string; continueKey?: string; finished?: boolean } = {}
-): void => {
-  const id = harness.showIdOf("survey-1");
-  harness.receive({ type: "survey.responseSaved", id, responseId: RESPONSE_ID, finished: false, ...message });
-};
-
-const held = (harness: THarness): unknown =>
-  (harness.lastSaved()?.user as { data?: { responsesInProgress?: unknown } } | undefined)?.data
-    ?.responsesInProgress;
-
-/** The cookies the shell was told to write, as survey ID → value (`null` for one removed). */
-const cookieWrites = (harness: THarness) =>
-  webMessages(harness, "inProgress.cookie").map(({ surveyId, value }) => [surveyId, value]);
-
-const savedBy = (harness: THarness): string | null => harness.messages("storage.save").at(-1)?.value ?? null;
-
-/** A visitor who answered the first page of `survey-1` and left. */
-const leaveUnfinished = async (duration = "1w"): Promise<string | null> => {
-  const harness = await loadPage([survey(duration)]);
-  await track(harness);
-  save(harness, { continueKey: KEY });
-  return savedBy(harness);
-};
-
-/** The visitor's next page load, once the script's Targeting list is refreshed. */
-const comeBack = async (
-  saved: string | null,
-  surveys: TWorkspaceStateSurvey[],
-  { afterMs = 2 * HOUR_MS, listed }: { afterMs?: number; listed?: object } = {}
-): Promise<THarness> => {
-  vi.setSystemTime(Date.now() + afterMs);
-  return loadPage(surveys, { saved }, { listed });
-};
 
 beforeEach(() => {
   vi.setSystemTime(new Date("2027-01-10T12:00:00.000Z"));
@@ -360,6 +274,68 @@ describe("coming back", () => {
     expect(harness.requests(isContinueRequest)).toEqual([]);
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
     expect(savedBy(harness)).not.toContain(KEY);
+  });
+});
+
+describe("Restart", () => {
+  const ENDED: THttpReply = { status: 200, body: JSON.stringify({ data: {} }) };
+  const continued = async (reply: THttpReply, duration = "1w"): Promise<THarness> => {
+    const harness = await loadPage([survey(duration)], { saved: await leaveUnfinished(duration) });
+    harness.route(isRestartRequest, () => reply);
+    await harness.run("setEmbeddedData", { data: { page: "pricing" } });
+    await track(harness);
+    return harness;
+  };
+  const restart = async (harness: THarness) => {
+    harness.receive({ type: "survey.restart", id: harness.showIdOf("survey-1") });
+    await harness.advance(2_000);
+    return webMessages(harness, "survey.restarted");
+  };
+
+  test("ends the key on the server and here, and starts over with this page's Embedded Data", async () => {
+    const harness = await continued(ENDED);
+    const id = harness.showIdOf("survey-1");
+
+    expect(await restart(harness)).toEqual([
+      { type: "survey.restarted", id, isRestarted: true, hiddenFieldsRecord: { page: "pricing" } },
+    ]);
+    const [request, ...more] = harness.requests(isRestartRequest);
+    expect(more).toEqual([]);
+    expect(JSON.parse(request.body ?? "")).toEqual({ surveyId: "survey-1", key: KEY });
+    expect(held(harness)).toEqual([]);
+
+    save(harness, { responseId: "response-2", continueKey: "response-2.other" });
+    expect(held(harness)).toMatchObject([{ key: "response-2.other" }]);
+  });
+
+  test("removes the session cookie", async () => {
+    const inProgress = { "survey-1": `${KEY}.${Date.now().toString()}` };
+    const harness = await loadPage([survey("browserClose")], { inProgress });
+    harness.route(isRestartRequest, () => ENDED);
+    await track(harness);
+    await restart(harness);
+    expect(cookieWrites(harness)).toEqual([["survey-1", null]]);
+  });
+
+  test.each<[string, THttpReply, number]>([
+    ["the network fails twice", "network", 2],
+    ["the server fails twice", { status: 500, body: "{}" }, 2],
+    ["the server refuses it", { status: 429, body: "{}" }, 1],
+  ])("when %s, it says so and the key stays", async (_, reply, calls) => {
+    const harness = await continued(reply);
+    expect(await restart(harness)).toMatchObject([{ isRestarted: false }]);
+    expect(harness.requests(isRestartRequest)).toHaveLength(calls);
+    expect(savedBy(harness)).toContain(KEY);
+  });
+
+  test("without a key there is nothing to end; after a logout there is no survey to restart", async () => {
+    const harness = await loadPage([survey()]);
+    await track(harness);
+    expect(await restart(harness)).toMatchObject([{ isRestarted: true }]);
+
+    await harness.run("logout");
+    expect((await restart(harness)).at(-1)).toMatchObject({ isRestarted: false });
+    expect(harness.requests(isRestartRequest)).toEqual([]);
   });
 });
 

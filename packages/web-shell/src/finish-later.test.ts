@@ -1,10 +1,11 @@
 import { describe, expect, test, vi } from "vitest";
+import { getSurveyAnswerCallbacks, settleKeyKept } from "@/lib/survey-display";
 import { makeSurvey } from "@/tests/fixtures";
 import { type TFakeRenderer, createFakeRenderer, lastRender, openPage, settle } from "@/tests/page";
 import { CHECKOUT, workspaceWith } from "./__mocks__/shell-setup";
 
 /*
- * Finish later on the web shell (ENG-8577, ADR 0119): the browser parts of keeping a response's key, with the
+ * Finish later on the web shell (ENG-8577, ENG-8578, ADR 0119): the browser parts of keeping a response's key, with the
  * real SDK Core web build deciding. Its rules are tested in SDK Core (`web/finish-later.test.ts`).
  */
 
@@ -15,12 +16,15 @@ const EARLIER = {
   embeddedData: {},
 };
 
-const loadPage = async (duration: string) => {
+const loadPage = async (duration: string | null, { restartStatus = 200, rules = {} } = {}) => {
   const renderer: TFakeRenderer = createFakeRenderer();
   window.formbricksSurveys = renderer;
-  const survey = makeSurvey("survey-1", CHECKOUT, { finishLater: { enabled: true, duration } });
+  const survey = makeSurvey("survey-1", CHECKOUT, {
+    ...(duration && { finishLater: { enabled: true, duration } }),
+    ...rules,
+  });
   const workspace = workspaceWith(survey);
-  const page = await openPage({ workspace, hasTargetingList: true, continuation: EARLIER });
+  const page = await openPage({ workspace, hasTargetingList: true, continuation: EARLIER, restartStatus });
   await page.setup();
   await page.formbricks.track("checkout");
   await settle();
@@ -83,4 +87,77 @@ describe("keeping the key of a response in progress", () => {
 
     await expect(keep(page.renderer)).resolves.toBe(false);
   });
+});
+
+describe("Progress saved and Restart", () => {
+  test("not offered for a survey without Finish later", async () => {
+    const { renderer } = await loadPage(null);
+    expect(lastRender(renderer)).not.toHaveProperty("onRestart");
+  });
+
+  test("saved from the start when the survey continues a response", async () => {
+    const first = await loadPage("1w");
+    expect(lastRender(first.renderer)).toMatchObject({
+      isProgressSaved: false,
+      onRestart: expect.any(Function),
+    });
+    await keep(first.renderer);
+
+    vi.resetModules();
+    const next = await loadPage("1w");
+    expect(lastRender(next.renderer)).toMatchObject({ isProgressSaved: true });
+  });
+
+  test("Restart ends the key, on the server and in this browser", async () => {
+    const page = await loadPage("1w");
+    await keep(page.renderer);
+
+    await expect(lastRender(page.renderer).onRestart?.()).resolves.toEqual({ hiddenFieldsRecord: {} });
+
+    const [request, ...more] = page.server.requests.filter(({ url }) => url.endsWith("/survey-restarts"));
+    expect(more).toEqual([]);
+    expect(JSON.parse(request.body ?? "")).toEqual({ surveyId: "survey-1", key: KEY });
+    expect(localStorage.getItem("formbricks-js")).not.toContain(KEY);
+  });
+
+  test("a Restart the server refuses rejects without naming the key", async () => {
+    const page = await loadPage("1w", { restartStatus: 429 });
+    await keep(page.renderer);
+
+    const error = await lastRender(page.renderer)
+      .onRestart?.()
+      .catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error)).not.toContain("secret");
+    expect(localStorage.getItem("formbricks-js")).toContain(KEY);
+  });
+
+  test("two saves close together each get their own answer", async () => {
+    const { onResponseSaved } = getSurveyAnswerCallbacks(
+      "show-1",
+      { requestContinueKey: true } as never,
+      () => {}
+    );
+    const saves = [false, true].map((finished) => onResponseSaved({ responseId: "response-1", finished }));
+    settleKeyKept("show-1", true);
+    settleKeyKept("show-1", false);
+    await expect(Promise.all(saves)).resolves.toEqual([true, false]);
+  });
+});
+
+test("a survey left by going to another page shows again there, and one that was closing doesn't", async () => {
+  const rules = { displayOption: "displayOnce" };
+  const first = await loadPage("1w", { rules });
+  lastRender(first.renderer).onDisplayCreated();
+  await keep(first.renderer);
+
+  vi.resetModules();
+  const second = await loadPage("1w", { rules });
+  expect(second.renderer.renderSurvey).toHaveBeenCalledTimes(1);
+  // The page is left before the survey has animated out, so `onClose` never comes.
+  lastRender(second.renderer).onClosing();
+
+  vi.resetModules();
+  const third = await loadPage("1w", { rules });
+  expect(third.renderer.renderSurvey).not.toHaveBeenCalled();
 });

@@ -247,3 +247,47 @@ describe("restarting", () => {
     expect(onRestart).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("a host that keeps the browser's key", () => {
+  const openKeeping = (isKept: boolean, props: Partial<SurveyContainerProps> = {}) => {
+    const onResponseSaved = vi.fn(() => Promise.resolve(isKept));
+    open({ isProgressSaved: false, onResponseSaved, ...props });
+    return onResponseSaved;
+  };
+
+  test("the line shows once the host kept the key, and stays away when it couldn't", async () => {
+    openKeeping(true);
+    await answerFirstPage();
+    await screen.findByText(NOTE);
+    cleanup();
+
+    const onResponseSaved = openKeeping(false, { isProgressSaved: true });
+    await answerFirstPage();
+    await waitFor(() => expect(onResponseSaved).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText(NOTE)).toBeNull());
+  });
+
+  test("after a Restart the line is back only once the next answer is saved", async () => {
+    openKeeping(true);
+    await answerFirstPage();
+    await restart();
+    await firstPage();
+
+    createResponse.mockReturnValue(new Promise(() => {}));
+    await answerFirstPage();
+    expect(createResponse).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+});
+
+test("a survey that closes tells its host at once, before it has animated out", async () => {
+  const onClosing = vi.fn();
+  const onClose = vi.fn();
+  open({ survey: { ...survey, type: "app" }, mode: "modal", placement: "center", onClosing, onClose });
+  await firstPage();
+
+  fireEvent.click(screen.getByRole("button", { name: "common.close_survey" }));
+
+  expect(onClosing).toHaveBeenCalledTimes(1);
+  expect(onClose).not.toHaveBeenCalled();
+});

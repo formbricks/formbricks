@@ -30,6 +30,7 @@ import { countClick, countImpressions } from "@/web/creative-events";
 import { isDismissed, rememberDismissed } from "@/web/dismissed-creatives";
 import { getShownLanguage } from "@/web/finish-later";
 import { sendWebMessage } from "@/web/host";
+import { rememberClosed } from "@/web/show-unfinished";
 
 /**
  * Pop-ups that open on their own (spec 8.1, 8.3, 8.4). `reconcilePopups` runs wherever the other creatives
@@ -383,9 +384,18 @@ export const handlePopupShown = (id: string): void => {
   open.onShown?.();
 };
 
-/** `popup.closed`: the visitor closed it. Without a survey it stays closed for the visit. */
+/** Before the Pop-up ends, which works out anew which surveys can show. */
+const rememberClosedSurvey = ({ isShown, view }: TOpenPopup): void => {
+  if (isShown && view.survey) rememberClosed(view.survey.surveyId);
+};
+
+/**
+ * `popup.closed`: the visitor closed it. Without a survey, or with one left unfinished (Finish later), it stays
+ * closed for the visit.
+ */
 export const handlePopupClosed = (id: string): void => {
   if (open?.view.id !== id) return;
+  rememberClosedSurvey(open);
   const closed = endPopup(false);
   if (closed?.isShown && !closed.view.survey) rememberDismissed(id);
 };
@@ -416,6 +426,7 @@ export const getOpenPopupSurveyId = (): string | undefined => open?.view.survey?
  */
 export const closeClickedPopup = (id: string): void => {
   if (open?.view.id !== id) return;
+  rememberClosedSurvey(open);
   endPopup(true);
   rememberDismissed(id);
 };

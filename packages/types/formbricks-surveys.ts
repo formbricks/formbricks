@@ -96,6 +96,8 @@ export interface SurveyBaseProps {
    */
   onFinished?: (responseId?: string) => void;
   onClose?: () => void;
+  /** The survey starts to close, by the respondent or by itself. `onClose` follows once it has animated out. */
+  onClosing?: () => void;
   onRetry?: () => void;
   autoFocus?: boolean;
   isRedirectDisabled?: boolean;

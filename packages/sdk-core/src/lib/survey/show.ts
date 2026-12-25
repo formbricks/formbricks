@@ -197,7 +197,14 @@ export const startShow = (
   // cannot drift (a show the shell refuses closes too). Not gated on the display POST: what was
   // persisted is the dashboard's Displays count; this event is what the respondent saw.
   emitFormbricksEvent(FORMBRICKS_EVENTS.surveyShown, { surveyId: survey.id });
-  emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "shown" });
+  const isUnfinished = getExtensions().getUnfinishedState?.(survey.id) === "unfinished";
+  emitDebugSurveyEvent({
+    surveyId: survey.id,
+    action,
+    stage: "trigger",
+    outcome: "shown",
+    ...(isUnfinished && { isUnfinished }),
+  });
 
   // Both `responseCreated` and `finished` record the response, since after a close a shell may forward
   // only `finished` (Android). Once per show, so getting both stores it once.

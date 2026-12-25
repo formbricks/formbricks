@@ -13,6 +13,7 @@ import {
   seedInviteSurvey,
 } from "@/integration/survey-invite-fixture";
 import { updateResponse } from "@/lib/response/service";
+import { POST as postRestart } from "../survey-restarts/route";
 import { OPTIONS, POST } from "./route";
 
 /**
@@ -63,9 +64,9 @@ const create = async (
   return ((await response.json()) as TCreated).data;
 };
 
-const post = async (workspaceId: string, body: unknown) => {
-  const response = await POST(
-    new NextRequest(`http://localhost/api/v2/client/${workspaceId}/survey-continuations`, {
+const post = async (workspaceId: string, body: unknown, route = POST, path = "survey-continuations") => {
+  const response = await route(
+    new NextRequest(`http://localhost/api/v2/client/${workspaceId}/${path}`, {
       method: "POST",
       headers: SITE,
       body: typeof body === "string" ? body : JSON.stringify(body),
@@ -81,6 +82,9 @@ const comeBack = (
   { workspaceId, surveyId }: Pick<TInviteFixture, "workspaceId" | "surveyId">,
   key: string | undefined
 ) => post(workspaceId, { surveyId, key });
+
+const restart = ({ workspaceId, surveyId }: Pick<TInviteFixture, "workspaceId" | "surveyId">, key: string) =>
+  post(workspaceId, { surveyId, key }, postRestart, "survey-restarts");
 
 /** A key the browser was given for an unfinished response. */
 const answerFirst = async (fixture: TInviteFixture, body: Record<string, unknown> = {}) => {
@@ -254,6 +258,41 @@ describe("coming back with the key", () => {
     const { status } = await comeBack({ ...fixture, workspaceId: other.workspaceId }, continueKey);
 
     expect(status).toBe(404);
+  });
+});
+
+describe("Restart", () => {
+  const ANSWER = { status: 200, body: { data: {} } };
+
+  test("ends the key, keeps the old response as it was, and the next answer makes a second one", async () => {
+    const fixture = await seedWebsiteSurvey();
+    const { id, continueKey } = await answerFirst(fixture);
+    const before = await readStored(id);
+
+    expect(await restart(fixture, continueKey)).toEqual(ANSWER);
+
+    expect((await comeBack(fixture, continueKey)).body.data).toEqual(NOTHING);
+    expect(await readStored(id)).toEqual({ ...before, continueKeyHash: null });
+    const next = await answerFirst(fixture);
+    expect(next.id).not.toBe(id);
+    expect((await comeBack(fixture, next.continueKey)).body.data).toMatchObject({
+      continuedResponse: { id: next.id },
+    });
+    // Repeated, as after an answer that got lost.
+    expect(await restart(fixture, continueKey)).toEqual(ANSWER);
+  });
+
+  test("changes nothing for a wrong key, another survey or another workspace, and doesn't tell", async () => {
+    const fixture = await seedWebsiteSurvey();
+    const other = await seedWebsiteSurvey();
+    const { id, continueKey } = await answerFirst(fixture);
+
+    expect(await restart(fixture, "not a key")).toEqual(ANSWER);
+    expect(await restart(fixture, `${id}.${"A".repeat(43)}`)).toEqual(ANSWER);
+    expect(await restart(other, continueKey)).toEqual(ANSWER);
+    expect(await restart({ ...fixture, workspaceId: other.workspaceId }, continueKey)).toEqual(ANSWER);
+
+    expect((await comeBack(fixture, continueKey)).body.data).toMatchObject({ continuedResponse: { id } });
   });
 });
 

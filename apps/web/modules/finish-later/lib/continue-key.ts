@@ -69,3 +69,20 @@ export const endContinueKey = async (key: string, distributionId: string): Promi
       AND "distributionId" = ${distributionId}
       AND "continueKeyHash" = ${hashSha256(secret)}`;
 };
+
+/** The same for a website survey's key, which counts only for that survey in that workspace. */
+export const endWebsiteContinueKey = async (
+  key: string,
+  { surveyId, workspaceId }: { surveyId: string; workspaceId: string }
+): Promise<void> => {
+  const [, responseId, secret] = KEY_SHAPE.exec(key) ?? [];
+  if (!responseId) return;
+  await prisma.$executeRaw`
+    UPDATE "Response" SET "continueKeyHash" = NULL
+    WHERE "id" = ${responseId}
+      AND "surveyId" = (
+        SELECT "id" FROM "Survey"
+        WHERE "id" = ${surveyId} AND "workspaceId" = ${workspaceId} AND "type" = 'app'
+      )
+      AND "continueKeyHash" = ${hashSha256(secret)}`;
+};

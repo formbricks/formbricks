@@ -7,7 +7,7 @@ export const SURVEY_CONTINUATION_BODY_LIMIT_BYTES = 16 * 1024;
 /** A key is a response ID, a dot and 43 characters. */
 const CONTINUE_KEY_MAX_LENGTH = 128;
 
-/** `POST /api/v2/client/{workspaceId}/survey-continuations`: the survey and the key this browser holds for it. */
+/** `survey-continuations` and `survey-restarts`: the survey and the key this browser holds for it. */
 export const ZSurveyContinuationBody = z
   .object({
     surveyId: ZId,

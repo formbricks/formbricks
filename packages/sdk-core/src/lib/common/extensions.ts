@@ -2,6 +2,7 @@ import type { TSurveyProps } from "@/bridge/types";
 import type { TTargetingSurvey, TWorkspaceState, TWorkspaceStateSurvey } from "@/types/config";
 import type { TDebugFetchError } from "@/types/debug";
 import type { Result } from "@/types/error";
+import type { TUnfinishedState } from "@/types/survey";
 
 /**
  * Where the web build plugs its web-only rules into the code both builds share: show conditions, visit
@@ -45,6 +46,11 @@ export interface TWebExtensions {
     surveyId: string,
     fetching: Promise<Result<TWorkspaceStateSurvey, TDebugFetchError>>
   ) => Promise<Result<TWorkspaceStateSurvey, TDebugFetchError>>;
+  /**
+   * Whether this browser can continue the survey (Finish later, ADR 0121): `"unfinished"` skips its display
+   * option, cooldown and percentage, `"closed"` keeps it away, `undefined` leaves the rules as they are.
+   */
+  getUnfinishedState?: (surveyId: string) => TUnfinishedState | undefined;
   /**
    * The show conditions: once when a trigger fires (`"trigger"`) and again right before the survey shows
    * (`"beforeShow"`). Without the hook every survey passes.

@@ -1,3 +1,4 @@
+import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
 import type {
   TRendererCustomCss,
@@ -132,9 +133,14 @@ export const getSurveyExclusionReason = (
   workspace: TWorkspaceState,
   userState: TUserState
 ): TSurveyExclusionReason | null => {
-  const displayOptionExclusion = getDisplayOptionExclusion(survey, userState);
-  if (displayOptionExclusion) return displayOptionExclusion;
-  if (isInCooldown(survey, workspace, userState)) return "cooldown";
+  // Web build: an unfinished survey this browser can continue shows again (Finish later, ADR 0121).
+  const unfinished = getExtensions().getUnfinishedState?.(survey.id);
+  if (unfinished === "closed") return "closedUnfinished";
+  if (!unfinished) {
+    const displayOptionExclusion = getDisplayOptionExclusion(survey, userState);
+    if (displayOptionExclusion) return displayOptionExclusion;
+    if (isInCooldown(survey, workspace, userState)) return "cooldown";
+  }
   if (isOutsideSegment(survey, userState)) return "segment";
   return null;
 };
@@ -184,5 +190,9 @@ export const getCustomCss = (
  */
 export const shouldDisplayBasedOnPercentage = (displayPercentage: number): boolean =>
   Math.random() * 100 < displayPercentage;
+
+/** ENG-7620 #2: `null` means no check, and a 0 never shows. The old JS Core treated 0 as "no check". */
+export const isSampled = ({ displayPercentage }: TTargetingSurvey): boolean =>
+  displayPercentage === null || shouldDisplayBasedOnPercentage(displayPercentage);
 
 export const isNowExpired = (expirationDate: Date): boolean => new Date() >= expirationDate;

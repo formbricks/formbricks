@@ -12,6 +12,7 @@ import {
 import { fetchWithEarlierAnswers, forgetInProgressCookies, reconcileInProgress } from "@/web/finish-later";
 import { sendClickActions } from "@/web/no-code";
 import { closePopup, forgetPopupTurns, sendPopupSurveyShow } from "@/web/popups";
+import { forgetClosed, getUnfinishedState, passesSkippedRules } from "@/web/show-unfinished";
 import { extendSurveyProps } from "@/web/survey-props";
 import { passesShowConditions, startVisitTracking } from "@/web/visit";
 
@@ -34,7 +35,12 @@ export const webExtensions: TWebExtensions = {
     reconcileInProgress();
   },
   onSurveyFetch: fetchWithEarlierAnswers,
-  onActionTracked: recordCreativeAction,
+  onActionTracked: (actionName) => {
+    recordCreativeAction(actionName);
+    // A key whose time ran out on this page no longer lifts the display rules.
+    reconcileInProgress();
+  },
+  getUnfinishedState,
   // Logout, a user switch or a forced setup: the Pop-up was opened for the user that just left.
   onSurveysClosed: closePopup,
   onUserReset: () => {
@@ -46,6 +52,10 @@ export const webExtensions: TWebExtensions = {
   sendSurveyShow: sendPopupSurveyShow,
   // A survey a creative's press opened is not held to its show conditions: the click wins.
   passesShowConditions: (survey, action, stage) =>
-    (stage === "beforeShow" && isOpenedByCreative(survey.id)) || passesShowConditions(survey, action, stage),
-  extendSurveyProps,
+    (stage === "beforeShow" && isOpenedByCreative(survey.id)) ||
+    (passesShowConditions(survey, action, stage) && passesSkippedRules(survey, action, stage)),
+  extendSurveyProps: (props, survey, action) => {
+    forgetClosed(survey.id);
+    return extendSurveyProps(props, survey, action);
+  },
 };

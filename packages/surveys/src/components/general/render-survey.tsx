@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SurveyContainerProps, TSurveyRestartResult } from "@formbricks/types/formbricks-surveys";
+import type {
+  SurveyContainerProps,
+  TSurveyResponseSave,
+  TSurveyRestartResult,
+} from "@formbricks/types/formbricks-surveys";
 import { getEndingCloseDelay } from "@/lib/ending-close";
 import { getSurveyDisplayName, hasSurveyInstructions } from "@/lib/survey-page";
 import { getSurveyLanguageTag, isRTLLanguage } from "@/lib/utils";
@@ -10,7 +14,7 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
   const [isOpen, setIsOpen] = useState(true);
   const onFinishedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { onClose, onLanguageChange, onRestart } = props;
+  const { onClose, onClosing, onLanguageChange, onResponseSaved, onRestart } = props;
   const [activeLanguageCode, setActiveLanguageCode] = useState(props.languageCode);
 
   // Direction is derived during render from the ACTIVE language and the survey, the same inputs the
@@ -45,6 +49,18 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
     [onLanguageChange]
   );
 
+  // A host that keeps the browser's key (Finish later) says after each save whether it did. Until then, and
+  // for every other host, `isProgressSaved` counts. Stable, since the survey's response queue is keyed on it.
+  const [isKeyKept, setIsKeyKept] = useState<boolean>();
+  const handleResponseSaved = useCallback(
+    async (save: TSurveyResponseSave) => {
+      const isKept = (await onResponseSaved?.(save)) ?? false;
+      setIsKeyKept(isKept);
+      return isKept;
+    },
+    [onResponseSaved]
+  );
+
   // Restart (Finish later) mounts the survey anew, as opening it does. What the host returned wins over its
   // props, which still describe the response that was just ended or emptied.
   const [restarted, setRestarted] = useState<TSurveyRestartResult & { count: number; languageCode?: string }>(
@@ -52,6 +68,8 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
   );
   const restart = async () => {
     const result = (await onRestart?.()) ?? {};
+    // The key is gone: the line returns once the next answer is saved.
+    if (onResponseSaved) setIsKeyKept(false);
     setRestarted(({ count }) => ({ ...result, count: count + 1, languageCode: activeLanguageCode }));
     return result;
   };
@@ -70,11 +88,12 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
     }
 
     setIsOpen(false);
+    onClosing?.();
 
     closeTimeoutRef.current = setTimeout(() => {
       onClose?.();
     }, 1000);
-  }, [onClose]);
+  }, [onClose, onClosing]);
 
   useEffect(() => {
     return () => {
@@ -125,6 +144,8 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
           languageCode: restarted.languageCode ?? props.languageCode,
         })}
         onRestart={onRestart && restart}
+        isProgressSaved={isKeyKept ?? props.isProgressSaved}
+        onResponseSaved={onResponseSaved && handleResponseSaved}
         embedded={embedded}
         onLanguageChange={handleLanguageChange}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- renamed to autoFocusEnabled; focus is imperative

@@ -37,7 +37,7 @@ import { addPageListeners } from "@/lib/page-listeners";
 import { createPopupDisplay } from "@/lib/popup";
 import { addLiveRegion, prefetchRenderer, setRendererNonce } from "@/lib/renderer";
 import { readSaved, removeSaved, writeSaved } from "@/lib/storage";
-import { type TSurveyAnswer, createSurveyDisplay, settleKeyKept } from "@/lib/survey-display";
+import { type TSurveyAnswer, createSurveyDisplay, settleKeyKept, settleRestart } from "@/lib/survey-display";
 import { addVisitListeners } from "@/lib/visit";
 import { readStoredVisit, readWebStorage, writeWebStorage } from "@/lib/web-storage";
 
@@ -195,6 +195,9 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
         return;
       case "survey.keyKept":
         settleKeyKept(message.id, message.key !== null && isKeyStored(message.key));
+        return;
+      case "survey.restarted":
+        settleRestart(message);
         return;
       case "inProgress.cookie":
         writeInProgressCookie(message.surveyId, message.value);

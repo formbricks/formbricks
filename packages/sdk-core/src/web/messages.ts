@@ -74,6 +74,10 @@ export type TWebToCore =
   | { type: "popup.language"; id: string; language: string }
   /** The renderer drew a survey that continues a response, which saves no display (ADR 0121). */
   | { type: "survey.continued"; id: string }
+  /** The survey is closing, by the X or by itself. Sent at once; `survey.closed` follows when it is off the page. */
+  | { type: "survey.closing"; id: string }
+  /** The visitor restarts the survey (ADR 0122). Answered with `survey.restarted`. */
+  | { type: "survey.restart"; id: string }
   /**
    * The server stored a save of this show's response (Finish later, ADR 0119): the one that created it may
    * bring the browser's key. Answered with `survey.keyKept`.
@@ -116,6 +120,16 @@ export type TWebToShell =
   | { type: "popup.update"; view: TPopupView }
   /** Answers `survey.responseSaved`: the key SDK Core keeps for the response now, `null` for none. */
   | { type: "survey.keyKept"; id: string; key: string | null }
+  /**
+   * Answers `survey.restart`. `isRestarted` is false when the response could not be ended. With
+   * `hiddenFieldsRecord`, the survey starts over with this page's values instead of the ended response's.
+   */
+  | {
+      type: "survey.restarted";
+      id: string;
+      isRestarted: boolean;
+      hiddenFieldsRecord?: TSurveyProps["hiddenFieldsRecord"];
+    }
   /** Writes the survey's session cookie on the customer's site; `null` removes it. */
   | { type: "inProgress.cookie"; surveyId: string; value: string | null }
   /** Removes every one of those cookies: logout, a user switch. */

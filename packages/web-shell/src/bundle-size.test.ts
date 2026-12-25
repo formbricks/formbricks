@@ -108,8 +108,12 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * Raised to 39,300 by Finish later on websites (ENG-8577; 39,248 B gz, same margin, to the next 100): keeping
  * a response's key in the saved data or a session cookie, moving its end, and fetching the earlier answers
  * beside the survey (~1,550 B).
+ *
+ * Raised to 40,100 by showing an unfinished survey again (ENG-8578; 40,042 B gz, same margin, to the next
+ * 100): skipping its display rules while this browser can continue it, keeping it away once closed, and
+ * Restart (~800 B).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 39_300;
+const WEB_SHELL_MAX_GZIP_BYTES = 40_100;
 
 /**
  * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0110): 4,444 B gz when it moved out of the shell,

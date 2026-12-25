@@ -57,3 +57,6 @@ export type TActionClassNoCodeConfig =
 export interface TTrackProperties {
   hiddenFields: Record<string, string | number | string[]>;
 }
+
+/** A survey with an unfinished response in this browser: it can show again, or was closed in this visit. */
+export type TUnfinishedState = "unfinished" | "closed";

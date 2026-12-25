@@ -45,7 +45,7 @@ export const extendSurveyProps = (
     visit: getVisitSnapshot() ?? undefined,
     // Only the web SDK passes it: an app survey on a web page is the one with a page font to take.
     pageFont: getPageFont(settings, survey),
-    ...getFinishLaterProps(survey),
+    ...getFinishLaterProps(survey, props.hiddenFieldsRecord),
     recaptchaSiteKey,
     isSpamProtectionEnabled: Boolean(recaptchaSiteKey && survey.recaptcha?.enabled),
   };

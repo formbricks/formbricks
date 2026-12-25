@@ -21,6 +21,7 @@ const EXCLUSION_TEXT: Record<NonNullable<TDebugSurveyEvent["exclusion"]>, string
   displayLimitReached: "shown as many times as allowed",
   cooldown: "inside the cooldown period after the last survey",
   segment: "this visitor is not in the survey's segment",
+  closedUnfinished: "the visitor closed it before finishing it, in this visit",
   unknownValue: "a setting this SDK does not know yet (update the SDK)",
 };
 
@@ -48,7 +49,7 @@ export const describeOutcome = (event: TDebugSurveyEvent): string => {
     case "fetchFailed":
       return `Not shown: the survey could not be loaded${describeFetchError(event.fetchError)}`;
     case "shown":
-      return "Shown";
+      return event.isUnfinished ? "Shown again: this visitor has not finished it" : "Shown";
     default:
       return String(event.outcome);
   }

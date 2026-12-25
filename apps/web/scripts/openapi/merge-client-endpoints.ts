@@ -350,6 +350,61 @@ const v1ClientEndpoints = {
       ],
     },
   },
+  "/client/{workspaceId}/survey-restarts": {
+    post: {
+      security: [],
+      description:
+        "Restarts a Website & App survey with Finish later: ends the key a visitor's browser holds for its unfinished response, which stays as a partial response. The next answer creates a new one. The answer is the same for an unknown key, and repeating the call does no harm.",
+      parameters: [
+        {
+          in: "path",
+          name: "workspaceId",
+          required: true,
+          schema: { type: "string" },
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
+        },
+      ],
+      requestBody: {
+        content: {
+          "application/json": {
+            schema: {
+              example: { surveyId: "survey123", key: "response123.secret" },
+              type: "object",
+              required: ["surveyId", "key"],
+              additionalProperties: false,
+              properties: {
+                surveyId: { type: "string" },
+                key: { type: "string", maxLength: 128 },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          content: {
+            "application/json": {
+              example: { data: {} },
+              schema: { type: "object" },
+            },
+          },
+          description: "OK",
+        },
+        "400": { description: "Bad Request - The body or the Workspace ID is malformed." },
+        "404": { description: "Not Found - No Workspace with this ID." },
+        "413": { description: "Payload Too Large - The body is larger than 16 KB." },
+        "429": { description: "Too Many Requests" },
+      },
+      summary: "Restart Survey",
+      tags: ["Client API - Response"],
+      servers: [
+        {
+          url: "https://app.formbricks.com/api/v2",
+          description: "Formbricks Client",
+        },
+      ],
+    },
+  },
   "/client/{workspaceId}/user": {
     post: {
       security: [],

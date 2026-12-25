@@ -41,6 +41,8 @@ export const lastRender = (renderer: TFakeRenderer) => {
       continueKey?: string;
       finished: boolean;
     }) => Promise<boolean>;
+    onClosing: () => void;
+    onRestart?: () => Promise<{ hiddenFieldsRecord?: Record<string, unknown> }>;
     onClose: () => void;
   };
 };
@@ -91,14 +93,16 @@ export const openPage = async ({
   saved = null,
   hasTargetingList = false,
   continuation,
+  restartStatus,
 }: {
   workspace: TWorkspaceState;
   user?: TUserState;
   saved?: string | null;
   hasTargetingList?: boolean;
   continuation?: Record<string, unknown>;
+  restartStatus?: number;
 }) => {
-  const server = createFakeServer({ workspace, user, hasTargetingList, continuation });
+  const server = createFakeServer({ workspace, user, hasTargetingList, continuation, restartStatus });
   vi.stubGlobal("fetch", vi.fn(server.fetch));
   if (saved !== null) localStorage.setItem("formbricks-js", saved);
 

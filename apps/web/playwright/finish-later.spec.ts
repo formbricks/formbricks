@@ -58,8 +58,17 @@ const waitForCreate = (page: Page) =>
     (response) => response.request().method() === "POST" && response.url().endsWith("/responses")
   );
 
-/** Answers the first question, waits until it is stored, and leaves the page. */
-const answerFirstAndLeave = async (page: Page, path: string, surveyId: string, first: TOpenTextQuestion) => {
+/**
+ * Answers the first question, waits until it is stored and this browser has its cookie, and leaves the page.
+ * `isKept` is false where the survey asks for no key.
+ */
+const answerFirstAndLeave = async (
+  page: Page,
+  path: string,
+  surveyId: string,
+  first: TOpenTextQuestion,
+  { isKept = true } = {}
+) => {
   const created = waitForCreate(page);
   await page.goto(path);
   await answer(page, first, "Customer research");
@@ -67,8 +76,18 @@ const answerFirstAndLeave = async (page: Page, path: string, surveyId: string, f
   await pollStoredResponse(surveyId, ({ data }) => data[first.id], "The first answer was not stored").toBe(
     "Customer research"
   );
+  if (isKept) {
+    const isInProgress = async () =>
+      (await page.context().cookies()).some(({ name }) => name.includes("in-progress"));
+    await expect.poll(isInProgress, { timeout: SUBMIT_TIMEOUT }).toBe(true);
+  }
   await page.goto("about:blank");
 };
+
+const NOTE = "Progress saved";
+const restartButton = (page: Page) => page.getByRole("button", { name: "Restart survey", exact: true });
+const confirmButton = (page: Page) =>
+  page.getByRole("button", { name: "Confirm restart, clears your answers", exact: true });
 
 /** A question added in a page of its own between the first and the second, as an edit in the editor stores it. */
 const insertSecondQuestion = async (surveyId: string, question: TOpenTextQuestion) => {
@@ -273,7 +292,9 @@ test.describe("Finish a survey link later", () => {
     });
 
     await test.step("offline support saves without a key", async () => {
-      await answerFirstAndLeave(page, `/s/${surveyId}?offlineSupport=true`, surveyId, first);
+      await answerFirstAndLeave(page, `/s/${surveyId}?offlineSupport=true`, surveyId, first, {
+        isKept: false,
+      });
       expect(creates).toHaveLength(1);
       expect(creates[0].requestContinueKey).toBeUndefined();
       expect((await page.context().cookies()).filter(({ name }) => name.includes("in-progress"))).toEqual([]);
@@ -448,19 +469,24 @@ test.describe("Finish a survey link later", () => {
 });
 
 test.describe("Finish a website survey later", () => {
-  test("switched on in the editor, the survey continues when the visitor comes back to the website", async ({
+  test("switched on in the editor, a survey shown once comes back until it is closed or finished, and can restart", async ({
     page,
     users,
     baseURL,
   }) => {
     const { user, workspaceId } = await createSurveyOwner(users);
-    const questions = [openTextQuestion("What brings you here?"), openTextQuestion("What is missing?")];
-    const [first, second] = questions;
+    const questions = [
+      openTextQuestion("What brings you here?"),
+      openTextQuestion("What is missing?"),
+      openTextQuestion("What should we change?"),
+    ];
+    const [first, second, third] = questions;
     const { id: surveyId, actionKey } = await seedPublishedSurvey({
       workspaceId,
       userId: user.id,
       type: "app",
       elements: questions as unknown as TLegacyQuestions,
+      data: { displayOption: "displayOnce" },
     });
     if (!actionKey || !baseURL) throw new Error("The survey has no action key, or the project no base URL");
 
@@ -488,7 +514,7 @@ test.describe("Finish a website survey later", () => {
       scriptPath: "/js/sdk/web.umd.cjs",
     });
     const urls: string[] = [];
-    page.on("request", (request) => urls.push(request.url()));
+    page.context().on("request", (request) => urls.push(request.url()));
     const heldKey = () =>
       page.evaluate(() => {
         const saved = JSON.parse(localStorage.getItem("formbricks-js") ?? "{}") as {
@@ -496,34 +522,83 @@ test.describe("Finish a website survey later", () => {
         };
         return saved.user?.data?.responsesInProgress?.[0]?.key ?? null;
       });
+    // The debug panel says why a survey showed or not, so an absence is not just a survey that is slow.
+    const debugUrl = `${website.url}/?formbricksDebug=true`;
 
     try {
       await showSurveyOnHostPage(page, website.url, actionKey);
+      await expect(answerBox(page, first)).toBeVisible({ timeout: CARD_TIMEOUT });
+      await expect(page.getByText(NOTE)).toHaveCount(0);
       await answer(page, first, "Customer research");
-      await expect.poll(heldKey, { timeout: SUBMIT_TIMEOUT }).not.toBeNull();
+      await expect(page.getByText(NOTE)).toBeVisible({ timeout: CARD_TIMEOUT });
       const key = (await heldKey()) ?? "";
-      await page.goto("about:blank");
+      expect(key).not.toBe("");
 
-      await test.step("back on the website, it opens on the next question", async () => {
+      await test.step("on another page of the visit it opens on the next question, until the visitor closes it", async () => {
         await showSurveyOnHostPage(page, website.url, actionKey);
         await expect(answerBox(page, second)).toBeVisible({ timeout: CARD_TIMEOUT });
-        await answer(page, second, "Nothing");
-        await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
+        await expect(page.getByText(NOTE)).toBeVisible();
+        await page.getByRole("button", { name: "Close survey" }).click();
+
+        await showSurveyOnHostPage(page, debugUrl, actionKey);
+        await expect(page.getByText("Not shown: the visitor closed it before finishing it")).toBeVisible({
+          timeout: CARD_TIMEOUT,
+        });
+        await expect(answerBox(page, second)).toHaveCount(0);
       });
 
-      await pollStoredResponses(
-        surveyId,
-        (responses) => responses.map(({ finished, data }) => ({ finished, data })),
-        "The continued answer was not stored in the one response"
-      ).toEqual([{ finished: true, data: { [first.id]: "Customer research", [second.id]: "Nothing" } }]);
-      expect(await prisma.display.count({ where: { surveyId } })).toBe(1);
-      expect(urls.filter((url) => url.includes(key))).toEqual([]);
+      // sessionStorage belongs to a tab, so a new one is the visitor's next visit.
+      const nextVisit = await page.context().newPage();
+      await test.step("in the next visit it is back, in the same response", async () => {
+        await showSurveyOnHostPage(nextVisit, debugUrl, actionKey);
+        await expect(answerBox(nextVisit, second)).toBeVisible({ timeout: CARD_TIMEOUT });
+        await expect(nextVisit.getByText("Shown again: this visitor has not finished it")).toBeVisible();
+        await answer(nextVisit, second, "Nothing");
+        await pollStoredResponses(
+          surveyId,
+          (responses) => responses.map(({ finished, data }) => ({ finished, data })),
+          "The continued answer was not stored in the one response"
+        ).toEqual([{ finished: false, data: { [first.id]: "Customer research", [second.id]: "Nothing" } }]);
+        expect(await prisma.display.count({ where: { surveyId } })).toBe(1);
+      });
 
-      await test.step("once finished, it starts empty", async () => {
+      await test.step("Restart starts over, and the next answers are a second response", async () => {
+        await showSurveyOnHostPage(nextVisit, website.url, actionKey);
+        await expect(answerBox(nextVisit, third)).toBeVisible({ timeout: CARD_TIMEOUT });
+        await restartButton(nextVisit).click();
+        await confirmButton(nextVisit).click();
+        await expect(answerBox(nextVisit, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+        await expect(nextVisit.getByText(NOTE)).toHaveCount(0);
+
+        await answer(nextVisit, first, "Product research");
+        await answer(nextVisit, second, "Dark mode");
+        await answer(nextVisit, third, "The price");
+        await expectEndingCard(nextVisit, SEEDED_ENDING_HEADLINE);
+        await pollStoredResponses(
+          surveyId,
+          (responses) => responses.map(({ finished, data }) => ({ finished, data })),
+          "Restart did not lead to a second, finished response"
+        ).toEqual([
+          {
+            finished: true,
+            data: {
+              [first.id]: "Product research",
+              [second.id]: "Dark mode",
+              [third.id]: "The price",
+            },
+          },
+          { finished: false, data: { [first.id]: "Customer research", [second.id]: "Nothing" } },
+        ]);
+      });
+
+      await test.step("once finished, Show once counts again", async () => {
         await expect.poll(heldKey).toBeNull();
-        await showSurveyOnHostPage(page, website.url, actionKey);
-        await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+        await showSurveyOnHostPage(nextVisit, debugUrl, actionKey);
+        await expect(nextVisit.getByText("Not shown: already shown to this visitor")).toBeVisible({
+          timeout: CARD_TIMEOUT,
+        });
       });
+      expect(urls.filter((url) => url.includes(key))).toEqual([]);
     } finally {
       await website.close();
     }
@@ -545,11 +620,6 @@ const seedInviteLink = async (workspaceId: string, surveyId: string): Promise<st
   });
   return `/i/${token}`;
 };
-
-const NOTE = "Progress saved";
-const restartButton = (page: Page) => page.getByRole("button", { name: "Restart survey", exact: true });
-const confirmButton = (page: Page) =>
-  page.getByRole("button", { name: "Confirm restart, clears your answers", exact: true });
 
 /** Tabs from the question to `target`, as a respondent without a mouse gets there. */
 const tabTo = async (page: Page, target: ReturnType<typeof restartButton>) => {

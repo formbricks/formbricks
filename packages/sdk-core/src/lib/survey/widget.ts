@@ -7,7 +7,7 @@ import { FORMBRICKS_EVENTS, emitFormbricksEvent } from "@/lib/common/events";
 import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
-import { filterSurveys, shouldDisplayBasedOnPercentage } from "@/lib/common/utils";
+import { filterSurveys, isSampled } from "@/lib/common/utils";
 import { chooseSurveyLanguage } from "@/lib/survey/language";
 import {
   closeOpenShows,
@@ -82,8 +82,8 @@ export const triggerSurvey = async (
   // before `renderWidget` takes `isSurveyRunning`, so a survey that fails here never blocks the next one.
   if (!passesShowConditions(survey, action, "trigger")) return;
 
-  // ENG-7620 #2: `null` means no check, and a 0 never shows. The old JS Core treated 0 as "no check".
-  if (survey.displayPercentage !== null && !shouldDisplayBasedOnPercentage(survey.displayPercentage)) {
+  // An unfinished survey was already sampled when it first showed.
+  if (getExtensions().getUnfinishedState?.(survey.id) !== "unfinished" && !isSampled(survey)) {
     logger.debug(`Survey display of "${survey.id}" skipped based on displayPercentage.`);
     emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "notSampled" });
     return;
