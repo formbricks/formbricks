@@ -2,9 +2,11 @@ import { createId } from "@paralleldrive/cuid2";
 import { type FrameLocator, type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { serveFramingPage } from "./utils/framing-page";
 import {
   CARD_TIMEOUT,
+  SUBMIT_TIMEOUT,
   type TOpenTextQuestion,
   answer,
   answerBox,
@@ -14,17 +16,20 @@ import {
   pollStoredResponse,
   pollStoredResponses,
 } from "./utils/link-survey";
+import { serveSdkHostPage, showSurveyOnHostPage } from "./utils/sdk-host-page";
 import {
   SEEDED_ENDING_HEADLINE,
   type TLegacyQuestions,
   seedHiddenField,
   seedPublishedSurvey,
 } from "./utils/seed";
+import { openSeededSurveyInEditor } from "./utils/seeded-editor";
 
 /**
- * Finishing a survey link later in the same browser (ADR 0119). Which key continues which response, and until
- * when, is `link-survey-continuations.integration.test.ts`; only a browser proves that the cookie is kept,
- * also inside another website, and that the page then opens where the respondent stopped.
+ * Finishing a survey later in the same browser (ADR 0119). Which key continues which response, and until when,
+ * is `link-survey-continuations.integration.test.ts` and `survey-continuations.integration.test.ts`; only a
+ * browser proves that the key is kept, also inside another website, and that the survey then opens where the
+ * respondent stopped.
  */
 
 const CONTINUE_ROUTE = "**/api/internal/link-survey-continuations";
@@ -184,6 +189,89 @@ test.describe("Finish a survey link later", () => {
     } finally {
       await context.close();
       await site.close();
+    }
+  });
+});
+
+test.describe("Finish a website survey later", () => {
+  test("switched on in the editor, the survey continues when the visitor comes back to the website", async ({
+    page,
+    users,
+    baseURL,
+  }) => {
+    const { user, workspaceId } = await createSurveyOwner(users);
+    const questions = [openTextQuestion("What brings you here?"), openTextQuestion("What is missing?")];
+    const [first, second] = questions;
+    const { id: surveyId, actionKey } = await seedPublishedSurvey({
+      workspaceId,
+      userId: user.id,
+      type: "app",
+      elements: questions as unknown as TLegacyQuestions,
+    });
+    if (!actionKey || !baseURL) throw new Error("The survey has no action key, or the project no base URL");
+
+    await test.step("Response options allow it", async () => {
+      await user.login();
+      await openSeededSurveyInEditor(page, { workspaceId, surveyId });
+      // The tabs render on the server; the preview draws the survey once the editor can handle clicks.
+      await expect(page.locator("#survey-preview").getByText(first.headline.default)).toBeVisible();
+      const optionsCard = page.getByText("Response options", { exact: true });
+      await clickUntilVisible(page.getByRole("button", { name: "Settings", exact: true }), optionsCard);
+      const finishLater = page.getByRole("switch", { name: /Allow respondents to finish later/ });
+      await clickUntilVisible(optionsCard, finishLater);
+      await finishLater.click();
+      await page.getByRole("combobox", { name: "Incomplete survey responses" }).click();
+      await page.getByRole("option", { name: "24 hours" }).click();
+      await page.locator("[data-save-button]").click();
+      await expect(page.getByText("Changes saved")).toBeVisible();
+      const stored = await prisma.survey.findUniqueOrThrow({ where: { id: surveyId } });
+      expect(stored.finishLater).toEqual({ enabled: true, duration: "24h" });
+    });
+
+    const website = await serveSdkHostPage({
+      appUrl: baseURL,
+      getWorkspaceId: () => workspaceId,
+      scriptPath: "/js/sdk/web.umd.cjs",
+    });
+    const urls: string[] = [];
+    page.on("request", (request) => urls.push(request.url()));
+    const heldKey = () =>
+      page.evaluate(() => {
+        const saved = JSON.parse(localStorage.getItem("formbricks-js") ?? "{}") as {
+          user?: { data?: { responsesInProgress?: { key: string }[] } };
+        };
+        return saved.user?.data?.responsesInProgress?.[0]?.key ?? null;
+      });
+
+    try {
+      await showSurveyOnHostPage(page, website.url, actionKey);
+      await answer(page, first, "Customer research");
+      await expect.poll(heldKey, { timeout: SUBMIT_TIMEOUT }).not.toBeNull();
+      const key = (await heldKey()) ?? "";
+      await page.goto("about:blank");
+
+      await test.step("back on the website, it opens on the next question", async () => {
+        await showSurveyOnHostPage(page, website.url, actionKey);
+        await expect(answerBox(page, second)).toBeVisible({ timeout: CARD_TIMEOUT });
+        await answer(page, second, "Nothing");
+        await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
+      });
+
+      await pollStoredResponses(
+        surveyId,
+        (responses) => responses.map(({ finished, data }) => ({ finished, data })),
+        "The continued answer was not stored in the one response"
+      ).toEqual([{ finished: true, data: { [first.id]: "Customer research", [second.id]: "Nothing" } }]);
+      expect(await prisma.display.count({ where: { surveyId } })).toBe(1);
+      expect(urls.filter((url) => url.includes(key))).toEqual([]);
+
+      await test.step("once finished, it starts empty", async () => {
+        await expect.poll(heldKey).toBeNull();
+        await showSurveyOnHostPage(page, website.url, actionKey);
+        await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+      });
+    } finally {
+      await website.close();
     }
   });
 });
