@@ -432,5 +432,6 @@ export const putResponseHandler = async ({
     surveyId: survey.id,
     updated: updatedResponseResult.updatedResponse,
   });
-  return { response: await renewLinkKeyAfterSave(answer, req, { distribution, responseId }) };
+  const { linkAnswers } = responseUpdateInput;
+  return { response: await renewLinkKeyAfterSave(answer, req, { distribution, responseId, linkAnswers }) };
 };

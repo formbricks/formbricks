@@ -47,7 +47,6 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
     responseCount,
     shouldResetQuestionId,
     fullSizeCards,
-    continuedResponse,
     isSpamProtectionEnabled,
     dir,
     setDir,
@@ -264,9 +263,8 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
               block.id === localSurvey.blocks[0]?.id || (history.length === 0 && block.id === entryBlockId)
             }
             visibleElementIds={visibleElementIds}
-            // A continued response ignores the link's prefill: the replay decides (ADR 0090).
-            skipPrefilled={skipPrefilled && !isNavigatingBackRef.current && !continuedResponse}
-            prefilledResponseData={offset === 0 && !continuedResponse ? prefillResponseData : undefined}
+            skipPrefilled={skipPrefilled && !isNavigatingBackRef.current}
+            prefilledResponseData={offset === 0 ? prefillResponseData : undefined}
             isLastBlock={block.id === localSurvey.blocks[localSurvey.blocks.length - 1].id}
             languageCode={selectedLanguage}
             autoFocusEnabled={autoFocusEnabled}

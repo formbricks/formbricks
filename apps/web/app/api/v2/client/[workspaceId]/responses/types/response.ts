@@ -5,6 +5,7 @@ import {
   ZResponseChoiceIdsInput,
   ZResponseDistributionId,
   ZResponseInput,
+  ZResponseLinkAnswers,
   ZResponseMarkLowQuality,
   ZResponseRequestContinueKey,
 } from "@formbricks/types/responses";
@@ -25,8 +26,9 @@ export const ZResponseInputV2 = ZResponseInput.omit({ userId: true }).extend({
   inviteToken: ZSurveyInviteToken.nullish(),
   // The distribution whose link the survey runs on (ADR 0113); see `ZResponseDistributionId`.
   distributionId: ZResponseDistributionId,
-  // Finish later (ADR 0119); see `ZResponseRequestContinueKey`.
+  // Finish later (ADR 0119); see `ZResponseRequestContinueKey` and `ZResponseLinkAnswers`.
   requestContinueKey: ZResponseRequestContinueKey,
+  linkAnswers: ZResponseLinkAnswers,
 });
 // `TWithCalBookings` rides beside the parsed input, never in the schema: see `TResponseInput`. So does the
 // invite a create is tied to, which the route sets once the gate let the token through: no input names it.

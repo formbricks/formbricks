@@ -1,4 +1,4 @@
-import { TResponseData } from "@formbricks/types/responses";
+import { RESPONSE_LINK_ANSWERS_MAX_LENGTH, TResponseData } from "@formbricks/types/responses";
 import { findElementByIdOrCode } from "@formbricks/types/surveys/element-lookup";
 import {
   type TSurveyElement,
@@ -139,4 +139,21 @@ export const getPrefillValue = (
     }
   });
   return Object.keys(prefillData).length > 0 ? prefillData : undefined;
+};
+
+/**
+ * The parameters of the link that answer a question, as the link spells them and in one order, or undefined when
+ * none does. It tells a new click in an email embed from a reload of the same link (ADR 0119). Spelled as in the
+ * link, so an option the creator renames doesn't make a reload look like a new click.
+ */
+export const getLinkAnswers = (
+  survey: TSurvey,
+  searchParams: URLSearchParams,
+  languageId: string
+): string | undefined => {
+  const answers = new URLSearchParams(
+    [...searchParams].filter((param) => getPrefillValue(survey, new URLSearchParams([param]), languageId))
+  );
+  answers.sort();
+  return answers.toString().slice(0, RESPONSE_LINK_ANSWERS_MAX_LENGTH) || undefined;
 };

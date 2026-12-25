@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { FORBIDDEN_IDS } from "@formbricks/types/surveys/validation";
-import { getPrefillValue } from "./index";
+import { getLinkAnswers, getPrefillValue } from "./index";
 
 describe("prefill integration tests", () => {
   const mockSurvey = {
@@ -467,5 +467,26 @@ describe("prefill by answer code", () => {
     expect(prefill("nocodes=1")).toBeUndefined();
     expect(prefill("nocodes=undefined")).toBeUndefined();
     expect(prefill("nocodes=Yes")).toEqual({ q5id: "Yes" });
+  });
+
+  // What tells a new click in an email embed from a reload of the same link (ADR 0119).
+  describe("getLinkAnswers", () => {
+    const linkAnswers = (query: string, languageId = "default") =>
+      getLinkAnswers(survey, new URLSearchParams(query), languageId);
+
+    test("holds only the parameters that answer a question, in any order", () => {
+      const answers = linkAnswers("skipPrefilled=true&hello=2&swap=1&utm_source=mail&lang=de");
+      expect(answers).toBe("hello=2&swap=1");
+      expect(linkAnswers("swap=1&source=x&hello=2&skipPrefilled=true")).toBe(answers);
+      expect(linkAnswers("hello=1&swap=1")).not.toBe(answers);
+    });
+
+    test("a link without a valid answer brings none", () => {
+      expect(linkAnswers("hello=3&unknown=1&skipPrefilled=true")).toBeUndefined();
+    });
+
+    test("stays within what the server takes", () => {
+      expect(linkAnswers(`withother=${"x".repeat(5000)}`)).toHaveLength(4096);
+    });
   });
 });

@@ -104,6 +104,7 @@ export class ApiClient {
     markLowQuality,
     notShown,
     choiceIds,
+    linkAnswers,
   }: TClientResponseUpdateInput & { responseId: string }): Promise<
     Result<TResponseUpdateResponse, ApiErrorResponse>
   > {
@@ -120,6 +121,7 @@ export class ApiClient {
       markLowQuality,
       notShown,
       choiceIds,
+      linkAnswers,
     });
   }
 

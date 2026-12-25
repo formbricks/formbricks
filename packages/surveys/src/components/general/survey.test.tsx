@@ -551,4 +551,61 @@ describe("Survey continuing an unfinished response", () => {
     expect(onDisplayCreated).not.toHaveBeenCalled();
     expect(apiClientMocks.createResponse).not.toHaveBeenCalled();
   });
+
+  const renderContinued = (props: Partial<Parameters<typeof Survey>[0]>) =>
+    render(
+      <Survey
+        appUrl="http://localhost:3000"
+        workspaceId="ws1234567890123456789012"
+        survey={baseSurvey}
+        styling={{} as any}
+        isBrandingEnabled={false}
+        languageCode="en"
+        isSpamProtectionEnabled={false}
+        prefillResponseData={{ q1: "2" }}
+        skipPrefilled
+        continuedResponse={{ id: "resp-continued", data: { q1: "4" }, ttc: { q1: 0 }, language: null }}
+        {...props}
+      />
+    );
+
+  test("a new click in the same email saves its answer at once, and only that save names it (ADR 0119)", async () => {
+    renderContinued({ linkAnswers: "q1=2" });
+
+    await waitFor(() => {
+      expect(apiClientMocks.updateResponse).toHaveBeenCalledWith(
+        expect.objectContaining({
+          responseId: "resp-continued",
+          data: { q1: "2" },
+          finished: false,
+          linkAnswers: "q1=2",
+        })
+      );
+    });
+
+    fireEvent.click(await screen.findByTestId("submit-block-2"));
+    await waitFor(() => {
+      expect(apiClientMocks.updateResponse).toHaveBeenCalledTimes(2);
+    });
+    expect(apiClientMocks.updateResponse.mock.calls[1][0].linkAnswers).toBeUndefined();
+  });
+
+  test("without a new click the earlier answer stays, and nothing is saved", async () => {
+    renderContinued({ linkAnswers: undefined });
+
+    await screen.findByTestId("submit-block-2");
+    expect(apiClientMocks.updateResponse).not.toHaveBeenCalled();
+  });
+
+  test("a first click's create names the link's answers", async () => {
+    renderContinued({ linkAnswers: "q1=2", continuedResponse: undefined });
+
+    fireEvent.click(await screen.findByTestId("submit-block-1"));
+
+    await waitFor(() => {
+      expect(apiClientMocks.createResponse).toHaveBeenCalledWith(
+        expect.objectContaining({ linkAnswers: "q1=2" })
+      );
+    });
+  });
 });

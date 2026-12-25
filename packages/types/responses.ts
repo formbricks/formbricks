@@ -91,6 +91,13 @@ export const ZResponseMarkLowQuality = z.literal(true);
 export const ZResponseRequestContinueKey = z.literal(true).optional();
 
 /**
+ * The answers an email embed's link brought, as the link spells them (ADR 0119), on the save that stores one of
+ * them. The server keeps only a fingerprint, in the browser's cookie, and never stores or logs them.
+ */
+export const RESPONSE_LINK_ANSWERS_MAX_LENGTH = 4096;
+export const ZResponseLinkAnswers = z.string().max(RESPONSE_LINK_ANSWERS_MAX_LENGTH).optional();
+
+/**
  * The distribution whose link the survey runs on (ADR 0113), sent by the survey with every create and
  * update. The server only takes it after checking it is an Active distribution of the survey, and refuses
  * the write otherwise; an invite's response takes the invite's instead. Client routes only, like the flag
@@ -110,6 +117,7 @@ export const ZClientResponseInput = ZResponseInput.extend({
   inviteToken: ZSurveyInviteToken.nullish(),
   distributionId: ZResponseDistributionId,
   requestContinueKey: ZResponseRequestContinueKey,
+  linkAnswers: ZResponseLinkAnswers,
 });
 
 export type TClientResponseInput = z.infer<typeof ZClientResponseInput> & TWithCalBookings;
@@ -140,6 +148,7 @@ export const ZClientResponseUpdateInput = ZResponseUpdateInput.extend({
   notShown: ZResponseNotShownInput.optional(),
   inviteToken: ZSurveyInviteToken.nullish(),
   distributionId: ZResponseDistributionId,
+  linkAnswers: ZResponseLinkAnswers,
 });
 
 export type TClientResponseUpdateInput = z.infer<typeof ZClientResponseUpdateInput> & TWithCalBookings;
@@ -183,6 +192,7 @@ export const ZResponseUpdate = z.object({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   /** The whole current not-shown record (ENG-6936), sent with every create and update. */
   notShown: ZResponseNotShownInput.optional(),
+  linkAnswers: ZResponseLinkAnswers,
 });
 
 export type TResponseUpdate = z.infer<typeof ZResponseUpdate>;

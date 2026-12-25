@@ -43,7 +43,12 @@ export const prepareLinkCreate = (
     input,
   }: {
     distributionCheck: { refused: true } | { refused: false; distribution: TFinishLaterDistribution | null };
-    input: { finished: boolean; requestContinueKey?: true; inviteToken?: string | null };
+    input: {
+      finished: boolean;
+      requestContinueKey?: true;
+      inviteToken?: string | null;
+      linkAnswers?: string;
+    };
   }
 ): TLinkCreate => {
   const answeredAt = new Date();
@@ -66,6 +71,7 @@ export const prepareLinkCreate = (
       setContinueCookie(answer, request, {
         distribution,
         key: formatContinueKey(created.id, issued.secret),
+        linkAnswers: input.linkAnswers,
         lastAnsweredAt: answeredAt,
         now: answeredAt,
       });
@@ -76,12 +82,17 @@ export const prepareLinkCreate = (
 
 /**
  * After a later save: renews the key the browser holds for this response, or removes it once the response is
- * finished. A save without the right key changes no cookie.
+ * finished. A save without the right key changes no cookie. A save that stored an answer of the link names the
+ * link's answers, which are then the last ones applied.
  */
 export const renewLinkKeyAfterSave = async (
   answer: Response,
   request: Request,
-  { distribution, responseId }: { distribution: TFinishLaterDistribution | null; responseId: string }
+  {
+    distribution,
+    responseId,
+    linkAnswers,
+  }: { distribution: TFinishLaterDistribution | null; responseId: string; linkAnswers?: string }
 ): Promise<Response> => {
   if (!distribution) return answer;
   const key = readContinueCookie(request.headers.get("cookie"), distribution.id);
@@ -93,6 +104,7 @@ export const renewLinkKeyAfterSave = async (
     setContinueCookie(answer, request, {
       distribution,
       key,
+      linkAnswers,
       lastAnsweredAt: response.lastAnsweredAt,
       now: new Date(),
     });
