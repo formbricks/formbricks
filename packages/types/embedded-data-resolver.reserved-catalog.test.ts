@@ -3,8 +3,10 @@ import { describe, expect, test, vi } from "vitest";
 import {
   RESERVED_FIELD_CATALOG,
   type TClientEmbeddedValueResponse,
+  type TClientReservedFieldCatalogEntry,
   type TEmbeddedValueResponse,
   type TReservedFieldCatalogEntry,
+  type TServerReservedFieldCatalogEntry,
   projectClientReservedValues,
   projectReservedValues,
   resolveEmbeddedValue,
@@ -292,9 +294,9 @@ describe("projectClientReservedValues", () => {
     // Filtering by availability is not enough on its own: a server accessor invoked against the
     // client slice would read `undefined` and be dropped by coercion anyway, so the output would look
     // identical while the accessor had in fact run. Spies are what distinguish the two.
-    const serverRead = vi.fn(() => "should never be read");
-    const clientRead = vi.fn(() => "link");
-    const bothRead = vi.fn(() => "de");
+    const serverRead = vi.fn<TServerReservedFieldCatalogEntry["read"]>(() => "should never be read");
+    const clientRead = vi.fn<TClientReservedFieldCatalogEntry["read"]>(() => "link");
+    const bothRead = vi.fn<TClientReservedFieldCatalogEntry["read"]>(() => "de");
 
     const projected = projectClientReservedValues(
       [

@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { APP_URL, WORKSPACE_ID, makeSurvey } from "@/tests/fixtures";
-import { createFakeRenderer, lastRender, openPage, settle } from "@/tests/page";
+import { type TEventHandler, createFakeRenderer, lastRender, openPage, settle } from "@/tests/page";
 import { CHECKOUT, workspaceWith } from "./__mocks__/shell-setup";
 
 /*
@@ -14,7 +14,7 @@ describe("a survey shows", () => {
     const renderer = createFakeRenderer();
     window.formbricksSurveys = renderer;
     const page = await openPage({ workspace: workspaceWith() });
-    const shown = vi.fn();
+    const shown = vi.fn<TEventHandler<"formbricks_survey_shown">>();
     page.formbricks.on("formbricks_survey_shown", shown);
     await page.setup();
 
@@ -99,7 +99,7 @@ describe("a survey shows", () => {
     const page = await openPage({
       workspace: workspaceWith(makeSurvey("survey-1", CHECKOUT, { displayOption: "displayMultiple" })),
     });
-    const submitted = vi.fn();
+    const submitted = vi.fn<TEventHandler<"formbricks_response_submitted">>();
     page.formbricks.on("formbricks_response_submitted", submitted);
     await page.setup();
     await page.formbricks.track("checkout");
