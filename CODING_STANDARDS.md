@@ -380,11 +380,10 @@ Principles:
 - Confidence over coverage. Test behavior and outcomes; avoid brittle implementation-detail tests.
 - Prove a behavior at the cheapest level that can fail on it. An E2E test is not a stronger unit test; it
   has a different subject — the journey, not the logic.
-- **An E2E test is paid on every PR, by everyone, forever.** The Playwright job is the critical path of the
-  PR gate (as of Aug 2026: a ~13 min job, of which ~6 min is the Playwright step itself — the rest is
-  install, build and boot — over ~110 tests and ~30 browser-minutes), and its wall clock can never drop
-  below its slowest single test. Weigh that before adding one — sometimes the right answer is no test
-  at this level.
+- **A slow E2E test can delay every PR.** In the December 2026 [runner trial](https://github.com/formbricks/formbricks/pull/10757),
+  median job time was 10m06s across 37 successful Blacksmith jobs and 19m17s across 12 successful
+  GitHub-hosted dispatches. Six other dispatches hit the old 12-minute build timeout before testing.
+  Weigh that cost before adding a test.
 
 Which level, concretely:
 
