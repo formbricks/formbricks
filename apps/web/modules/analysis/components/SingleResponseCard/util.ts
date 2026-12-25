@@ -15,13 +15,6 @@ export const isEmptyResponseValue = (value: TResponseDataValue): boolean =>
   (Array.isArray(value) && value.length === 0) ||
   (typeof value === "object" && Object.keys(value).length === 0);
 
-export const isSubmissionTimeMoreThan5Minutes = (submissionTimeISOString: Date) => {
-  const submissionTime: Date = new Date(submissionTimeISOString);
-  const currentTime: Date = new Date();
-  const timeDifference: number = (currentTime.getTime() - submissionTime.getTime()) / (1000 * 60); // Convert milliseconds to minutes
-  return timeDifference > 5;
-};
-
 const RECALL_HIGHLIGHT_OPEN = "#/";
 const RECALL_HIGHLIGHT_CLOSE = String.raw`\#`;
 

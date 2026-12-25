@@ -17,7 +17,7 @@ import {
   seedInviteSurvey,
 } from "@/integration/survey-invite-fixture";
 import { createTokenForLinkSurvey } from "@/lib/jwt";
-import { updateResponse } from "@/lib/response/service";
+import { deleteResponse, updateResponse } from "@/lib/response/service";
 import { createLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 import { POST as postContinue } from "./route";
 
@@ -235,6 +235,17 @@ describe("what starts empty", () => {
 
     await prisma.response.update({ where: { id }, data: { finished: true }, select: { id: true } });
     expect(await comeBackWith(name, key)).toEqual(noAnswer);
+  });
+
+  test("a response the creator deleted: the next visit is empty and starts a new response", async () => {
+    const { fixture, distributionId, browser } = await setup();
+    const { id } = (await browser.answer(fixture, { distributionId })).body.data;
+
+    await deleteResponse(id);
+
+    expect((await browser.comeBack(fixture, distributionId)).body.data).toEqual(NOTHING);
+    expect(browser.jar.size).toBe(0);
+    expect((await browser.answer(fixture, { distributionId })).body.data.id).not.toBe(id);
   });
 
   test("a response the browser has only the ID of, saved again, never gives a key", async () => {
