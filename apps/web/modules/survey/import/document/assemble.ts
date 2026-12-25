@@ -192,11 +192,20 @@ class DocumentDraftBuilder {
   private readonly elementsByRef = new Map<string, TSurveyImportDraftElement>();
   /** The source questions each logic rule was written for (`TSurveyImportAssembly.ruleOwners`). */
   private readonly ruleOwners = new Map<string, string[]>();
-  private texts: TSanitizedTexts = { byKey: new Map(), plainDefault: new Map(), issues: [] };
   private readonly missingTranslations = new Map<string, number>();
 
-  constructor(private readonly params: TAssembleDocumentDraftParams) {
-    this.languageCodes = params.languages.codes.slice(0, V3_SURVEY_MAX_LANGUAGES);
+  constructor(
+    private readonly params: TAssembleDocumentDraftParams,
+    private readonly texts: TSanitizedTexts
+  ) {
+    // A language named by the plan only belongs in the draft if a retained text has a translation.
+    const { defaultLanguage, codes } = params.languages;
+    const used = new Set([defaultLanguage]);
+    for (const text of texts.byKey.values()) {
+      if (!text.get(defaultLanguage)) continue;
+      for (const [code, value] of text) if (value) used.add(code);
+    }
+    this.languageCodes = codes.filter((code) => used.has(code)).slice(0, V3_SURVEY_MAX_LANGUAGES);
     // Only what `findLanguageCodesForDuplicateLabels` reads: the code, and whether it is the default.
     this.surveyLanguages = this.languageCodes.map((code, index) => ({
       language: {
@@ -214,16 +223,7 @@ class DocumentDraftBuilder {
 
   async build(): Promise<TSurveyImportAssembly> {
     const { params } = this;
-    const entries = params.entries.filter((entry) => !params.excludedRefs?.has(entry.ref));
-    this.texts = await sanitizeImportTexts(
-      {
-        texts: collectTexts(entries),
-        defaultLanguage: this.languageCodes[0],
-        endingKey: null,
-        questionLabel: (ref) => entries.find((entry) => entry.ref === ref)?.label ?? ref,
-      },
-      params.signal
-    );
+    const { entries } = params;
     this.issues.push(...this.texts.issues);
 
     const welcome = entries.find((entry) => entry.kind === "welcome");
@@ -901,6 +901,18 @@ const firstUngatedAfter = (gates: ReadonlyMap<number, unknown>, at: number): num
 };
 
 /** Assemble the draft from the checked plan's entries, in document order. */
-export function assembleDocumentDraft(params: TAssembleDocumentDraftParams): Promise<TSurveyImportAssembly> {
-  return new DocumentDraftBuilder(params).build();
+export async function assembleDocumentDraft(
+  params: TAssembleDocumentDraftParams
+): Promise<TSurveyImportAssembly> {
+  const entries = params.entries.filter((entry) => !params.excludedRefs?.has(entry.ref));
+  const texts = await sanitizeImportTexts(
+    {
+      texts: collectTexts(entries),
+      defaultLanguage: params.languages.defaultLanguage,
+      endingKey: null,
+      questionLabel: (ref) => entries.find((entry) => entry.ref === ref)?.label ?? ref,
+    },
+    params.signal
+  );
+  return new DocumentDraftBuilder({ ...params, entries }, texts).build();
 }

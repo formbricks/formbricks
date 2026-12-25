@@ -86,7 +86,8 @@ describe("assembleDocumentDraft: texts", () => {
 
   test("keeps at most the languages a survey can hold", async () => {
     const codes = Array.from({ length: 52 }, (_, index) => `x${index}`);
-    const { document } = await assemble([entry("R2")], { languages: languagesOf(...codes) });
+    const headline = new Map(codes.map((code) => [code, `Question in ${code}`]));
+    const { document } = await assemble([entry("R2", { headline })], { languages: languagesOf(...codes) });
 
     expect(document.languages).toHaveLength(50);
     expect(document.languages.at(-1)?.code).toBe("x49");

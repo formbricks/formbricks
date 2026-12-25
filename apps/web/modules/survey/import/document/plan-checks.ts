@@ -556,6 +556,33 @@ function judgeResponse(
   }
 }
 
+/**
+ * A standalone paragraph can switch languages without translating another question. Reassign its
+ * pieces together before checking them. In a grid a lone piece can be a translation column whose
+ * default text is missing, so the normal missing-headline check still applies there.
+ */
+function normalizeStandaloneQuestionLanguage(context: DocumentPlanContext, entry: TDocumentPlanEntry) {
+  const { model, languages } = context;
+  if (!languages || model.kind !== "docx" || entry.headline.length !== 1) return;
+  const headline = entry.headline[0];
+  const code = context.codeOf(headline.language);
+  if (!code || code === languages.defaultLanguage) return;
+
+  const pieces = [
+    headline,
+    ...entry.subheader,
+    ...entry.lowerLabel,
+    ...entry.upperLabel,
+    ...entry.options.flatMap((option) => option.texts),
+    ...entry.columns.flatMap((column) => column.texts),
+  ];
+  for (const piece of pieces) {
+    const line = context.cellLineAt(piece.cell);
+    if (line === undefined || model.lines[line].table || context.codeOf(piece.language) !== code) return;
+  }
+  for (const piece of pieces) piece.language = languages.defaultLanguage;
+}
+
 /** Check one placed entry, keeping it or recording why it fails. */
 const judgeEntry = (
   context: DocumentPlanContext,
@@ -565,6 +592,7 @@ const judgeEntry = (
   round: { retry: boolean },
   addFailure: (ref: string, reason: TDocumentPlanFailure) => void
 ): void => {
+  normalizeStandaloneQuestionLanguage(context, entry);
   const result = checkEntry(context, entry, round);
   if (result.ok) plan.entries.set(ref, result.entry);
   else for (const reason of result.reasons) addFailure(ref, reason);

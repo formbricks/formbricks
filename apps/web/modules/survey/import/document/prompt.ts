@@ -112,7 +112,7 @@ export function buildDocumentPlanSystemPrompt(kind: TDocumentKind): string {
     "- A question Formbricks cannot represent (a choice between pictures, a meeting booking, a hidden or computed question) goes in skipped[] with its ref and a one-sentence reason. Every other question in lines[] still gets its entry in questions[]: a skipped line never empties the plan.",
     "- Keep every option, including 'Other', 'N/A' and 'Don't know'. An option's code is the number or letter the file gives it (\"1\" in \"1 = Yes\", \"1.\" stays \"1\"); copy it exactly, else null. Set isOther on an 'Other' option that asks the respondent to say what.",
     '- Leave codes and list markers out of option texts: for "1 = Yes" the option text is "Yes", for "Choices: Red; Blue" the options are "Red" and "Blue". Leave a question\'s number out of its headline the same way: for "5. Rate it" the headline is "Rate it".',
-    "- Every language the file has a text in gets a piece, in the same order of options across languages.",
+    "- Use defaultLanguage for a standalone question and its options even if written in a different language from other questions. Only add another language for translations of the same text. Keep the same order of options across languages.",
     "- required is true when the file marks the question as required or mandatory.",
     "- dropdown is true when the file says the choices show as a dropdown.",
     "- Set every field that does not apply to null, or [] for lists.",
