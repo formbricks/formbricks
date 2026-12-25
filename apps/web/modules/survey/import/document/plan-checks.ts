@@ -163,22 +163,32 @@ export class DocumentPlanContext {
   private readonly lineIndex = new Map<string, number>();
   private readonly cellLine = new Map<string, number>();
   // A sheet is one grid (undefined), while each Word or Markdown table has its own key.
-  private readonly multiColumnGrids = new Set<string | undefined>();
+  private readonly gridColumns = new Map<string | undefined, Set<string>>();
   languages: TDocumentLanguages | null = null;
   titleCell: string | null = null;
 
   constructor(readonly model: TDocumentModel) {
     model.lines.forEach((line, index) => {
       this.lineIndex.set(line.key, index);
-      if (line.cells.length > 1) this.multiColumnGrids.add(line.table);
-      for (const cell of line.cells) this.cellLine.set(cell.key, index);
+      // Blank cells are absent, so count distinct columns over the whole grid. Sheet keys
+      // are A1, B2, ... and table keys append the column (C1, C2, ...) to the row key.
+      const columns = this.gridColumns.get(line.table) ?? new Set<string>();
+      for (const cell of line.cells) {
+        this.cellLine.set(cell.key, index);
+        columns.add(line.table ? cell.key.slice(line.key.length) : cell.key.replace(/\d+$/u, ""));
+      }
+      this.gridColumns.set(line.table, columns);
     });
   }
 
-  /** A paragraph or one-column list has no separate column for a translation. */
-  isStandaloneCell(key: string): boolean {
+  /** A paragraph or list with one text column (optionally beside an ID) has no translation column. */
+  isStandaloneCell(key: string, idCell: string | null): boolean {
     const index = this.cellLineAt(key);
-    return index !== undefined && !this.multiColumnGrids.has(this.model.lines[index].table);
+    if (index === undefined) return false;
+    const count = this.gridColumns.get(this.model.lines[index].table)?.size;
+    return (
+      count === 1 || (count === 2 && idCell !== null && idCell !== key && this.cellLineAt(idCell) === index)
+    );
   }
 
   /** The line's position in the document, or `undefined` for a key that is not a line. */
@@ -210,6 +220,11 @@ export class DocumentPlanContext {
     const primary = (code: string) => code.split(/[-_]/u)[0].toLowerCase();
     const sameLanguage = languages.codes.filter((code) => primary(code) === trimmed.toLowerCase());
     return sameLanguage.length === 1 ? sameLanguage[0] : null;
+  }
+
+  /** A source language may first appear in a later chunk without becoming a survey language. */
+  sourceCodeOf(raw: string): string | null {
+    return this.codeOf(raw) ?? normalizeImportLanguageCode(raw);
   }
 
   /** Settle the file's languages from the first usable answer. */
@@ -557,7 +572,7 @@ function judgeResponse(
   // Later chunks can name a language the first chunk never saw. It may identify a standalone
   // question, but it cannot expand the survey's settled translation languages.
   const declared = new Set(
-    [envelope.defaultLanguage, ...envelope.languages].map((raw) => normalizeImportLanguageCode(raw))
+    [envelope.defaultLanguage, ...envelope.languages].map((raw) => context.sourceCodeOf(raw))
   );
   // A line that is no entry's start — a header, a continuation, a comment — is not a failure: the AI
   // decides which lines are questions.
@@ -587,8 +602,7 @@ function normalizeStandaloneQuestionLanguage(
   const { languages } = context;
   if (!languages || entry.headline.length !== 1) return;
   const headline = entry.headline[0];
-  const codeOf = (raw: string) => context.codeOf(raw) ?? normalizeImportLanguageCode(raw);
-  const code = codeOf(headline.language);
+  const code = context.sourceCodeOf(headline.language);
   if (!code || code === languages.defaultLanguage || !declared.has(code)) return;
 
   const pieces = [
@@ -599,7 +613,12 @@ function normalizeStandaloneQuestionLanguage(
     ...entry.options.flatMap((option) => option.texts),
     ...entry.columns.flatMap((column) => column.texts),
   ];
-  if (!pieces.every((piece) => context.isStandaloneCell(piece.cell) && codeOf(piece.language) === code))
+  if (
+    !pieces.every(
+      (piece) =>
+        context.isStandaloneCell(piece.cell, entry.idCell) && context.sourceCodeOf(piece.language) === code
+    )
+  )
     return;
   for (const piece of pieces) piece.language = languages.defaultLanguage;
 }
