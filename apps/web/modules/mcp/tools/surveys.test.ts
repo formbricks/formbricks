@@ -278,6 +278,7 @@ describe("registerSurveyTools", () => {
     });
     expect(config?.description).toContain("Fallback only");
     expect(config?.description).toContain("create_survey and edit_survey_blocks instead");
+    expect(config?.description).toMatch(/plain text or Markdown.*text document.*report\.source\.kind.*docx/i);
     // The caps are read from the code, so each must reach the text the agent reads.
     expect(config?.description).toContain("240,000 characters");
     expect(config?.description).toMatch(/up to \d+ seconds/);

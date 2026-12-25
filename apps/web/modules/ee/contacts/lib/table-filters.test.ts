@@ -29,7 +29,7 @@ describe("getContactFilterProperties", () => {
         key({ key: "seats", name: null, dataType: "number" }),
         key({ key: "renewal", dataType: "date" }),
       ],
-      async () => []
+      () => Promise.resolve([])
     );
     expect(properties.map((p) => [p.id, p.valueType, Boolean(p.loadOptions)])).toEqual([
       ["createdAt", "date", false],

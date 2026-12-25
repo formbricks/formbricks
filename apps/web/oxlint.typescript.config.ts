@@ -14,8 +14,6 @@ export const typescriptOverrides: OxlintOverride[] = [
       "typescript/no-unsafe-assignment": "off",
       // 1,446, nearly all in tests.
       "typescript/no-unsafe-member-access": "off",
-      // 394 when counted. Only tests under app/api/internal/ still have a backlog.
-      "typescript/no-unsafe-return": "off",
       // Only tests still have a backlog (ENG-7413).
       "typescript/no-unsafe-argument": "off",
       // Test mocks need to keep returning promises. Enforce by directory (ENG-8004).
@@ -79,25 +77,20 @@ export const typescriptOverrides: OxlintOverride[] = [
     // Enforce require-await in these EE tests as the web backlog is cleared (ENG-8003).
     files: TEST_FILES.map(
       (pattern) =>
-        `modules/ee/{feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel}/${pattern}`
+        `modules/ee/{contacts,feedback-directory,knowledge-graphs,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel}/${pattern}`
     ),
     rules: { "typescript/require-await": "error" },
   },
   {
-    // Check both arguments and return values at typed call boundaries (ENG-7413, ENG-7873).
-    // Tests are enforced separately as each group reaches zero.
-    files: ["**/*.{ts,tsx,mts,cts}"],
-    excludeFiles: [...TEST_FILES, "**/playwright/**"],
-    rules: {
-      "typescript/no-unsafe-return": "error",
-      "typescript/no-unsafe-argument": "error",
-    },
+    // The next preset checks return values everywhere except Playwright (ENG-8551).
+    files: ["**/playwright/**"],
+    rules: { "typescript/no-unsafe-return": "off" },
   },
   {
-    // Enforce in tests everywhere except app/api/internal/.
-    files: TEST_FILES,
-    excludeFiles: ["app/api/internal/**", "**/playwright/**"],
-    rules: { "typescript/no-unsafe-return": "error" },
+    // Check arguments in source files while tests still have a backlog (ENG-7413).
+    files: ["**/*.{ts,tsx,mts,cts}"],
+    excludeFiles: [...TEST_FILES, "**/playwright/**"],
+    rules: { "typescript/no-unsafe-argument": "error" },
   },
   {
     // Unit tests and mocks in lib/, lingodotdev/ and the web root (ENG-8001).

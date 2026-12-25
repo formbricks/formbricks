@@ -14,44 +14,44 @@ const updatedAt = new Date("2026-01-01T00:00:00.000Z");
 let keys: { id: string; key: string; dataType: "string" | "number" | "date" }[] = [];
 
 const tx = {
-  $queryRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
+  $queryRaw: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
     statements.push(sqlOf(strings));
     raw.push({ sql: sqlOf(strings), values });
-    return [{ updatedAt }];
+    return Promise.resolve([{ updatedAt }]);
   }),
-  $executeRaw: vi.fn(async (strings: TemplateStringsArray, ...values: unknown[]) => {
+  $executeRaw: vi.fn((strings: TemplateStringsArray, ...values: unknown[]) => {
     statements.push(sqlOf(strings));
     raw.push({ sql: sqlOf(strings), values });
-    return 1;
+    return Promise.resolve(1);
   }),
   contact: {
-    create: vi.fn(async (_args: unknown) => {
+    create: vi.fn((_args: unknown) => {
       statements.push("contact.create");
-      return { id: "c-new" };
+      return Promise.resolve({ id: "c-new" });
     }),
-    findFirst: vi.fn(async () => {
+    findFirst: vi.fn(() => {
       statements.push("contact.findFirst");
-      return null;
+      return Promise.resolve(null);
     }),
-    update: vi.fn(async () => {
+    update: vi.fn(() => {
       statements.push("contact.update");
-      return { id: "c1" };
+      return Promise.resolve({ id: "c1" });
     }),
   },
   contactAttributeKey: {
-    findMany: vi.fn(async () => {
+    findMany: vi.fn(() => {
       statements.push("contactAttributeKey.findMany");
-      return keys;
+      return Promise.resolve(keys);
     }),
   },
   contactAttribute: {
-    deleteMany: vi.fn(async () => {
+    deleteMany: vi.fn(() => {
       statements.push("contactAttribute.deleteMany");
-      return { count: 0 };
+      return Promise.resolve({ count: 0 });
     }),
-    upsert: vi.fn(async () => {
+    upsert: vi.fn(() => {
       statements.push("contactAttribute.upsert");
-      return {};
+      return Promise.resolve({});
     }),
   },
 };
@@ -69,9 +69,10 @@ const update = (attributes: Record<string, string | number | null>, stored: Reco
     workspaceId: "ws-1",
     contactId: "c1",
     attributes,
-    read: async () => ({
-      attributes: Object.entries(stored).map(([key, value]) => ({ attributeKey: { key }, value })),
-    }),
+    read: () =>
+      Promise.resolve({
+        attributes: Object.entries(stored).map(([key, value]) => ({ attributeKey: { key }, value })),
+      }),
   });
 
 /** `count` string keys `k0`…, each with a value. */
@@ -165,7 +166,7 @@ describe("createDirectoryContact in lenient mode", () => {
       workspaceId: "ws-1",
       attributes,
       mode: "lenient",
-      read: async () => "contact",
+      read: () => Promise.resolve("contact"),
     });
     expect(result.ok).toBe(true);
     const [{ data }] = tx.contact.create.mock.calls[0] as unknown as [

@@ -264,6 +264,133 @@ describe("offline-storage (IndexedDB)", () => {
       expect(result?.surveyStateSnapshot.displayId).toBe("display-1");
     });
 
+    describe("patchSurveyProgressSnapshot with the creating run's display (ENG-6864)", () => {
+      const saveRun = async (displayId: string | null, responseId: string | null = null) =>
+        saveSurveyProgress({
+          surveyId: "survey-1",
+          ...makeProgress({ surveyStateSnapshot: makeSurveyStateSnapshot({ responseId, displayId }) }),
+        });
+
+      test("records the ID when the saved progress is that run's", async () => {
+        await saveRun("display-1");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          makeSurveyStateSnapshot(),
+          { responseId: "response-1" },
+          { displayId: "display-1" }
+        );
+
+        const snapshot = (await getSurveyProgress("survey-1"))?.surveyStateSnapshot;
+        expect(snapshot?.responseId).toBe("response-1");
+        expect(snapshot?.ownerUnproven).toBeUndefined();
+      });
+
+      test("leaves another run's saved progress alone", async () => {
+        await saveRun("display-2");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          makeSurveyStateSnapshot(),
+          { responseId: "response-1" },
+          { displayId: "display-1" }
+        );
+
+        expect((await getSurveyProgress("survey-1"))?.surveyStateSnapshot.responseId).toBeNull();
+      });
+
+      test("never replaces a response ID the saved progress already has", async () => {
+        await saveRun("display-1", "response-2");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          makeSurveyStateSnapshot(),
+          { responseId: "response-1" },
+          { displayId: "display-1" }
+        );
+
+        expect((await getSurveyProgress("survey-1"))?.surveyStateSnapshot.responseId).toBe("response-2");
+      });
+
+      test("marks the ID unproven when neither run has a display to tell them apart", async () => {
+        await saveRun(null);
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          makeSurveyStateSnapshot(),
+          { responseId: "response-1" },
+          { displayId: null }
+        );
+
+        const snapshot = (await getSurveyProgress("survey-1"))?.surveyStateSnapshot;
+        expect(snapshot?.responseId).toBe("response-1");
+        expect(snapshot?.ownerUnproven).toBe(true);
+      });
+
+      test("a new display claims only progress that has none and holds the run's own response ID, marking it unproven", async () => {
+        await saveRun(null, "response-1");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          makeSurveyStateSnapshot(),
+          { displayId: "display-1" },
+          { displayId: null, responseId: "response-1" }
+        );
+
+        const snapshot = (await getSurveyProgress("survey-1"))?.surveyStateSnapshot;
+        expect(snapshot?.displayId).toBe("display-1");
+        // Nothing proves the progress was this run's before the display: another run's answers may be on it.
+        expect(snapshot?.ownerUnproven).toBe(true);
+      });
+
+      test("a response ID saved after a display claim stays unproven", async () => {
+        await saveRun(null);
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          makeSurveyStateSnapshot(),
+          { displayId: "display-1" },
+          { displayId: null, responseId: null }
+        );
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          makeSurveyStateSnapshot(),
+          { responseId: "response-1" },
+          { displayId: "display-1" }
+        );
+
+        const snapshot = (await getSurveyProgress("survey-1"))?.surveyStateSnapshot;
+        expect(snapshot?.responseId).toBe("response-1");
+        expect(snapshot?.ownerUnproven).toBe(true);
+      });
+
+      test("a new display never lands on progress that holds another run's response ID", async () => {
+        await saveRun(null, "response-2");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          makeSurveyStateSnapshot(),
+          { displayId: "display-1" },
+          { displayId: null, responseId: null }
+        );
+
+        expect((await getSurveyProgress("survey-1"))?.surveyStateSnapshot.displayId).toBeNull();
+      });
+
+      test("a new display never replaces another run's display", async () => {
+        await saveRun("display-2");
+
+        await patchSurveyProgressSnapshot(
+          "survey-1",
+          makeSurveyStateSnapshot(),
+          { displayId: "display-1" },
+          { displayId: null, responseId: null }
+        );
+
+        expect((await getSurveyProgress("survey-1"))?.surveyStateSnapshot.displayId).toBe("display-2");
+      });
+    });
+
     test.each([
       { saved: "another single-use link", progress: { surveyStateSnapshot: { singleUseId: "first" } } },
       { saved: "an older bundle without a snapshot", progress: { surveyStateSnapshot: undefined } },

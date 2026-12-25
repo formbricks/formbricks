@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { ZColor, ZStorageUrl } from "./common";
 
+export { LINK_SURVEY_CARD_WIDTH_MAX, getLinkSurveyCardMaxWidth } from "./link-survey-card-width";
+
 export const ZStylingColor = z.object({
   light: ZColor,
   dark: ZColor.nullish(),
@@ -37,15 +39,6 @@ export const ZCardArrangement = z.object({
 
 export const ZLinkSurveyCardWidthOptions = z.enum(["narrow", "default", "wide"]);
 export type TLinkSurveyCardWidthOptions = z.infer<typeof ZLinkSurveyCardWidthOptions>;
-
-export const LINK_SURVEY_CARD_WIDTH_MAX: Record<TLinkSurveyCardWidthOptions, string> = {
-  narrow: "clamp(17.5rem, 88vw, 30rem)",
-  default: "clamp(20rem, 92vw, 40rem)",
-  wide: "clamp(24rem, 96vw, 60rem)",
-};
-
-export const getLinkSurveyCardMaxWidth = (cardWidth?: TLinkSurveyCardWidthOptions | null): string =>
-  LINK_SURVEY_CARD_WIDTH_MAX[cardWidth ?? "default"];
 
 export const ZLogo = z.object({
   url: ZStorageUrl.optional(),

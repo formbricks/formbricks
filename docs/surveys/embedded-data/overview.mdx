@@ -147,7 +147,7 @@ Once a value is on a response it behaves like any other response data:
 - Filter and group **responses** by it.
 - **Export** it as a stable, typed column in CSV and Excel.
 
-Mid-survey surfaces (recall inside a running survey, logic conditions) can only use values that exist while the respondent is still answering. Server-derived reserved fields such as `country` or `durationSeconds` are only known once the response reaches Formbricks, so they are available on the response but not offered to a running survey. The [Reserved Fields](/surveys/embedded-data/reserved-fields) page marks which is which.
+Mid-survey surfaces (recall inside a running survey, logic conditions) can only use values that exist while the respondent is still answering. Server-derived reserved fields such as `country` or `durationSeconds` are only known once the response reaches Formbricks, so they are available on the response but not offered to a running survey. The exception is `responseId` on endings and redirect URLs: they show the response ID once Formbricks has saved the finished response, and the fallback until then. The [Reserved Fields](/surveys/embedded-data/reserved-fields) page marks which is which.
 
 ## Next Steps
 

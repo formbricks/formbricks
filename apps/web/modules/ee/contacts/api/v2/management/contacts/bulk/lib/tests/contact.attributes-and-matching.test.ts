@@ -118,7 +118,9 @@ describe("upsertBulkContacts", () => {
       contactAttribute: prisma.contactAttribute,
       contactAttributeKey: prisma.contactAttributeKey,
       workspace: {
-        findUnique: vi.fn(async () => ({ contactDirectory: { id: "directory_123", matchingKey: "email" } })),
+        findUnique: vi.fn(() =>
+          Promise.resolve({ contactDirectory: { id: "directory_123", matchingKey: "email" } })
+        ),
       },
       contact: {
         findMany: prisma.contact.findMany,
