@@ -7,6 +7,7 @@ import {
   type TSurveyMultipleChoiceElement,
 } from "@formbricks/types/surveys/elements";
 import {
+  SURVEY_SAVE_ARRAY_BUDGET,
   SURVEY_SAVE_MAX_BODY_BYTES,
   SURVEY_SAVE_MAX_STRING_LENGTH,
 } from "@/app/api/internal/surveys/[surveyId]/lib/limits";
@@ -166,4 +167,16 @@ test("includes translations copied into dependent questions in the draft size", 
   }));
   expect(getBulkEditSizeError(draft, "source", translated)).toBeNull();
   expect(getBulkEditSizeError(linked, "source", translated)).toBe("tooLarge");
+});
+
+test("checks the saved option count including carried options", () => {
+  const atLimit = Array.from({ length: SURVEY_SAVE_ARRAY_BUDGET.maxItems }, (_, i) => ({
+    id: String(i),
+    label: { default: String(i) },
+    code: String(i + 1),
+  }));
+  expect(getBulkEditSizeError(draft, "source", atLimit)).toBeNull();
+  const target = { ...source, id: "target", optionsCopiedFrom: source.id, choices: [choices[4]] };
+  const linked = buildSavedSurvey({ blocks: [{ id: "colors", name: "Colors", elements: [source, target] }] });
+  expect(getBulkEditSizeError(linked, "source", atLimit)).toBe("tooMany");
 });

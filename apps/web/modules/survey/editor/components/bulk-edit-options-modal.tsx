@@ -11,6 +11,7 @@ import { TSurveyMultipleChoiceElement } from "@formbricks/types/surveys/elements
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import {
+  SURVEY_SAVE_ARRAY_BUDGET,
   SURVEY_SAVE_MAX_BODY_BYTES,
   SURVEY_SAVE_MAX_STRING_LENGTH,
 } from "@/app/api/internal/surveys/[surveyId]/lib/limits";
@@ -168,8 +169,17 @@ export const BulkEditOptionsModal = ({
       : t("workspace.surveys.edit.options_used_in_logic_bulk_error", { questionIndexes: details });
   };
 
+  const showOptionLimit = () =>
+    setValidationError(
+      t("workspace.surveys.edit.bulk_edit_limit", {
+        max: SURVEY_SAVE_ARRAY_BUDGET.maxItems,
+        total: SURVEY_SAVE_ARRAY_BUDGET.maxTotalElements,
+      })
+    );
+
   const save = (choices: TSurveyMultipleChoiceElement["choices"]) => {
     const error = getBulkEditSizeError(localSurvey, element.id, choices);
+    if (error === "tooMany") return showOptionLimit();
     if (error === "tooLarge") {
       setValidationError(
         t("workspace.surveys.edit.bulk_translate_size", { max: SURVEY_SAVE_MAX_BODY_BYTES / (1024 * 1024) })
@@ -222,6 +232,7 @@ export const BulkEditOptionsModal = ({
       return;
     }
     const newLabels = parseUniqueLines(textareaValue);
+    if (newLabels.length > SURVEY_SAVE_ARRAY_BUDGET.maxItems) return showOptionLimit();
     const error = validateRemovedOptions(newLabels, regularChoices);
 
     if (error) {

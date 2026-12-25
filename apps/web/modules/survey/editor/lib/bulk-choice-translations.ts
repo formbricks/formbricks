@@ -3,9 +3,11 @@ import { jsonByteLength } from "@formbricks/types/surveys/copied-options-fill";
 import type { TSurveyElementChoice } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
+  SURVEY_SAVE_ARRAY_BUDGET,
   SURVEY_SAVE_MAX_BODY_BYTES,
   SURVEY_SAVE_MAX_STRING_LENGTH,
 } from "@/app/api/internal/surveys/[surveyId]/lib/limits";
+import { findArrayBudgetViolation } from "@/app/api/v3/lib/array-budget";
 import { findElementLocation, updateElementInBlock } from "./blocks";
 import { syncCarriedForwardOptions } from "./carry-forward";
 import type { TElementLock } from "./published-lock";
@@ -69,7 +71,7 @@ export const getBulkEditSizeError = (
   survey: TSurvey,
   elementId: string,
   choices: TSurveyElementChoice[]
-): "tooLarge" | "tooLong" | "stale" | null => {
+): "tooMany" | "tooLarge" | "tooLong" | "stale" | null => {
   if (
     choices.some(({ label }) =>
       Object.values(label).some((text) => text.length > SURVEY_SAVE_MAX_STRING_LENGTH)
@@ -82,5 +84,6 @@ export const getBulkEditSizeError = (
   const update = updateElementInBlock(survey, blockId, elementId, { choices });
   if (!update.ok) return "stale";
   const draft = syncCarriedForwardOptions(update.data, createId);
+  if (findArrayBudgetViolation(draft, SURVEY_SAVE_ARRAY_BUDGET)) return "tooMany";
   return jsonByteLength(draft) > SURVEY_SAVE_MAX_BODY_BYTES ? "tooLarge" : null;
 };

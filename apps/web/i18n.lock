@@ -5009,12 +5009,13 @@ checksums:
     workspace/surveys/edit/brightness: 45425b6db1872225bfff71cf619d0e64
     workspace/surveys/edit/bulk_edit: 59bd1a55587c8cbad716afbf2509e5bb
     workspace/surveys/edit/bulk_edit_description: 9b5b2c6183c6c51689e16d7ba02ec9bb
+    workspace/surveys/edit/bulk_edit_limit: d6cc5207594c0604228ecdf59730a7d3
     workspace/surveys/edit/bulk_edit_locked: dc445204f3fd1ce4aa084c5484371961
     workspace/surveys/edit/bulk_edit_options: 74ebec7c53be729f33e38d7605b25815
     workspace/surveys/edit/bulk_edit_options_for: 986af3a8286f34c9e4ad7c74d3c65ada
     workspace/surveys/edit/bulk_translate_count: 9347513e8daf77bd4a6ee772ce2802f4
     workspace/surveys/edit/bulk_translate_description: 437fe3ef53b6d1490bb5268454750fda
-    workspace/surveys/edit/bulk_translate_size: b889bd109ebf32719770184501b72b3c
+    workspace/surveys/edit/bulk_translate_size: 953a5f3a28490c5ff885b00982bd02b2
     workspace/surveys/edit/bulk_translate_stale: ee748058244ce00b4ad8c21abc8efb25
     workspace/surveys/edit/bulleted_list: 3e3a85c9e84001cecdd46f417b2eb295
     workspace/surveys/edit/button_external: b2ed30b13cd965d0ada8cc34c989b886
