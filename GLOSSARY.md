@@ -159,7 +159,7 @@ programming or UI concepts, and no implementation details.
 
 **Chart** — One saved visualisation of one Feedback Dataset: a chart type, a query and display settings. It belongs to a workspace and can sit on any number of dashboards.
 
-**Chart query** — What a chart computes: its measures, dimensions, time dimensions, filters, order and limit over its Feedback Dataset's fields. Kept apart from the chart's display settings. _Avoid_: chart spec, definition (when only the query is meant).
+**Chart query** — What a chart computes: its measures, dimensions, time dimensions, filters, order and limit over its Feedback Dataset's fields. A Response table's query names columns instead of measures and dimensions. Kept apart from the chart's display settings. _Avoid_: chart spec, definition (when only the query is meant).
 
 **Field** — A measure or dimension a chart query can use, such as NPS score. The fields callers may use are the ones the field catalog lists. _Avoid_: member, column.
 
@@ -175,9 +175,19 @@ programming or UI concepts, and no implementation details.
 
 **Widget** — One block on one Dashboard page: a chart's placement, or a layout block (an image, a text block or a separator). Each has a position, size and order on the page's grid. A chart sits on a page at most once, but can sit on several pages of one dashboard; removing a widget keeps the chart. User-facing copy says "chart" or names the block. _Avoid_: placement, tile, panel.
 
-**Dashboard filter** — A filter on one field and operator that a dashboard's editors pin to the dashboard's top bar, shared by everyone who opens it. Each person picks or enters its value (their **filter pick**); the pick applies to every chart on the dashboard and only ever narrows what a chart's own saved filters let through, never widens it. A chart whose Feedback Dataset lacks the field shows no data and says it cannot be filtered by it. _Avoid_: global filter, slicer.
+**Dashboard filter** — A filter on one field and operator that a dashboard's editors pin to the dashboard's top bar, shared by everyone who opens it: an Open filter or a Locked filter. It applies to every chart on the dashboard, except that Key drivers leaves out a person's Topic picks, and only ever narrows what a chart's own saved filters let through, never widens it. A chart whose Feedback Dataset lacks the field shows no data and says it cannot be filtered by it. _Avoid_: global filter, slicer.
 
-**Dashboard Viewer** — An organization role that can only read the dashboards of the workspaces its teams are granted, and pick values in their dashboard filters. A team can limit its Dashboard Viewers to selected dashboards of its workspaces (a **team dashboard limit**), which only ever narrows the team's workspace grant. It never sees surveys, responses, contacts or Feedback Records, and never runs a chart query of its own: only the saved charts on dashboards and pages it can see. Capitalized wherever it names the role. _Avoid_: viewer, read-only member (a Member on a read team still sees raw data).
+**Open filter** — A Dashboard filter whose value each person picks for themselves (their **filter pick**). The editor may set default picks that everyone starts on; "Clear all" puts them back. _Avoid_: preset filter, viewer filter, changeable filter.
+
+**Locked filter** — A Dashboard filter whose values the editors set and nobody else can change or remove. _Avoid_: fixed filter, data lock.
+
+**Response table** — A chart type with one row per response, showing the answers, embedded data and other fields the editor picks as columns, newest first. A column can cover the same question from several surveys. _Avoid_: record table, response ticker, comments table.
+
+**Key drivers** — A chart type that shows, per Topic or Subtopic, how many points it moves NPS or CSAT: the score of all responses minus the score of the responses that don't mention it. Topics with fewer answers to that score than the chart's minimum are left out. _Avoid_: impact on score, driver analysis, relative importance.
+
+**Comparison period** — The earlier period a big number is compared with: the previous period, or the same period last year. For a calendar range such as "This month", the previous period is the same days of the calendar period before; for any other range it is the period of the same length right before. _Avoid_: benchmark, baseline.
+
+**Dashboard Viewer** — An organization role that can only read the dashboards of the workspaces its teams are granted, pick values in their Open filters, add filters of its own and download their data. A team can limit its Dashboard Viewers to selected dashboards of its workspaces (a **team dashboard limit**), which only ever narrows the team's workspace grant. It never sees surveys, contacts, or the Responses and Feedback Records pages; it reads comments only where a chart on a dashboard shows them, within its Dashboard Viewer access. It never runs a chart query of its own: only the saved charts on dashboards and pages it can see. Capitalized wherever it names the role. _Avoid_: viewer, read-only member (a Member on a read team still sees raw data).
 
 **Member** — A person's membership of an organization: their role, teams and Member attributes. _Avoid_: user (the account, which can hold several memberships), contact (a survey respondent).
 
