@@ -1,4 +1,14 @@
-import { addDays, endOfQuarter, startOfQuarter, subHours, subMonths, subQuarters, subYears } from "date-fns";
+import {
+  addDays,
+  differenceInCalendarDays,
+  endOfMonth,
+  endOfQuarter,
+  startOfQuarter,
+  subHours,
+  subMonths,
+  subQuarters,
+  subYears,
+} from "date-fns";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import { type TDateRangePreset, isSubDayDateRangePreset, resolveDateRangePreset } from "@/lib/date-ranges";
 import { formatLocalDay, parseLocalDay } from "@/lib/utils/datetime";
@@ -16,17 +26,13 @@ export type TPeriod = { from: string; to: string };
 
 type TShift = (range: [Date, Date]) => [Date, Date];
 
-const HOURS_IN_LAST_24_HOURS = 24;
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const oneYearEarlier: TShift = ([from, to]) => [subYears(from, 1), subYears(to, 1)];
 
 /** The same number of calendar days, ending the day before the range starts. */
 const sameLengthBefore: TShift = ([from, to]) => {
-  // Local midnights a whole number of days apart; a DST switch in between moves them by an hour at most.
-  const days = Math.round((to.getTime() - from.getTime()) / MS_PER_DAY) + 1;
+  const days = differenceInCalendarDays(to, from) + 1;
   return [addDays(from, -days), addDays(from, -1)];
 };
-
-const lastDayOfMonth = (day: Date): Date => new Date(day.getFullYear(), day.getMonth() + 1, 0);
 
 /**
  * Calendar ranges are compared by the calendar, not by an equal number of days: 1–25 December with
@@ -35,17 +41,15 @@ const lastDayOfMonth = (day: Date): Date => new Date(day.getFullYear(), day.getM
  */
 const CALENDAR_SHIFTS: Partial<Record<TDateRangePreset, TShift>> = {
   "this month": ([from, to]) => [subMonths(from, 1), subMonths(to, 1)],
-  "last month": ([from]) => [subMonths(from, 1), lastDayOfMonth(subMonths(from, 1))],
+  "last month": ([from]) => [subMonths(from, 1), endOfMonth(subMonths(from, 1))],
   "this quarter": ([from, to]) => [subQuarters(from, 1), subQuarters(to, 1)],
   "last quarter": ([from]) => {
     const earlier = subQuarters(from, 1);
     return [startOfQuarter(earlier), endOfQuarter(earlier)];
   },
-  "this year": ([from, to]) => [subYears(from, 1), subYears(to, 1)],
-  "last year": ([from, to]) => [subYears(from, 1), subYears(to, 1)],
+  "this year": oneYearEarlier,
+  "last year": oneYearEarlier,
 };
-
-const oneYearEarlier: TShift = ([from, to]) => [subYears(from, 1), subYears(to, 1)];
 
 const toDays = ([from, to]: [Date, Date]): TPeriod => ({
   from: formatLocalDay(from),
@@ -78,7 +82,7 @@ export const resolveComparisonPeriods = (
     const earlier: [Date, Date] =
       compareWith === "samePeriodLastYear"
         ? oneYearEarlier(range)
-        : [subHours(range[0], HOURS_IN_LAST_24_HOURS), new Date(range[0].getTime() - 1)];
+        : [subHours(range[0], 24), new Date(range[0].getTime() - 1)];
     return { current: toInstants(range), earlier: toInstants(earlier) };
   }
   const calendarShift = CALENDAR_SHIFTS[dateRange.toLowerCase().trim() as TDateRangePreset];

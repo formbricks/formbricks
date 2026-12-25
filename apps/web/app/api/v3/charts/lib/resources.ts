@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ZChartConfig } from "@formbricks/types/analysis";
 
 /**
  * The public shapes the chart operations answer with, as Zod. The MCP tools advertise them as their
@@ -80,10 +81,12 @@ const ZV3Period = z.object({ from: z.string(), to: z.string() }).strict();
  */
 export const ZV3ChartComparison = z
   .object({
-    compareWith: z.enum(["previousPeriod", "samePeriodLastYear"]),
+    compareWith: ZChartConfig.shape.compareWith.unwrap(),
     earlierValue: z.number().nullable(),
     earlierPeriod: ZV3Period,
     currentPeriod: ZV3Period,
+    /** The zone both periods are cut in, and instants are read in. */
+    timeZone: z.string(),
   })
   .strict();
 export type TV3ChartComparison = z.infer<typeof ZV3ChartComparison>;

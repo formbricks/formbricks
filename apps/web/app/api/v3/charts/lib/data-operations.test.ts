@@ -145,25 +145,29 @@ describe("chart queries within budget", () => {
           earlierValue: 35,
           earlierPeriod: { from: "2025-12-01", to: "2025-12-25" },
           currentPeriod: { from: "2026-12-01", to: "2026-12-25" },
+          timeZone: "UTC",
         });
         const [current, earlier] = vi.mocked(runChartQuery).mock.calls.map(([input]) => input);
         expect(earlier).toEqual({
           ...current,
           query: {
             ...current.query,
-            measures: [NPS, "FeedbackRecords.count"],
+            measures: [NPS, "FeedbackRecords.count", "FeedbackRecords.npsCount"],
             timeDimensions: [{ dimension: COLLECTED_AT, dateRange: ["2025-12-01", "2025-12-25"] }],
           },
         });
         expect(earlier.query.filters).toEqual([SENTIMENT]);
       });
 
-      test("has no earlier value where nothing was collected, rather than 0", async () => {
-        const COUNT = "FeedbackRecords.promoterCount";
-        answerWith({ [COUNT]: 20 }, { [COUNT]: 0, "FeedbackRecords.count": 0 });
+      test.each([
+        ["nothing was collected", { "FeedbackRecords.count": 0, "FeedbackRecords.npsCount": 0 }],
+        ["nobody answered the NPS question", { "FeedbackRecords.count": 12, "FeedbackRecords.npsCount": 0 }],
+      ])("has no earlier value, rather than 0, where %s", async (_case, counts) => {
+        const PROMOTERS = "FeedbackRecords.promoterCount";
+        answerWith({ [PROMOTERS]: 20 }, { [PROMOTERS]: 0, ...counts });
         const response = await compare({
           query: {
-            measures: [COUNT],
+            measures: [PROMOTERS],
             timeDimensions: [{ dimension: COLLECTED_AT, dateRange: ["2026-12-01", "2026-12-25"] }],
           },
         });

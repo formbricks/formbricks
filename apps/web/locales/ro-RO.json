@@ -2163,7 +2163,7 @@
         "chart_type_pie": "Diagramă circulară",
         "chart_updated_successfully": "Graficul a fost actualizat cu succes!",
         "compare_with": "Compară cu",
-        "compare_with_needs_date_range": "Adaugă un interval de date pentru a compara această valoare cu cea dintr-o perioadă anterioară.",
+        "compare_with_needs_date_range": "Adaugă un interval de date la „Data colectării” pentru a compara acest număr cu cel dintr-o perioadă anterioară.",
         "compare_with_none": "Fără comparație",
         "compare_with_previous_period": "Perioada anterioară",
         "compare_with_same_period_last_year": "Aceeași perioadă a anului trecut",

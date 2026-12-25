@@ -2163,7 +2163,7 @@
         "chart_type_pie": "Pasta",
         "chart_updated_successfully": "Grafik başarıyla güncellendi!",
         "compare_with": "Karşılaştır",
-        "compare_with_needs_date_range": "Bu sayıyı daha önceki bir dönemle karşılaştırmak için bir tarih aralığı ekle.",
+        "compare_with_needs_date_range": "Bu sayıyı önceki bir dönemle karşılaştırmak için Toplanma tarihi alanına bir tarih aralığı ekle.",
         "compare_with_none": "Yok",
         "compare_with_previous_period": "Önceki dönem",
         "compare_with_same_period_last_year": "Geçen yılın aynı dönemi",

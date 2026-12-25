@@ -2163,7 +2163,7 @@
         "chart_type_pie": "Cirkel",
         "chart_updated_successfully": "Diagram uppdaterat!",
         "compare_with": "Jämför med",
-        "compare_with_needs_date_range": "Lägg till ett datumintervall för att jämföra det här värdet med en tidigare period.",
+        "compare_with_needs_date_range": "Ange ett datumintervall för Insamlat den för att jämföra det här talet med en tidigare period.",
         "compare_with_none": "Ingen",
         "compare_with_previous_period": "Föregående period",
         "compare_with_same_period_last_year": "Samma period förra året",

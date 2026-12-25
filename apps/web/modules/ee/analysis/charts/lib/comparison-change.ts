@@ -36,6 +36,20 @@ export type TComparisonChange = {
 const MINUS = "\u2212";
 const PLUS_MINUS = "\u00b1";
 
+/** One over the smallest step `formatMeasureValue` prints per format. */
+const PRINTED_SCALE: Record<TMeasureFormat, number> = {
+  integer: 1,
+  percent: 1,
+  count: 1,
+  decimal: 10,
+  default: 100,
+};
+
+const roundAsPrinted = (value: number, format: TMeasureFormat): number => {
+  const scale = PRINTED_SCALE[format];
+  return (Math.sign(value) * Math.round(Math.abs(value) * scale)) / scale;
+};
+
 /** The change between two values of a measure, as the line under a Big number shows it (ENG-8315). */
 export const getComparisonChange = (
   measureId: string,
@@ -43,8 +57,10 @@ export const getComparisonChange = (
   earlier: number,
   locale: string | undefined
 ): TComparisonChange => {
-  const isPoints = POINT_FORMATS.has(getMeasureFormat(measureId));
-  const difference = current - earlier;
+  const format = getMeasureFormat(measureId);
+  const isPoints = POINT_FORMATS.has(format);
+  // Between the two values as they are printed, so 50 and 50 never read as "+1".
+  const difference = roundAsPrinted(current, format) - roundAsPrinted(earlier, format);
   // Points are printed whole, like the score itself, and never as "%": a share going from 50% to 55% rose
   // by 5 points, which is 10%.
   const print = (value: number) =>
@@ -65,9 +81,9 @@ export const getComparisonChange = (
 
 /**
  * A period as people read it: "Nov 1 – 25, 2026". One with a time of day ("last 24 hours") shows its times in
- * `timeZone`, else the reader's own.
+ * `timeZone`, the organization's.
  */
-export const formatPeriod = ({ from, to }: TPeriod, locale: string, timeZone?: string): string => {
+export const formatPeriod = ({ from, to }: TPeriod, locale: string, timeZone: string): string => {
   if (isRealIsoDate(from) && isRealIsoDate(to)) {
     return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).formatRange(
       parseLocalDay(from),

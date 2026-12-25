@@ -2163,7 +2163,7 @@
         "chart_type_pie": "Pie",
         "chart_updated_successfully": "Chart updated successfully!",
         "compare_with": "Compare with",
-        "compare_with_needs_date_range": "Add a date range to compare this number with an earlier period.",
+        "compare_with_needs_date_range": "Add a date range on Collected at to compare this number with an earlier period.",
         "compare_with_none": "None",
         "compare_with_previous_period": "Previous period",
         "compare_with_same_period_last_year": "Same period last year",

@@ -33,11 +33,11 @@ const DIRECTION_ICONS = { up: ArrowUpIcon, down: ArrowDownIcon, none: MinusIcon 
  */
 export function ComparisonLine({ measureId, value, comparison, locale }: Readonly<ComparisonLineProps>) {
   const { t } = useTranslation();
-  const { earlierValue, earlierPeriod, currentPeriod, compareWith } = comparison;
+  const { earlierValue, earlierPeriod, currentPeriod, compareWith, timeZone } = comparison;
 
   const periodLine = (period: TPeriod, periodValue: number) =>
     t("workspace.analysis.charts.comparison_period_value", {
-      period: formatPeriod(period, locale),
+      period: formatPeriod(period, locale, timeZone),
       value: formatMeasureValue(measureId, periodValue, locale),
     });
 
@@ -46,7 +46,7 @@ export function ComparisonLine({ measureId, value, comparison, locale }: Readonl
       <TooltipRenderer
         focusableTrigger
         triggerClass="mt-0.5 inline-block text-xs text-slate-500"
-        tooltipContent={formatPeriod(earlierPeriod, locale)}>
+        tooltipContent={formatPeriod(earlierPeriod, locale, timeZone)}>
         {t("workspace.analysis.charts.comparison_no_earlier_data")}
       </TooltipRenderer>
     );

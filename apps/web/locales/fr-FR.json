@@ -2163,7 +2163,7 @@
         "chart_type_pie": "Secteurs",
         "chart_updated_successfully": "Graphique mis à jour avec succès !",
         "compare_with": "Comparer avec",
-        "compare_with_needs_date_range": "Ajoute une plage de dates pour comparer ce nombre à celui d’une période antérieure.",
+        "compare_with_needs_date_range": "Ajoute une plage de dates au champ « Date de collecte » pour comparer ce nombre à celui d’une période antérieure.",
         "compare_with_none": "Aucune",
         "compare_with_previous_period": "Période précédente",
         "compare_with_same_period_last_year": "Même période l’année dernière",

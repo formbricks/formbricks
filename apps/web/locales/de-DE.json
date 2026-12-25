@@ -2163,7 +2163,7 @@
         "chart_type_pie": "Kreis",
         "chart_updated_successfully": "Diagramm erfolgreich aktualisiert!",
         "compare_with": "Vergleichen mit",
-        "compare_with_needs_date_range": "Füge einen Datumsbereich hinzu, um diese Zahl mit einem früheren Zeitraum zu vergleichen.",
+        "compare_with_needs_date_range": "Lege unter „Erfasst am“ einen Datumsbereich fest, um diese Zahl mit der eines früheren Zeitraums zu vergleichen.",
         "compare_with_none": "Kein Vergleich",
         "compare_with_previous_period": "Vorheriger Zeitraum",
         "compare_with_same_period_last_year": "Gleicher Zeitraum im Vorjahr",

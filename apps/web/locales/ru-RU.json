@@ -2163,7 +2163,7 @@
         "chart_type_pie": "Круговая",
         "chart_updated_successfully": "График успешно обновлён!",
         "compare_with": "Сравнить с",
-        "compare_with_needs_date_range": "Добавь диапазон дат, чтобы сравнить это значение с более ранним периодом.",
+        "compare_with_needs_date_range": "Задай диапазон дат в поле «Дата сбора», чтобы сравнить это число с показателем за предыдущий период.",
         "compare_with_none": "Без сравнения",
         "compare_with_previous_period": "Предыдущий период",
         "compare_with_same_period_last_year": "Тот же период прошлого года",

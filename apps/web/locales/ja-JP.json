@@ -2163,7 +2163,7 @@
         "chart_type_pie": "円",
         "chart_updated_successfully": "チャートを更新しました!",
         "compare_with": "比較対象",
-        "compare_with_needs_date_range": "日付範囲を追加すると、この数値を過去の期間と比較できます。",
+        "compare_with_needs_date_range": "「収集日時」に日付範囲を追加すると、この数値を以前の期間と比較できます。",
         "compare_with_none": "なし",
         "compare_with_previous_period": "前の期間",
         "compare_with_same_period_last_year": "前年同期",

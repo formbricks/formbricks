@@ -2163,7 +2163,7 @@
         "chart_type_pie": "圓餅圖",
         "chart_updated_successfully": "圖表已成功更新！",
         "compare_with": "比較對象",
-        "compare_with_needs_date_range": "新增日期範圍，即可將此數值與較早期間的數值進行比較。",
+        "compare_with_needs_date_range": "在「收集時間」中新增日期範圍，即可將這個數值與先前期間的數值進行比較。",
         "compare_with_none": "無",
         "compare_with_previous_period": "上一期",
         "compare_with_same_period_last_year": "去年同期",

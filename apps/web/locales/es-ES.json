@@ -2163,7 +2163,7 @@
         "chart_type_pie": "Circular",
         "chart_updated_successfully": "¡Gráfico actualizado correctamente!",
         "compare_with": "Comparar con",
-        "compare_with_needs_date_range": "Añade un intervalo de fechas para comparar esta cifra con un período anterior.",
+        "compare_with_needs_date_range": "Añade un intervalo de fechas en «Fecha de recopilación» para comparar esta cifra con un periodo anterior.",
         "compare_with_none": "Ninguno",
         "compare_with_previous_period": "Período anterior",
         "compare_with_same_period_last_year": "Mismo período del año pasado",

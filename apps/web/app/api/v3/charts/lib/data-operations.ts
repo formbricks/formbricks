@@ -25,6 +25,11 @@ import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { CubeQueryError } from "@/modules/ee/analysis/api/lib/cube-client";
 import type { TCubeQuerySource } from "@/modules/ee/analysis/api/lib/cube-config";
 import { computeBigNumberValue, prepareQueryForChartType } from "@/modules/ee/analysis/charts/lib/big-number";
+import { supportsComparison } from "@/modules/ee/analysis/charts/lib/chart-display";
+import {
+  RECORD_COUNT_MEASURE_ID,
+  isChartResultEmpty,
+} from "@/modules/ee/analysis/charts/lib/chart-emptiness";
 import {
   COLLECTED_AT_DIMENSION,
   applyDashboardDateFilter,
@@ -40,6 +45,7 @@ import { toEarlierPeriodQuery } from "@/modules/ee/analysis/lib/comparison-perio
 import { collectEmbeddedMemberNames } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import type { TDatasetChartFields } from "@/modules/ee/analysis/lib/field-catalog";
 import { runChartQuery } from "@/modules/ee/analysis/lib/run-chart-query";
+import { getResponseBaseMeasureId } from "@/modules/ee/analysis/lib/schema-definition";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { type TV3ChartOperationContext, loadAuthorizedChart } from "./access";
 import { loadDatasetChartFields } from "./dataset-fields";
@@ -85,8 +91,6 @@ const cubeFailure = (error: CubeQueryError, { requestId, instance }: TV3ChartOpe
       : "The chart query could not be run. Try again shortly.",
     instance
   );
-
-const RECORD_COUNT_MEASURE = "FeedbackRecords.count";
 
 /** The zone an organization's calendar days are cut in, as Cube reads every date range of its charts. */
 export const getOrganizationReportingTimeZone = async (organizationId: string): Promise<string> =>
@@ -151,25 +155,30 @@ const validatePicks = (
 const loadComparison = async (
   run: Parameters<typeof runChartQuery>[0],
   type: TChartType,
-  config: TChartConfig | undefined
+  config: TChartConfig | undefined,
+  now: Date
 ): Promise<TV3ChartComparison | undefined> => {
   const [measure] = run.query.measures ?? [];
-  if (type !== "big_number" || !config?.compareWith || !measure) return undefined;
-  const earlier = toEarlierPeriodQuery(run.query, config.compareWith, {
-    timeZone: await getOrganizationReportingTimeZone(run.organizationId),
-  });
+  if (!supportsComparison(type) || !config?.compareWith || !measure) return undefined;
+  const timeZone = await getOrganizationReportingTimeZone(run.organizationId);
+  const earlier = toEarlierPeriodQuery(run.query, config.compareWith, { timeZone, now });
   if (!earlier) return undefined;
-  // The record count tells "nobody was a detractor" apart from "nothing was collected yet".
+  // The record count and the measure's response base tell "nobody was a detractor" apart from "nobody was
+  // asked yet" (`isChartResultEmpty`).
+  const responseBase = getResponseBaseMeasureId([measure]);
+  const measures = [...new Set([measure, RECORD_COUNT_MEASURE_ID, ...(responseBase ? [responseBase] : [])])];
   const { rows } = await runChartQuery({
     ...run,
-    query: { ...earlier.query, measures: [...new Set([measure, RECORD_COUNT_MEASURE])] },
+    query: { ...earlier.query, measures },
   });
-  const hasRecords = Number(rows[0]?.[RECORD_COUNT_MEASURE] ?? 0) > 0;
   return {
     compareWith: config.compareWith,
-    earlierValue: hasRecords ? computeBigNumberValue(rows, measure) : null,
+    earlierValue: isChartResultEmpty(rows, { measures: [measure] })
+      ? null
+      : computeBigNumberValue(rows, measure),
     earlierPeriod: earlier.earlier,
     currentPeriod: earlier.current,
+    timeZone,
   };
 };
 
@@ -271,10 +280,12 @@ export async function runV3ChartQuery({
         source,
         viewerAccess,
       };
+      // One clock for both periods, or "last 24 hours" would be compared with hours it has moved past.
+      const now = new Date();
       const run = await runChartQuery(input);
 
       // After the chart's own query, not beside it: both run in the one slot this read holds.
-      const comparison = await loadComparison(input, type, config);
+      const comparison = await loadComparison(input, type, config, now);
 
       const data: TV3ChartData = {
         rows: run.rows as TV3ChartData["rows"],

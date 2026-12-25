@@ -29,7 +29,7 @@ describe("getComparisonChange", () => {
   });
 
   test("reads a change that rounds away as no change", () => {
-    expect(change("npsScore", 11.7, 11.4)).toEqual({
+    expect(change("npsScore", 11.4, 11.3)).toEqual({
       direction: "none",
       tone: "neutral",
       amount: "±0",
@@ -42,8 +42,12 @@ describe("formatPeriod", () => {
   const plain = (text: string) => text.replaceAll(/\s/g, " ");
 
   test("prints calendar days as the days they name", () => {
-    expect(plain(formatPeriod({ from: "2026-11-01", to: "2026-11-25" }, "en-US"))).toBe("Nov 1 – 25, 2026");
-    expect(plain(formatPeriod({ from: "2026-12-24", to: "2026-12-24" }, "en-US"))).toBe("Dec 24, 2026");
+    expect(plain(formatPeriod({ from: "2026-11-01", to: "2026-11-25" }, "en-US", "UTC"))).toBe(
+      "Nov 1 – 25, 2026"
+    );
+    expect(plain(formatPeriod({ from: "2026-12-24", to: "2026-12-24" }, "en-US", "UTC"))).toBe(
+      "Dec 24, 2026"
+    );
   });
 
   test("prints instants with their time in the given zone", () => {
@@ -51,5 +55,12 @@ describe("formatPeriod", () => {
     expect(plain(formatPeriod(period, "en-US", "UTC"))).toBe(
       "Dec 23, 2026, 12:00 PM – Dec 24, 2026, 11:59 AM"
     );
+  });
+});
+
+test("takes the change between the values as printed, so 50 and 50 is no change", () => {
+  expect(getComparisonChange("FeedbackRecords.npsScore", 50.4, 49.6, "en-US")).toMatchObject({
+    direction: "none",
+    amount: "±0",
   });
 });

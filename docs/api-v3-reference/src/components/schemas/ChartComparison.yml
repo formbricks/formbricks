@@ -8,6 +8,7 @@ required:
   - earlierValue
   - earlierPeriod
   - currentPeriod
+  - timeZone
 properties:
   compareWith:
     type: string
@@ -19,4 +20,8 @@ properties:
     $ref: ./ChartPeriod.yml
   currentPeriod:
     $ref: ./ChartPeriod.yml
+  timeZone:
+    type: string
+    description: The organization's display time zone, which both periods are cut in.
+    example: Europe/Berlin
 additionalProperties: false
