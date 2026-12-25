@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "Edit opsi secara massal untuk {language}",
         "bulk_translate_count": "Masukkan tepat {total} baris. Biarkan baris kosong jika opsinya tidak diterjemahkan.",
         "bulk_translate_description": "Terjemahkan opsi sesuai urutan aslinya. Pertahankan semua {total} baris, termasuk baris kosong untuk opsi yang tidak diterjemahkan.",
+        "bulk_translate_size": "Persingkat terjemahannya agar ukuran survei tidak melebihi batas penyimpanan {max} MB.",
         "bulk_translate_stale": "Survei telah berubah. Tutup dan buka kembali pengeditan massal untuk memuat opsi terbaru.",
         "bulleted_list": "Daftar berpoin",
         "button_external": "Aktifkan tautan eksternal",

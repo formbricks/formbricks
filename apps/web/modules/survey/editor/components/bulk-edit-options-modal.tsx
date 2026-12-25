@@ -2,14 +2,19 @@
 
 import { createId } from "@paralleldrive/cuid2";
 import { type JSX, useState } from "react";
+import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import { TI18nString } from "@formbricks/types/i18n";
+import { jsonByteLength } from "@formbricks/types/surveys/copied-options-fill";
 import { TSurveyMultipleChoiceElement } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
-import { SURVEY_SAVE_MAX_STRING_LENGTH } from "@/app/api/internal/surveys/[surveyId]/lib/limits";
+import {
+  SURVEY_SAVE_MAX_BODY_BYTES,
+  SURVEY_SAVE_MAX_STRING_LENGTH,
+} from "@/app/api/internal/surveys/[surveyId]/lib/limits";
 import { createI18nString } from "@/lib/i18n/utils";
 import { findElementLocation } from "@/modules/survey/editor/lib/blocks";
 import {
@@ -25,12 +30,19 @@ import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
-import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
+import {
+  FormControl,
+  FormDescription,
+  FormError,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormProvider,
+} from "@/modules/ui/components/form";
 import {
   Select,
   SelectContent,
@@ -90,8 +102,9 @@ export const BulkEditOptionsModal = ({
   // Keep the opening order for the whole edit, even if the survey refreshes underneath the dialog.
   const [original] = useState(() => getEditableChoices(element.choices, carriedIds));
   const [selectedLanguageCode, setSelectedLanguageCode] = useState("default");
-  const [textareaValue, setTextareaValue] = useState(() => original.map((c) => c.label.default).join("\n"));
-  const [validationError, setValidationError] = useState<string | null>(null);
+  const optionLines = (code: string) => original.map((choice) => choice.label[code] ?? "").join("\n");
+  const form = useForm({ defaultValues: { options: optionLines("default") } });
+  const setValidationError = (message: string) => form.setError("options", { message });
   const isTranslation = selectedLanguageCode !== "default";
   const canTranslate =
     !lock.isActive &&
@@ -163,6 +176,7 @@ export const BulkEditOptionsModal = ({
 
   const handleSave = () => {
     if (lock.isTypeLocked) return;
+    const textareaValue = form.getValues("options");
     if (isTranslation) {
       const result = applyChoiceTranslations({
         choices: element.choices,
@@ -170,6 +184,7 @@ export const BulkEditOptionsModal = ({
         original,
         languageCode: selectedLanguageCode,
         content: textareaValue,
+        draftBytes: jsonByteLength(localSurvey),
         lock,
       });
       if (
@@ -179,6 +194,10 @@ export const BulkEditOptionsModal = ({
         result === "locked"
       ) {
         setValidationError(t("workspace.surveys.edit.bulk_translate_stale"));
+      } else if (result === "tooLarge") {
+        setValidationError(
+          t("workspace.surveys.edit.bulk_translate_size", { max: SURVEY_SAVE_MAX_BODY_BYTES / (1024 * 1024) })
+        );
       } else if (result === "tooLong") {
         setValidationError(t("common.use_at_most_characters", { max: SURVEY_SAVE_MAX_STRING_LENGTH }));
       } else if (result === "count") {
@@ -219,10 +238,9 @@ export const BulkEditOptionsModal = ({
 
   return (
     <Dialog open onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl space-y-4">
+      <DialogContent aria-describedby={undefined} className="max-w-2xl overflow-y-auto md:overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
         {canTranslate && (
@@ -230,8 +248,7 @@ export const BulkEditOptionsModal = ({
             value={selectedLanguageCode}
             onValueChange={(code) => {
               setSelectedLanguageCode(code);
-              setTextareaValue(original.map((choice) => choice.label[code] ?? "").join("\n"));
-              setValidationError(null);
+              form.reset({ options: optionLines(code) });
             }}>
             <SelectTrigger aria-label={t("common.language")}>
               <SelectValue />
@@ -245,27 +262,37 @@ export const BulkEditOptionsModal = ({
             </SelectContent>
           </Select>
         )}
-        <div className="space-y-2">
-          <Textarea
-            aria-label={title}
-            {...getFieldErrorAria("bulk-edit-error", validationError)}
-            value={textareaValue}
-            onChange={(e) => {
-              setTextareaValue(e.target.value);
-              setValidationError(null);
-            }}
-            onKeyDown={(e) => {
-              if (e.shiftKey && e.key === "Enter") {
-                e.preventDefault();
-                handleSave();
-              }
-            }}
-            rows={15}
-            className="max-h-[40dvh] resize-y bg-white p-3 font-mono"
-            placeholder={description}
+        <FormProvider {...form}>
+          <FormField
+            control={form.control}
+            name="options"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel className="sr-only">{title}</FormLabel>
+                <FormDescription>{description}</FormDescription>
+                <FormControl>
+                  <Textarea
+                    {...field}
+                    onChange={(event) => {
+                      field.onChange(event);
+                      form.clearErrors("options");
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.shiftKey && event.key === "Enter") {
+                        event.preventDefault();
+                        handleSave();
+                      }
+                    }}
+                    rows={15}
+                    className="max-h-[40dvh] resize-y bg-white p-3 font-mono"
+                    placeholder={description}
+                  />
+                </FormControl>
+                <FormError role="alert" />
+              </FormItem>
+            )}
           />
-          <FieldError id="bulk-edit-error" message={validationError} />
-        </div>
+        </FormProvider>
 
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>

@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "Bulk edit options for {language}",
         "bulk_translate_count": "Enter exactly {total} lines. Leave a line blank for an untranslated option.",
         "bulk_translate_description": "Translate the options in their original order. Keep all {total} lines, including blank lines for untranslated options.",
+        "bulk_translate_size": "Shorten the translations to keep the survey within the {max} MB save limit.",
         "bulk_translate_stale": "The survey changed. Close and reopen bulk edit to load the latest options.",
         "bulleted_list": "Bulleted list",
         "button_external": "Enable external link",

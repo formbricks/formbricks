@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "Edición masiva de opciones para {language}",
         "bulk_translate_count": "Introduce exactamente {total} líneas. Deja una línea en blanco para cada opción sin traducir.",
         "bulk_translate_description": "Traduce las opciones en su orden original. Mantén las {total} líneas, incluidas las líneas en blanco de las opciones sin traducir.",
+        "bulk_translate_size": "Acorta las traducciones para que la encuesta no supere el límite de {max} MB al guardarla.",
         "bulk_translate_stale": "La encuesta ha cambiado. Cierra y vuelve a abrir la edición en bloque para cargar las opciones más recientes.",
         "bulleted_list": "Lista con viñetas",
         "button_external": "Activar enlace externo",

@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "Modifier les options en masse pour {language}",
         "bulk_translate_count": "Saisis exactement {total} lignes. Laisse une ligne vide pour chaque option non traduite.",
         "bulk_translate_description": "Traduis les options dans leur ordre d’origine. Conserve les {total} lignes, y compris les lignes vides correspondant aux options non traduites.",
+        "bulk_translate_size": "Raccourcis les traductions pour que la taille du questionnaire ne dépasse pas la limite de {max} Mo autorisée pour l’enregistrement.",
         "bulk_translate_stale": "Le sondage a été modifié. Ferme puis rouvre la modification groupée pour charger les dernières options.",
         "bulleted_list": "Liste à puces",
         "button_external": "Activer le lien externe",

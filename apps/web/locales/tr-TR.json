@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "{language} için seçenekleri toplu düzenle",
         "bulk_translate_count": "Tam olarak {total} satır gir. Çevrilmemiş bir seçenek için ilgili satırı boş bırak.",
         "bulk_translate_description": "Seçenekleri orijinal sıralarını koruyarak çevir. Çevrilmemiş seçenekler için boş bırakılan satırlar da dahil olmak üzere {total} satırın tümünü koru.",
+        "bulk_translate_size": "Anketi {max} MB'lık kaydetme sınırı içinde tutmak için çevirileri kısalt.",
         "bulk_translate_stale": "Anket değişti. En güncel seçenekleri yüklemek için toplu düzenlemeyi kapatıp yeniden aç.",
         "bulleted_list": "Madde işaretli liste",
         "button_external": "Harici bağlantıyı etkinleştir",

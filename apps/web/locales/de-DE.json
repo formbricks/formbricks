@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "Optionen für {language} massenweise bearbeiten",
         "bulk_translate_count": "Gib genau {total} Zeilen ein. Lass die Zeile leer, wenn eine Option nicht übersetzt ist.",
         "bulk_translate_description": "Übersetze die Optionen in ihrer ursprünglichen Reihenfolge. Behalte alle {total} Zeilen bei, einschließlich der Leerzeilen für nicht übersetzte Optionen.",
+        "bulk_translate_size": "Kürze die Übersetzungen, damit die Umfrage beim Speichern die Größenbegrenzung von {max} MB nicht überschreitet.",
         "bulk_translate_stale": "Die Umfrage wurde geändert. Schließe die Sammelbearbeitung und öffne sie erneut, um die aktuellen Optionen zu laden.",
         "bulleted_list": "Aufzählung",
         "button_external": "Externen Link aktivieren",

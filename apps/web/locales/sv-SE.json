@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "Massredigera alternativ för {language}",
         "bulk_translate_count": "Ange exakt {total} rader. Lämna raden tom om ett alternativ inte är översatt.",
         "bulk_translate_description": "Översätt alternativen i deras ursprungliga ordning. Behåll alla {total} rader, inklusive tomma rader för alternativ som inte är översatta.",
+        "bulk_translate_size": "Korta ner översättningarna så att enkäten håller sig inom gränsen på {max} MB för att kunna sparas.",
         "bulk_translate_stale": "Enkäten har ändrats. Stäng och öppna massredigeringen igen för att läsa in de senaste alternativen.",
         "bulleted_list": "Punktlista",
         "button_external": "Aktivera extern länk",

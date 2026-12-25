@@ -1,10 +1,17 @@
+import { jsonByteLength } from "@formbricks/types/surveys/copied-options-fill";
 import type { TSurveyElementChoice } from "@formbricks/types/surveys/elements";
-import { SURVEY_SAVE_MAX_STRING_LENGTH } from "@/app/api/internal/surveys/[surveyId]/lib/limits";
+import {
+  SURVEY_SAVE_MAX_BODY_BYTES,
+  SURVEY_SAVE_MAX_STRING_LENGTH,
+} from "@/app/api/internal/surveys/[surveyId]/lib/limits";
 import type { TElementLock } from "./published-lock";
 import { isSpecialChoiceId } from "./special-choices";
 
+const isEditable = (id: string, carriedIds: ReadonlySet<string>) =>
+  !isSpecialChoiceId(id) && !carriedIds.has(id);
+
 export const getEditableChoices = (choices: TSurveyElementChoice[], carriedIds: ReadonlySet<string>) =>
-  choices.filter(({ id }) => !isSpecialChoiceId(id) && !carriedIds.has(id));
+  choices.filter(({ id }) => isEditable(id, carriedIds));
 
 export const haveChoicesChanged = (
   current: TSurveyElementChoice[],
@@ -27,6 +34,7 @@ type ChoiceTranslations = {
   original: TSurveyElementChoice[];
   languageCode: string;
   content: string;
+  draftBytes: number;
   lock: TElementLock;
 };
 
@@ -36,8 +44,9 @@ export const applyChoiceTranslations = ({
   carriedIds,
   languageCode,
   content,
+  draftBytes,
   lock,
-}: ChoiceTranslations): TSurveyElementChoice[] | "count" | "stale" | "locked" | "tooLong" => {
+}: ChoiceTranslations): TSurveyElementChoice[] | "count" | "stale" | "locked" | "tooLong" | "tooLarge" => {
   if (lock.isActive) return "locked";
   const current = getEditableChoices(choices, carriedIds);
   if (haveChoicesChanged(current, original, languageCode)) return "stale";
@@ -45,9 +54,13 @@ export const applyChoiceTranslations = ({
   const lines = content.split(/\r?\n/, original.length + 1);
   if (lines.length !== original.length) return "count";
   if (lines.some((line) => line.length > SURVEY_SAVE_MAX_STRING_LENGTH)) return "tooLong";
-  const byId = new Map(original.map(({ id }, index) => [id, lines[index]]));
-  return choices.map((choice) => {
-    const text = byId.get(choice.id);
-    return text === undefined ? choice : { ...choice, label: { ...choice.label, [languageCode]: text } };
+  // IDs and order match the opening rows. Drafts can still contain duplicate IDs.
+  let row = 0;
+  const updated = choices.map((choice) => {
+    if (!isEditable(choice.id, carriedIds)) return choice;
+    const text = lines[row++];
+    return { ...choice, label: { ...choice.label, [languageCode]: text } };
   });
+  const growth = jsonByteLength(updated) - jsonByteLength(choices);
+  return draftBytes + growth > SURVEY_SAVE_MAX_BODY_BYTES ? "tooLarge" : updated;
 };

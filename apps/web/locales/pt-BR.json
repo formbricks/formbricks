@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "Editar opções em massa para {language}",
         "bulk_translate_count": "Insira exatamente {total} linhas. Deixe a linha em branco se a opção não tiver tradução.",
         "bulk_translate_description": "Traduza as opções na ordem original. Mantenha todas as {total} linhas, incluindo as linhas em branco das opções sem tradução.",
+        "bulk_translate_size": "Encurte as traduções para manter a pesquisa dentro do limite de {max} MB para salvar.",
         "bulk_translate_stale": "A pesquisa foi alterada. Feche e reabra a edição em massa para carregar as opções mais recentes.",
         "bulleted_list": "Lista com marcadores",
         "button_external": "Ativar link externo",

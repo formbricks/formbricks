@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "Tömeges szerkesztés beállításai {language} nyelvhez",
         "bulk_translate_count": "Kérjük, pontosan {total} sort adjon meg. A le nem fordított válaszlehetőségek sorát hagyja üresen.",
         "bulk_translate_description": "Kérjük, a válaszlehetőségeket az eredeti sorrendjükben fordítsa le. Mind a(z) {total} sort őrizze meg, beleértve a le nem fordított válaszlehetőségekhez tartozó üres sorokat is.",
+        "bulk_translate_size": "Kérjük, szíveskedjen lerövidíteni a fordításokat annak érdekében, hogy a kérdőív mérete ne haladja meg a mentésre vonatkozó {max} MB-os korlátot.",
         "bulk_translate_stale": "A kérdőív módosult. Kérjük, a legfrissebb válaszlehetőségek betöltéséhez zárja be, majd nyissa meg újra a tömeges szerkesztési felületet.",
         "bulleted_list": "Felsorolásjelezett lista",
         "button_external": "Külső hivatkozás engedélyezése",

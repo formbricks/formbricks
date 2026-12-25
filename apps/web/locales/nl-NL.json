@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "Opties bulkbewerken voor {language}",
         "bulk_translate_count": "Voer precies {total} regels in. Laat een regel leeg als de optie niet vertaald is.",
         "bulk_translate_description": "Vertaal de opties in de oorspronkelijke volgorde. Behoud alle {total} regels, inclusief lege regels voor niet-vertaalde opties.",
+        "bulk_translate_size": "Kort de vertalingen in om de enquête binnen de opslaglimiet van {max} MB te houden.",
         "bulk_translate_stale": "De enquête is gewijzigd. Sluit de bulkbewerking en open die opnieuw om de nieuwste opties te laden.",
         "bulleted_list": "Opsommingslijst",
         "button_external": "Externe link inschakelen",

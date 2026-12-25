@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "为 {language} 批量编辑选项",
         "bulk_translate_count": "请输入恰好 {total} 行。无需翻译的选项请留空一行。",
         "bulk_translate_description": "请按原始顺序翻译选项。保留全部 {total} 行，包括未翻译选项对应的空行。",
+        "bulk_translate_size": "请精简译文，让问卷大小不超过 {max} MB 的保存上限。",
         "bulk_translate_stale": "问卷已更改。请关闭并重新打开批量编辑，加载最新选项。",
         "bulleted_list": "项目符号列表",
         "button_external": "启用外部链接",

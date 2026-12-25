@@ -5209,6 +5209,7 @@
         "bulk_edit_options_for": "{language}のオプションを一括編集",
         "bulk_translate_count": "ちょうど{total}行で入力してください。未翻訳の選択肢に対応する行は空白にしてください。",
         "bulk_translate_description": "選択肢を元の順序で翻訳してください。未翻訳の選択肢に対応する空白行も含めて、全{total}行を維持してください。",
+        "bulk_translate_size": "アンケートを保存できる上限の{max} MB以内に収めるため、翻訳文を短くしてください。",
         "bulk_translate_stale": "アンケートが変更されました。最新の選択肢を読み込むには、一括編集を閉じて開き直してください。",
         "bulleted_list": "箇条書きリスト",
         "button_external": "外部リンクを有効にする",
