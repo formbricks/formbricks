@@ -30,6 +30,7 @@ import {
   ensureSpecialChoicesOrder,
   getShuffleOptionAfterAddingSpecialChoice,
   getShuffleOptionAfterRemovingSpecialChoice,
+  isSpecialChoiceId,
 } from "@/modules/survey/editor/lib/special-choices";
 import { findOptionUse } from "@/modules/survey/editor/lib/utils";
 import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
@@ -89,7 +90,7 @@ export const MultipleChoiceElementForm = ({
   };
 
   const regularChoices = useMemo(
-    () => element.choices?.filter((c) => c.id !== "other" && c.id !== "none"),
+    () => element.choices?.filter((c) => !isSpecialChoiceId(c.id)),
     [element.choices]
   );
 
@@ -97,9 +98,6 @@ export const MultipleChoiceElementForm = ({
   const carriedIds = getCarriedOptionIds(localSurvey, element);
   const carrySource = getCarryForwardSource(localSurvey, element);
   const carriedFrom = carrySource ? getElementBadgeText(carrySource) : undefined;
-  const carriedChoices = regularChoices.filter((choice) => carriedIds.has(choice.id));
-  const ownChoices = regularChoices.filter((choice) => !carriedIds.has(choice.id));
-
   // Get the display name for the selected language (for multi-language surveys)
   const bulkEditButtonLabel = useMemo(() => {
     if (localSurvey.languages.length <= 1) {
@@ -395,23 +393,18 @@ export const MultipleChoiceElementForm = ({
         </div>
       </div>
 
-      <BulkEditOptionsModal
-        isOpen={isBulkEditOpen}
-        onClose={() => setIsBulkEditOpen(false)}
-        regularChoices={ownChoices}
-        onSave={(updatedChoices) => {
-          const newChoices = ensureSpecialChoicesOrder([
-            ...carriedChoices,
-            ...updatedChoices,
-            ...element.choices.filter((c) => c.id === "other" || c.id === "none"),
-          ]);
-          updateElement(elementIdx, { choices: newChoices });
-        }}
-        element={element}
-        localSurvey={localSurvey}
-        surveyLanguageCodes={surveyLanguageCodes}
-        locale={locale}
-      />
+      {isBulkEditOpen && !lock.isTypeLocked && (
+        <BulkEditOptionsModal
+          onClose={() => setIsBulkEditOpen(false)}
+          carriedIds={carriedIds}
+          lock={lock}
+          onSave={(choices) => updateElement(elementIdx, { choices })}
+          element={element}
+          localSurvey={localSurvey}
+          surveyLanguageCodes={surveyLanguageCodes}
+          locale={locale}
+        />
+      )}
     </form>
   );
 };
