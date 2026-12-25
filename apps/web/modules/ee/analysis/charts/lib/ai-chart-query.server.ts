@@ -93,7 +93,7 @@ const buildZFilter = (memberIds: readonly string[]) =>
       }
     });
 
-/** The chart types the model may choose: a Response table is built by hand, its query is not a Cube query. */
+/** The chart types the model may choose: Response tables and Key drivers are built by hand. */
 const ZGeneratedChartType = z.enum(GENERATED_CHART_TYPE_IDS);
 
 /**

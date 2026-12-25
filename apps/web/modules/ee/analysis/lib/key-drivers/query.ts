@@ -12,8 +12,10 @@ export const DEFAULT_MINIMUM_ANSWERS = 30;
 /** Where a row carries the points its Topic moves the score by, beside the members of the query. */
 export const IMPACT_COLUMN = "impact";
 
+export type TDriverFamily = "nps" | "csat";
+
 type TDriverScore = {
-  family: "nps" | "csat";
+  family: TDriverFamily;
   /** The answers the score is made of. The minimum counts these, not comments. */
   answers: string;
   /** The answers that raise the score, and those that lower it. */

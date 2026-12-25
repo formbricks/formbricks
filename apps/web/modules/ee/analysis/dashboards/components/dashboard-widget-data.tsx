@@ -63,9 +63,8 @@ function DashboardChartData({
 
   // The data view reuses the chart builder's table, so the numbers behind a widget read the same
   // way in both places — bare, because the widget's own title bar and body already provide the
-  // heading and the scroll container.
-  // The query as it ran, not the saved one: the option-label lookup only applies when the x-axis
-  // dimension is the effective value_id dimension.
+  // heading and the scroll container. Both take the query as it ran, not the saved one: the option-label
+  // lookup only applies when the x-axis dimension is the effective value_id dimension.
   const content =
     view === "data" ? (
       <DataViewer

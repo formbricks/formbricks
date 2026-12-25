@@ -36,8 +36,9 @@ export const supportsMinimumAnswers = (chartType: TChartType | undefined): boole
   chartType === "key_drivers";
 
 /**
- * Whether a chart type has any display setting at all. The settings strip under the preview is only
- * rendered when it would hold something, so it never appears as an empty band.
+ * Whether a chart type has any display setting in the strip under the preview, which is only rendered when it
+ * would hold something, so it never appears as an empty band. The minimum of a Key drivers chart sits with its
+ * score and grouping instead.
  */
 export const hasChartDisplaySettings = (chartType: TChartType | undefined): boolean =>
   supportsBarOrientation(chartType) ||

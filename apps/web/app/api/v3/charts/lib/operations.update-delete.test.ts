@@ -223,6 +223,11 @@ describe("updateV3Chart", () => {
     expect((await problemOf(refused)).invalid_params?.map((param) => param.name)).toEqual(["query.limit"]);
     expect(updateChartRow).not.toHaveBeenCalled();
 
+    // Reads hold it to the same rules, so a limit left in the stored query would leave the chart unreadable.
+    vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "bar", query: { ...DRIVERS, limit: 5 } }));
+    expect((await update({ type: "key_drivers" })).status).toBe(422);
+    expect(updateChartRow).not.toHaveBeenCalled();
+
     vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "bar", query: DRIVERS }));
     expect((await update({ type: "key_drivers" })).status).toBe(200);
     vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "key_drivers", query: DRIVERS }));

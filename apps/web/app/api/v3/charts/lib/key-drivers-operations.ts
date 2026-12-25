@@ -21,8 +21,8 @@ const NO_TOPIC_FILTERS: TIgnoredTopicFilters = { filters: [], picks: {} };
 
 /**
  * A Key drivers chart (ENG-8565): two Cube queries, the answers of every response and those of each Topic,
- * under the same filters, date range and access. Null for a query the validator let through that is no Key
- * drivers query, which it does not.
+ * under the same filters, date range and access. One after the other, so a chart never takes more than its one
+ * place in the query queue.
  */
 export const readKeyDrivers = async (
   run: Parameters<typeof runChartQuery>[0],

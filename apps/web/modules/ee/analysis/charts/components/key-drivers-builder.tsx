@@ -171,12 +171,15 @@ const MinimumAnswersField = ({
   onChange,
 }: Readonly<{ label: string; help: string; value: number; onChange: (value: number) => void }>) => {
   const id = useId();
+  const { t } = useTranslation();
   const [draft, setDraft] = useState<string | null>(null);
+  const isInvalid = draft !== null && readMinimum(draft) === null;
   return (
     <div className="space-y-2">
       <Label htmlFor={id} className="text-sm">
         {label}
       </Label>
+      <FormDescription id={`${id}-help`}>{help}</FormDescription>
       <Input
         id={id}
         type="number"
@@ -185,7 +188,7 @@ const MinimumAnswersField = ({
         step={1}
         className="bg-white"
         aria-describedby={`${id}-help`}
-        isInvalid={draft !== null && readMinimum(draft) === null}
+        isInvalid={isInvalid}
         value={draft ?? value}
         onChange={(event) => {
           setDraft(event.target.value);
@@ -194,7 +197,13 @@ const MinimumAnswersField = ({
         }}
         onBlur={() => setDraft(null)}
       />
-      <FormDescription id={`${id}-help`}>{help}</FormDescription>
+      {isInvalid && (
+        <p className="text-sm text-red-600">
+          {t("workspace.analysis.charts.key_drivers_minimum_invalid", {
+            max: MAX_KEY_DRIVERS_MINIMUM_ANSWERS,
+          })}
+        </p>
+      )}
     </div>
   );
 };

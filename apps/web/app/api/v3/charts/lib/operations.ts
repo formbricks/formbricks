@@ -32,8 +32,10 @@ import {
   validateChartQuery,
 } from "@/modules/ee/analysis/lib/chart-query-validator";
 import type { TDatasetChartFields } from "@/modules/ee/analysis/lib/field-catalog";
-import { readKeyDriversQuery } from "@/modules/ee/analysis/lib/key-drivers/query";
-import { validateKeyDriversQuery } from "@/modules/ee/analysis/lib/key-drivers/validator";
+import {
+  findKeyDriversIssues,
+  validateKeyDriversQuery,
+} from "@/modules/ee/analysis/lib/key-drivers/validator";
 import { validateResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/validator";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { type TV3ChartOperationContext, getSessionUserId, loadAuthorizedChart } from "./access";
@@ -243,7 +245,7 @@ const validateQueryForType = (
   options: { legacyDateRanges?: TLegacyDateRanges; dataset: TDatasetChartFields | undefined }
 ) => VALIDATORS[type]?.(query, options) ?? validateChartQuery(query, options);
 
-const QUERY_NEEDED_FOR_TYPE: TChartQueryIssue = {
+const QUERY_NEEDED_FOR_RESPONSE_TABLE: TChartQueryIssue = {
   name: "type",
   reason:
     "A Response table's query names columns and other charts' name fields, so send the new query together with this type.",
@@ -252,7 +254,7 @@ const QUERY_NEEDED_FOR_TYPE: TChartQueryIssue = {
 const QUERY_NEEDED_FOR_KEY_DRIVERS: TChartQueryIssue = {
   name: "type",
   reason:
-    "Key drivers takes one NPS or CSAT score by Response topic or Response subtopic, which this chart's query is not, so send the new query together with this type.",
+    "Key drivers takes one NPS or CSAT score by Response topic or Response subtopic, without an order or a limit, which this chart's query is not, so send the new query together with this type.",
 };
 
 /** The string date ranges a stored chart query holds, read defensively: it is a JSON column. */
@@ -294,8 +296,8 @@ const chartUpdateOf = (
     if (!validated.ok) return { ok: false, issues: validated.issues };
     data.query = validated.query;
   } else if ((type === "response_table") !== (stored.type === "response_table")) {
-    return { ok: false, issues: [QUERY_NEEDED_FOR_TYPE] };
-  } else if (type === "key_drivers" && !readKeyDriversQuery(stored.query as TChartQuery)) {
+    return { ok: false, issues: [QUERY_NEEDED_FOR_RESPONSE_TABLE] };
+  } else if (type === "key_drivers" && findKeyDriversIssues(stored.query as TChartQuery).length > 0) {
     return { ok: false, issues: [QUERY_NEEDED_FOR_KEY_DRIVERS] };
   }
   return { ok: true, data };

@@ -23,7 +23,7 @@ export type TKeyDriversResult = {
 };
 
 /**
- * How many points each Topic moves the score (decision D4): the score of all responses less the score of the
+ * How many points each Topic moves the score (ENG-8565): the score of all responses less the score of the
  * responses that don't mention it. A Topic with fewer answers than `minimumAnswers` is left out, and so is one
  * every response mentions (`mentionedByAll`), which leaves nothing to compare it with.
  */

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { MAX_KEY_DRIVERS_MINIMUM_ANSWERS, ZChartConfig } from "@formbricks/types/analysis";
 import {
   hasChartDisplaySettings,
   resolveChartDisplay,
@@ -188,6 +189,21 @@ test("keeps what a big number is compared with, and drops it for any other type 
   const config = { compareWith: "previousPeriod" as const };
   expect(sanitizeChartDisplay(config, "big_number")).toEqual(config);
   expect(sanitizeChartDisplay(config, "bar")).toEqual({});
+});
+
+test("keeps the minimum of a Key drivers chart, and drops it for any other type (ENG-8565)", () => {
+  const config = { minimumAnswers: 50 };
+  expect(sanitizeChartDisplay(config, "key_drivers")).toEqual(config);
+  expect(sanitizeChartDisplay(config, "bar")).toEqual({});
+});
+
+test.each([
+  [0, false],
+  [1, true],
+  [MAX_KEY_DRIVERS_MINIMUM_ANSWERS, true],
+  [MAX_KEY_DRIVERS_MINIMUM_ANSWERS + 1, false],
+])("a Key drivers minimum of %s is accepted: %s", (minimumAnswers, isAccepted) => {
+  expect(ZChartConfig.safeParse({ minimumAnswers }).success).toBe(isAccepted);
 });
 
 describe("matrix display", () => {

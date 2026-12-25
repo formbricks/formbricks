@@ -1,7 +1,8 @@
 import type { TFunction } from "i18next";
+import type { TDriverFamily } from "@/modules/ee/analysis/lib/key-drivers/query";
 
 type TKeyDriversSubject = {
-  family: "nps" | "csat";
+  family: TDriverFamily;
   isSubtopic: boolean;
   /** The fewest answers a Topic needs. */
   count: number;
