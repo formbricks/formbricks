@@ -3,6 +3,7 @@
 import { type QueryKey, type UseQueryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { organizationListQueryOptions } from "@/modules/organization/lib/organizations-query";
 import { workspaceListQueryOptions } from "@/modules/workspaces/lib/workspaces-query";
@@ -67,8 +68,7 @@ const useSwitcherData = <TKey extends QueryKey>(
 
   useEffect(() => {
     if (!query.error) return;
-    // The callback only gets the translated message, so the raw failure survives in the log alone.
-    logger.error(query.error, "Switcher data load failed");
+    logger.error({ err: loggableError(query.error) }, "Switcher data load failed");
     latest.current.onError?.(getV3ApiErrorMessage(query.error, latest.current.fallbackError));
   }, [query.error]);
 

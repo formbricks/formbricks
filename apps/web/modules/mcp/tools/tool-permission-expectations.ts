@@ -1,4 +1,8 @@
 import {
+  DISTRIBUTION_DECLARED_PERMISSIONS,
+  DISTRIBUTION_SCOPES_BEFORE_PERMISSIONS,
+} from "./distribution-tool-permission-expectations";
+import {
   TAXONOMY_DECLARED_PERMISSIONS,
   TAXONOMY_SCOPES_BEFORE_PERMISSIONS,
 } from "./taxonomy-tool-permission-expectations";
@@ -192,6 +196,7 @@ export const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   update_survey_invite: ["surveys:write"],
   revoke_survey_invite: ["surveys:write"],
   delete_survey_invite: ["surveys:write"],
+  ...DISTRIBUTION_SCOPES_BEFORE_PERMISSIONS,
   // ENG-7674: new tools on the existing Survey styling permission (surveys family).
   list_brand_kits: ["surveys:read"],
   get_brand_kit: ["surveys:read"],
@@ -412,6 +417,7 @@ export const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   update_survey_invite: ["invites:write"],
   revoke_survey_invite: ["invites:write"],
   delete_survey_invite: ["invites:write"],
+  ...DISTRIBUTION_DECLARED_PERMISSIONS,
   list_brand_kits: ["surveyStyling:read"],
   get_brand_kit: ["surveyStyling:read"],
   create_brand_kit: ["surveyStyling:write"],

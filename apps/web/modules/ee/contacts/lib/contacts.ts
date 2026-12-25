@@ -11,7 +11,6 @@ import {
   ValidationError,
 } from "@formbricks/types/errors";
 import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
-import { getSurvey } from "@/lib/survey/service";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
@@ -21,7 +20,6 @@ import {
   whereContactsOfWorkspace,
   withCreatingOrCallerWorkspace,
 } from "@/modules/ee/contacts/lib/contact-directory";
-import { buildContactSurveyLink } from "@/modules/ee/contacts/lib/contact-survey-link";
 import {
   SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE,
   SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE,
@@ -32,10 +30,10 @@ import { getSegment, isSegmentOfWorkspace } from "@/modules/ee/contacts/segments
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { TContact } from "../types/contact";
 
-/** Rows read per query when loading a segment for personal links. */
+/** Rows read per query when loading a segment's contacts. */
 export const SEGMENT_CONTACTS_PAGE_SIZE = 1000;
 
-const PERSONAL_LINK_ATTRIBUTE_KEYS = ["userId", "firstName", "lastName", "email"];
+const SEGMENT_CONTACT_ATTRIBUTE_KEYS = ["userId", "firstName", "lastName", "email"];
 
 const selectSegmentContact = {
   id: true,
@@ -44,7 +42,7 @@ const selectSegmentContact = {
     where: {
       attributeKey: {
         key: {
-          in: PERSONAL_LINK_ATTRIBUTE_KEYS,
+          in: SEGMENT_CONTACT_ATTRIBUTE_KEYS,
         },
       },
     },
@@ -59,78 +57,88 @@ const selectSegmentContact = {
   },
 } satisfies Prisma.ContactSelect;
 
-export const getContactsInSegment = reactCache(async (segmentId: string, workspaceId: string) => {
-  try {
-    const segment = await getSegment(segmentId);
+/**
+ * The contacts a segment matches, with their attributes. With `maxContacts`, reading stops one contact past
+ * it, so a caller that refuses an oversized segment learns it is too big without loading it whole.
+ */
+export const getContactsInSegment = reactCache(
+  async (segmentId: string, workspaceId: string, maxContacts?: number) => {
+    try {
+      const segment = await getSegment(segmentId);
 
-    // A segment is evaluated against the contacts of its own directory (decision 24).
-    if (!segment?.directoryId) {
-      return null;
-    }
+      // A segment is evaluated against the contacts of its own directory (decision 24).
+      if (!segment?.directoryId) {
+        return null;
+      }
 
-    const segmentFilterToPrismaQueryResult = await segmentFilterToPrismaQuery(
-      segment.id,
-      segment.filters,
-      segment.directoryId,
-      workspaceId
-    );
-
-    if (!segmentFilterToPrismaQueryResult.ok) {
-      return null;
-    }
-
-    const { whereClause } = segmentFilterToPrismaQueryResult.data;
-
-    // Read the segment in pages: one `findMany` over a large segment would pull every contact and
-    // its attribute rows in a single query (ENG-3796). Each page starts strictly after the last row
-    // of the one before, by (`createdAt`, `id`): unlike Prisma's `cursor`, this keeps going when that
-    // row is deleted mid-read, and `id` breaks `createdAt` ties so no contact is skipped or repeated.
-    const contacts: Prisma.ContactGetPayload<{ select: typeof selectSegmentContact }>[] = [];
-    let last: { createdAt: Date; id: string } | undefined;
-    for (;;) {
-      const page = await prisma.contact.findMany({
-        where: last
-          ? {
-              AND: [
-                whereClause,
-                {
-                  OR: [
-                    { createdAt: { lt: last.createdAt } },
-                    { createdAt: last.createdAt, id: { lt: last.id } },
-                  ],
-                },
-              ],
-            }
-          : whereClause,
-        select: selectSegmentContact,
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: SEGMENT_CONTACTS_PAGE_SIZE,
-      });
-      contacts.push(...page);
-      if (page.length < SEGMENT_CONTACTS_PAGE_SIZE) break;
-      last = page.at(-1);
-    }
-
-    const contactsWithAttributes = contacts.map((contact) => {
-      const attributes = contact.attributes.reduce(
-        (acc, attr) => {
-          acc[attr.attributeKey.key] = attr.value;
-          return acc;
-        },
-        {} as Record<string, string>
+      const segmentFilterToPrismaQueryResult = await segmentFilterToPrismaQuery(
+        segment.id,
+        segment.filters,
+        segment.directoryId,
+        workspaceId
       );
-      return {
-        contactId: contact.id,
-        attributes,
-      };
-    });
 
-    return contactsWithAttributes;
-  } catch (error) {
-    logger.error(error, "Failed to get contacts in segment");
-    return null;
+      if (!segmentFilterToPrismaQueryResult.ok) {
+        return null;
+      }
+
+      const { whereClause } = segmentFilterToPrismaQueryResult.data;
+
+      // Read the segment in pages: one `findMany` over a large segment would pull every contact and
+      // its attribute rows in a single query (ENG-3796). Each page starts strictly after the last row
+      // of the one before, by (`createdAt`, `id`): unlike Prisma's `cursor`, this keeps going when that
+      // row is deleted mid-read, and `id` breaks `createdAt` ties so no contact is skipped or repeated.
+      const contacts: Prisma.ContactGetPayload<{ select: typeof selectSegmentContact }>[] = [];
+      let last: { createdAt: Date; id: string } | undefined;
+      for (;;) {
+        const take =
+          maxContacts === undefined
+            ? SEGMENT_CONTACTS_PAGE_SIZE
+            : Math.min(SEGMENT_CONTACTS_PAGE_SIZE, maxContacts + 1 - contacts.length);
+        const page = await prisma.contact.findMany({
+          where: last
+            ? {
+                AND: [
+                  whereClause,
+                  {
+                    OR: [
+                      { createdAt: { lt: last.createdAt } },
+                      { createdAt: last.createdAt, id: { lt: last.id } },
+                    ],
+                  },
+                ],
+              }
+            : whereClause,
+          select: selectSegmentContact,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          take,
+        });
+        contacts.push(...page);
+        if (page.length < take || (maxContacts !== undefined && contacts.length > maxContacts)) break;
+        last = page.at(-1);
+      }
+
+      const contactsWithAttributes = contacts.map((contact) => {
+        const attributes = contact.attributes.reduce(
+          (acc, attr) => {
+            acc[attr.attributeKey.key] = attr.value;
+            return acc;
+          },
+          {} as Record<string, string>
+        );
+        return {
+          contactId: contact.id,
+          attributes,
+        };
+      });
+
+      return contactsWithAttributes;
+    } catch (error) {
+      logger.error(loggableError(error), "Failed to get contacts in segment");
+      return null;
+    }
   }
-});
+);
 
 const selectContact = {
   id: true,
@@ -373,72 +381,39 @@ export const deleteContactOfWorkspace = async <T>(
 };
 
 /**
- * Personal links to `surveyId` for every contact in `segmentId`, as `actor` asks for them. The list
- * says who is in the segment, so `actor` must be allowed to evaluate its filters (ENG-6870).
+ * The contacts of a segment, with their `userId`, `firstName`, `lastName` and `email` attributes, for a
+ * survey's workspace: null when the segment doesn't exist or can't be read. Throws a `ValidationError`
+ * carrying a stable error code when the caller may not use the segment there. The invites "Invite a
+ * segment" makes read a segment through here, behind its two guards.
  */
-export const generatePersonalLinks = async (
-  surveyId: string,
+export const getSegmentContactsForWorkspace = async (
   segmentId: string,
+  workspaceId: string,
   actor: TSurveyActorContext,
-  expirationDays?: number
+  maxContacts?: number
 ) => {
-  const survey = await getSurvey(surveyId);
-
-  if (!survey) {
-    return null;
-  }
-
-  // Cross-tenant guard: the segment must belong to the directory of the workspace
-  // of the survey the caller is authorized against (decision 24: every workspace
-  // on a directory shares its segments). Without this, a caller with access to
-  // `surveyId`'s workspace could pass a `segmentId` from another directory and
-  // exfiltrate its contact PII. Mirrors the v2 management API
-  // (contact-links/segments) which rejects the same mismatch. The message is a
-  // stable error code the client maps to a localized string.
   const segment = await getSegment(segmentId);
 
   if (!segment) {
     return null;
   }
 
-  if (!(await isSegmentOfWorkspace(segment, survey.workspaceId))) {
+  // Cross-tenant guard: the segment must belong to the directory of the workspace
+  // of the survey the caller is authorized against (decision 24: every workspace
+  // on a directory shares its segments). Without this, a caller with access to
+  // the survey's workspace could pass a `segmentId` from another directory and
+  // exfiltrate its contact PII. Mirrors the v2 management API
+  // (contact-links/segments) which rejects the same mismatch. The message is a
+  // stable error code the client maps to a localized string.
+  if (!(await isSegmentOfWorkspace(segment, workspaceId))) {
     throw new ValidationError(SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE);
   }
 
   // Survey-visibility guard (ENG-6870): the contacts a survey-interaction filter matches are the people
   // who saw, started or completed the surveys it reads, so the caller must see every one of them.
-  if (await segmentFiltersReadHiddenSurvey(segment.filters, survey.workspaceId, actor, segment.id)) {
+  if (await segmentFiltersReadHiddenSurvey(segment.filters, workspaceId, actor, segment.id)) {
     throw new ValidationError(SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE);
   }
 
-  const contactsResult = await getContactsInSegment(segmentId, survey.workspaceId);
-
-  if (!contactsResult) {
-    return null;
-  }
-
-  // The survey is already loaded, so building a link is pure CPU work: no query per contact.
-  const contactLinks = contactsResult.map((contact) => {
-    const { contactId, attributes } = contact;
-
-    const surveyUrlResult = buildContactSurveyLink(contactId, survey, expirationDays);
-
-    if (!surveyUrlResult.ok) {
-      logger.error(
-        { error: surveyUrlResult.error, contactId: contactId, surveyId: surveyId },
-        "Failed to generate survey URL for contact"
-      );
-      return null;
-    }
-
-    return {
-      contactId,
-      attributes,
-      surveyUrl: surveyUrlResult.data,
-      expirationDays,
-    };
-  });
-
-  const filteredContactLinks = contactLinks.filter(Boolean);
-  return filteredContactLinks;
+  return getContactsInSegment(segmentId, workspaceId, maxContacts);
 };

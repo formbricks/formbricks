@@ -170,7 +170,10 @@ export const reconcileStuckRunningWorkflowRuns = async ({
       );
     } catch (error) {
       // Isolate per run: a single recovery failure must not abort the sweep; the next tick retries.
-      logger.error({ ...runLogContext, err: error }, "Failed to recover stuck running workflow run");
+      logger.error(
+        { ...runLogContext, ...loggableError(error) },
+        "Failed to recover stuck running workflow run"
+      );
     }
   }
 
@@ -314,7 +317,7 @@ export const failInterruptedTestRuns = async ({
       }
     } catch (error) {
       logger.error(
-        { ...logContext, err: error, workflowRunId: run.id, workspaceId: run.workspaceId },
+        { ...logContext, ...loggableError(error), workflowRunId: run.id, workspaceId: run.workspaceId },
         "Could not mark an interrupted Test run failed"
       );
     }

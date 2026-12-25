@@ -287,7 +287,7 @@ export async function createInviteOperation({
     { organizationId }
   );
 
-  return successResponse<TCreatedInviteResource>({ id: inviteId }, { requestId, status: 201 });
+  return successResponse({ id: inviteId } satisfies TCreatedInviteResource, { requestId, status: 201 });
 }
 
 /**
@@ -408,5 +408,5 @@ export async function createInviteBatchOperation({
     { organizationId }
   );
 
-  return successResponse<TBulkInviteResult[]>(results, { requestId });
+  return successResponse(results satisfies TBulkInviteResult[], { requestId });
 }

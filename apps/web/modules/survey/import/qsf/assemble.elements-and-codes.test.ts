@@ -8,6 +8,7 @@ import { TAGGED_EXPORT_TAGS, buildRecodedQsf, buildTaggedQsf } from "./__fixture
 import { recordedGenerate } from "./__fixtures__/recorded-plans";
 import { planQsfImport } from "./ai-plan";
 import { assembleQsfDraft, buildHiddenFields } from "./assemble";
+import type { TQsfCheckedPlan } from "./plan-checks";
 import type { TQsfQuestion } from "./qsf-model";
 import { readQsf } from "./read-qsf";
 import { sanitizeQsfTexts } from "./sanitize-text";
@@ -34,6 +35,69 @@ describe("assembleQsfDraft: Address", () => {
       country: { show: false },
     });
     expect(element(document, "Q8")).not.toHaveProperty("firstName");
+    expect(checkImportDraft(document)).toEqual([]);
+  });
+});
+
+describe("assembleQsfDraft: Form fields", () => {
+  const FORM_FIELDS = [
+    { key: "c11", inputType: "text" as const },
+    { key: "c12", inputType: "url" as const },
+  ];
+  const asForm = (plan: TQsfCheckedPlan) => {
+    const form = plan.questions.get("QID8");
+    if (!form) throw new Error("QID8 is not planned");
+    plan.questions.set("QID8", {
+      ...form,
+      type: "formFields",
+      required: true,
+      contactFields: [],
+      formFields: FORM_FIELDS,
+    });
+  };
+
+  test("builds one field per box, with its label, input type and the question's required setting", async () => {
+    const { document } = await assembleFixture("matrix-slider-ranking.qsf", { editPlan: asForm });
+    const form = element(document, "Q8");
+
+    expect(form).toMatchObject({
+      type: "formFields",
+      fields: [
+        { label: { "en-US": "First name" }, inputType: "text", required: true, code: "q8_1" },
+        { label: { "en-US": "Last name" }, inputType: "url", required: true, code: "q8_2" },
+      ],
+    });
+    expect(checkImportDraft(document)).toEqual([]);
+  });
+
+  test("turns a pipe to one box of the form into a recall of that field, and drops one naming none", async () => {
+    const { document, issues } = await assembleFixture("matrix-slider-ranking.qsf", {
+      editPlan: asForm,
+      editSurvey: (survey) => {
+        const page = survey.pages.find(({ questionRefs }) => questionRefs.includes("QID8"));
+        const form = survey.questions.get("QID8");
+        if (!page || !form) throw new Error("QID8");
+        // The form first, on a page of its own, so every other question comes later.
+        page.questionRefs = page.questionRefs.filter((ref) => ref !== "QID8");
+        survey.pages.unshift({ ...page, id: "p0", questionRefs: ["QID8"], logic: [] });
+        form.pageId = "p0";
+        const next = survey.questions.get(survey.pages[1].questionRefs[0]);
+        const text = next && survey.texts.get(next.textKey);
+        text?.byLanguage.set(
+          "en-US",
+          "Hi ${q://QID8/ChoiceTextEntryValue/2}, about ${q://QID8/ChoiceTextEntryValue}"
+        );
+      },
+    });
+    const form = element(document, "Q8");
+    if (form.type !== "formFields") throw new Error("type");
+
+    expect(document.blocks[1].elements[0].headline["en-US"]).toContain(
+      `Hi #recall:${form.id}.${form.fields[1].id}/fallback:...#, about`
+    );
+    expect(issues).toContainEqual(
+      expect.objectContaining({ code: "piped_text_removed", params: { count: 1 } })
+    );
     expect(checkImportDraft(document)).toEqual([]);
   });
 });

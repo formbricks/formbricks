@@ -17,6 +17,7 @@ import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import type { TBaseFilters } from "@formbricks/types/segment";
 import { type TSurveyBlocks } from "@formbricks/types/surveys/blocks";
 import type { TWorkflowDefinition } from "@formbricks/workflows";
@@ -139,6 +140,16 @@ const CONTRACT_IDS = {
   INVITE_COMPLETED: "clctinvitecompleted00001",
   INVITE_REVOKED: "clctinviterevoked0000001",
   RESPONSE_INVITE_COMPLETED: "clctresponseinvitecmp001",
+  // Distributions (ENG-8345): Links on the read survey, one per write operation in the status it starts
+  // from, beside the Survey link the database makes for the survey.
+  DISTRIBUTION_READ: "clctdistread000000000001",
+  DISTRIBUTION_PATCH: "clctdistpatch00000000001",
+  DISTRIBUTION_DELETE: "clctdistdelete0000000001",
+  DISTRIBUTION_PUBLISH: "clctdistpublish000000001",
+  DISTRIBUTION_PAUSE: "clctdistpause00000000001",
+  DISTRIBUTION_RESUME: "clctdistresume0000000001",
+  DISTRIBUTION_ARCHIVE: "clctdistarchive000000001",
+  DISTRIBUTION_UNARCHIVE: "clctdistunarchive0000001",
   BRAND_KIT_PATCH: "clctbrandkitpatch0000001",
   BRAND_KIT_DELETE: "clctbrandkitdelete000001",
 } as const;
@@ -205,6 +216,27 @@ async function seedSurveyLanguages(surveyId: string, codes: readonly string[]): 
 }
 
 /**
+ * A Form fields question on the read survey, so `GET /api/v3/surveys/{surveyId}` returns a `fields` list
+ * and the response reads return a per-field answer, both checked against the contract.
+ */
+const READ_SURVEY_FORM = {
+  id: "organization",
+  type: "formFields",
+  headline: { default: "Contract fixture form" },
+  required: false,
+  fields: [
+    {
+      id: "name",
+      label: { default: "Organization name" },
+      required: false,
+      inputType: "text",
+      code: "org_1",
+    },
+    { id: "website", label: { default: "Website" }, required: false, inputType: "url", code: "org_2" },
+  ],
+} as const;
+
+/**
  * One response on the read survey, so the three response reads have something to return.
  *
  * Without it `GET /api/v3/responses` and `/count` answer a valid but empty page, and
@@ -231,7 +263,10 @@ async function seedResponse(id: string, surveyId: string): Promise<void> {
     // the fallback branch in every body. `z.string().nullable()` accepts that, so nothing failed — the
     // fixture was schema-valid and had quietly stopped describing the ordinary payload.
     language: READ_SURVEY_LANGUAGES[0],
-    data: { [elementId]: "Contract fixture answer" },
+    data: {
+      [elementId]: "Contract fixture answer",
+      [READ_SURVEY_FORM.id]: { name: "Contract Inc.", website: "https://example.com" },
+    },
     ttc: { [elementId]: 1500, _total: 1500 },
     meta: { source: "link" },
     // ENG-6973: a calculated true/false field's stored boolean, so the read returns a boolean
@@ -267,7 +302,9 @@ async function seedSurvey(
   // The block operations need at least two blocks: one to address and one left over, since removing
   // the last block is (correctly) rejected.
   blockCount = 1,
-  blockIds?: readonly { id: string; elementId: string }[]
+  blockIds?: readonly { id: string; elementId: string }[],
+  /** Added after the first block's own question. */
+  extraElements: readonly object[] = []
 ): Promise<void> {
   const blocks = Array.from({ length: blockCount }, (_unused, index) => ({
     id: blockIds?.[index]?.id ?? (index === 0 ? `${id}block` : `${id}block${String(index + 1)}`),
@@ -280,6 +317,7 @@ async function seedSurvey(
         headline: { default: "Contract fixture question" },
         required: false,
       },
+      ...(index === 0 ? extraElements : []),
     ],
   })) as unknown as TSurveyBlocks;
 
@@ -1129,6 +1167,29 @@ async function seedInvites(): Promise<void> {
   });
 }
 
+async function seedDistributions(): Promise<void> {
+  const fixtures = [
+    [CONTRACT_IDS.DISTRIBUTION_READ, "active"],
+    [CONTRACT_IDS.DISTRIBUTION_PATCH, "draft"],
+    [CONTRACT_IDS.DISTRIBUTION_DELETE, "draft"],
+    [CONTRACT_IDS.DISTRIBUTION_PUBLISH, "draft"],
+    [CONTRACT_IDS.DISTRIBUTION_PAUSE, "active"],
+    [CONTRACT_IDS.DISTRIBUTION_RESUME, "paused"],
+    [CONTRACT_IDS.DISTRIBUTION_ARCHIVE, "active"],
+    [CONTRACT_IDS.DISTRIBUTION_UNARCHIVE, "archived"],
+  ] as const;
+  for (const [id, status] of fixtures) {
+    const fields = {
+      name: `Contract fixture — ${status} Link`,
+      type: "link" as const,
+      status,
+      surveyId: CONTRACT_IDS.SURVEY_READ,
+      workspaceId: SEED_IDS.WORKSPACE,
+    };
+    await prisma.distribution.upsert({ where: { id }, update: fields, create: { id, ...fields } });
+  }
+}
+
 async function main(): Promise<void> {
   const outPath = getOutPath();
 
@@ -1145,7 +1206,9 @@ async function main(): Promise<void> {
     );
   }
 
-  await seedSurvey(CONTRACT_IDS.SURVEY_READ, "Contract fixture — read", false);
+  await seedSurvey(CONTRACT_IDS.SURVEY_READ, "Contract fixture — read", false, 1, undefined, [
+    READ_SURVEY_FORM,
+  ]);
   await seedSurveyLanguages(CONTRACT_IDS.SURVEY_READ, READ_SURVEY_LANGUAGES);
   await seedResponse(CONTRACT_IDS.RESPONSE_READ, CONTRACT_IDS.SURVEY_READ);
   // Its own response, so marking and restoring cannot change what the read operations return.
@@ -1357,6 +1420,13 @@ async function main(): Promise<void> {
   });
 
   await seedInvites();
+  await seedDistributions();
+  // The read survey's Survey link, which its `distribution_survey_link` trigger made: every invite belongs
+  // to a Link (ADR 0116), and the seeded ones got this one from the `survey_invite_status` trigger.
+  const readSurveyLink = await prisma.distribution.findFirstOrThrow({
+    where: { surveyId: CONTRACT_IDS.SURVEY_READ, isSurveyLink: true },
+    select: { id: true },
+  });
 
   // No tag fixtures: tags are managed through the session-only `/api/internal/tags` routes, which the
   // v3 spec does not document and the contract run never calls (ENG-2533).
@@ -1379,6 +1449,7 @@ async function main(): Promise<void> {
       workflowId: SEED_IDS.WORKFLOW_RESPONSE_FOLLOW_UP,
       creativeId: CONTRACT_IDS.CREATIVE_READ,
       inviteId: CONTRACT_IDS.INVITE_READ,
+      distributionId: CONTRACT_IDS.DISTRIBUTION_READ,
       ...(workflowRun ? { runId: workflowRun.id } : {}),
       datasetId: CONTRACT_IDS.DATASET,
       chartId: CONTRACT_IDS.CHART_READ,
@@ -1609,12 +1680,27 @@ async function main(): Promise<void> {
       restoreCreativeV3: { path: { creativeId: CONTRACT_IDS.CREATIVE_RESTORE } },
       duplicateCreativeV3: { path: { creativeId: CONTRACT_IDS.CREATIVE_DUPLICATE } },
       pauseCreativesV3: { body: { surveyId: CONTRACT_IDS.SURVEY_PAUSE_CREATIVES } },
-      // Survey invites (ENG-7789), all on the read survey. The create's rows carry no reference and no
-      // Embedded Data, so every call makes an invite (201) whatever fields the read survey declares.
-      createSurveyInvitesV3: { body: { invites: [{}] } },
+      // Survey invites (ENG-7789), all on the read survey's Survey link. The create's rows carry no
+      // reference and no Embedded Data, so every call makes an invite (201) whatever fields the read
+      // survey declares.
+      createSurveyInvitesV3: { body: { distributionId: readSurveyLink.id, invites: [{}] } },
+      getSurveyInvitesV3: { query: { distributionId: readSurveyLink.id } },
       updateSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_UPDATE } },
       revokeSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_REVOKE } },
       deleteSurveyInviteV3: { path: { inviteId: CONTRACT_IDS.INVITE_DELETE } },
+      // Distributions (ENG-8345), all on the read survey. The create's body names a plain Link, so every
+      // call makes one (201) whatever settings the generator would pick.
+      createSurveyDistributionV3: { body: { name: "Contract fixture — created", type: "link" } },
+      updateSurveyDistributionV3: {
+        path: { distributionId: CONTRACT_IDS.DISTRIBUTION_PATCH },
+        body: { name: "Contract fixture — renamed" },
+      },
+      deleteSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_DELETE } },
+      publishSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_PUBLISH } },
+      pauseSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_PAUSE } },
+      resumeSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_RESUME } },
+      archiveSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_ARCHIVE } },
+      unarchiveSurveyDistributionV3: { path: { distributionId: CONTRACT_IDS.DISTRIBUTION_UNARCHIVE } },
       patchBrandKitV3: { path: { brandKitId: CONTRACT_IDS.BRAND_KIT_PATCH } },
       deleteBrandKitV3: { path: { brandKitId: CONTRACT_IDS.BRAND_KIT_DELETE } },
     },
@@ -1626,11 +1712,11 @@ async function main(): Promise<void> {
 
 main()
   .catch((error: unknown) => {
-    logger.error(error);
+    logger.error(loggableError(error));
     process.exit(1);
   })
   .finally(() => {
     prisma.$disconnect().catch((error: unknown) => {
-      logger.error(error, "Error disconnecting prisma");
+      logger.error(loggableError(error), "Error disconnecting prisma");
     });
   });

@@ -9,6 +9,7 @@ export type TSurveyStateOptions = {
   contactId?: string | null;
   pinAuthToken?: string | null;
   inviteToken?: string | null;
+  distributionId?: string | null;
 };
 
 /** Who a link was opened for. All `null` on a multi-use link, which nothing tells apart. */
@@ -46,6 +47,8 @@ export class SurveyState {
   pinAuthToken: string | null;
   /** The survey invite whose link the survey runs on (ADR 0094); sent with every save. */
   inviteToken: string | null;
+  /** The distribution whose link the survey runs on (ADR 0113); sent with every save. */
+  distributionId: string | null;
 
   constructor(surveyId: string, options: TSurveyStateOptions = {}) {
     this.surveyId = surveyId;
@@ -55,6 +58,7 @@ export class SurveyState {
     this.contactId = options.contactId ?? null;
     this.pinAuthToken = options.pinAuthToken ?? null;
     this.inviteToken = options.inviteToken ?? null;
+    this.distributionId = options.distributionId ?? null;
   }
 
   /**
@@ -76,6 +80,7 @@ export class SurveyState {
       contactId: this.contactId,
       pinAuthToken: this.pinAuthToken,
       inviteToken: this.inviteToken,
+      distributionId: this.distributionId,
     });
     copyInstance.restoredFromProgress = this.restoredFromProgress;
     copyInstance.responseOwnerUnproven = this.responseOwnerUnproven;

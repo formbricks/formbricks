@@ -43,11 +43,10 @@ properties:
       Preferred survey language. Session clients should send the logged-in
       user's language.
 
-      The generator writes the draft in the language of the prompt, detected
-      among the dashboard locales plus this language, and uses this one only
-      when the prompt language is ambiguous or not one of those. To get a
-      draft in any other supported survey language, name it here or in
-      `surveyLanguage`.
+      The generator detects the prompt language from the list in the response
+      description plus this preferred language. If detection is ambiguous or
+      the language is outside that set, the generator uses the preferred
+      language. To require a language, set `surveyLanguage` instead.
   surveyLanguage:
     $ref: ./AISurveyGenerationLocaleCode.yml
     description: >

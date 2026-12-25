@@ -2,6 +2,7 @@ import "server-only";
 import { logger } from "@formbricks/logger";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { capturePostHogEvent } from "@/lib/posthog";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { WORKFLOW_RUN_FAILED_EVENT } from "../analytics-events";
 
 export interface WorkflowRunFailureFacts {
@@ -46,7 +47,7 @@ export const captureWorkflowRunFailed = async (facts: WorkflowRunFailureFacts): 
     );
   } catch (analyticsError) {
     logger.warn(
-      { workflowRunId: facts.runId, err: analyticsError },
+      { workflowRunId: facts.runId, err: loggableError(analyticsError) },
       "Failed to capture workflow run failure analytics"
     );
   }

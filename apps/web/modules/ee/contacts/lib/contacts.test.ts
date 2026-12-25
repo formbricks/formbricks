@@ -168,6 +168,36 @@ describe("Contacts Lib", () => {
       );
     });
 
+    test("with a cap, reads no more than one contact past it, so an oversized segment is never loaded whole", async () => {
+      vi.mocked(getSegment, { partial: true, deep: true }).mockResolvedValue({
+        id: mockSegmentId,
+        filters: [],
+        workspaceId: mockWorkspaceId,
+        directoryId: `dir-${mockWorkspaceId}`,
+      });
+      vi.mocked(segmentFilterToPrismaQuery).mockResolvedValue({
+        ok: true,
+        data: { whereClause: { workspaceId: mockWorkspaceId } },
+      } as unknown as Awaited<ReturnType<typeof segmentFilterToPrismaQuery>>);
+      const createdAt = new Date("2026-01-01T00:00:00.000Z");
+      // A segment of ten pages: the database answers each page with as many contacts as it was asked for.
+      const segmentSize = SEGMENT_CONTACTS_PAGE_SIZE * 10;
+      let served = 0;
+      vi.mocked(prisma.contact.findMany).mockImplementation((async (args: { take: number }) =>
+        Array.from({ length: Math.min(args.take, segmentSize - served) }, () => ({
+          id: `contact-${served++}`,
+          createdAt,
+          attributes: [],
+        }))) as never);
+      const cap = SEGMENT_CONTACTS_PAGE_SIZE + 500;
+
+      const result = await getContactsInSegment(mockSegmentId, mockWorkspaceId, cap);
+
+      expect(result).toHaveLength(cap + 1);
+      expect(prisma.contact.findMany).toHaveBeenCalledTimes(2);
+      expect(prisma.contact.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ take: 501 }));
+    });
+
     test("returns null when segment is not found", async () => {
       vi.mocked(getSegment).mockResolvedValue(null as unknown as Awaited<ReturnType<typeof getSegment>>);
 

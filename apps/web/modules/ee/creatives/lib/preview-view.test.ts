@@ -167,6 +167,40 @@ describe("Pop-up preview view", () => {
     expect(view.destination).toBeNull();
   });
 
+  test("previews localized rich text and gives the button a safe destination", () => {
+    const view = toPopupPreviewView({
+      id: "preview",
+      content: {
+        ...content,
+        sections: [
+          {
+            ...content.sections[0],
+            items: [
+              {
+                id: "text",
+                type: "text",
+                text: { "en-US": [{ text: "Offer" }], "de-DE": [{ text: "Angebot", bold: true }] },
+              },
+              { id: "button", type: "button", label: { "en-US": "Open", "de-DE": "Öffnen" } },
+            ],
+          },
+        ],
+      },
+      styling: { type: "popup", brandKitId: "kit", ...DEFAULT_POPUP_STYLING },
+      language: "de-DE",
+      style,
+      surveyLook,
+      closeLabel: "Schließen",
+      logoUrl: null,
+    });
+
+    expect(view.sections[0].items).toEqual([
+      { id: "text", type: "text", runs: [{ text: "Angebot", bold: true }] },
+      { id: "button", type: "button", label: "Öffnen" },
+    ]);
+    expect(view.destination).toEqual({ type: "link", url: "about:blank" });
+  });
+
   test("leaves out an Image with nothing to show, and without a backdrop nothing closes on a click outside", () => {
     const view = build(null, "none");
 

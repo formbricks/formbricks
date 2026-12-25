@@ -6,6 +6,7 @@ import {
   listMidSurveyReservedEntries,
 } from "@formbricks/types/embedded-data-resolver";
 import { type TI18nString } from "@formbricks/types/i18n";
+import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import {
   TSurveyElement,
   TSurveyElementTypeEnum,
@@ -15,6 +16,7 @@ import {
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { createI18nString } from "@/lib/i18n/utils";
 import { isLabelValidForAllLanguages } from "@/lib/i18n/utils";
+import { splitRecallLabels } from "@/lib/utils/recall-labels";
 
 // Answers recall cannot print into text: files and signatures are URLs, the rest are not text answers.
 const RECALL_EXCLUDED_ELEMENT_TYPES = new Set<TSurveyElementTypeEnum>([
@@ -30,7 +32,7 @@ const RECALL_EXCLUDED_ELEMENT_TYPES = new Set<TSurveyElementTypeEnum>([
 export const isRecallExcludedElementType = (element: Pick<TSurveyElement, "type">): boolean =>
   RECALL_EXCLUDED_ELEMENT_TYPES.has(element.type);
 
-/** Whether a question's Required switch is locked: always for a CTA, and for an address or contact info question by its fields. */
+/** Whether a question's Required switch is locked: always for a CTA, and by its fields for an address or contact info question. */
 export const isRequiredToggleDisabled = (currentElement: TSurveyElement | undefined): boolean => {
   if (!currentElement) return false;
 
@@ -64,7 +66,7 @@ export const isRequiredToggleDisabled = (currentElement: TSurveyElement | undefi
       currentElement.country,
     ]
       .filter((field) => field.show)
-      .some((condition) => condition.required === true);
+      .some((condition) => isStoredFlagEnabled(condition.required));
   }
 
   if (currentElement.type === TSurveyElementTypeEnum.ContactInfo) {
@@ -90,7 +92,7 @@ export const isRequiredToggleDisabled = (currentElement: TSurveyElement | undefi
       currentElement.company,
     ]
       .filter((field) => field.show)
-      .some((condition) => condition.required === true);
+      .some((condition) => isStoredFlagEnabled(condition.required));
   }
 
   return false;
@@ -260,17 +262,10 @@ export interface TRecallItemRemoval {
 export type TRecallTextSegment = { kind: "text"; value: string } | { kind: "recall"; value: string };
 
 export const segmentRecallChips = (renderedText: string, labels: readonly string[]): TRecallTextSegment[] => {
-  const segments: TRecallTextSegment[] = [];
-  let remaining = renderedText;
-  for (const label of labels) {
-    const index = remaining.indexOf(`@${label}`);
-    if (index === -1) continue;
-    if (index > 0) segments.push({ kind: "text", value: remaining.substring(0, index) });
-    segments.push({ kind: "recall", value: `@${label}` });
-    remaining = remaining.substring(index + label.length + 1);
-  }
-  if (remaining.length > 0) segments.push({ kind: "text", value: remaining });
-  return segments;
+  return splitRecallLabels(renderedText, labels).map(({ value, itemIndex }) => ({
+    kind: itemIndex === undefined ? "text" : "recall",
+    value,
+  }));
 };
 
 /**
@@ -292,21 +287,27 @@ export const computeRecallItemRemoval = (
   internalValue: string,
   fallbacks: Record<string, string>
 ): TRecallItemRemoval | null => {
-  const included: TSurveyRecallItem[] = [];
-  const removed: TSurveyRecallItem[] = [];
-  recallItems.forEach((recallItem) => {
-    const bucket = remainingText.includes(`@${recallItem.label}`) ? included : removed;
-    bucket.push(recallItem);
-  });
-
+  const matches = splitRecallLabels(
+    remainingText,
+    recallItems.map(({ label }) => label)
+  );
+  const present = new Set(matches.map(({ itemIndex }) => itemIndex));
+  const removed = recallItems.filter((_, index) => !present.has(index));
   if (removed.length === 0) return null;
 
-  let value = internalValue;
+  const included = recallItems.filter((_, index) => present.has(index));
   const updatedFallbacks = { ...fallbacks };
-  removed.forEach((recallItem) => {
-    value = value.replace(`@${recallItem.label.slice(0, -1)}`, "");
-    delete updatedFallbacks[recallItem.id];
-  });
+  for (const { id } of removed) {
+    if (!included.some((item) => item.id === id)) delete updatedFallbacks[id];
+  }
+
+  // Strip a partial label only outside surviving chips. Otherwise deleting @Source would strip
+  // the first six characters of @Source UTM too.
+  const labels = [...included.map(({ label }) => label), ...removed.map(({ label }) => label.slice(0, -1))];
+  const value = splitRecallLabels(internalValue, labels)
+    .filter(({ itemIndex }) => itemIndex === undefined || itemIndex < included.length)
+    .map((part) => part.value)
+    .join("");
 
   return { recallItems: included, fallbacks: updatedFallbacks, value };
 };

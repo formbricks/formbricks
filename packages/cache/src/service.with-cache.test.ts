@@ -76,7 +76,7 @@ describe("CacheService", () => {
       expect(result).toBe(false);
       expect(mockRedis.ping).toHaveBeenCalledOnce();
       expect(logger.debug).toHaveBeenCalledWith(
-        { error: expect.any(Error) }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
+        { errName: "Error", errStack: expect.any(String) as string },
         "Redis ping failed during availability check"
       );
     });

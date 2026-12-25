@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, vi } from "vitest";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
-import { POST } from "../personal-links/route";
 
 const mocks = vi.hoisted(() => ({
   can: vi.fn(),
@@ -11,17 +10,14 @@ const mocks = vi.hoisted(() => ({
   capturePostHogEvent: vi.fn(),
   getIsContactsEnabled: vi.fn(),
   getOrganizationIdFromWorkspaceId: vi.fn(),
-  getWorkspaceIdFromSurveyId: vi.fn(),
   deleteContactInWorkspace: vi.fn(),
   getContactInWorkspace: vi.fn(),
   updateContactAttributes: vi.fn(),
-  getContactSurveyLink: vi.fn(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can, assertCan: vi.fn() }));
 vi.mock("@/lib/utils/helper", () => ({
   getOrganizationIdFromWorkspaceId: mocks.getOrganizationIdFromWorkspaceId,
-  getWorkspaceIdFromSurveyId: mocks.getWorkspaceIdFromSurveyId,
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: mocks.getIsContactsEnabled }));
 vi.mock("@/modules/ee/contacts/lib/contacts", async () => {
@@ -41,9 +37,6 @@ vi.mock("@/modules/ee/contacts/lib/contacts", async () => {
 vi.mock("@/modules/ee/contacts/lib/contacts-csv-upload", () => ({ createContactsFromCSV: vi.fn() }));
 vi.mock("@/modules/ee/contacts/lib/update-contact-attributes", () => ({
   updateContactAttributes: mocks.updateContactAttributes,
-}));
-vi.mock("@/modules/ee/contacts/lib/contact-survey-link", () => ({
-  getContactSurveyLink: mocks.getContactSurveyLink,
 }));
 vi.mock("@/lib/posthog", () => ({ capturePostHogEvent: mocks.capturePostHogEvent }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
@@ -73,14 +66,12 @@ export const props = { params: Promise.resolve({ contactId: CONTACT_ID }) } as n
 
 export const storedContact = { id: CONTACT_ID, workspaceId: WORKSPACE_ID };
 
-export const send = (method: "PUT" | "POST", url: string, body: unknown, headers = SAME_ORIGIN_HEADERS) =>
+export const send = (method: "PUT", url: string, body: unknown, headers = SAME_ORIGIN_HEADERS) =>
   new NextRequest(url, {
     method,
     headers: { "Content-Type": "application/json", ...headers },
     body: JSON.stringify(body),
   });
-export const createLink = (body: unknown = { surveyId: SURVEY_ID }) =>
-  POST(send("POST", `${BASE}/personal-links`, body), props);
 
 export const checkedActions = () => mocks.can.mock.calls.map(([, action, resource]) => [action, resource]);
 
@@ -91,11 +82,9 @@ beforeEach(() => {
   mocks.applyRateLimit.mockResolvedValue(undefined);
   mocks.getIsContactsEnabled.mockResolvedValue(true);
   mocks.getOrganizationIdFromWorkspaceId.mockResolvedValue(ORG_ID);
-  mocks.getWorkspaceIdFromSurveyId.mockResolvedValue(WORKSPACE_ID);
   mocks.deleteContactInWorkspace.mockResolvedValue(storedContact);
   mocks.getContactInWorkspace.mockResolvedValue(storedContact);
   mocks.updateContactAttributes.mockResolvedValue({ updatedAttributes: { email: "ada@example.com" } });
-  mocks.getContactSurveyLink.mockResolvedValue({ ok: true, data: "https://f.test/c/token" });
 });
 
 export { mocks };

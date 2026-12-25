@@ -19,7 +19,7 @@ Claude Code runs on your machine and performs the OAuth handshake itself.
   <Step title="Authenticate">
     In a Claude Code session, run `/mcp`, select **formbricks**, and choose **Authenticate**. Your
     browser opens to Formbricks; sign in if needed and **approve** the requested access on the consent
-    screen. Claude Code registers itself automatically and stores the token — there's no scope to type
+    screen. Claude Code identifies itself automatically and stores the token — there's no scope to type
     in.
   </Step>
   <Step title="Verify">
@@ -89,7 +89,7 @@ a workspace admin first — see OpenAI's
     `https://app.formbricks.com/api/mcp` and choose **OAuth** as the authentication mechanism.
   </Step>
   <Step title="Approve access">
-    ChatGPT opens Formbricks in your browser and registers itself. Sign in and **approve** the
+    ChatGPT identifies itself and opens Formbricks in your browser. Sign in and **approve** the
     requested access; ChatGPT then scans the available tools.
   </Step>
 </Steps>
@@ -146,8 +146,13 @@ Every client you authorize appears under **Settings → Account → MCP**
 limited to is gone), its access level per category (such as **Surveys · Write** or **Responses · Read**;
 **Custom** when the permissions in a category differ), and when it was connected and last changed. Only
 organizations and workspaces you can still select count: one you lost access to, or an organization where
-you are now only a billing member, isn't shown, and the next save removes it. A client connected twice, for
-example from two machines, is listed twice, and each is edited and revoked on its own. A first-party client that connects without a
+you are now only a billing member, isn't shown, and the next save removes it. A client that registers
+itself (Codex, most local tools) and is connected twice, for example from two machines, is listed twice,
+and each is edited and revoked on its own. Claude, Claude Code, ChatGPT, VS Code, Cursor and Grok identify themselves
+with one public address that every installation shares, so they are listed once per account: every
+device and account where you use one of them shares that grant, Edit changes it for all of them, and
+Revoke disconnects all of them. The consent screen says so when you connect one of them again. A
+first-party client that connects without a
 consent screen is listed too.
 
 Click **Edit** to change what a client may do. It opens the same editor as the consent screen, filled in
@@ -194,6 +199,20 @@ again.
     Formbricks doesn't allow. Formbricks accepts local (`http://localhost`, `127.0.0.1`, `[::1]`)
     callbacks and the exact claude.ai and ChatGPT callbacks. To allow another hosted client, a
     self-hoster can add its exact callback with `MCP_DCR_ALLOWED_REDIRECT_URIS`.
+
+    Clients that identify themselves with a metadata URL instead of registering (Claude, ChatGPT,
+    VS Code, Cursor and Grok do) are accepted only from a short list of known URLs. If another client's
+    URL is refused, a self-hoster can add that exact URL with `MCP_CIMD_ALLOWED_CLIENT_IDS`. Formbricks
+    then sends its code only to `https` redirect URIs on the URL's own origin (the same scheme, host and
+    port); loopback
+    (`localhost`, `127.0.0.1`, `[::1]`) and private-use-scheme (`com.example.app:/callback`) redirects
+    are allowed for local and native clients.
+
+    Formbricks fetches those metadata documents directly over `https`, without a proxy. A self-hosted
+    instance that can't reach `claude.ai`, `chatgpt.com`, `vscode.dev`, `cursor.com` and `grok.com` should set
+    `MCP_CIMD_ENABLED=0`: Formbricks then stops offering metadata documents, and the clients register
+    instead. The same setting lets a client that sends a metadata URL Formbricks doesn't accept connect by
+    registering.
   </Accordion>
   <Accordion title="invalid_client or a stale-registration error after reconnecting">
     The client cached a registration that no longer exists on the server (e.g. the server data was

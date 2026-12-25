@@ -28,6 +28,7 @@ const BlockerTypeLabel = ({ type }: Readonly<{ type: TSurveyVisibilityBlocker["t
     case "dashboard":
       return <>{t("workspace.surveys.visibility.dashboards")}</>;
   }
+  throw new Error("Unhandled visibility blocker type", { cause: type satisfies never });
 };
 
 /**

@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import type { SurveyInviteWhereInput } from "@formbricks/database/prisma";
 import { type TSurveyInviteRecord, surveyInviteSelect } from "./service";
-import type { TSurveyInviteStatus } from "./status";
+import { SURVEY_INVITE_LIVE_STATUSES, type TSurveyInviteStatus } from "./status";
 
 /** Listing a survey's invites (spec 5.2): the filters, the status conditions and the keyset page. */
 
@@ -10,6 +10,7 @@ export type TSurveyInviteListFilter = {
   surveyId: string;
   statuses?: readonly TSurveyInviteStatus[];
   externalReferences?: readonly string[];
+  distributionId?: string;
   contactId?: string;
   workflowId?: string;
   createdAtGte?: Date;
@@ -18,29 +19,26 @@ export type TSurveyInviteListFilter = {
   createdAtLt?: Date;
 };
 
-/** The condition for one status: the order of ADR 0092 as columns, `expired` against `now`. */
+/** The condition for one status: the stored status (ADR 0115), and `expired` read against `now`. */
 const statusWhere = (status: TSurveyInviteStatus, now: Date): SurveyInviteWhereInput => {
-  const live = { completedAt: null, revokedAt: null };
-  const notExpired = { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
   switch (status) {
     case "completed":
-      return { completedAt: { not: null } };
     case "revoked":
-      return { completedAt: null, revokedAt: { not: null } };
+      return { status };
     case "expired":
-      return { ...live, expiresAt: { lte: now } };
-    case "started":
-      return { ...live, ...notExpired, startedAt: { not: null } };
-    case "opened":
-      return { ...live, ...notExpired, startedAt: null, openedAt: { not: null } };
+      return { status: { in: [...SURVEY_INVITE_LIVE_STATUSES] }, expiresAt: { lte: now } };
     case "created":
-      return { ...live, ...notExpired, startedAt: null, openedAt: null };
+    case "opened":
+    case "started":
+      return { status, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] };
   }
+  throw new Error("Unhandled survey invite status", { cause: status satisfies never });
 };
 
 const listWhere = (filter: TSurveyInviteListFilter, now: Date): SurveyInviteWhereInput => ({
   surveyId: filter.surveyId,
   ...(filter.externalReferences ? { externalReference: { in: [...filter.externalReferences] } } : {}),
+  ...(filter.distributionId ? { distributionId: filter.distributionId } : {}),
   ...(filter.contactId ? { contactId: filter.contactId } : {}),
   ...(filter.workflowId ? { workflowId: filter.workflowId } : {}),
   createdAt: {

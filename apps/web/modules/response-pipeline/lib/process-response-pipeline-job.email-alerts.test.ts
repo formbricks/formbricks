@@ -159,7 +159,10 @@ describe("processResponsePipelineJob", () => {
     expect(mockHandleIntegrations).toHaveBeenCalledOnce();
     expect(mockEnqueueWebhookDeliveryJob).not.toHaveBeenCalled();
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ webhookId: webhookRow.id, err: failure }),
+      expect.objectContaining({
+        webhookId: webhookRow.id,
+        err: { errName: failure.name, errStack: expect.any(String) },
+      }),
       "Inline webhook delivery failed permanently; continuing response processing"
     );
   });
@@ -232,7 +235,7 @@ describe("processResponsePipelineJob", () => {
     expect(mockPrismaSurveyUpdate).not.toHaveBeenCalled();
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
-        err: enqueueError,
+        err: { errName: "Error", errStack: expect.any(String) },
         jobId: "job_123",
       }),
       "Response pipeline job failed"
@@ -297,7 +300,7 @@ describe("processResponsePipelineJob", () => {
         attempt: 3,
         // The final attempt is the one that drops the deliveries, so it must name the cause
         // itself — no later log carries it.
-        err: enqueueError,
+        err: { errName: "Error", errStack: expect.any(String) },
         failedWebhookCount: 1,
         maxAttempts: 3,
       }),

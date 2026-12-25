@@ -28,7 +28,7 @@ export const useTrackWorkflowSurface = (
   }, [workflowStatus, isReadOnly]);
 
   useEffect(() => {
-    if (!surface) return;
+    if (!surface) return undefined;
     return trackWorkflowEventWhenReady(WORKFLOW_CLIENT_EVENTS.surfaceViewed, {
       surface,
       workflow_id: workflowId,

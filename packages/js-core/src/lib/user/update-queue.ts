@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import { CommandQueue } from "@/lib/common/command-queue";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
@@ -135,9 +136,7 @@ export class UpdateQueue {
           resolve(this.updates ? this.flushNow() : undefined);
         } catch (error: unknown) {
           this.pendingFlush = null;
-          logger.error(
-            `Failed to process updates: ${error instanceof Error ? error.message : "Unknown error"}`
-          );
+          logger.error(`Failed to process updates: ${errorName(error)}`);
           reject(error instanceof Error ? error : new Error(String(error)));
         }
       };
@@ -255,7 +254,7 @@ const sendUserUpdates = async (
   }
 
   if (!result.ok) {
-    logger.error(`Failed to send updates: ${result.error.responseMessage ?? result.error.message}`);
+    logger.error(`Failed to send updates: ${result.error.code}`);
     return;
   }
 

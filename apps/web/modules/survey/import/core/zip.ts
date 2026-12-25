@@ -94,6 +94,7 @@ const refuseTooLarge = (
         `An entry of the archive is compressed more than ${SURVEY_IMPORT_ZIP_MAX_COMPRESSION_RATIO}:1`
       );
   }
+  throw new Error("Unhandled ZIP limit", { cause: limit satisfies never });
 };
 
 const unreadable = (reason: string) => surveyImportFileUnreadable(reason);

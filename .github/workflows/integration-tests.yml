@@ -153,34 +153,15 @@ jobs:
         run: pnpm build --filter=@formbricks/web^...
         shell: bash
 
-      # The three package suites below are not sharded: they take seconds, so one shard runs them.
-      - name: Verify online migration recovery against PostgreSQL
+      # Vitest matches both *.integration.test.ts and jobs-integration.test.ts by substring.
+      # Each suite uses its own queue prefix or Redis database. The web harness uses database 15.
+      - name: Run jobs integration tests against Redis
         if: steps.harness.outputs.present == 'true' && matrix.shard == 1
-        run: >-
-          pnpm --filter @formbricks/database exec vitest run
-          src/scripts/online-upgrade.integration.test.ts
-          src/scripts/migration-runner.integration.test.ts
-          migration/20261104140000_backfill_matrix_condition_ids/migration.integration.test.ts
-          migration/20261201120002_backfill_contact_directories/migration.integration.test.ts
-          migration/20261201130002_backfill_survey_brand_kits/migration.integration.test.ts
-          migration/20261201130002_backfill_survey_brand_kits/migration.constraints-and-defaults.integration.test.ts
-          migration/20261209120003_delete_survey_invite_with_its_response/migration.integration.test.ts
-          migration/20261210100001_backfill_brand_kit_email_logo/migration.integration.test.ts
-          migration/20261210100200_backfill_send_email_step_brand_kit/migration.integration.test.ts
+        run: pnpm --filter @formbricks/jobs exec vitest run integration.test.ts
         env:
-          ONLINE_UPGRADE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
-
-      - name: Verify online queue handoff against Redis
-        if: steps.harness.outputs.present == 'true' && matrix.shard == 1
-        run: pnpm --filter @formbricks/jobs exec vitest run src/upgrade.integration.test.ts
-        env:
-          ONLINE_UPGRADE_TEST_REDIS_URL: redis://localhost:6379/14
-
-      - name: Verify job handler put-backs and the stopping signal against Redis
-        if: steps.harness.outputs.present == 'true' && matrix.shard == 1
-        run: pnpm --filter @formbricks/jobs exec vitest run src/handler-requests.integration.test.ts
-        env:
+          REDIS_URL: redis://localhost:6379/12
           JOBS_INTEGRATION_TEST_REDIS_URL: redis://localhost:6379/13
+          ONLINE_UPGRADE_TEST_REDIS_URL: redis://localhost:6379/14
 
       - name: Create the test database
         if: steps.harness.outputs.present == 'true'
@@ -201,6 +182,14 @@ jobs:
             pnpm --filter=@formbricks/database db:migrate:dev
           fi
         shell: bash
+
+      # The projection seed fixture copies tables from the migrated public schema.
+      # The package unit job already exercises the Prisma CLI against its own TLS server.
+      - name: Run database integration tests against PostgreSQL
+        if: steps.harness.outputs.present == 'true' && matrix.shard == 1
+        run: pnpm --filter @formbricks/database exec vitest run .integration.test.ts --exclude src/prisma-cli-tls.integration.test.ts
+        env:
+          ONLINE_UPGRADE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/formbricks_ba_test
 
       # Shared with apps/web/integration/global-setup.ts (the local harness applies the same file) so
       # CI and local provision an identical Better Auth schema shape.

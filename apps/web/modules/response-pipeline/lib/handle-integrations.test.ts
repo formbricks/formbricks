@@ -15,8 +15,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { TIntegrationAirtable } from "@formbricks/types/integration/airtable";
+import { TIntegrationNotion } from "@formbricks/types/integration/notion";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { TSurvey } from "@formbricks/types/surveys/types";
+import { TSurvey, TSurveyQuestionTypeEnum } from "@formbricks/types/surveys/types";
 import { writeData as airtableWriteData } from "@/lib/airtable/service";
 import { writeData as googleSheetWriteData } from "@/lib/googleSheet/service";
 import { writeData as writeNotionData } from "@/lib/notion/service";
@@ -421,5 +422,127 @@ describe("handleIntegrations", () => {
         "Error in slack integration"
       );
     });
+  });
+});
+
+describe("form fields (one property or column per field)", () => {
+  const formSurvey = {
+    ...mockSurvey,
+    blocks: [
+      {
+        id: "block1",
+        name: "Block 1",
+        elements: [
+          {
+            id: "form",
+            type: TSurveyElementTypeEnum.FormFields,
+            code: "q5",
+            headline: { default: "About you" },
+            required: false,
+            fields: [
+              {
+                id: "company",
+                code: "q5_1",
+                label: { default: "Company" },
+                required: true,
+                inputType: "text",
+              },
+              {
+                id: "seats",
+                code: "q5_2",
+                label: { default: "Seats" },
+                required: false,
+                inputType: "number",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  } as unknown as TSurvey;
+  const input = {
+    ...mockPipelineInput,
+    response: { ...mockPipelineInput.response, data: { form: { company: "Acme" } } },
+  } as typeof mockPipelineInput;
+  const pickForm = <T extends { config: { data: object[] } }>(integration: T): T => ({
+    ...integration,
+    config: {
+      ...integration.config,
+      data: [
+        {
+          ...integration.config.data[0],
+          elementIds: ["form"],
+          includeHiddenFields: false,
+          includeMetadata: false,
+          includeCreatedAt: false,
+          includeVariables: false,
+        },
+      ],
+    },
+  });
+
+  beforeEach(resetHandleIntegrationsMocks);
+
+  test("Sheets and Airtable get every field under its field code", async () => {
+    await handleIntegrations(
+      [pickForm(mockGoogleSheetsIntegration), pickForm(mockAirtableIntegration)],
+      input,
+      formSurvey
+    );
+
+    for (const write of [googleSheetWriteData, airtableWriteData]) {
+      expect(write).toHaveBeenCalledTimes(1);
+      const args = JSON.stringify(vi.mocked(write).mock.calls[0]);
+      expect(args).toContain('["Acme",""]');
+      expect(args).toContain('["q5_1","q5_2"]');
+    }
+  });
+
+  test("Slack gets the form as one entry, its filled fields by their labels", async () => {
+    await handleIntegrations([pickForm(mockSlackIntegration)], input, formSurvey);
+
+    const [, , responses, elements] = vi.mocked(writeDataToSlack).mock.calls[0];
+    expect(responses).toEqual(["Company: Acme"]);
+    expect(elements).toEqual(["About you"]);
+  });
+
+  const mapToNotion = async (survey: TSurvey, response: object, elementId: string, type: string) => {
+    const [data] = mockNotionIntegration.config.data;
+    const mapping = [
+      {
+        element: { id: elementId, name: "Mapped", type: TSurveyQuestionTypeEnum.OpenText },
+        column: { id: "c1", name: "Mapped", type },
+      },
+    ];
+    const integration = {
+      ...mockNotionIntegration,
+      config: { ...mockNotionIntegration.config, data: [{ ...data, mapping }] },
+    } as TIntegrationNotion;
+    await handleIntegrations(
+      [integration],
+      { ...input, response: { ...input.response, ...response } },
+      survey
+    );
+    return JSON.stringify(vi.mocked(writeNotionData).mock.calls[0]);
+  };
+
+  test("Notion writes the field a property is mapped to", async () => {
+    expect(await mapToNotion(formSurvey, {}, "form.company", "rich_text")).toContain('"content":"Acme"');
+  });
+
+  test.each([
+    ["0", '"number":0'],
+    ["12", '"number":12'],
+    [undefined, '"number":null'],
+  ])("Notion gets a number field holding %s as %s", async (seats, written) => {
+    const data = { form: { company: "Acme", ...(seats !== undefined && { seats }) } };
+    expect(await mapToNotion(formSurvey, { data }, "form.seats", "number")).toContain(written);
+  });
+
+  test("a form whose id is `person` leaves the contact attributes to Notion", async () => {
+    const personForm = structuredClone(formSurvey);
+    personForm.blocks[0].elements[0].id = "person";
+    const response = { data: { person: { company: "Acme" } }, contactAttributes: { plan: "pro" } };
+    expect(await mapToNotion(personForm, response, "person.plan", "rich_text")).toContain('"content":"pro"');
   });
 });

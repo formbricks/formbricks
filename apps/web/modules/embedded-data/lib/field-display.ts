@@ -123,6 +123,9 @@ const RESERVED_FIELD_LABELS: Record<string, (t: TFunction) => string> = {
 export const getReservedFieldLabel = (name: string, t: TFunction): string =>
   RESERVED_FIELD_LABELS[name]?.(t) ?? formatFieldNameToTitleCase(name);
 
+/** Bind the editor locale here so the shared recall parser keeps editor translations out of link surveys. */
+export const createReservedFieldLabeler = (t: TFunction) => (name: string) => getReservedFieldLabel(name, t);
+
 /**
  * A reserved value as the response card and table show it. Time on site is stored as bare seconds,
  * which reads like a count, so it gets its unit in the viewer's locale. Exports keep the raw number.

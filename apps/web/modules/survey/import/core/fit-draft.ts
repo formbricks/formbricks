@@ -1,3 +1,4 @@
+import { isUnknownArray } from "@/lib/utils/object";
 import { replaceRecallTokens } from "@/lib/utils/recall";
 import { SURVEY_IMPORT_MAX_DRAFT_BYTES } from "../limits";
 import type { TSurveyImportAssembly, TSurveyImportDraft } from "./draft";
@@ -39,7 +40,7 @@ function collectLocaleTexts(
   const texts: TLocaleText[] = [];
   const stack: unknown[] = [...roots];
   for (let value = stack.pop(); value !== undefined; value = stack.pop()) {
-    if (Array.isArray(value)) {
+    if (isUnknownArray(value)) {
       stack.push(...value);
       continue;
     }

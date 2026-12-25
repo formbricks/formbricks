@@ -146,6 +146,7 @@ export const SUPPORTED_ELEMENT_TYPES = new Set<TSurveyElementTypeEnum>([
   TSurveyElementTypeEnum.Matrix,
   TSurveyElementTypeEnum.Address,
   TSurveyElementTypeEnum.ContactInfo,
+  TSurveyElementTypeEnum.FormFields,
   TSurveyElementTypeEnum.PictureSelection,
   TSurveyElementTypeEnum.Consent,
 ]);
@@ -174,6 +175,8 @@ export const isElementSupportedForGeneration = (element: TSurveyElement): boolea
       return pictureSelectionIds(element).length > 0;
     case TSurveyElementTypeEnum.ContactInfo:
       return CONTACT_INFO_FIELD_ORDER.some((field) => element[field].show);
+    case TSurveyElementTypeEnum.FormFields:
+      return element.fields.length > 0;
     default:
       return false;
   }

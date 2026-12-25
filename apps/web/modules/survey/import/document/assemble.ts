@@ -1,5 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import type { TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
+import { MAX_FORM_FIELDS } from "@formbricks/types/surveys/form-fields";
 import type { TConditionGroup, TSingleCondition } from "@formbricks/types/surveys/logic";
 import type { TSurveyLanguage } from "@formbricks/types/surveys/types";
 import { V3_SURVEY_MAX_LANGUAGES } from "@/app/api/v3/surveys/schemas";
@@ -32,6 +33,7 @@ import {
 } from "./plan-checks";
 import {
   DOCUMENT_PLAN_FORM_FIELDS,
+  DOCUMENT_PLAN_INPUT_TYPES,
   type TDocumentPlanFormField,
   type TDocumentPlanRule,
 } from "./plan-schema";
@@ -72,6 +74,10 @@ export interface TAssembleDocumentDraftParams {
   withoutLogic?: boolean;
   signal: AbortSignal;
 }
+
+type TDocumentInputType = TDocumentPlannedEntry["inputType"];
+const isInputType = (field: string | null): field is TDocumentInputType =>
+  field !== null && (DOCUMENT_PLAN_INPUT_TYPES as readonly string[]).includes(field);
 
 /** The text keys of one entry, for sanitizing: `R5.headline`, `R5.o2`, … */
 const textKey = (ref: string, slot: string): string => `${ref}.${slot}`;
@@ -300,14 +306,13 @@ class DocumentDraftBuilder {
     return source && source.size > 0 ? this.localeText(ref, slot) : undefined;
   }
 
-  private buildChoices(
+  /** The first `max` options, the rest reported as left out. */
+  private cappedOptions(
     entry: TDocumentPlannedEntry,
     options: readonly TDocumentPlannedOption[],
-    prefix: "o" | "c",
-    keepOther: boolean,
-    takeCodes = true
-  ): TDraftChoice[] {
-    const capped = options.slice(0, SURVEY_IMPORT_MAX_OPTIONS_PER_QUESTION);
+    max: number
+  ) {
+    const capped = options.slice(0, max);
     if (options.length > capped.length) {
       const leftOut = options.slice(capped.length);
       this.issues.push({
@@ -321,6 +326,17 @@ class DocumentDraftBuilder {
         },
       });
     }
+    return capped;
+  }
+
+  private buildChoices(
+    entry: TDocumentPlannedEntry,
+    options: readonly TDocumentPlannedOption[],
+    prefix: "o" | "c",
+    keepOther: boolean,
+    takeCodes = true
+  ): TDraftChoice[] {
+    const capped = this.cappedOptions(entry, options, SURVEY_IMPORT_MAX_OPTIONS_PER_QUESTION);
     // Formbricks keeps the "Other" choice last, under its fixed id.
     const otherIndex = keepOther ? capped.findIndex((option) => option.isOther) : -1;
     const order = capped.map((_option, index) => index).filter((index) => index !== otherIndex);
@@ -451,6 +467,17 @@ class DocumentDraftBuilder {
           ...base,
           type: "contactInfo",
           ...this.formFields(entry, DOCUMENT_PLAN_FORM_FIELDS.contactInfo),
+        };
+      case "formFields":
+        return {
+          ...base,
+          type: "formFields",
+          fields: this.cappedOptions(entry, entry.options, MAX_FORM_FIELDS).map(({ field }, index) => ({
+            id: createId(),
+            label: this.localeText(entry.ref, `o${index}`),
+            required: entry.required,
+            inputType: isInputType(field) ? field : "text",
+          })),
         };
       case "cta":
       case "welcome":

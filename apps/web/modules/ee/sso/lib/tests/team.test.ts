@@ -182,7 +182,10 @@ describe("Team Management", () => {
 
       const result = await getOrganizationByTeamId("team-3");
       expect(result).toBeNull();
-      expect(logger.error).toHaveBeenCalledWith(error, "Error getting organization by team id team-3");
+      expect(logger.error).toHaveBeenCalledWith(
+        { errName: "Error", errStack: expect.any(String) },
+        "Error getting organization by team id team-3"
+      );
     });
 
     test("calls validateInputs with correct arguments", async () => {

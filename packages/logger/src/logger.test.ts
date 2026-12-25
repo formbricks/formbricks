@@ -329,7 +329,10 @@ describe("Logger", () => {
     await import("./logger");
 
     expect(stream.on).toHaveBeenCalledWith("error", expect.any(Function));
-    expect(stderrSpy).toHaveBeenCalledWith(expect.stringContaining("transport failed"));
+    expect(stderrSpy).toHaveBeenCalledWith(
+      expect.stringContaining('[logger] Pino transport error: {"errName":"Error"')
+    );
+    expect(stderrSpy).not.toHaveBeenCalledWith(expect.stringContaining("transport failed"));
     expect(mockLogger.error).not.toHaveBeenCalled();
 
     stderrSpy.mockRestore();
@@ -352,6 +355,24 @@ describe("Logger", () => {
     expect(processSpy).toHaveBeenCalledWith("SIGINT", expect.any(Function));
 
     processSpy.mockRestore();
+  });
+
+  test("logs an unhandled rejection without exposing its message during shutdown", async () => {
+    process.env.NEXT_RUNTIME = "nodejs";
+    const processSpy = vi.spyOn(process, "on").mockImplementation(() => process);
+    try {
+      await import("./logger");
+      const onRejection = processSpy.mock.calls.find(([event]) => event === "unhandledRejection")?.[1];
+      onRejection?.(new Error("private rejection detail"));
+
+      const mockLogger = vi.mocked(Pino).mock.results.find((result) => result.type === "return")?.value;
+      expect(mockLogger?.error).toHaveBeenCalledWith(
+        { errName: "Error", errStack: expect.not.stringContaining("private rejection detail") as string },
+        "Error during shutdown (unhandledRejection)"
+      );
+    } finally {
+      processSpy.mockRestore();
+    }
   });
 
   test("process handlers are attached only once across bundled logger instances", async () => {
@@ -382,6 +403,11 @@ describe("Logger", () => {
     process.env.NEXT_RUNTIME = "nodejs";
 
     await import("./logger");
+    const mockLogger = vi.mocked(Pino).mock.results.find((result) => result.type === "return")?.value;
+    expect(mockLogger?.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.not.stringContaining("registration failed") as string },
+      "Error attaching process event handlers"
+    );
     expect(processOffSpy).toHaveBeenCalledTimes(2);
     expect(processOffSpy).toHaveBeenCalledWith("unhandledRejection", expect.any(Function));
     expect(processOffSpy).toHaveBeenCalledWith("uncaughtException", expect.any(Function));

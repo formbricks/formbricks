@@ -34,6 +34,7 @@ describe("Quota Evaluation Service", () => {
     ingestFlags: null,
     calBookings: null,
     inviteId: null,
+    distributionId: null,
     notShown: null,
     outcome: null,
     variables: mockVariablesData,
@@ -300,7 +301,7 @@ describe("Quota Evaluation Service", () => {
       });
 
       expect(logger.error).toHaveBeenCalledWith(
-        { error: expect.any(Error), responseId: mockResponseId },
+        { errName: "Error", errStack: expect.any(String), responseId: mockResponseId },
         "Error evaluating quotas for response"
       );
     });

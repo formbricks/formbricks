@@ -11,6 +11,7 @@ import { InvalidInputError } from "@formbricks/types/errors";
 import { isDatabasePoolExhaustionError } from "@/lib/jobs/pool-exhaustion";
 import { buildDataByQuestionCode } from "@/lib/response/data-by-question-code";
 import { isSurveyOutboundAllowed, surveyOutboundVisibilitySelect } from "@/lib/survey/visibility/outbound";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { WebhookDnsResolutionError } from "@/lib/utils/validate-webhook-url";
 import {
   WebhookDeliveryTimeoutError,
@@ -114,7 +115,7 @@ const loadDeliveryTarget = async (
     // database is the only one that never announces itself.
     const failureLogContext = {
       ...logContext,
-      err: error,
+      err: loggableError(error),
       outcome: "load_failed",
       reason: "the webhook could not be read from the database",
     };
@@ -174,7 +175,7 @@ const attemptDelivery = async (
 type TClassifiedFailure = {
   outcome: Extract<TWebhookDeliveryOutcome, "retryable_failure" | "permanent_failure">;
   reason: string;
-  cause?: unknown;
+  logReason?: string;
 };
 
 const classifyFailure = (attempt: TDeliveryAttempt): TClassifiedFailure => {
@@ -190,18 +191,22 @@ const classifyFailure = (attempt: TDeliveryAttempt): TClassifiedFailure => {
   const { error } = attempt;
   // Order matters: the DNS subclass is transient and must be matched before its InvalidInputError base.
   if (error instanceof WebhookDnsResolutionError) {
-    return { outcome: "retryable_failure", reason: error.message, cause: error };
+    return {
+      outcome: "retryable_failure",
+      reason: error.message,
+      logReason: "webhook hostname resolution failed",
+    };
   }
   if (error instanceof InvalidInputError) {
-    return { outcome: "permanent_failure", reason: error.message, cause: error };
+    return { outcome: "permanent_failure", reason: error.message, logReason: "webhook URL rejected" };
   }
   if (error instanceof WebhookDeliveryTimeoutError) {
-    return { outcome: "retryable_failure", reason: error.message, cause: error };
+    return { outcome: "retryable_failure", reason: error.message, logReason: "webhook request timed out" };
   }
   return {
     outcome: "retryable_failure",
     reason: error instanceof Error ? error.message : "unknown network error",
-    cause: error,
+    logReason: "unknown network error",
   };
 };
 
@@ -272,21 +277,19 @@ export const processWebhookDeliveryJob: JobHandler<TWebhookDeliveryJobData> = as
   const failure = classifyFailure(attempt);
   recordWebhookDeliveryOutcome({ outcome: failure.outcome, event: data.event, statusCode, durationMs });
 
+  // For a thrown request, failure.reason repeats the caught message. Only HTTP reasons are safe.
+  const failureLogContext = {
+    ...attemptLogContext,
+    err: attempt.kind === "threw" ? loggableError(attempt.error) : undefined,
+    outcome: failure.outcome,
+    reason: failure.logReason ?? failure.reason,
+  };
   if (failure.outcome === "permanent_failure") {
-    logger.error(
-      { ...attemptLogContext, err: failure.cause, outcome: failure.outcome, reason: failure.reason },
-      "Webhook delivery failed permanently"
-    );
+    logger.error(failureLogContext, "Webhook delivery failed permanently");
     throw new UnrecoverableError(`Webhook ${data.webhookId} delivery failed permanently: ${failure.reason}`);
   }
 
   const willRetry = context.attempt < context.maxAttempts;
-  const failureLogContext = {
-    ...attemptLogContext,
-    err: failure.cause,
-    outcome: failure.outcome,
-    reason: failure.reason,
-  };
   if (willRetry) {
     logger.warn(failureLogContext, "Webhook delivery failed; retry scheduled");
   } else {

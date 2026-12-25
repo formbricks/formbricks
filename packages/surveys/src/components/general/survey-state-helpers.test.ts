@@ -1,8 +1,13 @@
 import { describe, expect, test, vi } from "vitest";
 import { serializeSurveyState } from "@/lib/response-payload";
 import { SurveyState } from "@/lib/survey-state";
+import { baseSurvey, makeProgress } from "./__fixtures__/survey-flow";
 import { getProgressSnapshot } from "./survey-navigation-actions";
-import { recoverResponseIdFromDisplay, restoreSurveyStateFromSnapshot } from "./survey-state-helpers";
+import {
+  isFinishedProgress,
+  recoverResponseIdFromDisplay,
+  restoreSurveyStateFromSnapshot,
+} from "./survey-state-helpers";
 
 const progress = { responseData: {}, ttc: {}, currentVariables: {} };
 
@@ -95,5 +100,18 @@ describe("recoverResponseIdFromDisplay (ENG-6864)", () => {
     );
 
     expect(persist).toHaveBeenCalledWith({ displayId: null }, { displayId: "display-1" });
+  });
+});
+
+describe("isFinishedProgress", () => {
+  test("only a boolean true marks a response as finished before an ending card", () => {
+    const savedProgress = makeProgress();
+    const { responseAcc } = savedProgress.surveyStateSnapshot;
+    // A value read from IndexedDB can differ from the current response type.
+    Object.assign(responseAcc, { finished: "false" });
+    expect(isFinishedProgress(baseSurvey, savedProgress)).toBe(false);
+
+    responseAcc.finished = true;
+    expect(isFinishedProgress(baseSurvey, savedProgress)).toBe(true);
   });
 });

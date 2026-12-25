@@ -10,8 +10,8 @@ get:
     **Filters.** `filter[status][in]` takes one or more statuses; `expired` depends on the current time,
     so an invite can change status between two pages. `filter[externalReference][in]` takes up to
     **100** exact, case-sensitive values (**422** over it); repeat the parameter for each value, because
-    a reference may itself contain a comma. `contactId` and `workflowId` take one ID each. After a
-    workflow is deleted, the `workflowId` filter no longer finds its invites.
+    a reference may itself contain a comma. `distributionId`, `contactId` and `workflowId` take one ID
+    each. After a workflow is deleted, the `workflowId` filter no longer finds its invites.
 
 
     **Pagination is keyset** on the creation time and `id`. The `cursor` is opaque and bound to the sort
@@ -51,6 +51,12 @@ get:
       description: >-
         External references to include, matched exactly. Repeat the parameter for each value; commas are
         part of the value. At most 100 values (**422** over it).
+    - in: query
+      name: distributionId
+      schema:
+        type: string
+        format: cuid2
+      description: Only the invites of this Link distribution.
     - in: query
       name: contactId
       schema:
@@ -119,6 +125,7 @@ get:
                 data:
                   - id: clin1234567890123456789012
                     surveyId: clsv1234567890123456789012
+                    distributionId: cldi1234567890123456789012
                     status: opened
                     link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
                     externalReference: order-10442
@@ -165,9 +172,22 @@ post:
     each `link` yourself. Needs write on the workspace and on the survey.
 
 
-    **The same external reference again.** A survey has at most one invite per `externalReference`.
-    When a row's reference already has an invite, that invite comes back unchanged and the row's other
-    values are ignored; `created` says which rows this call made. The call answers **201** when it made
+    **Link.** Every invite of the call belongs to the Link distribution `distributionId` names. A draft,
+    active or paused Link of the survey takes invites, whoever its own address lets answer. A
+    distribution that isn't a Link of this survey (a QR code, Social post or embed, or another
+    survey's) answers **422**; an archived Link answers **409** `distribution_archived`.
+
+
+    **Breaking change after 6.3.** `distributionId` is required. In 6.3 the body had no such field and
+    every invite belonged to the survey; a call without it now answers **400**. To make invites as
+    before, send the ID of the survey's Survey link: the distribution with `isSurveyLink: true` in
+    `GET /api/v3/surveys/{surveyId}/distributions`.
+
+
+    **The same external reference again.** A survey has at most one invite per `externalReference`,
+    across all its Links. When a row's reference already has an invite on the same Link, that invite
+    comes back unchanged and the row's other values are ignored; `created` says which rows this call
+    made. When it has one on another Link, the row is refused with **422**. The call answers **201** when it made
     at least one invite and **200** when every row already existed, also when two calls with the same
     reference arrive together. A revoked invite keeps its reference. A row without a reference always
     makes a new invite. No `Idempotency-Key` header is read.
@@ -197,6 +217,7 @@ post:
           oneOrder:
             summary: One invite for one delivered order
             value:
+              distributionId: cldi1234567890123456789012
               invites:
                 - externalReference: order-10442
                   embeddedData:
@@ -263,6 +284,7 @@ post:
                 data:
                   - id: clin1234567890123456789012
                     surveyId: clsv1234567890123456789012
+                    distributionId: cldi1234567890123456789012
                     status: created
                     link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
                     externalReference: order-10442
@@ -287,7 +309,9 @@ post:
     "403":
       $ref: ../components/responses/V3Forbidden.yml
     "409":
-      description: Conflict — the survey is archived (`survey_archived`). Nothing was made.
+      description: >-
+        Conflict — the survey is archived (`survey_archived`), or the Link is (`distribution_archived`).
+        Nothing was made.
       headers:
         X-Request-Id:
           required: true

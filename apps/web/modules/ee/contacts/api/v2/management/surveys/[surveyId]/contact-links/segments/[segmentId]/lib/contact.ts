@@ -2,6 +2,7 @@ import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { err, ok } from "@formbricks/types/error-handlers";
+import type { TBaseFilters } from "@formbricks/types/segment";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
@@ -45,6 +46,7 @@ export const getContactsInSegment = reactCache(
 
       const segment = segmentResult.data;
       const { directoryId } = segment;
+      const filters: TBaseFilters = segment.filters;
 
       // Every workspace on a contact directory shares its segments (decision 24); the segment's own
       // `workspaceId` is only where it was made.
@@ -62,7 +64,7 @@ export const getContactsInSegment = reactCache(
 
       // ENG-6870: the contacts a survey-interaction filter matches are the people who saw, started or
       // completed the surveys it reads, so the caller must be able to read every one of them.
-      if (await segmentFiltersReadHiddenSurvey(segment.filters, survey.workspaceId, actor, segment.id)) {
+      if (await segmentFiltersReadHiddenSurvey(filters, survey.workspaceId, actor, segment.id)) {
         logger.warn({ surveyId, segmentId }, "Segment filters read surveys the caller cannot access");
         const error: ApiErrorResponseV2 = {
           type: "forbidden",
@@ -73,7 +75,7 @@ export const getContactsInSegment = reactCache(
 
       const segmentFilterToPrismaQueryResult = await segmentFilterToPrismaQuery(
         segment.id,
-        segment.filters,
+        filters,
         directoryId,
         survey.workspaceId
       );

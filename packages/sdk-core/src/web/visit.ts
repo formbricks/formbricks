@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import {
   type TShowConditionsContext,
   type TShowConditionsEvaluation,
@@ -120,7 +121,7 @@ export const passesShowConditions = (
     // Fail closed, and never throw: the caller loops over every survey on the trigger, and a throw
     // would stop the ones after this survey from showing too.
     Logger.getInstance().error(
-      `Survey "${survey.id}" skipped: its show conditions could not be read. ${String(error)}`
+      `Survey "${survey.id}" skipped: its show conditions could not be read. ${errorName(error)}`
     );
     emitDebugSurveyEvent({ surveyId: survey.id, action, stage, outcome: "conditionsUnreadable" });
     return false;

@@ -9,9 +9,18 @@ description: >
   (**413** over it), and that limit binds first: 1,000 rows with 16 KB of Embedded Data each are about
   16 MB, so send rows that large in smaller batches.
 required:
+  - distributionId
   - invites
 additionalProperties: false
 properties:
+  distributionId:
+    type: string
+    format: cuid2
+    description: >-
+      The Link distribution of the survey every invite of the call belongs to. A draft, active or paused
+      Link takes invites. A QR code, Social post or embed, an archived Link, and another survey's
+      distribution are refused: **422** for a distribution that isn't a Link of this survey, **409**
+      `distribution_archived` for an archived one.
   invites:
     type: array
     minItems: 1

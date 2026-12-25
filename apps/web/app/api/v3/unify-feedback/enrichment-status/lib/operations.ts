@@ -62,7 +62,7 @@ export async function getV3EnrichmentStatus(params: {
   const key = createCacheKey.hub.enrichmentStatus(context.workspaceId);
   const cached = await cache.get<TEnrichmentStatusResponse>(key);
   if (cached.ok && cached.data) {
-    return successResponse<TEnrichmentStatusResponse>(cached.data, { requestId });
+    return successResponse(cached.data satisfies TEnrichmentStatusResponse, { requestId });
   }
 
   const status = await countEnrichmentStatus(context.workspaceId);
@@ -71,7 +71,7 @@ export async function getV3EnrichmentStatus(params: {
     await cache.set(key, status, ENRICHMENT_STATUS_CACHE_TTL_MS);
   }
 
-  return successResponse<TEnrichmentStatusResponse>(status, { requestId });
+  return successResponse(status satisfies TEnrichmentStatusResponse, { requestId });
 }
 
 const countEnrichmentStatus = async (workspaceId: string): Promise<TEnrichmentStatusResponse> => {

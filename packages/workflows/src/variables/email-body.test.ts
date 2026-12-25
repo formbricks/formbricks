@@ -32,6 +32,12 @@ describe("renderWorkflowEmailBody", () => {
     ).toBe(`<p>&lt;b&gt;bold&lt;/b&gt; ${token("q1", "none")}</p>`);
   });
 
+  test("a token for one field of a form keeps its field path for survey recall", () => {
+    expect(renderWorkflowEmailBody(`<p>${token("response.org.website", "none")}</p>`, context)).toBe(
+      "<p>#recall:org.website/fallback:none#</p>"
+    );
+  });
+
   test("an invite link inserted with @ is sent as a clickable address", () => {
     expect(renderWorkflowEmailBody(`<p>Your survey: ${linkToken}</p>`, context)).toBe(
       `<p>Your survey: <a href="${INVITE_LINK_HTML}">${INVITE_LINK_HTML}</a></p>`

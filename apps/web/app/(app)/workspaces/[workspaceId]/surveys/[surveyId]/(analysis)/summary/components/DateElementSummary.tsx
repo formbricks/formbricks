@@ -5,10 +5,10 @@ import { useTranslation } from "react-i18next";
 import { TSurvey, TSurveyElementSummaryDate } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import { timeSince } from "@/lib/time";
 import { formatStoredDateForDisplay } from "@/lib/utils/date-display";
 import { Button } from "@/modules/ui/components/button";
 import { EmptyState } from "@/modules/ui/components/empty-state";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 import { ElementSummaryHeader } from "./ElementSummaryHeader";
 import { SummaryResponseContact } from "./SummaryResponseContact";
 
@@ -20,6 +20,7 @@ interface DateElementSummary {
 
 export const DateElementSummary = ({ elementSummary, survey, locale }: DateElementSummary) => {
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
   const { workspace } = useWorkspace();
   const [visibleResponses, setVisibleResponses] = useState(10);
 

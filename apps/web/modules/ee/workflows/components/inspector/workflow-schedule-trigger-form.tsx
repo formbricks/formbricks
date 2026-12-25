@@ -141,7 +141,8 @@ export const WorkflowScheduleTriggerForm = ({
   };
 
   const renderFields = () => {
-    switch (schedule.type) {
+    const { type } = schedule;
+    switch (type) {
       case "every_n_minutes":
         return (
           <>
@@ -262,6 +263,7 @@ export const WorkflowScheduleTriggerForm = ({
         );
       }
     }
+    throw new Error("Unhandled workflow schedule type", { cause: type satisfies never });
   };
 
   const nextRunAt = workflow?.status === "enabled" ? workflow.nextRunAt : null;

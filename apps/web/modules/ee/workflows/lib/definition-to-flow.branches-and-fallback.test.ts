@@ -248,6 +248,7 @@ describe("step Variables in If/else summaries", () => {
           label: "Order invite",
           config: {
             surveyId: "",
+            distributionId: "",
             embeddedData: [],
             contact: null,
             onContactNotFound: "reject",

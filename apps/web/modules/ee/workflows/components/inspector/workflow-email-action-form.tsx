@@ -193,7 +193,7 @@ export const WorkflowEmailActionForm = ({
       // The survey picker as before; Variable tokens written through the API still show as chips.
       // Earlier steps' outputs (a Create invite link) join it as groups of their own (5.3).
       return withWorkflowVariableItems(
-        createSurveyRecallSource(survey, node.id, DEFAULT_LANGUAGE_CODE, [
+        createSurveyRecallSource(survey, node.id, DEFAULT_LANGUAGE_CODE, t, [
           ...getSurveyInfoRecallGroup(variablePicker.groups, t),
           ...getStepOutputRecallGroups(variablePicker.groups, t),
         ]),

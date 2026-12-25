@@ -7,6 +7,7 @@ import { getLocalizedValue } from "@/lib/i18n/utils";
 import { COLOR_DEFAULTS } from "@/lib/styling/constants";
 import { recallToHeadline } from "@/lib/utils/recall";
 import { getSurvey } from "@/modules/survey/lib/survey";
+import { getSurveyLinkPath } from "@/modules/survey/lib/survey-link";
 
 type TBasicSurveyMetadata = {
   /** Bare title for `metadata.title`. The root layout's `title.template` adds the brand suffix. */
@@ -106,7 +107,8 @@ export const getBasicSurveyMetadata = async (
  * Generate Open Graph metadata for survey
  */
 export const getSurveyOpenGraphMetadata = (
-  surveyId: string,
+  /** The ID in the link's address: a distribution's or a survey's (ADR 0114). */
+  linkId: string,
   surveyName: string,
   surveyBrandColor?: string
 ): Metadata => {
@@ -119,7 +121,7 @@ export const getSurveyOpenGraphMetadata = (
     openGraph: {
       title: surveyName,
       description: "Thanks a lot for your time 🙏",
-      url: `/s/${surveyId}`,
+      url: getSurveyLinkPath(linkId),
       siteName: "",
       images: [ogImgURL],
       locale: "en_US",

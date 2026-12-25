@@ -1,5 +1,6 @@
 import { mockSurvey } from "./__mocks__/logic-setup";
 import { describe, expect, test } from "vitest";
+import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { type TResponseData, type TResponseVariables } from "@formbricks/types/responses";
 import { type TSurveyBlockLogicAction } from "@formbricks/types/surveys/blocks";
 import { type TConditionGroup, type TSingleCondition } from "@formbricks/types/surveys/logic";
@@ -501,5 +502,97 @@ describe("Survey Logic", () => {
       const result = performActions(mockSurvey, actions, mockData, mockVariablesData);
       expect(result.jumpTarget).toBe("q2");
     });
+  });
+});
+
+describe("conditions on a form", () => {
+  const survey = {
+    blocks: [
+      {
+        id: "b",
+        elements: [
+          {
+            id: "org",
+            type: "formFields",
+            fields: [
+              { id: "name", inputType: "text" },
+              { id: "seats", inputType: "number" },
+            ],
+          },
+        ],
+      },
+    ],
+    embeddedFields: [],
+  } as unknown as TJsWorkspaceStateSurvey;
+  const evaluate = (data: TResponseData, operator: string, fieldId?: string, value?: string | number) =>
+    evaluateLogic(
+      survey,
+      data,
+      {},
+      {
+        id: "g",
+        connector: "and",
+        conditions: [
+          {
+            id: "c",
+            leftOperand: { type: "element", value: "org", ...(fieldId && { meta: { fieldId } }) },
+            operator,
+            ...(value !== undefined && { rightOperand: { type: "static", value } }),
+          },
+        ],
+      } as TConditionGroup,
+      "default"
+    );
+
+  test("one text field compares like an open text", () => {
+    const data = { org: { name: "Acme Inc", seats: "12" } };
+    expect(evaluate(data, "contains", "name", "Acme")).toBe(true);
+    expect(evaluate(data, "equals", "name", "Acme")).toBe(false);
+    expect(evaluate(data, "isSubmitted", "name")).toBe(true);
+    expect(evaluate({ org: { seats: "12" } }, "isSkipped", "name")).toBe(true);
+  });
+
+  test("a number field compares as a number", () => {
+    expect(evaluate({ org: { seats: "12" } }, "isGreaterThan", "seats", 9)).toBe(true);
+    expect(evaluate({ org: { seats: "12" } }, "equals", "seats", 12)).toBe(true);
+  });
+
+  test("a number field equals a number question holding the same number", () => {
+    const withNumber = structuredClone(survey);
+    withNumber.blocks[0].elements.push({ id: "hours", type: "openText", inputType: "number" } as never);
+    const equals = (hours: string | undefined, operator = "equals") =>
+      evaluateLogic(
+        withNumber,
+        { org: { seats: "12" }, ...(hours !== undefined && { hours }) },
+        {},
+        {
+          id: "g",
+          connector: "and",
+          conditions: [
+            {
+              id: "c",
+              leftOperand: { type: "element", value: "org", meta: { fieldId: "seats" } },
+              operator,
+              rightOperand: { type: "element", value: "hours" },
+            },
+          ],
+        } as TConditionGroup,
+        "default"
+      );
+    expect(equals("12")).toBe(true);
+    expect(equals("12", "doesNotEqual")).toBe(false);
+    expect(equals("13")).toBe(false);
+    expect(equals(undefined)).toBe(false);
+  });
+
+  test("the whole form is submitted once any field is filled", () => {
+    expect(evaluate({ org: { name: "x" } }, "isSubmitted")).toBe(true);
+    expect(evaluate({ org: {} }, "isSubmitted")).toBe(false);
+    expect(evaluate({ org: {} }, "isSkipped")).toBe(true);
+  });
+
+  test("a field the form no longer has never matches", () => {
+    expect(evaluate({ org: { name: "x" } }, "doesNotEqual", "gone", "y")).toBe(false);
+    expect(evaluate({ org: { name: "x" } }, "isSkipped", "gone")).toBe(false);
   });
 });

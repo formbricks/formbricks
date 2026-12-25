@@ -658,6 +658,7 @@ export const parseFormula = (text: string, references: TFormulaReference[]): TFo
           return inner;
         }
       }
+      throw new Error("Unhandled formula token", { cause: token satisfies never });
     };
 
     const expression = parseExpression();

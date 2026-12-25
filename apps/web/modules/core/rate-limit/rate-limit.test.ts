@@ -252,6 +252,33 @@ describe("checkRateLimit", () => {
     expect(reservation.settled).toBe(true);
   });
 
+  test("keeps settlement best-effort and omits Redis error messages from logs", async () => {
+    const reservation: TRateLimitReservation = {
+      identifier: "test-user",
+      key: "fb:rate_limit:test:test-user:123",
+      namespace: "test",
+      requested: 5,
+      settled: false,
+    };
+    const error = new Error("private Redis details");
+    mockEval.mockRejectedValueOnce(error);
+
+    await expect(settleRateLimit(reservation, 2)).resolves.toBeUndefined();
+
+    expect(reservation.settled).toBe(true);
+    expect(logger.error).toHaveBeenCalledWith(
+      {
+        identifier: reservation.identifier,
+        namespace: reservation.namespace,
+        requested: 5,
+        successful: 2,
+        err: { errName: "Error", errStack: expect.any(String) },
+      },
+      "Rate limit settlement failed"
+    );
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain(error.message);
+  });
+
   test("should settle a receipt only once", async () => {
     const reservation: TRateLimitReservation = {
       identifier: "test-user",
@@ -618,6 +645,15 @@ describe("when the limiter cannot reach Redis", () => {
     const result = await check(closedConfig, "test-user");
 
     expect(result.ok).toBe(false);
+    expect(logger.error).toHaveBeenCalledWith(
+      {
+        err: { errName: "Error", errStack: expect.any(String) },
+        identifier: "test-user",
+        namespace: "test",
+        failClosed: true,
+      },
+      "Rate limit check failed"
+    );
     expect(Sentry.captureException).toHaveBeenCalledWith(redisError, expect.anything());
     expect(mockRecordRateLimiterUnavailable).toHaveBeenCalledWith({ failMode: "closed", reason: "error" });
   });

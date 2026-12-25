@@ -1,5 +1,6 @@
 import { afterEach, assert, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TResolvedEmailStyle } from "@formbricks/email";
+import { logger } from "@formbricks/logger";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
@@ -12,6 +13,8 @@ import { FollowUpSendError } from "@/modules/survey/follow-ups/types/follow-up";
 import { sendFollowUpEmail } from "./email";
 import { sendFollowUpsForResponse } from "./follow-ups";
 import { getSurveyFollowUpsPermission } from "./utils";
+
+vi.mock("@formbricks/logger");
 
 // Mock all dependencies
 vi.mock("@/lib/organization/service", () => ({
@@ -352,7 +355,7 @@ describe("Follow-ups", () => {
       );
     });
 
-    test("should handle email sending error", async () => {
+    test("returns the send error but logs only the failed follow-up and context IDs", async () => {
       const survey: TSurvey = {
         ...mockSurvey,
         followUps: [
@@ -387,6 +390,13 @@ describe("Follow-ups", () => {
         status: "error",
         error: "Failed to send email",
       });
+      expect(logger.error).toHaveBeenCalledWith(
+        {
+          errors: ["FollowUp followup1 failed"],
+          meta: { responseId: "response1", surveyId: "survey1", organizationId: "org1" },
+        },
+        "Follow-up processing errors"
+      );
     });
 
     test("should return empty array when no follow-ups are configured", async () => {

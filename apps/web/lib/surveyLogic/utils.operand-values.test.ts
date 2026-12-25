@@ -496,3 +496,44 @@ describe("surveyLogic", () => {
     ).toBe(false);
   });
 });
+
+describe("a number form field compared with a number question", () => {
+  const survey = {
+    blocks: [
+      {
+        id: "b",
+        elements: [
+          { id: "org", type: "formFields", fields: [{ id: "seats", inputType: "number" }] },
+          { id: "hours", type: "openText", inputType: "number" },
+        ],
+      },
+    ],
+    embeddedFields: [],
+  } as unknown as TJsWorkspaceStateSurvey;
+  const evaluate = (operator: string, hours?: string) =>
+    evaluateLogic(
+      survey,
+      { org: { seats: "12" }, ...(hours !== undefined && { hours }) },
+      {},
+      {
+        id: "g",
+        connector: "and",
+        conditions: [
+          {
+            id: "c",
+            leftOperand: { type: "element", value: "org", meta: { fieldId: "seats" } },
+            operator,
+            rightOperand: { type: "element", value: "hours" },
+          },
+        ],
+      } as TConditionGroup,
+      "default"
+    );
+
+  test("both sides are compared as numbers", () => {
+    expect(evaluate("equals", "12")).toBe(true);
+    expect(evaluate("doesNotEqual", "12")).toBe(false);
+    expect(evaluate("equals", "13")).toBe(false);
+    expect(evaluate("equals")).toBe(false);
+  });
+});

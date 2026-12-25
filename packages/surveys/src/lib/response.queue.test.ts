@@ -159,6 +159,28 @@ describe("ResponseQueue", () => {
     expect(queue["isRequestInProgress"]).toBe(false);
   });
 
+  test("a survey closed while the respondent was answering shows its own message, without a retry", async () => {
+    surveyState.responseId = "resp1";
+    queue.queue.push(responseUpdate);
+    apiMock.updateResponse.mockResolvedValue({
+      ok: false,
+      error: {
+        code: "forbidden",
+        message: "This distribution is not accepting responses",
+        status: 403,
+        details: { code: "survey_closed" },
+      },
+    });
+
+    await queue.processQueue();
+
+    expect(apiMock.updateResponse).toHaveBeenCalledTimes(1);
+    expect(config.onResponseSendingFailed).toHaveBeenCalledWith(
+      responseUpdate,
+      TResponseErrorCodesEnum.SurveyClosed
+    );
+  });
+
   test("processQueue retries and calls onResponseSendingFailed after max attempts", async () => {
     surveyState.responseId = "resp1";
     queue.queue.push(responseUpdate);
@@ -368,6 +390,22 @@ describe("ResponseQueue", () => {
     await queue.sendResponse(responseUpdate);
     expect(apiMock.updateResponse).toHaveBeenCalledWith(
       expect.objectContaining({ responseId: "resp1", inviteToken: "aB3dE5gH7jK9mN1pQ3sT5v" })
+    );
+  });
+
+  test("the distribution rides on the create and on every update (ADR 0113)", async () => {
+    surveyState.distributionId = "link0000000000000000001";
+    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.createResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ distributionId: "link0000000000000000001" })
+    );
+
+    surveyState.responseId = "resp1";
+    apiMock.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.updateResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ responseId: "resp1", distributionId: "link0000000000000000001" })
     );
   });
 

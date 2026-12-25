@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import type { Prisma, SurveyInviteSelect } from "@formbricks/database/prisma";
+import type { DistributionStatus, Prisma, SurveyInviteSelect } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { getIngestedEmbeddedFields } from "@formbricks/types/embedded-data-fields";
 import { type TIngestFlag, applyIngestContract } from "@formbricks/types/embedded-data-ingest";
@@ -26,6 +26,8 @@ import { hashSurveyInviteToken, isSurveyInviteTokenShape } from "./token";
 export type TSurveyInviteForLink = TSurveyInviteGateInvite & {
   embeddedData: TSurveyInviteEmbeddedData;
   contactId: string | null;
+  /** The Link it belongs to (ADR 0116); none on an invite made before distributions: the Survey link. */
+  distributionId: string | null;
 };
 
 const inviteForLinkSelect = {
@@ -34,6 +36,7 @@ const inviteForLinkSelect = {
   workspaceId: true,
   embeddedData: true,
   contactId: true,
+  distributionId: true,
   expiresAt: true,
   openedAt: true,
   startedAt: true,
@@ -67,6 +70,21 @@ export const findSurveyInviteByToken = async (
   recordSurveyInviteLinkLookup("found", surface);
   return invite;
 };
+
+/**
+ * The Link an invite belongs to: its status, for the gate, and the settings an invite's page takes from it
+ * (reCAPTCHA and share card; its PIN and email verification don't apply to an invite, ADR 0094). An invite
+ * the backfill hasn't reached yet has no `distributionId` and belongs to its survey's Survey link (ADR 0116).
+ */
+export const getSurveyInviteLinkDistribution = (
+  invite: Pick<TSurveyInviteForLink, "surveyId" | "distributionId">
+): Promise<{ status: DistributionStatus; recaptcha: unknown; metadata: unknown } | null> =>
+  prisma.distribution.findFirst({
+    where: invite.distributionId
+      ? { id: invite.distributionId, surveyId: invite.surveyId }
+      : { surveyId: invite.surveyId, isSurveyLink: true },
+    select: { status: true, recaptcha: true, metadata: true },
+  });
 
 /**
  * Lock an invite's row for a write that depends on its state (a response saved through its link), and read

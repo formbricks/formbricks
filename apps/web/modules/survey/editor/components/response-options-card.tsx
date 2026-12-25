@@ -1,16 +1,11 @@
 "use client";
 
 import { MessageSquareTextIcon } from "lucide-react";
-import { KeyboardEventHandler, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
-import {
-  type TSurveyLinkedCreative,
-  isDestinationSettingLocked,
-  joinCreativeNames,
-} from "@/modules/ee/creatives/lib/survey-side";
 import { useHistoryRevision } from "@/modules/survey/editor/components/history-revision-context";
 import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
 import {
@@ -42,11 +37,7 @@ interface ResponseOptionsCardProps {
   isSpamProtectionAllowed: boolean;
   surveySchedulingConfig: TSurveySchedulingConfig;
   locale: TUserLocale;
-  /** The linked creatives: a creative's Destination can't be PIN-protected. */
-  linkedCreatives?: readonly TSurveyLinkedCreative[];
 }
-
-const NO_CREATIVES: readonly TSurveyLinkedCreative[] = [];
 
 // What a refused publish marked on this card; the response limit and the closed message heading mark their field.
 const useResponseOptionsIssues = () => {
@@ -60,16 +51,15 @@ const useResponseOptionsIssues = () => {
 
 /**
  * Runs `onRestore` while rendering, once per undo or redo in the survey editor, so state copied from the
- * survey can take the restored values. Returns the undo/redo count.
+ * survey can take the restored values.
  */
-const useOnHistoryRestore = (onRestore: () => void): number => {
+const useOnHistoryRestore = (onRestore: () => void): void => {
   const historyRevision = useHistoryRevision();
   const [syncedRevision, setSyncedRevision] = useState(historyRevision);
   if (historyRevision !== syncedRevision) {
     setSyncedRevision(historyRevision);
     onRestore();
   }
-  return historyRevision;
 };
 
 export const ResponseOptionsCard = ({
@@ -79,9 +69,8 @@ export const ResponseOptionsCard = ({
   isSpamProtectionAllowed,
   surveySchedulingConfig,
   locale,
-  linkedCreatives = NO_CREATIVES,
 }: Readonly<ResponseOptionsCardProps>) => {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { toCalendarDate, getMinimumSurveySchedulingCalendarDate } = useMemo(
     () => createSurveySchedulingDateUtils(surveySchedulingConfig),
     [surveySchedulingConfig]
@@ -94,7 +83,6 @@ export const ResponseOptionsCard = ({
   const [open, setOpen] = useSettingsCardOpen(true, hasIssue);
   const autoComplete = localSurvey.autoComplete !== null;
   const [surveyClosedMessageToggle, setSurveyClosedMessageToggle] = useState(false);
-  const [verifyEmailToggle, setVerifyEmailToggle] = useState(localSurvey.isVerifyEmailEnabled);
   const [recaptchaToggle, setRecaptchaToggle] = useState(localSurvey.recaptcha?.enabled ?? false);
   const [captureIpToggle, setCaptureIpToggle] = useState(localSurvey.isCaptureIpEnabled);
   const [anonymizeResponsesToggle, setAnonymizeResponsesToggle] = useState(
@@ -126,41 +114,9 @@ export const ResponseOptionsCard = ({
   const isPublishOnDateEnabled = localSurvey.publishOn !== null;
   const isCloseOnDateEnabled = localSurvey.closeOn !== null;
 
-  const isPinProtectionEnabled = localSurvey.pin !== null;
-  const isPinLocked = isDestinationSettingLocked({
-    creatives: linkedCreatives,
-    isOn: isPinProtectionEnabled,
-  });
-
-  const [verifyProtectWithPinError, setVerifyProtectWithPinError] = useState<string | null>(null);
-
-  const handleProtectSurveyWithPinToggle = () => {
-    setLocalSurvey((prevSurvey) => ({ ...prevSurvey, pin: isPinProtectionEnabled ? null : "1234" }));
-  };
-
-  const handleProtectSurveyPinChange = (pin: string) => {
-    //check if pin only contains numbers
-    const validation = /^\d+$/;
-    const isValidPin = validation.test(pin);
-    if (!isValidPin) return toast.error(t("workspace.surveys.edit.pin_can_only_contain_numbers"));
-    setLocalSurvey({ ...localSurvey, pin });
-  };
-
-  const handleProtectSurveyPinBlurEvent = () => {
-    if (!localSurvey.pin) return setVerifyProtectWithPinError(null);
-
-    const regexPattern = /^\d{4}$/;
-    const isValidPin = regexPattern.test(`${localSurvey.pin}`);
-
-    if (!isValidPin)
-      return setVerifyProtectWithPinError(t("workspace.surveys.edit.pin_must_be_a_four_digit_number"));
-    setVerifyProtectWithPinError(null);
-  };
-
-  const handleSurveyPinInputKeyDown: KeyboardEventHandler<HTMLInputElement> = (e) => {
-    const exceptThisSymbols = ["e", "E", "+", "-", "."];
-    if (exceptThisSymbols.includes(e.key)) e.preventDefault();
-  };
+  // A link survey's reCAPTCHA, PIN and email verification belong to its Links (ADR 0116): only an app
+  // survey has spam protection here.
+  const isAppSurvey = localSurvey.type === "app";
 
   const handleCloseSurveyMessageToggle = () => {
     setSurveyClosedMessageToggle((prev) => !prev);
@@ -168,11 +124,6 @@ export const ResponseOptionsCard = ({
     if (surveyClosedMessageToggle && localSurvey.surveyClosedMessage) {
       setLocalSurvey({ ...localSurvey, surveyClosedMessage: null });
     }
-  };
-
-  const handleVerifyEmailToogle = () => {
-    setVerifyEmailToggle(!verifyEmailToggle);
-    setLocalSurvey({ ...localSurvey, isVerifyEmailEnabled: !localSurvey.isVerifyEmailEnabled });
   };
 
   const handleClosedSurveyMessageChange = ({
@@ -231,13 +182,11 @@ export const ResponseOptionsCard = ({
 
   // An undo or redo in the survey editor can change these settings under the toggles, which hold their
   // own copies: they take the survey's values again, so the next click writes the opposite of what shows.
-  const historyRevision = useOnHistoryRestore(() => {
-    setVerifyEmailToggle(localSurvey.isVerifyEmailEnabled);
+  useOnHistoryRestore(() => {
     setRecaptchaToggle(localSurvey.recaptcha?.enabled ?? false);
     setRecaptchaThreshold(localSurvey.recaptcha?.threshold ?? 0);
     setCaptureIpToggle(localSurvey.isCaptureIpEnabled);
     setAnonymizeResponsesToggle(localSurvey.isAnonymizeResponsesEnabled);
-    setVerifyProtectWithPinError(null);
   });
 
   useEffect(() => {
@@ -379,8 +328,6 @@ export const ResponseOptionsCard = ({
     }),
     spamProtection: t("workspace.surveys.edit.card_summary.spam_protection"),
     closedMessage: t("workspace.surveys.edit.card_summary.closed_message"),
-    verifyEmail: t("workspace.surveys.edit.card_summary.verify_email"),
-    pin: t("workspace.surveys.edit.card_summary.pin"),
     autoAdvance: t("workspace.surveys.edit.card_summary.auto_advance"),
     hideBackButton: t("workspace.surveys.edit.card_summary.hide_back_button"),
     captureIp: t("workspace.surveys.edit.card_summary.capture_ip"),
@@ -516,7 +463,7 @@ export const ResponseOptionsCard = ({
         </AdvancedOptionToggle>
 
         {/* recaptcha for spam protection */}
-        {isSpamProtectionAllowed && (
+        {isAppSurvey && isSpamProtectionAllowed && (
           <AdvancedOptionToggle
             htmlId="recaptchaToggle"
             isChecked={recaptchaToggle}
@@ -562,7 +509,7 @@ export const ResponseOptionsCard = ({
             </div>
           </AdvancedOptionToggle>
         )}
-        {!isSpamProtectionAllowed && (
+        {isAppSurvey && !isSpamProtectionAllowed && (
           <FeatureUpsellInline
             feature="spam-protection"
             title={t("workspace.surveys.edit.enable_spam_protection")}
@@ -571,94 +518,39 @@ export const ResponseOptionsCard = ({
         )}
 
         {localSurvey.type === "link" && (
-          <>
-            {/* Adjust Survey Closed Message */}
-            <AdvancedOptionToggle
-              htmlId="adjustSurveyClosedMessage"
-              isChecked={surveyClosedMessageToggle}
-              onToggle={handleCloseSurveyMessageToggle}
-              title={t("workspace.surveys.edit.adjust_survey_closed_message")}
-              description={t("workspace.surveys.edit.adjust_survey_closed_message_description")}
-              childBorder={true}>
-              <div className="flex w-full items-center gap-x-1 p-4 pb-4">
-                <div className="w-full cursor-pointer items-center bg-slate-50">
-                  <Label htmlFor="heading">{t("workspace.surveys.edit.heading")}</Label>
-                  <Input
-                    id="heading"
-                    className="mt-2 bg-white"
-                    name="heading"
-                    isInvalid={!!closedMessageIssue}
-                    {...getFieldErrorAria("heading-error", closedMessageIssue?.message)}
-                    value={surveyClosedMessage.heading}
-                    onChange={(e) => handleClosedSurveyMessageChange({ heading: e.target.value })}
-                  />
-                  <FieldError
-                    id="heading-error"
-                    message={closedMessageIssue?.message}
-                    className="mt-1 mb-4"
-                  />
-
-                  <Label htmlFor="headline">{t("workspace.surveys.edit.subheading")}</Label>
-                  <Input
-                    className="mt-2 bg-white"
-                    id="subheading"
-                    name="subheading"
-                    value={surveyClosedMessage.subheading}
-                    onChange={(e) => handleClosedSurveyMessageChange({ subheading: e.target.value })}
-                  />
-                </div>
-              </div>
-            </AdvancedOptionToggle>
-
-            {/* Verify Email Section */}
-            <AdvancedOptionToggle
-              htmlId="verifyEmailBeforeSubmission"
-              isChecked={verifyEmailToggle}
-              onToggle={handleVerifyEmailToogle}
-              title={t("workspace.surveys.edit.verify_email_before_submission")}
-              description={t("workspace.surveys.edit.verify_email_before_submission_description")}
-            />
-
-            {/* Protect Survey with Pin */}
-            <AdvancedOptionToggle
-              htmlId="protectSurveyWithPin"
-              isChecked={isPinProtectionEnabled}
-              onToggle={handleProtectSurveyWithPinToggle}
-              disabled={isPinLocked}
-              title={t("workspace.surveys.edit.protect_survey_with_pin")}
-              description={
-                isPinLocked
-                  ? t("workspace.creatives.survey_side.pin_locked", {
-                      creatives: joinCreativeNames(linkedCreatives, i18n.language),
-                    })
-                  : t("workspace.surveys.edit.protect_survey_with_pin_description")
-              }
-              childBorder={true}>
-              <div className="p-4">
-                <Label htmlFor="headline" className="sr-only">
-                  {t("workspace.surveys.edit.add_pin")}
-                </Label>
+          /* Adjust Survey Closed Message */
+          <AdvancedOptionToggle
+            htmlId="adjustSurveyClosedMessage"
+            isChecked={surveyClosedMessageToggle}
+            onToggle={handleCloseSurveyMessageToggle}
+            title={t("workspace.surveys.edit.adjust_survey_closed_message")}
+            description={t("workspace.surveys.edit.adjust_survey_closed_message_description")}
+            childBorder={true}>
+            <div className="flex w-full items-center gap-x-1 p-4 pb-4">
+              <div className="w-full cursor-pointer items-center bg-slate-50">
+                <Label htmlFor="heading">{t("workspace.surveys.edit.heading")}</Label>
                 <Input
-                  // Remounts on an undo or redo, so the field shows the PIN restored.
-                  key={`pin-${historyRevision}`}
-                  id="pin"
-                  isInvalid={Boolean(verifyProtectWithPinError)}
-                  className="bg-white"
-                  name="pin"
-                  placeholder={t("workspace.surveys.edit.add_a_four_digit_pin")}
-                  onBlur={handleProtectSurveyPinBlurEvent}
-                  // eslint-disable-next-line typescript/prefer-nullish-coalescing -- A cleared PIN leaves the input without a default.
-                  defaultValue={localSurvey.pin || undefined}
-                  onKeyDown={handleSurveyPinInputKeyDown}
-                  onChange={(e) => handleProtectSurveyPinChange(e.target.value)}
-                  maxLength={4}
+                  id="heading"
+                  className="mt-2 bg-white"
+                  name="heading"
+                  isInvalid={!!closedMessageIssue}
+                  {...getFieldErrorAria("heading-error", closedMessageIssue?.message)}
+                  value={surveyClosedMessage.heading}
+                  onChange={(e) => handleClosedSurveyMessageChange({ heading: e.target.value })}
                 />
-                {verifyProtectWithPinError && (
-                  <p className="pt-1 text-sm text-red-700">{verifyProtectWithPinError}</p>
-                )}
+                <FieldError id="heading-error" message={closedMessageIssue?.message} className="mt-1 mb-4" />
+
+                <Label htmlFor="headline">{t("workspace.surveys.edit.subheading")}</Label>
+                <Input
+                  className="mt-2 bg-white"
+                  id="subheading"
+                  name="subheading"
+                  value={surveyClosedMessage.subheading}
+                  onChange={(e) => handleClosedSurveyMessageChange({ subheading: e.target.value })}
+                />
               </div>
-            </AdvancedOptionToggle>
-          </>
+            </div>
+          </AdvancedOptionToggle>
         )}
         <AdvancedOptionToggle
           htmlId="autoAdvanceAfterOneAnswer"

@@ -2688,7 +2688,7 @@ paths:
           description: |-
             Unprocessable Content — the request cannot be processed against stored state. Five cases:
             1. The target survey is archived (soft-deleted) and therefore read-only; restore it before editing. The `invalid_params` entry reports `name: archivedAt` with the reason `This survey is archived. Restore it before editing.`
-            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the order of a date question once the survey has responses (`immutable_date_format`), a dangling logic/jump reference, an invalid media URL, a CTA `buttonUrl` that is not a properly formatted `http(s)`, `mailto:` or `tel:` URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a saved segment that is sent `targeting.filters` leaves that segment for a private segment of its own holding those filters; the saved segment is never changed, so this is refused at `name: targeting.filters` only when the survey's own private segment is used by another survey or nested in another segment. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. `targeting` with both `filters` and `segmentId` is refused at `name: targeting`. A `targeting.segmentId` that names no saved segment of the survey's contact directory (another directory's, or one that doesn't exist), a private segment (another survey's own targeting), or a segment whose filters read a survey you can't see is refused with `code: invalid_reference` at `name: targeting.segmentId`. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
+            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a new `q<number>` at or below a published survey's saved maximum (omit the code to assign it automatically), a change to a question code, answer code, question type or option text, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the order of a date question once the survey has responses (`immutable_date_format`), a dangling logic/jump reference, an invalid media URL, a CTA `buttonUrl` that is not a properly formatted `http(s)`, `mailto:` or `tel:` URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a saved segment that is sent `targeting.filters` leaves that segment for a private segment of its own holding those filters; the saved segment is never changed, so this is refused at `name: targeting.filters` only when the survey's own private segment is used by another survey or nested in another segment. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. `targeting` with both `filters` and `segmentId` is refused at `name: targeting`. A `targeting.segmentId` that names no saved segment of the survey's contact directory (another directory's, or one that doesn't exist), a private segment (another survey's own targeting), or a segment whose filters read a survey you can't see is refused with `code: invalid_reference` at `name: targeting.segmentId`. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
 
             3. A server-owned field was echoed back with a different value — `code: read_only_field`, with the submitted value in `identifier`. Sending the value `GET` returned is always a no-op.
 
@@ -2900,7 +2900,7 @@ paths:
           description: |
             The request is well-formed but could not be applied. `invalid_params[].name` points at the operation that failed — `ops.<i>.…` — including for problems found while validating the resulting document. The one exception is a block the request did not touch: those are reported at `blocks.<i>`, where `<i>` is the block's index in the stored survey — the same index `GET` returns, even when an earlier operation inserted or removed blocks before it — because the problem is in the stored survey rather than in any operation. A `stored_survey_invalid` response uses stored-survey paths throughout for the same reason.
 
-            Common codes: `dangling_reference` (an id that is not on the survey), `duplicate_identifier` (inserting an id that already exists), `missing_required_field` (an inserted block whose `id` is present but empty — omitting `id` entirely is fine, the server generates one), `immutable_identifier` (`block.id` contradicting the op's `id`), `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a question type or option text of a published survey, or delete an option that existed at launch), `immutable_date_format` (an op that would change the order of a date question once the survey has responses), and `stored_survey_invalid` when the stored survey itself fails the document contract. The edit is also refused when it newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — reported at the `logic` of each block a new looping step leaves. A survey that already loops stays editable.
+            Common codes: `dangling_reference` (an id that is not on the survey), `duplicate_identifier` (inserting an id that already exists), `missing_required_field` (an inserted block whose `id` is present but empty — omitting `id` entirely is fine, the server generates one), `immutable_identifier` (`block.id` contradicting the op's `id`), `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a question type or option text of a published survey, assign a new `q<number>` at or below its saved maximum (omit the code for automatic assignment), or delete an option that existed at launch), `immutable_date_format` (an op that would change the order of a date question once the survey has responses), and `stored_survey_invalid` when the stored survey itself fails the document contract. The edit is also refused when it newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — reported at the `logic` of each block a new looping step leaves. A survey that already loops stays editable.
           content:
             application/problem+json:
               schema:
@@ -3496,6 +3496,687 @@ paths:
         - sessionAuth: []
         - apiKeyAuth: []
         - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions:
+    get:
+      operationId: getSurveyDistributionsV3
+      summary: List distributions
+      description: |
+        Lists a link survey's distributions, oldest first, so the Survey link comes first. Each carries its link and its numbers. Archived distributions are listed too; filter them out with `filter[status][in]`. An app survey has none. Needs read on the workspace and on the survey.
+
+        **Pagination is keyset** on the creation time and `id`. The `cursor` is opaque and bound to the sort order and the filters it was issued for; changing either answers **400**. `meta.nextCursor` being `null` is the only end-of-collection signal. `includeTotalCount=true` adds the total in `meta.totalCount`; it is off by default.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 250
+            default: 50
+          description: Page size. A value above the maximum is rejected with **400**.
+        - $ref: '#/components/parameters/CursorQuery'
+        - in: query
+          name: filter[status][in]
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/DistributionStatus'
+          style: form
+          explode: true
+          description: Statuses to include. Repeat the parameter or use comma-separated values.
+        - in: query
+          name: filter[type][in]
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/DistributionType'
+          style: form
+          explode: true
+          description: Types to include. Repeat the parameter or use comma-separated values.
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            enum:
+              - createdAt
+              - -createdAt
+            default: createdAt
+          description: '`createdAt` oldest first, `-createdAt` newest first. The `cursor` is bound to it.'
+        - in: query
+          name: includeTotalCount
+          schema:
+            type: boolean
+            default: false
+          description: Adds the number of distributions matching the filters, across all pages, as `meta.totalCount`.
+      responses:
+        '200':
+          description: Distributions retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Distribution'
+                  meta:
+                    $ref: '#/components/schemas/CountedListMeta'
+              examples:
+                page:
+                  summary: A survey with its Survey link only
+                  value:
+                    data:
+                      - id: cldi1234567890123456789012
+                        surveyId: clsv1234567890123456789012
+                        name: Survey link
+                        type: link
+                        status: active
+                        isSurveyLink: true
+                        link: https://app.formbricks.com/s/clsv1234567890123456789012
+                        access: anyone
+                        hasPin: false
+                        isVerifyEmailEnabled: false
+                        recaptcha:
+                          enabled: false
+                          threshold: 0.1
+                        shareCard: {}
+                        slug: null
+                        stats:
+                          opens: 120
+                          responses: 48
+                          completedResponses: 36
+                          completionRate: 30
+                          invites: 0
+                        createdAt: '2026-12-04T09:00:00.000Z'
+                        updatedAt: '2026-12-04T09:00:00.000Z'
+                    meta:
+                      limit: 50
+                      nextCursor: null
+                      totalCount: null
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createSurveyDistributionV3
+      summary: Create a distribution
+      description: |
+        Adds a distribution to a link survey, as a `draft`: its link shows the survey as not open yet until you publish it. The Survey link is made with the survey and can't be made here.
+
+        **Survey.** Only link surveys have distributions: an app survey answers **422**, an archived survey **409** `survey_archived`. A survey holds at most **250** distributions, its Survey link included; one more answers **422** with `limit_exceeded` on `surveyId`.
+
+        **Checks.** `access: invite_only` and `slug` are for a `link` distribution only (**422**). A slug another survey or distribution uses answers **409** `distribution_slug_taken`; pretty URLs exist on self-hosted instances only (**403** `pretty_urls_not_available`). Turning reCAPTCHA on needs spam protection (**403** `spam_protection_not_enabled`). `shareCard` maps are keyed by the survey's language codes and must hold the default language (**422**). Needs write on the workspace and edit access to the survey.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDistributionRequest'
+            examples:
+              newsletter:
+                summary: A Link for a newsletter
+                value:
+                  name: Newsletter
+                  type: link
+      responses:
+        '201':
+          description: Distribution created
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: Conflict — the survey is archived (`survey_archived`), or the slug is taken (`distribution_slug_taken`). Nothing was made.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large — the request body exceeds the 2 MB limit.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}:
+    get:
+      operationId: getSurveyDistributionV3
+      summary: Get a distribution
+      description: Reads one distribution of the survey, with its link and its numbers. Needs read on the workspace and on the survey.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: Distribution retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+              examples:
+                draft:
+                  summary: A Link for a newsletter, not published yet
+                  value:
+                    data:
+                      id: cldi1234567890123456789012
+                      surveyId: clsv1234567890123456789012
+                      name: Newsletter
+                      type: link
+                      status: draft
+                      isSurveyLink: false
+                      link: https://app.formbricks.com/s/cldi1234567890123456789012
+                      access: anyone
+                      hasPin: false
+                      isVerifyEmailEnabled: false
+                      recaptcha: null
+                      shareCard: {}
+                      slug: null
+                      stats:
+                        opens: 0
+                        responses: 0
+                        completedResponses: 0
+                        completionRate: 0
+                        invites: 0
+                      createdAt: '2026-12-04T09:00:00.000Z'
+                      updatedAt: '2026-12-04T09:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: updateSurveyDistributionV3
+      summary: Update a distribution
+      description: |
+        Renames a distribution or changes its link settings. Any distribution can be renamed, the Survey link included. A change to an active distribution applies to its link at once.
+
+        **Checks.** `access: invite_only` and `slug` are for a `link` distribution only (**422**). A slug another survey or distribution uses answers **409** `distribution_slug_taken`; pretty URLs exist on self-hosted instances only (**403** `pretty_urls_not_available`). Turning reCAPTCHA on needs spam protection (**403** `spam_protection_not_enabled`). `shareCard` maps are keyed by the survey's language codes and must hold the default language (**422**).
+
+        **The Survey link.** Its settings are also written to the survey's own link settings, so they stay the same wherever the survey is read. Needs write on the workspace and edit access to the survey.
+
+        **Concurrent changes.** Send `expectedUpdatedAt` (the `updatedAt` you last read) to have the change refused with **409** `conflict` when the distribution changed since your read. Each change moves `updatedAt`.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchDistributionRequest'
+            examples:
+              pin:
+                summary: Ask for a PIN on an event's Link
+                value:
+                  pin: '4821'
+      responses:
+        '200':
+          description: Distribution updated
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: 'Conflict. `distribution_slug_taken`: another survey or distribution uses the slug. `conflict`: `expectedUpdatedAt` did not match, so the distribution changed since your read (`details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`). Nothing was written.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: The distribution changed since it was last read; updatedAt is now 2026-12-22T09:45:00.000Z. Re-read the distribution and retry.
+                code: conflict
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                details:
+                  expectedUpdatedAt: '2026-12-22T09:30:00.000Z'
+                  currentUpdatedAt: '2026-12-22T09:45:00.000Z'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: deleteSurveyDistributionV3
+      summary: Delete a distribution
+      description: 'Deletes a distribution that has no responses, in any status. Its invites are deleted with it, and their links stop working; displays stay and lose their distribution. A distribution with responses answers **409** `distribution_has_responses`: archive or pause it instead. The Survey link is never deleted (**409** `survey_link_not_removable`). Needs write on the workspace and edit access to the survey.'
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '204':
+          description: Distribution deleted
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/publish:
+    post:
+      operationId: publishSurveyDistributionV3
+      summary: Publish a distribution
+      description: 'Moves a `draft` to `active`: its link starts taking responses. Any other status answers **409** `invalid_distribution_state`; publishing an active distribution again changes nothing. Takes no body. Needs write on the workspace and edit access to the survey.'
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: The distribution after the move
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/pause:
+    post:
+      operationId: pauseSurveyDistributionV3
+      summary: Pause a distribution
+      description: 'Moves an `active` distribution to `paused`: its link shows the survey as paused, and a respondent halfway through is stopped at their next save. The survey''s other distributions keep working. Any other status answers **409** `invalid_distribution_state`; pausing a paused distribution again changes nothing. Takes no body. Needs write on the workspace and edit access to the survey.'
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: The distribution after the move
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/resume:
+    post:
+      operationId: resumeSurveyDistributionV3
+      summary: Resume a distribution
+      description: Moves a `paused` distribution back to `active`. Any other status answers **409** `invalid_distribution_state`; resuming an active distribution changes nothing. Takes no body. Needs write on the workspace and edit access to the survey.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: The distribution after the move
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/archive:
+    post:
+      operationId: archiveSurveyDistributionV3
+      summary: Archive a distribution
+      description: 'Moves an `active` or `paused` distribution to `archived`: its link stops like a paused one, and its responses keep their distribution. A draft can''t be archived (delete it instead), and the Survey link never is (**409** `survey_link_not_removable`). Archiving an archived distribution again changes nothing. Takes no body. Needs write on the workspace and edit access to the survey.'
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: The distribution after the move
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/unarchive:
+    post:
+      operationId: unarchiveSurveyDistributionV3
+      summary: Unarchive a distribution
+      description: Moves an `archived` distribution to `paused`, so you decide when it goes live again. Any other status answers **409** `invalid_distribution_state`. Takes no body. Needs write on the workspace and edit access to the survey.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: The distribution after the move
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/surveys/{surveyId}/invites:
     get:
       operationId: getSurveyInvitesV3
@@ -3503,7 +4184,7 @@ paths:
       description: |
         Lists a survey's invites, newest first. Needs what reading the survey's responses needs. `link` is returned only to a caller who can write (see `SurveyInvite`); a caller who can only read gets `link: null`.
 
-        **Filters.** `filter[status][in]` takes one or more statuses; `expired` depends on the current time, so an invite can change status between two pages. `filter[externalReference][in]` takes up to **100** exact, case-sensitive values (**422** over it); repeat the parameter for each value, because a reference may itself contain a comma. `contactId` and `workflowId` take one ID each. After a workflow is deleted, the `workflowId` filter no longer finds its invites.
+        **Filters.** `filter[status][in]` takes one or more statuses; `expired` depends on the current time, so an invite can change status between two pages. `filter[externalReference][in]` takes up to **100** exact, case-sensitive values (**422** over it); repeat the parameter for each value, because a reference may itself contain a comma. `distributionId`, `contactId` and `workflowId` take one ID each. After a workflow is deleted, the `workflowId` filter no longer finds its invites.
 
         **Pagination is keyset** on the creation time and `id`. The `cursor` is opaque and bound to the sort order and the filters it was issued for; changing either answers **400**. `meta.nextCursor` being `null` is the only end-of-collection signal. `includeTotalCount=true` adds the total in `meta.totalCount`; it is off by default.
       tags:
@@ -3537,6 +4218,12 @@ paths:
           style: form
           explode: true
           description: External references to include, matched exactly. Repeat the parameter for each value; commas are part of the value. At most 100 values (**422** over it).
+        - in: query
+          name: distributionId
+          schema:
+            type: string
+            format: cuid2
+          description: Only the invites of this Link distribution.
         - in: query
           name: contactId
           schema:
@@ -3605,6 +4292,7 @@ paths:
                     data:
                       - id: clin1234567890123456789012
                         surveyId: clsv1234567890123456789012
+                        distributionId: cldi1234567890123456789012
                         status: opened
                         link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
                         externalReference: order-10442
@@ -3647,7 +4335,11 @@ paths:
       description: |
         Makes 1 to 1,000 invites for a link survey, each with its own link, in one transaction: every row is checked before any is written, and one bad row refuses the call with **422**, names each bad row by its position (at most 50 are named) and makes nothing. Making an invite sends nothing; deliver each `link` yourself. Needs write on the workspace and on the survey.
 
-        **The same external reference again.** A survey has at most one invite per `externalReference`. When a row's reference already has an invite, that invite comes back unchanged and the row's other values are ignored; `created` says which rows this call made. The call answers **201** when it made at least one invite and **200** when every row already existed, also when two calls with the same reference arrive together. A revoked invite keeps its reference. A row without a reference always makes a new invite. No `Idempotency-Key` header is read.
+        **Link.** Every invite of the call belongs to the Link distribution `distributionId` names. A draft, active or paused Link of the survey takes invites, whoever its own address lets answer. A distribution that isn't a Link of this survey (a QR code, Social post or embed, or another survey's) answers **422**; an archived Link answers **409** `distribution_archived`.
+
+        **Breaking change after 6.3.** `distributionId` is required. In 6.3 the body had no such field and every invite belonged to the survey; a call without it now answers **400**. To make invites as before, send the ID of the survey's Survey link: the distribution with `isSurveyLink: true` in `GET /api/v3/surveys/{surveyId}/distributions`.
+
+        **The same external reference again.** A survey has at most one invite per `externalReference`, across all its Links. When a row's reference already has an invite on the same Link, that invite comes back unchanged and the row's other values are ignored; `created` says which rows this call made. When it has one on another Link, the row is refused with **422**. The call answers **201** when it made at least one invite and **200** when every row already existed, also when two calls with the same reference arrive together. A revoked invite keeps its reference. A row without a reference always makes a new invite. No `Idempotency-Key` header is read.
 
         **Survey.** Only link surveys take invites: an app survey answers **422**. A draft, in progress, paused or completed survey takes them; an archived one answers **409** `survey_archived`.
 
@@ -3668,6 +4360,7 @@ paths:
               oneOrder:
                 summary: One invite for one delivered order
                 value:
+                  distributionId: cldi1234567890123456789012
                   invites:
                     - externalReference: order-10442
                       embeddedData:
@@ -3734,6 +4427,7 @@ paths:
                     data:
                       - id: clin1234567890123456789012
                         surveyId: clsv1234567890123456789012
+                        distributionId: cldi1234567890123456789012
                         status: created
                         link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
                         externalReference: order-10442
@@ -3758,7 +4452,7 @@ paths:
         '403':
           $ref: '#/components/responses/V3Forbidden'
         '409':
-          description: Conflict — the survey is archived (`survey_archived`). Nothing was made.
+          description: Conflict — the survey is archived (`survey_archived`), or the Link is (`distribution_archived`). Nothing was made.
           headers:
             X-Request-Id:
               required: true
@@ -3834,6 +4528,7 @@ paths:
                     data:
                       id: clin1234567890123456789012
                       surveyId: clsv1234567890123456789012
+                      distributionId: cldi1234567890123456789012
                       status: completed
                       link: null
                       externalReference: order-10442
@@ -4157,6 +4852,7 @@ paths:
                         language: de
                         outcome: null
                         notShown: null
+                        distributionId: cldist1234567890123456789012
                         durationSeconds: 107.9
                         resolution:
                           labelPolicy: currentSurveyDefinition
@@ -4870,6 +5566,7 @@ paths:
                       language: de
                       outcome: null
                       notShown: null
+                      distributionId: cldist1234567890123456789012
                       durationSeconds: 8.2
                       resolution:
                         labelPolicy: currentSurveyDefinition
@@ -5013,6 +5710,7 @@ paths:
                       language: null
                       outcome: null
                       notShown: null
+                      distributionId: cldist1234567890123456789012
                       resolution:
                         labelPolicy: currentSurveyDefinition
                         labelsLanguage: null
@@ -14767,7 +15465,7 @@ components:
 
             This is the shared error shape every v3 operation returns, so it lists what the API can emit today and nothing more — `INVALID_PARAM_CODES` in `app/api/v3/lib/response.ts` is the registry, and a code absent from it is dropped before the response is built. Categories for operations that do not exist yet are added with the code that emits them, not ahead of it.
 
-            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
+            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, form field codes (refused as `immutable_question_code`), answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. `immutable_question_code` also covers a new `q<number>` at or below the saved maximum, including gaps. Omit the code for automatic assignment. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
 
             `reused_option_text`: on a published survey, an option was given a text that another option of the same list has, or had before it was changed, in that language. Answers are stored as the text the respondent saw, so one answer would match both options. `name` points at the text and `identifier` is the option id.
 
@@ -14868,8 +15566,12 @@ components:
             - custom_css_plan_required
             - dashboard_access_plan_required
             - dashboards_plan_required
+            - distribution_archived
+            - distribution_has_responses
+            - distribution_slug_taken
             - forbidden
             - internal_server_error
+            - invalid_distribution_state
             - invalid_invite_state
             - invalid_workflow_state
             - member_attribute_key_in_use
@@ -14878,13 +15580,16 @@ components:
             - not_found
             - payload_too_large
             - popup_has_linked_creatives
+            - pretty_urls_not_available
             - projection_pending
             - segment_in_use
             - segment_title_taken
             - service_unavailable
+            - spam_protection_not_enabled
             - stored_survey_invalid
             - survey_archived
             - survey_has_linked_creatives
+            - survey_link_not_removable
             - survey_not_workspace_visible
             - too_many_requests
             - unprocessable_content
@@ -15643,7 +16348,10 @@ components:
           description: Element id, variable id, hidden field id, or — for `reserved` — the name of an Embedded Data field-catalog entry (`country`, `deviceType`, `utmSource`, …). Reserved names are checked for non-emptiness only, deliberately not against the catalog, so a survey authored against a newer catalog still parses on an older self-hosted deployment.
         meta:
           type: object
-          description: 'On a matrix row condition: `row`, the 0-based position of the row, and `rowId`, its id. The id is read first and wins when the two disagree, so the condition survives reordering; it must be a row of the matrix. Either may be sent alone: the other is filled in on write. Positions stay for the previous release, which reads them only.'
+          description: |
+            On a matrix row condition: `row`, the 0-based position of the row, and `rowId`, its id. The id is read first and wins when the two disagree, so the condition survives reordering; it must be a row of the matrix. Either may be sent alone: the other is filled in on write. Positions stay for the previous release, which reads them only.
+
+            On a condition about a `formFields` element: `fieldId`, the id of the one form field it reads. That field then takes the operators of an `openText` element of its `inputType`. Without it, the condition is about the whole form, which only takes `isSubmitted` and `isSkipped`.
           additionalProperties:
             type: string
       additionalProperties: false
@@ -15786,6 +16494,7 @@ components:
             - ranking
             - contactInfo
             - signature
+            - formFields
         headline:
           $ref: '#/components/schemas/TranslatableText'
         subheader:
@@ -15811,7 +16520,7 @@ components:
       type: string
       maxLength: 30
       pattern: ^[a-z][a-z0-9_]*$
-      description: Question code, the name the question carries in exports, webhooks and links. Optional. Starts with a lowercase letter, then lowercase letters, digits and `_`; no `__`, no trailing `_`, at most 30 characters. It must not be an SPSS reserved word (`all`, `and`, `by`, `eq`, `ge`, `gt`, `le`, `lt`, `ne`, `not`, `or`, `to`, `with`) or an export column name (`response_id`, `language`, `outcome`, ...), and must be unique among the survey's question codes, Embedded Data names and the Question IDs of other questions, ignoring case. CTA elements have no code.
+      description: Question code, the name the question carries in exports, webhooks and links. Optional. Starts with a lowercase letter, then lowercase letters, digits and `_`; no `__`, no trailing `_`, at most 30 characters. It must not be an SPSS reserved word (`all`, `and`, `by`, `eq`, `ge`, `gt`, `le`, `lt`, `ne`, `not`, `or`, `to`, `with`) or an export column name (`response_id`, `language`, `outcome`, ...), and must be unique among the survey's question codes, Embedded Data names and the Question IDs of other questions, ignoring case. CTA elements have no code. On a published survey, a newly assigned `q<number>` must exceed the highest question number saved for that survey, even across gaps and deletions. Leading zeroes do not change the number. Omit the code to keep an existing question's code or assign the next available number to a new one. The survey tracks numbers through 1000000000.
     SurveyCharLimit:
       type: object
       description: Optional `openText` character limit configuration.
@@ -16500,6 +17209,74 @@ components:
               description: Whether the respondent may type their name instead of drawing. The signature is stored as a single PNG image either way.
       unevaluatedProperties: false
       description: Signature element. The respondent draws their signature, or types their name when `allowTypedSignature` is on.
+    SurveyFieldCode:
+      type: string
+      maxLength: 40
+      pattern: ^[a-z][a-z0-9_]*$
+      description: 'Field code, the column name the field carries in exports and its key in webhooks and integrations. Optional: filled in on write from the question code and the field''s position (`q5_1`). Same format as a question code, at most 40 characters, and unique among the survey''s field codes, question codes, Embedded Data names, Question IDs and the export columns other questions derive, ignoring case. Locked once the survey is published.'
+    SurveyFormField:
+      type: object
+      description: One labelled text input inside a `formFields` element. Conditions name a field with the element's id in `value` and the field's id in `meta.fieldId`; recall tokens and link parameters name it by its path, `<element id>.<field id>`.
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]+$
+          description: Stable field id, unique within the element. Answers are keyed by it. Generated when omitted on create and in an inserted block.
+        label:
+          $ref: '#/components/schemas/TranslatableText'
+        placeholder:
+          $ref: '#/components/schemas/TranslatableText'
+        required:
+          type: boolean
+          default: false
+        inputType:
+          type: string
+          enum:
+            - text
+            - email
+            - url
+            - number
+            - phone
+          default: text
+          description: Decides the keyboard, the built-in format check and which logic operators the field takes.
+        longAnswer:
+          type: boolean
+          description: Several lines instead of one. Only applies to `text` fields.
+        code:
+          $ref: '#/components/schemas/SurveyFieldCode'
+        validation:
+          allOf:
+            - $ref: '#/components/schemas/SurveyValidation'
+          description: The field's own rules, joined by its own `logic`. Takes the rules an `openText` element of the same `inputType` takes. The form is valid when every field is.
+      additionalProperties: false
+    SurveyFormFieldsElement:
+      allOf:
+        - $ref: '#/components/schemas/SurveyElementBase'
+        - type: object
+          required:
+            - fields
+          properties:
+            code:
+              $ref: '#/components/schemas/SurveyQuestionCode'
+            type:
+              type: string
+              enum:
+                - formFields
+            required:
+              type: boolean
+              description: 'Derived: `true` when any field is required. The server sets it from `fields` on every write, whatever the request sends.'
+            fields:
+              type: array
+              minItems: 1
+              maxItems: 20
+              description: The form fields, in the order the respondent sees them on one card. Each field's answer is stored, exported and read on its own.
+              items:
+                $ref: '#/components/schemas/SurveyFormField'
+      unevaluatedProperties: false
     SurveyElement:
       oneOf:
         - $ref: '#/components/schemas/SurveyOpenTextElement'
@@ -16520,6 +17297,7 @@ components:
         - $ref: '#/components/schemas/SurveyCsatElement'
         - $ref: '#/components/schemas/SurveyCesElement'
         - $ref: '#/components/schemas/SurveySignatureElement'
+        - $ref: '#/components/schemas/SurveyFormFieldsElement'
       discriminator:
         propertyName: type
         mapping:
@@ -16541,6 +17319,7 @@ components:
           csat: '#/components/schemas/SurveyCsatElement'
           ces: '#/components/schemas/SurveyCesElement'
           signature: '#/components/schemas/SurveySignatureElement'
+          formFields: '#/components/schemas/SurveyFormFieldsElement'
       description: |
         Survey element/question inside a block. Element ids are stable public identifiers used by
         logic, recall strings, response data, quotas, integrations, and analysis. `type` selects the
@@ -18347,7 +19126,7 @@ components:
           $ref: '#/components/schemas/AISurveyGenerationLocaleCode'
           description: |
             Preferred survey language. Session clients should send the logged-in user's language.
-            The generator writes the draft in the language of the prompt, detected among the dashboard locales plus this language, and uses this one only when the prompt language is ambiguous or not one of those. To get a draft in any other supported survey language, name it here or in `surveyLanguage`.
+            The generator detects the prompt language from the list in the response description plus this preferred language. If detection is ambiguous or the language is outside that set, the generator uses the preferred language. To require a language, set `surveyLanguage` instead.
         surveyLanguage:
           $ref: '#/components/schemas/AISurveyGenerationLocaleCode'
           description: |
@@ -18398,7 +19177,7 @@ components:
       properties:
         language:
           $ref: '#/components/schemas/AISurveyGenerationLocaleCode'
-          description: Survey language used for the AI-created survey content and create payload language maps. Always one of the dashboard locales (`de-DE`, `en-US`, `es-ES`, `fr-FR`, `hu-HU`, `ja-JP`, `nl-NL`, `pt-BR`, `pt-PT`, `ro-RO`, `ru-RU`, `sv-SE`, `tr-TR`, `zh-Hans-CN`, `zh-Hant-TW`) unless the request named another code in `language` or `surveyLanguage`, so existing callers never receive a code they did not ask for.
+          description: Survey language used for the AI-created survey content and create payload language maps. Automatic detection returns one of `de-DE`, `en-US`, `es-ES`, `fr-FR`, `hu-HU`, `ja-JP`, `nl-NL`, `pt-BR`, `pt-PT`, `ro-RO`, `ru-RU`, `sv-SE`, `tr-TR`, `zh-Hans-CN`, or `zh-Hant-TW` unless the request named another code in `language` or `surveyLanguage`, so existing callers never receive a code they did not ask for.
         payload:
           allOf:
             - $ref: '#/components/schemas/CreateSurveyRequest'
@@ -19241,6 +20020,265 @@ components:
                   items:
                     $ref: '#/components/schemas/SurveyVisibilityBlocker'
                   description: The same list `GET …/visibility` returns as `blockers[]`.
+    DistributionStatus:
+      type: string
+      enum:
+        - draft
+        - active
+        - paused
+        - archived
+      description: |
+        Only an `active` distribution's link takes responses. A `draft` link shows the survey as not open yet; a `paused` one shows it as paused, and an `archived` one says the link is no longer in use.
+
+        Moves: publish (`draft` → `active`), pause (`active` → `paused`), resume (`paused` → `active`), archive (`active` or `paused` → `archived`) and unarchive (`archived` → `paused`). A draft is deleted, not archived. The survey's own status still wins: a paused or completed survey stops every distribution.
+    DistributionType:
+      type: string
+      enum:
+        - link
+        - qr_code
+        - social_post
+        - website_embed
+        - email_embed
+      description: The kind of distribution. Every kind has its own link, `/s/{id}`. Only a `link` holds survey invites and can be set to take answers only from people with an invite. The type can't change after create.
+    DistributionAccess:
+      type: string
+      enum:
+        - anyone
+        - invite_only
+      description: 'Who may answer through the distribution''s own link: `anyone` with the link, or `invite_only`, where the link itself takes no responses and only the Link''s invite links do. `invite_only` is for a `link` distribution only.'
+    DistributionRecaptcha:
+      type: object
+      description: Spam protection with reCAPTCHA v3 on this distribution's link. Turning it on needs spam protection on the organization's plan and reCAPTCHA keys on the instance (**403** `spam_protection_not_enabled`).
+      required:
+        - enabled
+        - threshold
+      properties:
+        enabled:
+          type: boolean
+        threshold:
+          type: number
+          minimum: 0.1
+          maximum: 0.9
+          description: Responses scoring below it are refused. In steps of 0.1 (**422** otherwise).
+      additionalProperties: false
+    DistributionShareCard:
+      type: object
+      description: How the distribution's link looks when it is shared (its link preview). `title` and `description` are maps keyed by the survey's language codes, like the survey's own text; a key that isn't one of the survey's languages answers **422**, and the default language's key is required whenever a map is sent. A field left out falls back to the survey's name and description.
+      properties:
+        title:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 200
+          description: The preview's title per language code, at most 200 characters each.
+        description:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          description: The preview's description per language code, at most 500 characters each.
+        ogImage:
+          type: string
+          maxLength: 2048
+          description: The preview's image, an `http(s)` URL or a `/storage/` path of an uploaded file.
+      additionalProperties: false
+      examples:
+        - title:
+            en-US: Tell us about your visit
+          description:
+            en-US: Two minutes, five questions.
+    DistributionStats:
+      type: object
+      description: The distribution's numbers since it was made. The Survey link's also count displays, responses and invites stored before distributions existed, and any that name no distribution.
+      required:
+        - opens
+        - responses
+        - completedResponses
+        - completionRate
+        - invites
+      properties:
+        opens:
+          type: integer
+          minimum: 0
+          description: How many times the survey was shown through this distribution (displays).
+        responses:
+          type: integer
+          minimum: 0
+          description: Responses started through this distribution, finished or not.
+        completedResponses:
+          type: integer
+          minimum: 0
+          description: Responses finished through this distribution.
+        completionRate:
+          type: number
+          minimum: 0
+          description: '`completedResponses` as a percentage of `opens`, rounded to two decimals; `0` with no opens. It can pass 100 when responses arrive without a display, as from an older embed.'
+        invites:
+          type: integer
+          minimum: 0
+          description: Survey invites on this distribution, whatever their status. Only a Link holds invites; deleting it deletes them, so this is how many go with it.
+      additionalProperties: false
+    Distribution:
+      type: object
+      description: |
+        One way a link survey is shared, with its own link, settings and numbers. Every link survey has one Survey link (`isSurveyLink`), made with the survey: it keeps the address `/s/{surveyId}`, can be renamed, changed and paused, and can never be archived or deleted.
+
+        A PIN is never returned: `hasPin` says whether one is set.
+      required:
+        - id
+        - surveyId
+        - name
+        - type
+        - status
+        - isSurveyLink
+        - link
+        - access
+        - hasPin
+        - isVerifyEmailEnabled
+        - recaptcha
+        - shareCard
+        - slug
+        - stats
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        surveyId:
+          type: string
+          format: cuid2
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/DistributionType'
+        status:
+          $ref: '#/components/schemas/DistributionStatus'
+        isSurveyLink:
+          type: boolean
+          description: Whether this is the survey's Survey link.
+        link:
+          type: string
+          format: uri
+          description: The distribution's address, `<public domain>/s/<id>`; the Survey link's is `<public domain>/s/<surveyId>`. Built each time it is returned, never stored. Append link parameters (`lang`, `source`, UTM values) as an ordinary query string yourself.
+        access:
+          $ref: '#/components/schemas/DistributionAccess'
+        hasPin:
+          type: boolean
+          description: Whether the link asks for a PIN. Invite links skip it.
+        isVerifyEmailEnabled:
+          type: boolean
+          description: Whether the link asks for an email address and sends a verification link first. Invite links skip it.
+        recaptcha:
+          anyOf:
+            - $ref: '#/components/schemas/DistributionRecaptcha'
+            - type: 'null'
+        shareCard:
+          $ref: '#/components/schemas/DistributionShareCard'
+        slug:
+          type:
+            - string
+            - 'null'
+          description: The pretty URL, `<public domain>/p/<slug>`, of a `link` distribution. Self-hosted instances only.
+        stats:
+          $ref: '#/components/schemas/DistributionStats'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    CountedListMeta:
+      allOf:
+        - $ref: '#/components/schemas/ListPaginationMeta'
+        - type: object
+          required:
+            - totalCount
+          properties:
+            totalCount:
+              type:
+                - integer
+                - 'null'
+              minimum: 0
+              description: Total number of items matching the current filters (and search) across all pages. `null` when the request did not ask for it — see the operation's `includeTotalCount` parameter, whose default differs per collection.
+      unevaluatedProperties: false
+      description: A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
+    CreateDistributionRequest:
+      type: object
+      description: |
+        A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, the survey's own share card, no pretty URL.
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Shown in the app's list. Not blank; at most 100 characters.
+        type:
+          $ref: '#/components/schemas/DistributionType'
+        access:
+          $ref: '#/components/schemas/DistributionAccess'
+        pin:
+          type:
+            - string
+            - 'null'
+          pattern: ^[0-9]{4}$
+          description: A four-digit PIN the link asks for, or `null` for none.
+        isVerifyEmailEnabled:
+          type: boolean
+        recaptcha:
+          anyOf:
+            - $ref: '#/components/schemas/DistributionRecaptcha'
+            - type: 'null'
+        shareCard:
+          $ref: '#/components/schemas/DistributionShareCard'
+        slug:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 100
+          pattern: ^[a-z0-9-]+$
+          description: 'A pretty URL for a `link` distribution: lowercase letters, digits and hyphens, unique on the instance (**409** `distribution_slug_taken`). Self-hosted instances only (**403** `pretty_urls_not_available`).'
+      additionalProperties: false
+    PatchDistributionRequest:
+      type: object
+      description: 'What to change; a field left out stays as it is, and `shareCard` is replaced as a whole. Changes to an active distribution apply to its link at once. The type and the status don''t change here: the status moves through the publish, pause, resume, archive and unarchive actions.'
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        access:
+          $ref: '#/components/schemas/DistributionAccess'
+        pin:
+          type:
+            - string
+            - 'null'
+          pattern: ^[0-9]{4}$
+        isVerifyEmailEnabled:
+          type: boolean
+        recaptcha:
+          anyOf:
+            - $ref: '#/components/schemas/DistributionRecaptcha'
+            - type: 'null'
+        shareCard:
+          $ref: '#/components/schemas/DistributionShareCard'
+        slug:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 100
+          pattern: ^[a-z0-9-]+$
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: 'Optimistic-concurrency precondition: the distribution''s `updatedAt` from your last read. The change is applied only if the distribution hasn''t changed since; otherwise nothing is written and the request answers **409** `conflict`. Omit it to apply the change to the distribution as it is stored when the request runs.'
+      additionalProperties: false
     SurveyInviteStatus:
       type: string
       enum:
@@ -19251,7 +20289,7 @@ components:
         - expired
         - revoked
       description: |
-        Read from the invite's timestamps; when several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
+        Stored with the invite and changed together with the timestamp that changes it, except `expired`, which is read from `expiresAt`: a `created`, `opened` or `started` invite whose expiry has passed is `expired`. When several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
     SurveyInviteEmbeddedData:
       type: object
       description: |
@@ -19269,6 +20307,7 @@ components:
       required:
         - id
         - surveyId
+        - distributionId
         - status
         - link
         - externalReference
@@ -19290,6 +20329,10 @@ components:
         surveyId:
           type: string
           format: cuid2
+        distributionId:
+          type: string
+          format: cuid2
+          description: The Link distribution of the survey the invite belongs to. An invite made before distributions belongs to the survey's Survey link.
         status:
           $ref: '#/components/schemas/SurveyInviteStatus'
         link:
@@ -19364,21 +20407,6 @@ components:
         - $ref: '#/components/schemas/SurveyInviteBase'
       unevaluatedProperties: false
       description: 'A survey invite: one entry to a link survey that is answered once, made for one recipient and one occasion. Making it sends nothing; the caller delivers `link` itself. Never carries the token''s hash or the workspace. There is no `responseId`.'
-    CountedListMeta:
-      allOf:
-        - $ref: '#/components/schemas/ListPaginationMeta'
-        - type: object
-          required:
-            - totalCount
-          properties:
-            totalCount:
-              type:
-                - integer
-                - 'null'
-              minimum: 0
-              description: Total number of items matching the current filters (and search) across all pages. `null` when the request did not ask for it — see the operation's `includeTotalCount` parameter, whose default differs per collection.
-      unevaluatedProperties: false
-      description: A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
     SurveyInviteContact:
       description: 'The contact the invite''s response is tied to, named by exactly one of its ID, email or user ID. Email and user ID are looked up in the workspace''s contact directory. Needs the contacts licence: a call in which any row names a contact answers **403** without it.'
       oneOf:
@@ -19434,9 +20462,14 @@ components:
 
         **Limits.** At most **1,000** rows (**422** over it; 100 over MCP). The body is at most **8 MB** (**413** over it), and that limit binds first: 1,000 rows with 16 KB of Embedded Data each are about 16 MB, so send rows that large in smaller batches.
       required:
+        - distributionId
         - invites
       additionalProperties: false
       properties:
+        distributionId:
+          type: string
+          format: cuid2
+          description: 'The Link distribution of the survey every invite of the call belongs to. A draft, active or paused Link takes invites. A QR code, Social post or embed, an archived Link, and another survey''s distribution are refused: **422** for a distribution that isn''t a Link of this survey, **409** `distribution_archived` for an archived one.'
         invites:
           type: array
           minItems: 1
@@ -19590,6 +20623,7 @@ components:
             - ranking
             - contactInfo
             - signature
+            - formFields
           description: The element's type in the current survey definition. Matches the `type` of the corresponding `SurveyElement`.
         elementLabel:
           type: string
@@ -19985,6 +21019,48 @@ components:
                 additionalProperties: false
       unevaluatedProperties: false
       description: Composite answer whose value is a set of labelled sub-fields. Covers `address` and `contactInfo`. Stored as a positional array of strings, which is why every slot is reported.
+    ResponseAnswerFormFields:
+      allOf:
+        - $ref: '#/components/schemas/ResponseAnswerBase'
+        - type: object
+          required:
+            - fields
+          properties:
+            elementType:
+              type: string
+              enum:
+                - formFields
+            fields:
+              type: array
+              description: 'One entry per form field the respondent filled in, in the order of the current definition. A field left empty has no entry, as it has none in the stored map. Values under a field id the element no longer has come last, with `match: unmatched`.'
+              items:
+                type: object
+                required:
+                  - fieldId
+                  - fieldCode
+                  - fieldLabel
+                  - valueText
+                  - match
+                properties:
+                  fieldId:
+                    type: string
+                    description: 'The stored key, verbatim: the form field''s id. Rebuild the stored value as an object of `fieldId` to `valueText`.'
+                  fieldCode:
+                    type:
+                      - string
+                      - 'null'
+                    description: The field code, the name of the field's export column and webhook key. `null` when the field has none or no longer exists.
+                  fieldLabel:
+                    type: string
+                    description: Field label in the resolved language. Falls back to `fieldId` when the field no longer exists.
+                  valueText:
+                    type: string
+                    description: The submitted text, verbatim, including for a `number` field.
+                  match:
+                    $ref: '#/components/schemas/ResponseValueMatch'
+                additionalProperties: false
+      unevaluatedProperties: false
+      description: Answer to a `formFields` element. Stored as an object keyed by form field id, so reordering or relabelling a field never moves an answer. `match` is `exact` or `unmatched`.
     ResponseAnswer:
       oneOf:
         - $ref: '#/components/schemas/ResponseAnswerText'
@@ -19997,6 +21073,7 @@ components:
         - $ref: '#/components/schemas/ResponseAnswerBooking'
         - $ref: '#/components/schemas/ResponseAnswerMatrix'
         - $ref: '#/components/schemas/ResponseAnswerComposite'
+        - $ref: '#/components/schemas/ResponseAnswerFormFields'
       discriminator:
         propertyName: elementType
         mapping:
@@ -20018,12 +21095,13 @@ components:
           matrix: '#/components/schemas/ResponseAnswerMatrix'
           address: '#/components/schemas/ResponseAnswerComposite'
           contactInfo: '#/components/schemas/ResponseAnswerComposite'
+          formFields: '#/components/schemas/ResponseAnswerFormFields'
       description: |
         One answer, carrying the element's id, its label, its type and its value. `elementType` selects the shape: switch on it rather than probing for which value field is present.
 
         Answers are a **typed array**, not a map keyed by element id, because a consumer holding only a response would otherwise see bare ids and have to fetch the survey and join to learn what was asked — a join that is easy to get wrong and that agent clients cannot make cheaply. The array also separates answers from hidden fields and variables, which the stored representation mixes into one flat map. Non-answer data lives in `embeddedData[]`.
 
-        Several element types share a value shape and therefore a schema — the four numeric scales, the four choice styles, the two composites. All eighteen element types are covered.
+        Several element types share a value shape and therefore a schema — the four numeric scales, the four choice styles, the two composites. All nineteen element types are covered.
 
         Only elements the respondent actually reached appear here. Data whose element has since been deleted appears in `unresolved[]` instead.
     ResponseEmbeddedDatum:
@@ -20187,6 +21265,7 @@ components:
         - language
         - outcome
         - notShown
+        - distributionId
         - resolution
         - answers
         - embeddedData
@@ -20249,6 +21328,13 @@ components:
             - $ref: '#/components/schemas/ResponseNotShown'
             - type: 'null'
           description: 'What the respondent was not shown, as the survey recorded it while they answered. `null` when unknown: responses from before the record existed, or from an older cached survey. Read-only: only the survey writes it.'
+        distributionId:
+          readOnly: true
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: The distribution of the survey this response came through. A link survey's response stored without one, from before distributions or from a client that sent none, came through the survey's Survey link and carries its ID. `null` for an app survey. Read the distribution with `GET /api/v3/surveys/{surveyId}/distributions/{distributionId}`.
         durationSeconds:
           readOnly: true
           type: number
@@ -21287,7 +22373,7 @@ components:
           minLength: 1
           maxLength: 512
           description: |
-            Variable path holding the address: `payload.<path>`, `steps.<stepId>.<path>` or `response.<name>` (a question's answer, an Embedded Data field or a built-in value of the response). Segments `__proto__`, `prototype` and `constructor` are refused.
+            Variable path holding the address: `payload.<path>`, `steps.<stepId>.<path>` or `response.<name>` (a question's answer, a form field as `response.<questionId>.<fieldId>`, an Embedded Data field or a built-in value of the response). Segments `__proto__`, `prototype` and `constructor` are refused.
           example: payload.customer.email
       additionalProperties: false
     WorkflowSendEmailActionConfig:
@@ -21530,15 +22616,19 @@ components:
       description: |-
         Create survey invite action. Runs the invites API's create operation with one row, so every rule of `POST /surveys/{surveyId}/invites` holds. Text settings take Variables (`#recall:<path>/fallback:<text>#`), filled in when the step runs. Only `surveyId` is required.
 
-        Enabling (**422** `workflow_not_executable`) needs a survey of this workspace that is a link survey, not archived and visible to the whole workspace; Embedded Data rows for fields the survey declares and an invite can set (not locked, reserved or computed); prefills of questions the survey has; a picked expiry date that has not passed; the contacts licence when a contact is set; and Variables that exist at this step. A draft, paused or completed survey doesn't stop enabling.
+        Enabling (**422** `workflow_not_executable`) needs a survey of this workspace that is a link survey, not archived and visible to the whole workspace; one of its Links that isn't archived; Embedded Data rows for fields the survey declares and an invite can set (not locked, reserved or computed); prefills of questions the survey has; a picked expiry date that has not passed; the contacts licence when a contact is set; and Variables that exist at this step. A draft, paused or completed survey doesn't stop enabling.
 
-        At run time the operation checks again, and any refusal fails the step and the run without a retry, naming the field or the Variable, never the value: a field removed or locked since, an archived survey, a contact that isn't found (unless `onContactNotFound` is `createWithoutContact`), a lapsed contacts licence, an external reference that fills in empty or invalid (1 to 255 characters), an expiry that is not later than now or a bare date, Embedded Data over 16 KB, or a finished link over 2 KB. A Test run makes no invite: it runs the checks, looks the contact up and hands later steps a placeholder link, `<public domain>/i/TEST-RUN`.
+        At run time the operation checks again, and any refusal fails the step and the run without a retry, naming the field or the Variable, never the value: a field removed or locked since, an archived survey or Link, a contact that isn't found (unless `onContactNotFound` is `createWithoutContact`), a lapsed contacts licence, an external reference that fills in empty or invalid (1 to 255 characters), an expiry that is not later than now or a bare date, Embedded Data over 16 KB, or a finished link over 2 KB. A Test run makes no invite: it runs the checks, looks the contact up and hands later steps a placeholder link, `<public domain>/i/TEST-RUN`.
       required:
         - surveyId
       properties:
         surveyId:
           type: string
           description: A link survey of this workflow's workspace, picked from a list; never a Variable. Empty in a draft.
+        distributionId:
+          type: string
+          default: ''
+          description: The survey's Link the invite belongs to (a distribution of type `link`), picked from a list; never a Variable. Empty in a draft. A step saved before distributions has none and makes its invites on the survey's Survey link.
         embeddedData:
           type: array
           maxItems: 100
@@ -21730,7 +22820,7 @@ components:
       additionalProperties: false
     WorkflowDataRef:
       type: object
-      description: 'Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose first segment says where the value comes from: `payload.<path>` (Webhook trigger payload), `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request''s answer) or `response.<name>` (on a Response completed run: a question''s answer, an Embedded Data field, or a built-in value of the response: `responseId`, `surveyId`, `responseLink`, `contactId`, `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`, `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info fields; timestamps are in UTC, the duration is a number, `contactId` needs the contacts licence, and a survey''s own field with a built-in name wins), or `schedule.scheduledAt` and `schedule.date` (on a Schedule run: the scheduled time with the trigger zone''s offset, and that day''s date in the zone). Saving any other path is refused with **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a list resolve as missing. A workflow saved before these rules may still return an older path.'
+      description: 'Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose first segment says where the value comes from: `payload.<path>` (Webhook trigger payload), `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request''s answer) or `response.<name>` (on a Response completed run: a question''s answer, one field of a Form fields question as `response.<questionId>.<fieldId>`, an Embedded Data field, or a built-in value of the response: `responseId`, `surveyId`, `responseLink`, `contactId`, `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`, `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info fields; timestamps are in UTC, the duration is a number, `contactId` needs the contacts licence, and a survey''s own field with a built-in name wins), or `schedule.scheduledAt` and `schedule.date` (on a Schedule run: the scheduled time with the trigger zone''s offset, and that day''s date in the zone). Saving any other path is refused with **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a list resolve as missing. A workflow saved before these rules may still return an older path.'
       required:
         - path
       properties:
@@ -22964,6 +24054,9 @@ components:
                   - create_invite_survey_not_link
                   - create_invite_survey_archived
                   - create_invite_survey_restricted
+                  - create_invite_distribution_missing
+                  - create_invite_distribution_unknown
+                  - create_invite_distribution_archived
                   - create_invite_field_unknown
                   - create_invite_field_locked
                   - create_invite_prefill_question_unknown
@@ -29892,6 +30985,34 @@ components:
             detail: The visibility change is queued but not yet enforced. Re-read the survey's visibility.
             code: projection_pending
             requestId: req_01j8z7
+    V3InvalidDistributionState:
+      description: 'Conflict — the distribution can''t make this move or be deleted. `code` says why: `invalid_distribution_state` (its status doesn''t allow the move; `details.status` is its status and `details.action` the move), `survey_link_not_removable` (the Survey link is never archived or deleted) or `distribution_has_responses` (a distribution with responses can''t be deleted; archive or pause it). Nothing was written.'
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Conflict
+            status: 409
+            detail: A draft can't be paused. Publish it first.
+            code: invalid_distribution_state
+            requestId: req_123
+            details:
+              status: draft
+              action: pause
     V3InvalidInviteState:
       description: Conflict — the invite's status doesn't allow this change (`invalid_invite_state`). `details.status` is the invite's status and `details.field` what can't change (`embeddedData`, `expiresAt`, `revoke` or `delete`). Nothing was written.
       headers:
@@ -30600,6 +31721,14 @@ components:
       schema:
         type: string
       description: Opaque cursor returned as `meta.nextCursor` from the previous page. Omit on the first request.
+    DistributionIdPath:
+      in: path
+      name: distributionId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Distribution identifier. A distribution of another survey, and an id that does not exist, answer **403** like a survey the caller can't see.
     CreatedAtGteQuery:
       in: query
       name: filter[createdAt][gte]

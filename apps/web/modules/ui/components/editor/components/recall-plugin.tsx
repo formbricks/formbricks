@@ -17,6 +17,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { logger } from "@formbricks/logger";
 import { TSurveyRecallItem } from "@formbricks/types/surveys/types";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { createRecallTokenPattern, getFallbackValues } from "@/lib/utils/recall";
 import { $createRecallNode, RecallNode } from "./recall-node";
 import type { TEditorRecallSource } from "./recall-source";
@@ -47,10 +48,7 @@ const findAllRecallNodes = (node: LexicalNode): RecallNode[] => {
         recallNodes.push(...childRecallNodes);
       }
     } catch (error) {
-      logger.error(
-        error instanceof Error ? error : new Error(String(error)),
-        "Error getting children from node"
-      );
+      logger.error({ err: loggableError(error) }, "Error getting children from node");
     }
   }
 
@@ -100,7 +98,7 @@ export const RecallPlugin = ({
           }
         }
       } catch (error) {
-        logger.error(error instanceof Error ? error : new Error(String(error)), "Error traversing node");
+        logger.error({ err: loggableError(error) }, "Error traversing node");
       }
     };
 
@@ -156,7 +154,7 @@ export const RecallPlugin = ({
       }
       node.remove();
     } catch (error) {
-      logger.error(error instanceof Error ? error : new Error(String(error)), "Error replacing text node");
+      logger.error({ err: loggableError(error) }, "Error replacing text node");
     }
   }, []);
 
@@ -290,6 +288,7 @@ export const RecallPlugin = ({
       document.addEventListener("mousedown", handleClickOutside);
       return () => document.removeEventListener("mousedown", handleClickOutside);
     }
+    return undefined;
   }, [setShowRecallItemSelect, showRecallItemSelect]);
 
   // Clean up when dropdown closes (during render)

@@ -8,6 +8,8 @@ export const LINK_SURVEY_PIN_MAX_LENGTH = 64;
 export const ZLinkSurveyPinVerificationBody = z
   .object({
     surveyId: z.cuid2(),
+    // The Link the PIN screen is on; left out by a page built before distributions, which means the Survey link.
+    distributionId: z.cuid2().optional(),
     pin: z.string().max(LINK_SURVEY_PIN_MAX_LENGTH),
     // The single-use link the PIN screen was opened with, as it appears in the URL.
     ...ZLinkSurveySingleUseLinkParams,

@@ -69,6 +69,7 @@ import { Tooltip, TooltipProvider, TooltipRenderer, TooltipTrigger } from "@/mod
 import { saveSurvey, saveSurveyDraft } from "../lib/api-client";
 import { type TAutoSaveFailure } from "../lib/auto-save-badge";
 import { createAutoSaveInFlight } from "../lib/auto-save-in-flight";
+import { getPublishedSurveyPath } from "../lib/publish-path";
 import { createSaveAttemptOrder } from "../lib/save-attempt-order";
 import {
   type TSharedSegmentEdit,
@@ -350,7 +351,7 @@ export const SurveyMenuBar = ({
       if (hasUnsavedSurveyChanges(localSurvey, [survey, lastSavedSurveyRef.current])) {
         e.preventDefault();
         // oxlint-disable-next-line typescript/no-deprecated -- legacy Chromium shows no unload dialog without returnValue
-        return (e.returnValue = warningText);
+        e.returnValue = warningText;
       }
     };
 
@@ -460,7 +461,7 @@ export const SurveyMenuBar = ({
   // Interval-based auto-save for draft surveys (every 10 seconds)
   useEffect(() => {
     // Only set up interval for draft surveys
-    if (localSurvey.status !== "draft" || localSurvey.publishOn !== null) return;
+    if (localSurvey.status !== "draft" || localSurvey.publishOn !== null) return undefined;
 
     const runTick = async () => {
       // Skip if tab is not visible (no computation, no API calls for background tabs)
@@ -604,7 +605,7 @@ export const SurveyMenuBar = ({
     // The same comparison the server made, rendered with the editor's translated explanations; the server's
     // own sentence (English, with internal IDs) is the fallback when this one finds nothing.
     const violations = [
-      ...getPublishedLockViolations(survey, localSurvey, { unlockedOptionTexts }),
+      ...getPublishedLockViolations(persistedSurvey, localSurvey, { unlockedOptionTexts }),
       // ENG-3944: the order of a date question is locked by responses, not by the status.
       ...(responseCount > 0 ? getDateFormatLockViolations(survey, localSurvey) : []),
     ];
@@ -760,7 +761,13 @@ export const SurveyMenuBar = ({
 
       // Set flag to prevent beforeunload warning during navigation
       isSuccessfullySavedRef.current = true;
-      router.push(`${workspaceBasePath}/surveys/${localSurvey.id}/summary?success=true`);
+      router.push(
+        getPublishedSurveyPath({
+          workspaceId: workspace.id,
+          surveyId: localSurvey.id,
+          type: localSurvey.type,
+        })
+      );
     } catch (error) {
       isSurveyPublishingRef.current = false;
       setIsSurveyPublishing(false);

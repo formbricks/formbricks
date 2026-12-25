@@ -5,8 +5,10 @@ import { getResponseChoiceIds } from "@formbricks/types/response-provenance";
 import { TResponse, TResponseData, TResponseDataValue } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { getFormFieldAnswer } from "@formbricks/types/surveys/form-fields";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getLanguageCode } from "@/lib/i18n/utils";
+import { findFormFieldByPath, getFormFieldLabel } from "@/lib/response/form-fields";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import type { FeedbackRecordCreateParams } from "@/modules/hub";
 import {
@@ -133,6 +135,35 @@ const buildElementRecord = (
 };
 
 /**
+ * One form field as its own text record, grouped under its question like a matrix row. Null when the mapping
+ * names no form field of the survey, or the respondent left the field empty.
+ */
+const buildFormFieldRecord = (
+  elements: TSurveyElement[],
+  mapping: TFeedbackSourceFormbricksMapping,
+  responseData: TResponseData,
+  baseFields: BaseRecordFields
+): FeedbackRecordCreateParams | null => {
+  const found = findFormFieldByPath(elements, mapping.elementId);
+  if (!found) return null;
+  const { element, field } = found;
+  const value = getFormFieldAnswer(responseData[element.id], field.id);
+  if (value === undefined) return null;
+
+  return {
+    ...baseFields,
+    field_id: mapping.elementId,
+    field_type: mapping.hubFieldType,
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty custom label falls back to the field's label
+    field_label: mapping.customFieldLabel || getFormFieldLabel(field),
+    field_group_id: element.id,
+    field_group_label: getHeadlineFromElement(element),
+    metadata: { ...baseFields.metadata, question_type: element.type, answer_origin: "open_text" },
+    ...convertValueToHubFields(value, mapping.hubFieldType),
+  };
+};
+
+/**
  * Transform a Formbricks survey response into FeedbackRecord payloads.
  * Called from the pipeline handler when a response is created/finished.
  *
@@ -159,6 +190,12 @@ export function transformResponseToFeedbackRecords(
   const feedbackRecords: FeedbackRecordCreateParams[] = [];
 
   for (const mapping of surveyMappings) {
+    const formFieldRecord = buildFormFieldRecord(elements, mapping, responseData, baseFields);
+    if (formFieldRecord) {
+      feedbackRecords.push(formFieldRecord);
+      continue;
+    }
+
     const value = extractResponseValue(responseData, mapping.elementId);
     if (value === undefined || value === null || value === "") continue;
 
@@ -173,7 +210,8 @@ export function transformResponseToFeedbackRecords(
     // This is also what makes reconciliation's hold-back honest: `resolveDeletions` keeps orphaned
     // rows when removing them would leave a survey with none, on the stated grounds that they are
     // inert. They were not inert until this guard existed.
-    if (!element) continue;
+    // A form is only ever sent field by field, so a mapping that names the whole form is inert as well.
+    if (!element || element.type === TSurveyElementTypeEnum.FormFields) continue;
     const collectedIds = getResponseChoiceIds(response.meta?.choiceIds, element.id, value);
 
     if (element.type === TSurveyElementTypeEnum.Matrix) {

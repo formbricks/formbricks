@@ -31,6 +31,20 @@ describe("computeRecallItemRemoval", () => {
     expect(result).toBeNull();
   });
 
+  test("deleting a short label keeps the longer chip, its highlight and its fallback", () => {
+    const source = { id: "source", label: "Source", type: "reserved" } as const;
+    const utm = { id: "utmSource", label: "Source UTM", type: "reserved" } as const;
+    const edited = "@Source UTM";
+    expect(computeRecallItemRemoval([source, utm], edited, edited, { source: "x", utmSource: "y" })).toEqual({
+      value: edited,
+      recallItems: [utm],
+      fallbacks: { utmSource: "y" },
+    });
+    expect(segmentRecallChips(edited, [source.label, utm.label])).toEqual([
+      { kind: "recall", value: edited },
+    ]);
+  });
+
   test("returns null for an empty item list", () => {
     expect(computeRecallItemRemoval([], "plain text", "plain text", {})).toBeNull();
   });

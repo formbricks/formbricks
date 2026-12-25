@@ -133,6 +133,8 @@ export const readbackRow = (over: Record<string, unknown> = {}): TV3WriteReadbac
 export const txStub = (over: Record<string, unknown> = {}) => ({
   contact: { findFirst: vi.fn().mockResolvedValue({ id: "clct000000000000000000001", attributes: [] }) },
   display: { findFirst: vi.fn().mockResolvedValue({ id: "cldp1", response: null }) },
+  // The survey's Survey link; none here, as for an app survey.
+  distribution: { findFirst: vi.fn().mockResolvedValue(null) },
   tag: { findMany: vi.fn().mockResolvedValue([]) },
   workspace: { findUniqueOrThrow: vi.fn().mockResolvedValue({ organizationId: "clorg" }) },
   response: {

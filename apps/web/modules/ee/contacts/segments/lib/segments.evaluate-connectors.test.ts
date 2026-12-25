@@ -312,7 +312,10 @@ describe("Segment Service Tests", () => {
       // compareValues will attempt ('30' as string).startsWith('3'), which should throw a TypeError
       // This TypeError should be caught by the try...catch in evaluateSegment
       await expect(evaluateSegment(userData, filters)).rejects.toThrow(TypeError); // Expect a TypeError specifically
-      expect(logger.error).toHaveBeenCalledWith(expect.any(TypeError), "Error evaluating segment");
+      expect(logger.error).toHaveBeenCalledWith(
+        { errName: "TypeError", errStack: expect.any(String) },
+        "Error evaluating segment"
+      );
     });
   });
 

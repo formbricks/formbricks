@@ -82,8 +82,10 @@ describe("helpers", () => {
         expect.objectContaining({ message: "Failed to hash IP", cause: originalError })
       );
 
-      // Verify that the error was logged with proper context (pino 10 format: object first, message second)
-      expect(logger.error).toHaveBeenCalledWith({ error: originalError }, "Failed to hash IP");
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Failed to hash IP"
+      );
     });
   });
 

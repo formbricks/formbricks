@@ -1,6 +1,6 @@
 ---
 title: "Deploy optional AI services"
-description: "Deployment-specific examples for Qwen, vLLM and taxonomy."
+description: "Deployment-specific examples for Qwen, vLLM, Hub enrichment and taxonomy."
 icon: "sparkles"
 ---
 
@@ -70,6 +70,57 @@ Set these in `.env` to run another model or fit your GPU. They only affect the b
 
 If the model runs out of GPU memory, lower `QWEN_MAX_MODEL_LEN` or `QWEN_MAX_NUM_SEQS` first. Apply changes with
 `docker compose --profile qwen up -d`.
+
+### Enable Hub enrichment
+
+Set enrichment variables in the `.env` next to `docker-compose.yml`. Compose passes the settings listed
+under `x-hub-runtime-environment` to both `hub` and `hub-worker`.
+
+For each feature, use the prefix `SENTIMENT_`, `EMOTIONS_`, `TRANSLATION_` or `EMBEDDING_` with
+`PROVIDER`, `MODEL`, `PROVIDER_API_KEY`, `GOOGLE_CLOUD_PROJECT` and `GOOGLE_CLOUD_LOCATION` as appropriate
+for your provider. For example, set `SENTIMENT_PROVIDER`, `SENTIMENT_MODEL` and `SENTIMENT_PROVIDER_API_KEY`
+together for an API key provider.
+
+- For an OpenAI-compatible endpoint, set the corresponding `SENTIMENT_BASE_URL`, `EMOTIONS_BASE_URL`,
+  `TRANSLATION_BASE_URL` or `EMBEDDING_BASE_URL` to your provider's API base URL.
+- Translation needs a target language. Set `TRANSLATION_DEFAULT_LANGUAGE` for the default.
+- Embeddings also accept `EMBEDDING_MAX_CONCURRENT`, `EMBEDDING_MAX_ATTEMPTS` and `EMBEDDING_NORMALIZE`.
+
+<Warning>
+  Leave unused providers unset. A provider without its required credentials can prevent both Hub services
+  from starting.
+</Warning>
+
+Run `docker compose up -d` to apply changes. For Vertex AI, configure credentials first.
+
+#### Authenticate with Vertex AI
+
+The `google-gemini` provider needs Google Application Default Credentials (ADC) in both `hub` and
+`hub-worker`, in addition to the project and location. If both containers can use an attached Google
+Cloud service account with Vertex AI access, no credential file is needed.
+
+Otherwise, store the ADC file outside the repository at `/etc/formbricks/hub-adc.json`. Make sure the
+Hub processes can read it. Save this as `docker-compose.override.yml` beside `docker-compose.yml` to mount
+the file read-only in both services.
+
+```yaml
+secrets:
+  hub_adc:
+    file: /etc/formbricks/hub-adc.json
+
+services:
+  hub:
+    secrets: [hub_adc]
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/hub_adc
+  hub-worker:
+    secrets: [hub_adc]
+    environment:
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/hub_adc
+```
+
+If you specify Compose files explicitly, include the override with
+`docker compose -f docker-compose.yml -f docker-compose.override.yml up -d`.
 
 ### Enable AI taxonomy beta
 

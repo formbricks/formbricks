@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import type { TDebugEvent } from "@/types/debug";
 
 /**
@@ -140,7 +141,7 @@ const notifySubscribers = (event: TFormbricksEventName, payload: unknown): void 
     try {
       handler(payload);
     } catch (error) {
-      console.error(`Formbricks: a "${event}" event handler threw`, error);
+      console.error(`Formbricks: a "${event}" event handler threw`, errorName(error));
     }
   });
 };
@@ -183,7 +184,7 @@ export const emitFormbricksEvent = <E extends TDataLayerEventName>(
     );
     window.dataLayer.push({ event, formbricks: { ...EMPTY_DATALAYER_PAYLOAD, ...definedPayload } });
   } catch (error) {
-    console.error(`Formbricks: failed to push "${event}" to the dataLayer`, error);
+    console.error(`Formbricks: failed to push "${event}" to the dataLayer`, errorName(error));
   }
 
   notifySubscribers(event, payload);

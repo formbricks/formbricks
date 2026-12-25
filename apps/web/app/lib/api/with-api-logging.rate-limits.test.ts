@@ -96,10 +96,13 @@ describe("withV1ApiWrapper", () => {
 
     expect(res.status).toBe(500);
     await new Promise(setImmediate);
-    expect(logger.error).toHaveBeenCalledWith(queueError, "Failed to queue audit event");
+    expect(logger.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      "Failed to queue audit event"
+    );
   });
 
-  test("handles client-side API routes without authentication", async () => {
+  const mockClientRequest = async () => {
     const { isClientSideApiRoute, isManagementApiRoute, isIntegrationRoute } =
       await import("@/app/middleware/endpoint-validator");
     const { authenticateRequest } = await import("@/app/api/v1/auth");
@@ -112,7 +115,12 @@ describe("withV1ApiWrapper", () => {
     });
     vi.mocked(isIntegrationRoute).mockReturnValue(false);
     vi.mocked(authenticateRequest).mockResolvedValue(null);
-    vi.mocked(applyIPRateLimit).mockResolvedValue({ allowed: true });
+    return vi.mocked(applyIPRateLimit);
+  };
+
+  test("handles client-side API routes without authentication", async () => {
+    const applyIPRateLimit = await mockClientRequest();
+    applyIPRateLimit.mockResolvedValue({ allowed: true });
 
     const handler = vi.fn().mockResolvedValue({
       response: responses.successResponse({ data: "test" }),
@@ -133,20 +141,27 @@ describe("withV1ApiWrapper", () => {
     });
   });
 
-  test("skips app rate limiting for Envoy-covered client routes", async () => {
-    const { isClientSideApiRoute, isManagementApiRoute, isIntegrationRoute } =
-      await import("@/app/middleware/endpoint-validator");
-    const { authenticateRequest } = await import("@/app/api/v1/auth");
-    const { applyIPRateLimit } = await import("@/modules/core/rate-limit/helpers");
+  test.each([
+    { retryAfter: 17, expected: "17" },
+    { retryAfter: undefined, expected: null },
+  ])(
+    "sets Retry-After on a client 429 only for a known reset ($retryAfter)",
+    async ({ retryAfter, expected }) => {
+      const applyIPRateLimit = await mockClientRequest();
+      applyIPRateLimit.mockRejectedValue(new TooManyRequestsError("Rate limit exceeded", retryAfter));
 
-    vi.mocked(isClientSideApiRoute).mockReturnValue({ isClientSideApi: true, isRateLimited: true });
-    vi.mocked(isManagementApiRoute).mockReturnValue({
-      isManagementApi: false,
-      authenticationMethod: AuthMethod.None,
-    });
-    vi.mocked(isIntegrationRoute).mockReturnValue(false);
-    vi.mocked(authenticateRequest).mockResolvedValue(null);
-    vi.mocked(applyIPRateLimit).mockResolvedValue({ allowed: true });
+      const req = createMockRequest({ method: "GET", url: "/api/v2/client/env_123/environment" });
+      const { withV1ApiWrapper } = await import("./with-api-logging");
+      const res = await withV1ApiWrapper({ handler: vi.fn() })(req, undefined);
+
+      expect(res.status).toBe(429);
+      expect(res.headers.get("Retry-After")).toBe(expected);
+    }
+  );
+
+  test("skips app rate limiting for Envoy-covered client routes", async () => {
+    const applyIPRateLimit = await mockClientRequest();
+    applyIPRateLimit.mockResolvedValue({ allowed: true });
 
     const handler = vi.fn().mockResolvedValue({
       response: responses.successResponse({ data: "test" }),
@@ -162,19 +177,8 @@ describe("withV1ApiWrapper", () => {
   });
 
   test("keeps app rate limiting for uncovered client routes", async () => {
-    const { isClientSideApiRoute, isManagementApiRoute, isIntegrationRoute } =
-      await import("@/app/middleware/endpoint-validator");
-    const { authenticateRequest } = await import("@/app/api/v1/auth");
-    const { applyIPRateLimit } = await import("@/modules/core/rate-limit/helpers");
-
-    vi.mocked(isClientSideApiRoute).mockReturnValue({ isClientSideApi: true, isRateLimited: true });
-    vi.mocked(isManagementApiRoute).mockReturnValue({
-      isManagementApi: false,
-      authenticationMethod: AuthMethod.None,
-    });
-    vi.mocked(isIntegrationRoute).mockReturnValue(false);
-    vi.mocked(authenticateRequest).mockResolvedValue(null);
-    vi.mocked(applyIPRateLimit).mockResolvedValue({ allowed: true });
+    const applyIPRateLimit = await mockClientRequest();
+    applyIPRateLimit.mockResolvedValue({ allowed: true });
 
     const handler = vi.fn().mockResolvedValue({
       response: responses.successResponse({ data: "test" }),
@@ -190,19 +194,8 @@ describe("withV1ApiWrapper", () => {
   });
 
   test("keeps app rate limiting for uncovered verbs on otherwise covered client paths", async () => {
-    const { isClientSideApiRoute, isManagementApiRoute, isIntegrationRoute } =
-      await import("@/app/middleware/endpoint-validator");
-    const { authenticateRequest } = await import("@/app/api/v1/auth");
-    const { applyIPRateLimit } = await import("@/modules/core/rate-limit/helpers");
-
-    vi.mocked(isClientSideApiRoute).mockReturnValue({ isClientSideApi: true, isRateLimited: true });
-    vi.mocked(isManagementApiRoute).mockReturnValue({
-      isManagementApi: false,
-      authenticationMethod: AuthMethod.None,
-    });
-    vi.mocked(isIntegrationRoute).mockReturnValue(false);
-    vi.mocked(authenticateRequest).mockResolvedValue(null);
-    vi.mocked(applyIPRateLimit).mockResolvedValue({ allowed: true });
+    const applyIPRateLimit = await mockClientRequest();
+    applyIPRateLimit.mockResolvedValue({ allowed: true });
 
     const handler = vi.fn().mockResolvedValue({
       response: responses.successResponse({ data: "test" }),
