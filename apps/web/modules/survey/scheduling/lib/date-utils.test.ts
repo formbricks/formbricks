@@ -49,6 +49,7 @@ describe("survey scheduling date utils", () => {
     ["Asia/Beirut", "2027-03-28", 0, 0, "2027-03-28T01:00:00+03:00"],
     ["Australia/Lord_Howe", "2027-10-03", 2, 15, "2027-10-03T02:45:00+11:00"],
     ["America/New_York", "2027-03-14", 2, 30, "2027-03-14T03:30:00-04:00"],
+    ["America/Nuuk", "2027-03-27", 23, 30, "2027-03-28T00:30:00-01:00"],
   ])(
     "moves a skipped time forward by the clock change and stays stable on re-save in %s",
     (timeZone, day, localHour, localMinute, expected) => {

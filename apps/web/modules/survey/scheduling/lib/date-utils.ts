@@ -157,7 +157,21 @@ export const createSurveySchedulingDateUtils = (config: TSurveySchedulingConfig)
       return null;
     }
 
-    const { day, month, year } = getTimeZoneDateParts(date);
+    const { day, hour, month, year } = getTimeZoneDateParts(date);
+
+    // A late-evening gap can push yesterday's scheduled time past midnight.
+    // Preserve that instant on re-save instead of scheduling it again tonight.
+    if (hour < config.localHour) {
+      const previousDay = new Date(Date.UTC(year, month - 1, day - 1));
+      const previousRun = createSurveySchedulingDateTime(
+        previousDay.getUTCFullYear(),
+        previousDay.getUTCMonth(),
+        previousDay.getUTCDate()
+      );
+      if (previousRun.getTime() === date.getTime()) {
+        return previousRun;
+      }
+    }
 
     return createSurveySchedulingDateTime(year, month - 1, day);
   };
