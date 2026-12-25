@@ -92,6 +92,17 @@ const getServableSurveyMetadata = async (
   };
 };
 
+/** The same for a page whose address must not travel with its link preview. */
+const getUnaddressedSurveyMetadata = async (
+  survey: TLinkSurvey,
+  languageCode: string | undefined,
+  acceptedLanguages: string[]
+): Promise<Metadata> => {
+  const metadata = await getServableSurveyMetadata(survey, languageCode, acceptedLanguages);
+  if (metadata.openGraph) delete metadata.openGraph.url;
+  return { ...metadata, robots: getSurveyNoIndexRobots() };
+};
+
 export const getMetadataForLinkSurvey = async ({
   linkId,
   languageCode,
@@ -201,7 +212,18 @@ export const getMetadataForInviteSurvey = async ({
 }): Promise<Metadata> => {
   if (!survey || !isLinkSurveyServable(survey)) return getGenericSurveyMetadata();
 
-  const metadata = await getServableSurveyMetadata(survey, languageCode, acceptedLanguages);
-  if (metadata.openGraph) delete metadata.openGraph.url;
-  return { ...metadata, robots: getSurveyNoIndexRobots() };
+  return getUnaddressedSurveyMetadata(survey, languageCode, acceptedLanguages);
+};
+
+/**
+ * Metadata for a survey's preview (ADR 0117), whatever the survey's type or status: what `/s/` shows for a
+ * live one. Like an invite's it names no address, and no preview is ever indexed.
+ */
+export const getMetadataForSurveyPreview = async (
+  surveyId: string | null,
+  languageCode: string | undefined,
+  acceptedLanguages: string[]
+): Promise<Metadata> => {
+  if (!surveyId) return getGenericSurveyMetadata();
+  return getUnaddressedSurveyMetadata(await getSurveyWithMetadata(surveyId), languageCode, acceptedLanguages);
 };

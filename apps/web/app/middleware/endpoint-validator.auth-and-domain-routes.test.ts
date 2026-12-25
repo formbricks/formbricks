@@ -114,6 +114,8 @@ describe("endpoint-validator", () => {
       expect(isPublicDomainRoute("/c/very-long-jwt-token-123")).toBe(true);
       expect(isPublicDomainRoute("/c/token.with.dots")).toBe(true);
       expect(isPublicDomainRoute("/i/aB3dE5gH7jK9mN1pQ3sT5v")).toBe(true);
+      expect(isPublicDomainRoute("/preview/aB3dE5gH7jK9mN1pQ3sT5v")).toBe(true);
+      expect(isPublicDomainRoute("/preview")).toBe(false);
     });
 
     test("should return false for malformed contact survey routes", () => {

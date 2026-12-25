@@ -33,6 +33,7 @@ import {
 } from "@/modules/ee/creatives/hooks/use-survey-linked-creatives";
 import { getLinkedCreativesBlockers } from "@/modules/ee/creatives/lib/survey-side";
 import { ArchiveSurveyRetentionWarning } from "@/modules/ee/data-retention/components/survey/archive-survey-retention-warning";
+import { PreviewSurveyDialog } from "@/modules/survey-preview-link/components/preview-survey-dialog";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import { useExportSurvey } from "@/modules/survey/export/hooks/use-export-survey";
 import type { TSurveyExportFormat } from "@/modules/survey/export/lib/formats";
@@ -123,6 +124,7 @@ export const SurveyDropDownMenu = ({
   const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
   const [isCollaborateModalOpen, setIsCollaborateModalOpen] = useState(false);
+  const [isPreviewDialogOpen, setIsPreviewDialogOpen] = useState(false);
   const router = useRouter();
   const queryClient = useQueryClient();
 
@@ -131,10 +133,10 @@ export const SurveyDropDownMenu = ({
   const surveyLink = useMemo(() => getSurveyLinkUrl(publicDomain, survey.id), [publicDomain, survey.id]);
   const isArchived = survey.archivedAt !== null;
   const canManageSurvey = !isSurveyCreationDeletionDisabled;
-  const canPreviewOrCopyLink = !isArchived && survey.type === "link" && survey.status !== "draft";
+  const canCopyLink = !isArchived && survey.type === "link" && survey.status !== "draft";
   // Asked only once the menu opens, so a page of surveys doesn't send a request for each.
   const isSurveyLinkPaused = useIsSurveyLinkPaused(survey.id, {
-    enabled: isDropDownOpen && canPreviewOrCopyLink,
+    enabled: isDropDownOpen && canCopyLink,
   });
   // As in the survey's header: invite-only or paused, the bare address opens nothing.
   let surveyLinkUnavailableReason: string | undefined;
@@ -367,22 +369,16 @@ export const SurveyDropDownMenu = ({
                 {t("common.rename")}
               </DropdownMenuItem>
             )}
-            {canPreviewOrCopyLink && (
-              <TooltipRenderer
-                shouldRender={surveyLinkUnavailableReason !== undefined}
-                tooltipContent={surveyLinkUnavailableReason}>
-                <DropdownMenuItem
-                  disabled={surveyLinkUnavailableReason !== undefined}
-                  icon={<EyeIcon className="size-4" />}
-                  onSelect={() => {
-                    const previewUrl = new URL(surveyLink);
-                    previewUrl.searchParams.set("preview", "true");
-                    globalThis.window.open(previewUrl.toString(), "_blank", "noopener,noreferrer");
-                  }}>
-                  {t("common.preview")}
-                </DropdownMenuItem>
-              </TooltipRenderer>
-            )}
+            <DropdownMenuItem
+              data-testid="preview-survey"
+              icon={<EyeIcon className="size-4" />}
+              onSelect={(e) => {
+                e.preventDefault();
+                setIsDropDownOpen(false);
+                setIsPreviewDialogOpen(true);
+              }}>
+              {t("common.preview")}
+            </DropdownMenuItem>
             {canCollaborate && (
               <DropdownMenuItem
                 data-testid="collaborate-survey"
@@ -440,7 +436,7 @@ export const SurveyDropDownMenu = ({
                 {t("workspace.surveys.copy_to")}
               </DropdownMenuItem>
             )}
-            {canPreviewOrCopyLink && (
+            {canCopyLink && (
               <TooltipRenderer
                 shouldRender={surveyLinkUnavailableReason !== undefined}
                 tooltipContent={surveyLinkUnavailableReason}>
@@ -535,6 +531,13 @@ export const SurveyDropDownMenu = ({
           renameSurvey={renameSurvey}
         />
       )}
+
+      <PreviewSurveyDialog
+        open={isPreviewDialogOpen}
+        setOpen={setIsPreviewDialogOpen}
+        survey={survey}
+        isReadOnly={isReadOnly}
+      />
 
       {canCollaborate && (
         <CollaborateModal

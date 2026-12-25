@@ -132,6 +132,7 @@ describe("getCspRoute", () => {
     ["/s/survey1", "survey", "*"],
     ["/c/token", "survey", "*"],
     ["/i/aB3dE5gH7jK9mN1pQ3sT5v", "survey", "*"],
+    ["/preview/aB3dE5gH7jK9mN1pQ3sT5v", "survey", "'self'"],
     ["/p/pretty-slug", "app", "'self'"],
     // Prefixes only match whole segments.
     ["/sso-recoveryx", "app", "'self'"],

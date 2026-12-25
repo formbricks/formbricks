@@ -4,7 +4,6 @@ import { MotionConfig } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
-import { resolveOverlayAppearance } from "@formbricks/types/overlay";
 import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import type { TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
 import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
@@ -21,13 +20,12 @@ import {
 import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
-import { isRTLLanguage } from "@/modules/survey/link/lib/utils";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
 import { MediaBackground } from "@/modules/ui/components/media-background";
 import { ResetProgressButton } from "@/modules/ui/components/reset-progress-button";
 import { SurveyInline } from "@/modules/ui/components/survey";
-import { Modal } from "./components/modal";
+import { AppSurveyModal } from "./components/app-survey-modal";
 import { FullScreenFrame, FullScreenToggle, LanguageSelector } from "./components/preview-controls";
 import { PreviewModeSwitches, PreviewWindowBar, getCollapseButton } from "./components/preview-frame";
 import { StartScreenOutBanner } from "./components/start-screen-out-banner";
@@ -37,13 +35,7 @@ import { usePreviewTestValues } from "./hooks/use-preview-test-values";
 import { PREVIEW_BOUNDARY_CLASS_NAME, previewBoundaryProps } from "./lib/containment";
 import { INITIAL_FOLLOW_STATE, followActiveElement } from "./lib/follow-active-element";
 import { restartsPreviewOnFinish } from "./lib/test-values";
-import {
-  type TPreviewType,
-  getModalBackground,
-  getPreviewBlockId,
-  mirrorPlacementForDir,
-  resolvePreviewType,
-} from "./lib/utils";
+import { type TPreviewType, getPreviewBlockId, resolvePreviewType } from "./lib/utils";
 
 interface PreviewSurveyProps {
   survey: TSurvey;
@@ -132,10 +124,6 @@ export const PreviewSurvey = ({
       />
     ) : null;
   const ContentRef = useRef<HTMLDivElement | null>(null);
-  const { workspaceOverwrites } = survey || {};
-
-  const { placement: surveyPlacement } = workspaceOverwrites ?? {};
-  const { clickOutsideClose: surveyClickOutsideClose } = workspaceOverwrites ?? {};
 
   const {
     enabledLanguages,
@@ -145,29 +133,13 @@ export const PreviewSurvey = ({
     handleChromeLanguageChange,
   } = usePreviewLanguage({ languages: survey.languages, languageCode, setLanguageCode });
 
-  const placement = mirrorPlacementForDir(
-    surveyPlacement ?? workspace.placement,
-    isRTLLanguage(jsSurvey, previewLanguageCode) ? "rtl" : "ltr"
-  );
-  const {
-    overlay,
-    color: overlayColor,
-    opacity: overlayOpacity,
-  } = resolveOverlayAppearance(workspaceOverwrites, workspace);
-  const clickOutsideClose = surveyClickOutsideClose ?? workspace.clickOutsideClose;
-
   const styling: TSurveyStyling | TWorkspaceStyling = useMemo(
     () =>
       resolveSurveyLook({ kit: { styling: workspace.styling }, survey: { styling: survey.styling } }).styling,
     [workspace.styling, survey.styling]
   );
 
-  // Page font (ENG-3864): the app survey takes the font of the page around it, here the editor's.
-  const pageFont = (styling.pageFont ?? workspace.styling.pageFont) === true;
-
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
-  // The mock modal paints its own card color around the survey, so it has to follow the dark palette.
-  const modalBackground = getModalBackground(appearance, styling);
   const linkSurveyCardMaxWidth = getLinkSurveyCardMaxWidth(styling.linkSurveyCardWidth);
   // The kit's logo placement (ENG-7668), also for a logo set by the survey's own styling.
   const logoLayout = getLinkSurveyLogoLayout(workspace.logoPlacement, { isCardless });
@@ -288,42 +260,28 @@ export const PreviewSurvey = ({
 
   /** The app survey in the mock modal, as the widget shows it on a page. */
   const renderAppSurveyModal = (mode: "mobile" | "desktop") => (
-    <Modal
+    <AppSurveyModal
+      mode={mode}
       isOpen={isModalOpen}
-      placement={placement}
-      previewMode={mode}
-      overlay={overlay}
-      overlayColor={overlayColor}
-      overlayOpacity={overlayOpacity}
-      clickOutsideClose={clickOutsideClose}
-      borderRadius={styling.roundness ?? 8}
-      background={modalBackground}>
-      <SurveyInline
-        key={previewStartKey}
-        hiddenFieldsRecord={hiddenFieldsRecord}
-        previewPageUrl={previewPageUrl}
-        appUrl={publicDomain}
-        isPreviewMode={true}
-        // The preview restarts when a rule before the first question changes; a card focusing itself then
-        // would take focus from the editor field being typed in. Cards focus once the author clicks Next or Back.
-        autoFocus={false}
-        customCss={customCss}
-        survey={jsSurvey}
-        appearance={appearance}
-        isBrandingEnabled={workspace.inAppSurveyBranding}
-        isRedirectDisabled={true}
-        languageCode={previewLanguageCode}
-        styling={styling}
-        pageFont={pageFont}
-        isCardBorderVisible={!styling.highlightBorderColor?.light}
-        onClose={handlePreviewModalClose}
-        getSetBlockId={registerSetBlockId}
-        onFinished={onFinished}
-        onLanguageChange={setActiveLanguageCode}
-        placement={placement}
-        isSpamProtectionEnabled={isSpamProtectionEnabled}
-      />
-    </Modal>
+      surveyKey={previewStartKey}
+      survey={jsSurvey}
+      workspace={workspace}
+      styling={styling}
+      appearance={appearance}
+      customCss={customCss}
+      languageCode={previewLanguageCode}
+      onLanguageChange={setActiveLanguageCode}
+      hiddenFieldsRecord={hiddenFieldsRecord}
+      previewPageUrl={previewPageUrl}
+      appUrl={publicDomain}
+      // The preview restarts when a rule before the first question changes; a card focusing itself then
+      // would take focus from the editor field being typed in. Cards focus once the author clicks Next or Back.
+      autoFocus={false}
+      onClose={handlePreviewModalClose}
+      getSetBlockId={registerSetBlockId}
+      onFinished={onFinished}
+      isSpamProtectionEnabled={isSpamProtectionEnabled}
+    />
   );
 
   /** The link survey's logo and card; `cardClassName` is the card's look when it is not cardless. */

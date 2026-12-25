@@ -1,0 +1,279 @@
+import { type Browser, type Locator, type Page, expect } from "@playwright/test";
+import { prisma } from "@formbricks/database";
+import { type UsersFixture } from "./fixtures/users";
+import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
+import { advanceButton, createSurveyOwner } from "./utils/link-survey";
+import { REVIEW_SURVEY, seedReviewSurvey } from "./utils/preview-links";
+import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
+import { tableRow } from "./utils/table-toolbar";
+
+/**
+ * Preview links (ENG-8495 to ENG-8500): the Preview dialog on both entry points, the page a reviewer without
+ * an account opens, and the same page for a signed-in member.
+ */
+
+const PAGE_TIMEOUT = 60_000;
+const SURVEY_NAME = "Delivery feedback";
+const NOT_FOUND = "Survey not found.";
+
+const seedOwnedSurvey = async (
+  users: UsersFixture,
+  survey: Omit<Parameters<typeof seedReviewSurvey>[0], "workspaceId" | "userId"> = {}
+) => {
+  const { user, workspaceId } = await createSurveyOwner(users);
+  const surveyId = await seedReviewSurvey({ workspaceId, userId: user.id, name: SURVEY_NAME, ...survey });
+  return { user, workspaceId, surveyId };
+};
+
+/** Turns a survey's preview link on through the API, as the signed-in user, and returns its address. */
+const turnOnLink = async (page: Page, surveyId: string): Promise<string> => {
+  const response = await page.request.patch(`/api/v3/surveys/${surveyId}/preview-link`, {
+    headers: SAME_ORIGIN_HEADERS,
+    data: { enabled: true },
+  });
+  expect(response.status()).toBe(200);
+  const { data } = (await response.json()) as { data: { link: string } };
+  return data.link;
+};
+
+/** A page of someone who isn't signed in. */
+const openAsReviewer = async (browser: Browser, url: string): Promise<Page> => {
+  const context = await browser.newContext({ locale: "en-US" });
+  const reviewer = await context.newPage();
+  await reviewer.goto(url);
+  return reviewer;
+};
+
+const openDialogFromList = async (page: Page, workspaceId: string): Promise<Locator> => {
+  await page.goto(`/workspaces/${workspaceId}/surveys`);
+  const item = page.getByRole("menuitem", { name: "Preview", exact: true });
+  await clickUntilVisible(
+    tableRow(page, "survey-list-table", SURVEY_NAME).getByTestId("survey-dropdown-trigger"),
+    item
+  );
+  await item.click();
+  const dialog = page.getByRole("dialog", { name: "Preview survey" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+};
+
+const linkSwitch = (dialog: Locator) => dialog.getByRole("switch", { name: /Share a preview link/ });
+
+/** Everything an answered survey would leave behind. */
+const countTraces = async (surveyId: string) => ({
+  responses: await prisma.response.count({ where: { surveyId } }),
+  displays: await prisma.display.count({ where: { surveyId } }),
+});
+
+const chooseLanguage = async (page: Page, name: string) => {
+  await page.getByRole("button", { name: /^(Language|Sprache|Idioma)/ }).click();
+  await page.getByText(name).click();
+};
+
+test.describe("survey preview link", () => {
+  test("an editor shares a draft, a reviewer goes through it, and a reset kills the old address", async ({
+    page,
+    browser,
+    users,
+  }) => {
+    const { user, workspaceId, surveyId } = await seedOwnedSurvey(users);
+    await user.login();
+
+    const dialog = await openDialogFromList(page, workspaceId);
+    await expect(dialog.getByText(`${SURVEY_NAME} · Draft`)).toBeVisible();
+    await expect(linkSwitch(dialog)).not.toBeChecked();
+    await linkSwitch(dialog).click();
+    const address = dialog.getByRole("textbox", { name: "Preview link" });
+    await expect(address).toHaveValue(/\/preview\/[^/]+$/);
+    const link = await address.inputValue();
+
+    const reviewer = await openAsReviewer(browser, link);
+    await expect(reviewer.getByText("Preview · Answers are not saved")).toBeVisible({
+      timeout: PAGE_TIMEOUT,
+    });
+    await expect(reviewer.getByText(REVIEW_SURVEY.arrival.en)).toBeVisible();
+
+    // The answer is required, as on the live survey.
+    await advanceButton(reviewer).click();
+    await expect(reviewer.getByText(REVIEW_SURVEY.arrival.en)).toBeVisible();
+    await expect(reviewer.getByText(REVIEW_SURVEY.rating.en)).toBeHidden();
+
+    // Portuguese is off for respondents; a reviewer still gets it.
+    await chooseLanguage(reviewer, "Português");
+    await expect(reviewer.getByText(REVIEW_SURVEY.arrival.pt)).toBeVisible();
+    await chooseLanguage(reviewer, "English");
+
+    // "On time" jumps over the second question.
+    await reviewer.getByText(REVIEW_SURVEY.onTime.en).click();
+    await advanceButton(reviewer).click();
+    await expect(reviewer.getByText(REVIEW_SURVEY.rating.en)).toBeVisible();
+    await expect(reviewer.getByText(REVIEW_SURVEY.reason.en)).toBeHidden();
+    await reviewer.getByRole("radio").last().click({ force: true });
+    await clickUntilVisible(advanceButton(reviewer), reviewer.getByText(REVIEW_SURVEY.ending.en));
+
+    await reviewer.getByRole("button", { name: "Restart" }).click();
+    await expect(reviewer.getByText(REVIEW_SURVEY.arrival.en)).toBeVisible();
+    expect(await countTraces(surveyId)).toEqual({ responses: 0, displays: 0 });
+
+    await dialog.getByRole("button", { name: "Reset link" }).click();
+    const confirmation = page.getByRole("dialog", { name: "Reset preview link?" });
+    await confirmation.getByRole("button", { name: "Reset link" }).click();
+    await expect(address).toHaveValue(/\/preview\/[^/]+$/);
+    await expect(address).not.toHaveValue(link);
+    const newLink = await address.inputValue();
+
+    await reviewer.goto(link);
+    await expect(reviewer.getByText(NOT_FOUND)).toBeVisible({ timeout: PAGE_TIMEOUT });
+    await reviewer.goto(newLink);
+    await expect(reviewer.getByText(REVIEW_SURVEY.arrival.en)).toBeVisible({ timeout: PAGE_TIMEOUT });
+
+    // Off kills the address, on brings the same one back.
+    await linkSwitch(dialog).click();
+    await expect(address).toBeHidden();
+    // Usable again once the change is stored.
+    await expect(linkSwitch(dialog)).toBeEnabled();
+    await reviewer.reload();
+    await expect(reviewer.getByText(NOT_FOUND)).toBeVisible({ timeout: PAGE_TIMEOUT });
+    await linkSwitch(dialog).click();
+    await expect(address).toHaveValue(newLink);
+  });
+
+  test("a preview opens in every status, past the PIN and single use, and shows what was saved since", async ({
+    page,
+    browser,
+    users,
+  }) => {
+    const { user, surveyId } = await seedOwnedSurvey(users, {
+      data: { pin: "4711", singleUse: { enabled: true, isEncrypted: true }, isVerifyEmailEnabled: true },
+    });
+    await user.login();
+    const link = await turnOnLink(page, surveyId);
+    const reviewer = await openAsReviewer(browser, link);
+
+    const states = [
+      { status: "draft" },
+      { status: "paused", publishOn: new Date(Date.now() + 86_400_000) },
+      { status: "inProgress", publishOn: null },
+      { status: "paused" },
+      { status: "completed" },
+      { status: "completed", archivedAt: new Date() },
+    ] as const;
+    for (const state of states) {
+      const name = `Saved as ${state.status}`;
+      await prisma.survey.update({ where: { id: surveyId }, data: { ...state, name } });
+      await reviewer.goto(`${link}?lang=pt`);
+      await expect(reviewer.getByText(REVIEW_SURVEY.arrival.pt)).toBeVisible({ timeout: PAGE_TIMEOUT });
+      // The tab names the survey as last saved.
+      await expect(reviewer).toHaveTitle(new RegExp(name));
+    }
+    expect(await reviewer.content()).not.toContain("4711");
+    expect(await countTraces(surveyId)).toEqual({ responses: 0, displays: 0 });
+  });
+
+  test("a web/app survey shows in its widget, which Restart brings back", async ({
+    page,
+    browser,
+    users,
+  }) => {
+    const { user, workspaceId, surveyId } = await seedOwnedSurvey(users, { type: "app", status: "paused" });
+    await user.login();
+    const dialog = await openDialogFromList(page, workspaceId);
+    await linkSwitch(dialog).click();
+    const link = await dialog.getByRole("textbox", { name: "Preview link" }).inputValue();
+
+    const reviewer = await openAsReviewer(browser, link);
+    const question = reviewer.getByText(REVIEW_SURVEY.arrival.en);
+    await expect(question).toBeVisible({ timeout: PAGE_TIMEOUT });
+    await expect(reviewer.getByText("Your web app")).toBeVisible();
+    // A click on the site closes the widget for good, as it does live.
+    await reviewer.locator("#preview-survey-base").click({ position: { x: 20, y: 20 } });
+    await expect(question).toBeHidden();
+    await reviewer.getByRole("button", { name: "Restart" }).click();
+    await expect(question).toBeVisible();
+
+    await reviewer.getByRole("button", { name: "Mobile preview" }).click();
+    await expect(reviewer.getByTestId("mobile-preview-container")).toBeVisible();
+    await expect(question).toBeVisible();
+
+    await reviewer.getByRole("button", { name: "Close survey" }).click();
+    await expect(question).toBeHidden();
+    await reviewer.getByRole("button", { name: "Restart" }).click();
+    await expect(question).toBeVisible();
+
+    // On a phone the page itself is the site: no frame to switch.
+    await reviewer.setViewportSize({ width: 390, height: 844 });
+    await expect(reviewer.getByRole("button", { name: "Mobile preview" })).toBeHidden();
+    await expect(question).toBeVisible();
+    expect(await countTraces(surveyId)).toEqual({ responses: 0, displays: 0 });
+  });
+
+  test("a read-only member opens the preview and copies the link, but can't change it", async ({
+    page,
+    browser,
+    context,
+    users,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const { user, workspaceId, surveyId } = await seedOwnedSurvey(users);
+    await user.login();
+    const link = await turnOnLink(page, surveyId);
+
+    // The same person, now a member who may only read the workspace, on a survey nobody owns.
+    const { organizationId } = await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId } });
+    await prisma.survey.update({ where: { id: surveyId }, data: { ownerId: null } });
+    await prisma.membership.update({
+      where: { userId_organizationId: { userId: user.id, organizationId } },
+      data: { role: "member" },
+    });
+    await prisma.team.create({
+      data: {
+        name: "Reviewers",
+        organizationId,
+        teamUsers: { create: { userId: user.id, role: "contributor" } },
+        workspaceTeams: { create: { workspaceId, permission: "read" } },
+      },
+    });
+
+    const dialog = await openDialogFromList(page, workspaceId);
+    await expect(linkSwitch(dialog)).toBeChecked();
+    await expect(linkSwitch(dialog)).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Reset link" })).toBeDisabled();
+    await dialog.getByRole("button", { name: "About who can change the preview link" }).hover();
+    await expect(
+      page.getByRole("tooltip", { name: "Only people who can edit this survey can change the preview link." })
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Copy", exact: true }).click();
+    await expect(page.getByText("Copied to clipboard")).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+
+    const openPreview = dialog.getByRole("link", { name: "Open preview" });
+    const [preview] = await Promise.all([context.waitForEvent("page"), openPreview.click()]);
+    await expect(preview.getByText(REVIEW_SURVEY.arrival.en)).toBeVisible({ timeout: PAGE_TIMEOUT });
+
+    // The signed-in address opens nothing for someone who isn't signed in.
+    const outsider = await openAsReviewer(browser, preview.url());
+    await expect(outsider).toHaveURL(/\/auth\/login/, { timeout: PAGE_TIMEOUT });
+  });
+
+  test("the summary's eye opens the same dialog for a closed survey", async ({ page, context, users }) => {
+    const { user, workspaceId, surveyId } = await seedOwnedSurvey(users, {
+      type: "app",
+      status: "completed",
+    });
+    await user.login();
+    await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/summary`);
+    const dialog = page.getByRole("dialog", { name: "Preview survey" });
+    await clickUntilVisible(
+      page.getByRole("toolbar").getByRole("button", { name: "Preview", exact: true }),
+      dialog
+    );
+    await expect(dialog.getByText(`${SURVEY_NAME} · Closed`)).toBeVisible();
+
+    // The link stays off: the preview opens for the member all the same.
+    const openPreview = dialog.getByRole("link", { name: "Open preview" });
+    const [preview] = await Promise.all([context.waitForEvent("page"), openPreview.click()]);
+    await expect(preview.getByText(REVIEW_SURVEY.arrival.en)).toBeVisible({ timeout: PAGE_TIMEOUT });
+    expect(await prisma.surveyPreviewLink.count({ where: { surveyId } })).toBe(0);
+  });
+});
