@@ -234,10 +234,10 @@ describe("ResponseQueue", () => {
 
     // Use a state that actually mutates on updateResponseId/updateDisplayId
     const offlineState = getSurveyState();
-    offlineState.updateResponseId = vi.fn((id: string) => {
+    offlineState.updateResponseId = vi.fn<SurveyState["updateResponseId"]>((id) => {
       offlineState.responseId = id;
     });
-    offlineState.updateDisplayId = vi.fn((id: string) => {
+    offlineState.updateDisplayId = vi.fn<SurveyState["updateDisplayId"]>((id) => {
       offlineState.displayId = id;
     });
 

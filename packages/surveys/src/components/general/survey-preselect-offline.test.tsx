@@ -1,5 +1,10 @@
+import {
+  apiClientMocks as api,
+  resetSurveyServices,
+  offlineStorageMocks as storage,
+} from "./__mocks__/survey-services";
 import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { buildSurvey, i18n, navButton, renderSurvey, screen } from "./__fixtures__/rendered-survey";
 
 /**
@@ -8,54 +13,7 @@ import { buildSurvey, i18n, navButton, renderSurvey, screen } from "./__fixtures
  * already ran pre-selected. Real survey tree; only storage and the API are mocked.
  */
 
-const storage = vi.hoisted(() => ({
-  addPendingResponse: vi.fn(),
-  countPendingResponses: vi.fn(),
-  getPendingResponses: vi.fn(),
-  removePendingResponse: vi.fn(),
-  clearSurveyProgress: vi.fn(),
-  getSurveyProgress: vi.fn(),
-  patchSurveyProgressSnapshot: vi.fn(),
-  saveSurveyProgress: vi.fn(),
-}));
-
-const api = vi.hoisted(() => ({
-  createDisplay: vi.fn(),
-  createResponse: vi.fn(),
-  updateResponse: vi.fn(),
-  getResponseIdByDisplayId: vi.fn(),
-}));
-
-vi.mock("@/lib/api-client", () => ({
-  ApiClient: vi.fn(function ApiClient() {
-    return api;
-  }),
-}));
-
-vi.mock("@/lib/offline-storage", () => ({
-  ...storage,
-  countPendingResponsesStrict: storage.countPendingResponses,
-  getPendingResponsesStrict: storage.getPendingResponses,
-  removePendingResponseStrict: storage.removePendingResponse,
-}));
-
-vi.mock("@/lib/use-online-status", () => ({ useOnlineStatus: () => true }));
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  storage.addPendingResponse.mockResolvedValue(1);
-  storage.countPendingResponses.mockResolvedValue(0);
-  storage.getPendingResponses.mockResolvedValue([]);
-  storage.removePendingResponse.mockResolvedValue(undefined);
-  storage.clearSurveyProgress.mockResolvedValue(undefined);
-  storage.getSurveyProgress.mockResolvedValue(null);
-  storage.patchSurveyProgressSnapshot.mockResolvedValue(undefined);
-  storage.saveSurveyProgress.mockResolvedValue(undefined);
-  api.createDisplay.mockResolvedValue({ ok: true, data: { id: "display-created" } });
-  api.createResponse.mockResolvedValue({ ok: true, data: { id: "response-created" } });
-  api.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
-  api.getResponseIdByDisplayId.mockResolvedValue({ ok: true, data: { responseId: null } });
-});
+beforeEach(resetSurveyServices);
 
 afterEach(() => {
   cleanup();

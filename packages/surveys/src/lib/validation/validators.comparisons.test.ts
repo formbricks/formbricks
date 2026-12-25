@@ -1,14 +1,8 @@
-import type { TFunction } from "i18next";
-import { describe, expect, test, vi } from "vitest";
+import { mockT } from "./__mocks__/translation";
+import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { validators } from "./validators";
-
-// Mock translation function - just return the key for testing
-const mockTFn = vi.fn((key: string) => {
-  return key;
-});
-const mockT = mockTFn as unknown as TFunction;
 
 describe("validators", () => {
   describe("isLessThan", () => {

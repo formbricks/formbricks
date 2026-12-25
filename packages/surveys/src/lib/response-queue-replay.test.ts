@@ -10,6 +10,7 @@ import {
 } from "./offline-storage";
 import { serializeSurveyState } from "./response-payload";
 import { ResponseQueue, _syncLocks } from "./response-queue";
+import type { QueueConfig } from "./response-queue-state";
 import { SurveyState } from "./survey-state";
 
 afterEach(() => {
@@ -36,7 +37,7 @@ const setupReplay = async (surveyId: string) => {
     retryAttempts: 1,
     persistOffline: true,
     surveyId,
-    onResponseCreated: vi.fn(),
+    onResponseCreated: vi.fn<NonNullable<QueueConfig["onResponseCreated"]>>(),
   };
   const live = new SurveyState(surveyId);
   live.updateDisplayId("new-display");
@@ -279,7 +280,7 @@ test.each([
     createdAt: 1,
   });
   vi.spyOn(ApiClient.prototype, "createResponse").mockResolvedValue(ok({ id: "response", quotaFull: false }));
-  const onResponseSendingFinished = vi.fn();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const queue = new ResponseQueue(
     {
       appUrl: "http://localhost",
@@ -312,7 +313,7 @@ test("a single-use link reopened for another user sends queued pages as the user
     .spyOn(ApiClient.prototype, "createResponse")
     .mockResolvedValue(ok({ id: "first-response", quotaFull: false }));
   const update = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
-  const onResponseSendingFinished = vi.fn();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const live = new SurveyState(surveyId, { singleUseId: "link", userId: "second" });
   const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
 
@@ -342,7 +343,7 @@ test("a finished response the server accepted is reported even if its queued cop
   vi.spyOn(IDBObjectStore.prototype, "delete").mockImplementationOnce(() => {
     throw new Error("Delete failed");
   });
-  const onResponseSendingFinished = vi.fn();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
 
   const result = await new ResponseQueue(
@@ -367,7 +368,7 @@ test("a queued page updates the response its single-use link already has, whoeve
   });
   const create = vi.spyOn(ApiClient.prototype, "createResponse");
   const update = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
-  const onResponseSendingFinished = vi.fn();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const live = new SurveyState(surveyId, {
     singleUseId: "link",
     userId: "second",
