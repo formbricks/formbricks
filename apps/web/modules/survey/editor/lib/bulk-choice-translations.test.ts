@@ -1,10 +1,21 @@
+import { buildSavedSurvey } from "./__mocks__/saved-survey.mock";
 import { expect, test } from "vitest";
-import type { TSurveyElementChoice } from "@formbricks/types/surveys/elements";
+import { jsonByteLength } from "@formbricks/types/surveys/copied-options-fill";
+import {
+  type TSurveyElementChoice,
+  TSurveyElementTypeEnum,
+  type TSurveyMultipleChoiceElement,
+} from "@formbricks/types/surveys/elements";
 import {
   SURVEY_SAVE_MAX_BODY_BYTES,
   SURVEY_SAVE_MAX_STRING_LENGTH,
 } from "@/app/api/internal/surveys/[surveyId]/lib/limits";
-import { applyChoiceTranslations, getEditableChoices } from "./bulk-choice-translations";
+import { withFilledCodes } from "./blocks";
+import {
+  applyChoiceTranslations,
+  getBulkEditSizeError,
+  getEditableChoices,
+} from "./bulk-choice-translations";
 import { NO_ELEMENT_LOCK, getElementLock } from "./published-lock";
 
 const choices: TSurveyElementChoice[] = [
@@ -24,7 +35,6 @@ test("updates only the selected translation by position, including blanks and re
     choices,
     carriedIds,
     original,
-    draftBytes: 1000,
     languageCode: "de",
     content: "Gleich\n\nGleich",
     lock: NO_ELEMENT_LOCK,
@@ -43,7 +53,6 @@ test("updates only the selected translation by position, including blanks and re
 const edit = {
   choices,
   carriedIds,
-  draftBytes: 1000,
   original: getEditableChoices(choices, carriedIds),
   languageCode: "fr",
   content: "\r\nBleu\r\n",
@@ -95,12 +104,6 @@ test("an individual unlock on a published survey never enables bulk translation"
   expect(applyChoiceTranslations({ ...edit, lock: getElementLock(published, "new") })).toBe("locked");
 });
 
-test("checks the draft save limit per translated option", () => {
-  const longest = "a".repeat(SURVEY_SAVE_MAX_STRING_LENGTH);
-  expect(applyChoiceTranslations({ ...edit, content: longest + "\nBleu\nVert" })).toBeInstanceOf(Array);
-  expect(applyChoiceTranslations({ ...edit, content: longest + "a\nBleu\nVert" })).toBe("tooLong");
-});
-
 test("keeps rows distinct even in a draft with repeated option IDs", () => {
   const repeated = choices.with(2, { ...choices[2], id: "a" });
   const result = applyChoiceTranslations({
@@ -119,12 +122,48 @@ test("keeps rows distinct even in a draft with repeated option IDs", () => {
   ]);
 });
 
-test("counts the change in UTF-8 bytes against the whole draft save limit", () => {
-  const content = "Rougeé\nBleu\nVert";
-  expect(
-    applyChoiceTranslations({ ...edit, content, draftBytes: SURVEY_SAVE_MAX_BODY_BYTES - 2 })
-  ).toBeInstanceOf(Array);
-  expect(applyChoiceTranslations({ ...edit, content, draftBytes: SURVEY_SAVE_MAX_BODY_BYTES - 1 })).toBe(
-    "tooLarge"
+const source: TSurveyMultipleChoiceElement = {
+  id: "source",
+  type: TSurveyElementTypeEnum.MultipleChoiceSingle,
+  required: true,
+  headline: { default: "Choose a color" },
+  choices: choices.slice(1, 4),
+};
+const draft = withFilledCodes(
+  buildSavedSurvey({
+    blocks: [{ id: "colors", name: "Colors", elements: [source] }],
+  })
+);
+
+test("checks the draft save limit per translated option", () => {
+  const translated = (length: number) =>
+    source.choices.with(0, { id: "a", label: { default: "Red", fr: "a".repeat(length) } });
+  expect(getBulkEditSizeError(draft, "source", translated(SURVEY_SAVE_MAX_STRING_LENGTH))).toBeNull();
+  expect(getBulkEditSizeError(draft, "source", translated(SURVEY_SAVE_MAX_STRING_LENGTH + 1))).toBe(
+    "tooLong"
   );
+});
+
+test("counts UTF-8 bytes against the whole draft save limit", () => {
+  const atLimit = {
+    ...draft,
+    name: draft.name + "a".repeat(SURVEY_SAVE_MAX_BODY_BYTES - jsonByteLength(draft)),
+  };
+  expect(getBulkEditSizeError(atLimit, "source", source.choices)).toBeNull();
+  const larger = source.choices.with(0, {
+    ...source.choices[0],
+    label: { default: "Red", de: "Rot", fr: "Rougé" },
+  });
+  expect(getBulkEditSizeError(atLimit, "source", larger)).toBe("tooLarge");
+});
+
+test("includes translations copied into dependent questions in the draft size", () => {
+  const target = { ...source, id: "target", optionsCopiedFrom: source.id, choices: [] };
+  const linked = buildSavedSurvey({ blocks: [{ id: "colors", name: "Colors", elements: [source, target] }] });
+  const translated = source.choices.map((choice) => ({
+    ...choice,
+    label: { ...choice.label, fr: "x".repeat(900_000) },
+  }));
+  expect(getBulkEditSizeError(draft, "source", translated)).toBeNull();
+  expect(getBulkEditSizeError(linked, "source", translated)).toBe("tooLarge");
 });

@@ -1,9 +1,13 @@
+import { createId } from "@paralleldrive/cuid2";
 import { jsonByteLength } from "@formbricks/types/surveys/copied-options-fill";
 import type { TSurveyElementChoice } from "@formbricks/types/surveys/elements";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   SURVEY_SAVE_MAX_BODY_BYTES,
   SURVEY_SAVE_MAX_STRING_LENGTH,
 } from "@/app/api/internal/surveys/[surveyId]/lib/limits";
+import { findElementLocation, updateElementInBlock } from "./blocks";
+import { syncCarriedForwardOptions } from "./carry-forward";
 import type { TElementLock } from "./published-lock";
 import { isSpecialChoiceId } from "./special-choices";
 
@@ -34,7 +38,6 @@ type ChoiceTranslations = {
   original: TSurveyElementChoice[];
   languageCode: string;
   content: string;
-  draftBytes: number;
   lock: TElementLock;
 };
 
@@ -44,23 +47,40 @@ export const applyChoiceTranslations = ({
   carriedIds,
   languageCode,
   content,
-  draftBytes,
   lock,
-}: ChoiceTranslations): TSurveyElementChoice[] | "count" | "stale" | "locked" | "tooLong" | "tooLarge" => {
+}: ChoiceTranslations): TSurveyElementChoice[] | "count" | "stale" | "locked" => {
   if (lock.isActive) return "locked";
   const current = getEditableChoices(choices, carriedIds);
   if (haveChoicesChanged(current, original, languageCode)) return "stale";
 
   const lines = content.split(/\r?\n/, original.length + 1);
   if (lines.length !== original.length) return "count";
-  if (lines.some((line) => line.length > SURVEY_SAVE_MAX_STRING_LENGTH)) return "tooLong";
   // IDs and order match the opening rows. Drafts can still contain duplicate IDs.
   let row = 0;
-  const updated = choices.map((choice) => {
+  return choices.map((choice) => {
     if (!isEditable(choice.id, carriedIds)) return choice;
     const text = lines[row++];
     return { ...choice, label: { ...choice.label, [languageCode]: text } };
   });
-  const growth = jsonByteLength(updated) - jsonByteLength(choices);
-  return draftBytes + growth > SURVEY_SAVE_MAX_BODY_BYTES ? "tooLarge" : updated;
+};
+
+// Preview the same update as ElementsView. A source label can be repeated in several later questions.
+export const getBulkEditSizeError = (
+  survey: TSurvey,
+  elementId: string,
+  choices: TSurveyElementChoice[]
+): "tooLarge" | "tooLong" | "stale" | null => {
+  if (
+    choices.some(({ label }) =>
+      Object.values(label).some((text) => text.length > SURVEY_SAVE_MAX_STRING_LENGTH)
+    )
+  ) {
+    return "tooLong";
+  }
+  const { blockId } = findElementLocation(survey, elementId);
+  if (!blockId) return "stale";
+  const update = updateElementInBlock(survey, blockId, elementId, { choices });
+  if (!update.ok) return "stale";
+  const draft = syncCarriedForwardOptions(update.data, createId);
+  return jsonByteLength(draft) > SURVEY_SAVE_MAX_BODY_BYTES ? "tooLarge" : null;
 };

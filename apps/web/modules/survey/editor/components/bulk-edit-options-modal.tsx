@@ -7,7 +7,6 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import { TI18nString } from "@formbricks/types/i18n";
-import { jsonByteLength } from "@formbricks/types/surveys/copied-options-fill";
 import { TSurveyMultipleChoiceElement } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
@@ -19,6 +18,7 @@ import { createI18nString } from "@/lib/i18n/utils";
 import { findElementLocation } from "@/modules/survey/editor/lib/blocks";
 import {
   applyChoiceTranslations,
+  getBulkEditSizeError,
   getEditableChoices,
   haveChoicesChanged,
 } from "@/modules/survey/editor/lib/bulk-choice-translations";
@@ -104,7 +104,7 @@ export const BulkEditOptionsModal = ({
   const [selectedLanguageCode, setSelectedLanguageCode] = useState("default");
   const optionLines = (code: string) => original.map((choice) => choice.label[code] ?? "").join("\n");
   const form = useForm({ defaultValues: { options: optionLines("default") } });
-  const setValidationError = (message: string) => form.setError("options", { message });
+  const [validationError, setValidationError] = useState<string | null>(null);
   const isTranslation = selectedLanguageCode !== "default";
   const canTranslate =
     !lock.isActive &&
@@ -169,6 +169,21 @@ export const BulkEditOptionsModal = ({
   };
 
   const save = (choices: TSurveyMultipleChoiceElement["choices"]) => {
+    const error = getBulkEditSizeError(localSurvey, element.id, choices);
+    if (error === "tooLarge") {
+      setValidationError(
+        t("workspace.surveys.edit.bulk_translate_size", { max: SURVEY_SAVE_MAX_BODY_BYTES / (1024 * 1024) })
+      );
+      return;
+    }
+    if (error === "tooLong") {
+      setValidationError(t("common.use_at_most_characters", { max: SURVEY_SAVE_MAX_STRING_LENGTH }));
+      return;
+    }
+    if (error === "stale") {
+      setValidationError(t("workspace.surveys.edit.bulk_translate_stale"));
+      return;
+    }
     onSave(choices);
     onClose();
     toast.success(t("workspace.surveys.edit.changes_saved"));
@@ -184,7 +199,6 @@ export const BulkEditOptionsModal = ({
         original,
         languageCode: selectedLanguageCode,
         content: textareaValue,
-        draftBytes: jsonByteLength(localSurvey),
         lock,
       });
       if (
@@ -194,12 +208,6 @@ export const BulkEditOptionsModal = ({
         result === "locked"
       ) {
         setValidationError(t("workspace.surveys.edit.bulk_translate_stale"));
-      } else if (result === "tooLarge") {
-        setValidationError(
-          t("workspace.surveys.edit.bulk_translate_size", { max: SURVEY_SAVE_MAX_BODY_BYTES / (1024 * 1024) })
-        );
-      } else if (result === "tooLong") {
-        setValidationError(t("common.use_at_most_characters", { max: SURVEY_SAVE_MAX_STRING_LENGTH }));
       } else if (result === "count") {
         setValidationError(t("workspace.surveys.edit.bulk_translate_count", { total: original.length }));
       } else {
@@ -249,6 +257,7 @@ export const BulkEditOptionsModal = ({
             onValueChange={(code) => {
               setSelectedLanguageCode(code);
               form.reset({ options: optionLines(code) });
+              setValidationError(null);
             }}>
             <SelectTrigger aria-label={t("common.language")}>
               <SelectValue />
@@ -273,9 +282,12 @@ export const BulkEditOptionsModal = ({
                 <FormControl>
                   <Textarea
                     {...field}
+                    aria-invalid={!!validationError}
+                    aria-errormessage={validationError ? "bulk-edit-error" : undefined}
+                    isInvalid={!!validationError}
                     onChange={(event) => {
                       field.onChange(event);
-                      form.clearErrors("options");
+                      setValidationError(null);
                     }}
                     onKeyDown={(event) => {
                       if (event.shiftKey && event.key === "Enter") {
@@ -288,7 +300,9 @@ export const BulkEditOptionsModal = ({
                     placeholder={description}
                   />
                 </FormControl>
-                <FormError role="alert" />
+                <FormError id="bulk-edit-error" role="alert">
+                  {validationError}
+                </FormError>
               </FormItem>
             )}
           />
