@@ -1,0 +1,145 @@
+---
+title: "Finish Later"
+description: "Let respondents leave a survey and continue it later in the same browser, with their earlier answers filled in."
+icon: "clock-rotate-left"
+---
+
+With **Allow respondents to finish later** on, a respondent who leaves a survey halfway can come back in the same
+browser. The survey opens on the first page they haven't submitted, with their earlier answers filled in and in the
+language they started in. They can go back and change earlier answers.
+
+A page counts once the respondent selects **Next**. Answers on the page they left without submitting are not kept.
+
+## Where it works
+
+| Survey                                                        | Finish later                                                                     |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| [Distributions](/surveys/link-surveys/distributions) of a link survey: Link, QR code, Social post, Website embed, Email embed | On for new ones, off for the ones you already had. Each has its own setting. |
+| Website surveys                                               | Off until you switch it on per survey. Needs the [current website script](#website-surveys). |
+| [Invite links](/surveys/link-surveys/invite-links#continue-an-unfinished-invite) | Always on, on any device, until the invite expires. The setting doesn't apply. |
+| Mobile apps                                                   | Not supported. Surveys in the iOS, Android, React Native and Flutter SDKs work as before. |
+| Older [single-use](/surveys/link-surveys/single-use-links) and [personal links](/surveys/link-surveys/personal-links) | Not supported. |
+| Links with [offline support](/surveys/link-surveys/offline-support) | Not supported. Offline support keeps progress in its own way.             |
+
+## Switch it on or off
+
+**For a link survey:** open the survey's **Distributions** tab, edit the distribution and find the **Finish later**
+card. On a Link that takes only invites the switch is locked, because invites can always be finished later.
+
+**For a website survey:** in the survey editor, open **Settings → Response options** and switch on **Allow
+respondents to finish later**.
+
+A copied survey keeps the setting. You can also read and change it through [API v3](/api-v3-reference/introduction)
+and the [MCP server](/platform/mcp/overview), as `finishLater`.
+
+## How long a response stays in progress
+
+Under **Incomplete survey responses** you choose how long a respondent can take to come back:
+
+| Choice                      | The respondent can continue                                                      |
+| --------------------------- | -------------------------------------------------------------------------------- |
+| **When the browser closes** | Until they close the browser, and for 24 hours at the latest                     |
+| **24 hours**                | For 24 hours                                                                     |
+| **1 week**                  | For 7 days. This is the default.                                                 |
+| **1 month**                 | For 30 days                                                                      |
+
+The time counts from the respondent's last submitted page, and starts again with every page they submit. Opening
+the survey doesn't extend it, and neither does an edit by your team.
+
+**When the time runs out**, nothing is deleted. The response stays as a
+[partial response](/surveys/general-features/partial-submissions), and the respondent gets an empty survey the next
+time. Someone who still has the page open can finish it.
+
+If you change the setting:
+
+- A shorter time, or switching it off, also applies to people who left earlier.
+- A longer time reaches a respondent only if they come back before their old time is over.
+- On a website, a visitor's browser picks up the change within about an hour.
+
+Pausing or closing a survey doesn't end the progress. Once it is open again, people can continue if they have time
+left.
+
+## Progress saved and Restart
+
+From page 2 on, the respondent sees **Progress saved** at the bottom of the card, next to **Restart**. The line
+shows only when their browser really can continue, so someone who blocks cookies doesn't see it.
+
+**Restart** opens the survey empty on its first page. It takes a second click on **Confirm**.
+
+- The earlier answers stay as a partial response, and nobody can continue it anymore.
+- The next answer creates a new response, so a restarted survey counts as two responses.
+- On an invite, which has only one response, Restart
+  [deletes the earlier answers](/surveys/link-surveys/invite-links#restart) instead.
+
+<Warning>
+  On a shared device, the next person in the same browser sees the earlier answers until they restart. Switch
+  Finish later off for kiosks and shared computers.
+</Warning>
+
+## When a respondent comes back
+
+- **You changed the survey.** They continue in the survey as it is now. If you added a question on a page before the
+  one they reached, they land there first.
+- **Hidden fields** keep the values the response started with. The ones in the link are ignored.
+- **`startAt` and prefilled answers** in the link are ignored too. The exception is a link with `skipPrefilled=true`,
+  like the ones in an [Email embed](/surveys/link-surveys/embed-surveys#embedding-surveys-in-emails): a click on
+  another answer replaces the earlier one and keeps the rest.
+- **A PIN or email check** comes first, before any earlier answer is shown.
+- **Displays.** Coming back doesn't count as another Display, so your completion rate stays true.
+- **Two open tabs** don't sync. The last save wins.
+
+They start with an empty survey when they finished it, deleted their cookies or website data, or use another browser
+or device.
+
+## Website surveys
+
+Finish later needs the current website script, `/js/sdk/web.umd.cjs`. Sites that load the older
+`/js/formbricks.umd.cjs` work as before, without it. See the
+[HTML snippet](/surveys/website-app-surveys/framework-guides#html).
+
+An unfinished survey shows again when its trigger fires, **even if it is set to show only once**. While the visitor
+can continue it, its Recontact options, Cooldown Period and display percentage don't count. Its trigger, segment, show
+conditions and language still do.
+
+A visitor who closes the survey doesn't see it again for the rest of the visit, in that browser tab. Going to another
+page doesn't count as closing it. Surveys opened by a
+[feedback button](/surveys/creatives/feedback-button) or shown in a [Pop-up](/surveys/creatives/pop-up) continue too.
+
+Calling `formbricks.logout()` ends the progress in that browser.
+
+## Embeds on another website
+
+A survey in a [Website embed](/surveys/link-surveys/embed-surveys) continues there. Progress is separate per website: the
+same link opened on another site, or on its own page, starts empty. This needs:
+
+- **HTTPS.** Without it, every visit to an embed starts empty. If you self-host and your public URL doesn't start with
+  `https://`, your proxy has to send the `X-Forwarded-Proto: https` header.
+- **A browser that keeps cookies in embeds.** Safari does from version 26.2. In older versions, and in browsers that
+  block these cookies, the survey works but starts empty each time.
+
+## Cookies and browser storage
+
+Add these to your cookie policy if you use Finish later. They hold a random key for the response, never the answers.
+
+| Name                                       | Where                                | Used for                           | Kept                                              |
+| ------------------------------------------ | ------------------------------------ | ---------------------------------- | ------------------------------------------------- |
+| Cookie `formbricks.in-progress.<distributionId>` | Your Formbricks domain, one per distribution | Link surveys and embeds | For the time you chose. With **When the browser closes**, it is a session cookie. |
+| Cookie `formbricks-in-progress-<surveyId>` | Your website, one per survey         | Website surveys set to **When the browser closes** | Session cookie                        |
+| Local storage `formbricks-js`, field `responsesInProgress` | Your website         | Website surveys with the other three times | For the time you chose                    |
+| Session storage `formbricks-dismissed-creatives` | Your website                   | Remembers that the visitor closed an unfinished survey. It holds the survey's ID, and no key. | Until the tab closes |
+
+- The first two and the storage field are set when the respondent submits a page without finishing, and removed when
+  they finish or restart. In a link's cookie, scripts can't read the key.
+- An Email embed's cookie also holds a signed code for the answer that was clicked. The answer can't be read from it.
+- `formbricks-js` is the script's own storage, which it uses with or without Finish later. It also uses
+  `formbricks-dismissed-creatives` for [creatives](/surveys/creatives/overview) the visitor closed.
+- The website script sends the key to your Formbricks instance at
+  `/api/v2/client/<workspaceId>/survey-continuations` to continue, and to
+  `/api/v2/client/<workspaceId>/survey-restarts` to restart. Allow both if you filter requests.
+- Invite links set no cookie and store nothing in the browser.
+
+## Deleting a response in progress
+
+You can delete a response that someone can still continue. Formbricks warns you first, also when it is one of several
+you selected. The respondent then starts with an empty survey on their next visit. An
+[invite](/surveys/link-surveys/invite-links#what-deleting-does) is deleted with its response, so its link stops working.

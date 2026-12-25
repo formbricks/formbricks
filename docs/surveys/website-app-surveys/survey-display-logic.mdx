@@ -193,6 +193,13 @@ Both control how often a user sees a survey, and both can look at the same surve
 
 **Combine them for a cadence.** Recontact Options have no notion of "3 months", so a repeating survey sets Recontact to *Keep showing while conditions match* and lets the segment supply the time window. Recontact is checked first, so *Show only once* would block the survey permanently no matter what the segment says.
 
+## Unfinished surveys
+
+With [Finish later](/surveys/general-features/finish-later#website-surveys) on, a survey the visitor left unfinished
+skips its Recontact Options, its Cooldown Period and its display percentage for as long as they can continue it. Its
+trigger, segment, show conditions and language still count. Showing it again adds no Display and doesn't start the
+Cooldown Period for other surveys. If the visitor closes it, it stays away for the rest of the visit in that tab.
+
 ## Surveys opened by a creative
 
 <Note>

@@ -190,9 +190,23 @@ How it handles changes and special questions:
   saved. Once one completes the response, the other shows "already answered" on reload.
 - **Response limit and quotas.** An unfinished invite holds no place under the survey's response limit, and a closed
   survey can't be continued. Quotas are checked on the next save.
-- **Displays.** Each time the survey is shown, also when continuing, a Display is recorded, as on every survey link.
+- **Displays.** Continuing doesn't record another Display. An invite counts one, however often the respondent comes back.
 
 Older personal links and single-use links don't continue: they start empty at the first question.
+
+Invites can always be continued until they expire. The [Finish later](/surveys/general-features/finish-later) setting
+of their Link doesn't apply to them.
+
+### Restart
+
+From page 2 on, the respondent sees **Progress saved** next to **Restart**. After a second click on **Confirm**, the
+survey opens empty on its first page, and the invite still works.
+
+<Warning>
+  An invite has only one response, so Restart **deletes the earlier answers** from it, with their uploaded files. They
+  can't be brought back. The invite, its contact and its Embedded Data stay, and so do the response's tags. Its place in
+  quotas and its Low quality mark are removed.
+</Warning>
 
 ## Embedded Data stays private
 
