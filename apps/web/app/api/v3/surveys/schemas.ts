@@ -6,6 +6,7 @@ import { ZShowConditions } from "@formbricks/types/show-conditions";
 import { ZSurveyBlockLogic, ZSurveyBlocks } from "@formbricks/types/surveys/blocks";
 import { ZUnlockedOptionText } from "@formbricks/types/surveys/elements";
 import { EXPRESSION_MAX_DEPTH } from "@formbricks/types/surveys/expressions";
+import { ZFinishLater } from "@formbricks/types/surveys/finish-later";
 import {
   MAX_START_LOGIC_RULES,
   type TSurveyType,
@@ -458,6 +459,7 @@ export const V3_DISTRIBUTION_SCALAR_KEYS = [
   "autoComplete",
   "delay",
   "showConditions",
+  "finishLater",
 ] as const;
 // App-survey distribution/targeting key sets (validated only when type === "app").
 const DISTRIBUTION_KEYS = new Set<string>([...V3_DISTRIBUTION_SCALAR_KEYS, "triggers"]);
@@ -1331,6 +1333,7 @@ const createZV3SurveyDistribution = (bound: boolean) =>
       delay: z.number().int().nonnegative().prefault(0),
       // Every plan, so deliberately outside `targeting` and its Contacts entitlement (ENG-3573).
       showConditions: ZShowConditions.prefault(null),
+      finishLater: ZFinishLater.strict().nullable().prefault(null),
       triggers: documentArray(ZV3SurveyTrigger, { max: V3_SURVEY_MAX_TRIGGERS }, bound).prefault([]),
     })
     .strict();

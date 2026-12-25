@@ -4,8 +4,8 @@ import { z } from "zod";
 export const FINISH_LATER_DURATIONS = ["browserClose", "24h", "1w", "1m"] as const;
 
 /**
- * "Allow respondents to finish later" (`GLOSSARY.md`, "Finish later"), as it is stored on a distribution.
- * Nothing stored means off.
+ * "Allow respondents to finish later" (`GLOSSARY.md`, "Finish later"), as it is stored on a distribution
+ * and, for a Website & App survey, on the survey. Nothing stored means off.
  */
 export const ZFinishLater = z.object({
   enabled: z.boolean(),

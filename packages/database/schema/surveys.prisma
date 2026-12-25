@@ -209,6 +209,10 @@ model Survey {
   /// survey on load. null = none, which is what every existing survey keeps.
   startLogic Json?
 
+  /// [FinishLater] App surveys: "Allow respondents to finish later" (ENG-8573). null = off. A link survey's
+  /// distributions have their own; this one means nothing there and is never copied to or from them.
+  finishLater Json?
+
   @@unique([id, workspaceId])
   @@index([workspaceId, updatedAt])
   @@index([workspaceId, ownerId])

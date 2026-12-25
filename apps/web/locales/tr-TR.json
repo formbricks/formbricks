@@ -6350,7 +6350,9 @@
         "duration_24_hours": "24 saat",
         "duration_browser_close": "Tarayıcı kapatıldığında",
         "duration_description": "Katılımcının son yanıtından itibaren, yanıtın ne kadar süre boyunca devam ediyor durumunda kalacağı. Bu sürenin sonunda yanıt, kısmi yanıt olarak saklanır.",
+        "needs_website_script": "Bunun için yeni web sitesi betiği gerekiyor. Mobil uygulamalarda çalışmaz.",
         "shared_device_hint": "Paylaşılan bir cihazda, sonraki kişi anketi yeniden başlatana kadar önceki yanıtları görür. Kiosklar ve paylaşılan bilgisayarlar için bu ayarı kapat.",
+        "shows_again": "Yarım bırakılan bir anket, yalnızca bir kez gösterilecek şekilde ayarlanmış olsa veya yeniden gösterim için bir bekleme süresi geçerli olsa bile tekrar gösterilebilir.",
         "title": "Daha sonra tamamla"
       },
       "import": {

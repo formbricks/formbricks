@@ -1,7 +1,8 @@
 type: object
 description: >-
   "Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the
-  same browser. Survey invites can always be continued until they expire, whatever this says.
+  same browser. Each distribution of a link survey has its own, and an app survey has one in its
+  `distribution` object. Survey invites can always be continued until they expire, whatever this says.
 required:
   - enabled
   - duration

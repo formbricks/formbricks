@@ -6350,7 +6350,9 @@
         "duration_24_hours": "24 timmar",
         "duration_browser_close": "När webbläsaren stängs",
         "duration_description": "Hur länge ett svar räknas som pågående, räknat från respondentens senaste svar. Därefter sparas det som ett delvis ifyllt svar.",
+        "needs_website_script": "Det här kräver det nya webbplatsskriptet. Det fungerar inte i mobilappar.",
         "shared_device_hint": "På en delad enhet ser nästa person de tidigare svaren tills personen börjar om med enkäten. Stäng av detta för kiosker och delade datorer.",
+        "shows_again": "En enkät som inte har slutförts kan visas igen, även om den är inställd på att bara visas en gång eller om en väntetid gäller.",
         "title": "Slutför senare"
       },
       "import": {

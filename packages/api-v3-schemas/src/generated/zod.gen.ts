@@ -394,6 +394,16 @@ export const zFeedbackRecordTopicAssignments = z.strictObject({
 export type FeedbackRecordTopicAssignmentsZodType = z.infer<typeof zFeedbackRecordTopicAssignments>;
 
 /**
+ * "Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser. Each distribution of a link survey has its own, and an app survey has one in its `distribution` object. Survey invites can always be continued until they expire, whatever this says.
+ */
+export const zFinishLater = z.strictObject({
+  enabled: z.boolean(),
+  duration: z.enum(["browserClose", "24h", "1w", "1m"]),
+});
+
+export type FinishLaterZodType = z.infer<typeof zFinishLater>;
+
+/**
  * Custom CSS **source** as a caller writes it (ENG-3641). Both keys are required. `light` is base CSS that applies in both appearances; `dark` adds overrides on top of it when the survey renders dark. `null`, an empty string or whitespace means "no CSS" for that field. Source only: compiled output and the processor version are computed by the server on every write, and a request that supplies either is rejected. The combined source is limited to 100 000 UTF-8 bytes for a workspace and 20 000 for a survey; larger CSS is a **422** with error code `source_too_large`.
  */
 export const zCustomCssInput = z.strictObject({
@@ -464,16 +474,6 @@ export const zDistributionRecaptcha = z.strictObject({
 });
 
 export type DistributionRecaptchaZodType = z.infer<typeof zDistributionRecaptcha>;
-
-/**
- * "Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser. Survey invites can always be continued until they expire, whatever this says.
- */
-export const zFinishLater = z.strictObject({
-  enabled: z.boolean(),
-  duration: z.enum(["browserClose", "24h", "1w", "1m"]),
-});
-
-export type FinishLaterZodType = z.infer<typeof zFinishLater>;
 
 /**
  * How the distribution's link looks when it is shared (its link preview). `title` and `description` are maps keyed by the survey's language codes, like the survey's own text; a key that isn't one of the survey's languages answers **422**, and the default language's key is required whenever a map is sent. A field left out falls back to the survey's name and description.

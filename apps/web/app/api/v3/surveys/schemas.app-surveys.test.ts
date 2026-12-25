@@ -97,6 +97,27 @@ describe("ZV3CreateSurveyBody", () => {
     ).toBe(false);
   });
 
+  test("takes Finish later in distribution, off when it isn't sent (ENG-8573)", () => {
+    const finishLaterOf = (distribution: Record<string, unknown>) =>
+      ZV3CreateSurveyBody.parse({ ...validCreateBody, type: "app", distribution }).distribution?.finishLater;
+
+    expect(finishLaterOf({ finishLater: { enabled: true, duration: "24h" } })).toEqual({
+      enabled: true,
+      duration: "24h",
+    });
+    expect(finishLaterOf({})).toBeNull();
+  });
+
+  test.each([
+    ["a time that isn't offered", { enabled: true, duration: "1y" }],
+    ["half a setting", { enabled: true }],
+    ["an unknown key", { enabled: true, duration: "1w", days: 3 }],
+  ])("rejects Finish later with %s (ENG-8573)", (_case, finishLater) => {
+    const body = { ...validCreateBody, type: "app", distribution: { finishLater } };
+
+    expect(ZV3CreateSurveyBody.safeParse(body).success).toBe(false);
+  });
+
   test("rejects distribution and targeting on link surveys", () => {
     const result = ZV3CreateSurveyBody.safeParse({
       ...validCreateBody,

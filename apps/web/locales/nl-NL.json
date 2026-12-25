@@ -6350,7 +6350,9 @@
         "duration_24_hours": "24 uur",
         "duration_browser_close": "Wanneer de browser wordt gesloten",
         "duration_description": "Hoelang een reactie in uitvoering blijft, gerekend vanaf het laatste antwoord van de respondent. Daarna wordt deze als gedeeltelijke reactie bewaard.",
+        "needs_website_script": "Hiervoor is het nieuwe websitescript nodig. Dit werkt niet in mobiele apps.",
         "shared_device_hint": "Op een gedeeld apparaat ziet de volgende persoon de eerdere antwoorden totdat die de enquête opnieuw start. Schakel dit uit voor kiosken en gedeelde computers.",
+        "shows_again": "Een onvoltooide enquête kan opnieuw verschijnen, ook als deze is ingesteld om slechts één keer te verschijnen of als er een wachttijd geldt.",
         "title": "Later afmaken"
       },
       "import": {
