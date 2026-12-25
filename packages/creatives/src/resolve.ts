@@ -53,7 +53,7 @@ export interface TResolveResult {
  * A link survey opens in the language the site set; the link page falls back as it always does (to the
  * browser's language when the survey uses it, then the default).
  */
-const withVisitorLanguage = (
+export const withVisitorLanguage = (
   destination: TCreativeDestination,
   visitor: TVisitorLanguage | undefined
 ): TCreativeDestination => {
@@ -80,6 +80,16 @@ const toView = (
     return own?.trim() ? own : (text?.[fallback] ?? "");
   };
 
+  // Explicit switches (ADR 0108): a creative whose type, Destination kind or way of opening a survey this
+  // script doesn't know is skipped, never drawn as another. Kept small for the old script's size budget.
+  const destination = creative.destination as { type: string; opensAs?: string } | null;
+  if (
+    destination &&
+    destination.type !== "link" &&
+    (destination.type !== "survey" || (destination.opensAs !== "popup" && destination.opensAs !== "newTab"))
+  ) {
+    return null;
+  }
   if (creative.type === "feedbackButton") {
     if (!creative.destination) return null;
     return {
@@ -93,6 +103,8 @@ const toView = (
     };
   }
 
+  // oxlint-disable-next-line typescript/no-unnecessary-condition -- a newer server can send a type this script doesn't know
+  if (creative.type !== "banner") return null;
   const { message, button, dismissible, accessibleName } = creative.content;
   if (button && !creative.destination) return null;
   const runs = message[code] as TCreativeTextRun[] | undefined;
@@ -110,10 +122,10 @@ const toView = (
   };
 };
 
-const toTime = (iso: string | null): number | null => (iso === null ? null : Date.parse(iso));
+export const toTime = (iso: string | null): number | null => (iso === null ? null : Date.parse(iso));
 
 /** Not before its start time and not at or after its end time; either may be unset. */
-const isWithinSchedule = (startAt: number | null, endAt: number | null, now: number): boolean =>
+export const isWithinSchedule = (startAt: number | null, endAt: number | null, now: number): boolean =>
   !(startAt !== null && startAt > now) && !(endAt !== null && endAt <= now);
 
 /**
@@ -135,7 +147,10 @@ const opensNothing = (
 };
 
 /** This page shows it: on a page view or on one of its actions the page tracked, if its Show when holds. */
-const matchesPage = (creative: TCreativePayload, page: TCreativePage): boolean => {
+export const matchesPage = (
+  creative: Pick<TCreativePayload, "triggers" | "conditions"> & { showOn: string },
+  page: TCreativePage
+): boolean => {
   if (creative.showOn === "action" && !creative.triggers.some((name) => page.firedActions?.has(name))) {
     return false;
   }

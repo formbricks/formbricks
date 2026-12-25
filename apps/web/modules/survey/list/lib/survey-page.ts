@@ -8,6 +8,7 @@ import { DatabaseError, InvalidInputError } from "@formbricks/types/errors";
 import type { TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { type TSurveyVisibilityFilter, buildSurveyAccessWhere } from "@/lib/survey/visibility/predicate";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { zPostgresText } from "@/lib/utils/postgres-text";
 import { buildWhereClause } from "@/modules/survey/lib/utils";
 import type { TSurvey } from "../types/surveys";
@@ -446,7 +447,7 @@ export async function getSurveyListPage(
     }
 
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error getting paginated surveys");
+      logger.error({ err: loggableError(error) }, "Error getting paginated surveys");
       throw new DatabaseError(error.message);
     }
 

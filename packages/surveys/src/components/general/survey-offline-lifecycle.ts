@@ -11,7 +11,7 @@ import { type TPreselectionState, createPreselectionState } from "@/lib/preselec
 import { useResponseProvenance } from "@/lib/response-provenance";
 import { ResponseQueue } from "@/lib/response-queue";
 import { getRestorableHistory } from "@/lib/survey-navigation";
-import { SurveyState } from "@/lib/survey-state";
+import { SurveyState, isSameRespondent } from "@/lib/survey-state";
 import type { useSurveyDisplayLifecycle } from "./survey-display-lifecycle";
 import type { useSurveyDisplaySession } from "./survey-display-session";
 import type { useSurveyInteractionState } from "./survey-interaction-state";
@@ -37,9 +37,6 @@ type TUseSurveyOfflineLifecycleInputs = Readonly<{
   readonly persistSurveyStateSnapshot: ReturnType<typeof useSurveyStartState>["persistSurveyStateSnapshot"];
   readonly setBlockId: ReturnType<typeof useSurveyDisplaySession>["setBlockId"];
   readonly responseQueue: ResponseQueue | null;
-  readonly setIsResponseSendingFinished: ReturnType<
-    typeof useSurveyInteractionState
-  >["setIsResponseSendingFinished"];
   readonly isSurveyFinished: ReturnType<typeof useSurveyInteractionState>["isSurveyFinished"];
   readonly setSelectedLanguage: ReturnType<typeof useSurveyInteractionState>["setSelectedLanguage"];
   readonly history: string[];
@@ -71,7 +68,6 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
     persistSurveyStateSnapshot,
     setBlockId,
     responseQueue,
-    setIsResponseSendingFinished,
     isSurveyFinished,
     setSelectedLanguage,
     history,
@@ -147,7 +143,8 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
       const pendingCount = responseQueue ? await responseQueue.loadPersistedQueue() : 0;
 
       // If the survey is fully complete (no pending responses + finished), discard stale
-      // progress and start fresh instead of restoring to the ending card.
+      // progress and start fresh instead of restoring to the ending card. Whoever saved it: nothing is
+      // left to restore or send, so another respondent's answers needn't stay in this browser either.
       const isFinished = (entry: TSurveyProgress) => isFinishedProgress(localSurvey, entry);
       if (pendingCount === 0 && isFinished(progress)) {
         await clearSurveyProgress(survey.id, isFinished);
@@ -157,6 +154,13 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
 
       if (pendingCount > 0) {
         setPendingSyncCount(pendingCount);
+      }
+
+      // Another link of this survey was used in this browser: start empty instead of showing, and
+      // writing to, that respondent's answers. Their queued answers are still sent (`prepareReplay`).
+      if (surveyState && !isSameRespondent(progress.surveyStateSnapshot, surveyState)) {
+        setProgressRestored(true);
+        return;
       }
 
       /*
@@ -241,10 +245,6 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
           // A replay can finish while the respondent is still answering. Keep their current
           // position and answers for the next reload, just as we do on mount.
           await clearSurveyProgress(survey.id, (progress) => isFinishedProgress(localSurvey, progress));
-
-          if (result.syncedCount > 0) {
-            setIsResponseSendingFinished(true);
-          }
         }
       } finally {
         isSyncingRef.current = false;
@@ -260,7 +260,6 @@ export function useSurveyOfflineLifecycle(inputs: TUseSurveyOfflineLifecycleInpu
     localSurvey,
     survey.id,
     setIsSyncing,
-    setIsResponseSendingFinished,
     setPendingSyncCount,
   ]);
 

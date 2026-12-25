@@ -15,6 +15,7 @@ import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
 import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
 import { getSurveyCardLogo } from "@/modules/brand-kits/lib/logo-placement";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { hasVisibleSurveyLogo } from "@/modules/survey/lib/survey-look";
 import { CustomScriptsInjector } from "@/modules/survey/link/components/custom-scripts-injector";
 import { LinkSurveyWrapper } from "@/modules/survey/link/components/link-survey-wrapper";
 import { OfflineAlert } from "@/modules/survey/link/components/offline-alert";
@@ -67,6 +68,11 @@ export interface SurveyClientWrapperProps {
   readonly customCss?: TRendererCustomCss;
   /** The creative that opened this survey, already checked server-side from `?creativeId=` (ENG-4001). */
   readonly creativeId?: string;
+  /**
+   * The distribution whose link opened this survey (ADR 0113), sent with the display and every save. The
+   * server checks it on each and refuses them once it isn't open.
+   */
+  readonly distributionId?: string;
   /** The app's release version, which the survey renderer is loaded under. */
   readonly rendererVersion?: string;
 }
@@ -100,6 +106,7 @@ export const SurveyClientWrapper = ({
   continuedResponse,
   customCss,
   creativeId,
+  distributionId,
   rendererVersion,
 }: SurveyClientWrapperProps) => {
   const { t } = useTranslation();
@@ -222,7 +229,7 @@ export const SurveyClientWrapper = ({
   };
   const jsSurvey = useMemo(() => toJsWorkspaceStateSurvey(survey), [survey]);
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
-  const hasLogo = !styling.isLogoHidden && !!(styling.logo?.url || workspace.logo?.url);
+  const hasLogo = hasVisibleSurveyLogo(styling, workspace.logo);
   // The kit's logo placement (ENG-7668): "On the card" hands the logo to the survey card. Embedded surveys
   // show no logo, as before.
   const cardLogo = isEmbed
@@ -320,6 +327,7 @@ export const SurveyClientWrapper = ({
           styling={styling}
           customCss={customCss}
           creativeId={creativeId}
+          distributionId={distributionId}
           rendererVersion={rendererVersion}
           languageCode={languageCode}
           onLanguageChange={setCurrentLanguageCode}

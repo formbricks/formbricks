@@ -52,8 +52,15 @@ import { countBrandKitWorkflows, moveWorkflowSteps } from "./workflow-usage";
  * kit of another organization is not found.
  */
 
-/** A fresh kit: Formbricks' default theme, unlocked (decision ENG-7132), the page font on, like the trigger's. */
-const NEW_KIT_STYLING: TWorkspaceStyling = { allowStyleOverwrite: true, pageFont: true };
+// The shared brand color must clear 3:1 on both cards. Keep existing kits on their saved colors or fallbacks.
+const NEW_KIT_BRAND_COLOR = "#2563eb";
+export const NEW_KIT_STYLING: TWorkspaceStyling = {
+  allowStyleOverwrite: true,
+  pageFont: true,
+  brandColor: { light: NEW_KIT_BRAND_COLOR },
+  buttonBgColor: { light: NEW_KIT_BRAND_COLOR },
+  progressIndicatorBgColor: { light: NEW_KIT_BRAND_COLOR },
+};
 
 const summarySelect = {
   id: true,
@@ -64,7 +71,8 @@ const summarySelect = {
   availability: true,
   defaultForOrganization: { select: { id: true } },
   defaultForWorkspaces: { select: { id: true, name: true }, orderBy: { name: "asc" } },
-  _count: { select: { surveys: true } },
+  // Only a Pop-up names a kit on its creative row (ADR 0109).
+  _count: { select: { surveys: true, creatives: true } },
 } as const;
 
 type TSummaryRow = BrandKitGetPayload<{ select: typeof summarySelect }>;
@@ -83,6 +91,7 @@ const toSummary = (row: TSummaryRow, workflowCounts: TWorkflowCounts): TBrandKit
   defaultForWorkspaces: row.defaultForWorkspaces,
   surveyCount: row._count.surveys,
   workflowCount: workflowCounts.get(row.id) ?? 0,
+  popupCount: row._count.creatives,
 });
 
 const detailSelect = {
@@ -492,6 +501,8 @@ export type TBrandKitReplacement = {
   /** Workflows whose draft or a version had a Send email step on the deleted kit, archived ones too. */
   workflowsMoved: number;
   workspacesMoved: number;
+  /** Pop-ups on the deleted kit (ADR 0109), archived ones too. */
+  popupsMoved: number;
   organizationDefaultMoved: boolean;
 };
 
@@ -538,8 +549,9 @@ const moveUsesToReplacement = async (
   tx: Prisma.TransactionClient,
   { organizationId, brandKitId, replacementBrandKitId }: TDeleteTarget & { replacementBrandKitId: string }
 ): Promise<TBrandKitReplacement & { availabilityExtended: boolean }> => {
-  const [surveyWorkspaces, defaultWorkspaces, replacement, workflows] = await Promise.all([
+  const [surveyWorkspaces, popupWorkspaces, defaultWorkspaces, replacement, workflows] = await Promise.all([
     tx.survey.groupBy({ by: ["workspaceId"], where: { brandKitId } }),
+    tx.creative.groupBy({ by: ["workspaceId"], where: { brandKitId } }),
     tx.workspace.findMany({ where: { defaultBrandKitId: brandKitId }, select: { id: true } }),
     tx.brandKit.findUniqueOrThrow({ where: { id: replacementBrandKitId }, select: { availability: true } }),
     moveWorkflowSteps(tx, { organizationId, brandKitId, toBrandKitId: replacementBrandKitId }),
@@ -547,6 +559,7 @@ const moveUsesToReplacement = async (
   const affectedWorkspaceIds = [
     ...new Set([
       ...surveyWorkspaces.map(({ workspaceId }) => workspaceId),
+      ...popupWorkspaces.map(({ workspaceId }) => workspaceId),
       ...defaultWorkspaces.map(({ id }) => id),
       ...workflows.workspaceIds,
     ]),
@@ -558,8 +571,9 @@ const moveUsesToReplacement = async (
       skipDuplicates: true,
     });
   }
-  const [surveys, workspaces, organization] = await Promise.all([
+  const [surveys, popups, workspaces, organization] = await Promise.all([
     tx.survey.updateMany({ where: { brandKitId }, data: { brandKitId: replacementBrandKitId } }),
+    tx.creative.updateMany({ where: { brandKitId }, data: { brandKitId: replacementBrandKitId } }),
     tx.workspace.updateMany({
       where: { defaultBrandKitId: brandKitId },
       data: { defaultBrandKitId: replacementBrandKitId },
@@ -574,6 +588,7 @@ const moveUsesToReplacement = async (
     surveysMoved: surveys.count,
     workflowsMoved: workflows.workflowIds.length,
     workspacesMoved: workspaces.count,
+    popupsMoved: popups.count,
     organizationDefaultMoved: organization.count > 0,
     availabilityExtended,
   };
@@ -581,10 +596,11 @@ const moveUsesToReplacement = async (
 
 /**
  * Delete a kit, and answer what it was; its images filed under it go too. A kit nothing uses is deleted
- * as is. A kit used by a survey, a workflow (ADR 0097) or as a Workspace default kit, or the Organization
- * default kit, throws `BrandKitInUseError` with what uses it, unless `replacementBrandKitId` names another
- * kit of the organization: its surveys, workflows, Workspace defaults and Organization default move to
- * that kit in the same transaction (`moveUsesToReplacement`), so no survey is left without a kit. Without
+ * as is. A kit used by a survey, a Pop-up (ADR 0109), a workflow (ADR 0097) or as a Workspace default kit,
+ * or the Organization default kit, throws `BrandKitInUseError` with what uses it, unless
+ * `replacementBrandKitId` names another kit of the organization: its surveys, Pop-ups, workflows,
+ * Workspace defaults and Organization default move to that kit in the same transaction
+ * (`moveUsesToReplacement`), so no survey or Pop-up is left without a kit. Without
  * a replacement, steps that don't count as use (archived workflows, versions that aren't live) move to
  * their workspace's default kit in the same transaction, so a restored workflow never names a gone kit. The kit rows are locked and
  * read under the lock; the NO ACTION foreign keys refuse a use that lands after the check, which answers

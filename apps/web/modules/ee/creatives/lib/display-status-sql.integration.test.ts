@@ -23,7 +23,7 @@ describe("creativeDisplayStatusSql", () => {
           input.startAt
         )}, ${timestamp(input.endAt)}, ${input.destinationSurvey?.status ?? null}::text, ${timestamp(
           input.destinationSurvey?.archivedAt ?? null
-        )}, ${input.deliveryGap}::text)`
+        )}, ${input.deliveryGap}::text, ${input.destinationPopupStatus ?? null}::text)`
     );
 
     const derived = creativeDisplayStatusSql(
@@ -35,13 +35,14 @@ describe("creativeDisplayStatusSql", () => {
         surveyStatus: Prisma.raw('c."surveyStatus"'),
         surveyArchivedAt: Prisma.raw('c."surveyArchivedAt"'),
         deliveryGap: Prisma.raw('c."deliveryGap"'),
+        popupStatus: Prisma.raw('c."popupStatus"'),
       },
       DISPLAY_STATUS_NOW
     );
 
     const result = await prisma.$queryRaw<{ index: number; displayStatus: string }[]>`
       SELECT c."index", ${derived} AS "displayStatus"
-      FROM (VALUES ${Prisma.join(rows)}) AS c("index", "status", "archivedAt", "startAt", "endAt", "surveyStatus", "surveyArchivedAt", "deliveryGap")
+      FROM (VALUES ${Prisma.join(rows)}) AS c("index", "status", "archivedAt", "startAt", "endAt", "surveyStatus", "surveyArchivedAt", "deliveryGap", "popupStatus")
       ORDER BY c."index"
     `;
 

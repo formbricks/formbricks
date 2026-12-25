@@ -13,6 +13,18 @@ import type { TCreativeTextRun } from "./editor-form";
 type TRunFormat = Omit<TCreativeTextRun, "text">;
 
 /**
+ * The rich-text editor's toolbar items a banner message and a Pop-up's Text leave out: they keep bold,
+ * italic, underline and links (no lists, headings, recall).
+ */
+export const BANNER_EXCLUDED_TOOLBAR_ITEMS = [
+  "blockType",
+  "bulletList",
+  "orderedList",
+  "recall",
+  "editRecall",
+];
+
+/**
  * The v3 rule for a run's `href` (`CreativeTextRun`): an http(s) link with a real host (`isWebUrl`, the
  * rule a link Destination follows too), or a mailto:, tel: or root-relative one.
  */

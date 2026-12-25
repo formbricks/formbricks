@@ -83,7 +83,7 @@ const isBranch = (value: unknown): value is TWorkflowIfElseBranch => value === "
 export const ifElseStepExecutor: WorkflowStepExecutor<"if_else"> = {
   hasEffects: false,
   describeInput: (node) => ({ condition: node.config.condition }),
-  execute: async ({ node, context, environment }) => {
+  execute: ({ node, context, environment }) => {
     const { matched, conditions } = evaluateWorkflowConditionGroup(
       node.config.condition,
       context,

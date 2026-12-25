@@ -47,9 +47,11 @@ If you style the survey from your page anyway, target only the supported contrac
   details. They are not supported selectors and can change in any release.
 </Warning>
 
-## Feedback Buttons And Banners
+## Creatives
 
-[Creatives](/surveys/creatives/overview) don't render under `#fbjs`. Each one is drawn in its own Shadow DOM, which your page CSS can't reach and which doesn't leak into your page, so nothing above applies to them. Only your page's font reaches them, when the brand kit uses **Page font**. To style a creative, use its own **Custom CSS** field on the creative's **Styling** tab, scoped to `.fb-creative-button` or `.fb-creative-banner`. Your brand kit's Custom CSS doesn't apply to creatives.
+[Creatives](/surveys/creatives/overview) don't render under `#fbjs`. Each one is drawn in its own Shadow DOM, which your page CSS can't reach and which doesn't leak into your page, so nothing above applies to them. Only your page's font reaches them, when the brand kit uses **Page font**. To style a creative, use its own **Custom CSS** field on the creative's **Styling** tab, scoped to `.fb-creative-button`, `.fb-creative-banner` or `.fb-creative-popup`. Your brand kit's Custom CSS doesn't apply to a creative's own parts.
+
+The survey inside a [Pop-up](/surveys/creatives/pop-up) is the exception. It sits in your page under `#fbjs`, like every website survey, so everything above applies to it: your page's CSS can reach its questions, and the Custom CSS of the Pop-up's brand kit styles it. The Pop-up's own window, texts, images and button stay isolated. See [Known limits](/surveys/creatives/pop-up#known-limits).
 
 ## Troubleshooting
 

@@ -1,11 +1,19 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
+import { getSurveyLinkPath } from "@/modules/survey/lib/survey-link";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
-import { type TLinkSurvey, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
+import {
+  type TLinkSurvey,
+  getResponseBySingleUseId,
+  getSurveyWithMetadata,
+} from "@/modules/survey/link/lib/data";
+import { getDistributionLinkId, getLinkPageEntry } from "@/modules/survey/link/lib/link-entry";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
-import { getServableLinkSurvey } from "@/modules/survey/link/lib/servable-survey";
-import type { TSingleUseSearchParam } from "@/modules/survey/link/lib/single-use-link";
+import {
+  type TSingleUseSearchParam,
+  singleSearchParamValue,
+} from "@/modules/survey/link/lib/single-use-link";
 import { getUnansweredLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-unanswered";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { getBasicSurveyMetadata, getSurveyOpenGraphMetadata } from "./lib/metadata-utils";
@@ -40,7 +48,8 @@ export const getGenericSurveyMetadata = (): Metadata => ({
 const getServableSurveyMetadata = async (
   survey: TLinkSurvey,
   languageCode: string | undefined,
-  acceptedLanguages: string[]
+  acceptedLanguages: string[],
+  linkId = survey.id
 ): Promise<Metadata> => {
   const { title, ogTitle, description, ogImage } = await getBasicSurveyMetadata(
     survey.id,
@@ -60,7 +69,7 @@ const getServableSurveyMetadata = async (
   const linkPreviewImage = look.linkPreviewImage ?? undefined;
 
   // Use the shared function for creating the base metadata but override with custom data
-  const baseMetadata = getSurveyOpenGraphMetadata(survey.id, ogTitle, look.styling.brandColor?.light);
+  const baseMetadata = getSurveyOpenGraphMetadata(linkId, ogTitle, look.styling.brandColor?.light);
 
   // Override with the custom image URL
   if (baseMetadata.openGraph) {
@@ -84,48 +93,51 @@ const getServableSurveyMetadata = async (
 };
 
 export const getMetadataForLinkSurvey = async ({
-  surveyId,
+  linkId,
   languageCode,
   acceptedLanguages = [],
   suId,
   suToken,
 }: {
-  surveyId: string;
+  /** The ID in `/s/{linkId}`: a distribution's or a survey's (ADR 0114). */
+  linkId: string;
   languageCode?: string;
   acceptedLanguages?: string[];
   /** The single-use link, as it appears in the URL. */
   suId?: TSingleUseSearchParam;
   suToken?: TSingleUseSearchParam;
 }): Promise<Metadata> => {
-  // Use the page's access gate so missing and non-public surveys get the same title (ENG-4032).
-  const survey = await getServableLinkSurvey(surveyId);
-  if (!survey) {
+  // The page's own decision, sharing its one resolution per request, so missing and non-public surveys get
+  // the same title (ENG-4032).
+  const entry = await getLinkPageEntry(linkId, singleSearchParamValue(suId), singleSearchParamValue(suToken));
+  if (entry.decision === "not_found") {
     notFound();
   }
+  const { survey, distribution } = entry;
+  const distributionLinkId = getDistributionLinkId(distribution);
 
   const pageMetadata: Metadata = {
     alternates: {
-      canonical: `/s/${surveyId}`,
+      canonical: getSurveyLinkPath(distributionLinkId),
     },
     robots: getSurveyNoIndexRobots(),
   };
 
-  // Same single-use gate as the page, sharing its one resolution per request. Without a valid link the page
-  // shows only "this survey can only be taken by invitation", and for an answered one only "already
-  // answered", so the survey's name or welcome headline must not reach <title> / og:title above either
-  // (ENG-4041).
-  const singleUse = await getUnansweredLinkSurveySingleUseAccess({
-    survey,
-    suId,
-    suToken,
-    surface: "link_page",
-  });
-  if (!singleUse.allowed) {
+  // Where the link would be refused (invite-only without an invite, a bad single-use link) the page shows
+  // only "this survey can only be taken by invitation", and for an answered single-use link only "already
+  // answered", so the survey's name or welcome headline must not reach <title> / og:title either (ENG-4041).
+  const isRefused =
+    entry.decision === "link_invalid" ||
+    (entry.decision === "inactive" && !entry.namesSurvey) ||
+    (entry.decision === "allow" &&
+      entry.singleUseId !== undefined &&
+      (await getResponseBySingleUseId(survey.id, entry.singleUseId)())?.finished === true);
+  if (isRefused) {
     return { ...getGenericSurveyMetadata(), ...pageMetadata };
   }
 
   return {
-    ...(await getServableSurveyMetadata(survey, languageCode, acceptedLanguages)),
+    ...(await getServableSurveyMetadata(survey, languageCode, acceptedLanguages, distributionLinkId)),
     ...pageMetadata,
   };
 };

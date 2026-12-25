@@ -100,7 +100,7 @@ export const getCustomCssLayerName = (
 
 /*
  * Policy tables. Anything not explicitly allowed is removed with a warning, and every table is covered by
- * processor.test.ts. The allowed at-rules — `@media`, `@supports`, `@container` (their rules scoped like
+ * processor*.test.ts. The allowed at-rules — `@media`, `@supports`, `@container` (their rules scoped like
  * top-level ones) and `@keyframes` (namespaced) — are the explicit cases in process.ts; every other at-rule
  * is removed.
  */

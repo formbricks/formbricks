@@ -331,6 +331,8 @@ export const v3ResponseReadSelect = {
   singleUseId: true,
   // Omitted from every read by default (`PRISMA_GLOBAL_OMIT`); the detailed view carries it (ADR 0079).
   inviteId: true,
+  // Omitted from every read by default (`PRISMA_GLOBAL_OMIT`); both views carry it (ENG-8347).
+  distributionId: true,
   contact: {
     select: {
       id: true,
@@ -360,6 +362,9 @@ export const v3ResponseSurveySelect = {
   name: true,
   workspaceId: true,
   updatedAt: true,
+  // A link survey's response stored without a distribution came through its Survey link (ADR 0113).
+  type: true,
+  distributions: { where: { isSurveyLink: true }, select: { id: true }, take: 1 },
   blocks: true,
   languages: {
     select: { default: true, enabled: true, language: { select: { code: true } } },

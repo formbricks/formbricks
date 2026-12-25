@@ -43,6 +43,7 @@ export const getResponseSectionLabel = (section: TWorkflowResponseSection, t: TF
     case "surveyInfo":
       return t("workspace.surveys.edit.flow.survey_info");
   }
+  throw new Error("Unhandled workflow response section", { cause: section satisfies never });
 };
 
 /**
@@ -51,7 +52,8 @@ export const getResponseSectionLabel = (section: TWorkflowResponseSection, t: TF
  * field both head their groups with it.
  */
 export const getWorkflowVariableGroupLabel = (group: TWorkflowVariableGroup, t: TFunction): string => {
-  switch (group.kind) {
+  const { kind } = group;
+  switch (kind) {
     case "payload":
       return t("workspace.workflows.variable_group_payload");
     case "schedule":
@@ -61,6 +63,7 @@ export const getWorkflowVariableGroupLabel = (group: TWorkflowVariableGroup, t: 
     case "step":
       return getWorkflowStepGroupLabel(group, t);
   }
+  throw new Error("Unhandled workflow variable group", { cause: kind satisfies never });
 };
 
 /** A Variable's icon in a group: the payload's and the schedule's own, else the response field's. */

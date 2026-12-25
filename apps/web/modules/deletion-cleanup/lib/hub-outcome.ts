@@ -9,6 +9,7 @@ import { transformResponseToFeedbackRecords } from "@/lib/feedback-source/transf
 import { mapResponsePrismaToResponse, responseSelection } from "@/lib/response/service";
 import { getSurvey } from "@/lib/survey/service";
 import { isSurveyOutboundAllowed } from "@/lib/survey/visibility/outbound";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { NO_CONFIG_ERROR } from "@/modules/hub/utils";
 import { CLEANUP_SETTLE_MS } from "./constants";
 import { type THubCallBudget, deleteHubRecords, isHubCallBudgetSpent } from "./hub-cleanup";
@@ -80,7 +81,8 @@ const removeRecords = async (
     },
     budget
   );
-  switch (result.status) {
+  const { status } = result;
+  switch (status) {
     case "clean":
       return DONE;
     // Look once more after the settle time: a record on its way to the Hub can still land.
@@ -91,6 +93,7 @@ const removeRecords = async (
     case "failed":
       return { status: "failed", error: result.error };
   }
+  throw new Error("Unhandled Hub cleanup status", { cause: status satisfies never });
 };
 
 const isNotConfigured = (failures: { error: { status?: number; message?: string } }[]): boolean =>
@@ -147,7 +150,7 @@ const rebuildRecords = async (
     // A response that cannot be transformed would fail the same way on every retry; the live pipeline
     // and the historical import skip it too.
     logger.error(
-      { err: error, responseId: response.id, surveyId: survey.id },
+      { err: loggableError(error), responseId: response.id, surveyId: survey.id },
       "Outcome cleanup: transform failed"
     );
   }

@@ -46,6 +46,24 @@ The invite tools call the same operations as the REST routes
 | `revoke_survey_invite`  | `POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke`   |
 | `delete_survey_invite`  | `DELETE /api/v3/surveys/{surveyId}/invites/{inviteId}`        |
 
+## Relationship to V3 Distributions API
+
+The distribution tools call the same operations as the REST routes
+(`app/api/v3/surveys/[surveyId]/distributions/lib/operations.ts`):
+
+| MCP Tool                          | REST Contract                                                                  |
+| --------------------------------- | ------------------------------------------------------------------------------ |
+| `list_survey_distributions`       | `GET /api/v3/surveys/{surveyId}/distributions`                                 |
+| `get_survey_distribution`         | `GET /api/v3/surveys/{surveyId}/distributions/{distributionId}`                |
+| `create_survey_distribution`      | `POST /api/v3/surveys/{surveyId}/distributions`                                |
+| `update_survey_distribution`      | `PATCH /api/v3/surveys/{surveyId}/distributions/{distributionId}`              |
+| `delete_survey_distribution`      | `DELETE /api/v3/surveys/{surveyId}/distributions/{distributionId}`             |
+| `publish_survey_distribution`     | `POST /api/v3/surveys/{surveyId}/distributions/{distributionId}/publish`       |
+| `pause_survey_distribution`       | `POST /api/v3/surveys/{surveyId}/distributions/{distributionId}/pause`         |
+| `resume_survey_distribution`      | `POST /api/v3/surveys/{surveyId}/distributions/{distributionId}/resume`        |
+| `archive_survey_distribution`     | `POST /api/v3/surveys/{surveyId}/distributions/{distributionId}/archive`       |
+| `unarchive_survey_distribution`   | `POST /api/v3/surveys/{surveyId}/distributions/{distributionId}/unarchive`     |
+
 ## Relationship to V3 Creatives API
 
 The creative tools call the same operations as the REST routes (`app/api/v3/creatives/lib/operations.ts`):
@@ -80,6 +98,7 @@ survey operations used by the REST routes:
 | `generate_survey` | `POST /api/v3/surveys/generate` |
 | `import_survey_text` | none (see its section) |
 | `patch_survey` | `PATCH /api/v3/surveys/{surveyId}` |
+| `set_survey_segment` | `PATCH /api/v3/surveys/{surveyId}` (`targeting`) |
 | `edit_survey_blocks` | `PATCH /api/v3/surveys/{surveyId}/blocks` |
 | `set_survey_block_order` | `PUT /api/v3/surveys/{surveyId}/blocks/order` |
 | `archive_survey` | `POST /api/v3/surveys/{surveyId}/archive` |
@@ -98,7 +117,7 @@ survey operations used by the REST routes:
 
 When the v3 OpenAPI contract changes, update the MCP schemas and this page together. The v3 spec is
 hand-authored under `docs/api-v3-reference/src/` and bundled to `docs/api-v3-reference/openapi.yml`. For
-resources whose schemas are generated (Responses today), the tools' output schemas follow the contract through
+resources whose schemas are generated (such as Responses and Creatives), the tools' output schemas follow the contract through
 `pnpm api:v3:sync`; their input schemas and this page are still updated by hand. See
 [API v3 Schema Generation](/development/technical-handbook/api-v3-schema-generation).
 

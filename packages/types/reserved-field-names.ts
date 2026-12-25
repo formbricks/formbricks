@@ -18,8 +18,8 @@
  * reason from the other direction: embedded-data-resolver.ts imports `getTextContent` from there, so
  * importing the catalog back into it would close the cycle immediately.
  *
- * The cost is one duplicated list, and `embedded-data-resolver.test.ts` pays it down: an anti-drift
- * test asserts this set is exactly the catalog's names plus {@link WORKFLOW_RESPONSE_VALUE_NAMES},
+ * The cost is one duplicated list, and `embedded-data-resolver.reserved-catalog.test.ts` pays it down:
+ * an anti-drift test asserts this set is exactly the catalog's names plus {@link WORKFLOW_RESPONSE_VALUE_NAMES},
  * lowercased, so an entry added to one and not the other fails the suite rather than shipping an
  * unguarded name.
  *

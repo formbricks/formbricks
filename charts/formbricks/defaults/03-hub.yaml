@@ -276,7 +276,15 @@ hub:
 
     image:
       repository: "ghcr.io/huggingface/text-embeddings-inference"
+      # Bumping this tag? Update the tested digest in "formbricks.hubEmbeddingsImage"
+      # (templates/_helpers.tpl) and tests/embeddings-image.sh too.
       tag: "cpu-1.10"
+      # Optional image digest (sha256:...); renders repository:tag@digest.
+      # When empty, the chart pins the default repository and tag to the digest it
+      # was tested with ("formbricks.hubEmbeddingsImage" in templates/_helpers.tpl), so
+      # nodes cannot drift onto a rebuilt tag under IfNotPresent. Any other repository
+      # or tag renders as given; set digest here to pin your own image.
+      digest: ""
       pullPolicy: IfNotPresent
 
     command: []
@@ -409,6 +417,8 @@ hub:
   # for each preview or enqueue run so upgrades never execute it implicitly.
   embeddingBackfill:
     enabled: false
+    # Mounts from hub.extraVolumes for this backfill run. Use a new runId when changing Pod settings.
+    extraVolumeMounts: []
     runId: ""
     taxonomy: false
     tenantId: ""
@@ -426,6 +436,8 @@ hub:
   # Upgrade migration job runs goose + river before Helm upgrades Hub resources.
   # Fresh installs run the same migrations through the Hub deployment init container.
   migration:
+    # Mounts from hub.extraVolumes for the Hub migration init container and pre-upgrade Job.
+    extraVolumeMounts: []
     ttlSecondsAfterFinished: 300
     backoffLimit: 3
     # Covers all attempts together. Index migrations on large feedback_records tables can run for many
@@ -437,6 +449,8 @@ hub:
       # Consecutive missing Job reads before falling back to persisted Prisma/DataMigration markers.
       missingJobMaxAttempts: 12
       intervalSeconds: 5
+      # Mounts from hub.extraVolumes for the init container that checks Formbricks migration markers.
+      extraVolumeMounts: []
 
   resources:
     limits:
@@ -468,6 +482,8 @@ postgresql:
     # stays true for servers a Bitnami image initialised, where the AuthZed
     # bootstrap falls back to `postgres` with the admin password.
     enablePostgresUser: true
+    # Password files mount every key in the shared app Secret on the database pod.
+    usePasswordFiles: false
     username: formbricks
     database: formbricks
     existingSecret: "formbricks-app-secrets"

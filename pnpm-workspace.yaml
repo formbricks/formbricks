@@ -91,7 +91,6 @@ catalog:
   react-day-picker: 9.14.0
   "@radix-ui/react-checkbox": 1.3.3
   "@radix-ui/react-dropdown-menu": 2.1.16
-  "@radix-ui/react-popover": 1.1.15
   "@radix-ui/react-radio-group": 1.3.8
   "@radix-ui/react-slot": 1.2.4
   # The nonce for the scroll lock Radix menus and dialogs inject (react-style-singleton reads it here).
@@ -189,12 +188,14 @@ overrides:
   # which works (modules/ee/auth/saml/api/sp-initiated-sign-in.test.ts). With `nodeLinker: hoisted` either version
   # can land at the root, so any workspace that imports @xmldom/xmldom must declare it (apps/web does).
   "@boxyhq/saml20>@xmldom/xmldom": 0.9.12
-  # 1.20.0 also fixes HTTP adapter DoS, redirect-control bypass and prototype-pollution gadgets.
+  # 1.20.0 fixed HTTP adapter DoS, redirect-control bypass and prototype-pollution gadgets.
+  # ENG-8452 / GHSA-6746-99mh-37fc: <1.21.0 calls a prototype-polluted `unsubscribe` in fetch signal cleanup (1.21.1
+  # is the latest 1.21 patch). Not reachable here: jackson's axios calls pass no signal and use the HTTP adapter.
   # load-bearing: @boxyhq/saml-jackson pins 1.13.5.
-  axios: 1.20.0
-  # GHSA-rj75-hqrm-r3gf: flat selector parsing has quadratic runtime.
+  axios: 1.21.1
+  # GHSA-rj75-hqrm-r3gf and GHSA-67xj-gfww-g738: quadratic selector parsing.
   # load-bearing: @tailwindcss/typography pins 6.0.10; 7.x retains its selector parser API.
-  postcss-selector-parser: 7.1.6
+  postcss-selector-parser: 7.1.8
   lodash: 4.18.1 # GHSA-r5fr-rjxr-66jc + GHSA-f23m-r3pf-42rh: <=4.17.23 vulnerable, patched in 4.17.24. load-bearing: @boxyhq/saml-jackson and @microsoft/api-extractor resolve 4.17.23.
   # ENG-3557 / GHSA-86w9-cpqp-85rv (CVE-2026-85393) and ENG-6917, ENG-6908-ENG-6918 (Dependabot #973-#983):
   # eleven further node-forge advisories (GHSA-hqq3-7jhf-c5jx TLS record stack exhaustion, GHSA-jc66-7q78-782g,
@@ -330,16 +331,23 @@ overrides:
   # load-bearing (dev-only, Prisma CLI): apps/web > @better-auth/oauth-provider > better-auth >
   # @better-auth/prisma-adapter > @prisma/client > prisma > @prisma/config resolves 7.1.5.
   deepmerge-ts@7: 8.0.1
-  # ENG-2825 / GHSA-3f6p-5ww8-9rcr: mysql2 <3.22.0 registers mysql_clear_password as a standard auth
-  # plugin without requiring TLS, so a rogue server (or MITM) can force a client to send credentials in
-  # plaintext via an AuthSwitchRequest; patched in 3.22.0.
-  # GHSA-rgwj-5xj2-c3m3: mysql2 <=3.23.0 has no bound on the decompressed size of a zlib-compressed
-  # protocol packet, so a malicious/compromised server can DoS a client via a decompression bomb;
-  # patched in 3.23.1. Surfaced by `pnpm audit` (no Dependabot/Linear issue open for it yet); folded in
-  # here since it is the same package and pin. Raises the floor to 3.23.1 to close both.
-  # load-bearing: prisma resolves 3.15.3 (dev-only Prisma CLI, mysql adapter) and better-auth /
-  # @boxyhq/saml-jackson / typeorm resolve 3.20.0 (runtime, optional mysql adapters).
-  mysql2: 3.23.1
+  # ENG-8405 / GHSA-f763-mv98-7rv9: mysql2 <3.25.0 escapes query parameters incorrectly under
+  # NO_BACKSLASH_ESCAPES. Formbricks uses PostgreSQL, but Prisma, Better Auth, SAML Jackson and
+  # TypeORM pull in the optional MySQL driver. Keep the runtime image check in sync.
+  mysql2: 3.25.0
+  # Dependabot #1078 and #1081-#1085: six domutils advisories cover <=4.0.2 and are patched in 4.1.0, the lowest version
+  # that closes all of them.
+  # ENG-8453 / GHSA-qx47-vpjg-465w (CVE-2026-145168): find()/findAll() take quadratic time on deep nesting.
+  # ENG-8450 / GHSA-pvqx-4ghw-x6gp (CVE-2026-145158): compareDocumentPosition()/uniqueSort() take quadratic time.
+  # ENG-8449 / GHSA-5pwf-qwq7-cwxj (CVE-2026-145166): findOne()/existsOne()/getElementById() overflow the call stack.
+  # ENG-8448 / GHSA-f3vc-4w2g-4762 (CVE-2026-145167): getText()/textContent()/innerText() overflow the call stack.
+  # ENG-8447, ENG-8476 / GHSA-42h4-gpjh-8xhf (CVE-2026-145165): removeSubsets() uses excessive CPU on many nodes.
+  # ENG-8446, ENG-8475 / GHSA-67qx-9g9r-35qr (CVE-2026-145164): getFeed() multiplies media objects of nested items.
+  # Scoped to 4: the 3.x line has no patched release, and its consumers (css-select 5, htmlparser2 8 and 10) declare
+  # ^3, so those copies stay until the parents move. packages/workflows and sanitize-html only use htmlparser2's
+  # streaming `Parser`, so none of the six is reachable through this copy.
+  # load-bearing: htmlparser2 12.0.0 (packages/workflows, and sanitize-html in apps/web) resolves 4.0.2.
+  domutils@4: 4.1.0
   # ENG-8206 / GHSA-2mw9-3rwf-qwcg (CVE-2026-150442, Dependabot #1065): tedious <=20.4.0 accepts a server-sent
   # ENVCHANGE PACKET_SIZE without bounds, so a packet size <=8 spins OutgoingMessageStream forever and blocks
   # the event loop; patched in 20.4.1 (rejects sizes outside 512-32767). Not reachable here: jackson is
@@ -401,7 +409,7 @@ overrides:
   # === Closed by ENG-2343 (kept as a record, like the section above) ===
   # GHSA-p2fr-6hmx-4528 (@better-auth/oauth-provider RFC 8707 resource-indicator confusion) was carried
   # here as an accepted risk for as long as the only patched line was a pre-release. It is fixed as of
-  # better-auth 1.7.0 stable (the workspace is on 1.7.29 now), so `pnpm audit` no longer reports it and
+  # better-auth 1.7.0 stable (the workspace is on 1.7.30 now), so `pnpm audit` no longer reports it and
   # the ~50 lines of justification that used to sit here are gone with it. What replaced them is real
   # enforcement: the AS binds each token to the resources the authorization actually approved.
   #
@@ -450,7 +458,7 @@ minimumReleaseAgeExclude:
 patchedDependencies:
   # ENG-2559: a failed secondary-storage session read bypasses Better Auth's configured database
   # fallback. Remove this version-pinned patch once upstream handles Redis read failures here.
-  "better-auth@1.7.29": patches/better-auth@1.7.29.patch
+  "better-auth@1.7.30": patches/better-auth@1.7.30.patch
   # ENG-3972 / ENG-3248: for every non-GET request the proxy matches, and for every external rewrite (the
   # PostHog /ingest proxy), Next clones the body. The clone reads the whole upload off the socket, keeps up
   # to proxyClientMaxBodySize in memory and holds the request until the client's last byte, so any

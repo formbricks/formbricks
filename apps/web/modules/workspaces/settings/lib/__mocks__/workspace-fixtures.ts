@@ -60,13 +60,13 @@ const baseWorkspace = {
  * The database row of a workspace: its theme and logo live on its Workspace default kit (ADR-0067), its
  * branding on its organization, and the services put them back where `TWorkspace` keeps them.
  */
-const toRow = <T extends Partial<TWorkspace>>({
+const toRow = ({
   styling,
   logo,
   linkSurveyBranding,
   inAppSurveyBranding,
   ...workspace
-}: T) =>
+}: Partial<TWorkspace>) =>
   ({
     ...workspace,
     defaultBrandKitId: baseWorkspace.defaultBrandKitId,
@@ -91,7 +91,6 @@ vi.mock("@formbricks/database", () => ({
       findMany: vi.fn().mockResolvedValue([]),
       deleteMany: vi.fn(),
       count: vi.fn(),
-      findUniqueOrThrow: vi.fn(),
     },
     brandKitWorkspace: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -174,7 +173,7 @@ vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
   enqueueWorkspaceDeletionCleanups: vi.fn().mockResolvedValue(undefined),
 }));
 
-// Existing cases exercise everything but the cap; it has its own describe below (ENG-3921).
+// Existing cases exercise everything but the cap; it has its own describe (ENG-3921).
 const NEW_ORGANIZATION = { workspaceLimit: null };
 
 const ORGANIZATION_KIT_ID = "clorgkit1111111111111111111";
@@ -184,7 +183,7 @@ const inherited = <T extends object>(workspace: T) => ({ ...workspace, freshBran
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // createWorkspace runs its ownership check and both writes in one transaction. Hand the callback
+  // createWorkspace runs its ownership check and writes in one transaction. Hand the callback
   // the same prisma mock so assertions stay on `prisma.*` and a rollback surfaces as a throw.
   vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
   vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);

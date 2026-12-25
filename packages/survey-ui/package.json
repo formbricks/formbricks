@@ -92,7 +92,6 @@
     "@formkit/auto-animate": "catalog:",
     "@radix-ui/react-checkbox": "catalog:",
     "@radix-ui/react-dropdown-menu": "catalog:",
-    "@radix-ui/react-popover": "catalog:",
     "@radix-ui/react-progress": "1.1.8",
     "@radix-ui/react-radio-group": "catalog:",
     "@radix-ui/react-slot": "catalog:",

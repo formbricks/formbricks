@@ -28,7 +28,9 @@ export const LegalFooter = ({
   backdropColor,
 }: Readonly<LegalFooterProps>) => {
   const { t } = useTranslation();
-  if (!IMPRINT_URL && !PRIVACY_URL && !TERMS_URL && !IS_FORMBRICKS_CLOUD) return null;
+  const hasImprintOrPrivacy = Boolean(IMPRINT_URL) || Boolean(PRIVACY_URL);
+  const hasLegalLinks = hasImprintOrPrivacy || Boolean(TERMS_URL);
+  if (!hasLegalLinks && !IS_FORMBRICKS_CLOUD) return null;
 
   return (
     <footer className={cn("z-1500 w-full", isInFlow ? "shrink-0 py-4" : "absolute bottom-0 h-10")}>
@@ -50,15 +52,13 @@ export const LegalFooter = ({
               {t("common.privacy")}
             </Link>
           )}
-          {(IMPRINT_URL || PRIVACY_URL) && TERMS_URL && <span className="px-2">|</span>}
+          {hasImprintOrPrivacy && TERMS_URL && <span className="px-2">|</span>}
           {TERMS_URL && (
             <Link href={TERMS_URL} target="_blank" className="hover:underline">
               {t("common.terms_of_service")}
             </Link>
           )}
-          {(IMPRINT_URL || PRIVACY_URL || TERMS_URL) && IS_FORMBRICKS_CLOUD && (
-            <span className="px-2">|</span>
-          )}
+          {hasLegalLinks && IS_FORMBRICKS_CLOUD && <span className="px-2">|</span>}
           {IS_FORMBRICKS_CLOUD && (
             <Link
               href={`https://app.formbricks.com/s/clxbivtla014iye2vfrn436xd?surveyUrl=${surveyUrl}`}

@@ -135,7 +135,14 @@ export const createResponse = async (
     }
 
     const responsePrisma = await prismaClient.response.create({
-      data: surveyInvite ? { ...prismaData, invite: { connect: { id: surveyInvite.inviteId } } } : prismaData,
+      data: {
+        ...prismaData,
+        ...(surveyInvite && { invite: { connect: { id: surveyInvite.inviteId } } }),
+        // Set by the route to the distribution it checked (ADR 0113).
+        ...(responseInput.distributionId && {
+          distribution: { connect: { id: responseInput.distributionId } },
+        }),
+      },
       select: responseSelection,
     });
 

@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma, type RetentionSurveyCondition } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { archiveSurvey } from "@/modules/survey/lib/surveys";
 import {
@@ -79,6 +80,7 @@ const conditionClauses = (conditions: readonly RetentionSurveyCondition[], cutof
       case "createdBefore":
         return Prisma.sql`AND s."created_at" <= ${cutoff}`;
     }
+    throw new Error("Unhandled survey retention condition", { cause: condition satisfies never });
   });
   // An empty condition list would match every survey; the policy CHECK and the API never allow one.
   if (clauses.length === 0) throw new Error("The surveys policy needs at least one condition");
@@ -193,7 +195,7 @@ export const archiveDueSurvey = async (
       newObject: { workspaceId: archived.workspaceId, retentionRunId: context.runId },
     });
   } catch (error) {
-    logger.error({ err: error, surveyId }, "Data retention survey archive audit failed");
+    logger.error({ err: loggableError(error), surveyId }, "Data retention survey archive audit failed");
   }
   return true;
 };

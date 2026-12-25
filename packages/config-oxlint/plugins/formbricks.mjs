@@ -644,6 +644,7 @@ function walkTaint(program, policy) {
     };
 
     const objectLabel = (node) => {
+      /** @type {boolean | Record<string, unknown>} */
       let label = false;
       for (const property of node.properties) {
         if (property.type === "SpreadElement") {
@@ -1530,8 +1531,6 @@ const loggableError = {
       CallExpression(node) {
         if (openCatches === 0 || !isLoggerCall(node)) return;
         if (node.arguments.flatMap(rawUses).length === 0) return;
-        // Reported on the whole call, so the pre-commit hook fails a staged call around an unchanged
-        // `error,` line as well as a staged `error` inside an unchanged call.
         context.report({
           node,
           message:
@@ -1583,6 +1582,80 @@ const sharedUiControl = {
         if (element === "input" && isHiddenInput(node)) return;
         const message = `Use ${components[element]} instead of a raw <${element}>.`;
         context.report({ node, message: guide ? `${message} ${guide}` : message });
+      },
+    };
+  },
+};
+
+/*
+ * An inline `<svg>` is either named for assistive technology (`aria-label`, `aria-labelledby`, a `<title>`
+ * child) or hidden from it (`aria-hidden`). jsx-a11y has no rule for `<svg>`, so a bare one passed lint
+ * and surfaced only in SonarCloud (S1077). A spread passes: the caller decides through its props.
+ */
+const svgAccessibleName = {
+  meta: {
+    type: "problem",
+    docs: { description: "Name an inline <svg> or hide it from assistive technology." },
+    schema: [],
+  },
+  create(context) {
+    // Unknown expressions can supply a name at runtime. Keep them distinct from explicit nulls.
+    const computed = Symbol("computed");
+    const valueOf = (node) => {
+      const value = node.type === "JSXExpressionContainer" ? unwrapExpression(node.expression) : node;
+      if (value.type === "Literal" || value.type === "JSXText") return value.value;
+      if (
+        value.type === "JSXEmptyExpression" ||
+        (value.type === "Identifier" && value.name === "undefined")
+      ) {
+        return null;
+      }
+      if (value.type === "TemplateLiteral" && value.expressions.length === 0)
+        return value.quasis[0].value.cooked;
+      return computed;
+    };
+    const hasText = (node) => {
+      const value = valueOf(node);
+      return (
+        value === computed || typeof value === "number" || (typeof value === "string" && value.trim() !== "")
+      );
+    };
+    const attributeOf = (node, name) =>
+      node.attributes.find((attribute) => attribute.type === "JSXAttribute" && attribute.name.name === name);
+    // `aria-hidden`, `aria-hidden="true"` and `aria-hidden={true}` hide; a computed value may.
+    const isHidden = (node) => {
+      const attribute = attributeOf(node, "aria-hidden");
+      if (!attribute) return false;
+      if (!attribute.value) return true;
+      const value = valueOf(attribute.value);
+      return value === computed || value === true || value === "true";
+    };
+    // A valueless or empty attribute names nothing, and neither does an empty <title>.
+    const isNamedBy = (node, name) => {
+      const value = attributeOf(node, name)?.value;
+      return value && hasText(value);
+    };
+    const hasTitleChild = (element) =>
+      element.children.some(
+        (child) =>
+          child.type === "JSXElement" &&
+          child.openingElement.name.name === "title" &&
+          child.children.some(hasText)
+      );
+    return {
+      JSXElement(node) {
+        const opening = node.openingElement;
+        if (opening.name.type !== "JSXIdentifier" || opening.name.name !== "svg") return;
+        if (opening.attributes.some((attribute) => attribute.type === "JSXSpreadAttribute")) return;
+        if (isHidden(opening) || isNamedBy(opening, "aria-label") || isNamedBy(opening, "aria-labelledby")) {
+          return;
+        }
+        if (hasTitleChild(node)) return;
+        context.report({
+          node: opening,
+          message:
+            'Hide a decorative <svg> with aria-hidden="true", or name one that carries meaning with `aria-label`, `aria-labelledby` or a <title> child.',
+        });
       },
     };
   },
@@ -1713,6 +1786,7 @@ export default {
     "prefer-read-only-props": preferReadOnlyProps,
     "restricted-syntax": restrictedSyntax,
     "shared-ui-control": sharedUiControl,
+    "svg-accessible-name": svgAccessibleName,
     "ui-rules": uiRules,
   },
 };

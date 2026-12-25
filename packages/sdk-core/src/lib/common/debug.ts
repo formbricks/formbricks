@@ -1,6 +1,6 @@
 import { isDebugEnabled } from "@/bridge/host";
 import { emitDebugEventToShell } from "@/lib/common/events";
-import type { TDebugSurveyEvent } from "@/types/debug";
+import type { TDebugPopupEvent, TDebugSurveyEvent } from "@/types/debug";
 
 export { isDebugEnabled };
 
@@ -11,4 +11,10 @@ export { isDebugEnabled };
 export const emitDebugSurveyEvent = (event: Omit<TDebugSurveyEvent, "type" | "at">): void => {
   if (!isDebugEnabled()) return;
   emitDebugEventToShell({ type: "survey", at: Date.now(), ...event });
+};
+
+/** Debug mode only: what became of a Pop-up on this page view (ENG-7810), for the debug panel. */
+export const emitDebugPopupEvent = (event: Omit<TDebugPopupEvent, "type" | "at">): void => {
+  if (!isDebugEnabled()) return;
+  emitDebugEventToShell({ type: "popup", at: Date.now(), ...event });
 };

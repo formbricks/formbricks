@@ -1,10 +1,10 @@
 import { assertCan } from "@/lib/authorization";
-import { withAuthorizationSurface } from "@/lib/authorization/context";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
 import { getFeatureAccessMap } from "@/modules/entitlements/lib/feature-access";
 import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { redirectBillingRoleFromRestrictedOrgSettings } from "@/modules/settings/lib/redirect-billing-role";
+import { requireSettingsPageAccess } from "@/modules/settings/lib/require-settings-page-access";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { BrandKitsQueryClientProvider } from "../components/brand-kits-query-client-provider";
@@ -21,7 +21,7 @@ export const BrandKitsPage = async (props: Readonly<{ params: Promise<{ organiza
 
   await redirectBillingRoleFromRestrictedOrgSettings(params.organizationId);
   const { organization, session } = await getOrganizationAuth(params.organizationId);
-  await withAuthorizationSurface("page", () =>
+  await requireSettingsPageAccess(organization.id, () =>
     assertCan({ type: "user", id: session.user.id }, "organization.manage", {
       type: "organization",
       id: organization.id,

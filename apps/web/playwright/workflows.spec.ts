@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
+import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { hasWorkflowsLicense } from "./utils/license";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 import { seedPublishedSurvey } from "./utils/seed";
@@ -24,7 +26,7 @@ const IF_ELSE_LABEL = "Enterprise customer?";
 const EMAIL_LABEL = "Notify the account team";
 const INVITE_LABEL = "Invite to the onboarding survey";
 
-const buildDefinition = (teamMemberEmail: string, surveyId: string) => ({
+const buildDefinition = (teamMemberEmail: string, surveyId: string, distributionId: string) => ({
   schemaVersion: 1,
   trigger: { id: "trigger", type: "trigger", triggerType: "webhook", config: {} },
   nodes: [
@@ -69,6 +71,7 @@ const buildDefinition = (teamMemberEmail: string, surveyId: string) => ({
       label: INVITE_LABEL,
       config: {
         surveyId,
+        distributionId,
         externalReference: "#recall:payload.customer.plan/fallback:#",
         linkParameters: [{ key: "lang", value: "de" }],
       },
@@ -106,18 +109,41 @@ test.describe("Workflows", () => {
 
     const workflowId = await test.step("seed a Webhook workflow through API v3", async () => {
       const survey = await seedPublishedSurvey({ workspaceId, userId: user.id, name: "Onboarding" });
+      // Enabling needs the step's Link; the survey has its Survey link from the start.
+      const surveyLink = await prisma.distribution.findFirstOrThrow({
+        where: { surveyId: survey.id, isSurveyLink: true },
+        select: { id: true },
+      });
       const response = await page.request.post("/api/v3/workflows", {
         headers: SAME_ORIGIN_HEADERS,
-        data: { workspaceId, name: WORKFLOW_NAME, definition: buildDefinition(email, survey.id) },
+        data: {
+          workspaceId,
+          name: WORKFLOW_NAME,
+          definition: buildDefinition(email, survey.id, surveyLink.id),
+        },
       });
       expect(response.status(), await response.text()).toBe(201);
       const { data } = (await response.json()) as { data: { id: string } };
       return data.id;
     });
 
-    await test.step("a Test run with a pasted expected payload takes the Then branch", async () => {
+    await test.step("Undo restores a deleted If/else and both branches before the run", async () => {
       await page.goto(`/workspaces/${workspaceId}/workflows/${workflowId}`);
 
+      const branch = page.locator("[data-step-card]").filter({ hasText: IF_ELSE_LABEL });
+      const deleteStep = page.getByRole("menuitem", { name: "Delete" });
+      await clickUntilVisible(branch.getByRole("button", { name: "Step actions" }), deleteStep);
+      await deleteStep.click();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toContainText("2 steps on its Then and Else branches");
+      await expect(dialog).not.toContainText("This action cannot be undone.");
+      await dialog.getByRole("button", { name: "Delete If / Else" }).click();
+      await expect(branch).toHaveCount(0);
+      await page.getByRole("button", { name: "Undo", exact: true }).click();
+      await expect(branch).toBeVisible();
+    });
+
+    await test.step("a Test run with a pasted expected payload takes the Then branch", async () => {
       // The trigger card on the canvas opens the Webhook trigger panel; its expected payload is what a
       // Test run sends (ADR 0052), and enabling needs one.
       await page.getByText("Starts when its Webhook Secret URL is called").click();

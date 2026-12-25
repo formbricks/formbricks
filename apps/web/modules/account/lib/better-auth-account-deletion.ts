@@ -129,7 +129,10 @@ export const accountDeletionAfterDelete: NonNullable<DeleteUserConfig["afterDele
   try {
     await deleteBrevoCustomerByEmail({ email: user.email });
   } catch (error) {
-    logger.error({ error, userId: user.id }, "Failed to delete Brevo customer after account deletion");
+    logger.error(
+      { err: loggableError(error), userId: user.id },
+      "Failed to delete Brevo customer after account deletion"
+    );
   }
 
   await queueAccountDeletionAuditEvent({
@@ -225,6 +228,7 @@ export const accountDeletionConfig = {
  * client never trips this; it's defense in depth against a direct API call. Better Auth still verifies
  * whichever factor is supplied.
  */
+// oxlint-disable-next-line typescript/require-await -- a before-hook guard: callers await it, and it blocks by rejecting
 export const requireDeletionConfirmationBeforeHandler = async (ctx: AuthHookContext): Promise<void> => {
   if (ctx.path !== "/delete-user") return;
 

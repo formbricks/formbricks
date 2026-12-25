@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { BadgeContent } from "./components/badge-content";
 
 interface IdBadgeProps {
@@ -41,7 +42,7 @@ export const IdBadge: React.FC<IdBadgeProps> = ({
       toast.success(t("common.copied_to_clipboard"));
       setIsCopied(true);
     } catch (error) {
-      logger.error(error);
+      logger.error({ err: loggableError(error) });
       toast.error(t("common.something_went_wrong_please_try_again"));
     }
   };
@@ -54,6 +55,7 @@ export const IdBadge: React.FC<IdBadgeProps> = ({
       }, 5000);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [isCopied]);
 
   const shouldShowIcon = showCopyIconOnHover ? isHovered : !copyDisabled;

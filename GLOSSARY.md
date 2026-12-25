@@ -73,6 +73,10 @@ programming or UI concepts, and no implementation details.
 
 **Preferred languages** — The languages a respondent's browser or device lists, most preferred first. A survey uses them only when Use the respondent's language by default is on and no language was set through the SDK. _Avoid_: browser language (only the web case), device language, locale.
 
+**Form fields element** — An element that asks for several short text answers on one card, each in a form field the creator defines. UI copy says "Form fields". Contact Info and Address are separate elements with fixed fields. _Avoid_: form question, multiple textboxes, text entry form, custom fields question.
+
+**Form field** — One labelled text input inside a Form fields element, with its own label, placeholder, input type and required setting. Its answer is kept, exported and read on its own. _Avoid_: sub-question, textbox, input, field (alone: a chart-query term).
+
 **Signature element** — An element where the respondent signs, by drawing or by typing their name, and the owner gets the signature as one image with the response. UI copy says "Signature". _Avoid_ (in code and domain talk): signature question, signature field, e-signature (it carries no legal-signature claim).
 
 **Signed** — A Signature element is signed when the tab the respondent is on holds a real signature; a bare tap or a blank name doesn't count. Logic conditions read "is signed" / "is not signed".
@@ -127,7 +131,7 @@ programming or UI concepts, and no implementation details.
 
 **Set up** — The state of an SDK that has workspace data it can target with, either just fetched or saved and still valid.
 
-**Targeting list** — The newest of a workspace's live app surveys up to a limit, plus any older one a creative opens, with what SDK Core needs to decide whether one shows (triggers, display rules, segment and languages) and where it shows, but no content. _Avoid_: targeting document, environment state.
+**Targeting list** — The newest of a workspace's live app surveys up to a limit, plus any older one a creative opens or a Pop-up holds, with what SDK Core needs to decide whether one shows (triggers, display rules, segment and languages) and where it shows, but no content. _Avoid_: targeting document, environment state.
 
 **Storage shape** — The one JSON shape every SDK saves, the one the web saved before SDK Core.
 
@@ -197,21 +201,29 @@ programming or UI concepts, and no implementation details.
 
 ## Creatives
 
-**Creative** — A page element Formbricks shows on a customer's site next to surveys (a Feedback button or a Banner), with its own content, look, display rules and schedule. It is separate from the survey it may open. _Avoid_: widget, prompt, intercept, launcher.
+**Creative** — A page element Formbricks shows on a customer's site next to surveys (a Feedback button, a Banner or a Pop-up), with its own content, look, display rules and schedule. It is separate from the survey it may open or show. _Avoid_: widget, prompt, intercept, launcher.
 
-**Destination** — What a creative opens when pressed: a survey or a link. A Banner without a button has none. The editor labels it "On click". _Avoid_: action, on-click action, target.
+**Pop-up** — A creative that opens in the middle of the page, over a backdrop, on its own or when a Feedback button or a Banner opens it, and shows content built from Sections. It can hold one Intercept survey, which then runs inside it from its first card to its ending, or one Button, never both. A Pop-up that holds a survey opens on its own only when that survey's Display & Recontact options allow it. _Avoid_: overlay (names the backdrop), modal, lightbox, pop-over, intercept (the survey type it can hold, not the Pop-up).
 
-**Show on** — What makes a creative appear: **Every page view** (the default) or **When an action fires**. A creative left with no action never shows; it never falls back to every page. _Avoid_: trigger mode.
+**Section** — A band of a Pop-up that holds its content items, one above the other. It has a background (none, a color or a photo), places its content left, in the middle or right, and can draw a content background behind the items only, such as a white card on a photo. Sections stack and do not nest. _Avoid_: block (a card of a survey), row, container, column.
+
+**Content item** — One piece of a Pop-up's content inside a Section: an Image, a Headline, a Text, a Survey or a Button. The editor shows no noun for it: its button reads "Add content" and each row is named by its type. _Avoid_: block, element (a question in a survey), widget (a part of a dashboard).
+
+**Destination** — What a creative opens when pressed: a survey, a link or, for a Feedback button and a Banner, a Pop-up. A Banner without a button has none, and neither has a Pop-up without a Button. The survey a Pop-up holds is not a Destination: it runs inside the Pop-up and nothing is pressed to open it. The editor labels it "On click". _Avoid_: action, on-click action, target.
+
+**Show on** — What makes a creative appear: **Every page view** (the default) or **When an action fires**. A creative left with no action never shows; it never falls back to every page. A Pop-up has a third choice, **Only when a creative opens it**. _Avoid_: trigger mode.
 
 **Show when** — The conditions on the page, the visit and the device that must hold for a creative to show. Surveys use the same conditions.
 
 **Impression** — One page view on which a creative was shown. Showing it again on the same page doesn't add another; a new page (including a single-page-app route change) does. _Avoid_: view, display (a Display is a survey being shown).
 
-**Click** — One press on a creative that opened its Destination. Dismissing a Banner is not a Click. _Avoid_: conversion, interaction.
+**Click** — One press on a creative that opened its Destination. On a Pop-up that holds a survey, the visitor sending their first answers. Closing a creative is not a Click. A press always opens the Destination, whatever the Show when of a Pop-up or the Display & Recontact options of a survey say. _Avoid_: conversion, interaction.
 
 ## Recoding and exports
 
 **Question code** — The short, readable name of a question, such as `q1`, used in exported data, webhooks, and prefill and start-at links. Integrations key on it, not on the element's id. Set automatically and editable until the survey is published. _Avoid_: variable name, question number, question ID (when the readable name is meant).
+
+**Field code** — The short, readable name of one form field, such as `q5_1`, used as its column in exports and its key in webhooks and integrations. Defaults to the question code plus the field's position; editable until the survey is published. _Avoid_: sub-code, column name, answer code (that is an option's code).
 
 **Answer code** — The short code of one answer option, or one matrix row or column, such as `1` or `98`. Defaults to 1…n, is unique within its question and is never reused. Scale questions (NPS, rating, CSAT, CES) use their number instead. The editor section that holds them is labelled "Recode". _Avoid_: option code, value.
 
@@ -233,9 +245,9 @@ programming or UI concepts, and no implementation details.
 
 ## Brand kits
 
-**Brand kit** — An organization-level look for surveys and respondent emails: a theme, a logo, custom CSS, a favicon, a link preview image and an email style, with an "Allow survey-level styling" lock. It is available in all workspaces or in selected ones; every survey and every Send email step uses exactly one. _Avoid_: theme, look & feel, workspace styling, brand.
+**Brand kit** — An organization-level look for surveys, Pop-ups and respondent emails: a theme, a logo, custom CSS, a favicon, a link preview image and an email style, with an "Allow survey-level styling" lock. It is available in all workspaces or in selected ones; every survey, every Pop-up and every Send email step uses exactly one. A survey shown inside a Pop-up wears the Pop-up's kit, not its own. _Avoid_: theme, look & feel, workspace styling, brand.
 
-**Workspace default kit** — The brand kit a workspace's new surveys and new Send email steps start with. Changing it does not move existing surveys or steps. _Avoid_: workspace theme, workspace kit.
+**Workspace default kit** — The brand kit a workspace's new surveys, new Pop-ups and new Send email steps start with. Changing it does not move existing surveys, Pop-ups or steps. _Avoid_: workspace theme, workspace kit.
 
 **Organization default kit** — The brand kit a new workspace starts with as its Workspace default kit. An organization has at most one; without one, a new workspace gets a fresh kit. _Avoid_: global kit, main kit.
 
@@ -243,7 +255,7 @@ programming or UI concepts, and no implementation details.
 
 **Respondent email** — An email sent to someone who answers or is invited to answer a survey: a workflow's Send email, a follow-up and the verification email of a link survey. It wears its brand kit's email style. _Avoid_: customer email, survey email.
 
-**Team email** — An email sent to an organization's members about their work: member invites, invite accepted, response notifications, export notices, retention notices and the survey embed preview email, which goes to the member who asked for it. It shows the organization default kit's email logo and otherwise keeps the Formbricks look. Sign-in and account emails are neither team nor respondent emails. _Avoid_: internal email, notification email.
+**Team email** — An email sent to an organization's members about their work: member invites, invite accepted, response notifications, export notices, retention notices and the survey embed preview email, which goes to the member who asked for it. It always keeps the full Formbricks look, logo included; no brand kit applies to it. The survey card inside the preview email is the exception: it shows the survey in its own styling. Sign-in and account emails are neither team nor respondent emails. _Avoid_: internal email, notification email.
 
 **Survey-level styling** — A survey's own styling, logo and custom CSS, turned on with "Use custom styling for this survey". It applies only while the survey's brand kit allows it; a locked kit ignores it but keeps it. _Avoid_: survey theme, style overwrite, override styling.
 
@@ -271,15 +283,17 @@ programming or UI concepts, and no implementation details.
 
 ## Survey links and invites
 
-**Survey link** — Any link that opens a link survey. There are four kinds: multi-use, single-use, personal and invite. _Avoid_: share link, public link; "survey link" for the multi-use link alone.
+**Distribution** — One way a link survey is shared, with its own link, settings and numbers: a Link, QR code, Social post, Website embed or Email embed. A link survey has one or more, and every response to it belongs to one. A distribution is Draft until it's published, then Active, Paused or Archived; one with responses can't be deleted. Only a Link holds survey invites, whether anyone with its link may answer or only people with an invite. _Avoid_: collector, channel, share, campaign; distribution for an app survey's display settings.
 
-**Multi-use link** — A survey's one shared survey link: anyone holding it can answer, and it takes any number of responses. _Avoid_: public link, shared link, normal link, anonymous link (the Share dialog's tab for multi-use and single-use links).
+**Survey link** — Any link that opens a link survey: the link of a distribution, or an invite link. Single-use and personal links made before distributions keep working. Each survey's first distribution is named "Survey link" by default; that is a name, not a kind of link. _Avoid_: share link, public link.
 
-**Single-use link** — A survey link that carries a single-use ID and takes one response per ID. _Avoid_: one-time link, unique link; single-use for a survey invite.
+**Multi-use link** — The link of a distribution that anyone with the link may answer: it takes any number of responses. A survey can have several. _Avoid_: public link, shared link, normal link, anonymous link.
 
-**Personal link** — A survey link made for one contact of a segment, which ties the response to that contact. Its long form is "personal survey link". _Avoid_: contact link, individual link; personal link for an invite link.
+**Single-use link** — An older kind of survey link that carries a single-use ID and takes one response per ID. No longer made: generating links makes survey invites without a contact. Links made before keep working until 7.0. _Avoid_: one-time link, unique link; single-use for a survey invite.
 
-**Survey invite** — One entry to a link survey that is answered once: it has at most one response, and an unfinished response is continued when its link is opened again. The API or a Create survey invite step makes it, with a contact or without one, and making one sends nothing. An invite doesn't outlive its response: deleting the response deletes the invite, and only an invite without a response can be deleted by itself. Say "invite" wherever a survey or workflow is the context; code says `SurveyInvite`. _Avoid_: invitation, personal link, token, recipient (nothing is sent to anyone); anonymous invite (say "without a contact"); single-use, one-time or unique for "answered once"; resume or restore for "continue" (see Continue); a bare `Invite` in code (the organization invite).
+**Personal link** — An older kind of survey link made for one contact of a segment. The app no longer makes them: inviting a contact or a segment makes a survey invite for each contact. The Management API v2 still does. Links made before keep working until 7.0. Its long form is "personal survey link". _Avoid_: contact link, individual link; personal link for an invite link.
+
+**Survey invite** — One entry to a link survey that is answered once: it has at most one response, and an unfinished response is continued when its link is opened again. It belongs to one Link distribution of its survey. The API, a Create survey invite step, the Link's invite list or a contact's page makes it, with a contact or without one, and making one sends nothing. An invite doesn't outlive its response: deleting the response deletes the invite, and only an invite without a response can be deleted by itself. Say "invite" wherever a survey or workflow is the context; code says `SurveyInvite`. _Avoid_: invitation, personal link, token, recipient (nothing is sent to anyone); anonymous invite (say "without a contact"); single-use, one-time or unique for "answered once"; resume or restore for "continue" (see Continue); a bare `Invite` in code (the organization invite).
 
 **Continue** — To go on with a survey invite's unfinished response when its link is opened again. Any browser that opens the link starts on the block where the response stopped, with the earlier answers shown. An invite can be continued only while its link still opens. _Avoid_: resume, restore, pick up; save and continue (the respondent does nothing to save); continue for progress a browser keeps for itself.
 

@@ -7,8 +7,8 @@ icon: "file-import"
 Formbricks turns the `.qsf` file Qualtrics exports into a draft survey. Formbricks AI decides which Formbricks question type fits each Qualtrics question; every question text, option and translation is copied from your file, never written by the AI. Logic is not imported: the import report lists every rule, so you can rebuild it in the editor.
 
 <Note>
-  The Qualtrics import uses Formbricks AI, which is part of the [Enterprise
-  Edition](/self-hosting/advanced/license). See [What the import needs](#what-the-import-needs).
+  The Qualtrics import uses Formbricks AI, which is part of [Pro](/platform/cloud-billing) on
+  Formbricks Cloud and the Pro [license](/self-hosting/advanced/license) on a self-hosted instance. See [What the import needs](#what-the-import-needs).
 </Note>
 
 The same dialog imports Formbricks files and Word, Excel, CSV and Markdown questionnaires. See [Import & Export](/surveys/import-export/overview).
@@ -39,7 +39,7 @@ The same dialog imports Formbricks files and Word, Excel, CSV and Markdown quest
 
 <Steps>
   <Step title="Open the import dialog">
-    Go to **Surveys**, open the **New Survey** menu and choose **Import survey**. The templates page has the
+    Go to **Surveys**, open the **New survey** menu and choose **Import survey**. The templates page has the
     same option as a card.
   </Step>
   <Step title="Drop the file">
@@ -73,6 +73,8 @@ The same dialog imports Formbricks files and Word, Excel, CSV and Markdown quest
 | Text entry (single line, multi line, essay)                            | Free text, with the input type from its validation (email, number, phone, URL) |
 | Text entry with date validation                                        | Date                                                                          |
 | Text entry form with name, email, phone or company fields              | Contact info                                                                  |
+| Text entry form with address fields                                    | Address                                                                       |
+| Any other text entry form                                              | [Form fields](/surveys/question-type/form-fields), with labels, input types and required fields |
 | Matrix table                                                           | Matrix: statements as rows, scale points as columns                           |
 | Slider with one statement, or star rating                              | Rating                                                                        |
 | Satisfaction or effort scale                                           | CSAT or CES                                                                   |

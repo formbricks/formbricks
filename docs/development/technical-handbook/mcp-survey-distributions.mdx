@@ -1,0 +1,37 @@
+---
+title: "MCP survey distribution tools"
+description: "Developer reference for Formbricks MCP."
+icon: "robot"
+hidden: true
+---
+
+Ten tools over the v3 Distributions API, one per operation. A distribution is one way a link survey is shared
+(see `GLOSSARY.md`): the Survey link every link survey has, or a Link, QR code, social post, website embed or
+email embed, each with its own address at `/s/{id}`, its own status and its own numbers. Each tool is a thin adapter
+in `modules/mcp/tools/distributions.ts`: it parses its input, runs the operation in
+`app/api/v3/surveys/[surveyId]/distributions/lib/operations.ts` as the caller, and relays the answer. None queries the
+database or checks access itself.
+
+**Permission.** Surveys, on the existing `surveys:*` scope, as reading and editing the survey: the two read tools
+need Surveys at Read, the other eight at Write. No new permission or scope.
+
+- `list_survey_distributions` — `{ surveyId, status?, type?, limit?, cursor?, sortBy?, includeTotalCount? }`. 20 by
+  default, 50 at most, oldest first, so the Survey link comes first.
+- `get_survey_distribution` — `{ surveyId, distributionId }`.
+- `create_survey_distribution` — `{ surveyId, name, type, access?, pin?, isVerifyEmailEnabled?, recaptcha?,
+  shareCard?, slug? }`. Starts as a draft. Only a Link can be invite-only or have a slug.
+- `update_survey_distribution` — `{ surveyId, distributionId, ...the create fields but type }`. On the Survey link the
+  settings are written back to the survey.
+- `publish_`, `pause_`, `resume_`, `archive_`, `unarchive_survey_distribution` — `{ surveyId, distributionId }`. A move
+  the status doesn't allow answers 409 `invalid_distribution_state`; repeating one changes nothing. The Survey link
+  is never archived (409 `survey_link_not_removable`).
+- `delete_survey_distribution` — `{ surveyId, distributionId, confirm? }`. Asks first where the client can. Deletes
+  the distribution's invites with it; a distribution with responses answers 409 `distribution_has_responses`.
+
+Every read carries `stats`: opens (displays), responses, completed responses and the completion rate. On a link
+survey, displays and responses that name no distribution count under the Survey link. A PIN is never returned:
+reads say `hasPin`.
+
+**Prompt injection.** A distribution's name and share card are text a workspace member wrote, returned to the agent
+as data. A hostile name can ask the agent to publish, pause or delete; every change still needs a Surveys write
+grant, a delete asks the person first, and none of these tools reaches another survey's or workspace's data.

@@ -108,6 +108,12 @@ const storedSummary = {
       signatures: [sample("sig.png")],
     },
     ratingCard,
+    {
+      type: TSurveyElementTypeEnum.FormFields,
+      element: { id: "q10" },
+      responseCount: 1,
+      samples: [sample({ company: "Acme" })],
+    },
   ],
 };
 
@@ -147,6 +153,7 @@ describe("POST /api/internal/surveys/{surveyId}/summary/queries", () => {
       { ...storedSummary.summary[5], files: [jsonSample(["a.png"])] },
       { ...storedSummary.summary[6], signatures: [jsonSample("sig.png")] },
       ratingCard,
+      { ...storedSummary.summary[8], samples: [jsonSample({ company: "Acme" })] },
     ]);
   });
 

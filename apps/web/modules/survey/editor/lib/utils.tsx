@@ -17,9 +17,13 @@ import { getOptionsCopiedFrom, isPickedInSourceShowIf } from "@formbricks/types/
 import {
   TSurveyElement,
   TSurveyElementTypeEnum,
+  type TSurveyFormField,
+  type TSurveyFormFieldsElement,
   type TSurveyMatrixElement,
+  type TSurveyOpenTextElement,
 } from "@formbricks/types/surveys/elements";
 import { expressionReferences } from "@formbricks/types/surveys/expressions";
+import { getConditionFieldId, toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import {
   TConditionGroup,
   TSingleCondition,
@@ -55,6 +59,7 @@ import {
 } from "@/modules/survey/editor/lib/rule-types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { formatCodedLabel } from "@/modules/survey/lib/element-code-label";
+import { getElementTypeLabel } from "@/modules/survey/lib/element-type-labels";
 import { type TElement, getElementTypes, getTSurveyElementTypeEnumName } from "@/modules/survey/lib/elements";
 import {
   START_LOGIC_USE_INDEX,
@@ -71,6 +76,7 @@ import {
   startLogicUse,
   usageAt,
 } from "@/modules/survey/lib/field-use";
+import { getFormFieldName } from "@/modules/survey/lib/form-field-name";
 import { TConditionValueProps } from "@/modules/ui/components/conditions-editor/types";
 import { TComboboxGroupedOption, TComboboxOption } from "@/modules/ui/components/input-combo-box";
 import { TLogicRuleOption, getLogicRules } from "./logic-rule-engine";
@@ -381,6 +387,39 @@ const toOperandGroups = (
   return grouped;
 };
 
+/** A form as the picker lists it: a submenu of its fields, then the whole form. */
+const getFormFieldsOperandOption = (
+  element: TSurveyFormFieldsElement,
+  localSurvey: TSurvey,
+  t: TFunction
+): TComboboxOption => {
+  const icon = getElementIconMapping(t)[element.type];
+  const elementLabel = getElementPickerLabel(localSurvey, element, t);
+  return {
+    icon,
+    label: elementLabel,
+    value: element.id,
+    meta: { type: "element", badge: getElementTypeLabel(element.type, t) },
+    children: [
+      {
+        label: t("workspace.surveys.edit.form_fields_group"),
+        value: `${element.id}-fields`,
+        children: element.fields.map((field, fieldIdx) => ({
+          icon,
+          label: `${getFormFieldName(field, fieldIdx, t)} (${elementLabel})`,
+          value: toFormFieldPath(element.id, field.id),
+          meta: { type: "element" },
+        })),
+      },
+      {
+        label: `${t("workspace.surveys.edit.form_fields_whole_form")} (${elementLabel})`,
+        value: element.id,
+        meta: { type: "element" },
+      },
+    ],
+  };
+};
+
 export const getConditionValueOptions = (
   localSurvey: TSurvey,
   t: TFunction,
@@ -444,6 +483,8 @@ export const getConditionValueOptions = (
           },
         ],
       });
+    } else if (element.type === TSurveyElementTypeEnum.FormFields) {
+      elementOptions.push(getFormFieldsOperandOption(element, localSurvey, t));
     } else {
       elementOptions.push({
         icon: getElementIconMapping(t)[element.type],
@@ -469,7 +510,7 @@ export const replaceEndingCardHeadlineRecall = (survey: TSurvey, language: strin
   const modifiedSurvey = structuredClone(survey);
   modifiedSurvey.endings.forEach((ending) => {
     if (ending.type === "endScreen") {
-      ending.headline = recallToHeadline(ending.headline || {}, modifiedSurvey, false, language);
+      ending.headline = recallToHeadline(ending.headline ?? {}, modifiedSurvey, false, language);
     }
   });
   return modifiedSurvey;
@@ -524,6 +565,34 @@ export const getDefaultOperatorForElement = (
   return options[0].value.toString() as TSurveyLogicConditionsOperator;
 };
 
+/**
+ * One form field as the free text question it compares like: the operators and the value input of a
+ * condition on it follow its input type, and it can only be skipped while it is optional.
+ */
+export const toFormFieldOpenText = (
+  element: TSurveyFormFieldsElement,
+  field: TSurveyFormField
+): TSurveyOpenTextElement => ({
+  id: element.id,
+  type: TSurveyElementTypeEnum.OpenText,
+  headline: field.label,
+  required: field.required,
+  inputType: field.inputType,
+  charLimit: { enabled: false },
+});
+
+/** What an element condition compares: the element, or the one form field it names. */
+const getComparedElement = (
+  { leftOperand }: TSingleCondition,
+  element: TSurveyElement | undefined
+): TSurveyElement | undefined => {
+  if (element?.type !== TSurveyElementTypeEnum.FormFields || leftOperand.type !== "element") return element;
+  const fieldId = getConditionFieldId(leftOperand.meta);
+  if (fieldId === undefined) return element;
+  const field = element.fields.find(({ id }) => id === fieldId);
+  return field && toFormFieldOpenText(element, field);
+};
+
 /** The matrix element a row condition points into, or `undefined` for any other condition. */
 const getMatrixOfRowCondition = (
   condition: TSingleCondition,
@@ -537,7 +606,8 @@ const getMatrixOfRowCondition = (
 
 /**
  * The left operand as the picker's value: a matrix row condition shows `<matrix id>.<row position>`,
- * the position read from the row id first (ENG-6934), so a row reordered since shows correctly.
+ * the position read from the row id first (ENG-6934), so a row reordered since shows correctly. A
+ * condition on a form field shows that field's path.
  */
 export const getFormatLeftOperandValue = (condition: TSingleCondition, localSurvey: TSurvey): string => {
   const matrix = getMatrixOfRowCondition(condition, localSurvey);
@@ -545,6 +615,10 @@ export const getFormatLeftOperandValue = (condition: TSingleCondition, localSurv
     const meta = condition.leftOperand.meta;
     const rowIndex = resolveMatrixRowIndex(matrix, meta);
     return `${condition.leftOperand.value}.${rowIndex ?? meta?.row ?? ""}`;
+  }
+  if (condition.leftOperand.type === "element") {
+    const fieldId = getConditionFieldId(condition.leftOperand.meta);
+    if (fieldId !== undefined) return toFormFieldPath(condition.leftOperand.value, fieldId);
   }
   return condition.leftOperand.value;
 };
@@ -618,7 +692,7 @@ export const getConditionOperatorOptions = (
     }
     const variables = getComputedFieldOptions(localSurvey);
     const variableType =
-      variables.find((variable) => variable.id === condition.leftOperand.value)?.type || "text";
+      variables.find((variable) => variable.id === condition.leftOperand.value)?.type ?? "text";
     return getLogicRules(t)[`variable.${variableType}`].options;
   } else if (condition.leftOperand.type === "hiddenField" || condition.leftOperand.type === "reserved") {
     // One lookup for both, because ENG-1853 gave them one rule: the operators follow the dataType the
@@ -628,13 +702,14 @@ export const getConditionOperatorOptions = (
   } else if (condition.leftOperand.type === "element") {
     // Derive elements from blocks
     const elements = getElementsFromBlocks(localSurvey.blocks);
-    const element = elements.find((candidateElement) => {
+    const listedElement = elements.find((candidateElement) => {
       let leftOperandElementId = condition.leftOperand.value;
       if (candidateElement.type === TSurveyElementTypeEnum.Matrix) {
         leftOperandElementId = condition.leftOperand.value.split(".")[0];
       }
       return candidateElement.id === leftOperandElementId;
     });
+    const element = getComparedElement(condition, listedElement);
 
     if (!element) return [];
 
@@ -903,7 +978,10 @@ export const getMatchValueProps = (
           .slice(0, blockIdx + 1) // Include blocks from 0 to blockIdx (inclusive)
           .flatMap((block) => block.elements);
 
-  const selectedElement = elements.find((element) => element.id === condition.leftOperand.value);
+  const selectedElement = getComparedElement(
+    condition,
+    elements.find((element) => element.id === condition.leftOperand.value)
+  );
 
   if (condition.leftOperand.type === "element") {
     elements = elements.filter((element) => element.id !== condition.leftOperand.value);
@@ -1100,6 +1178,7 @@ export const getActionTargetOptions = (
       };
     } else {
       return {
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- An empty redirect label still needs a title.
         label: ending.label || t("workspace.surveys.edit.redirect_thank_you_card"),
         value: ending.id,
       };
@@ -1243,6 +1322,7 @@ const getSetValueSourceTypes = (fieldType: "number" | "text" | "date"): TSurveyE
         TSurveyElementTypeEnum.Date,
       ];
   }
+  throw new Error("Unhandled field type", { cause: fieldType satisfies never });
 };
 
 /**
@@ -1330,7 +1410,7 @@ export const findElementUse = (survey: TSurvey, elementId: string): TUse | null 
     } else {
       // It's a TSingleCondition
       return (
-        (condition.rightOperand && isUsedInRightOperand(condition.rightOperand, "element", elementId)) ||
+        isUsedInRightOperand(condition.rightOperand, "element", elementId) ||
         isUsedInLeftOperand(condition.leftOperand, "element", elementId)
       );
     }
@@ -1430,7 +1510,10 @@ export const findBlockUsedInLogic = (survey: TSurvey, blockId: string): number =
       return false;
     }
 
-    return block.id !== blockId && (block.logic?.some(isUsedInLogicRule) || block.logicFallback === blockId);
+    return (
+      block.id !== blockId &&
+      (Boolean(block.logic?.some(isUsedInLogicRule)) || block.logicFallback === blockId)
+    );
   });
 
   if (blockUsageIndex !== -1) {
@@ -1467,7 +1550,7 @@ export const isUsedInQuota = (
   if (elementId) {
     return quota.logic.conditions.some(
       (condition) =>
-        (condition.rightOperand && isUsedInRightOperand(condition.rightOperand, "element", elementId)) ||
+        isUsedInRightOperand(condition.rightOperand, "element", elementId) ||
         isUsedInLeftOperand(condition.leftOperand, "element", elementId)
     );
   }
@@ -1475,8 +1558,7 @@ export const isUsedInQuota = (
   if (hiddenFieldId) {
     return quota.logic.conditions.some(
       (condition) =>
-        (condition.rightOperand &&
-          isUsedInRightOperand(condition.rightOperand, "hiddenField", hiddenFieldId)) ||
+        isUsedInRightOperand(condition.rightOperand, "hiddenField", hiddenFieldId) ||
         isUsedInLeftOperand(condition.leftOperand, "hiddenField", hiddenFieldId)
     );
   }
@@ -1484,7 +1566,7 @@ export const isUsedInQuota = (
   if (variableId) {
     return quota.logic.conditions.some(
       (condition) =>
-        (condition.rightOperand && isUsedInRightOperand(condition.rightOperand, "variable", variableId)) ||
+        isUsedInRightOperand(condition.rightOperand, "variable", variableId) ||
         isUsedInLeftOperand(condition.leftOperand, "variable", variableId)
     );
   }

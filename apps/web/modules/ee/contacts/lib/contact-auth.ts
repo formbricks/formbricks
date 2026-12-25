@@ -5,6 +5,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError } from "@formbricks/types/errors";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-directory";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
 import { TWorkspaceAuth } from "@/modules/workspaces/types/workspace-auth";
@@ -30,7 +31,7 @@ const isContactInWorkspaceDirectory = reactCache(
       return contact !== null;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error resolving the contact directory of a contact");
+        logger.error(loggableError(error), "Error resolving the contact directory of a contact");
         throw new DatabaseError(error.message);
       }
       throw error;

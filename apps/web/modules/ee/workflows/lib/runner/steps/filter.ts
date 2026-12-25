@@ -10,7 +10,7 @@ import type { WorkflowStepExecutor } from "./types";
 export const filterStepExecutor: WorkflowStepExecutor<"filter"> = {
   hasEffects: false,
   describeInput: (node) => ({ condition: node.config.condition }),
-  execute: async ({ node, context, environment }) => {
+  execute: ({ node, context, environment }) => {
     const { matched, conditions } = evaluateWorkflowConditionGroup(
       node.config.condition,
       context,

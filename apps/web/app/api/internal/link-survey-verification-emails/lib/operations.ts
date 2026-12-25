@@ -10,6 +10,7 @@ import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { sendLinkSurveyToVerifiedEmail } from "@/modules/email";
 import { resolveEmailActorUserId } from "@/modules/email/lib/email-actor";
 import { getSurveyOwnerId } from "@/modules/survey/link/lib/data";
+import { getDistributionLinkId } from "@/modules/survey/link/lib/link-entry";
 import { getLinkSurveyOpenForResponses } from "@/modules/survey/link/lib/open-for-responses";
 import type { TLinkSurveyVerificationEmailBody } from "../schemas";
 
@@ -30,13 +31,16 @@ export async function sendLinkSurveyVerificationEmailOperation({
   const limited = await applyIPRateLimitOrRespond(rateLimitConfigs.actions.sendLinkSurveyEmail, context);
   if (limited) return limited;
 
-  const survey = await getLinkSurveyOpenForResponses({
+  const link = await getLinkSurveyOpenForResponses({
     surveyId: body.surveyId,
+    distributionId: body.distributionId,
     suId: body.suId,
     suToken: body.suToken,
     surface: "link_email_action",
   });
-  if (!survey) return problemNotFound(requestId, "Survey", body.surveyId, instance);
+  if (!link) return problemNotFound(requestId, "Survey", body.surveyId, instance);
+  // The survey carries the email verification setting of the Link the screen is on.
+  const { survey, distribution } = link;
 
   if (!survey.isVerifyEmailEnabled) {
     return problemUnprocessableContent(requestId, EMAIL_VERIFICATION_NOT_ENABLED, {
@@ -80,6 +84,7 @@ export async function sendLinkSurveyVerificationEmailOperation({
     await sendLinkSurveyToVerifiedEmail(
       {
         surveyId: body.surveyId,
+        link: { distributionId: distribution.id, linkId: getDistributionLinkId(distribution) },
         email: body.email,
         locale: body.locale,
         suId: isSingleUse ? body.suId : undefined,

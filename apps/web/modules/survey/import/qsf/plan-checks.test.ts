@@ -177,28 +177,103 @@ describe("checkQuestionRoles", () => {
     ).toBe(true);
   });
 
-  test("checks contact fields name the question's own choices, once each", () => {
-    const form = question(advanced, "QID8");
+  // QID8's choices: First name (c11), Last name (c12), Company (c13).
+  const contactFields = [
+    { field: "firstName", key: "c11" },
+    { field: "lastName", key: "c12" },
+    { field: "company", key: "c13" },
+  ] as const;
 
-    expect(
-      checkQuestionRoles(
-        form,
-        entry("QID8", "contactInfo", { contactFields: [{ field: "firstName", key: "c11" }] })
-      ).ok
-    ).toBe(true);
+  test("keeps a contact form whose every field is one of Contact Info's, each once", () => {
+    const result = checkQuestionRoles(
+      question(advanced, "QID8"),
+      entry("QID8", "contactInfo", { contactFields: [...contactFields] })
+    );
+
+    expect(result.ok && result.question).toMatchObject({
+      type: "contactInfo",
+      contactFields,
+      formFields: [],
+    });
+  });
+
+  test.each([
+    ["leaves a field out", "contactInfo", contactFields.slice(0, 2)],
+    [
+      "names one field twice",
+      "contactInfo",
+      [contactFields[0], { field: "firstName", key: "c12" }, contactFields[2]],
+    ],
+    ["names another form's field", "address", contactFields],
+  ] as const)(
+    "makes a fixed form that %s a Form fields question holding every field",
+    (_name, type, fields) => {
+      const result = checkQuestionRoles(
+        question(advanced, "QID8"),
+        entry("QID8", type, { contactFields: [...fields] })
+      );
+
+      expect(result.ok && result.question).toMatchObject({
+        type: "formFields",
+        contactFields: [],
+        formFields: ["c11", "c12", "c13"].map((key) => ({ key, inputType: "text" })),
+        leftOut: [],
+      });
+    }
+  );
+
+  test("takes each form field's input type from the plan, text when it names none, and says what it left out", () => {
+    const result = checkQuestionRoles(
+      question(advanced, "QID8"),
+      entry("QID8", "formFields", {
+        contactFields: [{ field: "email", key: "c12" }],
+        excludedKeys: ["c13"],
+      })
+    );
+
+    expect(result.ok && result.question.formFields).toEqual([
+      { key: "c11", inputType: "text" },
+      { key: "c12", inputType: "email" },
+    ]);
+    expect(result.ok && result.question.leftOut).toEqual(["c13"]);
+  });
+
+  test("refuses a form field that is no choice of the question, and a form without fields", () => {
+    const form = question(advanced, "QID8");
     expect(
       failureOf(
         checkQuestionRoles(
           form,
-          entry("QID8", "contactInfo", {
-            contactFields: [
-              { field: "firstName", key: "c11" },
-              { field: "firstName", key: "c12" },
-            ],
-          })
+          entry("QID8", "formFields", { contactFields: [{ field: "url", key: "c1" }] })
         )
       )
-    ).toEqual(["missing_role"]);
+    ).toEqual(["foreign_key"]);
+    for (const type of ["formFields", "contactInfo", "address"] as const) {
+      expect(failureOf(checkQuestionRoles({ ...form, choices: [] }, entry("QID8", type)))).toEqual([
+        "too_few_options",
+      ]);
+    }
+  });
+
+  test.each(["contactInfo", "address", "formFields"] as const)(
+    "refuses %s for a question that is no form",
+    (type) => {
+      const multipleChoice = question(simple, "QID5");
+      expect(failureOf(checkQuestionRoles(multipleChoice, entry("QID5", type)))).toEqual(["not_a_form"]);
+    }
+  );
+
+  test("keeps the first 20 fields of a longer form and leaves the rest out", () => {
+    const form = question(advanced, "QID8");
+    const choices = Array.from({ length: 22 }, (_, index) => ({
+      key: `f${String(index)}`,
+      textEntry: false,
+      exclusive: false,
+    }));
+    const result = checkQuestionRoles({ ...form, choices }, entry("QID8", "formFields"));
+
+    expect(result.ok && result.question.formFields).toHaveLength(20);
+    expect(result.ok && result.question.leftOut).toEqual(["f20", "f21"]);
   });
 
   test("takes a rating with no scale as a number scale, and a range left out from its choices", () => {
@@ -208,23 +283,6 @@ describe("checkQuestionRoles", () => {
 
     expect(csat.ok && csat.question.range).toBe(5);
     expect(noScale.ok).toBe(true);
-  });
-
-  test("checks an address form's fields are address fields", () => {
-    const form = question(advanced, "QID8");
-
-    expect(
-      checkQuestionRoles(form, entry("QID8", "address", { contactFields: [{ field: "city", key: "c11" }] }))
-        .ok
-    ).toBe(true);
-    expect(
-      failureOf(
-        checkQuestionRoles(
-          form,
-          entry("QID8", "address", { contactFields: [{ field: "email", key: "c11" }] })
-        )
-      )
-    ).toEqual(["missing_role"]);
   });
 
   test("sizes a slider's rating from the slider, whatever range the model gave", () => {

@@ -104,6 +104,10 @@
       "message": "Svaret ditt kunne ikke sendes inn og kan ikke prøves på nytt. Vennligst kontakt eieren av undersøkelsen hvis dette fortsetter å skje.",
       "title": "Svaret ditt kunne ikke sendes inn."
     },
+    "survey_closed": {
+      "message": "Spørreundersøkelsen ble satt på pause, stengt eller begrenset til inviterte før alle svarene var kommet inn, så de siste svarene ble ikke lagret. Bare eieren av spørreundersøkelsen kan åpne den igjen.",
+      "title": "Denne undersøkelsen tar ikke lenger imot svar."
+    },
     "value_must_contain": "Verdien må inneholde {value}",
     "value_must_equal": "Verdien må være lik {value}",
     "value_must_not_contain": "Verdien kan ikke inneholde {value}",

@@ -2,7 +2,7 @@ import type { FunctionComponent, HTMLAttributes } from "preact";
 
 export const TiredFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -63,7 +63,7 @@ export const TiredFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (p
 
 export const WearyFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -124,7 +124,7 @@ export const WearyFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (p
 
 export const PerseveringFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -194,7 +194,7 @@ export const PerseveringFace: FunctionComponent<HTMLAttributes<SVGCircleElement>
 
 export const FrowningFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -224,7 +224,7 @@ export const FrowningFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> =
 
 export const ConfusedFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -253,7 +253,7 @@ export const ConfusedFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> =
 
 export const NeutralFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -286,7 +286,7 @@ export const NeutralFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> = 
 
 export const SlightlySmilingFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -316,7 +316,7 @@ export const SlightlySmilingFace: FunctionComponent<HTMLAttributes<SVGCircleElem
 
 export const SmilingFaceWithSmilingEyes: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -360,7 +360,7 @@ export const SmilingFaceWithSmilingEyes: FunctionComponent<HTMLAttributes<SVGCir
 
 export const GrinningFaceWithSmilingEyes: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -412,7 +412,7 @@ export const GrinningFaceWithSmilingEyes: FunctionComponent<HTMLAttributes<SVGCi
 
 export const GrinningSquintingFace: FunctionComponent<HTMLAttributes<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -463,4 +463,6 @@ export const GrinningSquintingFace: FunctionComponent<HTMLAttributes<SVGCircleEl
   );
 };
 
-export const icons = [<svg key="smiley" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg" />];
+export const icons = [
+  <svg aria-hidden="true" key="smiley" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg" />,
+];

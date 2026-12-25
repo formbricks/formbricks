@@ -31,6 +31,8 @@ export const CREATE_INVITE_ERRORS = {
   surveyRestricted: `The survey is restricted to some people, so a workflow can't make invites for it. ${NO_INVITE}`,
   surveyNotLink: `The survey is no longer a link survey, and only a link survey takes invites. ${NO_INVITE}`,
   surveyArchived: `The survey is archived, and an archived survey takes no new invites. ${NO_INVITE}`,
+  linkMissing: `The step's Link is no longer one of the survey's Links. Pick another Link on the step. ${NO_INVITE}`,
+  linkArchived: `The step's Link is archived, and an archived Link takes no new invites. ${NO_INVITE}`,
   contactsNotEntitled: `This step ties its invite to a contact, and your plan no longer includes Contacts. ${NO_INVITE}`,
   embeddedDataTooLarge: `The filled-in Embedded Data is over 16 KB. ${NO_INVITE}`,
   linkTooLong: `The invite link with its link parameters is over 2 KB. Shorten the link parameters' values. ${NO_INVITE}`,
@@ -83,11 +85,17 @@ const describeRefusal = (
   if (outcome.kind === "survey_missing") return CREATE_INVITE_ERRORS.surveyMissing;
   if (outcome.kind === "survey_restricted") return CREATE_INVITE_ERRORS.surveyRestricted;
   const { result } = outcome;
-  switch (result.reason) {
+  const { reason } = result;
+  switch (reason) {
     case "survey_not_link":
       return CREATE_INVITE_ERRORS.surveyNotLink;
     case "survey_archived":
       return CREATE_INVITE_ERRORS.surveyArchived;
+    case "distribution_not_found":
+    case "distribution_not_link":
+      return CREATE_INVITE_ERRORS.linkMissing;
+    case "distribution_archived":
+      return CREATE_INVITE_ERRORS.linkArchived;
     case "contacts_not_entitled":
       return CREATE_INVITE_ERRORS.contactsNotEntitled;
     case "invalid_rows":
@@ -95,6 +103,7 @@ const describeRefusal = (
     case "too_many_rows":
       return CREATE_INVITE_ERRORS.failed;
   }
+  throw new Error("Unhandled invite refusal", { cause: reason satisfies never });
 };
 
 /** The link as a run may keep it: its token masked (ADR 0081). A Test run's placeholder is no secret. */
@@ -200,6 +209,8 @@ export const createInviteStepExecutor: WorkflowStepExecutor<"create_invite"> = {
         organizationId,
         workflowId: environment.workflowId,
         surveyId: config.surveyId,
+        // A step saved before distributions has no Link: its invites go on the survey's Survey link.
+        distributionId: config.distributionId === "" ? null : config.distributionId,
         row: {
           embeddedData,
           ...(contact ? { contact } : {}),

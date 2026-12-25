@@ -173,14 +173,18 @@ const elementIdsOf = (blocks: readonly unknown[]): string[] =>
     );
   });
 
-/** Every question code in `blocks`, skipping whatever is not shaped like a coded element. */
+/** Every question code and field code in `blocks`, skipping whatever is not shaped like a coded element. */
 const elementCodesOf = (blocks: readonly unknown[]): string[] =>
   blocks.flatMap((block) => {
     const elements = isRecord(block) ? block.elements : undefined;
     if (!Array.isArray(elements)) return [];
 
     return elements.flatMap((element: unknown) =>
-      isRecord(element) && typeof element.code === "string" ? [element.code] : []
+      isRecord(element)
+        ? [element, ...(Array.isArray(element.fields) ? (element.fields as unknown[]).filter(isRecord) : [])]
+            .map((coded) => coded.code)
+            .filter((code): code is string => typeof code === "string")
+        : []
     );
   });
 

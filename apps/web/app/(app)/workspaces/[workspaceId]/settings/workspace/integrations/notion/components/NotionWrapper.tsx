@@ -48,7 +48,7 @@ export const NotionWrapper = ({
     (TIntegrationNotionConfigData & { index: number }) | null
   >(null);
 
-  const handleNotionAuthorization = async () => {
+  const handleNotionAuthorization = () => {
     void authorize(workspaceId, webAppUrl).then((url: string) => {
       if (url) {
         window.location.replace(url);

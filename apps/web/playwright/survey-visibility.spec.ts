@@ -215,7 +215,7 @@ test.describe("Restricted surveys", () => {
       await expect(activateButton).toBeDisabled();
       await activate.getByRole("radio", { name: /^Restricted/ }).check();
       await Promise.all([
-        page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/summary(\?.*)?$/),
+        page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/distributions(\?.*)?$/),
         activateButton.click(),
       ]);
 
@@ -244,7 +244,7 @@ test.describe("Restricted surveys", () => {
 const surveyActions = (page: Page) => ({
   edit: page.getByRole("link", { name: "Edit", exact: true }),
   pause: page.getByTestId("survey-status-action-pause"),
-  remove: page.getByRole("button", { name: "Delete", exact: true }),
+  remove: page.getByRole("menuitem", { name: "Delete", exact: true }),
 });
 
 test("read-only members can see results, while writers can edit, publish and delete", async ({
@@ -292,7 +292,7 @@ test("read-only members can see results, while writers can edit, publish and del
       await writerPage.getByRole("textbox", { name: "Survey name" }).fill(name);
       // The draft is already workspace-visible, so activation needs no visibility choice.
       await writerPage.getByRole("button", { name: "Activate", exact: true }).click();
-      await writerPage.waitForURL((url) => url.pathname === `${survey}/summary`);
+      await writerPage.waitForURL((url) => url.pathname === `${survey}/distributions`);
       await expect
         .poll(() =>
           prisma.survey.findUnique({

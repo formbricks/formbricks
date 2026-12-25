@@ -1,11 +1,11 @@
 import "server-only";
 import { InvalidInputError, TooManyRequestsError } from "@formbricks/types/errors";
-import { getEmailTemplateHtml } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/emailTemplate";
 import { requireSurveyActionAccess } from "@/app/api/internal/lib/survey-access";
 import { rateLimitedResponse } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   problemBadGateway,
   problemForbidden,
+  problemNotFound,
   problemUnauthorized,
   successResponse,
 } from "@/app/api/v3/lib/response";
@@ -13,12 +13,14 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getSurvey } from "@/lib/survey/service";
 import { getUser } from "@/lib/user/service";
 import { getOrganizationIdFromSurveyId } from "@/lib/utils/helper";
+import { getEmailEmbedHtml } from "@/modules/distributions/lib/email-embed-html";
+import { getEmailEmbedLinkId } from "@/modules/distributions/lib/email-embed-link";
 import { sendEmbedSurveyPreviewEmail } from "@/modules/email";
 
 /**
  * `POST /api/internal/surveys/{surveyId}/preview-emails`: email the caller the survey as an email embed,
- * from the share modal's Email tab. A team email: its frame takes the organization default kit's email
- * logo (the sender reads it), the survey card inside wears the survey's kit. `survey.read` first, so a forbidden
+ * linking to the named distribution (an Email embed's Send preview) or, with none, the Survey link. A team
+ * email: its frame keeps the Formbricks look, the survey card inside wears the survey's kit. `survey.read` first, so a forbidden
  * survey and a missing one answer alike (ENG-3282). Rate-limited per sender by the email service itself
  * (and by the wrapper per user), as the server action it replaces was. Not audited: it changes nothing.
  *
@@ -27,11 +29,13 @@ import { sendEmbedSurveyPreviewEmail } from "@/modules/email";
 export async function sendSurveyPreviewEmailOperation({
   authentication,
   surveyId,
+  distributionId,
   requestId,
   instance,
 }: {
   authentication: TV3Authentication;
   surveyId: string;
+  distributionId?: string;
   requestId: string;
   instance?: string;
 }): Promise<Response> {
@@ -53,12 +57,11 @@ export async function sendSurveyPreviewEmailOperation({
   const survey = await getSurvey(surveyId);
   if (!survey) return problemForbidden(requestId, undefined, instance);
 
-  // The embed with its links pointing at the live survey rather than its preview.
-  const rawEmailHtml = await getEmailTemplateHtml(surveyId, user.locale);
-  const emailHtml = rawEmailHtml
-    .replaceAll("?preview=true&amp;", "?")
-    .replaceAll("?preview=true&;", "?")
-    .replaceAll("?preview=true", "");
+  const linkId = await getEmailEmbedLinkId(surveyId, distributionId);
+  if (!linkId) return problemNotFound(requestId, "Distribution", distributionId ?? null, instance);
+
+  // The embed as it is pasted: its links collect responses rather than open the survey's preview.
+  const { code: emailHtml } = await getEmailEmbedHtml({ surveyId, locale: user.locale, linkId });
 
   let emailSent: boolean;
   try {

@@ -6,17 +6,16 @@ import { SurveyAnalysisCTA } from "@/app/(app)/workspaces/[workspaceId]/surveys/
 import { getSurveySummary } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/surveySummary";
 import { SurveyAnalysisTitle } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/SurveyAnalysisTitle";
 import { getAISmartToolsUnavailableReason, getOrganizationAIConfig } from "@/lib/ai/service";
-import { DEFAULT_LOCALE, IS_FORMBRICKS_CLOUD, IS_STORAGE_CONFIGURED } from "@/lib/constants";
+import { DEFAULT_LOCALE } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getSurvey } from "@/lib/survey/service";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
 import { getUser } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
-import { getSegments, redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
+import { redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
 import { SurveyRetentionNote } from "@/modules/ee/data-retention/components/survey/survey-retention-note";
 import { getSurveyDataRetentionContext } from "@/modules/ee/data-retention/lib/survey-context";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
-import { getFeatureAccess } from "@/modules/entitlements/lib/feature-access";
 import { getOrganizationBilling } from "@/modules/survey/lib/survey";
 import { getSurveyAuth } from "@/modules/survey/lib/survey-auth";
 import { RestrictedSurveyBanner } from "@/modules/survey/visibility/components/restricted-survey-banner";
@@ -38,7 +37,7 @@ const SurveyPage = async (
     return notFound();
   }
 
-  const { session, isReadOnly, canManage, workspace, organization, isOwner, isManager } = await getSurveyAuth(
+  const { session, isReadOnly, canManage, workspace, organization } = await getSurveyAuth(
     params.workspaceId,
     surveyId
   );
@@ -63,11 +62,6 @@ const SurveyPage = async (
   if (!user) {
     throw new AuthenticationError(t("common.not_authenticated"));
   }
-
-  const contactsAccess = await getFeatureAccess(organization.id, "contacts");
-  const isContactsEnabled = contactsAccess === "on";
-  // ENG-3282: segments reach the browser, so their survey references name only surveys this viewer sees.
-  const segments = isContactsEnabled ? await getSegments(workspace.id, visibleSurveyWhere) : [];
 
   if (!organization) {
     throw new ResourceNotFoundError(t("common.organization"), null);
@@ -100,14 +94,8 @@ const SurveyPage = async (
           <SurveyAnalysisCTA
             isReadOnly={isReadOnly}
             canManage={canManage}
-            user={user}
             publicDomain={publicDomain}
             responseCount={initialSurveySummary?.meta.totalResponses ?? 0}
-            segments={segments}
-            contactsAccess={contactsAccess}
-            isOwnerOrManager={isOwner || isManager}
-            isFormbricksCloud={IS_FORMBRICKS_CLOUD}
-            isStorageConfigured={IS_STORAGE_CONFIGURED}
             aiUnavailableReason={aiUnavailableReason}
           />
         }>

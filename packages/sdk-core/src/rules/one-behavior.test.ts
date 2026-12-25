@@ -347,12 +347,12 @@ describe("ENG-7620 #11 (shared bug: a /user response replaces the local history)
   });
 });
 
-describe("ENG-7620 #12 (shared bug: failed user updates are lost): they stay queued", () => {
+describe("User updates refused by rate limiting stay queued (ENG-7620 #12)", () => {
   const failingThenOk = (harness: THarness): { fail: (value: boolean) => void } => {
     let failing = true;
     harness.route(isUserRequest, () =>
       failing
-        ? "network"
+        ? { status: 429, body: JSON.stringify({ message: "Rate limited" }) }
         : { status: 200, body: userBody(makeUserState({ userId: "user-1" }, inMinutes(60))) }
     );
     return {
@@ -415,7 +415,7 @@ describe("ENG-7620 #13 (shared bug: timer syncs skip the update queue): every /u
       user: makeUserState({ userId: "user-1" }, inMinutes(5)),
       setupArgs: { userId: "user-1" },
     });
-    harness.route(isUserRequest, () => "network");
+    harness.route(isUserRequest, () => ({ status: 429, body: JSON.stringify({ message: "Rate limited" }) }));
     await harness.run("setAttributes", { attributes: { plan: "pro" } }, 60_000);
     harness.route(isUserRequest, () => ({
       status: 200,

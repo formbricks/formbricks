@@ -28,6 +28,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
+import { FormDescription } from "@/modules/ui/components/form";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
@@ -104,6 +105,7 @@ export const MemberSettingsDialog = ({
   // and a role saved before the attributes failed is written again if the user reverts it and retries.
   const [initialRole, setInitialRole] = useState<TOrganizationRole>(row.role);
   const [role, setRole] = useState<TOrganizationRole>(row.role);
+  const roleHelpId = role === "dashboard_viewer" ? `${fieldId}-role-help` : undefined;
   const snapshotAttributes = () =>
     Object.fromEntries(attributeKeys.map(({ key }) => [key, row.attributes[key] ?? []]));
   // The values the fields showed when editing became possible: Save sends only keys changed from these, so
@@ -234,14 +236,14 @@ export const MemberSettingsDialog = ({
 
           <div className="space-y-2">
             <Label htmlFor={`${fieldId}-role`}>{t("common.role")}</Label>
-            <Muted className="block text-xs text-slate-500">
-              {t("workspace.settings.members.role_help")}
-            </Muted>
+            {roleHelpId && (
+              <FormDescription id={roleHelpId}>{t("workspace.settings.members.role_help")}</FormDescription>
+            )}
             <Select
               value={role}
               onValueChange={(value) => setRole(value as TOrganizationRole)}
               disabled={!canEditRole}>
-              <SelectTrigger id={`${fieldId}-role`} className="w-full bg-white">
+              <SelectTrigger id={`${fieldId}-role`} aria-describedby={roleHelpId} className="w-full bg-white">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

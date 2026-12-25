@@ -313,6 +313,18 @@ paths:
               schema:
                 type: object
           description: OK
+        "409":
+          description: A concurrent write blocked the identify update, or contact data
+            changed during it. Earlier write phases may have committed.
+            Reconcile with current contact state before resubmitting.
+          content:
+            application/json:
+              example:
+                code: conflict
+                details: {}
+                message: Contact data is busy or changed during the identify update.
+              schema:
+                type: object
       summary: Create or Identify User
       tags:
         - Client API - User
@@ -9374,6 +9386,7 @@ components:
                               - jpeg
                               - jpg
                               - webp
+                              - gif
                               - ico
                               - pdf
                               - eml
@@ -12347,6 +12360,530 @@ components:
                         - headline
                         - required
                         - allowTypedSignature
+                      additionalProperties: false
+                    - type: object
+                      properties:
+                        id:
+                          type: string
+                        type:
+                          type: string
+                          const: formFields
+                        headline:
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties:
+                            type: string
+                        subheader:
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties:
+                            type: string
+                        imageUrl:
+                          type: string
+                        imageAltText:
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties:
+                            type: string
+                        videoUrl:
+                          type: string
+                        required:
+                          type: boolean
+                        scale:
+                          type: string
+                          enum:
+                            - number
+                            - smiley
+                            - star
+                        range:
+                          anyOf:
+                            - type: number
+                              const: 5
+                            - type: number
+                              const: 3
+                            - type: number
+                              const: 4
+                            - type: number
+                              const: 7
+                            - type: number
+                              const: 10
+                        isDraft:
+                          type: boolean
+                        showIf:
+                          $ref: "#/components/schemas/conditionGroupOutput"
+                        code:
+                          type: string
+                        fields:
+                          minItems: 1
+                          maxItems: 20
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id:
+                                type: string
+                                minLength: 1
+                                pattern: ^[A-Za-z0-9_-]+$
+                              label:
+                                type: object
+                                propertyNames:
+                                  type: string
+                                additionalProperties:
+                                  type: string
+                              placeholder:
+                                type: object
+                                propertyNames:
+                                  type: string
+                                additionalProperties:
+                                  type: string
+                              required:
+                                type: boolean
+                              inputType:
+                                type: string
+                                enum:
+                                  - text
+                                  - email
+                                  - url
+                                  - number
+                                  - phone
+                              longAnswer:
+                                type: boolean
+                              code:
+                                type: string
+                              validation:
+                                type: object
+                                properties:
+                                  rules:
+                                    type: array
+                                    items:
+                                      type: object
+                                      properties:
+                                        id:
+                                          type: string
+                                        type:
+                                          type: string
+                                          enum:
+                                            - minLength
+                                            - maxLength
+                                            - pattern
+                                            - email
+                                            - url
+                                            - phone
+                                            - equals
+                                            - doesNotEqual
+                                            - contains
+                                            - doesNotContain
+                                            - minValue
+                                            - maxValue
+                                            - isGreaterThan
+                                            - isLessThan
+                                            - minSelections
+                                            - maxSelections
+                                            - minRanked
+                                            - maxRanked
+                                            - rankAll
+                                            - minRowsAnswered
+                                            - answerAllRows
+                                            - isLaterThan
+                                            - isEarlierThan
+                                            - isBetween
+                                            - isNotBetween
+                                            - fileExtensionIs
+                                            - fileExtensionIsNot
+                                        params:
+                                          anyOf:
+                                            - type: object
+                                              properties:
+                                                min:
+                                                  type: number
+                                                  minimum: 0
+                                              required:
+                                                - min
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                max:
+                                                  type: number
+                                                  minimum: 1
+                                              required:
+                                                - max
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                pattern:
+                                                  type: string
+                                                  minLength: 1
+                                                flags:
+                                                  type: string
+                                              required:
+                                                - pattern
+                                              additionalProperties: false
+                                            - type: object
+                                              properties: {}
+                                              additionalProperties: false
+                                            - type: object
+                                              properties: {}
+                                              additionalProperties: false
+                                            - type: object
+                                              properties: {}
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                value:
+                                                  type: string
+                                              required:
+                                                - value
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                value:
+                                                  type: string
+                                              required:
+                                                - value
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                value:
+                                                  type: string
+                                              required:
+                                                - value
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                value:
+                                                  type: string
+                                              required:
+                                                - value
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                min:
+                                                  type: number
+                                              required:
+                                                - min
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                max:
+                                                  type: number
+                                              required:
+                                                - max
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                min:
+                                                  type: number
+                                              required:
+                                                - min
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                max:
+                                                  type: number
+                                              required:
+                                                - max
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                min:
+                                                  type: number
+                                                  minimum: 1
+                                              required:
+                                                - min
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                max:
+                                                  type: number
+                                                  minimum: 1
+                                              required:
+                                                - max
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                date:
+                                                  type: string
+                                              required:
+                                                - date
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                relative:
+                                                  type: object
+                                                  properties:
+                                                    amount:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 3650
+                                                    unit:
+                                                      type: string
+                                                      enum:
+                                                        - calendarDays
+                                                        - workingDays
+                                                    direction:
+                                                      type: string
+                                                      enum:
+                                                        - before
+                                                        - after
+                                                  required:
+                                                    - amount
+                                                    - unit
+                                                    - direction
+                                                  additionalProperties: false
+                                              required:
+                                                - relative
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                date:
+                                                  type: string
+                                              required:
+                                                - date
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                relative:
+                                                  type: object
+                                                  properties:
+                                                    amount:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 3650
+                                                    unit:
+                                                      type: string
+                                                      enum:
+                                                        - calendarDays
+                                                        - workingDays
+                                                    direction:
+                                                      type: string
+                                                      enum:
+                                                        - before
+                                                        - after
+                                                  required:
+                                                    - amount
+                                                    - unit
+                                                    - direction
+                                                  additionalProperties: false
+                                              required:
+                                                - relative
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                startDate:
+                                                  type: string
+                                                endDate:
+                                                  type: string
+                                              required:
+                                                - startDate
+                                                - endDate
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                relativeStart:
+                                                  type: object
+                                                  properties:
+                                                    amount:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 3650
+                                                    unit:
+                                                      type: string
+                                                      enum:
+                                                        - calendarDays
+                                                        - workingDays
+                                                    direction:
+                                                      type: string
+                                                      enum:
+                                                        - before
+                                                        - after
+                                                  required:
+                                                    - amount
+                                                    - unit
+                                                    - direction
+                                                  additionalProperties: false
+                                                relativeEnd:
+                                                  type: object
+                                                  properties:
+                                                    amount:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 3650
+                                                    unit:
+                                                      type: string
+                                                      enum:
+                                                        - calendarDays
+                                                        - workingDays
+                                                    direction:
+                                                      type: string
+                                                      enum:
+                                                        - before
+                                                        - after
+                                                  required:
+                                                    - amount
+                                                    - unit
+                                                    - direction
+                                                  additionalProperties: false
+                                              required:
+                                                - relativeStart
+                                                - relativeEnd
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                startDate:
+                                                  type: string
+                                                endDate:
+                                                  type: string
+                                              required:
+                                                - startDate
+                                                - endDate
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                relativeStart:
+                                                  type: object
+                                                  properties:
+                                                    amount:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 3650
+                                                    unit:
+                                                      type: string
+                                                      enum:
+                                                        - calendarDays
+                                                        - workingDays
+                                                    direction:
+                                                      type: string
+                                                      enum:
+                                                        - before
+                                                        - after
+                                                  required:
+                                                    - amount
+                                                    - unit
+                                                    - direction
+                                                  additionalProperties: false
+                                                relativeEnd:
+                                                  type: object
+                                                  properties:
+                                                    amount:
+                                                      type: integer
+                                                      minimum: 0
+                                                      maximum: 3650
+                                                    unit:
+                                                      type: string
+                                                      enum:
+                                                        - calendarDays
+                                                        - workingDays
+                                                    direction:
+                                                      type: string
+                                                      enum:
+                                                        - before
+                                                        - after
+                                                  required:
+                                                    - amount
+                                                    - unit
+                                                    - direction
+                                                  additionalProperties: false
+                                              required:
+                                                - relativeStart
+                                                - relativeEnd
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                min:
+                                                  type: number
+                                                  minimum: 1
+                                              required:
+                                                - min
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                max:
+                                                  type: integer
+                                                  minimum: 1
+                                                  maximum: 9007199254740991
+                                              required:
+                                                - max
+                                              additionalProperties: false
+                                            - type: object
+                                              properties: {}
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                min:
+                                                  type: number
+                                                  minimum: 1
+                                              required:
+                                                - min
+                                              additionalProperties: false
+                                            - type: object
+                                              properties: {}
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                extensions:
+                                                  minItems: 1
+                                                  type: array
+                                                  items:
+                                                    type: string
+                                              required:
+                                                - extensions
+                                              additionalProperties: false
+                                            - type: object
+                                              properties:
+                                                extensions:
+                                                  minItems: 1
+                                                  type: array
+                                                  items:
+                                                    type: string
+                                              required:
+                                                - extensions
+                                              additionalProperties: false
+                                        field:
+                                          anyOf:
+                                            - type: string
+                                              enum:
+                                                - addressLine1
+                                                - addressLine2
+                                                - city
+                                                - state
+                                                - zip
+                                                - country
+                                            - type: string
+                                              enum:
+                                                - firstName
+                                                - lastName
+                                                - email
+                                                - phone
+                                                - company
+                                      required:
+                                        - id
+                                        - type
+                                        - params
+                                      additionalProperties: false
+                                  logic:
+                                    type: string
+                                    enum:
+                                      - and
+                                      - or
+                                required:
+                                  - rules
+                                  - logic
+                                additionalProperties: false
+                            required:
+                              - id
+                              - label
+                              - required
+                              - inputType
+                            additionalProperties: false
+                      required:
+                        - id
+                        - type
+                        - headline
+                        - required
+                        - fields
                       additionalProperties: false
                   type: object
               logic:

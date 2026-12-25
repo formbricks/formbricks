@@ -16,6 +16,7 @@ import { getBrandKitSwatch } from "../lib/display";
 import { getShownKitFavicon } from "../lib/kit-images";
 import { brandKitEditorPath } from "../lib/routes";
 import type { TBrandKitSummary } from "../types";
+import { useBrandKitUsesFormatter } from "./use-brand-kit-uses-text";
 
 interface BrandKitCardProps {
   organizationId: string;
@@ -41,6 +42,7 @@ export const BrandKitCard = ({
   isRemoveBrandingAllowed,
 }: Readonly<BrandKitCardProps>) => {
   const { t } = useTranslation();
+  const formatKitUses = useBrandKitUsesFormatter();
   const router = useRouter();
   const swatch = getBrandKitSwatch(kit.styling);
   const editHref = brandKitEditorPath(organizationId, kit.id);
@@ -95,7 +97,7 @@ export const BrandKitCard = ({
             </Link>
           </h3>
           <p className="text-xs text-slate-500">
-            {t("workspace.settings.brand_kits.survey_count", { count: kit.surveyCount })}
+            {formatKitUses(kit) ?? t("workspace.settings.brand_kits.survey_count", { count: 0 })}
           </p>
           {kit.isOrganizationDefault && (
             <Badge

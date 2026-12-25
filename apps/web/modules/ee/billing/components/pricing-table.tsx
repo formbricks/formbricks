@@ -24,6 +24,7 @@ import {
 } from "@/lib/churn-survey";
 import { cn } from "@/lib/cn";
 import { formatDateForDisplay } from "@/lib/utils/datetime";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { actionToast } from "@/modules/ui/components/action-toast";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
@@ -561,7 +562,7 @@ export const PricingTable = ({
 
   useEffect(() => {
     if (!paymentError) {
-      return;
+      return undefined;
     }
 
     const paymentErrorMessage =
@@ -670,7 +671,7 @@ export const PricingTable = ({
     } catch (error) {
       clearUpgradeIntent();
       if (isBillingTransportFailure(error)) {
-        console.error("Failed to create upgrade checkout session:", error);
+        console.error("Failed to create upgrade checkout session:", loggableError(error));
       }
       toast.error(getActionErrorMessage(getBillingErrorReason(error), t));
     }
@@ -803,7 +804,7 @@ export const PricingTable = ({
       toast.success(getPlanChangeSuccessMessage(result.mode, t));
       router.refresh();
     } catch (error) {
-      console.error("Failed to change billing plan:", error);
+      console.error("Failed to change billing plan:", loggableError(error));
       toast.error(t("common.something_went_wrong_please_try_again"));
     } finally {
       setIsPlanActionPending(null);
@@ -976,7 +977,7 @@ export const PricingTable = ({
       router.refresh();
     } catch (error) {
       if (isBillingTransportFailure(error)) {
-        console.error("Failed to undo pending plan change:", error);
+        console.error("Failed to undo pending plan change:", loggableError(error));
       }
       toast.error(getActionErrorMessage(getBillingErrorReason(error), t));
     } finally {

@@ -1,322 +1,322 @@
 [
   {
-    "destination": "/docs/surveys/general-features/multi-language-surveys",
-    "source": "/docs/link-surveys/global/multi-language-surveys"
+    "destination": "/surveys/general-features/multi-language-surveys",
+    "source": "/link-surveys/global/multi-language-surveys"
   },
   {
-    "destination": "/docs/surveys/general-features/multi-language-surveys",
-    "source": "/docs/app-surveys/global/multi-language-surveys"
+    "destination": "/surveys/general-features/multi-language-surveys",
+    "source": "/app-surveys/global/multi-language-surveys"
   },
   {
-    "destination": "/docs/surveys/general-features/partial-submissions",
-    "source": "/docs/xm-and-surveys/surveys/general-features/partial-submissions"
+    "destination": "/surveys/general-features/partial-submissions",
+    "source": "/xm-and-surveys/surveys/general-features/partial-submissions"
   },
   {
-    "destination": "/docs/surveys/general-features/partial-submissions",
-    "source": "/docs/link-surveys/global/partial-submissions"
+    "destination": "/surveys/general-features/partial-submissions",
+    "source": "/link-surveys/global/partial-submissions"
   },
   {
-    "destination": "/docs/surveys/general-features/recall",
-    "source": "/docs/xm-and-surveys/surveys/general-features/recall"
+    "destination": "/surveys/general-features/recall",
+    "source": "/xm-and-surveys/surveys/general-features/recall"
   },
   {
-    "destination": "/docs/surveys/general-features/recall",
-    "source": "/docs/link-surveys/global/recall"
+    "destination": "/surveys/general-features/recall",
+    "source": "/link-surveys/global/recall"
   },
   {
-    "destination": "/docs/surveys/general-features/metadata",
-    "source": "/docs/xm-and-surveys/surveys/general-features/metadata"
+    "destination": "/surveys/general-features/metadata",
+    "source": "/xm-and-surveys/surveys/general-features/metadata"
   },
   {
-    "destination": "/docs/surveys/general-features/metadata",
-    "source": "/docs/link-surveys/global/metadata"
+    "destination": "/surveys/general-features/metadata",
+    "source": "/link-surveys/global/metadata"
   },
   {
-    "destination": "/docs/surveys/general-features/metadata",
-    "source": "/docs/app-surveys/global/metadata"
+    "destination": "/surveys/general-features/metadata",
+    "source": "/app-surveys/global/metadata"
   },
   {
-    "destination": "/docs/surveys/general-features/variables",
-    "source": "/docs/xm-and-surveys/surveys/general-features/variables"
+    "destination": "/surveys/general-features/variables",
+    "source": "/xm-and-surveys/surveys/general-features/variables"
   },
   {
-    "destination": "/docs/surveys/general-features/variables",
-    "source": "/docs/link-surveys/global/variables"
+    "destination": "/surveys/general-features/variables",
+    "source": "/link-surveys/global/variables"
   },
   {
-    "destination": "/docs/surveys/general-features/hide-back-button",
-    "source": "/docs/xm-and-surveys/surveys/general-features/hide-back-button"
+    "destination": "/surveys/general-features/hide-back-button",
+    "source": "/xm-and-surveys/surveys/general-features/hide-back-button"
   },
   {
-    "destination": "/docs/surveys/general-features/email-followups",
-    "source": "/docs/xm-and-surveys/surveys/general-features/email-followups"
+    "destination": "/surveys/general-features/email-followups",
+    "source": "/xm-and-surveys/surveys/general-features/email-followups"
   },
   {
-    "destination": "/docs/surveys/general-features/quota-management",
-    "source": "/docs/xm-and-surveys/surveys/general-features/quota-management"
+    "destination": "/surveys/general-features/quota-management",
+    "source": "/xm-and-surveys/surveys/general-features/quota-management"
   },
   {
-    "destination": "/docs/surveys/general-features/spam-protection",
-    "source": "/docs/xm-and-surveys/surveys/general-features/spam-protection"
+    "destination": "/surveys/general-features/spam-protection",
+    "source": "/xm-and-surveys/surveys/general-features/spam-protection"
   },
   {
-    "destination": "/docs/surveys/general-features/tags",
-    "source": "/docs/xm-and-surveys/surveys/general-features/tags"
+    "destination": "/surveys/general-features/tags",
+    "source": "/xm-and-surveys/surveys/general-features/tags"
   },
   {
-    "destination": "/docs/surveys/general-features/validation-rules",
-    "source": "/docs/xm-and-surveys/surveys/general-features/validation-rules"
+    "destination": "/surveys/general-features/validation-rules",
+    "source": "/xm-and-surveys/surveys/general-features/validation-rules"
   },
   {
-    "destination": "/docs/surveys/overview",
-    "source": "/docs/link-surveys/global/schedule-start-end-dates"
+    "destination": "/surveys/overview",
+    "source": "/link-surveys/global/schedule-start-end-dates"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/quickstart",
-    "source": "/docs/xm-and-surveys/surveys/website-app-surveys/quickstart"
+    "destination": "/surveys/website-app-surveys/quickstart",
+    "source": "/xm-and-surveys/surveys/website-app-surveys/quickstart"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/quickstart",
-    "source": "/docs/app-surveys/quickstart"
+    "destination": "/surveys/website-app-surveys/quickstart",
+    "source": "/app-surveys/quickstart"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/workspace-id-migration",
-    "source": "/docs/xm-and-surveys/surveys/website-app-surveys/workspace-id-migration"
+    "destination": "/surveys/website-app-surveys/workspace-id-migration",
+    "source": "/xm-and-surveys/surveys/website-app-surveys/workspace-id-migration"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/framework-guides",
-    "source": "/docs/xm-and-surveys/surveys/website-app-surveys/framework-guides"
+    "destination": "/surveys/website-app-surveys/framework-guides",
+    "source": "/xm-and-surveys/surveys/website-app-surveys/framework-guides"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/framework-guides",
-    "source": "/docs/app-surveys/framework-guides"
+    "destination": "/surveys/website-app-surveys/framework-guides",
+    "source": "/app-surveys/framework-guides"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/framework-guides",
-    "source": "/docs/developer-docs/js-sdk"
+    "destination": "/surveys/website-app-surveys/framework-guides",
+    "source": "/developer-docs/js-sdk"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/framework-guides#react-native",
-    "source": "/docs/developer-docs/react-native-in-app-surveys"
+    "destination": "/surveys/website-app-surveys/framework-guides#react-native",
+    "source": "/developer-docs/react-native-in-app-surveys"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/google-tag-manager",
-    "source": "/docs/xm-and-surveys/surveys/website-app-surveys/google-tag-manager"
+    "destination": "/surveys/website-app-surveys/google-tag-manager",
+    "source": "/xm-and-surveys/surveys/website-app-surveys/google-tag-manager"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/custom-css",
-    "source": "/docs/xm-and-surveys/surveys/website-app-surveys/custom-css"
+    "destination": "/surveys/website-app-surveys/custom-css",
+    "source": "/xm-and-surveys/surveys/website-app-surveys/custom-css"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/actions",
-    "source": "/docs/xm-and-surveys/surveys/website-app-surveys/actions"
+    "destination": "/surveys/website-app-surveys/actions",
+    "source": "/xm-and-surveys/surveys/website-app-surveys/actions"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/actions",
-    "source": "/docs/app-surveys/actions"
+    "destination": "/surveys/website-app-surveys/actions",
+    "source": "/app-surveys/actions"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/attribute-based-targeting",
-    "source": "/docs/xm-and-surveys/surveys/website-app-surveys/advanced-targeting"
+    "destination": "/surveys/website-app-surveys/attribute-based-targeting",
+    "source": "/xm-and-surveys/surveys/website-app-surveys/advanced-targeting"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/attribute-based-targeting",
-    "source": "/docs/app-surveys/advanced-targeting"
+    "destination": "/surveys/website-app-surveys/attribute-based-targeting",
+    "source": "/app-surveys/advanced-targeting"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/attribute-based-targeting",
-    "source": "/docs/surveys/website-app-surveys/advanced-targeting"
+    "destination": "/surveys/website-app-surveys/attribute-based-targeting",
+    "source": "/surveys/website-app-surveys/advanced-targeting"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/user-identification",
-    "source": "/docs/xm-and-surveys/surveys/website-app-surveys/user-identification"
+    "destination": "/surveys/website-app-surveys/user-identification",
+    "source": "/xm-and-surveys/surveys/website-app-surveys/user-identification"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/user-identification",
-    "source": "/docs/app-surveys/user-identification"
+    "destination": "/surveys/website-app-surveys/user-identification",
+    "source": "/app-surveys/user-identification"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/recontact",
-    "source": "/docs/xm-and-surveys/surveys/website-app-surveys/recontact"
+    "destination": "/surveys/website-app-surveys/recontact",
+    "source": "/xm-and-surveys/surveys/website-app-surveys/recontact"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/recontact",
-    "source": "/docs/app-surveys/recontact"
+    "destination": "/surveys/website-app-surveys/recontact",
+    "source": "/app-surveys/recontact"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/show-survey-to-percent-of-users",
-    "source": "/docs/xm-and-surveys/surveys/website-app-surveys/show-survey-to-percent-of-users"
+    "destination": "/surveys/website-app-surveys/show-survey-to-percent-of-users",
+    "source": "/xm-and-surveys/surveys/website-app-surveys/show-survey-to-percent-of-users"
   },
   {
-    "destination": "/docs/surveys/website-app-surveys/show-survey-to-percent-of-users",
-    "source": "/docs/app-surveys/global/show-survey-to-percent-of-users"
+    "destination": "/surveys/website-app-surveys/show-survey-to-percent-of-users",
+    "source": "/app-surveys/global/show-survey-to-percent-of-users"
   },
   {
-    "destination": "/docs/surveys/question-type/address",
-    "source": "/docs/xm-and-surveys/surveys/question-type/address"
+    "destination": "/surveys/question-type/address",
+    "source": "/xm-and-surveys/surveys/question-type/address"
   },
   {
-    "destination": "/docs/surveys/question-type/address",
-    "source": "/docs/core-features/global/question-type/address"
+    "destination": "/surveys/question-type/address",
+    "source": "/core-features/global/question-type/address"
   },
   {
-    "destination": "/docs/surveys/question-type/consent",
-    "source": "/docs/xm-and-surveys/surveys/question-type/consent"
+    "destination": "/surveys/question-type/consent",
+    "source": "/xm-and-surveys/surveys/question-type/consent"
   },
   {
-    "destination": "/docs/surveys/question-type/consent",
-    "source": "/docs/core-features/global/question-type/consent"
+    "destination": "/surveys/question-type/consent",
+    "source": "/core-features/global/question-type/consent"
   },
   {
-    "destination": "/docs/surveys/question-type/consent",
-    "source": "/docs/xm-and-surveys/core-features/question-type/consent"
+    "destination": "/surveys/question-type/consent",
+    "source": "/xm-and-surveys/core-features/question-type/consent"
   },
   {
-    "destination": "/docs/surveys/question-type/contact-info",
-    "source": "/docs/xm-and-surveys/surveys/question-type/contact-info"
+    "destination": "/surveys/question-type/contact-info",
+    "source": "/xm-and-surveys/surveys/question-type/contact-info"
   },
   {
-    "destination": "/docs/surveys/question-type/date",
-    "source": "/docs/xm-and-surveys/surveys/question-type/date"
+    "destination": "/surveys/question-type/date",
+    "source": "/xm-and-surveys/surveys/question-type/date"
   },
   {
-    "destination": "/docs/surveys/question-type/date",
-    "source": "/docs/core-features/global/question-type/date"
+    "destination": "/surveys/question-type/date",
+    "source": "/core-features/global/question-type/date"
   },
   {
-    "destination": "/docs/surveys/question-type/date",
-    "source": "/docs/xm-and-surveys/core-features/question-type/date"
+    "destination": "/surveys/question-type/date",
+    "source": "/xm-and-surveys/core-features/question-type/date"
   },
   {
-    "destination": "/docs/surveys/question-type/file-upload",
-    "source": "/docs/xm-and-surveys/surveys/question-type/file-upload"
+    "destination": "/surveys/question-type/file-upload",
+    "source": "/xm-and-surveys/surveys/question-type/file-upload"
   },
   {
-    "destination": "/docs/surveys/question-type/file-upload",
-    "source": "/docs/core-features/global/question-type/file-upload"
+    "destination": "/surveys/question-type/file-upload",
+    "source": "/core-features/global/question-type/file-upload"
   },
   {
-    "destination": "/docs/surveys/question-type/file-upload",
-    "source": "/docs/xm-and-surveys/core-features/question-type/file-upload"
+    "destination": "/surveys/question-type/file-upload",
+    "source": "/xm-and-surveys/core-features/question-type/file-upload"
   },
   {
-    "destination": "/docs/surveys/question-type/free-text",
-    "source": "/docs/xm-and-surveys/surveys/question-type/free-text"
+    "destination": "/surveys/question-type/free-text",
+    "source": "/xm-and-surveys/surveys/question-type/free-text"
   },
   {
-    "destination": "/docs/surveys/question-type/free-text",
-    "source": "/docs/core-features/global/question-type/free-text"
+    "destination": "/surveys/question-type/free-text",
+    "source": "/core-features/global/question-type/free-text"
   },
   {
-    "destination": "/docs/surveys/question-type/free-text",
-    "source": "/docs/xm-and-surveys/core-features/question-type/free-text"
+    "destination": "/surveys/question-type/free-text",
+    "source": "/xm-and-surveys/core-features/question-type/free-text"
   },
   {
-    "destination": "/docs/surveys/question-type/matrix",
-    "source": "/docs/xm-and-surveys/surveys/question-type/matrix"
+    "destination": "/surveys/question-type/matrix",
+    "source": "/xm-and-surveys/surveys/question-type/matrix"
   },
   {
-    "destination": "/docs/surveys/question-type/matrix",
-    "source": "/docs/core-features/global/question-type/matrix"
+    "destination": "/surveys/question-type/matrix",
+    "source": "/core-features/global/question-type/matrix"
   },
   {
-    "destination": "/docs/surveys/question-type/matrix",
-    "source": "/docs/xm-and-surveys/core-features/question-type/matrix"
+    "destination": "/surveys/question-type/matrix",
+    "source": "/xm-and-surveys/core-features/question-type/matrix"
   },
   {
-    "destination": "/docs/surveys/question-type/net-promoter-score",
-    "source": "/docs/xm-and-surveys/surveys/question-type/net-promoter-score"
+    "destination": "/surveys/question-type/net-promoter-score",
+    "source": "/xm-and-surveys/surveys/question-type/net-promoter-score"
   },
   {
-    "destination": "/docs/surveys/question-type/net-promoter-score",
-    "source": "/docs/core-features/global/question-type/net-promoter-score"
+    "destination": "/surveys/question-type/net-promoter-score",
+    "source": "/core-features/global/question-type/net-promoter-score"
   },
   {
-    "destination": "/docs/surveys/question-type/net-promoter-score",
-    "source": "/docs/xm-and-surveys/core-features/question-type/net-promoter-score"
+    "destination": "/surveys/question-type/net-promoter-score",
+    "source": "/xm-and-surveys/core-features/question-type/net-promoter-score"
   },
   {
-    "destination": "/docs/surveys/question-type/ranking",
-    "source": "/docs/xm-and-surveys/surveys/question-type/ranking"
+    "destination": "/surveys/question-type/ranking",
+    "source": "/xm-and-surveys/surveys/question-type/ranking"
   },
   {
-    "destination": "/docs/surveys/question-type/rating",
-    "source": "/docs/xm-and-surveys/surveys/question-type/rating"
+    "destination": "/surveys/question-type/rating",
+    "source": "/xm-and-surveys/surveys/question-type/rating"
   },
   {
-    "destination": "/docs/surveys/question-type/rating",
-    "source": "/docs/core-features/global/question-type/rating"
+    "destination": "/surveys/question-type/rating",
+    "source": "/core-features/global/question-type/rating"
   },
   {
-    "destination": "/docs/surveys/question-type/rating",
-    "source": "/docs/xm-and-surveys/core-features/question-type/rating"
+    "destination": "/surveys/question-type/rating",
+    "source": "/xm-and-surveys/core-features/question-type/rating"
   },
   {
-    "destination": "/docs/surveys/question-type/schedule-a-meeting",
-    "source": "/docs/xm-and-surveys/surveys/question-type/schedule-a-meeting"
+    "destination": "/surveys/question-type/schedule-a-meeting",
+    "source": "/xm-and-surveys/surveys/question-type/schedule-a-meeting"
   },
   {
-    "destination": "/docs/surveys/question-type/schedule-a-meeting",
-    "source": "/docs/core-features/global/question-type/schedule"
+    "destination": "/surveys/question-type/schedule-a-meeting",
+    "source": "/core-features/global/question-type/schedule"
   },
   {
-    "destination": "/docs/surveys/question-type/schedule-a-meeting",
-    "source": "/docs/xm-and-surveys/core-features/question-type/schedule-a-meeting"
+    "destination": "/surveys/question-type/schedule-a-meeting",
+    "source": "/xm-and-surveys/core-features/question-type/schedule-a-meeting"
   },
   {
-    "destination": "/docs/surveys/question-type/select-multiple",
-    "source": "/docs/xm-and-surveys/surveys/question-type/select-multiple"
+    "destination": "/surveys/question-type/select-multiple",
+    "source": "/xm-and-surveys/surveys/question-type/select-multiple"
   },
   {
-    "destination": "/docs/surveys/question-type/select-multiple",
-    "source": "/docs/core-features/global/question-type/multiple-select"
+    "destination": "/surveys/question-type/select-multiple",
+    "source": "/core-features/global/question-type/multiple-select"
   },
   {
-    "destination": "/docs/surveys/question-type/select-multiple",
-    "source": "/docs/xm-and-surveys/core-features/question-type/select-multiple"
+    "destination": "/surveys/question-type/select-multiple",
+    "source": "/xm-and-surveys/core-features/question-type/select-multiple"
   },
   {
-    "destination": "/docs/surveys/question-type/select-picture",
-    "source": "/docs/xm-and-surveys/surveys/question-type/select-picture"
+    "destination": "/surveys/question-type/select-picture",
+    "source": "/xm-and-surveys/surveys/question-type/select-picture"
   },
   {
-    "destination": "/docs/surveys/question-type/select-picture",
-    "source": "/docs/core-features/global/question-type/picture-selection"
+    "destination": "/surveys/question-type/select-picture",
+    "source": "/core-features/global/question-type/picture-selection"
   },
   {
-    "destination": "/docs/surveys/question-type/select-picture",
-    "source": "/docs/xm-and-surveys/core-features/question-type/select-picture"
+    "destination": "/surveys/question-type/select-picture",
+    "source": "/xm-and-surveys/core-features/question-type/select-picture"
   },
   {
-    "destination": "/docs/surveys/question-type/select-single",
-    "source": "/docs/xm-and-surveys/surveys/question-type/select-single"
+    "destination": "/surveys/question-type/select-single",
+    "source": "/xm-and-surveys/surveys/question-type/select-single"
   },
   {
-    "destination": "/docs/surveys/question-type/select-single",
-    "source": "/docs/core-features/global/question-type/single-select"
+    "destination": "/surveys/question-type/select-single",
+    "source": "/core-features/global/question-type/single-select"
   },
   {
-    "destination": "/docs/surveys/question-type/select-single",
-    "source": "/docs/xm-and-surveys/core-features/question-type/select-single"
+    "destination": "/surveys/question-type/select-single",
+    "source": "/xm-and-surveys/core-features/question-type/select-single"
   },
   {
-    "destination": "/docs/surveys/question-type/statement-cta",
-    "source": "/docs/xm-and-surveys/surveys/question-type/statement-cta"
+    "destination": "/surveys/question-type/statement-cta",
+    "source": "/xm-and-surveys/surveys/question-type/statement-cta"
   },
   {
-    "destination": "/docs/surveys/question-type/statement-cta",
-    "source": "/docs/core-features/global/question-type/statement-cta"
+    "destination": "/surveys/question-type/statement-cta",
+    "source": "/core-features/global/question-type/statement-cta"
   },
   {
-    "destination": "/docs/surveys/question-type/statement-cta",
-    "source": "/docs/xm-and-surveys/core-features/question-type/statement-cta"
+    "destination": "/surveys/question-type/statement-cta",
+    "source": "/xm-and-surveys/core-features/question-type/statement-cta"
   },
   {
-    "destination": "/docs/platform/features/integrations/overview",
-    "source": "/docs/xm-and-surveys/core-features/integrations/overview"
+    "destination": "/platform/features/integrations/overview",
+    "source": "/xm-and-surveys/core-features/integrations/overview"
   },
   {
-    "destination": "/docs/platform/features/integrations/overview",
-    "source": "/docs/developer-docs/integrations/overview"
+    "destination": "/platform/features/integrations/overview",
+    "source": "/developer-docs/integrations/overview"
   }
 ]

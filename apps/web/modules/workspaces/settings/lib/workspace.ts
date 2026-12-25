@@ -29,6 +29,7 @@ import {
   deleteBrandKitFilesBestEffort,
   retainKitReferencedFiles,
 } from "@/modules/brand-kits/lib/kit-storage";
+import { NEW_KIT_STYLING } from "@/modules/brand-kits/lib/kits";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "@/modules/brand-kits/types";
 import { enqueueWorkspaceDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
@@ -250,7 +251,7 @@ export const createWorkspace = async (
   let workspace: TCreatedWorkspace;
 
   try {
-    // The cap check, the ownership check and both writes share one transaction: it keeps each check
+    // The cap check, the ownership check and the writes share one transaction: it keeps each check
     // atomic with the write it guards (the cap cannot be raced past, a team cannot leave the
     // organization in between), and stops a failed createMany from leaving an orphan workspace with no
     // team links.
@@ -321,14 +322,18 @@ export const createWorkspace = async (
         });
       }
 
-      const freshBrandKit =
-        organizationDefaultKitId === null
-          ? await tx.brandKit.findUniqueOrThrow({
-              where: { id: createdWorkspace.defaultBrandKitId },
-              select: { id: true, name: true },
-            })
-          : null;
-      return { ...toWorkspace(createdWorkspace), freshBrandKit };
+      if (organizationDefaultKitId !== null) {
+        return { ...toWorkspace(createdWorkspace), freshBrandKit: null };
+      }
+
+      // Only the kit just created by the trigger gets the same defaults as New brand kit.
+      // The workspace insert read its styling before this update.
+      const { styling, ...freshBrandKit } = await tx.brandKit.update({
+        where: { id: createdWorkspace.defaultBrandKitId, organizationId },
+        data: { styling: NEW_KIT_STYLING },
+        select: { id: true, name: true, styling: true },
+      });
+      return { ...toWorkspace(createdWorkspace), styling, freshBrandKit };
     })) as TCreatedWorkspace;
   } catch (error) {
     if (isWorkspaceNameTaken(error)) {

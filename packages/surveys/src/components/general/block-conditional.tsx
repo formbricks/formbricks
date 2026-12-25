@@ -20,8 +20,13 @@ import { getBlockPrefill } from "@/lib/prefill";
 import { getRevealedElementIds } from "@/lib/revealed-elements";
 import { type SignatureDraftStore } from "@/lib/signature-answer";
 import { cn } from "@/lib/utils";
-import { getFirstErrorMessage, validateBlockResponses } from "@/lib/validation/evaluator";
-import { focusFirstControl, validateElementForm } from "./block-dom";
+import {
+  getFirstErrorMessage,
+  getFormFieldErrorMessages,
+  getUnchangedFieldErrors,
+  validateBlockResponses,
+} from "@/lib/validation/evaluator";
+import { focusFirstControl, revealFirstError, validateElementForm } from "./block-dom";
 
 const AUTO_PROGRESS_SUBMIT_DELAY_MS = 350;
 
@@ -219,11 +224,13 @@ export function BlockConditional({
     if (elementId !== currentElementId) {
       setCurrentElementId(elementId);
     }
-    // Clear error for this element when user makes a change
+    // Clear error for this element when user makes a change; a form keeps the errors of its other fields
     if (elementErrors[elementId]) {
       setElementErrors((prev: TValidationErrorMap) => {
         const updated = { ...prev };
         delete updated[elementId];
+        const remaining = getUnchangedFieldErrors(prev[elementId], value[elementId], responseData[elementId]);
+        if (remaining.length > 0) updated[elementId] = remaining;
         return updated;
       });
     }
@@ -278,7 +285,12 @@ export function BlockConditional({
   useEffect(() => {
     // Every element of the block, not only those shown now: a prefill that reveals a required
     // follow-up keeps the page open for it (`getBlockPrefill`).
-    const { data: prefilledData, autoSubmit } = getBlockPrefill(block, prefilledResponseData, skipPrefilled);
+    const { data: prefilledData, autoSubmit } = getBlockPrefill(
+      block,
+      prefilledResponseData,
+      skipPrefilled,
+      value
+    );
     if (Object.keys(prefilledData).length === 0) return;
 
     // Apply all prefilled values in one atomic operation
@@ -367,17 +379,12 @@ export function BlockConditional({
     if (hasValidationErrors) {
       setElementErrors(errorMap);
 
-      // Find the first element with an error, scroll to its input area (not the headline)
-      // and move focus to its first invalid control so keyboard users can fix it directly.
+      // Show the first element with an error and focus its invalid control, so keyboard users can fix it.
       const firstErrorElementId = Object.keys(errorMap)[0];
       const form = elementFormRefs.current.get(firstErrorElementId);
       if (form) {
-        const scrollTarget = form.querySelector("[data-element-input]") ?? form;
-        scrollTarget.scrollIntoView({ behavior: "smooth", block: "center" });
         // Defer so aria-invalid from the new error state is in the DOM.
-        requestAnimationFrame(() => {
-          focusFirstControl(form, true);
-        });
+        requestAnimationFrame(() => revealFirstError(form));
       }
       return;
     }
@@ -385,11 +392,7 @@ export function BlockConditional({
     // Also run legacy validation for elements not yet migrated to centralized validation
     const firstInvalidForm = findFirstInvalidForm(answers);
     if (firstInvalidForm) {
-      const scrollTarget = firstInvalidForm.querySelector("[data-element-input]") ?? firstInvalidForm;
-      scrollTarget.scrollIntoView({ behavior: "smooth", block: "center" });
-      requestAnimationFrame(() => {
-        focusFirstControl(firstInvalidForm, true);
-      });
+      requestAnimationFrame(() => revealFirstError(firstInvalidForm));
       return;
     }
 
@@ -457,6 +460,7 @@ export function BlockConditional({
                   }}
                   onTtcCollect={handleTtcCollect}
                   errorMessage={getFirstErrorMessage(elementErrors, element.id)}
+                  fieldErrorMessages={getFormFieldErrorMessages(elementErrors, element.id)}
                   signatureDrafts={signatureDrafts}
                   registerSubmitContributor={registerSubmitContributor}
                   disabled={isSubmitting}

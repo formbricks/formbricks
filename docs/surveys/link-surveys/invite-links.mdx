@@ -9,15 +9,20 @@ such as a delivered order, a closed ticket or a visit, and Formbricks gives you 
 carries nothing but a random token: the invite's Embedded Data and its contact stay in Formbricks. Making an invite
 sends nothing. You deliver the link yourself, by your own email or SMS tool, or with a workflow.
 
-Invites are made in two ways:
+Every invite belongs to one [Link](/surveys/link-surveys/distributions) of its survey. Its opens and its response
+count under that Link, and pausing the Link pauses its invite links too.
 
+Invites are made in three ways:
+
+- **In the app**, on a Link's page: one invite, a batch of links, or one per contact of a segment. A contact's own
+  page can also invite that contact. See [Make invites in the app](#make-invites-in-the-app).
 - **The Invites API**, from your own system: 1 to 1,000 invites per call. See [Make invites through the API](#make-invites-through-the-api).
 - **The [Create survey invite](/workflows/create-invite) step** of a workflow, which makes one invite per run and gives
   later steps its link.
 
 <Note>
-  Invites need no licence of their own. An invite with a contact needs the Contacts licence, and the Create survey invite
-  step needs Workflows, which are part of the [Enterprise Edition](/self-hosting/advanced/license).
+  Invites need no licence of their own. An invite with a contact, and **Invite a segment**, need the Contacts licence.
+  The Create survey invite step needs Workflows, which are part of the [Enterprise Edition](/self-hosting/advanced/license).
 </Note>
 
 ## When to use invite links
@@ -27,12 +32,44 @@ Invites are made in two ways:
 | Ask one person about one occasion, with data the respondent shouldn't see or change | **Invite links**                                      |
 | Let a respondent stop and continue later, on any device                     | **Invite links**                                            |
 | List, correct or take back links after you sent them                        | **Invite links**                                            |
-| Hand out many links that each take one response, with nothing stored per link | [Single-use links](/surveys/link-surveys/single-use-links) |
-| Give each contact of a segment a link that ties the response to them        | [Personal links](/surveys/link-surveys/personal-links)      |
+| Hand out many links that each take one response                             | **Invite links**: **Generate links**                        |
+| Give each contact of a segment a link that ties the response to them        | **Invite links**: **Invite a segment**                      |
+| Share one link that anyone may answer                                        | A [Link](/surveys/link-surveys/distributions) set to **Anyone with the link** |
 
-Single-use links and personal links are a signed value in the URL and store nothing in Formbricks. Values you want
-on the response can only travel in the URL, where the respondent can read and change them, and a respondent who
-leaves halfway starts again at the first question.
+Invite links replace [single-use links](/surveys/link-surveys/single-use-links) and
+[personal links](/surveys/link-surveys/personal-links), which Formbricks no longer makes in the app. Links of
+both kinds made before keep working until Formbricks 7.0.
+
+## Who may answer on the Link
+
+A Link's **Who may answer** setting decides what its own address does. Its invite links work either way.
+
+- **Anyone with the link**: the Link's address opens the survey for anyone, and its invite links open it for one
+  response each.
+- **Only people with an invite**: the Link's address opens nothing. Only its invite links open the survey.
+
+See [Link settings](/surveys/link-surveys/link-settings#who-may-answer).
+
+## Make invites in the app
+
+Open the survey's **Distributions** tab and click a Link. Its page lists its **Invites**, with their invite link,
+contact, external reference, status, when they were opened and when they expire.
+
+- **New invite** makes one invite, with an optional **External reference**. **Create & copy link** copies its link. Using a reference that already has an invite gives you that invite again.
+- **Generate links** makes 1 to 1,000 invites without a contact, with an optional expiry, and downloads a CSV with
+  each invite's ID, link and expiry.
+- **Invite a segment** makes one invite per contact of a segment, up to 10,000 contacts, with an optional expiry. It
+  downloads a CSV with each contact's ID, user ID, name, email, invite link and expiry. It needs the Contacts licence.
+  Running it again gives the segment's contacts a second invite each.
+
+To invite a single contact, open the contact's page and click **Invite to a survey**. Pick an active link survey: the
+invite is made on its **Survey link**, and its link is copied. Doing it again gives the contact a second invite.
+
+Each invite's row menu has **Copy link**, **Change expiry** and **Revoke**. Formbricks keeps every invite, so you can
+copy a link again later.
+
+Members who can only view the survey see the invites but not their links, and can't make or change invites. An
+archived Link can't take new invites.
 
 ## What an invite holds
 
@@ -62,10 +99,10 @@ letters and digits, so it can't be guessed. The survey's ID, the contact and the
 - **The link is built when you read it.** Formbricks stores the token, not the link. After a domain change the API
   returns existing invites with the new domain. Links you already sent keep the old one, so redirect the old host,
   as for any survey link.
-- **Opening the link needs nothing else.** No PIN, no email check and no login, also when the survey has
+- **Opening the link needs nothing else.** No PIN, no email check and no login, also when its Link has
   [PIN protection](/surveys/link-surveys/pin-protected-surveys) or
-  [email verification](/surveys/link-surveys/verify-email-before-survey). A survey that verifies emails stores no
-  verified email for an invite's response.
+  [email verification](/surveys/link-surveys/verify-email-before-survey). An invite's response stores no verified
+  email.
 - **Link previews don't open it.** A chat app's link preview, a plain fetch or a mail scanner that doesn't run the
   page neither opens the invite nor locks its Embedded Data. A scanner that runs the page like a browser does open
   it, so "opened" counts at most the people who opened it.
@@ -99,6 +136,7 @@ respondent must not change, belongs in the invite's Embedded Data.
 | Revoked                                                              | "This link is no longer available."                                              |
 | Unknown token, or the invite was deleted                             | "This link is not valid."                                                        |
 | Survey paused, scheduled or closed                                   | The survey's own closed screens, as on its survey link                           |
+| Its Link is a draft, paused or archived                              | A screen that says the survey isn't open yet, is paused, or the link is no longer in use |
 | Survey is a draft, archived or no longer a link survey               | The survey link's "not found" page                                               |
 
 The completed, expired and revoked screens show your workspace's branding, but never the survey's name, the contact
@@ -154,7 +192,7 @@ How it handles changes and special questions:
   survey can't be continued. Quotas are checked on the next save.
 - **Displays.** Each time the survey is shown, also when continuing, a Display is recorded, as on every survey link.
 
-Personal links and single-use links don't continue: they start empty at the first question.
+Older personal links and single-use links don't continue: they start empty at the first question.
 
 ## Embedded Data stays private
 
@@ -217,9 +255,12 @@ A response created through an invite link is tied to it:
 | An invite (only one without a response) | It is gone, and its external reference is free again.                          |
 | A contact                        | Its invites are deleted, and their responses with them.                             |
 | A survey                         | Its invites are deleted.                                                             |
+| A Link (only one without responses) | Its invites are deleted.                                                          |
 | A workflow                       | Nothing. The invites it made keep working.                                           |
 
-Archiving a survey stops its invite links (they show "not found") until you restore it. The expiry keeps counting.
+Archiving a survey stops its invite links (they show "not found") until you restore it. Pausing a Link
+stops its invite links until you resume it: they say the survey is paused. Archiving a Link stops them too: they say
+the link is no longer in use. The expiry keeps counting either way.
 
 To erase one person's data: delete the response if the invite has one, otherwise delete the invite.
 
@@ -254,8 +295,12 @@ The Invites API is part of API v3, which is in private beta: see the
 curl -X POST "https://app.formbricks.com/api/v3/surveys/<surveyId>/invites" \
   -H "x-api-key: $FORMBRICKS_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"invites": [{"externalReference": "order-10442", "embeddedData": {"agent": "Dana"}, "expiresAt": "2026-12-18T09:00:00+01:00"}]}'
+  -d '{"distributionId": "<distributionId>", "invites": [{"externalReference": "order-10442", "embeddedData": {"agent": "Dana"}, "expiresAt": "2026-12-18T09:00:00+01:00"}]}'
 ```
+
+Every call names the Link its invites belong to with `distributionId`: a draft, active or paused Link of the survey.
+Find a survey's Links with the [Distributions API](/api-v3-reference/introduction#distributions); the list of
+invites takes `distributionId` to show one Link's invites.
 
 Each returned invite has its `link` and `created`, which is `false` when the external reference already had an
 invite. An AI agent can do the same through the [MCP server](/platform/mcp/overview)'s six invite tools.

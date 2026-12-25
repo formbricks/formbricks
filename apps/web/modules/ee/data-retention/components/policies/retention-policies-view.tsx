@@ -37,6 +37,7 @@ const toEnabledPatch = (policy: TRetentionPolicyKind, enabled: boolean): TRetent
     case "members":
       return { members: { enabled } };
   }
+  throw new Error("Unhandled retention policy", { cause: policy satisfies never });
 };
 
 const getPolicyColumns = ({

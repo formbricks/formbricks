@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import { encodeSurveyListPageCursor } from "@/modules/survey/list/lib/survey-page";
 import { collectMultiValueQueryParam, parseV3SurveysListQuery } from "./parse-v3-surveys-list-query";
 
@@ -24,56 +24,49 @@ describe("collectMultiValueQueryParam", () => {
 describe("parseV3SurveysListQuery", () => {
   test("rejects unsupported query parameters like filterCriteria", () => {
     const r = parseV3SurveysListQuery(params(`workspaceId=${wid}&filterCriteria={}`));
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.invalid_params[0].name).toBe("filterCriteria");
+    assert.isFalse(r.ok);
+    expect(r.invalid_params[0].name).toBe("filterCriteria");
   });
 
   test("rejects unknown query parameters", () => {
     const r = parseV3SurveysListQuery(params(`workspaceId=${wid}&foo=bar`));
-    expect(r.ok).toBe(false);
-    if (!r.ok)
-      expect(r.invalid_params[0]).toEqual({
-        name: "foo",
-        reason:
-          "Unsupported query parameter. Use only workspaceId, limit, cursor, includeTotalCount, filter[name][contains], filter[status][in], filter[type][in], filter[visibility][in], filter[owner][in], filter[singleUse][eq], filter[pinProtected][eq], sortBy, view.",
-      });
+    assert.isFalse(r.ok);
+    expect(r.invalid_params[0]).toEqual({
+      name: "foo",
+      reason:
+        "Unsupported query parameter. Use only workspaceId, limit, cursor, includeTotalCount, filter[name][contains], filter[status][in], filter[type][in], filter[visibility][in], filter[owner][in], filter[singleUse][eq], filter[pinProtected][eq], sortBy, view.",
+    });
   });
 
   test("rejects the legacy after query parameter", () => {
     const r = parseV3SurveysListQuery(params(`workspaceId=${wid}&after=legacy-cursor`));
-    expect(r.ok).toBe(false);
-    if (!r.ok) {
-      expect(r.invalid_params[0]).toEqual({
-        name: "after",
-        reason:
-          "Unsupported query parameter. Use only workspaceId, limit, cursor, includeTotalCount, filter[name][contains], filter[status][in], filter[type][in], filter[visibility][in], filter[owner][in], filter[singleUse][eq], filter[pinProtected][eq], sortBy, view.",
-      });
-    }
+    assert.isFalse(r.ok);
+    expect(r.invalid_params[0]).toEqual({
+      name: "after",
+      reason:
+        "Unsupported query parameter. Use only workspaceId, limit, cursor, includeTotalCount, filter[name][contains], filter[status][in], filter[type][in], filter[visibility][in], filter[owner][in], filter[singleUse][eq], filter[pinProtected][eq], sortBy, view.",
+    });
   });
 
   test("rejects the legacy flat name query parameter", () => {
     const r = parseV3SurveysListQuery(params(`workspaceId=${wid}&name=Foo`));
-    expect(r.ok).toBe(false);
-    if (!r.ok) {
-      expect(r.invalid_params[0]).toEqual({
-        name: "name",
-        reason:
-          "Unsupported query parameter. Use only workspaceId, limit, cursor, includeTotalCount, filter[name][contains], filter[status][in], filter[type][in], filter[visibility][in], filter[owner][in], filter[singleUse][eq], filter[pinProtected][eq], sortBy, view.",
-      });
-    }
+    assert.isFalse(r.ok);
+    expect(r.invalid_params[0]).toEqual({
+      name: "name",
+      reason:
+        "Unsupported query parameter. Use only workspaceId, limit, cursor, includeTotalCount, filter[name][contains], filter[status][in], filter[type][in], filter[visibility][in], filter[owner][in], filter[singleUse][eq], filter[pinProtected][eq], sortBy, view.",
+    });
   });
 
   test("parses minimal query", () => {
     const r = parseV3SurveysListQuery(params(`workspaceId=${wid}`));
-    expect(r.ok).toBe(true);
-    if (r.ok) {
-      expect(r.limit).toBe(20);
-      expect(r.cursor).toBeNull();
-      expect(r.includeTotalCount).toBe(true);
-      expect(r.sortBy).toBe("updatedAt");
-      expect(r.view).toBe("summary");
-      expect(r.filterCriteria).toBeUndefined();
-    }
+    assert.isTrue(r.ok);
+    expect(r.limit).toBe(20);
+    expect(r.cursor).toBeNull();
+    expect(r.includeTotalCount).toBe(true);
+    expect(r.sortBy).toBe("updatedAt");
+    expect(r.view).toBe("summary");
+    expect(r.filterCriteria).toBeUndefined();
   });
 
   describe("view (ENG-6861)", () => {
@@ -86,8 +79,8 @@ describe("parseV3SurveysListQuery", () => {
 
     test("rejects an unknown view", () => {
       const r = parseV3SurveysListQuery(params(`workspaceId=${wid}&view=detail`));
-      expect(r.ok).toBe(false);
-      if (!r.ok) expect(r.invalid_params[0].name).toBe("view");
+      assert.isFalse(r.ok);
+      expect(r.invalid_params[0].name).toBe("view");
     });
 
     test("caps limit at the full-view maximum, and only for view=full", () => {
@@ -106,8 +99,8 @@ describe("parseV3SurveysListQuery", () => {
 
     test("rejects lang: the list returns every configured language", () => {
       const r = parseV3SurveysListQuery(params(`workspaceId=${wid}&view=full&lang=de-DE`));
-      expect(r.ok).toBe(false);
-      if (!r.ok) expect(r.invalid_params[0].name).toBe("lang");
+      assert.isFalse(r.ok);
+      expect(r.invalid_params[0].name).toBe("lang");
     });
 
     test("keeps the default limit for view=full", () => {
@@ -123,18 +116,16 @@ describe("parseV3SurveysListQuery", () => {
    */
   test("accepts the maximum limit and rejects one above it", () => {
     const ok = parseV3SurveysListQuery(params(`workspaceId=${wid}&limit=250`));
-    expect(ok.ok).toBe(true);
-    if (ok.ok) expect(ok.limit).toBe(250);
+    assert.isTrue(ok.ok);
+    expect(ok.limit).toBe(250);
 
     expect(parseV3SurveysListQuery(params(`workspaceId=${wid}&limit=251`)).ok).toBe(false);
   });
 
   test("parses includeTotalCount=false", () => {
     const r = parseV3SurveysListQuery(params(`workspaceId=${wid}&includeTotalCount=false`));
-    expect(r.ok).toBe(true);
-    if (r.ok) {
-      expect(r.includeTotalCount).toBe(false);
-    }
+    assert.isTrue(r.ok);
+    expect(r.includeTotalCount).toBe(false);
   });
 
   test("builds filter from explicit operator params", () => {
@@ -143,23 +134,21 @@ describe("parseV3SurveysListQuery", () => {
         `workspaceId=${wid}&filter[name][contains]=Foo&filter[status][in]=inProgress&filter[status][in]=draft&filter[type][in]=link&sortBy=updatedAt`
       )
     );
-    expect(r.ok).toBe(true);
-    if (r.ok) {
-      expect(r.filterCriteria).toEqual({
-        name: "Foo",
-        status: ["inProgress", "draft"],
-        type: ["link"],
-      });
-      expect(r.sortBy).toBe("updatedAt");
-    }
+    assert.isTrue(r.ok);
+    expect(r.filterCriteria).toEqual({
+      name: "Foo",
+      status: ["inProgress", "draft"],
+      type: ["link"],
+    });
+    expect(r.sortBy).toBe("updatedAt");
   });
 
   test("maps the single-use and PIN filters to booleans in the filter criteria", () => {
     const r = parseV3SurveysListQuery(
       params(`workspaceId=${wid}&filter[singleUse][eq]=false&filter[pinProtected][eq]=true`)
     );
-    expect(r.ok).toBe(true);
-    if (r.ok) expect(r.filterCriteria).toEqual({ singleUse: false, pinProtected: true });
+    assert.isTrue(r.ok);
+    expect(r.filterCriteria).toEqual({ singleUse: false, pinProtected: true });
   });
 
   test("rejects a single-use or PIN filter that is not true or false", () => {
@@ -178,46 +167,38 @@ describe("parseV3SurveysListQuery", () => {
     const r = parseV3SurveysListQuery(
       params(`workspaceId=${wid}&filter[status][in]=inProgress&filter[status][in]=archived`)
     );
-    expect(r.ok).toBe(true);
-    if (r.ok) {
-      expect(r.filterCriteria).toEqual({
-        status: ["inProgress"],
-        includeArchived: true,
-      });
-    }
+    assert.isTrue(r.ok);
+    expect(r.filterCriteria).toEqual({
+      status: ["inProgress"],
+      includeArchived: true,
+    });
   });
 
   test("maps a lone 'archived' status to includeArchived without a status filter", () => {
     const r = parseV3SurveysListQuery(params(`workspaceId=${wid}&filter[status][in]=archived`));
-    expect(r.ok).toBe(true);
-    if (r.ok) {
-      expect(r.filterCriteria).toEqual({ includeArchived: true });
-    }
+    assert.isTrue(r.ok);
+    expect(r.filterCriteria).toEqual({ includeArchived: true });
   });
 
   test("rejects the createdBy filter", () => {
     const r = parseV3SurveysListQuery(params(`workspaceId=${wid}&filter[createdBy][in]=you`));
-    expect(r.ok).toBe(false);
-    if (!r.ok) {
-      expect(r.invalid_params[0]).toEqual({
-        name: "filter[createdBy][in]",
-        reason:
-          "Unsupported query parameter. Use only workspaceId, limit, cursor, includeTotalCount, filter[name][contains], filter[status][in], filter[type][in], filter[visibility][in], filter[owner][in], filter[singleUse][eq], filter[pinProtected][eq], sortBy, view.",
-      });
-    }
+    assert.isFalse(r.ok);
+    expect(r.invalid_params[0]).toEqual({
+      name: "filter[createdBy][in]",
+      reason:
+        "Unsupported query parameter. Use only workspaceId, limit, cursor, includeTotalCount, filter[name][contains], filter[status][in], filter[type][in], filter[visibility][in], filter[owner][in], filter[singleUse][eq], filter[pinProtected][eq], sortBy, view.",
+    });
   });
 
   test("rejects an invalid cursor", () => {
     const r = parseV3SurveysListQuery(params(`workspaceId=${wid}&cursor=not-a-real-cursor`));
-    expect(r.ok).toBe(false);
-    if (!r.ok) {
-      expect(r.invalid_params).toEqual([
-        {
-          name: "cursor",
-          reason: "The cursor is invalid.",
-        },
-      ]);
-    }
+    assert.isFalse(r.ok);
+    expect(r.invalid_params).toEqual([
+      {
+        name: "cursor",
+        reason: "The cursor is invalid.",
+      },
+    ]);
   });
 
   /** Postgres `text` cannot hold U+0000; let through, the code fails the query and answers 500 (ENG-3550). */

@@ -210,7 +210,7 @@ test.describe("Survey overview", () => {
     await expect(page.getByText("Copy...", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Preview", { exact: true })).toHaveCount(0);
     await expect(page.getByTestId("copy-link")).toHaveCount(0);
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete survey", exact: true }).click();
 
     await deleteStarted;
@@ -299,7 +299,7 @@ test.describe("Survey overview", () => {
     const linkRow = tableRow(page, "survey-list-table", linkSurveyName);
     await clickUntilVisible(
       linkRow.getByTestId("survey-dropdown-trigger"),
-      page.getByRole("button", { name: "Preview", exact: true })
+      page.getByRole("menuitem", { name: "Preview", exact: true })
     );
     await expect(page.getByTestId("copy-link")).toBeVisible();
 

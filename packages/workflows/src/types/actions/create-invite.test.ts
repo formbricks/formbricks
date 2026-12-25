@@ -11,9 +11,11 @@ import {
 } from "../..";
 
 const otherSurveyId = "cm9zr4mps000108l8btfy1vtz";
+const linkId = "cm9zr4mps000208l8link0001";
 
 const inviteConfig = (overrides: Record<string, unknown> = {}) => ({
   surveyId: otherSurveyId,
+  distributionId: linkId,
   embeddedData: [{ field: "agent", value: "#recall:payload.agent.name/fallback:#" }],
   contact: { by: "email", value: "#recall:payload.customer.email/fallback:#" },
   onContactNotFound: "reject",
@@ -71,6 +73,7 @@ describe("create_invite definition (saving)", () => {
     const node = ZWorkflowCreateInviteActionNode.parse(invite({ surveyId: otherSurveyId }));
     expect(node.config).toEqual({
       surveyId: otherSurveyId,
+      distributionId: "",
       embeddedData: [],
       contact: null,
       onContactNotFound: "reject",
@@ -84,6 +87,16 @@ describe("create_invite definition (saving)", () => {
     const draft = definition(inviteConfig({ surveyId: "" }));
     expect(ZWorkflowDefinition.safeParse(draft).success).toBe(true);
     expect(issues(ZWorkflowEnableDefinition.safeParse(draft)).join()).toMatch(/needs a survey/);
+  });
+
+  test("a step saved before distributions has no Link and still runs; the Link is never a Variable", () => {
+    const { distributionId: _omitted, ...older } = inviteConfig();
+    expect(issues(ZWorkflowEnableDefinition.safeParse(definition(older)))).toEqual([]);
+    expect(
+      ZWorkflowDefinition.safeParse(
+        definition(inviteConfig({ distributionId: "#recall:payload.link/fallback:#" }))
+      ).success
+    ).toBe(false);
   });
 
   test("the survey is never a Variable", () => {
@@ -236,6 +249,10 @@ describe("checkCreateInviteStepSurvey", () => {
       { name: "source", settable: true },
     ],
     questionIds: ["q1"],
+    links: [
+      { id: linkId, status: "active" },
+      { id: "cm9zr4mps000308l8link0002", status: "archived" },
+    ],
     ...overrides,
   });
 
@@ -262,6 +279,34 @@ describe("checkCreateInviteStepSurvey", () => {
         `${code}@surveyId`,
       ]);
     }
+  });
+
+  test("the step needs a Link of its survey that isn't archived; a draft or paused one passes (ADR 0116)", () => {
+    expect(codes(checkCreateInviteStepSurvey(node({ distributionId: "" }), survey(), licensed))).toEqual([
+      "create_invite_distribution_missing@distributionId",
+    ]);
+    expect(
+      codes(
+        checkCreateInviteStepSurvey(node({ distributionId: "cm9zr4mps000308l8link0002" }), survey(), licensed)
+      )
+    ).toEqual(["create_invite_distribution_archived@distributionId"]);
+    expect(
+      codes(
+        checkCreateInviteStepSurvey(node({ distributionId: "cm9zr4mps000408l8other001" }), survey(), licensed)
+      )
+    ).toEqual(["create_invite_distribution_unknown@distributionId"]);
+    for (const status of ["draft", "paused"] as const) {
+      expect(
+        checkCreateInviteStepSurvey(node(), survey({ links: [{ id: linkId, status }] }), licensed)
+      ).toEqual([]);
+    }
+  });
+
+  test("while the survey's Links aren't known (the panel before they load), only a missing Link is refused", () => {
+    expect(checkCreateInviteStepSurvey(node(), survey({ links: null }), licensed)).toEqual([]);
+    expect(
+      codes(checkCreateInviteStepSurvey(node({ distributionId: "" }), survey({ links: null }), licensed))
+    ).toEqual(["create_invite_distribution_missing@distributionId"]);
   });
 
   test("an Embedded Data row for an undeclared or unsettable field is refused, naming the field", () => {

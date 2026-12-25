@@ -1,4 +1,6 @@
-import { describe, expect, test } from "vitest";
+import MarkdownIt from "markdown-it";
+import { describe, expect, test, vi } from "vitest";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import { SurveyImportInputError } from "../core/errors";
 import {
   SURVEY_IMPORT_MARKDOWN_MAX_CHARS,
@@ -6,7 +8,7 @@ import {
   SURVEY_IMPORT_WORD_MAX_PARAGRAPHS,
   SURVEY_IMPORT_WORD_MAX_TABLE_CELLS,
 } from "../limits";
-import { prepareDocumentImport } from "./prepare";
+import { type TDocumentUpload, prepareDocumentImport } from "./prepare";
 import { looksLikeMarkdown, readMarkdownDocument } from "./read-markdown";
 
 const refusal = (run: () => unknown) => {
@@ -68,12 +70,15 @@ describe("looksLikeMarkdown", () => {
   test("decides on a long hostile line in linear time", () => {
     // The old delimiter-row pattern was quadratic in a run of spaces after a dash, its two adjacent
     // whitespace runs splitting it every way: 40k spaces took 0.6 s. These stay inside the sniffed start.
-    const spaces = " ".repeat(60_000);
-    const hostile = [`|-${spaces}x`, `| --- |${spaces}x`, `|${" -".repeat(30_000)}x`];
+    const hostile = [
+      (length: number) => `|-${" ".repeat(length)}x`,
+      (length: number) => `| --- |${" ".repeat(length)}x`,
+      (length: number) => `|${" -".repeat(length / 2)}x`,
+    ];
     for (const line of hostile) {
-      const started = performance.now();
-      expect(looksLikeMarkdown(`| A | B |\n${line}`)).toBe(false);
-      expect(performance.now() - started).toBeLessThan(200);
+      const text = (length: number) => `| A | B |\n${line(length)}`;
+      expect(looksLikeMarkdown(text(60_000))).toBe(false);
+      expect(costGrowth(text, looksLikeMarkdown, 32_000)).toBeLessThan(LINEAR_COST_GROWTH);
     }
   });
 
@@ -239,13 +244,19 @@ describe("readMarkdownDocument: the character cap", () => {
   test("refuses text past the cap before parsing it, as too large for the AI", () => {
     // Brackets are slow to parse: 15 MB of them took 11 s.
     const text = heading + "[".repeat(SURVEY_IMPORT_MARKDOWN_MAX_CHARS);
-    const started = performance.now();
-
-    expect(refusal(() => readMarkdownDocument(text))).toMatchObject({
-      code: "document_limit_exceeded",
-      identifier: "source_size",
-    });
-    expect(performance.now() - started).toBeLessThan(100);
+    const parse = vi.spyOn(MarkdownIt.prototype, "parse");
+    try {
+      expect(refusal(() => readMarkdownDocument(text))).toMatchObject({
+        code: "document_limit_exceeded",
+        identifier: "source_size",
+      });
+      expect(parse).not.toHaveBeenCalled();
+      // The spy sees the reader's own parser.
+      readMarkdownDocument(heading);
+      expect(parse).toHaveBeenCalledOnce();
+    } finally {
+      parse.mockRestore();
+    }
   });
 
   test("reads text at the cap", () => {
@@ -259,6 +270,11 @@ describe("readMarkdownDocument: the character cap", () => {
 });
 
 describe("prepareDocumentImport", () => {
+  test("refuses an unsupported document before preparing a model", () => {
+    const upload = { type: "pdf" } as unknown as TDocumentUpload;
+    expect(() => prepareDocumentImport(upload, "survey.pdf")).toThrow("Unhandled document type");
+  });
+
   test("reads a text upload that is Markdown with the Markdown reader, and a CSV with the CSV reader", () => {
     const markdown = prepareDocumentImport(
       { type: "csv", text: SAMPLE_TABLE, encoding: "utf-8" },

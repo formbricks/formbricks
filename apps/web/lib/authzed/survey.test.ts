@@ -1,3 +1,4 @@
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { type TAuthzedClient, type TAuthzedRelationship, getAuthzedClient } from "./client";
@@ -136,8 +137,7 @@ describe("reconcileSurveyRelationships", () => {
     vi.clearAllMocks();
     vi.mocked(isAuthzedEnabled).mockReturnValue(true);
     vi.mocked(getAuthzedClient).mockReturnValue(client as unknown as ReturnType<typeof getAuthzedClient>);
-    vi.mocked(prisma.$transaction).mockImplementation(((run: (value: typeof tx) => unknown) =>
-      Promise.try(() => run(tx))) as never);
+    mockedPrisma(prisma).$transaction.mockImplementation(async (run) => run(tx));
     client.deleteRelationships.mockResolvedValue(undefined);
     client.writeRelationships.mockResolvedValue(undefined);
     tx.$executeRaw.mockResolvedValue(1);

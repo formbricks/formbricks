@@ -2,6 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { TFunction } from "i18next";
 import { TSurveyQuotaLogic } from "@formbricks/types/quota";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { parseFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import {
   TConditionGroup,
   TSingleCondition,
@@ -30,6 +31,7 @@ import {
   getFormatLeftOperandValue,
   getFormatRightOperandValue,
   getMatchValueProps,
+  toFormFieldOpenText,
 } from "@/modules/survey/editor/lib/utils";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import {
@@ -114,6 +116,40 @@ export function createSharedConditionsFactory(
   };
 
   /**
+   * A form field, or its whole form, just picked on the left: the condition names the element and keeps
+   * the field in `meta`. The operator stays when the new operand has it, and the value goes: it was
+   * typed for another field.
+   */
+  const handleFormFieldsUpdate = (resourceId: string, updates: Partial<TSingleCondition>): boolean => {
+    if (updates.leftOperand?.type !== "element") return false;
+    const path = parseFormFieldPath(updates.leftOperand.value);
+    const elementId = path?.elementId ?? updates.leftOperand.value;
+    const element = elements.find(({ id }) => id === elementId);
+    if (element?.type !== TSurveyElementTypeEnum.FormFields) return false;
+
+    const field = path && element.fields.find(({ id }) => id === path.fieldId);
+    const operatorOptions = getElementOperatorOptions(
+      field ? toFormFieldOpenText(element, field) : element,
+      t
+    );
+    const isOffered = operatorOptions.some(({ value }) => value === updates.operator);
+    onConditionsChange((conditions) => {
+      const conditionsCopy = structuredClone(conditions);
+      updateCondition(conditionsCopy, resourceId, {
+        leftOperand: {
+          type: "element",
+          value: elementId,
+          ...(field && { meta: { fieldId: field.id } }),
+        },
+        operator: isOffered ? updates.operator : (operatorOptions[0].value as TSurveyLogicConditionsOperator),
+        rightOperand: undefined,
+      });
+      return conditionsCopy;
+    });
+    return true;
+  };
+
+  /**
    * ENG-6934: a column (or, for isAnyOf, columns) just picked on a matrix row condition is picked by
    * position, so its ids are set from those positions, replacing the ones the condition had.
    */
@@ -187,8 +223,8 @@ export function createSharedConditionsFactory(
 
     // Updates a condition with new values, handling matrix elements specially
     onUpdateCondition: (resourceId: string, updates: Partial<TSingleCondition>) => {
-      // Try matrix element handling first
-      if (handleMatrixElementUpdate(resourceId, updates)) {
+      // Try matrix and form field handling first
+      if (handleMatrixElementUpdate(resourceId, updates) || handleFormFieldsUpdate(resourceId, updates)) {
         return;
       }
 

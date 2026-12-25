@@ -111,7 +111,7 @@ export default defineConfig(({ command, mode }) => ({
       reporter: ["text", "json", "html", "lcov"],
       reportsDirectory: "./coverage",
       include: ["src/lib/**/*.ts", "src/debug-panel/format.ts"],
-      exclude: ["src/lib/**/*.mock.ts", "vitest.setup.ts", "**/*.test.*", "**/*.spec.*"],
+      exclude: ["src/lib/**/*.mock.ts", "**/__mocks__/**", "vitest.setup.ts", "**/*.test.*", "**/*.spec.*"],
     },
   },
 }));

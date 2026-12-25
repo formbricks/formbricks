@@ -1,0 +1,44 @@
+type: object
+description: >-
+  What a Pop-up shows: Sections stacked one above the other, each holding content items. A Pop-up holds
+  at most one `survey` item or at most one `button` item, never both (**422** otherwise). Publishing
+  needs at least one content item and a default-language `headline` item or `accessibleName`.
+required:
+  - accessibleName
+  - sections
+properties:
+  accessibleName:
+    anyOf:
+      - $ref: ./CreativeText.yml
+      - type: "null"
+    description: >-
+      The name screen readers announce for the dialog when it shows no `headline` item. A shown
+      `headline` item always names the dialog first, so this name is only a fallback; adding a Headline
+      doesn't clear it. `null` leaves the naming to the first `headline` item. The creative's `name` is
+      never announced. The Formbricks editor offers this name while the Pop-up has no Headline or while
+      the name is filled, and a save sends it as written.
+  sections:
+    type: array
+    minItems: 1
+    maxItems: 10
+    items:
+      $ref: ./PopupSection.yml
+    description: 1 to 10 Sections, top to bottom.
+additionalProperties: false
+example:
+  accessibleName: null
+  sections:
+    - id: s1
+      background:
+        type: none
+      contentPosition: middle
+      contentBackground: null
+      items:
+        - id: h1
+          type: headline
+          text:
+            en-US: Join our beta
+        - id: b1
+          type: button
+          label:
+            en-US: Sign up

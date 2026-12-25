@@ -28,7 +28,7 @@ export const useEditHotkey = ({
   useEffect(() => {
     const action = resolveEditHotkeyAction({ isReadOnly, isEditing, hasChanges, isSaving: isBusy });
     if (!action) {
-      return;
+      return undefined;
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {

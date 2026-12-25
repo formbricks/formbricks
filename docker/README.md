@@ -53,6 +53,10 @@ default, and all three services start as part of the baseline `docker compose up
   `formbricks.sh update` advances Hub in lockstep with the app. `hub`, `hub-worker`, and `hub-migrate` always
   resolve to the same image. To pin to an immutable reference, set `HUB_IMAGE_REF` in `docker/.env` to either a
   tag (e.g. `:0.3.0`) or a digest (e.g. `@sha256:14db7b3d...`).
+- **Optional Hub enrichment**: Set the `SENTIMENT_*`, `EMOTIONS_*`, `TRANSLATION_*` or `EMBEDDING_*` variables
+  listed under `x-hub-runtime-environment` in [docker-compose.yml](docker-compose.yml). Put them in the
+  `.env` beside that file. Compose passes them to both `hub` and `hub-worker`. Leave unused providers unset.
+  A provider without its required credentials can prevent both services from starting.
 - **Existing production installs**: Pulling new images does not replace an existing `docker-compose.yml`.
   Merge the release-matched Hub runtime anchor and `hub-worker` service when you can — the updater warns and
   continues when the worker is absent, and the next major release will require it. See the
@@ -69,7 +73,7 @@ default, and all three services start as part of the baseline `docker compose up
 For v5 to v6, use the [maintenance upgrade guide](../docs/self-hosting/advanced/v6-maintenance-upgrade.mdx).
 The update command verifies an already-prepared graph; it does not migrate a live v5 installation online.
 
-The production and development Compose stacks include one SpiceDB v1.56.2 service backed by a dedicated
+The production and development Compose stacks include one SpiceDB v1.58.0 service backed by a dedicated
 `spicedb` database and login in the bundled PostgreSQL server. `authzed-db-bootstrap` creates or updates the
 database credentials, `spicedb-migrate` applies datastore migrations, and only then does `spicedb` start. Both
 one-shot services are idempotent.

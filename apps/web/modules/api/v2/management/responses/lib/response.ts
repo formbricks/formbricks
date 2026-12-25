@@ -19,6 +19,7 @@ import {
 import { TGetResponsesFilter, TResponseInput } from "@/modules/api/v2/management/responses/types/responses";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { ApiResponseWithMeta } from "@/modules/api/v2/types/api-success";
+import { connectSurveyLink } from "@/modules/distributions/lib/response-distribution";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
@@ -184,7 +185,7 @@ export const createResponse = async (
     const prismaClient = tx ?? prisma;
 
     const response = await prismaClient.response.create({
-      data: prismaData,
+      data: { ...prismaData, ...(await connectSurveyLink(surveyId, prismaClient)) },
     });
 
     return ok(response);

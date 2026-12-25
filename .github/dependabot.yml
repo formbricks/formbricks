@@ -3,6 +3,16 @@
 # Security updates for the npm workspace are configured separately in the repository settings and routed to
 # Linear by dependabot-to-linear.yml.
 version: 2
+# Dependabot's proxy answers 403 for a host off its egress allowlist, and declaring a registry here allows its
+# host. The other chart repositories (Docker Hub) are allowed by default. This one is public, but GitHub rejects
+# the whole file over a helm-registry without a username and password, so it gets placeholders.
+registries:
+  vllm-production-stack:
+    type: helm-registry
+    url: https://vllm-project.github.io/production-stack
+    username: anonymous
+    password: anonymous
+
 updates:
   - package-ecosystem: github-actions
     # "/" covers .github/workflows; composite actions are only scanned when listed explicitly.
@@ -52,6 +62,13 @@ updates:
     directory: "/docker/cube-image"
     schedule:
       interval: monthly
+    # This folder is a standalone npm project, but Dependabot looks for pnpm files in parent folders too. It would
+    # add the root catalog to this job and fail on each of those packages. Not an `allow` for
+    # "@cubejs-backend/*": that also stops security updates for the other packages in package-lock.json. `**/`
+    # matches the parent folders; GitHub rejects a path with `..`.
+    exclude-paths:
+      - "**/pnpm-lock.yaml"
+      - "**/pnpm-workspace.yaml"
     groups:
       cube:
         patterns:
@@ -75,10 +92,15 @@ updates:
 
   # Version PRs complement Trivy: they do not detect CVEs inside an image.
   # Keep review required for datastore majors and chart/image compatibility changes.
+  # Every chart update rebuilds Chart.lock, which reads all of the chart's repositories, so a single blocked host
+  # fails them all: declare each https:// repository under the top-level `registries` and list it below.
+  # The errors logged for the file:// spicedb-operator chart are harmless.
   - package-ecosystem: helm
     directories:
       - "/charts/formbricks"
       - "/charts/spicedb-operator"
+    registries:
+      - vllm-production-stack
     schedule:
       interval: daily
     open-pull-requests-limit: 15

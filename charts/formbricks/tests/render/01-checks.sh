@@ -40,6 +40,7 @@ bash charts/formbricks/tests/email-verification-notes.sh
 bash charts/formbricks/tests/authzed-security-context.sh
 bash charts/formbricks/tests/authzed-hook-job-failures.sh
 bash charts/formbricks/tests/embeddings-external.sh
+bash charts/formbricks/tests/embeddings-image.sh
 bash charts/formbricks/tests/envoy-gateway.sh
 bash charts/formbricks/tests/envoy-valkey.sh
 bash charts/formbricks/tests/envoy-valkey-access.sh
@@ -50,6 +51,7 @@ bash charts/formbricks/tests/taxonomy-llm-base-url.sh
 bash charts/formbricks/tests/taxonomy-thinking.sh
 bash charts/formbricks/tests/taxonomy-security-context.sh
 bash charts/formbricks/tests/web-security-context.sh
+bash charts/formbricks/tests/prometheus.sh
 bash charts/formbricks/tests/migration-security-context.sh
 bash charts/formbricks/tests/seccomp-profile.sh
 bash charts/formbricks/tests/hub-migration-wait.sh

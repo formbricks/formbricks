@@ -1,0 +1,77 @@
+---
+title: "Manage Surveys"
+description: "Pause, close, reopen, duplicate, copy, archive, restore and delete surveys, and what each status means for respondents."
+icon: "list-check"
+---
+
+You manage a survey from its **⋮** menu in the survey list. You can also pause, resume, close and reopen it with the button at the top of its summary page.
+
+![The survey list of a workspace, with the menu of an active survey open: Edit, Rename, Preview, Duplicate, Pause survey, Close survey, Copy to, Copy link, Export, Delete and Archive](/images/surveys/manage-surveys/row-menu.webp)
+
+Organization owners and managers can do all of this, and so can members whose team has **Read & write** or **Manage** access to the workspace. With **Read** access you can only export, and preview or copy the link of a link survey that isn't a draft. See [Teams and roles](/platform/features/user-management/teams-and-roles).
+
+## What each status means
+
+| Status | People who open the link | Website and app surveys |
+| --- | --- | --- |
+| **Draft** | "Survey not found" | Not shown |
+| **Scheduled** | A page saying that the survey opens soon | Not shown |
+| **Active** | The survey | Shown to the people you target |
+| **Paused** | A page saying that the survey is temporarily paused | Not shown |
+| **Closed** | A page saying that the survey is closed, or [your own message](/surveys/general-features/limit-submissions#change-the-survey-closed-message) | Not shown |
+| **Archived** | "Survey not found" | Not shown |
+
+Only an active survey accepts answers. If you pause or close a survey while someone is filling it in, their further answers are not saved. You keep the responses you already have.
+
+## Pause, close and reopen
+
+- **Pause survey** stops the survey for a while. **Resume survey** makes it active again.
+- **Close survey** ends it. A survey can also close by itself, on a [date](/surveys/general-features/survey-scheduling) or at a [response limit](/surveys/general-features/limit-submissions).
+- **Reopen survey** makes a closed survey active again. If it had reached its response limit, raise or remove the limit first. Otherwise it closes again after the next completed response.
+
+Pausing or closing a survey also removes the close date you set. Set it again after you resume or reopen.
+
+If [creatives](/surveys/creatives/overview) open the survey, Formbricks lists them before the change. They show as **Paused** while the survey is not active.
+
+## Duplicate and copy
+
+- **Duplicate** creates a copy in the same workspace.
+- **Copy to…** creates a copy in one or more other workspaces of your organization. You can pick the ones where you can create surveys.
+
+The copy is a draft with "(copy)" added to its name. It has the questions, logic, styling and settings of the original, but no responses. Activation and close dates are not copied.
+
+In another workspace, the copy may differ:
+
+- If the survey's brand kit isn't available there, the copy uses that workspace's default kit. The dialog tells you.
+- User actions and survey languages the workspace doesn't have yet are added to it.
+
+To move a survey to another organization or instance, [export it as a file](/surveys/import-export/overview).
+
+## Archive and restore
+
+Archive a survey you no longer need. It disappears from the survey list and stops collecting responses. **After 30 days, the survey and all its responses are permanently deleted**, with uploaded files, survey invites and the Feedback Records made from the responses. If you need the results for longer, [export them](/surveys/analysis/export-responses) or close the survey instead.
+
+To restore a survey within the 30 days:
+
+<Steps>
+  <Step title="Show archived surveys">
+    In the survey list, click the gear icon next to the search and turn on **Show archived**.
+  </Step>
+  <Step title="Restore it">
+    Open the survey's **⋮** menu and click **Restore**.
+
+    ![The survey list with archived surveys shown: the menu of an archived survey offers Restore, Export and Delete](/images/surveys/manage-surveys/archived-survey.webp)
+  </Step>
+</Steps>
+
+A survey that was active when you archived it comes back paused. Click **Resume survey** to collect responses again. A scheduled survey keeps its activation date: if that date has passed, the survey goes live soon after you restore it. You can't edit a survey while it is archived.
+
+<Note>
+  If the survey has a [data retention](/platform/features/data-retention#exempt-a-survey) exemption, it is deleted 30 days after the exemption ends. The archive dialog shows the date.
+</Note>
+
+## Delete
+
+**Delete** removes the survey and all its responses at once, with uploaded files, survey invites and the Feedback Records made from the responses. This can't be undone, so archive the survey if you are not sure.
+
+You can't delete a survey that creatives still open. Formbricks lists the creatives to delete first.

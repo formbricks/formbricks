@@ -276,9 +276,10 @@ redis:
       maxUnavailable: 0
 
 ##########################################################
-# Service Monitor to collect Prometheus metrices
+# Formbricks ServiceMonitor for Prometheus
 ##########################################################
 serviceMonitor:
+  # Requires deployment.env.PROMETHEUS_ENABLED: "1" and the Prometheus Operator API.
   enabled: true
 
   # Additional labels
@@ -309,7 +310,7 @@ cube:
   # repository and tag back at an upstream "cubejs/cube" release is supported.
   image:
     repository: "ghcr.io/formbricks/cube"
-    tag: "1.8.42-1"
+    tag: "1.8.45-1"
     digest: ""
     pullPolicy: IfNotPresent
 
