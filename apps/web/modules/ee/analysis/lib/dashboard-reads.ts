@@ -10,9 +10,11 @@ import {
   type TDashboardFilterState,
   appendFilterParams,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-state";
-import type {
-  TDashboardFilter,
-  TLockedDashboardFilter,
+import {
+  MAX_DASHBOARD_FILTERS,
+  type TDashboardFilter,
+  type TLockedDashboardFilter,
+  type TOpenDashboardFilter,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { DEFAULT_IMAGE_CONTENT } from "@/modules/ee/analysis/dashboards/lib/widget-blocks";
 import type { TDashboardPage, TDashboardWidget } from "@/modules/ee/analysis/types/analysis";
@@ -43,6 +45,8 @@ export const dashboardPath = (dashboardId: string) => `${DASHBOARDS_PATH}/${enco
  */
 export type TAppDashboard = Pick<TV3DashboardResource, "id" | "workspaceId" | "name" | "updatedAt"> & {
   filters: TLockedDashboardFilter[];
+  /** The filters pinned for everyone, with the defaults each person starts from. The app applies them. */
+  openFilters: TOpenDashboardFilter[];
   /** In tab order. */
   pages: TDashboardPage[];
   widgets: TDashboardWidget[];
@@ -103,6 +107,8 @@ export const toAppDashboard = (resource: TV3DashboardResource): TAppDashboard =>
   name: resource.name,
   updatedAt: resource.updatedAt,
   filters: resource.filters,
+  // A response of the previous release, during a rolling upgrade, has none.
+  openFilters: resource.openFilters ?? [],
   pages: resource.pages,
   viewerAccess: resource.viewerAccess,
   widgets: resource.widgets.flatMap((widget) => {
@@ -182,7 +188,10 @@ export const listDashboardFilterValues = async ({
   search?: string;
   signal?: AbortSignal;
 }): Promise<TV3DashboardFilterValues> => {
-  const params = dashboardReadParams(dateRange, [{ field, operator, values: [] }, ...(filters ?? [])]);
+  // The listed filter counts towards the limit of a read, so with a full bar the last one is left out: the
+  // list is then a little wider, rather than refused.
+  const others = (filters ?? []).slice(0, MAX_DASHBOARD_FILTERS - 1);
+  const params = dashboardReadParams(dateRange, [{ field, operator, values: [] }, ...others]);
   if (search) params.set("search", search);
   const query = params.toString();
   const base = `${dashboardPath(dashboardId)}/filters/f1/values`;

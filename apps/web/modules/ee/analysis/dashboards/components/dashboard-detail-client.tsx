@@ -24,6 +24,7 @@ import { StaleDashboardDialog } from "@/modules/ee/analysis/dashboards/component
 import type { TDashboardDateFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-date-filter";
 import type { TDashboardFilterState } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-state";
 import { EDIT_HOTKEY } from "@/modules/ee/analysis/dashboards/lib/edit-hotkey";
+import type { TOpenFilterPicks } from "@/modules/ee/analysis/dashboards/lib/open-filter-picks";
 import type { TAppDashboard } from "@/modules/ee/analysis/lib/api-client";
 import { chartKeys, dashboardKeys } from "@/modules/ee/analysis/lib/query";
 import { GoBackButton } from "@/modules/ui/components/go-back-button";
@@ -32,12 +33,14 @@ import { DashboardViewAsContext } from "../hooks/dashboard-view-as";
 import { useBlockHeights } from "../hooks/use-block-heights";
 import { useDashboard } from "../hooks/use-dashboard";
 import { useDashboardEditor } from "../hooks/use-dashboard-editor";
+import { useDashboardFiltersWrite } from "../hooks/use-dashboard-filters-write";
 import { useDashboardToolbarFilters } from "../hooks/use-dashboard-toolbar-filters";
 import { useDashboardViewFilters } from "../hooks/use-dashboard-view-filters";
 import { useDashboardViewModeWrites } from "../hooks/use-dashboard-view-mode-writes";
 import { useDashboardViewerAccessMatch } from "../hooks/use-dashboard-viewer-access-match";
 import { useEditHotkey } from "../hooks/use-edit-hotkey";
 import { useLockedDashboardFilters } from "../hooks/use-locked-dashboard-filters";
+import { useOpenDashboardFilters } from "../hooks/use-open-dashboard-filters";
 import { useViewWrites } from "../hooks/use-view-writes";
 
 interface DashboardDetailClientProps {
@@ -47,6 +50,8 @@ interface DashboardDetailClientProps {
   storedDateFilter: TDashboardDateFilter | null;
   /** The filters persisted in this dashboard's cookie; filters pinned in the URL win over them. */
   storedFilters: TDashboardFilterState[];
+  /** What this person changed in the Open filters, remembered and pinned the same way. */
+  storedOpenPicks: TOpenFilterPicks;
   directories: { id: string; name: string }[];
   isReadOnly: boolean;
   isAIAvailable: boolean;
@@ -125,6 +130,7 @@ function DashboardDetailView({
   dashboard,
   storedDateFilter,
   storedFilters,
+  storedOpenPicks,
   directories,
   isReadOnly,
   isAIAvailable,
@@ -140,6 +146,8 @@ function DashboardDetailView({
     dashboardId: dashboard.id,
     storedDateFilter,
     storedFilters,
+    storedOpenPicks,
+    openFilters: dashboard.openFilters,
     isViewingAs: viewAsMember !== null,
   });
 
@@ -198,18 +206,33 @@ function DashboardDetailView({
     dashboardId: dashboard.id,
     datasetIds,
     filters: viewFilters.filters,
+    personalFilters: viewFilters.personalFilters,
+    openFilters: dashboard.openFilters,
     dateRange: viewFilters.dateRange,
     onFiltersChange: viewFilters.handleFiltersChange,
   });
 
-  const lockedFilters = useLockedDashboardFilters({
+  const canEdit = !isReadOnly;
+  const filtersWrite = useDashboardFiltersWrite({
     dashboard,
-    personalFilters: viewFilters.filters,
-    fieldLabel: toolbar.fieldLabel,
-    onPersonalFiltersChange: viewFilters.handleFiltersChange,
-    canEdit: !isReadOnly,
     beginWrite: beginViewWrite,
     endWrite: endViewWrite,
+  });
+  const lockedFilters = useLockedDashboardFilters({
+    dashboard,
+    personalFilters: viewFilters.personalFilters,
+    fieldLabel: toolbar.fieldLabel,
+    onPersonalFiltersChange: viewFilters.handleFiltersChange,
+    canEdit,
+    write: filtersWrite,
+  });
+  const openFilters = useOpenDashboardFilters({
+    dashboard,
+    viewFilters,
+    properties: toolbar.allProperties,
+    fieldLabel: toolbar.fieldLabel,
+    canEdit,
+    write: filtersWrite,
   });
 
   // The filter bar acts on the dashboard's charts, on every page; the grid shows the selected page.
@@ -285,6 +308,8 @@ function DashboardDetailView({
         <DashboardFilterToolbar
           toolbar={toolbar}
           lockedFilters={lockedFilters}
+          openFilters={openFilters}
+          onClearFilters={viewFilters.clearFilters}
           viewerAccess={dashboard.viewerAccess}
           dateFilter={viewFilters.dateFilter}
           onDateFilterChange={viewFilters.handleDateFilterChange}

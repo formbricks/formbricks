@@ -12,6 +12,7 @@ import {
   replaceDashboard,
 } from "@/modules/ee/analysis/lib/api-client";
 import type { TDashboardFilterState } from "../lib/dashboard-filter-state";
+import { useDashboardFiltersWrite } from "./use-dashboard-filters-write";
 import { useLockedDashboardFilters } from "./use-locked-dashboard-filters";
 
 vi.mock("react-i18next", () => {
@@ -33,6 +34,7 @@ const dashboard: TAppDashboard = {
   name: "Board",
   updatedAt: "2026-01-01T00:00:00.000Z",
   filters: [],
+  openFilters: [],
   pages: [],
   widgets: [],
 };
@@ -58,8 +60,7 @@ const setup = () => {
         fieldLabel: () => "Source",
         onPersonalFiltersChange,
         canEdit: true,
-        beginWrite,
-        endWrite,
+        write: useDashboardFiltersWrite({ dashboard, beginWrite, endWrite }),
       }),
     { wrapper }
   );

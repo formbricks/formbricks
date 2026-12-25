@@ -1,0 +1,77 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
+import toast from "react-hot-toast";
+import { useTranslation } from "react-i18next";
+import {
+  type TAppDashboard,
+  getChartApiErrorMessage,
+  isStaleDashboardError,
+  replaceDashboard,
+} from "@/modules/ee/analysis/lib/api-client";
+import { chartKeys, dashboardKeys } from "@/modules/ee/analysis/lib/query";
+import { type TToastAction, actionToast } from "@/modules/ui/components/action-toast";
+import type { TLockedDashboardFilter, TOpenDashboardFilter } from "../lib/dashboard-filters";
+import { toSavedWidgets } from "../lib/stale-save";
+
+/** The filters an editor saves on the dashboard: a list left out stays as it is. */
+type TSavedFilters = { filters?: TLockedDashboardFilter[]; openFilters?: TOpenDashboardFilter[] };
+
+/**
+ * Saves a dashboard's own filters, the locked ones, the Open ones or both, without entering Edit mode: a
+ * whole-dashboard write that keeps the name and widgets as they are.
+ */
+export const useDashboardFiltersWrite = ({
+  dashboard,
+  beginWrite,
+  endWrite,
+}: Readonly<{ dashboard: TAppDashboard; beginWrite: () => void; endWrite: () => void }>) => {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [isSaving, setIsSaving] = useState(false);
+
+  const save = useCallback(
+    async (next: TSavedFilters, success: string, undo?: TToastAction): Promise<boolean> => {
+      setIsSaving(true);
+      beginWrite();
+      // Returned after `finally`: the dependency lint does not see a call in a `finally` that follows a
+      // `return`, and would then ask to drop `endWrite`.
+      let isSaved = false;
+      try {
+        // The dashboard as last read or written, so a write right after another (an undo) is not stale.
+        const current =
+          queryClient.getQueryData<TAppDashboard>(dashboardKeys.detail(dashboard.id)) ?? dashboard;
+        const saved = await replaceDashboard(dashboard.id, {
+          name: current.name,
+          expectedUpdatedAt: current.updatedAt,
+          widgets: toSavedWidgets(current.widgets),
+          ...next,
+        });
+        queryClient.setQueryData(dashboardKeys.detail(dashboard.id), saved);
+        // Only a locked filter changes what the server answers; Open ones are sent by whoever reads.
+        if (next.filters) await queryClient.invalidateQueries({ queryKey: chartKeys.allData() });
+        if (undo) actionToast.success(success, { duration: 6000, action: undo });
+        else toast.success(success);
+        isSaved = true;
+      } catch (error) {
+        if (isStaleDashboardError(error)) {
+          // Someone changed the dashboard meanwhile: read it again so the next try starts from theirs.
+          await queryClient.invalidateQueries({ queryKey: dashboardKeys.detail(dashboard.id) });
+          toast.error(t("workspace.analysis.dashboards.locked_filters_stale"));
+        } else {
+          toast.error(
+            getChartApiErrorMessage(error, t("workspace.analysis.dashboards.dashboard_filters_failed"))
+          );
+        }
+      } finally {
+        endWrite();
+        setIsSaving(false);
+      }
+      return isSaved;
+    },
+    [beginWrite, dashboard, endWrite, queryClient, t]
+  );
+
+  return { save, isSaving };
+};

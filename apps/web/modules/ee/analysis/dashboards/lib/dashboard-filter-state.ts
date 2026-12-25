@@ -94,7 +94,7 @@ export const writeFiltersToUrl = (
 export const getFiltersCookieName = (dashboardId: string): string => `fb_dashboard_filters_${dashboardId}`;
 
 /** Remembered filters live as long as a remembered date range: 30 days, refreshed on every change. */
-const FILTERS_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+export const FILTERS_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 const isFilterShape = (value: unknown): value is TFilterSpec & { values: string[] } => {
   if (typeof value !== "object" || value === null) return false;
@@ -112,7 +112,7 @@ const isFilterShape = (value: unknown): value is TFilterSpec & { values: string[
  * server's cookie store decodes values). Decoding twice would lose a value holding `%`, so a value that
  * already parses as JSON is taken as it is.
  */
-const parseStoredJson = (raw: string): unknown => {
+export const parseStoredJson = (raw: string): unknown => {
   try {
     return JSON.parse(raw);
   } catch {

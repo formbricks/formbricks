@@ -42,6 +42,9 @@ export const groupFilterProperties = (
   return [...groups].map(([label, members]) => ({ label, properties: members }));
 };
 
+export const isSameValues = (a: readonly string[], b: readonly string[]): boolean =>
+  a.length === b.length && a.every((value, index) => value === b[index]);
+
 /** One rule while its popover is open: the operator and what is picked or typed for it. */
 export type TRuleDraft = {
   operator: TRuleOperator | "";
@@ -98,6 +101,15 @@ export const draftToRule = (property: TFilterProperty, draft: TRuleDraft): TTabl
     draft.operator,
     operatorTakesValues(draft.operator, property) ? draft.values : draft.value
   );
+};
+
+/**
+ * The values an Open filter's popover holds, or null while a typed one is malformed. Unlike a rule, an Open
+ * filter may hold none.
+ */
+export const draftToOpenValues = (property: TFilterProperty, draft: TRuleDraft): string[] | null => {
+  const isEmpty = draft.values.length === 0 && draft.value.trim() === "";
+  return isEmpty ? [] : (draftToRule(property, draft)?.values ?? null);
 };
 
 /**

@@ -6,6 +6,9 @@ import {
   disambiguateEmbeddedLabels,
   fromToolbarFilters,
   getToolbarRuleOperators,
+  pinnedOnlyFields,
+  toOpenFilterProperty,
+  toOpenToolbarFilter,
   toToolbarFilters,
 } from "./dashboard-toolbar-filters";
 
@@ -98,6 +101,49 @@ describe("toToolbarFilters", () => {
       { property: COLLECTED_AT, operator: "isAfter", values: ["2026-01-01"] },
       { property: COLLECTED_AT, operator: "isBefore", values: ["2026-02-01"] },
     ]);
+  });
+});
+
+describe("Open filters (ENG-8566)", () => {
+  const PLAN = "FeedbackRecords.ed_plan_64879f7d";
+  const plan = { id: "o1", field: PLAN, operator: "notEquals" as const, label: "Plan", values: [] };
+
+  test("one without a value keeps its operator, and a quick field reads as its rule", () => {
+    expect(toOpenToolbarFilter({ field: SENTIMENT, operator: "equals" }, [])).toEqual({
+      property: SENTIMENT,
+      operator: "equals",
+      values: [],
+    });
+    // An operator the toolbar does not offer on a date still shows, as it narrows the charts.
+    expect(toOpenToolbarFilter({ field: COLLECTED_AT, operator: "gte" }, ["2026-12-01"]).operator).toBe(
+      "greaterEqual"
+    );
+  });
+
+  test("a pinned key that is not listed for a Dashboard Viewer is offered once, by the filter's name", () => {
+    const listed = [{ name: "FeedbackRecords.ed_region_1", key: "region" }];
+    expect(pinnedOnlyFields([plan, { ...plan, id: "o2" }, { ...plan, field: SOURCE }], listed)).toEqual([
+      { name: PLAN, key: "Plan", operator: "notEquals" },
+    ]);
+    expect(pinnedOnlyFields([plan], [{ name: PLAN, key: "plan" }])).toEqual([]);
+  });
+
+  test("lists the key's values with the one operator the viewer may name it with", async () => {
+    vi.mocked(listDashboardFilterValues).mockResolvedValue({ values: [], hasMore: false });
+    const properties = buildToolbarProperties({
+      t: ((key: string) => key) as never,
+      embeddedFields: [{ name: PLAN, key: "Plan" }],
+      notEqualsFields: new Set([PLAN]),
+      dashboardId: "d1",
+      filters: [],
+      dateRange: null,
+    });
+    const property = toOpenFilterProperty(plan, properties);
+    expect(property).toMatchObject({ label: "Plan", ruleOperators: ["notEquals"] });
+    await property.loadOptions?.("", new AbortController().signal);
+    expect(listDashboardFilterValues).toHaveBeenCalledWith(
+      expect.objectContaining({ field: PLAN, operator: "notEquals" })
+    );
   });
 });
 

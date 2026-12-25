@@ -7,7 +7,8 @@ import toast from "react-hot-toast";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { writeStoredDateFilter } from "../lib/dashboard-date-filter";
 import { type TDashboardFilterState, writeStoredFilters } from "../lib/dashboard-filter-state";
-import { MAX_DASHBOARD_FILTERS } from "../lib/dashboard-filters";
+import { MAX_DASHBOARD_FILTERS, type TOpenDashboardFilter } from "../lib/dashboard-filters";
+import { writeStoredOpenPicks } from "../lib/open-filter-picks";
 import { useDashboardViewFilters } from "./use-dashboard-view-filters";
 
 vi.mock("react-i18next", () => {
@@ -25,6 +26,11 @@ vi.mock("../lib/dashboard-filter-state", async (importActual) => ({
   writeStoredFilters: vi.fn(),
 }));
 
+vi.mock("../lib/open-filter-picks", async (importActual) => ({
+  ...(await importActual<typeof import("../lib/open-filter-picks")>()),
+  writeStoredOpenPicks: vi.fn(),
+}));
+
 const FIELDS: Record<string, string> = {
   country: "FeedbackRecords.sourceName",
   city: "FeedbackRecords.valueText",
@@ -36,13 +42,28 @@ const filter = (name: string, values = ["x"]): TDashboardFilterState => ({
   values,
 });
 
-const setup = ({ isViewingAs = false, search = "" } = {}) => {
+const open = (id: string, values: string[]): TOpenDashboardFilter => ({
+  id,
+  field: "FeedbackRecords.valueText",
+  operator: "contains",
+  label: "Text",
+  values,
+});
+
+const setup = ({
+  isViewingAs = false,
+  search = "",
+  openFilters = [] as TOpenDashboardFilter[],
+  storedOpenPicks = {},
+} = {}) => {
   vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams(search) as never);
   return renderHook(() =>
     useDashboardViewFilters({
       dashboardId: "d1",
       storedDateFilter: { type: "all-time" },
       storedFilters: [filter("country")],
+      storedOpenPicks,
+      openFilters,
       isViewingAs,
     })
   );
@@ -119,5 +140,58 @@ describe("useDashboardViewFilters", () => {
     act(() => result.current.handleFiltersChange([filter("city", ["x".repeat(20_000)])]));
     expect(toast.error).toHaveBeenCalledWith("workspace.analysis.dashboards.filter_picks_too_long");
     expect(writeStoredFilters).not.toHaveBeenCalled();
+  });
+
+  describe("Open filters (ENG-8566)", () => {
+    test("apply the defaults until changed, before the person's own filters", () => {
+      const { result } = setup({ openFilters: [open("a", ["slow"]), open("b", [])] });
+      expect(result.current.filters).toEqual([
+        { field: "FeedbackRecords.valueText", operator: "contains", values: ["slow"] },
+        filter("country"),
+      ]);
+      expect(result.current.personalFilters).toEqual([filter("country")]);
+    });
+
+    test("remember only the one that was changed, and put it in the URL beside the own filters", () => {
+      const { result } = setup({ openFilters: [open("a", ["slow"]), open("b", ["app"])] });
+      act(() => result.current.handleOpenPickChange("a", []));
+      expect(writeStoredOpenPicks).toHaveBeenCalledWith("d1", { a: [] });
+      expect(result.current.pickedOpenFilters.map(({ values }) => values)).toEqual([[], ["app"]]);
+      const url = String(vi.mocked(window.history.pushState).mock.lastCall?.[2]);
+      const params = new URLSearchParams(url.split("?")[1]);
+      expect(params.get("open[a]")).toBe("");
+      expect(params.has("open[b]")).toBe(false);
+      expect(params.get("filter[f1]")).toBe("equals:FeedbackRecords.sourceName");
+    });
+
+    test("a shared link shows its picks and no filters of the reader's own", () => {
+      const { result } = setup({
+        search: "open[a]=billing",
+        openFilters: [open("a", ["slow"])],
+        storedOpenPicks: { a: ["mine"] },
+      });
+      expect(result.current.filters).toEqual([
+        { field: "FeedbackRecords.valueText", operator: "contains", values: ["billing"] },
+      ]);
+    });
+
+    test("Clear all forgets the picks and the own filters, so the defaults apply again", () => {
+      const { result } = setup({ openFilters: [open("a", ["slow"])], storedOpenPicks: { a: ["mine"] } });
+      act(() => result.current.clearFilters());
+      expect(writeStoredOpenPicks).toHaveBeenCalledWith("d1", {});
+      expect(writeStoredFilters).toHaveBeenCalledWith("d1", []);
+      expect(result.current.filters).toEqual([
+        { field: "FeedbackRecords.valueText", operator: "contains", values: ["slow"] },
+      ]);
+    });
+
+    test("count towards the limit while they hold a value", () => {
+      const full = Array.from({ length: MAX_DASHBOARD_FILTERS - 1 }, (_, index) => open(`o${index}`, ["x"]));
+      const { result } = setup({ openFilters: [...full, open("empty", [])] });
+      act(() => result.current.handleOpenPickChange("empty", ["y"]));
+      expect(toast.error).toHaveBeenCalledWith("workspace.analysis.dashboards.filter_limit_reached");
+      expect(result.current.filters).toHaveLength(MAX_DASHBOARD_FILTERS);
+      expect(writeStoredOpenPicks).not.toHaveBeenCalled();
+    });
   });
 });

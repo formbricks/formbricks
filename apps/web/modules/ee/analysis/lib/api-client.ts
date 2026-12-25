@@ -12,7 +12,10 @@ import {
   sendApiRequest,
 } from "@/modules/api/lib/internal-api-client";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
-import type { TLockedDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
+import type {
+  TLockedDashboardFilter,
+  TOpenDashboardFilter,
+} from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import type { AnalyticsResponse, TChartType, TDashboardWidget } from "@/modules/ee/analysis/types/analysis";
 import {
   type TAppChart,
@@ -294,6 +297,7 @@ export const replaceDashboard = async (
     name: string;
     expectedUpdatedAt: string;
     filters?: TLockedDashboardFilter[];
+    openFilters?: TOpenDashboardFilter[];
     pages?: TSavedPage[];
     widgets: TSavedWidget[];
   }

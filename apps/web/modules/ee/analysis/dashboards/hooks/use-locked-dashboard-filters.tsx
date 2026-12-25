@@ -1,18 +1,10 @@
 "use client";
 
 import { createId } from "@paralleldrive/cuid2";
-import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import {
-  type TAppDashboard,
-  getChartApiErrorMessage,
-  isStaleDashboardError,
-  replaceDashboard,
-} from "@/modules/ee/analysis/lib/api-client";
-import { chartKeys, dashboardKeys } from "@/modules/ee/analysis/lib/query";
-import { type TToastAction, actionToast } from "@/modules/ui/components/action-toast";
+import type { TAppDashboard } from "@/modules/ee/analysis/lib/api-client";
 import type { TLockedFilters } from "@/modules/ui/components/table-toolbar";
 import type { TDashboardFilterState } from "../lib/dashboard-filter-state";
 import {
@@ -21,9 +13,9 @@ import {
   type TLockedDashboardFilter,
 } from "../lib/dashboard-filters";
 import { toStatedFilters, toToolbarFilters } from "../lib/dashboard-toolbar-filters";
-import { toSavedWidgets } from "../lib/stale-save";
+import type { useDashboardFiltersWrite } from "./use-dashboard-filters-write";
 
-const sameFilter = (a: TDashboardFilterState, b: TDashboardFilterState): boolean =>
+export const isSameStatedFilter = (a: TDashboardFilterState, b: TDashboardFilterState): boolean =>
   a.field === b.field && a.operator === b.operator && a.values.join("\u0000") === b.values.join("\u0000");
 
 /**
@@ -38,70 +30,25 @@ export const useLockedDashboardFilters = ({
   fieldLabel,
   onPersonalFiltersChange,
   canEdit,
-  beginWrite,
-  endWrite,
+  write,
 }: Readonly<{
   dashboard: TAppDashboard;
   personalFilters: readonly TDashboardFilterState[];
   fieldLabel: (field: string) => string;
   onPersonalFiltersChange: (filters: TDashboardFilterState[]) => void;
   canEdit: boolean;
-  beginWrite: () => void;
-  endWrite: () => void;
+  write: ReturnType<typeof useDashboardFiltersWrite>;
 }>) => {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const [isSaving, setIsSaving] = useState(false);
-
-  const save = useCallback(
-    async (next: TLockedDashboardFilter[], success: string, undo?: TToastAction) => {
-      setIsSaving(true);
-      beginWrite();
-      // Returned after `finally`: the dependency lint does not see a call in a `finally` that follows a
-      // `return`, and would then ask to drop `endWrite`.
-      let isSaved = false;
-      try {
-        // The dashboard as last read or written, so a write right after another (an undo) is not stale.
-        const current =
-          queryClient.getQueryData<TAppDashboard>(dashboardKeys.detail(dashboard.id)) ?? dashboard;
-        // A whole-dashboard write that keeps the name and widgets as they are and replaces the filters.
-        const saved = await replaceDashboard(dashboard.id, {
-          name: current.name,
-          expectedUpdatedAt: current.updatedAt,
-          widgets: toSavedWidgets(current.widgets),
-          filters: next,
-        });
-        queryClient.setQueryData(dashboardKeys.detail(dashboard.id), saved);
-        await queryClient.invalidateQueries({ queryKey: chartKeys.allData() });
-        if (undo) actionToast.success(success, { duration: 6000, action: undo });
-        else toast.success(success);
-        isSaved = true;
-      } catch (error) {
-        if (isStaleDashboardError(error)) {
-          // Someone changed the dashboard meanwhile: read it again so the next try starts from theirs.
-          await queryClient.invalidateQueries({ queryKey: dashboardKeys.detail(dashboard.id) });
-          toast.error(t("workspace.analysis.dashboards.locked_filters_stale"));
-        } else {
-          toast.error(
-            getChartApiErrorMessage(error, t("workspace.analysis.dashboards.locked_filters_failed"))
-          );
-        }
-      } finally {
-        endWrite();
-        setIsSaving(false);
-      }
-      return isSaved;
-    },
-    [beginWrite, dashboard, endWrite, queryClient, t]
-  );
+  const { save, isSaving } = write;
 
   /** Lock the person's own filters for everyone: they join the locked ones and leave the person's own. */
   const lockPersonalFilters = useCallback(async () => {
     const locked = toStatedFilters(dashboard.filters);
     const added = personalFilters.filter(
       (filter, index) =>
-        !locked.some((current) => sameFilter(current, filter)) &&
-        personalFilters.findIndex((other) => sameFilter(other, filter)) === index
+        !locked.some((current) => isSameStatedFilter(current, filter)) &&
+        personalFilters.findIndex((other) => isSameStatedFilter(other, filter)) === index
     );
     if (dashboard.filters.length + added.length > MAX_DASHBOARD_FILTERS) {
       toast.error(t("workspace.analysis.dashboards.filter_limit_reached", { max: MAX_DASHBOARD_FILTERS }));
@@ -117,7 +64,8 @@ export const useLockedDashboardFilters = ({
         values: [...filter.values],
       })),
     ];
-    if (await save(next, t("workspace.analysis.dashboards.filters_locked"))) onPersonalFiltersChange([]);
+    if (await save({ filters: next }, t("workspace.analysis.dashboards.filters_locked")))
+      onPersonalFiltersChange([]);
   }, [dashboard.filters, fieldLabel, onPersonalFiltersChange, personalFilters, save, t]);
 
   /**
@@ -126,9 +74,9 @@ export const useLockedDashboardFilters = ({
    */
   const unlockAllFilters = useCallback(async () => {
     const previous = dashboard.filters;
-    await save([], t("workspace.analysis.dashboards.filters_unlocked"), {
+    await save({ filters: [] }, t("workspace.analysis.dashboards.filters_unlocked"), {
       label: t("common.undo"),
-      onClick: () => void save(previous, t("workspace.analysis.dashboards.filters_locked")),
+      onClick: () => void save({ filters: previous }, t("workspace.analysis.dashboards.filters_locked")),
     });
   }, [dashboard.filters, save, t]);
 
@@ -153,7 +101,7 @@ export const useLockedDashboardFilters = ({
           const source = shown[shownIndex];
           if (!source || isSaving) return;
           void save(
-            dashboard.filters.filter((_, index) => index !== source.index),
+            { filters: dashboard.filters.filter((_, index) => index !== source.index) },
             t("workspace.analysis.dashboards.filter_unlocked")
           );
         }

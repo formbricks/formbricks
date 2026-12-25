@@ -14,6 +14,7 @@ import { getAuthorizedWorkspaceFeedbackDirectories } from "@/modules/ee/unify-fe
 import { DashboardDetailClient } from "../components/dashboard-detail-client";
 import { getDateFilterCookieName, readStoredDateFilterFromCookie } from "../lib/dashboard-date-filter";
 import { deserializeFilters, getFiltersCookieName } from "../lib/dashboard-filter-state";
+import { deserializeOpenPicks, getOpenPicksCookieName } from "../lib/open-filter-picks";
 
 export async function DashboardDetailPage({
   params,
@@ -32,6 +33,7 @@ export async function DashboardDetailPage({
   );
   // The filters are remembered the same way, so a revisit's first fetch is already narrowed by them.
   const storedFilters = deserializeFilters(cookieStore.get(getFiltersCookieName(dashboardId))?.value);
+  const storedOpenPicks = deserializeOpenPicks(cookieStore.get(getOpenPicksCookieName(dashboardId))?.value);
 
   const { isReadOnly, organizationId, userId, isDashboardViewer } = await getDashboardsPageAuth(workspaceId);
 
@@ -54,6 +56,7 @@ export async function DashboardDetailPage({
         dashboardId={dashboardId}
         storedDateFilter={storedDateFilter}
         storedFilters={storedFilters}
+        storedOpenPicks={storedOpenPicks}
         directories={[]}
         isReadOnly
         isAIAvailable={false}
@@ -83,6 +86,7 @@ export async function DashboardDetailPage({
         dashboardId={dashboardId}
         storedDateFilter={null}
         storedFilters={[]}
+        storedOpenPicks={{}}
         directories={[]}
         isReadOnly
         isAIAvailable={false}
@@ -97,6 +101,7 @@ export async function DashboardDetailPage({
       dashboardId={dashboardId}
       storedDateFilter={storedDateFilter}
       storedFilters={storedFilters}
+      storedOpenPicks={storedOpenPicks}
       directories={directories}
       isReadOnly={isReadOnly}
       isAIAvailable={isAIAvailable}

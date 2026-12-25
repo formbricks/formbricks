@@ -31,6 +31,7 @@ import {
   NO_VALUE_PICK,
   type TDashboardFilterOperator,
   type TLockedDashboardFilter,
+  type TOpenDashboardFilter,
   dashboardFilterTakesSeveralValues,
   dashboardFilterTakesValues,
   getDashboardFilterField,
@@ -222,6 +223,52 @@ export const toToolbarFilters = (filters: readonly TDashboardFilterState[]): TTa
     return [{ property: filter.field, operator, values }];
   });
 
+/**
+ * An Open filter as its chip holds it: its operator as a rule, with whatever values it applies, none being
+ * All. Every operator has a name here, so a filter that narrows the charts always shows.
+ */
+export const toOpenToolbarFilter = (
+  { field, operator }: Pick<TOpenDashboardFilter, "field" | "operator">,
+  values: readonly string[]
+): TTableFilter & { operator: TRuleOperator } => ({
+  property: field,
+  operator: toRuleOperator(field, operator) ?? RULE_OPERATOR[operator],
+  values: [...values],
+});
+
+/**
+ * The property an Open filter's chip picks its values from, held to the one operator the editor pinned.
+ * `properties` are those of every field the filters name; one that is not among them (its topics are gone)
+ * takes a typed value under the filter's own name.
+ */
+export const toOpenFilterProperty = (
+  filter: TOpenDashboardFilter,
+  properties: readonly TFilterProperty[]
+): TFilterProperty => ({
+  ...(properties.find((property) => property.id === filter.field) ?? {
+    id: filter.field,
+    label: filter.label,
+    valueType: "string" as const,
+  }),
+  ruleOperators: [toOpenToolbarFilter(filter, []).operator],
+});
+
+/**
+ * The embedded-data keys only an Open filter offers this person: pinned, but not listed for them (a
+ * Dashboard Viewer is told of the keys the charts group by). Named by the filter's own label.
+ */
+export const pinnedOnlyFields = (
+  openFilters: readonly TOpenDashboardFilter[],
+  listed: readonly TEmbeddedChartField[]
+): (TEmbeddedChartField & Pick<TOpenDashboardFilter, "operator">)[] => {
+  const known = new Set(listed.map(({ name }) => name));
+  return openFilters.flatMap(({ field, label, operator }) => {
+    if (!isEmbeddedMemberName(field) || known.has(field)) return [];
+    known.add(field);
+    return [{ name: field, key: label, operator }];
+  });
+};
+
 /** The toolbar's filters as the dashboard takes them. One with an operator it has no name for is left out. */
 export const fromToolbarFilters = (filters: readonly TTableFilter[]): TDashboardFilterState[] =>
   filters.flatMap((filter) => {
@@ -371,6 +418,7 @@ export const buildToolbarProperties = ({
   embeddedFields,
   topicFields = [],
   numericFields = new Set(),
+  notEqualsFields = new Set(),
   dashboardId,
   viewAs,
   filters,
@@ -385,6 +433,8 @@ export const buildToolbarProperties = ({
     topicFields?: readonly TTopicFilterField[];
     /** The embedded-data keys that are numbers on this dashboard, by member. */
     numericFields?: ReadonlySet<string>;
+    /** The keys whose values are listed for "is not", the one operator this person may name them with. */
+    notEqualsFields?: ReadonlySet<string>;
   }>): TFilterProperty[] => {
   const propertyScope: TPropertyScope = { t, dashboardId, viewAs, filters, dateRange };
   const properties = getFilterFieldOptions(t, {
@@ -410,6 +460,7 @@ export const buildToolbarProperties = ({
             dashboardId,
             viewAs,
             field,
+            ...(notEqualsFields.has(field) ? { operator: "notEquals" as const } : {}),
             otherFilters: otherFiltersOf(field, filters),
             dateRange,
           };
