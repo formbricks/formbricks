@@ -34,6 +34,14 @@ export type TSurveyContinuedResponse = {
   language: string | null;
 };
 
+/** What a survey goes on with after a Restart its host carried out. */
+export type TSurveyRestartResult = {
+  /** The same response, emptied, when the survey goes on in it. Without it the next answer creates a new one. */
+  continuedResponse?: TSurveyContinuedResponse;
+  /** The hidden fields to start with, when they differ from the ones the survey was opened with. */
+  hiddenFieldsRecord?: TResponseHiddenFieldValue;
+};
+
 /**
  * Marks a trusted, contained box in a dashboard preview (ENG-3552). An inline survey rendered in
  * preview mode mounts its dropdown portals in the closest ancestor carrying this attribute instead of
@@ -229,19 +237,31 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
   requestContinueKey?: boolean;
   /**
    * The answers the link itself brought, as it spells them, on a link with `skipPrefilled` that can be continued
-   * (ADR 0119). The save that stores one of them sends it, and the server remembers its fingerprint. Together with
-   * `continuedResponse` it means a new click: `prefillResponseData` then replaces the earlier answers.
+   * (ADR 0119). The save that stores one of them sends it, and the server remembers its fingerprint.
    */
   linkAnswers?: string;
+  /** With `continuedResponse`: the link is a new click, so `prefillResponseData` replaces the earlier answers. */
+  applyLinkAnswers?: boolean;
   /**
    * An unfinished response to continue (ADR 0090): the earlier answers of a survey invite, or of the response
    * this browser has in progress on a survey link (ADR 0119). It creates no Display (ADR 0121). Before the first
    * block is drawn the survey replays itself from the start over them, with the function the Next
    * button uses, and opens on the first block on that path that was never submitted, without the
-   * welcome card. `startAtQuestionId` is then ignored, and so are `prefillResponseData` and `skipPrefilled`
-   * unless `linkAnswers` is set. Only the link and invite pages set it.
+   * welcome card. A response without any answers, which Restart leaves on an invite, opens like a new survey.
+   * `startAtQuestionId` is then ignored, and so are `prefillResponseData` and `skipPrefilled` unless
+   * `applyLinkAnswers` is set. Only the link and invite pages set it.
    */
   continuedResponse?: TSurveyContinuedResponse;
+  /**
+   * The host knows that the respondent can come back to the answers saved so far (Finish later), so the survey
+   * may say "Progress saved". The line shows only together with `onRestart`, from the second page on.
+   */
+  isProgressSaved?: boolean;
+  /**
+   * Ends the response in progress, or empties it. The survey calls it once its last save has arrived, starts
+   * over when it resolves, and stays as it is, with a message, when it rejects.
+   */
+  onRestart?: () => Promise<TSurveyRestartResult>;
   isWebEnvironment?: boolean;
   isSpamProtectionEnabled?: boolean;
   recaptchaSiteKey?: string;

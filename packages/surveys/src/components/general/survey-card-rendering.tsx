@@ -9,6 +9,7 @@ import { ErrorComponent } from "@/components/general/error-component";
 import { FormbricksBranding } from "@/components/general/formbricks-branding";
 import { LanguageSwitch } from "@/components/general/language-switch";
 import { ProgressBar } from "@/components/general/progress-bar";
+import { ProgressSaved } from "@/components/general/progress-saved";
 import { RecaptchaBranding } from "@/components/general/recaptcha-branding";
 import { ResponseErrorComponent } from "@/components/general/response-error-component";
 import { Subheader } from "@/components/general/subheader";
@@ -47,6 +48,8 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
     responseCount,
     shouldResetQuestionId,
     fullSizeCards,
+    restart,
+    isRestarting,
     isSpamProtectionEnabled,
     dir,
     setDir,
@@ -337,11 +340,23 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
   };
 
   // The branding row below a card's content, which is also the card's bottom padding. An embedded
-  // survey has no card to pad, so it only draws the row when there is branding to show.
-  const renderCardBranding = (hasTopBarControls: boolean): JSX.Element | null => {
-    if (embedded && !isBrandingEnabled && !isSpamProtectionEnabled) return null;
+  // survey has no card to pad, so it only draws the row when there is something to show.
+  const renderCardBranding = (
+    blockIdx: number,
+    offset: number,
+    hasTopBarControls: boolean
+  ): JSX.Element | null => {
+    // From the second page on: a page was submitted, not only the welcome card.
+    const hasProgressLine =
+      restart &&
+      offset === 0 &&
+      blockIdx >= 0 &&
+      blockIdx < localSurvey.blocks.length &&
+      history.some((cardId) => cardId !== "start");
+    if (embedded && !isBrandingEnabled && !isSpamProtectionEnabled && !hasProgressLine) return null;
     return (
       <div className={cn("flex flex-col justify-center gap-2", hasTopBarControls ? "p-2" : "p-3")}>
+        {hasProgressLine ? <ProgressSaved onRestart={restart} hasOwnSurface={isCardless} /> : null}
         {isBrandingEnabled ? <FormbricksBranding /> : null}
         {isSpamProtectionEnabled ? <RecaptchaBranding /> : null}
       </div>
@@ -384,6 +399,8 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
             {offset === 0 && !isFrameless && cardLogo?.url ? <CardLogo logo={cardLogo} /> : null}
             <div
               ref={contentRef}
+              // An answer sent while the host restarts would end up in the response it just emptied.
+              inert={isRestarting}
               className={cn(
                 loadingElement ? "animate-pulse opacity-60" : "",
                 fullSizeCards ? "" : "my-auto",
@@ -395,7 +412,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
               {renderCardBody(blockIdx, offset)}
             </div>
 
-            {renderCardBranding(Boolean(isCloseButtonVisible || isLanguageSwitchVisible))}
+            {renderCardBranding(blockIdx, offset, Boolean(isCloseButtonVisible || isLanguageSwitchVisible))}
           </div>
         </div>
       </AutoCloseWrapper>

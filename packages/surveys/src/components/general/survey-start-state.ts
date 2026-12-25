@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "preact/hooks";
+import { getContinuedLanguage } from "@formbricks/i18n-utils/survey-language-match";
 import { applyIngestContract } from "@formbricks/types/embedded-data-ingest";
 import {
   RESERVED_FIELD_CATALOG,
@@ -10,7 +11,6 @@ import {
 } from "@formbricks/types/embedded-data-resolver";
 import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import type { TResponseData, TResponseVariables } from "@formbricks/types/responses";
-import { getContinuedLanguage } from "@formbricks/types/surveys/continued-language";
 import {
   type TWebSurveyMeta,
   createWebSurveyMetaSnapshot,
@@ -152,7 +152,7 @@ export function useSurveyStartState(inputs: TUseSurveyStartStateInputs) {
    */
   const [{ startOutcome, startLanguage, continued }] = useState(() => {
     const language = continuedResponse
-      ? getContinuedLanguage(survey, continuedResponse.language, languageCode)
+      ? getContinuedLanguage(survey.languages, continuedResponse.language, languageCode)
       : languageCode;
     const elementIds = getElementsFromSurveyBlocks(survey.blocks).map((element) => element.id);
     const variables = seedComputedVariables(survey.embeddedFields);

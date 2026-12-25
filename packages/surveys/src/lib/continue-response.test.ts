@@ -4,7 +4,6 @@ import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
 import { type TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
-import { getContinuedLanguage } from "@formbricks/types/surveys/continued-language";
 import { type TContinueResponseInput, continueResponse } from "./continue-response";
 
 /**
@@ -413,28 +412,5 @@ describe("answers from a new click in the same email", () => {
     expect(refused?.blockId).toBe("b1");
     expect(refused?.submittedLinkAnswers).toEqual({});
     expect(refused?.responseData).toEqual({ form: { name: "Kim", mail: "nope" } });
-  });
-});
-
-describe("the language the survey continues in", () => {
-  const survey = makeSurvey([block("b1", [text("q1")])], {
-    languages: [
-      { language: { code: "en", alias: null }, default: true, enabled: true },
-      { language: { code: "de", alias: null }, default: false, enabled: true },
-      { language: { code: "fr", alias: null }, default: false, enabled: false },
-    ],
-  });
-
-  test("the response's language, whatever the link names", () => {
-    expect(getContinuedLanguage(survey, "de", "fr")).toBe("de");
-  });
-
-  test("the survey's default language is the renderer's default", () => {
-    expect(getContinuedLanguage(survey, "en", "de")).toBe("default");
-  });
-
-  test("a language the survey no longer offers keeps the page's language", () => {
-    expect(getContinuedLanguage(survey, "fr", "de")).toBe("de");
-    expect(getContinuedLanguage(survey, null, "de")).toBe("de");
   });
 });

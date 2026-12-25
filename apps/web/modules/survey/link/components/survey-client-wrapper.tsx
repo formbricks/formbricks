@@ -4,11 +4,11 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Workspace } from "@formbricks/database/prisma-browser";
+import { getContinuedLanguage } from "@formbricks/i18n-utils/survey-language-match";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-fields";
 import type { TSurveyContinuedResponse } from "@formbricks/types/formbricks-surveys";
 import { TResponseData, TResponseHiddenFieldValue } from "@formbricks/types/responses";
-import { getContinuedLanguage } from "@formbricks/types/surveys/continued-language";
 import { findElementByIdOrCode } from "@formbricks/types/surveys/element-lookup";
 import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
@@ -21,6 +21,7 @@ import { CustomScriptsInjector } from "@/modules/survey/link/components/custom-s
 import { LinkSurveyWrapper } from "@/modules/survey/link/components/link-survey-wrapper";
 import { OfflineAlert } from "@/modules/survey/link/components/offline-alert";
 import { useAppLocale } from "@/modules/survey/link/hooks/use-app-locale";
+import { useFinishLater } from "@/modules/survey/link/hooks/use-finish-later";
 import { buildSurveyDocumentTitle } from "@/modules/survey/link/lib/document-title";
 import {
   getHiddenFieldsFromSearchParams,
@@ -174,13 +175,11 @@ export const SurveyClientWrapper = ({
 
   // Choice answers are stored as labels, so a new click's answers take the language the survey continues in.
   const prefillLanguage = continuedResponse
-    ? getContinuedLanguage(survey, continuedResponse.language, languageCode)
+    ? getContinuedLanguage(survey.languages, continuedResponse.language, languageCode)
     : languageCode;
   const prefillValue = getPrefillValue(survey, searchParams, prefillLanguage);
   const linkAnswers =
-    skipPrefilled && requestContinueKey && (!continuedResponse || applyLinkAnswers)
-      ? getLinkAnswers(survey, searchParams, languageCode)
-      : undefined;
+    skipPrefilled && requestContinueKey ? getLinkAnswers(survey, searchParams, languageCode) : undefined;
   const [autoFocus, setAutoFocus] = useState(false);
 
   // Enable autofocus only when not in iframe
@@ -222,6 +221,14 @@ export const SurveyClientWrapper = ({
     }
     return null;
   }, [survey.isVerifyEmailEnabled, verifiedEmail]);
+
+  const finishLater = useFinishLater({
+    distributionId,
+    inviteToken,
+    requestContinueKey,
+    continuedResponse,
+    hiddenFieldsRecord: { ...hiddenFieldsRecord, ...getVerifiedEmail },
+  });
 
   // Position label for the card the respondent is on, reported by the survey renderer and already
   // localized in the survey's active language (see SurveyBaseProps.onPageChange).
@@ -353,6 +360,7 @@ export const SurveyClientWrapper = ({
           distributionId={distributionId}
           requestContinueKey={requestContinueKey}
           linkAnswers={linkAnswers}
+          applyLinkAnswers={applyLinkAnswers}
           rendererVersion={rendererVersion}
           languageCode={languageCode}
           onLanguageChange={setCurrentLanguageCode}
@@ -382,6 +390,7 @@ export const SurveyClientWrapper = ({
           pinAuthToken={pinAuthToken}
           inviteToken={inviteToken}
           continuedResponse={continuedResponse}
+          {...finishLater}
           getSetIsResponseSendingFinished={(_f: (value: boolean) => void) => {}}
           contactId={contactId}
           userId={userId}

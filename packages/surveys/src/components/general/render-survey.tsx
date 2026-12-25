@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
+import type { SurveyContainerProps, TSurveyRestartResult } from "@formbricks/types/formbricks-surveys";
 import { getEndingCloseDelay } from "@/lib/ending-close";
 import { getSurveyDisplayName, hasSurveyInstructions } from "@/lib/survey-page";
 import { getSurveyLanguageTag, isRTLLanguage } from "@/lib/utils";
@@ -10,7 +10,7 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
   const [isOpen, setIsOpen] = useState(true);
   const onFinishedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { onClose, onLanguageChange } = props;
+  const { onClose, onLanguageChange, onRestart } = props;
   const [activeLanguageCode, setActiveLanguageCode] = useState(props.languageCode);
 
   // Direction is derived during render from the ACTIVE language and the survey, the same inputs the
@@ -44,6 +44,17 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
     },
     [onLanguageChange]
   );
+
+  // Restart (Finish later) mounts the survey anew, as opening it does. What the host returned wins over its
+  // props, which still describe the response that was just ended or emptied.
+  const [restarted, setRestarted] = useState<TSurveyRestartResult & { count: number; languageCode?: string }>(
+    { count: 0 }
+  );
+  const restart = async () => {
+    const result = (await onRestart?.()) ?? {};
+    setRestarted(({ count }) => ({ ...result, count: count + 1, languageCode: activeLanguageCode }));
+    return result;
+  };
 
   const languageTag = getSurveyLanguageTag(props.survey, activeLanguageCode);
 
@@ -107,10 +118,17 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
       lang={languageTag}>
       <Survey
         {...props}
+        key={restarted.count}
+        {...(restarted.count > 0 && {
+          continuedResponse: restarted.continuedResponse,
+          hiddenFieldsRecord: restarted.hiddenFieldsRecord ?? props.hiddenFieldsRecord,
+          languageCode: restarted.languageCode ?? props.languageCode,
+        })}
+        onRestart={onRestart && restart}
         embedded={embedded}
         onLanguageChange={handleLanguageChange}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- renamed to autoFocusEnabled; focus is imperative
-        autoFocus={autoFocus}
+        autoFocus={restarted.count > 0 || autoFocus}
         clickOutside={hasOverlay ? props.clickOutside : true}
         onClose={close}
         onFinished={(responseId?: string) => {

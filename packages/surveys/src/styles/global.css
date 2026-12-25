@@ -170,6 +170,7 @@
   /* slate-600, not slate-500: the branding line is 12px text and slate-500 on a white
      card is 4.42:1 — just under the WCAG 1.4.3 AA 4.5:1 threshold (axe color-contrast). */
   --fb-signature-text-color: var(--slate-600);
+  --fb-progress-saved-text-color: var(--fb-signature-text-color);
   --fb-branding-text-color: var(--slate-600);
   --fb-survey-background-color: white;
   --fb-survey-border-color: var(--slate-50);

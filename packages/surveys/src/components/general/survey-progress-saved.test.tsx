@@ -1,0 +1,249 @@
+import { act, cleanup, fireEvent, waitFor } from "@testing-library/preact";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
+import { ApiClient } from "@/lib/api-client";
+import {
+  ENDING_HEADLINE,
+  buildSurvey,
+  i18n,
+  navButton,
+  renderSurvey,
+  screen,
+} from "./__fixtures__/rendered-survey";
+
+// The t mock returns the key, so the buttons are found by their accessible name's key.
+const RESTART = { name: "common.restart_survey" };
+const CONFIRM = { name: "common.confirm_restart" };
+const NOTE = "common.progress_saved";
+const WELCOME = "Tell us about your delivery";
+
+const openText = (id: string, headline: string) => ({
+  id,
+  type: "openText",
+  headline: i18n(headline),
+  inputType: "text",
+  required: false,
+});
+const elements = [openText("q1", "What did you order?"), openText("q2", "How was it?")];
+const survey = buildSurvey({ elements });
+const welcomeSurvey = buildSurvey({
+  elements,
+  welcomeCard: { enabled: true, headline: i18n(WELCOME), timeToFinish: false, showResponseCount: false },
+});
+
+const createDisplay = vi.spyOn(ApiClient.prototype, "createDisplay");
+const createResponse = vi.spyOn(ApiClient.prototype, "createResponse");
+const updateResponse = vi.spyOn(ApiClient.prototype, "updateResponse");
+
+const open = (props: Partial<SurveyContainerProps> = {}) => {
+  const onRestart = vi.fn(() => Promise.resolve({}));
+  renderSurvey(props.survey ?? survey, {
+    appUrl: "http://localhost:3000",
+    workspaceId: "ws1234567890123456789012",
+    isPreviewMode: false,
+    isProgressSaved: true,
+    onRestart,
+    ...props,
+  });
+  return onRestart;
+};
+
+// Only the last page's button says Finish, so the button names the page that is open.
+const firstPage = () => waitFor(() => navButton("common.next"));
+const secondPage = () => waitFor(() => navButton("common.finish"));
+
+const answerFirstPage = async () => {
+  const next = await firstPage();
+  fireEvent.input(screen.getByRole("textbox", { name: "What did you order?" }), {
+    target: { value: "A bicycle" },
+  });
+  fireEvent.click(next);
+  await secondPage();
+};
+
+const restart = async () => {
+  fireEvent.click(await screen.findByRole("button", RESTART));
+  fireEvent.click(screen.getByRole("button", CONFIRM));
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  createDisplay.mockResolvedValue({ ok: true, data: { id: "display-1" } });
+  createResponse.mockResolvedValue({ ok: true, data: { id: "resp-1", quotaFull: false } });
+  updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
+
+describe("where the line shows", () => {
+  test("from the second page on, also without branding, and not on the ending", async () => {
+    open();
+    await firstPage();
+    expect(screen.queryByText(NOTE)).toBeNull();
+
+    await answerFirstPage();
+    // The card before the current one is mounted too: the line is there once.
+    expect(screen.getAllByText(NOTE)).toHaveLength(1);
+    expect(screen.getByRole("button", RESTART).textContent).toBe("common.restart");
+
+    fireEvent.click(await secondPage());
+    await screen.findByText(ENDING_HEADLINE);
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  test.each([
+    ["the host doesn't know yet that the progress is saved", { isProgressSaved: false }],
+    ["the host can't restart", { onRestart: undefined }],
+    ["the survey is a preview", { isPreviewMode: true }],
+  ])("not when %s", async (_reason, props) => {
+    open(props);
+    await answerFirstPage();
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  test("the note is no live region, so it isn't read out on every page", async () => {
+    open();
+    await answerFirstPage();
+    const line = screen.getByText(NOTE).parentElement;
+    expect(line?.closest("[aria-live]")?.getAttribute("aria-live") ?? "off").toBe("off");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("the second click", () => {
+  test("Restart turns into Confirm and back after 5 seconds, without restarting", async () => {
+    const onRestart = open();
+    await answerFirstPage();
+    vi.useFakeTimers();
+
+    fireEvent.click(screen.getByRole("button", RESTART));
+    expect(screen.getByRole("button", CONFIRM).textContent).toBe("common.confirm");
+    await act(() => void vi.advanceTimersByTime(4900));
+    expect(screen.getByRole("button", CONFIRM)).toBeTruthy();
+    await act(() => void vi.advanceTimersByTime(200));
+
+    expect(screen.getByRole("button", RESTART)).toBeTruthy();
+    expect(onRestart).not.toHaveBeenCalled();
+  });
+
+  test("Confirm turns back when the focus leaves it", async () => {
+    const onRestart = open();
+    await answerFirstPage();
+
+    fireEvent.click(screen.getByRole("button", RESTART));
+    const confirm = screen.getByRole("button", CONFIRM);
+    // Safari doesn't focus a clicked button, and without focus there is nothing to leave.
+    expect(document.activeElement).toBe(confirm);
+    await act(() => confirm.blur());
+
+    expect(screen.getByRole("button", RESTART)).toBeTruthy();
+    expect(onRestart).not.toHaveBeenCalled();
+  });
+});
+
+describe("restarting", () => {
+  test("a link starts over, and its next answer creates a new response on a new display", async () => {
+    open();
+    await answerFirstPage();
+    await waitFor(() => expect(createResponse).toHaveBeenCalledTimes(1));
+    createDisplay.mockResolvedValue({ ok: true, data: { id: "display-2" } });
+
+    await restart();
+
+    await firstPage();
+    expect(screen.queryByText(NOTE)).toBeNull();
+    await waitFor(() => expect(createDisplay).toHaveBeenCalledTimes(2));
+    await answerFirstPage();
+    await waitFor(() => expect(createResponse).toHaveBeenCalledTimes(2));
+    expect(createResponse.mock.calls[1][0]).toMatchObject({
+      displayId: "display-2",
+      data: { q1: "A bicycle" },
+    });
+    expect(updateResponse).not.toHaveBeenCalled();
+  });
+
+  test("an invite starts over on the same response, welcome card included, without a new display", async () => {
+    const emptied = { id: "resp-invite", data: {}, ttc: {}, language: null };
+    open({
+      survey: welcomeSurvey,
+      continuedResponse: { ...emptied, data: { q1: "earlier" }, ttc: { q1: 5 } },
+      onRestart: () => Promise.resolve({ continuedResponse: emptied }),
+    });
+    await secondPage();
+
+    await restart();
+
+    await screen.findByText(WELCOME);
+    expect(screen.queryByText(NOTE)).toBeNull();
+    expect(createDisplay).not.toHaveBeenCalled();
+  });
+
+  test("an invite emptied earlier opens like a fresh survey after a reload", async () => {
+    open({
+      survey: welcomeSurvey,
+      continuedResponse: { id: "resp-invite", data: {}, ttc: {}, language: null },
+    });
+
+    await screen.findByText(WELCOME);
+    expect(createDisplay).not.toHaveBeenCalled();
+  });
+
+  test("answers after an invite's Restart are saved to its one response", async () => {
+    const emptied = { id: "resp-invite", data: {}, ttc: {}, language: null };
+    open({
+      continuedResponse: { ...emptied, data: { q1: "earlier" }, ttc: { q1: 5 } },
+      onRestart: () => Promise.resolve({ continuedResponse: emptied }),
+    });
+    await secondPage();
+    await restart();
+    await firstPage();
+
+    await answerFirstPage();
+
+    await waitFor(() => expect(updateResponse).toHaveBeenCalledTimes(1));
+    expect(updateResponse.mock.calls[0][0]).toMatchObject({
+      responseId: "resp-invite",
+      data: { q1: "A bicycle" },
+    });
+    expect(createResponse).not.toHaveBeenCalled();
+  });
+
+  test("a page still being saved is saved before the host restarts, and nothing after", async () => {
+    type TSaved = Awaited<ReturnType<ApiClient["createResponse"]>>;
+    let finishSave = (_: TSaved) => {};
+    createResponse.mockReturnValue(new Promise<TSaved>((resolve) => (finishSave = resolve)));
+    const onRestart = open();
+    await answerFirstPage();
+
+    await restart();
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    expect(onRestart).not.toHaveBeenCalled();
+    expect(navButton("common.finish").closest("[inert]")).not.toBeNull();
+
+    finishSave({ ok: true, data: { id: "resp-1", quotaFull: false } });
+    await waitFor(() => expect(onRestart).toHaveBeenCalledTimes(1));
+  });
+
+  test("when it fails the survey stays as it was, says so, and lets the respondent try again", async () => {
+    const onRestart = vi
+      .fn<NonNullable<SurveyContainerProps["onRestart"]>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce({});
+    open({ onRestart });
+    await answerFirstPage();
+
+    await restart();
+
+    expect((await screen.findByRole("alert")).textContent).toBe("common.restart_failed");
+    expect(navButton("common.finish").closest("[inert]")).toBeNull();
+    expect(createDisplay).toHaveBeenCalledTimes(1);
+
+    await restart();
+    await firstPage();
+    expect(onRestart).toHaveBeenCalledTimes(2);
+  });
+});

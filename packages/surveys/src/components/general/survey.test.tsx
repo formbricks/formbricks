@@ -570,7 +570,7 @@ describe("Survey continuing an unfinished response", () => {
     );
 
   test("a new click in the same email saves its answer at once, and only that save names it (ADR 0119)", async () => {
-    renderContinued({ linkAnswers: "q1=2" });
+    renderContinued({ linkAnswers: "q1=2", applyLinkAnswers: true });
 
     await waitFor(() => {
       expect(apiClientMocks.updateResponse).toHaveBeenCalledWith(
@@ -591,7 +591,7 @@ describe("Survey continuing an unfinished response", () => {
   });
 
   test("without a new click the earlier answer stays, and nothing is saved", async () => {
-    renderContinued({ linkAnswers: undefined });
+    renderContinued({ linkAnswers: "q1=2" });
 
     await screen.findByTestId("submit-block-2");
     expect(apiClientMocks.updateResponse).not.toHaveBeenCalled();

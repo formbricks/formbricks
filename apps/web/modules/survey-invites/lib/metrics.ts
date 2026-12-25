@@ -8,7 +8,12 @@ const lookupsTotal = meter.createCounter("formbricks_survey_invite_link_lookups_
 });
 
 /** Which entry point looked the token up. */
-export type TSurveyInviteLinkSurface = "invite_page" | "invite_open" | "client_response" | "client_upload";
+export type TSurveyInviteLinkSurface =
+  | "invite_page"
+  | "invite_open"
+  | "invite_restart"
+  | "client_response"
+  | "client_upload";
 
 /**
  * One lookup of an invite token. Misses are what the metric is for (spec 5.1, "Guessing"): `/i/` has no rate

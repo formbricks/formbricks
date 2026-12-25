@@ -43,6 +43,7 @@ describe("a link with answers on a continued survey", () => {
       continuedResponse: earlier,
       prefillResponseData: { details: "Fast" },
       linkAnswers: "details=Fast",
+      applyLinkAnswers: true,
     });
 
     await screen.findAllByText(ENDING_HEADLINE);
@@ -53,7 +54,11 @@ describe("a link with answers on a continued survey", () => {
   });
 
   test("answers that aren't a new click are ignored on every page", async () => {
-    const onResponse = open({ continuedResponse: earlier, prefillResponseData: { details: "Fast" } });
+    const onResponse = open({
+      continuedResponse: earlier,
+      prefillResponseData: { details: "Fast" },
+      linkAnswers: "details=Fast",
+    });
 
     await waitFor(() => {
       expect(screen.getByDisplayValue("Slow")).toBeTruthy();
