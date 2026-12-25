@@ -5,6 +5,8 @@ import { z } from "zod";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
+import type { TActionClassNoCodeConfig } from "@formbricks/types/action-classes";
+import type { TEmbeddedDataDefaultValue } from "@formbricks/types/embedded-data";
 import {
   linkedToDesiredEmbeddedFields,
   toLegacyEmbeddedFields,
@@ -18,7 +20,11 @@ import {
 } from "@formbricks/types/errors";
 import type { TBaseFilters } from "@formbricks/types/segment";
 import { withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
-import { type TSurvey, TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
+import {
+  type TSurvey,
+  TSurveyFilterCriteria,
+  type TSurveyInlineTriggers,
+} from "@formbricks/types/surveys/types";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import {
   getOrganizationByWorkspaceId,
@@ -233,7 +239,7 @@ const planCopiedEmbeddedFields = async (
           name: shared.name,
           source: shared.source,
           dataType: shared.dataType,
-          defaultValue: shared.defaultValue,
+          defaultValue: shared.defaultValue as TEmbeddedDataDefaultValue,
           locked: shared.locked,
         },
         link: { storageKey },
@@ -246,7 +252,7 @@ const planCopiedEmbeddedFields = async (
         name: row.key ?? row.name,
         source: row.source,
         dataType: row.dataType,
-        defaultValue: row.defaultValue,
+        defaultValue: row.defaultValue as TEmbeddedDataDefaultValue,
         locked: row.locked,
       },
       link: { storageKey },
@@ -254,7 +260,23 @@ const planCopiedEmbeddedFields = async (
   });
 };
 
-type TCopiedSurvey = NonNullable<Awaited<ReturnType<typeof getExistingSurvey>>>;
+// Use the survey domain types for the JSON columns until PrismaJson ships in the database declarations (ENG-7897).
+type TCopiedJson = Pick<
+  TSurvey,
+  | "blocks"
+  | "welcomeCard"
+  | "surveyClosedMessage"
+  | "singleUse"
+  | "workspaceOverwrites"
+  | "styling"
+  | "showConditions"
+  | "startLogic"
+  | "finishLater"
+  | "customCss"
+  | "followUps"
+> & { inlineTriggers: TSurveyInlineTriggers | null };
+type TCopiedSurvey = Omit<NonNullable<Awaited<ReturnType<typeof getExistingSurvey>>>, keyof TCopiedJson> &
+  TCopiedJson;
 type TTargetActionClass = Awaited<ReturnType<typeof findTargetActionClasses>>[number];
 
 /** A JSON column's copy: a deep clone of its value, or the given null when it has none. */
@@ -411,7 +433,7 @@ const copyTriggerInput = (
   }
 
   const noCodeConfig = trigger.actionClass.noCodeConfig
-    ? structuredClone(trigger.actionClass.noCodeConfig)
+    ? structuredClone(trigger.actionClass.noCodeConfig as TActionClassNoCodeConfig)
     : undefined;
   if (hasNameConflict) {
     return {
@@ -554,7 +576,7 @@ const loadCopySource = async (workspaceId: string, surveyId: string) => {
   if (!existingWorkspace) throw new ResourceNotFoundError("Workspace", workspaceId);
   if (!existingSurvey) throw new ResourceNotFoundError("Survey", surveyId);
   if (!organization) throw new ResourceNotFoundError("Organization", workspaceId);
-  return { existingWorkspace, existingSurvey, existingQuotas, organization };
+  return { existingWorkspace, existingSurvey: existingSurvey as TCopiedSurvey, existingQuotas, organization };
 };
 
 /** The copier must see every survey the copied segment's filters read, in the target workspace. */
@@ -563,7 +585,7 @@ const assertCopiedSegmentVisible = async (
   target: TCopyTarget,
   { userId, organizationId }: { userId: string; organizationId: string }
 ): Promise<void> => {
-  const filters: TBaseFilters = segment.filters;
+  const filters = segment.filters as TBaseFilters;
   await assertSegmentSurveyFiltersVisible(
     filters,
     target.targetWorkspaceId,
@@ -682,7 +704,7 @@ export const copySurveyToOtherWorkspace = async (
 
     // ENG-6782: the copy keeps every code; an older survey that never had any is coded here.
     // ADR 0069: the copy has no answers yet, so it starts without the source's earlier texts.
-    const sourceBlocks: TSurvey["blocks"] = existingSurvey.blocks;
+    const sourceBlocks = existingSurvey.blocks;
     const copiedBlocks = fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(sourceBlocks)), {
       embeddedFields: copiedEmbeddedFields,
     });
@@ -809,7 +831,7 @@ export const copySurveyToOtherWorkspace = async (
         for (const { finishLater } of sourceSurveyLinks) {
           await tx.distribution.updateMany({
             where: { surveyId: createdSurvey.id, isSurveyLink: true },
-            data: { finishLater: cloneJsonOr(finishLater, Prisma.DbNull) },
+            data: { finishLater: cloneJsonOr(finishLater as TSurvey["finishLater"], Prisma.DbNull) },
           });
         }
 

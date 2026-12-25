@@ -32,32 +32,32 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 }));
 // Billing and licensing are external authorities. Their real combined entitlement recognition runs.
 vi.mock("@/modules/entitlements/lib/provider", () => ({
-  getOrganizationEntitlementsContext: async (
-    organizationId: string
-  ): Promise<TOrganizationEntitlementsContext> => ({
-    organizationId,
-    source: "cloud_stripe",
-    features: [
-      CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.RBAC,
-      ...(license.datasets ? [CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.FEEDBACK_DIRECTORIES] : []),
-      ...(license.topics ? [CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.TOPIC_LABELING] : []),
-    ],
-    limits: { workspaces: null, monthlyResponses: null, monthlyWorkflowRuns: null },
-    licenseActive: license.active,
-    licenseStatus: license.active ? "active" : "invalid_license",
-    licenseFeatures: { ...DEFAULT_FEATURES, feedbackDirectories: license.datasets, accessControl: true },
-    licensePlan: null,
-    stripeCustomerId: "synthetic-topic-customer",
-    subscriptionStatus: "active",
-    usageCycleAnchor: null,
-  }),
+  getOrganizationEntitlementsContext: (organizationId: string): Promise<TOrganizationEntitlementsContext> =>
+    Promise.resolve({
+      organizationId,
+      source: "cloud_stripe",
+      features: [
+        CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.RBAC,
+        ...(license.datasets ? [CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.FEEDBACK_DIRECTORIES] : []),
+        ...(license.topics ? [CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.TOPIC_LABELING] : []),
+      ],
+      limits: { workspaces: null, monthlyResponses: null, monthlyWorkflowRuns: null },
+      licenseActive: license.active,
+      licenseStatus: license.active ? "active" : "invalid_license",
+      licenseFeatures: { ...DEFAULT_FEATURES, feedbackDirectories: license.datasets, accessControl: true },
+      licensePlan: null,
+      stripeCustomerId: "synthetic-topic-customer",
+      subscriptionStatus: "active",
+      usageCycleAnchor: null,
+    }),
 }));
 vi.mock("@/modules/ee/license-check/lib/license", () => ({
-  getEnterpriseLicense: async () => ({
-    active: license.active,
-    status: "active",
-    features: { feedbackDirectories: license.datasets, accessControl: true },
-  }),
+  getEnterpriseLicense: () =>
+    Promise.resolve({
+      active: license.active,
+      status: "active",
+      features: { feedbackDirectories: license.datasets, accessControl: true },
+    }),
 }));
 
 const pendingAssignments = {

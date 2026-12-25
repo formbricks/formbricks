@@ -1,16 +1,10 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { type TResponseData } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { type TConditionGroup } from "@formbricks/types/surveys/logic";
 import { advanceFromBlock, enterBlock, getPageAnswers, getPageVisibility } from "./block-flow";
 import { type TNotShownStep, appendNotShownStep, buildNotShownRecord } from "./not-shown-record";
-
-vi.mock("@/lib/i18n", () => ({
-  getLocalizedValue: vi.fn((value, language) =>
-    typeof value === "object" ? value[language] || value["default"] || "" : value
-  ),
-}));
 
 /**
  * Option show-if and Hidden at runtime (ENG-6937): what a page offers, the question left with no

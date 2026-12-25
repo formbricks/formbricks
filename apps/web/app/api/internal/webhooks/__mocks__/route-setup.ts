@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   deleteWebhook: vi.fn(),
   testEndpoint: vi.fn(),
   generateWebhookSecret: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));

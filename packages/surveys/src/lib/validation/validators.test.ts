@@ -1,13 +1,7 @@
-import type { TFunction } from "i18next";
+import { mockT } from "./__mocks__/translation";
 import { describe, expect, test, vi } from "vitest";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
-import { validators } from "./validators";
-
-// Mock translation function - just return the key for testing
-const mockTFn = vi.fn((key: string) => {
-  return key;
-});
-const mockT = mockTFn as unknown as TFunction;
+import { type TPatternMatcher, validators } from "./validators";
 
 describe("validators", () => {
   describe("minLength", () => {
@@ -32,10 +26,9 @@ describe("validators", () => {
     });
 
     test("should return correct error message with translation function", () => {
-      mockTFn.mockClear();
       const message = validators.minLength.getDefaultMessage({ min: 10 }, {} as TSurveyElement, mockT);
       expect(message).toBe("errors.min_length");
-      expect(mockTFn).toHaveBeenCalledWith("errors.min_length", { min: 10 });
+      expect(mockT).toHaveBeenCalledWith("errors.min_length", { min: 10 });
     });
   });
 
@@ -56,10 +49,9 @@ describe("validators", () => {
     });
 
     test("should return correct error message with translation function", () => {
-      mockTFn.mockClear();
       const message = validators.maxLength.getDefaultMessage({ max: 100 }, {} as TSurveyElement, mockT);
       expect(message).toBe("errors.max_length");
-      expect(mockTFn).toHaveBeenCalledWith("errors.max_length", { max: 100 });
+      expect(mockT).toHaveBeenCalledWith("errors.max_length", { max: 100 });
     });
   });
 
@@ -115,7 +107,7 @@ describe("validators", () => {
     });
 
     test("should use the matcher passed in options instead of RegExp", () => {
-      const matchPattern = vi.fn().mockReturnValue(false);
+      const matchPattern = vi.fn<TPatternMatcher>().mockReturnValue(false);
       const result = validators.pattern.check(
         "Hello",
         { pattern: "^[A-Z]", flags: "i" },
@@ -137,7 +129,7 @@ describe("validators", () => {
 
     test("should not call the matcher for values over the size cap", () => {
       const consoleSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-      const matchPattern = vi.fn();
+      const matchPattern = vi.fn<TPatternMatcher>();
       const result = validators.pattern.check("a".repeat(4097), { pattern: ".*" }, {} as TSurveyElement, {
         matchPattern,
       });

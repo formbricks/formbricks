@@ -84,7 +84,7 @@ describe("POST /api/internal/surveys/{surveyId}/translations/preview: the shared
 
   test("answers 429 while the same user has an import running", async () => {
     const running = openStream();
-    mocks.streamSurveyImport.mockImplementationOnce(async () => running.response);
+    mocks.streamSurveyImport.mockImplementationOnce(() => Promise.resolve(running.response));
 
     const importing = await postImport();
     const preview = await postPreview();
@@ -117,7 +117,7 @@ describe("POST /api/internal/surveys/{surveyId}/translations/preview: the shared
     await answered.text();
 
     // The slot is released once the preview's answer has been sent.
-    mocks.streamSurveyImport.mockImplementationOnce(async () => new Response("{}\n"));
+    mocks.streamSurveyImport.mockImplementationOnce(() => Promise.resolve(new Response("{}\n")));
     const next = await postImport();
     expect(next.status).toBe(200);
     await next.text();

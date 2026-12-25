@@ -127,7 +127,8 @@ export const ResponseDownloadMenu = ({
         return;
       }
 
-      const { data } = await preflight.json();
+      const { data }: { data: { exceedsMaxFiles: boolean; maxFiles: number; fileCount: number } } =
+        await preflight.json();
 
       if (data.exceedsMaxFiles) {
         toast.error(

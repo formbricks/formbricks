@@ -4,7 +4,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TFinishLater } from "@formbricks/types/surveys/finish-later";
-import type { TSurveyMetadata, TSurveyRecaptcha } from "@formbricks/types/surveys/types";
+import type { TSurveyMetadata, TSurveyRecaptcha, TSurveySingleUse } from "@formbricks/types/surveys/types";
 
 /** A Link's own settings (ADR 0116): who may answer, PIN, email verification, reCAPTCHA, Finish later, share card, pretty URL. */
 export type TDistributionLinkSettings = Partial<{
@@ -67,7 +67,7 @@ export const updateDistributionLinkSettings = async ({
 
   let singleUse: Prisma.InputJsonValue | undefined;
   if (access) {
-    const survey = await tx.survey.findUniqueOrThrow({
+    const survey: { singleUse: TSurveySingleUse } = await tx.survey.findUniqueOrThrow({
       where: { id: distribution.surveyId },
       select: { singleUse: true },
     });

@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { type TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
@@ -10,12 +10,6 @@ import { startSurvey } from "./start-survey";
  * Pre-select answer (ENG-7437): a rule's `preselectAnswer` action reaches the page its question is on,
  * which opens with the answer given, in the respondent's language, unless the question already has one.
  */
-
-vi.mock("@/lib/i18n", () => ({
-  getLocalizedValue: vi.fn((value, language) =>
-    typeof value === "object" ? value[language] || value["default"] || "" : value
-  ),
-}));
 
 const status = {
   id: "status",

@@ -1,6 +1,8 @@
-import { apiClientMocks, offlineStorageMocks, resetSurveyMocks } from "./__mocks__/survey-setup";
+import { apiClientMocks, offlineStorageMocks } from "./__mocks__/survey-services";
+import { resetSurveyMocks } from "./__mocks__/survey-setup";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import type { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { SurveyState } from "@/lib/survey-state";
 import { baseSurvey, flowSurvey, makeProgress, markingSurvey, startRule } from "./__fixtures__/survey-flow";
@@ -56,9 +58,8 @@ describe("Survey offline restore", () => {
     expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
       baseSurvey.id,
       expect.any(SurveyState),
-      {
-        responseId: "response-recovered",
-      }
+      { responseId: "response-recovered" },
+      { displayId: "display1234567890123456789" }
     );
   });
 
@@ -83,12 +84,12 @@ describe("Survey offline restore", () => {
 
     expect(apiClientMocks.updateResponse).not.toHaveBeenCalled();
     expect(apiClientMocks.createDisplay).not.toHaveBeenCalled();
+    // Only the creating run's saved progress may take the ID (ENG-6864).
     expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
       baseSurvey.id,
       expect.any(SurveyState),
-      {
-        responseId: "response-created",
-      }
+      { responseId: "response-created" },
+      { displayId: expect.any(String) }
     );
   });
 
@@ -132,9 +133,8 @@ describe("Survey offline restore", () => {
     expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
       baseSurvey.id,
       expect.any(SurveyState),
-      {
-        displayId: "display-created",
-      }
+      { displayId: "display-created" },
+      { displayId: null, responseId: null }
     );
   });
 
@@ -157,12 +157,12 @@ describe("Survey offline restore", () => {
 
   test("skips responseId recovery while pending offline entries exist", async () => {
     offlineStorageMocks.getSurveyProgress.mockResolvedValue(makeProgress());
-    offlineStorageMocks.countPendingResponses.mockResolvedValue(2);
+    offlineStorageMocks.countPendingResponsesStrict.mockResolvedValue(2);
 
     renderSurvey();
 
     await waitFor(() => {
-      expect(offlineStorageMocks.countPendingResponses).toHaveBeenCalled();
+      expect(offlineStorageMocks.countPendingResponsesStrict).toHaveBeenCalled();
     });
 
     expect(apiClientMocks.getResponseIdByDisplayId).not.toHaveBeenCalled();
@@ -241,8 +241,8 @@ describe("Survey offline restore", () => {
     });
 
     const [, shouldClear] = offlineStorageMocks.clearSurveyProgress.mock.calls[0];
-    expect(shouldClear(makeProgress())).toBe(false);
-    expect(shouldClear(makeProgress({ blockId: "ending-1" }))).toBe(true);
+    expect(shouldClear?.(makeProgress())).toBe(false);
+    expect(shouldClear?.(makeProgress({ blockId: "ending-1" }))).toBe(true);
     expect(apiClientMocks.getResponseIdByDisplayId).not.toHaveBeenCalled();
   });
 });
@@ -270,10 +270,7 @@ describe("Survey flow wiring", () => {
       />
     );
 
-  beforeEach(() => {
-    resetSurveyMocks();
-    offlineStorageMocks.getSurveyProgress.mockResolvedValue(null);
-  });
+  beforeEach(resetSurveyMocks);
 
   afterEach(() => {
     cleanup();
@@ -310,7 +307,9 @@ describe("Survey flow wiring", () => {
   });
 
   test("a screen-out before the first question creates the finished response with a reCAPTCHA token", async () => {
-    const getRecaptchaToken = vi.fn(async () => "recaptcha-token");
+    const getRecaptchaToken = vi.fn<NonNullable<SurveyContainerProps["getRecaptchaToken"]>>(
+      async () => "recaptcha-token"
+    );
 
     renderFlowSurvey(
       flowSurvey({ startLogic: [startRule("ending-1")], recaptcha: { enabled: true, threshold: 0.5 } }),
@@ -409,14 +408,7 @@ describe("Survey flow wiring", () => {
 });
 
 describe("Survey card logo (brand kit logo placement on the card)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    offlineStorageMocks.countPendingResponses.mockResolvedValue(0);
-    offlineStorageMocks.getPendingResponses.mockResolvedValue([]);
-    offlineStorageMocks.getSurveyProgress.mockResolvedValue(null);
-    apiClientMocks.createDisplay.mockResolvedValue({ ok: true, data: { id: "display-created" } });
-    window.parent.postMessage = vi.fn();
-  });
+  beforeEach(resetSurveyMocks);
 
   afterEach(() => {
     cleanup();
@@ -469,7 +461,6 @@ describe("Survey card logo (brand kit logo placement on the card)", () => {
 describe("Survey display source", () => {
   beforeEach(() => {
     resetSurveyMocks();
-    offlineStorageMocks.getSurveyProgress.mockResolvedValue(null);
     window.history.replaceState({}, "", "/s/survey?source=linkedin");
   });
 
@@ -516,14 +507,14 @@ describe("Survey display source", () => {
 describe("Survey continuing an unfinished response", () => {
   beforeEach(() => {
     resetSurveyMocks();
-    offlineStorageMocks.getSurveyProgress.mockResolvedValue(null);
+    offlineStorageMocks.getSurveyProgress.mockResolvedValue(undefined);
     apiClientMocks.createDisplay.mockResolvedValue({ ok: true, data: { id: "display-created" } });
   });
 
   afterEach(cleanup);
 
   test("creates no display, and saves to the response it continues", async () => {
-    const onDisplayCreated = vi.fn();
+    const onDisplayCreated = vi.fn<NonNullable<SurveyContainerProps["onDisplayCreated"]>>();
     apiClientMocks.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
     render(
       <Survey

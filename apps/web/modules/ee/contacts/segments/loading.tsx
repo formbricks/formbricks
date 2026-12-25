@@ -19,7 +19,7 @@ const Loading = async () => {
           <div className="col-span-1 hidden text-center sm:block">{t("common.created_at")}</div>
         </div>
         <div className="w-full">
-          {[...Array(3)].map((_, index) => (
+          {[...Array<undefined>(3)].map((_, index) => (
             <div
               key={`${index.toString()}-segment-loading`}
               className="m-2 grid h-16 grid-cols-7 content-center rounded-lg transition-colors ease-in-out hover:bg-slate-100">

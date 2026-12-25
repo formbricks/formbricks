@@ -171,10 +171,10 @@ export const resetOperationsMocks = () => {
   mocks.applyRateLimit.mockResolvedValue(undefined);
   mocks.prepareQsfImport.mockImplementation(mocks.realPrepareQsfImport);
   mocks.readFormbricksFile.mockImplementation(mocks.realReadFormbricksFile);
-  mocks.runQsfImport.mockImplementation(async ({ onProgress }: TRunQsfImportParams) => {
+  mocks.runQsfImport.mockImplementation(({ onProgress }: TRunQsfImportParams) => {
     onProgress("ai");
     onProgress("assembling");
-    return importResult;
+    return Promise.resolve(importResult);
   });
 };
 

@@ -36,7 +36,7 @@ const createResponse = vi.spyOn(ApiClient.prototype, "createResponse");
 const updateResponse = vi.spyOn(ApiClient.prototype, "updateResponse");
 
 const open = (props: Partial<SurveyContainerProps> = {}) => {
-  const onRestart = vi.fn(() => Promise.resolve({}));
+  const onRestart = vi.fn<NonNullable<SurveyContainerProps["onRestart"]>>(() => Promise.resolve({}));
   renderSurvey(props.survey ?? survey, {
     appUrl: "http://localhost:3000",
     workspaceId: "ws1234567890123456789012",
@@ -250,7 +250,9 @@ describe("restarting", () => {
 
 describe("a host that keeps the browser's key", () => {
   const openKeeping = (isKept: boolean, props: Partial<SurveyContainerProps> = {}) => {
-    const onResponseSaved = vi.fn(() => Promise.resolve(isKept));
+    const onResponseSaved = vi.fn<NonNullable<SurveyContainerProps["onResponseSaved"]>>(() =>
+      Promise.resolve(isKept)
+    );
     open({ isProgressSaved: false, onResponseSaved, ...props });
     return onResponseSaved;
   };
@@ -281,8 +283,8 @@ describe("a host that keeps the browser's key", () => {
 });
 
 test("a survey that closes tells its host at once, before it has animated out", async () => {
-  const onClosing = vi.fn();
-  const onClose = vi.fn();
+  const onClosing = vi.fn<NonNullable<SurveyContainerProps["onClosing"]>>();
+  const onClose = vi.fn<NonNullable<SurveyContainerProps["onClose"]>>();
   open({ survey: { ...survey, type: "app" }, mode: "modal", placement: "center", onClosing, onClose });
   await firstPage();
 

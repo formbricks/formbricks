@@ -10,6 +10,7 @@ import { PUBLIC_API_SURVEY_NAME_PLACEHOLDER } from "@formbricks/types/js-constan
 import { isCustomOverlay, resolveOverlayAppearance } from "@formbricks/types/overlay";
 import { type TBaseFilters, buildSurveyInteractionRefreshMap } from "@formbricks/types/segment";
 import type { TSurveyWorkspaceOverwrites } from "@formbricks/types/surveys/types";
+import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
@@ -225,7 +226,8 @@ export const toRespondentCssInputs = (surveys: TAppSurveyRow[], defaultBrandKitI
       customCss: survey.customCss as TCustomCssStored | null,
       styling: survey.styling,
       // The survey's own kit decides; a kit that never turned survey-level styling on is locked.
-      allowStyleOverwrite: survey.brandKit.styling?.allowStyleOverwrite === true,
+      allowStyleOverwrite:
+        (survey.brandKit.styling as TWorkspaceStyling | null)?.allowStyleOverwrite === true,
     })),
     kits: [...otherKits.values()],
   };

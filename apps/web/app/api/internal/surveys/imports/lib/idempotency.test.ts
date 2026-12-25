@@ -5,16 +5,16 @@ import { claimSurveyImportIdempotencyKey } from "./idempotency";
 // circuit breaker for every other test, so the cache service's deadline is played here.
 const mocks = vi.hoisted(() => {
   const client = {
-    set: vi.fn(async () => "OK"),
-    get: vi.fn(async () => null),
-    eval: vi.fn(async () => 1),
+    set: vi.fn(() => Promise.resolve("OK")),
+    get: vi.fn(() => Promise.resolve(null)),
+    eval: vi.fn(() => Promise.resolve(1)),
   };
   // What `getRedisClient` hands out: only a readiness check here, so no command may reach it.
   const raw = { set: vi.fn(), get: vi.fn(), eval: vi.fn() };
   return {
     client,
     raw,
-    getRedisClient: vi.fn(async () => raw),
+    getRedisClient: vi.fn(() => Promise.resolve(raw)),
     runRedisOperation: vi.fn(async (operation: (redis: typeof client) => Promise<unknown>) =>
       operation(client)
     ),
@@ -59,9 +59,9 @@ describe("claimSurveyImportIdempotencyKey", () => {
       () => new Promise<string | null>((resolve) => (landClaim = resolve)) as never
     );
     // The deadline gives up on the SET it started; the SET itself stays pending.
-    mocks.runRedisOperation.mockImplementationOnce(async (operation) => {
+    mocks.runRedisOperation.mockImplementationOnce((operation) => {
       void operation(mocks.client);
-      throw new Error("Redis operation timed out");
+      return Promise.reject(new Error("Redis operation timed out"));
     });
 
     expect(await claim()).toEqual({ kind: "unavailable" });
@@ -83,9 +83,9 @@ describe("claimSurveyImportIdempotencyKey", () => {
     mocks.client.set.mockImplementationOnce(
       () => new Promise<string | null>((resolve) => (landClaim = resolve)) as never
     );
-    mocks.runRedisOperation.mockImplementationOnce(async (operation) => {
+    mocks.runRedisOperation.mockImplementationOnce((operation) => {
       void operation(mocks.client);
-      throw new Error("Redis operation timed out");
+      return Promise.reject(new Error("Redis operation timed out"));
     });
 
     expect(await claim()).toEqual({ kind: "unavailable" });

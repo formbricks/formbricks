@@ -150,11 +150,11 @@ export const writeTranslationsWorkbook = ({
   XLSX.utils.book_append_sheet(workbook, info, TRANSLATIONS_INFO_SHEET);
   workbook.Props = { Title: survey.name };
 
-  const data: ArrayBuffer = XLSX.write(workbook, {
+  const data = XLSX.write(workbook, {
     type: "array",
     bookType: "xlsx",
     bookSST: true,
     compression: true,
-  });
+  }) as ArrayBuffer;
   return new Uint8Array(data);
 };

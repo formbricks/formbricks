@@ -194,17 +194,16 @@ export default defineConfig(
             // Enforce require-await in module tests as each group reaches zero (ENG-8005).
             files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
               (pattern) =>
-                `modules/{brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations}/${pattern}`
+                `modules/{api,brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp}/${pattern}`
             ),
             rules: { "typescript/require-await": "error" },
           },
           {
-            // Enforce require-await in module tests (ENG-8006). workspaces and survey/formbricks-file remain.
+            // Enforce require-await in module tests (ENG-8006).
             files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
               (pattern) =>
-                `modules/{organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui}/${pattern}`
+                `modules/{organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui,workspaces}/${pattern}`
             ),
-            excludeFiles: ["modules/survey/formbricks-file/**"],
             rules: { "typescript/require-await": "error" },
           },
           {

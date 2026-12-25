@@ -19,6 +19,7 @@ import { recordSingleUseLinkValidation } from "@/modules/survey/link/lib/single-
 import { SURVEY_LINK_ID, surveyLinkOf } from "@/modules/survey/link/lib/test-utils";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { POST } from "./route";
+import type { TLinkSurveyPinVerificationResource } from "./serializers";
 
 // The single-use gate runs for real, on real HMAC tokens and real AES-256-GCM ciphertexts: with a mocked
 // resolver these tests would pass whether or not the route consulted it the way the page does. Both key
@@ -139,7 +140,8 @@ const expectInvalidPin = async (response: Response) => {
 
 const dataOf = async (response: Response) => {
   expect(response.status).toBe(200);
-  return (await response.json()).data;
+  const body: { data: TLinkSurveyPinVerificationResource } = await response.json();
+  return body.data;
 };
 
 beforeEach(() => {

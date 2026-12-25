@@ -6,7 +6,7 @@ import {
   isSignatureSigned,
   signatureFingerprint,
 } from "@formbricks/survey-ui";
-import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/errors";
+import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/error-codes";
 import { type TResponseData } from "@formbricks/types/responses";
 
 /**

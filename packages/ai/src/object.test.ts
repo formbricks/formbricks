@@ -1,40 +1,19 @@
+import { type GeneratedObject, mocks, model } from "./__mocks__/object-setup";
+import { MockLanguageModelV3 } from "ai/test";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AIOutputTokenLimitError } from "./errors";
 import { generateObject } from "./object";
 import type { TGenerateObjectOptions } from "./types";
 
-interface OutputObjectOptions {
-  schema: TGenerateObjectOptions["schema"];
-  name?: string;
-  description?: string;
-}
-
-const mocks = vi.hoisted(() => ({
-  generateText: vi.fn(),
-  getAiModel: vi.fn(),
-  outputObject: vi.fn((options: OutputObjectOptions) => ({ type: "object-output", ...options })),
-}));
-
-vi.mock("ai", () => ({
-  generateText: mocks.generateText,
-  Output: {
-    object: mocks.outputObject,
-  },
-}));
-
-vi.mock("./provider", () => ({
-  getAiModel: mocks.getAiModel,
-}));
-
 describe("generateObject", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getAiModel.mockReturnValue({ provider: "test", modelId: "model" });
+    mocks.getAiModel.mockReturnValue(model);
   });
 
   test("calls the AI SDK with the configured model", async () => {
     const schema = { type: "object" } as unknown as TGenerateObjectOptions<{ title: string }>["schema"];
-    const generated = {
+    const generated: GeneratedObject = {
       output: { title: "Survey" },
       reasoningText: "reasoning",
       finishReason: "stop",
@@ -74,7 +53,7 @@ describe("generateObject", () => {
     });
     expect(mocks.generateText).toHaveBeenCalledWith({
       prompt: "Generate a survey",
-      model: { provider: "test", modelId: "model" },
+      model,
       output: {
         type: "object-output",
         schema,
@@ -116,8 +95,10 @@ describe("generateObject", () => {
 
   test("applies wrapModel to the resolved model when provided", async () => {
     const schema = { type: "object" } as unknown as TGenerateObjectOptions<{ title: string }>["schema"];
-    const wrappedModel = { provider: "test", modelId: "model", wrapped: true };
-    const wrapModel = vi.fn().mockReturnValue(wrappedModel);
+    const wrappedModel = new MockLanguageModelV3({ provider: "wrapped", modelId: "model" });
+    const wrapModel = vi
+      .fn<NonNullable<Parameters<typeof generateObject>[2]>>()
+      .mockReturnValue(wrappedModel);
     mocks.generateText.mockResolvedValueOnce({
       output: { title: "Survey" },
       reasoningText: undefined,
@@ -131,7 +112,7 @@ describe("generateObject", () => {
 
     await generateObject<{ title: string }>({ schema, prompt: "Generate a survey" }, undefined, wrapModel);
 
-    expect(wrapModel).toHaveBeenCalledWith({ provider: "test", modelId: "model" });
+    expect(wrapModel).toHaveBeenCalledWith(model);
     expect(mocks.generateText).toHaveBeenCalledWith(
       expect.objectContaining({
         model: wrappedModel,

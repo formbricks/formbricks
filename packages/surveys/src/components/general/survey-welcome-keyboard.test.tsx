@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { type Mock, afterEach, describe, expect, test, vi } from "vitest";
+import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { buildSurvey, i18n, navButton, renderSurvey, screen } from "./__fixtures__/rendered-survey";
 
 /**
@@ -53,7 +54,7 @@ const cases = [
 
 /** Renders the survey and focuses its welcome button, as Tab would. */
 const focusStart = async (type: "link" | "app", props: (typeof cases)[number]["props"]) => {
-  const onResponse = vi.fn();
+  const onResponse = vi.fn<NonNullable<SurveyContainerProps["onResponse"]>>();
   renderSurvey(surveyOfType(type), { ...props, onResponse });
   await screen.findAllByText(WELCOME);
   const start = navButton("Start");
@@ -65,7 +66,7 @@ const focusStart = async (type: "link" | "app", props: (typeof cases)[number]["p
  * The survey moved past the welcome card to its first question, and no further: the first of two
  * questions shows Next, where the last would show Finish.
  */
-const expectStartedOnce = async (onResponse: ReturnType<typeof vi.fn>) => {
+const expectStartedOnce = async (onResponse: Mock<NonNullable<SurveyContainerProps["onResponse"]>>) => {
   await waitFor(() => expect(navButton("common.next")).toBeTruthy());
   expect(screen.getAllByText(FIRST).length).toBeGreaterThan(0);
   expect(onResponse).toHaveBeenCalledTimes(1);

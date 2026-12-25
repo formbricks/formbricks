@@ -41,8 +41,8 @@ export const setSurveyTimes = (
 
 export const sweep = () =>
   runDataRetentionSweep({
-    checkLicence: async () => true,
-    sweepers: { surveys: createSurveysSweeper(async (_actor, ids) => new Set(ids)) },
+    checkLicence: () => Promise.resolve(true),
+    sweepers: { surveys: createSurveysSweeper((_actor, ids) => Promise.resolve(new Set(ids))) },
   });
 
 export const notice = (surveyId: string) =>

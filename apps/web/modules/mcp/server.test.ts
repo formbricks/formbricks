@@ -39,7 +39,7 @@ vi.mock("@formbricks/logger", () => ({
 describe("mcpHandler options", () => {
   test("the real adapter enforces the SDK input budget before validating a tool", async () => {
     const { createMcpHandler } = await vi.importActual<typeof import("mcp-handler")>("mcp-handler");
-    const execute = vi.fn(async () => ({ content: [{ type: "text" as const, text: "ok" }] }));
+    const execute = vi.fn(() => Promise.resolve({ content: [{ type: "text" as const, text: "ok" }] }));
     const handler = createMcpHandler((server) => {
       server.registerTool(
         "accept_record",

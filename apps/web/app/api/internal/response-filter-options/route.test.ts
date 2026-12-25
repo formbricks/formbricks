@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AuthorizationError, DatabaseError } from "@formbricks/types/errors";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { GET } from "./route";
 
@@ -76,7 +76,7 @@ const DISTRIBUTIONS = [
 
 const actor = { type: "user", id: USER_ID };
 const withoutRequestId = async (response: Response) => {
-  const { requestId: _requestId, ...rest } = await response.json();
+  const { requestId: _requestId, ...rest } = await readJson(response);
   return rest;
 };
 

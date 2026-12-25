@@ -4,6 +4,70 @@ import { buildGridModel } from "./model";
 import { DocumentPlanContext, checkDocumentPlanResponses, orderedEntries } from "./plan-checks";
 
 describe("checkDocumentPlanResponses", () => {
+  test("keeps a standalone question when only its own chunk declares its language", () => {
+    const context = new DocumentPlanContext(buildGridModel("csv", [["Your name?"], ["لماذا؟"]]));
+    const first = answer(["R1"], [entry("R1", { headline: [piece("en", "A1")] })]);
+    first.object.languages = ["en"];
+    const second = answer(["R2"], [entry("R2", { headline: [piece("ar", "A2")] })]);
+    second.object.languages = ["en", "ar"];
+
+    const plan = checkDocumentPlanResponses(context, [first, second], { retry: false });
+
+    expect(plan.entries.get("R2")?.headline).toEqual(new Map([["en-US", "لماذا؟"]]));
+    expect(context.languages?.codes).toEqual(["en-US"]);
+  });
+
+  test("keeps a standalone question beside its ID with choices on the following rows", () => {
+    const context = new DocumentPlanContext(
+      buildGridModel("csv", [
+        ["ID", "Question"],
+        ["Q1", "Einverstanden?"],
+        ["", "Ja"],
+        ["", "Nein"],
+      ])
+    );
+    const question = entry("R2", {
+      kind: "multipleChoiceSingle",
+      idCell: "A2",
+      headline: [piece("de", "B2")],
+      options: ["B3", "B4"].map((cell) => ({ code: null, isOther: false, texts: [piece("de", cell)] })),
+    });
+
+    const plan = checkDocumentPlanResponses(context, [answer(["R2"], [question])], { retry: false });
+
+    const planned = plan.entries.get("R2");
+    expect(planned?.headline).toEqual(new Map([["en-US", "Einverstanden?"]]));
+    expect(planned?.options.map((option) => option.text.get("en-US"))).toEqual(["Ja", "Nein"]);
+  });
+
+  test("refuses a lone translation in a second column even if every row has just one filled cell", () => {
+    const context = new DocumentPlanContext(
+      buildGridModel("csv", [
+        ["Why?", ""],
+        ["", "Warum?"],
+      ])
+    );
+    const question = entry("R2", { headline: [piece("de", "B2")] });
+
+    const plan = checkDocumentPlanResponses(context, [answer(["R2"], [question])], { retry: false });
+
+    expect(plan.failures.get("R2")).toEqual(["missing_headline"]);
+  });
+
+  test("resolves a later chunk's bare language against the same regional code as its question", () => {
+    const context = new DocumentPlanContext(buildGridModel("csv", [["Why? / Warum?"], ["Was noch?"]]));
+    const first = answer(
+      ["R1"],
+      [entry("R1", { headline: [piece("en", "A1", "Why?"), piece("de-AT", "A1", "Warum?")] })]
+    );
+    first.object.languages = ["en", "de-AT"];
+    const second = answer(["R2"], [entry("R2", { headline: [piece("de", "A2")] })]);
+
+    const plan = checkDocumentPlanResponses(context, [first, second], { retry: false });
+
+    expect(plan.entries.get("R2")?.headline).toEqual(new Map([["en-US", "Was noch?"]]));
+  });
+
   test("splits a compound cell into the pieces it quotes, in each language, as the cells hold them", () => {
     const { plan } = check([answer(["R2", "R3"], [compound])]);
 

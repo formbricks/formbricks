@@ -61,7 +61,7 @@ describe("matchesClickAction", () => {
 
 describe("the click listener", () => {
   test("reports the click actions a click matched, and nothing for a click that matched none", () => {
-    const onEvent = vi.fn();
+    const onEvent = vi.fn<Parameters<typeof addNoCodeListeners>[0]>();
     setClickActions([
       { name: "Buy", cssSelector: ".buy" },
       { name: "Link", cssSelector: ".link" },

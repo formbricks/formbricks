@@ -20,7 +20,7 @@ const text = (id: string) => ({
 });
 
 const open = (props: Partial<SurveyContainerProps>) => {
-  const onResponse = vi.fn();
+  const onResponse = vi.fn<NonNullable<SurveyContainerProps["onResponse"]>>();
   renderSurvey(buildSurvey({ elements: [text("reason"), text("details")] }), {
     isPreviewMode: false,
     skipPrefilled: true,

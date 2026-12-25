@@ -23,7 +23,7 @@ export const parseNumber = (value: string): number | null => {
   try {
     // Handle `&` being used instead of `;` in some cases
     const cleanedValue = value.replaceAll("&", ";");
-    const parsedValue = JSON.parse(cleanedValue);
+    const parsedValue: unknown = JSON.parse(cleanedValue);
     return typeof parsedValue === "number" && Number.isFinite(parsedValue) ? parsedValue : null;
   } catch {
     return null;

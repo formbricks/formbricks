@@ -1,3 +1,4 @@
+import type { TSurveyMetadata, TSurveyRecaptcha } from "@formbricks/types/surveys/types";
 import type { TLinkEntryDistribution } from "@/modules/survey/link/lib/link-entry";
 
 type TSurveyLinkSource = {
@@ -25,8 +26,8 @@ export const surveyLinkOf = (survey: TSurveyLinkSource): TLinkEntryDistribution 
   access: survey.singleUse?.enabled ? "invite_only" : "anyone",
   pin: survey.pin ?? null,
   isVerifyEmailEnabled: survey.isVerifyEmailEnabled ?? false,
-  recaptcha: (survey.recaptcha ?? null) as TLinkEntryDistribution["recaptcha"],
+  recaptcha: (survey.recaptcha ?? null) as TSurveyRecaptcha,
   finishLater: null,
-  metadata: (survey.metadata ?? {}) as TLinkEntryDistribution["metadata"],
+  metadata: (survey.metadata ?? {}) as TSurveyMetadata,
   slug: null,
 });

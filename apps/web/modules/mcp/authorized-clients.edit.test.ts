@@ -84,8 +84,9 @@ describe("editMcpGrant", () => {
       access: { access: "workspaces", workspaceIds: ["ws-1"] },
     });
     vi.mocked(writeMcpGrant).mockResolvedValue({ before, after });
-    vi.mocked(projectMcpGrants).mockImplementation(async () => {
+    vi.mocked(projectMcpGrants).mockImplementation(() => {
       steps.push("project");
+      return Promise.resolve();
     });
 
     await expect(
