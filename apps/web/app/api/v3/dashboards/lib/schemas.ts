@@ -13,7 +13,7 @@ import {
   MAX_DASHBOARD_FILTERS,
   MAX_DASHBOARD_FILTER_PICK_VALUES,
   MAX_DASHBOARD_FILTER_PICK_VALUE_LENGTH,
-  type TDashboardFilter,
+  type TStatedDashboardFilter,
   ZLockedDashboardFilter,
   ZOpenDashboardFilter,
   findDashboardFilterIssues,
@@ -307,7 +307,7 @@ export type TDashboardFiltersIssue = {
  * the per-filter problems are listed.
  */
 export const findInvalidDashboardFilters = (
-  filters: readonly (TDashboardFilter & { values: string[] })[]
+  filters: readonly TStatedDashboardFilter[]
 ): TDashboardFiltersIssue[] => {
   const issues: TDashboardFiltersIssue[] = findDashboardFilterIssues(filters).filter(
     (issue) => issue.path.length > 0
@@ -326,7 +326,7 @@ export const findInvalidDashboardFilters = (
 
 /** `findInvalidDashboardFilters` as Zod issues. The MCP `set_dashboard_filters` input refuses with it. */
 export const refuseInvalidDashboardFilters = (
-  filters: readonly (TDashboardFilter & { values: string[] })[],
+  filters: readonly TStatedDashboardFilter[],
   ctx: z.RefinementCtx
 ): void => {
   for (const { path, message } of findInvalidDashboardFilters(filters)) {

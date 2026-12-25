@@ -18,6 +18,9 @@ import { toSavedWidgets } from "../lib/stale-save";
 /** The filters an editor saves on the dashboard: a list left out stays as it is. */
 type TSavedFilters = { filters?: TLockedDashboardFilter[]; openFilters?: TOpenDashboardFilter[] };
 
+/** What to save, or how to work it out from the dashboard as it is when the save starts. */
+type TFiltersToSave = TSavedFilters | ((current: TAppDashboard) => TSavedFilters);
+
 /**
  * Saves a dashboard's own filters, the locked ones, the Open ones or both, without entering Edit mode: a
  * whole-dashboard write that keeps the name and widgets as they are.
@@ -32,7 +35,7 @@ export const useDashboardFiltersWrite = ({
   const [isSaving, setIsSaving] = useState(false);
 
   const save = useCallback(
-    async (next: TSavedFilters, success: string, undo?: TToastAction): Promise<boolean> => {
+    async (toSave: TFiltersToSave, success: string, undo?: TToastAction): Promise<boolean> => {
       setIsSaving(true);
       beginWrite();
       // Returned after `finally`: the dependency lint does not see a call in a `finally` that follows a
@@ -42,6 +45,7 @@ export const useDashboardFiltersWrite = ({
         // The dashboard as last read or written, so a write right after another (an undo) is not stale.
         const current =
           queryClient.getQueryData<TAppDashboard>(dashboardKeys.detail(dashboard.id)) ?? dashboard;
+        const next = typeof toSave === "function" ? toSave(current) : toSave;
         const saved = await replaceDashboard(dashboard.id, {
           name: current.name,
           expectedUpdatedAt: current.updatedAt,
@@ -58,7 +62,7 @@ export const useDashboardFiltersWrite = ({
         if (isStaleDashboardError(error)) {
           // Someone changed the dashboard meanwhile: read it again so the next try starts from theirs.
           await queryClient.invalidateQueries({ queryKey: dashboardKeys.detail(dashboard.id) });
-          toast.error(t("workspace.analysis.dashboards.locked_filters_stale"));
+          toast.error(t("workspace.analysis.dashboards.dashboard_filters_stale"));
         } else {
           toast.error(
             getChartApiErrorMessage(error, t("workspace.analysis.dashboards.dashboard_filters_failed"))

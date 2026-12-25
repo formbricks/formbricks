@@ -154,7 +154,7 @@ describe("useDashboardViewFilters", () => {
 
     test("remember only the one that was changed, and put it in the URL beside the own filters", () => {
       const { result } = setup({ openFilters: [open("a", ["slow"]), open("b", ["app"])] });
-      act(() => result.current.handleOpenPickChange("a", []));
+      act(() => void result.current.handleOpenPickChange("a", []));
       expect(writeStoredOpenPicks).toHaveBeenCalledWith("d1", { a: [] });
       expect(result.current.pickedOpenFilters.map(({ values }) => values)).toEqual([[], ["app"]]);
       const url = String(vi.mocked(window.history.pushState).mock.lastCall?.[2]);
@@ -175,6 +175,29 @@ describe("useDashboardViewFilters", () => {
       ]);
     });
 
+    test("changing something else in a shared link never remembers the link's picks", () => {
+      const { result } = setup({
+        search: "open[a]=billing",
+        openFilters: [open("a", ["slow"]), open("b", [])],
+        storedOpenPicks: { a: ["mine"] },
+      });
+      act(() => result.current.handleFiltersChange([filter("country")]));
+      expect(writeStoredOpenPicks).toHaveBeenLastCalledWith("d1", { a: ["mine"] });
+      act(() => void result.current.handleOpenPickChange("b", ["own"]));
+      expect(writeStoredOpenPicks).toHaveBeenLastCalledWith("d1", { a: ["mine"], b: ["own"] });
+      const url = String(vi.mocked(window.history.pushState).mock.lastCall?.[2]);
+      expect(new URLSearchParams(url.split("?")[1]).get("open[a]")).toBe("billing");
+    });
+
+    test("says so when a new pin pushes out the last of the person's own filters", () => {
+      const full = Array.from({ length: MAX_DASHBOARD_FILTERS }, (_, index) => open(`o${index}`, ["x"]));
+      const { result } = setup({ openFilters: full });
+      expect(result.current.personalFilters).toEqual([]);
+      expect(toast.error).toHaveBeenCalledWith("workspace.analysis.dashboards.filter_limit_reached", {
+        id: "dashboard-filters-cut",
+      });
+    });
+
     test("Clear all forgets the picks and the own filters, so the defaults apply again", () => {
       const { result } = setup({ openFilters: [open("a", ["slow"])], storedOpenPicks: { a: ["mine"] } });
       act(() => result.current.clearFilters());
@@ -188,7 +211,7 @@ describe("useDashboardViewFilters", () => {
     test("count towards the limit while they hold a value", () => {
       const full = Array.from({ length: MAX_DASHBOARD_FILTERS - 1 }, (_, index) => open(`o${index}`, ["x"]));
       const { result } = setup({ openFilters: [...full, open("empty", [])] });
-      act(() => result.current.handleOpenPickChange("empty", ["y"]));
+      act(() => void result.current.handleOpenPickChange("empty", ["y"]));
       expect(toast.error).toHaveBeenCalledWith("workspace.analysis.dashboards.filter_limit_reached");
       expect(result.current.filters).toHaveLength(MAX_DASHBOARD_FILTERS);
       expect(writeStoredOpenPicks).not.toHaveBeenCalled();

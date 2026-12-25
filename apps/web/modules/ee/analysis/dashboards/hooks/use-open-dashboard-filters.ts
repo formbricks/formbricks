@@ -1,22 +1,15 @@
 "use client";
 
-import { createId } from "@paralleldrive/cuid2";
 import { useCallback, useMemo } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TAppDashboard } from "@/modules/ee/analysis/lib/api-client";
 import type { TFilterProperty, TOpenFilters } from "@/modules/ui/components/table-toolbar/lib/types";
-import type { TDashboardFilterState } from "../lib/dashboard-filter-state";
-import {
-  MAX_DASHBOARD_FILTERS,
-  MAX_DASHBOARD_FILTER_LABEL_LENGTH,
-  type TOpenDashboardFilter,
-  dashboardFilterTakesValues,
-} from "../lib/dashboard-filters";
+import { MAX_DASHBOARD_FILTERS, dashboardFilterTakesValues } from "../lib/dashboard-filters";
 import { toOpenFilterProperty, toOpenToolbarFilter } from "../lib/dashboard-toolbar-filters";
+import { toSavedFilters } from "../lib/stated-filters";
 import type { useDashboardFiltersWrite } from "./use-dashboard-filters-write";
 import type { useDashboardViewFilters } from "./use-dashboard-view-filters";
-import { isSameStatedFilter } from "./use-locked-dashboard-filters";
 
 /**
  * A dashboard's Open filters (ADR-0026): pinned on it by an editor with default values, and set by each
@@ -56,39 +49,36 @@ export const useOpenDashboardFilters = ({
 
   /** Pin the person's own filters for everyone: their values become the defaults, and they leave their own. */
   const pinPersonalFilters = async () => {
-    const isPinned = (filter: TDashboardFilterState) =>
-      openFilters.some((current) => isSameStatedFilter(current, filter));
-    const added = pinnable.filter(
-      (filter, index) =>
-        !isPinned(filter) && pinnable.findIndex((other) => isSameStatedFilter(other, filter)) === index
-    );
+    const added = toSavedFilters(pinnable, openFilters, fieldLabel);
     if (openFilters.length + added.length > MAX_DASHBOARD_FILTERS) {
       toast.error(t("workspace.analysis.dashboards.filter_limit_reached", { max: MAX_DASHBOARD_FILTERS }));
       return;
     }
-    const next: TOpenDashboardFilter[] = [
-      ...openFilters,
-      ...added.map(({ field, operator, values }) => ({
-        id: createId(),
-        field,
-        operator,
-        label: fieldLabel(field).slice(0, MAX_DASHBOARD_FILTER_LABEL_LENGTH),
-        values: [...values],
-      })),
-    ];
-    const isSaved = await save({ openFilters: next }, t("workspace.analysis.dashboards.filters_pinned"));
+    const isSaved = await save(
+      { openFilters: [...openFilters, ...added] },
+      t("workspace.analysis.dashboards.filters_pinned")
+    );
     if (isSaved) handleFiltersChange(personalFilters.filter((filter) => !pinnable.includes(filter)));
   };
 
   const removeForEveryone = useCallback(
     (id: string) => {
       if (isSaving) return;
+      const index = openFilters.findIndex((filter) => filter.id === id);
+      const removed = openFilters[index];
+      if (!removed) return;
+      // Put back into the filters as they are by then, so a filter pinned meanwhile stays.
+      const restore = (current: TAppDashboard) => ({
+        openFilters: current.openFilters.some((filter) => filter.id === id)
+          ? current.openFilters
+          : current.openFilters.toSpliced(index, 0, removed),
+      });
       void save(
         { openFilters: openFilters.filter((filter) => filter.id !== id) },
         t("workspace.analysis.dashboards.open_filter_removed"),
         {
           label: t("common.undo"),
-          onClick: () => void save({ openFilters }, t("workspace.analysis.dashboards.open_filter_restored")),
+          onClick: () => void save(restore, t("workspace.analysis.dashboards.open_filter_restored")),
         }
       );
     },
@@ -97,13 +87,15 @@ export const useOpenDashboardFilters = ({
 
   const makeDefault = useCallback(
     async (id: string, values: string[]) => {
+      // The person's own first: values that would not fit are refused before anyone gets them.
+      if (!handleOpenPickChange(id, values)) return;
+      const next = openFilters.map((filter) => (filter.id === id ? { ...filter, values } : filter));
       const isSaved = await save(
-        { openFilters: openFilters.map((filter) => (filter.id === id ? { ...filter, values } : filter)) },
+        { openFilters: next },
         t("workspace.analysis.dashboards.default_picks_saved")
       );
       // Saved, the values are the defaults this person follows; otherwise they stay their own.
-      if (isSaved) forgetOpenPick(id);
-      else handleOpenPickChange(id, values);
+      if (isSaved) forgetOpenPick(id, next);
     },
     [forgetOpenPick, handleOpenPickChange, openFilters, save, t]
   );
@@ -117,7 +109,7 @@ export const useOpenDashboardFilters = ({
         defaultValues: filter.values,
       })),
       hint: t("workspace.analysis.dashboards.open_filter_hint"),
-      onChange: handleOpenPickChange,
+      onChange: (id, values) => void handleOpenPickChange(id, values),
       onRemove: canEdit ? removeForEveryone : undefined,
       onMakeDefault: canEdit ? (id, values) => void makeDefault(id, values) : undefined,
     }),

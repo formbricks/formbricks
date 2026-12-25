@@ -38,11 +38,17 @@ const takesPick = (filter: TOpenDashboardFilter, values: string[]): boolean =>
   (values.length <= 1 || dashboardFilterTakesSeveralValues(filter)) &&
   findPickIssues([filter], { [filter.id]: values }).length === 0;
 
+const toDefault = (filter: TOpenDashboardFilter): TPickedOpenFilter => ({
+  filter,
+  values: [...filter.values],
+  isChanged: false,
+});
+
 /**
  * Every Open filter with the values it applies: the person's own where they changed it, the editor's
  * defaults otherwise. A remembered pick the filter no longer takes (its operator was changed) is left out.
  */
-export const pickOpenFilters = (
+export const resolveOpenFilters = (
   openFilters: readonly TOpenDashboardFilter[],
   picks: TOpenFilterPicks
 ): TPickedOpenFilter[] =>
@@ -50,8 +56,26 @@ export const pickOpenFilters = (
     const own = Object.hasOwn(picks, filter.id) ? nonBlank(picks[filter.id]) : undefined;
     return own !== undefined && takesPick(filter, own)
       ? { filter, values: own, isChanged: true }
-      : { filter, values: [...filter.values], isChanged: false };
+      : toDefault(filter);
   });
+
+/**
+ * The Open filters as a view applies them (`resolveOpenFilters`), short enough for a read: the last picks
+ * go back to the defaults while all the values together are too long, which a changed default or a shared
+ * link can make them. The defaults alone fit, since the save checked them.
+ */
+export const pickOpenFilters = (
+  openFilters: readonly TOpenDashboardFilter[],
+  picks: TOpenFilterPicks
+): TPickedOpenFilter[] => {
+  const picked = resolveOpenFilters(openFilters, picks);
+  while (exceedsPicksBudget(toRequestFilters(toAppliedOpenFilters(picked)).picks)) {
+    const last = picked.findLastIndex(({ isChanged }) => isChanged);
+    if (last < 0) break;
+    picked[last] = toDefault(picked[last].filter);
+  }
+  return picked;
+};
 
 /** The picks with one filter's replaced. Picking the editor's defaults again is no change of one's own. */
 export const setOpenPick = (

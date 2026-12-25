@@ -1,13 +1,21 @@
 "use client";
 
+import { LockIcon } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useLabelledProperty } from "../hooks/use-value-labels";
 import { getOpenChipParts } from "../lib/chip-label";
 import { getOperatorName } from "../lib/operators";
-import { draftFromRule, draftToOpenValues, getPopoverValueControl, isSameValues } from "../lib/simple-rule";
+import {
+  draftFromRule,
+  draftToOpenValues,
+  getPopoverValueControl,
+  isSameDraft,
+  isSameValues,
+} from "../lib/simple-rule";
 import type { TOpenFilter } from "../lib/types";
 import { FilterChip } from "./filter-chip";
 import { RuleValueInput } from "./rule-value-input";
@@ -40,6 +48,8 @@ export const OpenFilterChip = ({
   const property = useLabelledProperty(listedProperty, filter.values);
   const parts = getOpenChipParts(filter, property, t, i18n.resolvedLanguage ?? i18n.language ?? "en-US");
   const draftValues = draftToOpenValues(property, draft);
+  const isUntouched = isSameDraft(draft, draftFromRule(property, filter));
+  const isDefault = draftValues !== null && isSameValues(draftValues, defaultValues);
   const changeDraft = (next: Partial<typeof draft>) => {
     setDraft({ ...draft, ...next });
     setIsInvalid(false);
@@ -49,7 +59,7 @@ export const OpenFilterChip = ({
     if (open) {
       setDraft(draftFromRule(property, filter));
       setIsInvalid(false);
-    } else if (draftValues && !isSameValues(draftValues, filter.values)) {
+    } else if (draftValues && !isUntouched) {
       onChange(draftValues);
     }
     setIsOpen(open);
@@ -68,7 +78,7 @@ export const OpenFilterChip = ({
   const handleSubmit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     finish((values) => {
-      if (!isSameValues(values, filter.values)) onChange(values);
+      if (!isUntouched) onChange(values);
     });
   };
 
@@ -79,7 +89,7 @@ export const OpenFilterChip = ({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-72 p-3"
+        className="w-80 p-3"
         aria-label={t("common.table_toolbar.edit_filter", { filter: property.label })}
         onEscapeKeyDown={(event) => {
           event.preventDefault();
@@ -97,19 +107,26 @@ export const OpenFilterChip = ({
             value={draft.value}
             values={draft.values}
             invalid={isInvalid}
+            onClear={() => changeDraft({ value: "" })}
             onChange={(value) => changeDraft({ value })}
             onValuesChange={(values) => changeDraft({ values })}
           />
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             {onMakeDefault && (
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                disabled={draftValues !== null && isSameValues(draftValues, defaultValues)}
-                onClick={() => finish(onMakeDefault)}>
-                {t("common.table_toolbar.make_picks_default")}
-              </Button>
+              <TooltipRenderer
+                shouldRender={isDefault}
+                focusableTrigger={isDefault}
+                tooltipContent={t("common.table_toolbar.picks_are_default")}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  disabled={isDefault}
+                  onClick={() => finish(onMakeDefault)}>
+                  {isDefault && <LockIcon />}
+                  {t("common.table_toolbar.make_picks_default")}
+                </Button>
+              </TooltipRenderer>
             )}
             <Button type="submit" size="sm">
               {t("common.done")}

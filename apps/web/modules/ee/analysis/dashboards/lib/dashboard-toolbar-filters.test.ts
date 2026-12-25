@@ -125,6 +125,10 @@ describe("Open filters (ENG-8566)", () => {
     expect(pinnedOnlyFields([plan, { ...plan, id: "o2" }, { ...plan, field: SOURCE }], listed)).toEqual([
       { name: PLAN, key: "Plan", operator: "notEquals" },
     ]);
+    // Pinned with a typed operator too, the key's list is asked for with the one that has a list.
+    expect(pinnedOnlyFields([{ ...plan, operator: "contains" }, plan], [])).toEqual([
+      { name: PLAN, key: "Plan", operator: "notEquals" },
+    ]);
     expect(pinnedOnlyFields([plan], [{ name: PLAN, key: "plan" }])).toEqual([]);
   });
 

@@ -1,4 +1,5 @@
 import "server-only";
+import { createId } from "@paralleldrive/cuid2";
 import { prisma } from "@formbricks/database";
 import { retryOnTransactionConflict } from "@formbricks/database/errors";
 import type { Prisma } from "@formbricks/database/prisma";
@@ -7,9 +8,10 @@ import type {
   TDashboardWidgetKind,
   TWidgetLayout,
 } from "@formbricks/types/analysis";
-import type {
-  TDashboardFilter,
-  TOpenDashboardFilter,
+import {
+  type TDashboardFilter,
+  type TOpenDashboardFilter,
+  parseStoredOpenFilters,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { parseWidgetContent } from "@/modules/ee/analysis/dashboards/lib/widget-blocks";
 import { findOverlappingWidget } from "@/modules/ee/analysis/dashboards/lib/widget-placement";
@@ -549,6 +551,19 @@ const planReplace = async (
 };
 
 /**
+ * An Open filter sent back under its saved id with another field or operator is a new filter, so it gets a
+ * new id: what people picked in the old one is remembered by its id, and would mean something else here.
+ */
+const renewChangedIds = (sent: TOpenDashboardFilter[], stored: unknown): TOpenDashboardFilter[] => {
+  const storedById = new Map(parseStoredOpenFilters(stored).map((filter) => [filter.id, filter]));
+  return sent.map((filter) => {
+    const saved = storedById.get(filter.id);
+    const isChanged = saved && (saved.field !== filter.field || saved.operator !== filter.operator);
+    return isChanged ? { ...filter, id: createId() } : filter;
+  });
+};
+
+/**
  * Replace a dashboard's name, filters, pages and its widgets' places in one transaction, provided it is
  * still the version the caller read (`expectedUpdatedAt`).
  *
@@ -594,7 +609,9 @@ export const replaceDashboardRow = (input: TReplaceInput): Promise<TDashboardRep
         data: {
           ...(name === undefined ? {} : { name }),
           ...(filters === undefined ? {} : { filters: filters }),
-          ...(openFilters === undefined ? {} : { openFilters }),
+          ...(openFilters === undefined
+            ? {}
+            : { openFilters: renewChangedIds(openFilters, stored.openFilters) }),
           updatedAt: nextDashboardUpdatedAt(locked),
         },
         select: selectDashboardResource,

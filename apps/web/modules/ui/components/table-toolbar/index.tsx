@@ -191,7 +191,7 @@ export const TableToolbar = ({
 
   return (
     <div ref={rootRef} className={cn("flex flex-col gap-2", className)}>
-      <div className="flex min-h-8 items-center justify-between gap-3">
+      <div className="flex min-h-8 items-center justify-between gap-3 max-sm:flex-wrap">
         {selectionContent ? (
           <div className="flex min-w-0 items-center">{selectionContent}</div>
         ) : (
@@ -214,7 +214,7 @@ export const TableToolbar = ({
             {controls}
           </div>
         )}
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3 max-sm:shrink max-sm:flex-wrap">
           {countText && (
             <span
               className="text-sm whitespace-nowrap text-slate-500"

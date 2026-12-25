@@ -39,7 +39,7 @@ const setup = ({
     personalFilters,
     pickedOpenFilters: openFilters.map((filter) => ({ filter, values: filter.values, isChanged: false })),
     handleFiltersChange: vi.fn(),
-    handleOpenPickChange: vi.fn(),
+    handleOpenPickChange: vi.fn(() => true),
     forgetOpenPick: vi.fn(),
   };
   const dashboard = { id: "d1", openFilters } as TAppDashboard;
@@ -99,7 +99,26 @@ describe("useOpenDashboardFilters", () => {
       { openFilters: [{ ...OPEN, values: ["Free"] }] },
       "workspace.analysis.dashboards.default_picks_saved"
     );
-    expect(view.forgetOpenPick).toHaveBeenCalledWith(OPEN.id);
+    expect(view.forgetOpenPick).toHaveBeenCalledWith(OPEN.id, [{ ...OPEN, values: ["Free"] }]);
+  });
+
+  test("makes nothing the default that the editor's own view has no room for", async () => {
+    const { result, save, view } = setup();
+    view.handleOpenPickChange.mockReturnValue(false);
+    await act(() => Promise.resolve(result.current.toolbarFilters.onMakeDefault?.(OPEN.id, ["Free"])));
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  test("undoing a removal keeps a filter pinned meanwhile", () => {
+    const second = { ...OPEN, id: "second" };
+    const { result, save } = setup({ openFilters: [OPEN, second] });
+    act(() => result.current.toolbarFilters.onRemove?.(OPEN.id));
+    const [, , undo] = save.mock.lastCall as [unknown, string, { onClick: () => void }];
+    act(() => undo.onClick());
+    const [restore] = save.mock.lastCall as [(current: Pick<TAppDashboard, "openFilters">) => unknown];
+    const newer = { ...OPEN, id: "newer" };
+    expect(restore({ openFilters: [second, newer] })).toEqual({ openFilters: [OPEN, second, newer] });
+    expect(restore({ openFilters: [newer, OPEN] })).toEqual({ openFilters: [newer, OPEN] });
   });
 
   test("a viewer changes the values of a pinned field, and can neither remove it nor set its default", () => {

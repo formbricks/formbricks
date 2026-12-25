@@ -107,6 +107,6 @@ describe("useLockedDashboardFilters: locking the person's own filters", () => {
 
     expect(onPersonalFiltersChange).not.toHaveBeenCalled();
     expect(endWrite).toHaveBeenCalledTimes(1);
-    expect(toast.error).toHaveBeenCalledWith("workspace.analysis.dashboards.locked_filters_stale");
+    expect(toast.error).toHaveBeenCalledWith("workspace.analysis.dashboards.dashboard_filters_stale");
   });
 });

@@ -88,6 +88,9 @@ export const ZDashboardFilter = z
 
 export type TDashboardFilter = z.infer<typeof ZDashboardFilter>;
 
+/** A filter with its values, as a dashboard saves it, whether it is locked or open. */
+export type TStatedDashboardFilter = TDashboardFilter & { values: string[] };
+
 /** The values a filter saved on a dashboard holds, whether it is locked or open. */
 const ZDashboardFilterValues = z
   .array(zPostgresText().trim().min(1).max(MAX_DASHBOARD_FILTER_PICK_VALUE_LENGTH))

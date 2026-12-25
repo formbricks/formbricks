@@ -70,13 +70,17 @@ tool either — an agent writes the chart query itself.
 - **Rearranging.** `update_dashboard_layout` takes `{ expectedUpdatedAt, widgets: [{ widgetId, layout }] }` and is
   refused unless it lists exactly the current widgets, so it can never remove a widget by omission. A stale
   `expectedUpdatedAt` answers `409` with the current one in `details`.
-- **Locked filters.** `set_dashboard_filters` takes `{ expectedUpdatedAt, filters }` and replaces the dashboard's
-  locked filters — the `filters` of `PUT /api/v3/dashboards/{dashboardId}` without the rest of the save, through
+- **Locked and Open filters.** `set_dashboard_filters` takes `{ expectedUpdatedAt }` with `filters` (the locked
+  ones), `openFilters`, or both, and replaces each list it is sent; a list left out stays as it is. These are the
+  `filters` and `openFilters` of `PUT /api/v3/dashboards/{dashboardId}` without the rest of the save, through
   `setV3DashboardFilters`, which keeps the name and every widget. The list is the whole set: a filter is kept by
   sending it back as `get_dashboard` read it, changed by sending it changed, removed by leaving it out, and an empty
   list removes them all. A filter sent without `id` gets a new one. The input carries the PUT body's checks (at most
   10 filters, a catalog dimension or embedded-data field with an operator it allows, values within the picks
   budget), and the operation the save's: an embedded-data key none of the dashboard's charts reads answers `422`, a
-  stale `expectedUpdatedAt` `409`. Locked filters are ANDed; there are no OR groups.
+  stale `expectedUpdatedAt` `409`. All filters are ANDed; there are no OR groups.
+  An Open filter's values are defaults the app starts each person from: `get_chart_data` does not apply them, so an
+  agent passes one in its `filters` to read a chart as it opens. An Open filter sent back under its id with another
+  field or operator gets a new id, so nobody's remembered pick lands on a filter that means something else.
 
 Every write runs through `runMcpMutation`, so it leaves the same audit event as the REST call.

@@ -38,7 +38,7 @@ import {
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { capturePostHogEvent } from "@/lib/posthog";
-import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
+import type { TStatedDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { queueAuditEventBackground } from "@/modules/ee/audit-logs/lib/handler";
 import { getViewerAccessSummary } from "@/modules/ee/dashboard-access/lib/viewer-data-access";
 import { type TV3DashboardOperationContext, authorizeLoadedDashboard } from "./access";
@@ -587,9 +587,7 @@ const refuseFilterIssues = (
       });
 
 /** The filter lists a write sends; a list left out stays as it is saved. */
-type TSentFilters = Partial<
-  Record<TDashboardFiltersParam, readonly (TDashboardFilter & { values: string[] })[]>
->;
+type TSentFilters = Partial<Record<TDashboardFiltersParam, readonly TStatedDashboardFilter[]>>;
 
 const sentFilterLists = (sent: TSentFilters) =>
   (["filters", "openFilters"] as const).flatMap((param) => {

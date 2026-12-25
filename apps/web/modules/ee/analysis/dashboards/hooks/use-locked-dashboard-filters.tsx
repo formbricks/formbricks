@@ -1,22 +1,15 @@
 "use client";
 
-import { createId } from "@paralleldrive/cuid2";
 import { useCallback, useMemo } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TAppDashboard } from "@/modules/ee/analysis/lib/api-client";
 import type { TLockedFilters } from "@/modules/ui/components/table-toolbar";
 import type { TDashboardFilterState } from "../lib/dashboard-filter-state";
-import {
-  MAX_DASHBOARD_FILTERS,
-  MAX_DASHBOARD_FILTER_LABEL_LENGTH,
-  type TLockedDashboardFilter,
-} from "../lib/dashboard-filters";
+import { MAX_DASHBOARD_FILTERS } from "../lib/dashboard-filters";
 import { toStatedFilters, toToolbarFilters } from "../lib/dashboard-toolbar-filters";
+import { toSavedFilters } from "../lib/stated-filters";
 import type { useDashboardFiltersWrite } from "./use-dashboard-filters-write";
-
-export const isSameStatedFilter = (a: TDashboardFilterState, b: TDashboardFilterState): boolean =>
-  a.field === b.field && a.operator === b.operator && a.values.join("\u0000") === b.values.join("\u0000");
 
 /**
  * The filters an editor locks on a dashboard (ADR-0026): saved on it with their values, applied by the
@@ -44,26 +37,12 @@ export const useLockedDashboardFilters = ({
 
   /** Lock the person's own filters for everyone: they join the locked ones and leave the person's own. */
   const lockPersonalFilters = useCallback(async () => {
-    const locked = toStatedFilters(dashboard.filters);
-    const added = personalFilters.filter(
-      (filter, index) =>
-        !locked.some((current) => isSameStatedFilter(current, filter)) &&
-        personalFilters.findIndex((other) => isSameStatedFilter(other, filter)) === index
-    );
+    const added = toSavedFilters(personalFilters, toStatedFilters(dashboard.filters), fieldLabel);
     if (dashboard.filters.length + added.length > MAX_DASHBOARD_FILTERS) {
       toast.error(t("workspace.analysis.dashboards.filter_limit_reached", { max: MAX_DASHBOARD_FILTERS }));
       return;
     }
-    const next: TLockedDashboardFilter[] = [
-      ...dashboard.filters,
-      ...added.map((filter) => ({
-        id: createId(),
-        field: filter.field,
-        operator: filter.operator,
-        label: fieldLabel(filter.field).slice(0, MAX_DASHBOARD_FILTER_LABEL_LENGTH),
-        values: [...filter.values],
-      })),
-    ];
+    const next = [...dashboard.filters, ...added];
     if (await save({ filters: next }, t("workspace.analysis.dashboards.filters_locked")))
       onPersonalFiltersChange([]);
   }, [dashboard.filters, fieldLabel, onPersonalFiltersChange, personalFilters, save, t]);

@@ -253,6 +253,10 @@ export const toOpenFilterProperty = (
   ruleOperators: [toOpenToolbarFilter(filter, []).operator],
 });
 
+/** Whether an Open filter's values are ticked in a list: "is" and "is not", any other is typed. */
+const picksFromList = ({ operator }: Pick<TOpenDashboardFilter, "operator">): boolean =>
+  operator === "equals" || operator === "notEquals";
+
 /**
  * The embedded-data keys only an Open filter offers this person: pinned, but not listed for them (a
  * Dashboard Viewer is told of the keys the charts group by). Named by the filter's own label.
@@ -262,11 +266,14 @@ export const pinnedOnlyFields = (
   listed: readonly TEmbeddedChartField[]
 ): (TEmbeddedChartField & Pick<TOpenDashboardFilter, "operator">)[] => {
   const known = new Set(listed.map(({ name }) => name));
-  return openFilters.flatMap(({ field, label, operator }) => {
-    if (!isEmbeddedMemberName(field) || known.has(field)) return [];
-    known.add(field);
-    return [{ name: field, key: label, operator }];
-  });
+  const byField = new Map<string, TOpenDashboardFilter>();
+  for (const filter of openFilters) {
+    if (!isEmbeddedMemberName(filter.field) || known.has(filter.field)) continue;
+    const first = byField.get(filter.field);
+    // A key pinned twice is listed with the filter whose values are picked from a list.
+    if (!first || (!picksFromList(first) && picksFromList(filter))) byField.set(filter.field, filter);
+  }
+  return [...byField.values()].map(({ field, label, operator }) => ({ name: field, key: label, operator }));
 };
 
 /** The toolbar's filters as the dashboard takes them. One with an operator it has no name for is left out. */

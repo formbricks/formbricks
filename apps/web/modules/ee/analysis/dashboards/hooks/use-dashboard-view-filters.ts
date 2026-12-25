@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TChartDateRangeInput } from "@/modules/ee/analysis/lib/api-client";
@@ -30,6 +30,7 @@ import {
   fitPersonalFilters,
   pickOpenFilters,
   readOpenPicksFromUrl,
+  resolveOpenFilters,
   setOpenPick,
   toAppliedOpenFilters,
   writeOpenPicksToUrl,
@@ -90,7 +91,7 @@ export const useDashboardViewFilters = ({
     return personal || picks ? { personal: personal ?? [], picks: picks ?? {} } : null;
   }, [searchParams]);
   const viewKey = JSON.stringify([urlView ?? chosenView, openFilters]);
-  const { picks, pickedOpenFilters, personalFilters, filters } = useMemo(() => {
+  const { picks, pickedOpenFilters, personalFilters, filters, isCut } = useMemo(() => {
     const [view, open] = JSON.parse(viewKey) as [TFilterView, TOpenDashboardFilter[]];
     const picked = pickOpenFilters(open, view.picks);
     const appliedOpen = toAppliedOpenFilters(picked);
@@ -100,8 +101,17 @@ export const useDashboardViewFilters = ({
       pickedOpenFilters: picked,
       personalFilters: personal,
       filters: [...appliedOpen, ...personal],
+      isCut: personal.length < view.personal.length,
     };
   }, [viewKey]);
+
+  // An editor's pin can push the last of a person's own filters out: say so, rather than drop it silently.
+  useEffect(() => {
+    if (!isCut) return;
+    toast.error(t("workspace.analysis.dashboards.filter_limit_reached", { max: MAX_DASHBOARD_FILTERS }), {
+      id: "dashboard-filters-cut",
+    });
+  }, [isCut, t]);
 
   const applyDateFilterToUrl = useCallback(
     (filter: TDashboardDateFilter | null) => {
@@ -139,13 +149,18 @@ export const useDashboardViewFilters = ({
     [applyDateFilterToUrl, dashboardId, isViewingAs]
   );
 
-  // Remember the filters (cookies) for the next visit, then pin them in the URL so the view can be shared.
+  /**
+   * Remember the filters (cookies) for the next visit, then pin them in the URL so the view can be shared.
+   * `remembered` are the picks to remember: those this person made themselves, never the ones a shared
+   * link brought. Returns whether the view fits what a read takes.
+   */
   const applyView = useCallback(
-    (next: TFilterView): boolean => {
+    (next: TFilterView, remembered: TOpenFilterPicks, open = openFilters): boolean => {
       const personal = keepValidFilters(next.personal);
-      const appliedOpen = toAppliedOpenFilters(pickOpenFilters(openFilters, next.picks));
-      const isCut = personal.length >= MAX_DASHBOARD_FILTERS && next.personal.length > MAX_DASHBOARD_FILTERS;
-      if (isCut || appliedOpen.length + personal.length > MAX_DASHBOARD_FILTERS) {
+      const appliedOpen = toAppliedOpenFilters(resolveOpenFilters(open, next.picks));
+      const isOverCap =
+        personal.length >= MAX_DASHBOARD_FILTERS && next.personal.length > MAX_DASHBOARD_FILTERS;
+      if (isOverCap || appliedOpen.length + personal.length > MAX_DASHBOARD_FILTERS) {
         toast.error(t("workspace.analysis.dashboards.filter_limit_reached", { max: MAX_DASHBOARD_FILTERS }));
         return false;
       }
@@ -156,9 +171,9 @@ export const useDashboardViewFilters = ({
       }
       if (!isViewingAs) {
         writeStoredFilters(dashboardId, personal);
-        writeStoredOpenPicks(dashboardId, next.picks);
+        writeStoredOpenPicks(dashboardId, remembered);
       }
-      setChosenView({ personal, picks: next.picks });
+      setChosenView({ personal, picks: remembered });
       const params = writeOpenPicksToUrl(
         writeFiltersToUrl(new URLSearchParams(searchParams.toString()), personal),
         next.picks
@@ -171,25 +186,28 @@ export const useDashboardViewFilters = ({
   );
 
   const handleFiltersChange = useCallback(
-    (personal: TDashboardFilterState[]) => void applyView({ personal, picks }),
-    [applyView, picks]
+    (personal: TDashboardFilterState[]) => void applyView({ personal, picks }, chosenView.picks),
+    [applyView, chosenView.picks, picks]
   );
-  /** Change the person's own values of one Open filter; an empty list is All. */
+  /** Change the person's own values of one Open filter; an empty list is All. `false` when they do not fit. */
   const handleOpenPickChange = useCallback(
-    (id: string, values: string[]) =>
-      void applyView({ personal: personalFilters, picks: setOpenPick(openFilters, picks, id, values) }),
-    [applyView, openFilters, personalFilters, picks]
+    (id: string, values: string[]): boolean =>
+      applyView(
+        { personal: personalFilters, picks: setOpenPick(openFilters, picks, id, values) },
+        setOpenPick(openFilters, chosenView.picks, id, values)
+      ),
+    [applyView, chosenView.picks, openFilters, personalFilters, picks]
   );
-  /** Follow the editor's defaults of one Open filter again. */
+  /** Follow the editor's defaults of one Open filter again, as `saved` holds them by now. */
   const forgetOpenPick = useCallback(
-    (id: string) => {
-      const { [id]: _forgotten, ...rest } = picks;
-      applyView({ personal: personalFilters, picks: rest });
+    (id: string, saved: readonly TOpenDashboardFilter[]) => {
+      const without = ({ [id]: _forgotten, ...rest }: TOpenFilterPicks): TOpenFilterPicks => rest;
+      applyView({ personal: personalFilters, picks: without(picks) }, without(chosenView.picks), saved);
     },
-    [applyView, personalFilters, picks]
+    [applyView, chosenView.picks, personalFilters, picks]
   );
   /** Drop the person's own filters and put every Open filter back to its defaults. */
-  const clearFilters = useCallback(() => void applyView({ personal: [], picks: {} }), [applyView]);
+  const clearFilters = useCallback(() => void applyView({ personal: [], picks: {} }, {}), [applyView]);
 
   return {
     dateFilter,

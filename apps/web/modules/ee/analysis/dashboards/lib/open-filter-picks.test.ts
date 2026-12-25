@@ -58,6 +58,17 @@ describe("pickOpenFilters", () => {
   });
 });
 
+describe("pickOpenFilters over a read's budget", () => {
+  test("puts the last picks back to the defaults until all the values fit", () => {
+    const long = (letter: string) => Array.from({ length: 3 }, (_, index) => letter.repeat(900 + index));
+    const first = source(["Web"]);
+    const second = { ...source(["App"]), id: "clof000000000000000000008" };
+    const picked = pickOpenFilters([first, second], { [first.id]: long("a"), [second.id]: long("b") });
+    expect(picked.map(({ isChanged }) => isChanged)).toEqual([true, false]);
+    expect(picked[1].values).toEqual(["App"]);
+  });
+});
+
 describe("setOpenPick", () => {
   test("records a change, forgets it when it is the default again, and drops filters that are gone", () => {
     const filters = [source(["Web"])];
@@ -65,6 +76,8 @@ describe("setOpenPick", () => {
     expect(changed).toEqual({ [SOURCE]: ["App"] });
     expect(setOpenPick(filters, changed, SOURCE, [])).toEqual({ [SOURCE]: [] });
     expect(setOpenPick(filters, changed, SOURCE, ["Web"])).toEqual({});
+    // Ticked in another order, they are still the defaults.
+    expect(setOpenPick([source(["Web", "App"])], {}, SOURCE, ["App", "Web"])).toEqual({});
   });
 });
 

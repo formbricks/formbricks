@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { fn } from "storybook/test";
+import { OpenFilterChip } from "./components/open-filter-chip";
 import { ListTable } from "./index";
 
 const data = Array.from({ length: 100 }, (_, index) => ({
@@ -40,3 +41,27 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const Virtualized: Story = { args: { shouldVirtualizeRows: true, isExpanded: true } };
+
+/** An Open filter's chip as an editor sees it; open it to change the values or make them the default. */
+export const OpenFilter: Story = {
+  render: () => (
+    <OpenFilterChip
+      openFilter={{
+        id: "channel",
+        property: {
+          id: "channel",
+          label: "Channel",
+          valueType: "string",
+          ruleOperators: ["equals"],
+          options: ["App", "Email", "Web"].map((value) => ({ value, label: value })),
+        },
+        filter: { property: "channel", operator: "equals", values: ["Web"] },
+        defaultValues: ["App"],
+      }}
+      hint="Pinned for everyone. Your choice only changes your view."
+      onChange={fn()}
+      onRemove={fn()}
+      onMakeDefault={fn()}
+    />
+  ),
+};

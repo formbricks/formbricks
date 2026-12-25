@@ -42,8 +42,9 @@ export const groupFilterProperties = (
   return [...groups].map(([label, members]) => ({ label, properties: members }));
 };
 
+/** Whether two lists hold the same values, in whatever order they were ticked. */
 export const isSameValues = (a: readonly string[], b: readonly string[]): boolean =>
-  a.length === b.length && a.every((value, index) => value === b[index]);
+  a.length === b.length && a.every((value) => b.includes(value));
 
 /** One rule while its popover is open: the operator and what is picked or typed for it. */
 export type TRuleDraft = {
@@ -53,6 +54,10 @@ export type TRuleDraft = {
   /** A list operator's values. */
   values: string[];
 };
+
+/** Whether a popover still holds what it opened on, so closing it changes nothing. */
+export const isSameDraft = (a: TRuleDraft, b: TRuleDraft): boolean =>
+  a.operator === b.operator && a.value === b.value && isSameValues(a.values, b.values);
 
 /** The draft a rule's popover opens on: the rule being edited, or the property's first operator. */
 export const draftFromRule = (property: TFilterProperty, rule?: TTableFilter): TRuleDraft => {
