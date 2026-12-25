@@ -15,6 +15,7 @@ import {
   BrandKitNotFoundError,
   BrandKitsPlanRequiredError,
 } from "./kit-errors";
+import type { TBrandKitLookWithCss } from "./kit-look";
 import { brandKitImageKeys } from "./kit-storage";
 
 /**
@@ -130,9 +131,9 @@ export const duplicateBrandKit = async ({
             taken.map(({ name }) => name),
             BRAND_KIT_NAME_MAX_LENGTH
           ),
-          styling: rewrite(source.styling) ?? Prisma.DbNull,
-          logo: rewrite(source.logo) ?? Prisma.DbNull,
-          customCss: source.customCss ?? Prisma.DbNull,
+          styling: rewrite(source.styling as TBrandKitLookWithCss["styling"]) ?? Prisma.DbNull,
+          logo: rewrite(source.logo as TBrandKitLookWithCss["logo"]) ?? Prisma.DbNull,
+          customCss: (source.customCss as TBrandKitLookWithCss["customCss"]) ?? Prisma.DbNull,
           faviconUrl: rewrite(source.faviconUrl),
           linkPreviewImageUrl: rewrite(source.linkPreviewImageUrl),
           logoPlacement: source.logoPlacement,

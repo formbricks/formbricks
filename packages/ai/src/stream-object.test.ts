@@ -1,32 +1,19 @@
+/// <reference lib="dom.asynciterable" />
+import { type GeneratedObject, mocks, model } from "./__mocks__/object-setup";
+import { MockLanguageModelV3 } from "ai/test";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AIOutputTokenLimitError } from "./errors";
 import { streamObject } from "./stream-object";
 import type { TStreamObjectOptions } from "./types";
 
-interface OutputObjectOptions {
-  schema: TStreamObjectOptions["schema"];
-  name?: string;
-  description?: string;
-}
-
-const mocks = vi.hoisted(() => ({
-  streamText: vi.fn(),
-  getAiModel: vi.fn(),
-  outputObject: vi.fn((options: OutputObjectOptions) => ({ type: "object-output", ...options })),
-}));
-
-vi.mock("ai", () => ({
-  streamText: mocks.streamText,
-  Output: {
-    object: mocks.outputObject,
-  },
-}));
-
-vi.mock("./provider", () => ({
-  getAiModel: mocks.getAiModel,
-}));
-
 const schema = { type: "object" } as unknown as TStreamObjectOptions<{ title: string }>["schema"];
+
+const emptyStream = () =>
+  new ReadableStream<unknown>({
+    start(controller) {
+      controller.close();
+    },
+  });
 
 /**
  * Stands in for the SDK's StreamTextResult, recording the order in which the caller touches its
@@ -34,14 +21,14 @@ const schema = { type: "object" } as unknown as TStreamObjectOptions<{ title: st
  * correctness concern rather than a style one.
  */
 const createStreamResult = (
-  overrides: Partial<{ finishReason: string; usage: unknown; output: unknown }> = {}
+  overrides: Partial<Pick<GeneratedObject, "finishReason" | "usage" | "output">> = {}
 ) => {
   const accessOrder: string[] = [];
-  const partialOutputStream = Symbol("partialOutputStream");
+  const partialOutputStream = emptyStream();
 
   const result = {
     accessOrder,
-    partialOutputStreamToken: partialOutputStream,
+    originalStream: partialOutputStream,
     get partialOutputStream() {
       accessOrder.push("partialOutputStream");
       return partialOutputStream;
@@ -68,7 +55,7 @@ const createStreamResult = (
 describe("streamObject", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getAiModel.mockReturnValue({ provider: "test", modelId: "model" });
+    mocks.getAiModel.mockReturnValue(model);
   });
 
   test("calls the AI SDK with the configured model and an object output", async () => {
@@ -91,7 +78,7 @@ describe("streamObject", () => {
     expect(mocks.streamText).toHaveBeenCalledWith(
       expect.objectContaining({
         prompt: "Generate",
-        model: { provider: "test", modelId: "model" },
+        model,
         output: { type: "object-output", schema, name: "survey", description: "A generated survey" },
       })
     );
@@ -99,9 +86,9 @@ describe("streamObject", () => {
 
   test("applies wrapModel to the resolved model", async () => {
     mocks.streamText.mockReturnValueOnce(createStreamResult());
-    const wrapped = { provider: "wrapped", modelId: "model" };
+    const wrapped = new MockLanguageModelV3({ provider: "wrapped", modelId: "model" });
 
-    await streamObject({ schema, prompt: "Generate" }, undefined, () => wrapped as never);
+    await streamObject({ schema, prompt: "Generate" }, undefined, () => wrapped);
 
     expect(mocks.streamText).toHaveBeenCalledWith(expect.objectContaining({ model: wrapped }));
   });
@@ -116,7 +103,7 @@ describe("streamObject", () => {
 
     expect(streamResult.accessOrder[0]).toBe("partialOutputStream");
     expect(streamResult.accessOrder.filter((entry) => entry === "partialOutputStream")).toHaveLength(1);
-    expect(result.partialObjectStream).toBe(streamResult.partialOutputStreamToken);
+    expect(result.partialObjectStream).toBe(streamResult.originalStream);
   });
 
   test("completion resolves with the parsed output", async () => {
@@ -149,11 +136,11 @@ describe("streamObject", () => {
     // A provider 429 only ever reaches user code through onError; finishReason rejects with a bare
     // NoOutputGeneratedError that carries no status code, so classification off it always misses.
     const providerError = new Error("provider returned 429");
-    mocks.streamText.mockImplementationOnce((request: { onError: (e: { error: unknown }) => void }) => {
+    mocks.streamText.mockImplementationOnce((request) => {
       request.onError({ error: providerError });
       return {
         get partialOutputStream() {
-          return Symbol("partialOutputStream");
+          return emptyStream();
         },
         get finishReason() {
           return Promise.reject(new Error("No output generated"));
@@ -173,9 +160,9 @@ describe("streamObject", () => {
   });
 
   test("forwards onError to the caller's handler", async () => {
-    const callerOnError = vi.fn();
+    const callerOnError = vi.fn<NonNullable<TStreamObjectOptions["onError"]>>();
     const providerError = new Error("boom");
-    mocks.streamText.mockImplementationOnce((request: { onError: (e: { error: unknown }) => void }) => {
+    mocks.streamText.mockImplementationOnce((request) => {
       request.onError({ error: providerError });
       return createStreamResult();
     });

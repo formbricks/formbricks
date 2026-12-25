@@ -100,7 +100,7 @@ describe("POST /api/internal/surveys/import/stream", () => {
     mocks.getSession.mockResolvedValue({ user: { id: "user_1" }, expires: "2099-01-01" });
     mocks.authenticateRequest.mockResolvedValue({ apiKeyId: "key_1" });
     mocks.applyRateLimit.mockResolvedValue(undefined);
-    mocks.streamSurveyImport.mockImplementation(async () => new Response("{}\n"));
+    mocks.streamSurveyImport.mockImplementation(() => Promise.resolve(new Response("{}\n")));
   });
 
   test("answers 401 without a session", async () => {
@@ -234,7 +234,7 @@ describe("POST /api/internal/surveys/import/stream", () => {
 
   test("answers 429 when the same user starts a second import while one is running", async () => {
     const running = openStream();
-    mocks.streamSurveyImport.mockImplementationOnce(async () => running.response);
+    mocks.streamSurveyImport.mockImplementationOnce(() => Promise.resolve(running.response));
 
     const first = await post();
     const second = await post();
@@ -301,7 +301,7 @@ describe("POST /api/internal/surveys/import/stream", () => {
   });
 
   test("lets the user start again once they stop the import", async () => {
-    mocks.streamSurveyImport.mockImplementationOnce(async () => openStream().response);
+    mocks.streamSurveyImport.mockImplementationOnce(() => Promise.resolve(openStream().response));
 
     const stopped = await post();
     await stopped.body?.cancel();
@@ -314,7 +314,7 @@ describe("POST /api/internal/surveys/import/stream", () => {
 
   test("lets the user start again once they disconnect, though nothing reads or cancels the body", async () => {
     // What Next does when the client has already gone: it aborts the request and leaves the body be.
-    mocks.streamSurveyImport.mockImplementationOnce(async () => openStream().response);
+    mocks.streamSurveyImport.mockImplementationOnce(() => Promise.resolve(openStream().response));
     const client = new AbortController();
 
     const gone = await post(uploadForm(), {}, client.signal);
@@ -329,7 +329,7 @@ describe("POST /api/internal/surveys/import/stream", () => {
   test("answers 503 with Retry-After once every import slot is busy, and admits again after one ends", async () => {
     const running = Array.from({ length: SURVEY_IMPORT_MAX_IN_FLIGHT }, openStream);
     for (const { response } of running) {
-      mocks.streamSurveyImport.mockImplementationOnce(async () => response);
+      mocks.streamSurveyImport.mockImplementationOnce(() => Promise.resolve(response));
     }
     const asUser = (id: string) => {
       mocks.getSession.mockResolvedValueOnce({ user: { id }, expires: "2099-01-01" });

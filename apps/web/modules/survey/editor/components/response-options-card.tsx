@@ -16,10 +16,7 @@ import {
   type TSurveySchedulingConfig,
   getSurveySchedulingTimeLabel,
 } from "@/modules/survey/scheduling/lib/config";
-import {
-  createSurveySchedulingDateUtils,
-  toDateOnlySelection,
-} from "@/modules/survey/scheduling/lib/date-utils";
+import { createSurveySchedulingDateUtils } from "@/modules/survey/scheduling/lib/date-utils";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertTitle } from "@/modules/ui/components/alert";
 import { DatePicker } from "@/modules/ui/components/date-picker";
@@ -71,7 +68,7 @@ export const ResponseOptionsCard = ({
   locale,
 }: Readonly<ResponseOptionsCardProps>) => {
   const { t } = useTranslation();
-  const { toCalendarDate, getMinimumSurveySchedulingCalendarDate } = useMemo(
+  const { fromCalendarDate, toCalendarDate, getMinimumSurveySchedulingCalendarDate } = useMemo(
     () => createSurveySchedulingDateUtils(surveySchedulingConfig),
     [surveySchedulingConfig]
   );
@@ -217,8 +214,8 @@ export const ResponseOptionsCard = ({
     });
   }, [closeOn, publishOn, setLocalSurvey, toCalendarDate]);
 
-  const togglePublishOnDate = () => {
-    if (isPublishOnDateEnabled) {
+  const setPublishDate = (date: Date | null) => {
+    if (!date) {
       setLocalSurvey((currentSurvey) => ({
         ...currentSurvey,
         publishOn: null,
@@ -226,7 +223,7 @@ export const ResponseOptionsCard = ({
       return;
     }
 
-    const nextPublishOn = toDateOnlySelection(minPublishDate);
+    const nextPublishOn = fromCalendarDate(date);
     const nextPublishCalendarDate = toCalendarDate(nextPublishOn);
 
     setLocalSurvey((currentSurvey) => ({
@@ -240,18 +237,10 @@ export const ResponseOptionsCard = ({
     }));
   };
 
-  const toggleCloseOnDate = () => {
-    if (isCloseOnDateEnabled) {
-      setLocalSurvey((currentSurvey) => ({
-        ...currentSurvey,
-        closeOn: null,
-      }));
-      return;
-    }
-
+  const setCloseDate = (date: Date | null) => {
     setLocalSurvey((currentSurvey) => ({
       ...currentSurvey,
-      closeOn: toDateOnlySelection(minCloseDate),
+      closeOn: date ? fromCalendarDate(date) : null,
     }));
   };
 
@@ -352,7 +341,7 @@ export const ResponseOptionsCard = ({
         <AdvancedOptionToggle
           htmlId="publishSurveyOnDate"
           isChecked={isPublishOnDateEnabled}
-          onToggle={togglePublishOnDate}
+          onToggle={() => setPublishDate(isPublishOnDateEnabled ? null : minPublishDate)}
           title={t("workspace.surveys.edit.publish_survey_on_date")}
           description={t("workspace.surveys.edit.survey_will_be_published_at_midnight_cet", {
             time: surveySchedulingTimeLabel,
@@ -366,33 +355,15 @@ export const ResponseOptionsCard = ({
               value={publishOn}
               locale={locale}
               minDate={minPublishDate}
-              onClear={() => {
-                setLocalSurvey((currentSurvey) => ({
-                  ...currentSurvey,
-                  publishOn: null,
-                }));
-              }}
-              onChange={(date) => {
-                const nextPublishOn = toDateOnlySelection(date);
-                const nextPublishCalendarDate = toCalendarDate(nextPublishOn);
-
-                setLocalSurvey((currentSurvey) => ({
-                  ...currentSurvey,
-                  closeOn:
-                    currentSurvey.closeOn &&
-                    toCalendarDate(currentSurvey.closeOn).getTime() <= nextPublishCalendarDate.getTime()
-                      ? null
-                      : currentSurvey.closeOn,
-                  publishOn: nextPublishOn,
-                }));
-              }}
+              onClear={() => setPublishDate(null)}
+              onChange={setPublishDate}
             />
           </div>
         </AdvancedOptionToggle>
         <AdvancedOptionToggle
           htmlId="closeSurveyOnDate"
           isChecked={isCloseOnDateEnabled}
-          onToggle={toggleCloseOnDate}
+          onToggle={() => setCloseDate(isCloseOnDateEnabled ? null : minCloseDate)}
           title={t("workspace.surveys.edit.close_survey_on_date")}
           description={t("workspace.surveys.edit.survey_will_be_closed_at_midnight_cet", {
             time: surveySchedulingTimeLabel,
@@ -406,18 +377,8 @@ export const ResponseOptionsCard = ({
               value={closeOn}
               locale={locale}
               minDate={minCloseDate}
-              onClear={() => {
-                setLocalSurvey((currentSurvey) => ({
-                  ...currentSurvey,
-                  closeOn: null,
-                }));
-              }}
-              onChange={(date) => {
-                setLocalSurvey((currentSurvey) => ({
-                  ...currentSurvey,
-                  closeOn: toDateOnlySelection(date),
-                }));
-              }}
+              onClear={() => setCloseDate(null)}
+              onChange={setCloseDate}
             />
           </div>
         </AdvancedOptionToggle>

@@ -231,8 +231,9 @@ const tickSchedule = async (
   isWorkflowsEnabled: (organizationId: string) => Promise<boolean>
 ): Promise<{ started: number; skipped: number }> => {
   const logContext = { workflowId: schedule.workflowId, workspaceId: schedule.workspaceId };
-  const version = schedule.workflow.versions[0];
-  const trigger: TWorkflowExecutableDefinition["trigger"] | undefined = version?.definition.trigger;
+  const version: { id: string; definition: TWorkflowExecutableDefinition } | undefined =
+    schedule.workflow.versions[0];
+  const trigger = version?.definition.trigger;
   if (schedule.workflow.status !== "enabled" || trigger?.triggerType !== WORKFLOW_TRIGGERS.SCHEDULE) {
     // Enable, disable and archive keep the row in step; one that isn't belongs to nothing that fires.
     await prisma.workflowSchedule.deleteMany({

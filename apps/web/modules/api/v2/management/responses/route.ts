@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
+import type { TResponseData } from "@formbricks/types/responses";
 import { sendToPipeline } from "@/app/lib/pipelines";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
@@ -47,7 +48,7 @@ export const GET = async (request: NextRequest) =>
       }
 
       return responses.successResponse({
-        data: res.data.data.map((r) => ({ ...r, data: resolveStorageUrlsInObject(r.data) })),
+        data: res.data.data.map((r) => ({ ...r, data: resolveStorageUrlsInObject(r.data as TResponseData) })),
         meta: res.data.meta,
       });
     },

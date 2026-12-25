@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
 import { render } from "preact";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import type { TSurveyRendererLook } from "@formbricks/types/formbricks-surveys";
 import { renderSurveyInline } from "@/index";
 import {
@@ -147,10 +148,10 @@ describe("embedded survey", () => {
   });
 
   test("reports its display, its first answers and its end, and keeps the ending card on screen", async () => {
-    const onDisplayCreated = vi.fn();
-    const onResponseCreated = vi.fn();
-    const onFinished = vi.fn();
-    const onClose = vi.fn();
+    const onDisplayCreated = vi.fn<NonNullable<SurveyContainerProps["onDisplayCreated"]>>();
+    const onResponseCreated = vi.fn<NonNullable<SurveyContainerProps["onResponseCreated"]>>();
+    const onFinished = vi.fn<NonNullable<SurveyContainerProps["onFinished"]>>();
+    const onClose = vi.fn<NonNullable<SurveyContainerProps["onClose"]>>();
     // A preview skips the network but still reports the display, once the survey has somewhere to send it.
     renderSurvey(interceptSurvey(), {
       embedded: true,
@@ -176,7 +177,7 @@ describe("embedded survey", () => {
   test("never closes on a timer: past its auto-close, and on its ending card, it stays drawn", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const onClose = vi.fn();
+      const onClose = vi.fn<NonNullable<SurveyContainerProps["onClose"]>>();
       renderSurvey(interceptSurvey(), { embedded: true, onClose });
       await screen.findAllByText(HEADLINES[0]);
 
@@ -196,7 +197,7 @@ describe("embedded survey", () => {
   });
 
   test("a survey without an ending card reports its end and leaves nothing drawn", async () => {
-    const onFinished = vi.fn();
+    const onFinished = vi.fn<NonNullable<SurveyContainerProps["onFinished"]>>();
     renderSurvey(interceptSurvey({ endings: [] }), { embedded: true, onFinished });
     await screen.findAllByText(HEADLINES[0]);
 

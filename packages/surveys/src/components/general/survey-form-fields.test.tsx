@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { buildSurvey, i18n, navButton, renderSurvey, screen } from "./__fixtures__/rendered-survey";
 
 afterEach(cleanup);
@@ -28,7 +29,7 @@ const describedBy = (input: HTMLElement): string =>
 describe("Form fields question", () => {
   test("shows every field on one card and submits only the filled ones, by field id", async () => {
     const user = userEvent.setup({ delay: null });
-    const onResponse = vi.fn();
+    const onResponse = vi.fn<NonNullable<SurveyContainerProps["onResponse"]>>();
     renderSurvey(
       buildSurvey({
         elements: [
@@ -61,7 +62,7 @@ describe("Form fields question", () => {
 
   test("shows each error next to its field, and fixing one field leaves the others' errors", async () => {
     const user = userEvent.setup({ delay: null });
-    const onResponse = vi.fn();
+    const onResponse = vi.fn<NonNullable<SurveyContainerProps["onResponse"]>>();
     renderSurvey(
       buildSurvey({
         elements: [
@@ -114,7 +115,7 @@ describe("Form fields question", () => {
 
   test("takes a decimal number, and leaves out a field holding only spaces", async () => {
     const user = userEvent.setup({ delay: null });
-    const onResponse = vi.fn();
+    const onResponse = vi.fn<NonNullable<SurveyContainerProps["onResponse"]>>();
     renderSurvey(
       buildSurvey({
         elements: [form([field("size", "Size", { inputType: "number" }), field("note", "Note")])],
@@ -132,7 +133,7 @@ describe("Form fields question", () => {
   });
 
   test("a form without required fields can be left empty", async () => {
-    const onFinished = vi.fn();
+    const onFinished = vi.fn<NonNullable<SurveyContainerProps["onFinished"]>>();
     renderSurvey(buildSurvey({ elements: [form([field("a", "First"), field("b", "Second")])] }), {
       onFinished,
     });
@@ -145,7 +146,7 @@ describe("Form fields question", () => {
 
   test("going Back to a form the link filled in part keeps what the respondent typed", async () => {
     const user = userEvent.setup({ delay: null });
-    const onResponse = vi.fn();
+    const onResponse = vi.fn<NonNullable<SurveyContainerProps["onResponse"]>>();
     const note = { id: "note", type: "openText", headline: i18n("Anything else?"), required: false };
     renderSurvey(
       buildSurvey({

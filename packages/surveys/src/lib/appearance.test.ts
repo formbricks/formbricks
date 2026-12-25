@@ -9,10 +9,7 @@ const mockSystemDark = (matches: boolean) => {
     addEventListener: (_: string, listener: () => void) => listeners.add(listener),
     removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
   };
-  vi.stubGlobal(
-    "matchMedia",
-    vi.fn(() => query)
-  );
+  vi.stubGlobal("matchMedia", () => query);
   return {
     change: (next: boolean) => {
       query.matches = next;
@@ -66,7 +63,7 @@ describe("appearance", () => {
   });
 
   test("notifies subscribers until they unsubscribe", () => {
-    const listener = vi.fn();
+    const listener = vi.fn<Parameters<typeof subscribeToAppearance>[0]>();
     const unsubscribe = subscribeToAppearance(listener);
     setAppearance("dark");
     expect(listener).toHaveBeenLastCalledWith("dark");
@@ -76,7 +73,7 @@ describe("appearance", () => {
   });
 
   test("a survey removed from the page stops receiving appearance changes", () => {
-    const listener = vi.fn();
+    const listener = vi.fn<Parameters<typeof subscribeToAppearance>[0]>();
     let connected = true;
     subscribeToAppearance(listener, () => connected);
     setAppearance("dark");

@@ -12,12 +12,6 @@ import { type TAdvanceFromBlockInput, advanceFromBlock } from "./block-flow";
  * variables the flow decided out.
  */
 
-vi.mock("@/lib/i18n", () => ({
-  getLocalizedValue: vi.fn((value, language) =>
-    typeof value === "object" ? value[language] || value["default"] || "" : value
-  ),
-}));
-
 const computed = (storageKey: string, dataType: "number" | "string" | "date"): TLinkedEmbeddedField => ({
   field: {
     key: null,

@@ -37,10 +37,12 @@ describe("useRevokeMcpGrant", () => {
       { clients: [{ clientId: "client/a" }, { clientId: "client_b" }] },
       { clients: [{ clientId: "client_b" }] },
     ];
-    vi.mocked(global.fetch).mockImplementation(async (_url, init) =>
-      init?.method === "DELETE"
-        ? json({ data: { clientId: "client/a" } })
-        : json({ data: { isDashboardViewer: false, ...(lists.shift() ?? { clients: [] }) } })
+    vi.mocked(global.fetch).mockImplementation((_url, init) =>
+      Promise.resolve(
+        init?.method === "DELETE"
+          ? json({ data: { clientId: "client/a" } })
+          : json({ data: { isDashboardViewer: false, ...(lists.shift() ?? { clients: [] }) } })
+      )
     );
     const queryClient = newQueryClient();
 
@@ -59,13 +61,15 @@ describe("useRevokeMcpGrant", () => {
   // the list is read again after a failure too, so it shows what the server holds.
   test("refreshes the shown list when the revoke fails, which the server may still have committed", async () => {
     const lists = [{ clients: [{ clientId: "client/a" }] }, { clients: [] }];
-    vi.mocked(global.fetch).mockImplementation(async (_url, init) =>
-      init?.method === "DELETE"
-        ? new Response(JSON.stringify({ title: "Error", status: 500, detail: "Error", code: "internal" }), {
-            status: 500,
-            headers: { "Content-Type": "application/problem+json" },
-          })
-        : json({ data: { isDashboardViewer: false, ...(lists.shift() ?? { clients: [] }) } })
+    vi.mocked(global.fetch).mockImplementation((_url, init) =>
+      Promise.resolve(
+        init?.method === "DELETE"
+          ? new Response(JSON.stringify({ title: "Error", status: 500, detail: "Error", code: "internal" }), {
+              status: 500,
+              headers: { "Content-Type": "application/problem+json" },
+            })
+          : json({ data: { isDashboardViewer: false, ...(lists.shift() ?? { clients: [] }) } })
+      )
     );
     const queryClient = newQueryClient();
 

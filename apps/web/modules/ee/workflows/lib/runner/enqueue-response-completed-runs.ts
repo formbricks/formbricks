@@ -57,7 +57,8 @@ const loadEnabledWorkflowCandidates = async (
 
   const candidates: WorkflowMatchCandidate[] = [];
   for (const workflow of workflows) {
-    const publishedVersion = workflow.versions[0];
+    const publishedVersion: { id: string; definition: WorkflowMatchCandidate["definition"] } | undefined =
+      workflow.versions[0];
     if (!publishedVersion) {
       logger.warn(
         { ...logContext, workflowId: workflow.id, workspaceId },
@@ -65,7 +66,7 @@ const loadEnabledWorkflowCandidates = async (
       );
       continue;
     }
-    const definition: WorkflowMatchCandidate["definition"] = publishedVersion.definition;
+    const definition = publishedVersion.definition;
     if (!readResponseCompletedTriggerConfig(definition)) {
       logger.warn(
         { ...logContext, workflowId: workflow.id, workspaceId, workflowVersionId: publishedVersion.id },

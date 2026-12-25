@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { ApiClient } from "@/lib/api-client";
 import { serializeSurveyState } from "@/lib/response-payload";
 import { SurveyState } from "@/lib/survey-state";
 import { baseSurvey, makeProgress } from "./__fixtures__/survey-flow";
@@ -73,11 +74,16 @@ describe("getProgressSnapshot (ENG-6864)", () => {
 });
 
 describe("recoverResponseIdFromDisplay (ENG-6864)", () => {
-  const lookupReturning = (result: unknown) =>
-    ({ getResponseIdByDisplayId: vi.fn().mockResolvedValue(result) }) as never;
+  type PersistSnapshot = Parameters<typeof recoverResponseIdFromDisplay>[3];
+
+  const lookupReturning = (result: Awaited<ReturnType<ApiClient["getResponseIdByDisplayId"]>>) => {
+    const client = new ApiClient({ appUrl: "http://localhost", workspaceId: "ws1" });
+    vi.spyOn(client, "getResponseIdByDisplayId").mockResolvedValue(result);
+    return client;
+  };
 
   test("saves the found response ID only to the progress of the display that looked it up", async () => {
-    const persist = vi.fn().mockResolvedValue(undefined);
+    const persist = vi.fn<PersistSnapshot>().mockResolvedValue(undefined);
 
     await recoverResponseIdFromDisplay(
       new SurveyState("survey"),
@@ -90,12 +96,12 @@ describe("recoverResponseIdFromDisplay (ENG-6864)", () => {
   });
 
   test("clears the missing display only on the progress that still holds it", async () => {
-    const persist = vi.fn().mockResolvedValue(undefined);
+    const persist = vi.fn<PersistSnapshot>().mockResolvedValue(undefined);
 
     await recoverResponseIdFromDisplay(
       new SurveyState("survey"),
       "display-1",
-      lookupReturning({ ok: false, error: { status: 404 } }),
+      lookupReturning({ ok: false, error: { code: "not_found", message: "Display not found", status: 404 } }),
       persist
     );
 

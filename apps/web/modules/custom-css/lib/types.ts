@@ -1,5 +1,5 @@
 import type { Workspace } from "@formbricks/database/prisma-browser";
-import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import type { TLogo, TWorkspaceConfig, TWorkspaceStyling } from "@formbricks/types/workspace";
 import type { TOrganizationBranding } from "@/modules/ee/whitelabel/remove-branding/lib/organization-branding";
 
 /**
@@ -12,8 +12,9 @@ import type { TOrganizationBranding } from "@/modules/ee/whitelabel/remove-brand
 // presentation objects (including survey authoring) do not gain that unrelated required property.
 export type TWorkspaceWithoutCustomCss = Omit<
   Workspace,
-  "customCss" | "customCssPrevious" | "knowledgeGraphId"
+  "config" | "customCss" | "customCssPrevious" | "knowledgeGraphId"
 > & {
+  config: TWorkspaceConfig;
   styling: TWorkspaceStyling;
   logo: TLogo | null;
 } & TOrganizationBranding;

@@ -637,7 +637,7 @@ const compileFields = (
       policy: { blockExternalResources: options.blockExternalResources },
       sink: options.sink,
       keyframes: new Map(),
-      inheritedKeyframes: field.appearance === "dark" ? lightKeyframes : new Map(),
+      inheritedKeyframes: field.appearance === "dark" ? lightKeyframes : new Map<string, string>(),
       printedSelectorSize: 0,
       outputBudget: options.budget,
     };

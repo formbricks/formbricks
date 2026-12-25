@@ -7,7 +7,7 @@ import {
   makeUserState,
   pageViewAction,
 } from "@/tests/fixtures";
-import { createFakeRenderer, lastRender, openPage, settle } from "@/tests/page";
+import { type TEventHandler, createFakeRenderer, lastRender, openPage, settle } from "@/tests/page";
 import { workspaceWith } from "./__mocks__/shell-setup";
 
 describe("nonce", () => {
@@ -97,11 +97,11 @@ describe("events", () => {
   test("off() stops a handler, and a throwing handler does not stop the next one", async () => {
     window.formbricksSurveys = createFakeRenderer();
     const page = await openPage({ workspace: workspaceWith() });
-    const removed = vi.fn();
-    const throwing = vi.fn(() => {
+    const removed = vi.fn<TEventHandler<"formbricks_action_tracked">>();
+    const throwing = vi.fn<TEventHandler<"formbricks_action_tracked">>(() => {
       throw new Error("host bug");
     });
-    const after = vi.fn();
+    const after = vi.fn<TEventHandler<"formbricks_action_tracked">>();
     page.formbricks.on("formbricks_action_tracked", removed);
     page.formbricks.on("formbricks_action_tracked", throwing);
     page.formbricks.on("formbricks_action_tracked", after);
@@ -121,7 +121,7 @@ describe("events", () => {
   test("a method called from inside a handler still runs", async () => {
     window.formbricksSurveys = createFakeRenderer();
     const page = await openPage({ workspace: workspaceWith() });
-    const tracked = vi.fn();
+    const tracked = vi.fn<TEventHandler<"formbricks_action_tracked">>();
     page.formbricks.on("formbricks_action_tracked", tracked);
     page.formbricks.on("formbricks_setup_successful", () => {
       void page.formbricks.track("checkout");
@@ -139,7 +139,7 @@ describe("events", () => {
     await page.setup();
     await settle();
 
-    const late = vi.fn();
+    const late = vi.fn<TEventHandler<"formbricks_setup_successful">>();
     page.formbricks.on("formbricks_setup_successful", late);
     await page.setup();
     await settle();
@@ -156,11 +156,11 @@ describe("events", () => {
 
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => Promise.reject(new TypeError("offline")))
+      vi.fn<typeof fetch>(() => Promise.reject(new TypeError("offline")))
     );
     await page.setup({ workspaceId: "clotherworkspace000000000", force: true });
     await settle();
-    const late = vi.fn();
+    const late = vi.fn<TEventHandler<"formbricks_setup_successful">>();
     page.formbricks.on("formbricks_setup_successful", late);
 
     expect(late).not.toHaveBeenCalled();
@@ -169,7 +169,7 @@ describe("events", () => {
   test("a formbricks_setup_successful subscriber added from a dataLayer push is called once", async () => {
     window.formbricksSurveys = createFakeRenderer();
     const page = await openPage({ workspace: workspaceWith() });
-    const late = vi.fn();
+    const late = vi.fn<TEventHandler<"formbricks_setup_successful">>();
     const dataLayer: Record<string, unknown>[] = [];
     dataLayer.push = (...entries) => {
       if (entries.some((entry) => entry.event === "formbricks_setup_successful")) {
@@ -187,12 +187,12 @@ describe("events", () => {
 
   test("a failed setup reaches on() and the dataLayer with its reason, and readiness is never replayed", async () => {
     const page = await openPage({ workspace: workspaceWith() });
-    const failed = vi.fn();
+    const failed = vi.fn<TEventHandler<"formbricks_setup_failed">>();
     page.formbricks.on("formbricks_setup_failed", failed);
 
     await page.setup({ appUrl: "" });
     await settle();
-    const late = vi.fn();
+    const late = vi.fn<TEventHandler<"formbricks_setup_successful">>();
     page.formbricks.on("formbricks_setup_successful", late);
 
     expect(failed).toHaveBeenCalledWith({ reason: "missing_field" });
@@ -213,7 +213,7 @@ describe("events", () => {
     await page.formbricks.track("checkout");
     await settle();
 
-    const debug = vi.fn();
+    const debug = vi.fn<TEventHandler<"formbricks_debug">>();
     page.formbricks.on("formbricks_debug", debug);
 
     expect(debug).toHaveBeenCalledWith(expect.objectContaining({ surveyId: "survey-1", outcome: "shown" }));
@@ -254,7 +254,9 @@ describe("logs", () => {
     // A setup the server refuses logs an error, which it shows.
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ code: "forbidden" }), { status: 403 })))
+      vi.fn<typeof fetch>(() =>
+        Promise.resolve(new Response(JSON.stringify({ code: "forbidden" }), { status: 403 }))
+      )
     );
     await page.setup();
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining("[ERROR] - Authorization error"));

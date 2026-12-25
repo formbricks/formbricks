@@ -1,6 +1,7 @@
 import type { TChartQuery, TMemberFilter } from "@formbricks/types/analysis";
 import { DATE_RANGE_PRESETS, isSubDayDateRangePreset, resolveDateRangePreset } from "@/lib/date-ranges";
 import { formatLocalDay } from "@/lib/utils/datetime";
+import { isUnknownArray } from "@/lib/utils/object";
 import { writeDashboardCookie } from "./dashboard-cookies";
 
 // The dashboard-level date filter sets the range of the "Collected at" time dimension, in place of the one
@@ -206,7 +207,7 @@ export const deserializeStoredDateFilter = (raw: string | null): TDashboardDateF
     return { type: "preset", value: filter.value };
   }
 
-  if (filter.type === "custom" && Array.isArray(filter.range) && filter.range.length === 2) {
+  if (filter.type === "custom" && isUnknownArray(filter.range) && filter.range.length === 2) {
     const [from, to] = filter.range;
     if (typeof from === "string" && typeof to === "string" && isValidCalendarDateRange(from, to)) {
       return { type: "custom", range: [from, to] };

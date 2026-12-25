@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 import { EMPTY_SIGNATURE, type SignatureValue } from "@formbricks/survey-ui";
-import { type SignatureDraft } from "../signature-answer";
+import { type SignatureDraft, type resolveSignatureAnswer } from "../signature-answer";
 
 export const STORED_URL = "/storage/ws1/private/surveys/survey1/elements/sig1/signature--fid--abc.png";
 
@@ -21,10 +21,14 @@ export const draftOf = (
   uploaded,
 });
 
-export const setup = (
-  overrides: Partial<{ exportPng: () => Promise<string | null>; uploadPng: () => Promise<string> }> = {}
-) => {
-  const exportPng = vi.fn(overrides.exportPng ?? (() => Promise.resolve("data:image/png;base64,AAAA")));
-  const uploadPng = vi.fn(overrides.uploadPng ?? (() => Promise.resolve(STORED_URL)));
+type SignatureCallbacks = Pick<Parameters<typeof resolveSignatureAnswer>[0], "exportPng" | "uploadPng">;
+
+export const setup = (overrides: Partial<SignatureCallbacks> = {}) => {
+  const exportPng = vi.fn<SignatureCallbacks["exportPng"]>(
+    overrides.exportPng ?? (() => Promise.resolve("data:image/png;base64,AAAA"))
+  );
+  const uploadPng = vi.fn<SignatureCallbacks["uploadPng"]>(
+    overrides.uploadPng ?? (() => Promise.resolve(STORED_URL))
+  );
   return { exportPng, uploadPng };
 };

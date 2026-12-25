@@ -161,14 +161,18 @@ beforeEach(() => {
   mocks.checkExternalUrlsPermission.mockResolvedValue(undefined);
   mocks.checkSpamProtectionPermission.mockResolvedValue(undefined);
   mocks.resolveSurveyActorContext.mockResolvedValue(ACTOR_CONTEXT);
-  mocks.updateSurvey.mockImplementation(async (survey: TSurvey) => ({ ...survey, updatedAt: new Date() }));
-  mocks.updateSurveyDraft.mockImplementation(async (survey: TSurvey) => ({
-    ...survey,
-    updatedAt: new Date(),
-  }));
+  mocks.updateSurvey.mockImplementation((survey: TSurvey) =>
+    Promise.resolve({ ...survey, updatedAt: new Date() })
+  );
+  mocks.updateSurveyDraft.mockImplementation((survey: TSurvey) =>
+    Promise.resolve({
+      ...survey,
+      updatedAt: new Date(),
+    })
+  );
   mocks.getSurveyCount.mockResolvedValue(2);
   mocks.getUserVisibleSurveyWhere.mockResolvedValue(VISIBLE_WHERE);
-  mocks.redactSurveySegmentForViewer.mockImplementation(async (survey: TSurvey) => survey);
+  mocks.redactSurveySegmentForViewer.mockImplementation((survey: TSurvey) => Promise.resolve(survey));
   mocks.assertNoAddedRestrictedSurveyReferences.mockResolvedValue(undefined);
 });
 

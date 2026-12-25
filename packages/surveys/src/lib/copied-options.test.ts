@@ -1,15 +1,9 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { type TResponseData } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { copyOptionsFrom } from "@formbricks/types/surveys/copied-options";
 import { getPageVisibility } from "./block-flow";
-
-vi.mock("@/lib/i18n", () => ({
-  getLocalizedValue: vi.fn((value, language) =>
-    typeof value === "object" ? value[language] || value["default"] || "" : value
-  ),
-}));
 
 /**
  * Copied options at runtime (ENG-6938): a question whose options are copied from an earlier one offers

@@ -46,10 +46,12 @@ describe("useUpdateMcpGrant", () => {
       { clients: [{ clientId: "client/a", permissions: { surveys: "write" } }] },
       { clients: [{ clientId: "client/a", permissions: { surveys: "read" } }] },
     ];
-    vi.mocked(global.fetch).mockImplementation(async (_url, init) =>
-      init?.method === "PATCH"
-        ? json({ data: { clientId: "client/a", permissions: { surveys: "read" } } })
-        : json({ data: { isDashboardViewer: false, ...(lists.shift() ?? { clients: [] }) } })
+    vi.mocked(global.fetch).mockImplementation((_url, init) =>
+      Promise.resolve(
+        init?.method === "PATCH"
+          ? json({ data: { clientId: "client/a", permissions: { surveys: "read" } } })
+          : json({ data: { isDashboardViewer: false, ...(lists.shift() ?? { clients: [] }) } })
+      )
     );
     const queryClient = newQueryClient();
 
@@ -78,10 +80,12 @@ describe("useUpdateMcpGrant", () => {
   // The client gives up after 15 s; the server, waiting behind a reconciling pass, can still commit.
   test("refreshes the shown list when the save never answers, which the server may still have committed", async () => {
     let listReads = 0;
-    vi.mocked(global.fetch).mockImplementation(async (_url, init) => {
-      if (init?.method === "PATCH") throw new TypeError("Failed to fetch");
+    vi.mocked(global.fetch).mockImplementation((_url, init) => {
+      if (init?.method === "PATCH") return Promise.reject(new TypeError("Failed to fetch"));
       listReads += 1;
-      return json({ data: { isDashboardViewer: false, clients: [{ clientId: "client_a" }] } });
+      return Promise.resolve(
+        json({ data: { isDashboardViewer: false, clients: [{ clientId: "client_a" }] } })
+      );
     });
     const queryClient = newQueryClient();
 
@@ -105,10 +109,12 @@ describe("useUpdateMcpGrant", () => {
       { clients: [{ clientId: "client_a", permissions: { surveys: "write" } }] },
       { clients: [{ clientId: "client_a", permissions: { surveys: "read" } }] },
     ];
-    vi.mocked(global.fetch).mockImplementation(async (_url, init) =>
-      init?.method === "PATCH"
-        ? problem(409, "mcp_grant_changed", "This MCP client's access changed elsewhere. Reload to see it.")
-        : json({ data: { isDashboardViewer: false, ...(lists.shift() ?? { clients: [] }) } })
+    vi.mocked(global.fetch).mockImplementation((_url, init) =>
+      Promise.resolve(
+        init?.method === "PATCH"
+          ? problem(409, "mcp_grant_changed", "This MCP client's access changed elsewhere. Reload to see it.")
+          : json({ data: { isDashboardViewer: false, ...(lists.shift() ?? { clients: [] }) } })
+      )
     );
     const queryClient = newQueryClient();
 
@@ -140,10 +146,12 @@ describe("useUpdateMcpGrant", () => {
     ["a 500, the save failed", 500, "mcp_grant_not_saved"],
   ])("on %s, refreshes the list", async (_case, status, code) => {
     let listReads = 0;
-    vi.mocked(global.fetch).mockImplementation(async (_url, init) => {
-      if (init?.method === "PATCH") return problem(status, code, "Refused");
+    vi.mocked(global.fetch).mockImplementation((_url, init) => {
+      if (init?.method === "PATCH") return Promise.resolve(problem(status, code, "Refused"));
       listReads += 1;
-      return json({ data: { isDashboardViewer: false, clients: [{ clientId: "client_a" }] } });
+      return Promise.resolve(
+        json({ data: { isDashboardViewer: false, clients: [{ clientId: "client_a" }] } })
+      );
     });
     const queryClient = newQueryClient();
 
