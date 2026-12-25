@@ -7,8 +7,8 @@ export const fetchTables = async (workspaceId: string, baseId: string) => {
     headers: { workspaceId },
     cache: "no-store",
   });
-  const resJson = await res.json();
-  return resJson.data as Promise<TIntegrationAirtableTables>;
+  const resJson: { data: TIntegrationAirtableTables } = await res.json();
+  return resJson.data;
 };
 
 export const authorize = async (workspaceId: string, apiHost: string): Promise<string> => {

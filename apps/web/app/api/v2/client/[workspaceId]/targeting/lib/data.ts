@@ -6,6 +6,7 @@ import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TJsWorkspaceStateActionClass, TJsWorkspaceStateWorkspaceSetting } from "@formbricks/types/js";
+import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import {
   MAX_TARGETING_SURVEYS,
   getInteractionRefresh,
@@ -192,7 +193,8 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
     // Only the workspace CSS: a survey's own CSS comes with the survey when it is fetched.
     const customCss = await resolveRespondentCustomCss({
       workspaceCustomCss: workspaceData.defaultBrandKit.customCss,
-      allowStyleOverwrite: workspaceData.defaultBrandKit.styling?.allowStyleOverwrite,
+      allowStyleOverwrite: (workspaceData.defaultBrandKit.styling as TWorkspaceStyling | null)
+        ?.allowStyleOverwrite,
       surveys: [],
     });
 

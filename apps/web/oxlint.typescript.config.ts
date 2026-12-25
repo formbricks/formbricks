@@ -5,14 +5,14 @@ export const typescriptOverrides: OxlintOverride[] = [
   {
     /*
      * The type-aware half of typescript-eslint's recommendedTypeChecked runs here at "error"
-     * (the `next` tier). The rules below that are "off" still have a backlog, counted when they
-     * were turned on (ENG-7329); each is promoted when its count reaches zero.
+     * (the `next` tier). Rules with a backlog start at "off". Later overrides enable each rule
+     * for the files that have cleared its backlog (ENG-7329).
      */
     files: ["**/*.{ts,tsx,mts,cts}"],
     rules: {
       // 1,807: mostly test mocks typed through vi.fn() without a signature.
       "typescript/no-unsafe-assignment": "off",
-      // 1,446, nearly all in tests.
+      // Only tests and Playwright still have a backlog (ENG-8582).
       "typescript/no-unsafe-member-access": "off",
       // Only tests still have a backlog (ENG-7413).
       "typescript/no-unsafe-argument": "off",
@@ -75,10 +75,13 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/no-unsafe-assignment": "error" },
   },
   {
-    // Check arguments in source files while tests still have a backlog (ENG-7413).
+    // Check arguments and member access in source files (ENG-7413, ENG-8582).
     files: ["**/*.{ts,tsx,mts,cts}"],
     excludeFiles: [...TEST_FILES, "**/playwright/**"],
-    rules: { "typescript/no-unsafe-argument": "error" },
+    rules: {
+      "typescript/no-unsafe-argument": "error",
+      "typescript/no-unsafe-member-access": "error",
+    },
   },
   {
     // Unit tests and mocks in lib/, lingodotdev/ and the web root (ENG-8001).

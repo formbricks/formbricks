@@ -5,6 +5,7 @@ import { isUniqueConstraintError } from "@formbricks/database/errors";
 import { logger } from "@formbricks/logger";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import {
+  type TWorkflowDefinition,
   type TWorkflowTriggerRunPayload,
   type TWorkflowWebhookPayload,
   WEBHOOK_IDEMPOTENCY_KEY_MAX_LENGTH,
@@ -159,7 +160,7 @@ const isCallable = (workflow: TLoadedWorkflow | null, token: string): workflow i
     matches &&
     workflow !== null &&
     workflow.status !== "archived" &&
-    workflow.definition?.trigger?.triggerType === WORKFLOW_TRIGGERS.WEBHOOK
+    (workflow.definition as TWorkflowDefinition | null)?.trigger?.triggerType === WORKFLOW_TRIGGERS.WEBHOOK
   );
 };
 

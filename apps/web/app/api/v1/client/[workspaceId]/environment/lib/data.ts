@@ -10,6 +10,7 @@ import {
   TJsWorkspaceStateSurvey,
   TJsWorkspaceStateWorkspaceSetting,
 } from "@formbricks/types/js";
+import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { SDK_SURVEY_LIMIT } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { loggableError } from "@/lib/utils/loggable-error";
@@ -199,7 +200,8 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
     // another brand kit, that kit's in the survey (`brandKitCustomCss`, ADR-0067).
     const customCss = await resolveRespondentCustomCss({
       workspaceCustomCss: workspaceData.defaultBrandKit.customCss,
-      allowStyleOverwrite: workspaceData.defaultBrandKit.styling?.allowStyleOverwrite,
+      allowStyleOverwrite: (workspaceData.defaultBrandKit.styling as TWorkspaceStyling | null)
+        ?.allowStyleOverwrite,
       ...toRespondentCssInputs(appSurveys, workspaceData.defaultBrandKitId),
     });
 
