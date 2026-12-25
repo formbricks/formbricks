@@ -1,8 +1,10 @@
+import { makeLogger } from "../../__mocks__/logger";
 import { beforeEach, vi } from "vitest";
-import type { WorkflowRowWithLastRun, WorkflowsLogger } from "../../services/ports";
+import type { WorkflowRowWithLastRun } from "../../services/ports";
 import type { WorkflowsService } from "../../services/workflows.service";
 import type { AuthorizedWorkspace, WorkflowApiContext } from "../context";
 import { createWorkflowsHandlers } from "../workflows.handlers";
+import { makeAccessChecks } from "./access-checks";
 
 export const surveyId = "cm9zr4q7i000108l84gozfggr";
 export const workspaceId = "cm9zr4mps000008l8btfy1vtz";
@@ -77,10 +79,9 @@ export const readJson = async <T>(res: Response): Promise<T> => (await res.json(
 
 export const authorizeAllow = vi.fn<WorkflowApiContext["authorize"]>();
 export const verifyTriggerSurvey = vi.fn<WorkflowApiContext["verifyTriggerSurvey"]>();
-export const verifyRecipientsAllowed = vi.fn<WorkflowApiContext["verifyRecipientsAllowed"]>();
-export const listUnreadableSurveyIds = vi.fn<WorkflowApiContext["listUnreadableSurveyIds"]>();
-export const loadCreateInviteChecks = vi.fn<WorkflowApiContext["loadCreateInviteChecks"]>();
-export const logger: WorkflowsLogger = { warn: vi.fn(), error: vi.fn() };
+export const { verifyRecipientsAllowed, listUnreadableSurveyIds, loadCreateInviteChecks } =
+  makeAccessChecks();
+export const logger = makeLogger();
 
 export const authorized: AuthorizedWorkspace = { workspaceId, organizationId: "cm9zr5org00000000000000000" };
 
@@ -107,7 +108,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   authorizeAllow.mockResolvedValue(authorized);
   verifyTriggerSurvey.mockResolvedValue({ surveyExists: true, missingEndingCardIds: [] });
-  verifyRecipientsAllowed.mockResolvedValue({ disallowedEmails: [] });
-  listUnreadableSurveyIds.mockResolvedValue([]);
-  loadCreateInviteChecks.mockResolvedValue({ surveys: [], isContactsEnabled: true });
+  verifyRecipientsAllowed.mockReset();
+  listUnreadableSurveyIds.mockReset();
+  loadCreateInviteChecks.mockReset();
 });

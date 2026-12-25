@@ -111,8 +111,8 @@ describe("sendSurveyNotices", () => {
     vi.setSystemTime(NOW);
     vi.mocked(runSweepTransaction).mockImplementation(((fn: (tx: unknown) => unknown) => fn(TX)) as never);
     vi.mocked(readDatabaseClock).mockResolvedValue(NOW);
-    vi.mocked(claimRetentionNotice).mockImplementation(async (_tx, target) =>
-      "surveyId" in target ? `token-${target.surveyId}` : null
+    vi.mocked(claimRetentionNotice).mockImplementation((_tx, target) =>
+      Promise.resolve("surveyId" in target ? `token-${target.surveyId}` : null)
     );
     vi.mocked(markRetentionNoticeDelivered).mockResolvedValue(true);
     vi.mocked(sendSurveyRetentionNoticeEmail).mockResolvedValue(true);
@@ -226,8 +226,11 @@ describe("sendSurveyNotices", () => {
   });
 
   test("skips only the notices of a policy changed since its run read it, and reports it", async () => {
-    vi.mocked(lockUnchangedRetentionPolicy).mockImplementation(async (_tx, snapshot) => {
-      if (snapshot.entity === "responses") throw new RetentionPolicyChangedError("responses");
+    vi.mocked(lockUnchangedRetentionPolicy).mockImplementation((_tx, snapshot) => {
+      if (snapshot.entity === "responses") {
+        return Promise.reject(new RetentionPolicyChangedError("responses"));
+      }
+      return Promise.resolve();
     });
     const alice = person("alice");
 
@@ -305,9 +308,9 @@ describe("sendSurveyNotices", () => {
     const bob = person("bob");
     const end = Date.now() + 1000;
     // The first batch's claims run out the clock: the second batch isn't claimed, and nobody is emailed.
-    vi.mocked(claimRetentionNotice).mockImplementation(async (_tx, target) => {
+    vi.mocked(claimRetentionNotice).mockImplementation((_tx, target) => {
       vi.setSystemTime(end);
-      return "surveyId" in target ? `token-${target.surveyId}` : null;
+      return Promise.resolve("surveyId" in target ? `token-${target.surveyId}` : null);
     });
 
     await sendSurveyNotices(

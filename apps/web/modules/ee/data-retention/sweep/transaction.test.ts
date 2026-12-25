@@ -130,7 +130,9 @@ describe("actOnTarget", () => {
   });
 
   test("returns what the action returns", async () => {
-    await expect(actOnTarget({ policy }, "clsrv", async () => "archived")).resolves.toBe("archived");
+    await expect(actOnTarget({ policy }, "clsrv", () => Promise.resolve("archived"))).resolves.toBe(
+      "archived"
+    );
   });
 
   test("keeps a target's failure to that target: logged, reported to the run, undefined for the loop", async () => {
@@ -138,9 +140,7 @@ describe("actOnTarget", () => {
     const onTargetFailure = vi.fn();
 
     await expect(
-      actOnTarget({ policy, onTargetFailure }, "clsrv", async () => {
-        throw failure;
-      })
+      actOnTarget({ policy, onTargetFailure }, "clsrv", () => Promise.reject(failure))
     ).resolves.toBeUndefined();
     expect(onTargetFailure).toHaveBeenCalledOnce();
     expect(logger.error).toHaveBeenCalledWith(
@@ -156,9 +156,7 @@ describe("actOnTarget", () => {
 
   test("still stops the run when the policy changed", async () => {
     await expect(
-      actOnTarget({ policy }, "clsrv", async () => {
-        throw new RetentionPolicyChangedError("surveys");
-      })
+      actOnTarget({ policy }, "clsrv", () => Promise.reject(new RetentionPolicyChangedError("surveys")))
     ).rejects.toBeInstanceOf(RetentionPolicyChangedError);
     expect(logger.error).not.toHaveBeenCalled();
   });

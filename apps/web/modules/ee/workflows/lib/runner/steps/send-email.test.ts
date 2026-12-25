@@ -16,8 +16,8 @@ import type { WorkflowRunEnvironment } from "../run-environment";
 import { sendEmailStepExecutor } from "./send-email";
 
 const { buildResponseHtml, buildFixedHtml, loggerWarn } = vi.hoisted(() => ({
-  buildResponseHtml: vi.fn(async () => "<html>response</html>"),
-  buildFixedHtml: vi.fn(async () => "<html>fixed</html>"),
+  buildResponseHtml: vi.fn(() => Promise.resolve("<html>response</html>")),
+  buildFixedHtml: vi.fn(() => Promise.resolve("<html>fixed</html>")),
   loggerWarn: vi.fn(),
 }));
 

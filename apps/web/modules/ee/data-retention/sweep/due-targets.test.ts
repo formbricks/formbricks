@@ -54,10 +54,10 @@ const scan = { keyOf: (item: TTarget) => item.id, stepOf: (item: TTarget) => ite
 /** A paged reader over `pages`, recording the key each read started after. */
 const pagesOf = (pages: TTarget[][], onRead?: () => void) => {
   const afterKeys: (string | undefined)[] = [];
-  const readPage = vi.fn(async (_tx: unknown, afterKey: string | undefined) => {
+  const readPage = vi.fn((_tx: unknown, afterKey: string | undefined) => {
     afterKeys.push(afterKey);
     onRead?.();
-    return pages[afterKeys.length - 1] ?? [];
+    return Promise.resolve(pages[afterKeys.length - 1] ?? []);
   });
   return { readPage, afterKeys };
 };

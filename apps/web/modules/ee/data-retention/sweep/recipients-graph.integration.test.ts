@@ -24,7 +24,7 @@ import { resolveSurveyNoticeRecipients } from "./recipients";
 // The RBAC entitlement is a licence check; changing visibility needs it, so it is granted.
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getAccessControlPermission: vi.fn(async () => true),
+  getAccessControlPermission: vi.fn(() => Promise.resolve(true)),
 }));
 
 // Lets the test make the endpoint's in-request projection fail; the backfill and the outbox keep the real

@@ -3,6 +3,9 @@ import type {
   WorkflowDelegate,
   WorkflowRowWithLastRun,
   WorkflowRunDelegate,
+  WorkflowSampleDelegate,
+  WorkflowScheduleDelegate,
+  WorkflowScheduleRunDelegate,
   WorkflowVersionDelegate,
   WorkflowsDb,
   WorkflowsTransaction,
@@ -74,16 +77,25 @@ const workflowRun = { findMany: runFindMany, findUnique: runFindUnique, create: 
 export const transaction: WorkflowsTransaction = {
   workflow,
   workflowVersion,
-  workflowSchedule: { upsert: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
-  workflowRun: { findFirst: vi.fn(() => Promise.resolve(null)) },
-  $executeRaw: vi.fn(),
-  $queryRaw: vi.fn(),
+  workflowSchedule: {
+    upsert: vi.fn<WorkflowScheduleDelegate["upsert"]>(),
+    deleteMany: vi.fn<WorkflowScheduleDelegate["deleteMany"]>(),
+    count: vi.fn<WorkflowScheduleDelegate["count"]>(),
+  },
+  workflowRun: { findFirst: vi.fn<WorkflowScheduleRunDelegate["findFirst"]>(() => Promise.resolve(null)) },
+  $executeRaw: vi.fn<WorkflowsTransaction["$executeRaw"]>(),
+  $queryRaw: () => {
+    throw new Error("Unexpected raw query in the mocked transaction");
+  },
 };
 const prisma: WorkflowsDb = {
   workflow,
   workflowVersion,
   workflowRun,
-  workflowSample: { findUnique: vi.fn(), upsert: vi.fn() },
+  workflowSample: {
+    findUnique: vi.fn<WorkflowSampleDelegate["findUnique"]>(),
+    upsert: vi.fn<WorkflowSampleDelegate["upsert"]>(),
+  },
   $transaction: (fn) => fn(transaction),
 };
 

@@ -289,18 +289,20 @@ describe("useWorkflowSurveyEndings", () => {
 
   test("shares one fetch of the survey with the Create invite panel", async () => {
     const fetchMock = vi.mocked(global.fetch);
-    fetchMock.mockImplementation(async () =>
-      jsonResponse({
-        data: {
-          id: "survey_1",
-          type: "link",
-          archivedAt: null,
-          defaultLanguage: "en",
-          embeddedFields: [],
-          blocks: [{ elements: [{ id: "q1", headline: { en: "How was it?" } }] }],
-          endings: [{ id: "end_1", type: "endScreen", headline: { en: "Thanks" } }],
-        },
-      })
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(
+        jsonResponse({
+          data: {
+            id: "survey_1",
+            type: "link",
+            archivedAt: null,
+            defaultLanguage: "en",
+            embeddedFields: [],
+            blocks: [{ elements: [{ id: "q1", headline: { en: "How was it?" } }] }],
+            endings: [{ id: "end_1", type: "endScreen", headline: { en: "Thanks" } }],
+          },
+        })
+      )
     );
 
     const { result } = renderHook(
