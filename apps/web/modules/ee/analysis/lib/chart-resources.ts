@@ -60,6 +60,9 @@ export const toAppChartData = (data: TV3ChartData): TAppChartData => ({
   keyDrivers: data.keyDrivers,
 });
 
+/** The same result as the chart builder keeps it, with the rows under `data`. */
+export const toBuilderChartData = ({ rows, ...result }: TAppChartData) => ({ ...result, data: rows });
+
 /** A date range to read a chart for: a preset, `all-time`, or two ISO calendar dates. */
 export type TChartDateRangeInput = string | { from: string; to: string };
 

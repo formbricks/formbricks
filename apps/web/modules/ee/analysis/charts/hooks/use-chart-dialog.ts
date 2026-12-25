@@ -26,6 +26,7 @@ import {
   getChartData,
   updateChart,
 } from "@/modules/ee/analysis/lib/api-client";
+import { toBuilderChartData } from "@/modules/ee/analysis/lib/chart-resources";
 import { chartKeys, dashboardKeys } from "@/modules/ee/analysis/lib/query";
 import type {
   AnalyticsResponse,
@@ -162,16 +163,7 @@ export function useChartDialog({
         // The server-rewritten effective query, so the renderer's xAxisKey matches the returned data
         // columns (e.g. valueText → valueId for single-select).
         loadedChartRef.current = { type: chartType, query: result.query };
-        setChartData({
-          query: result.query,
-          chartType,
-          data: result.rows,
-          comparison: result.comparison,
-          table: result.table,
-          ...(result.optionLabels ? { optionLabels: result.optionLabels } : {}),
-          ...(result.fieldLabels ? { fieldLabels: result.fieldLabels } : {}),
-          ...(result.memberLabels ? { memberLabels: result.memberLabels } : {}),
-        });
+        setChartData({ ...toBuilderChartData(result), chartType });
       } catch (error: unknown) {
         if (cancelled) return;
         const message = getChartApiErrorMessage(error, t("workspace.analysis.charts.failed_to_load_chart"));

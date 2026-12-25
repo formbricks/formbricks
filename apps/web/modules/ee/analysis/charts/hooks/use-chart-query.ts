@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import type { TV3ChartComparison, TV3KeyDrivers, TV3ResponseTable } from "@/app/api/v3/charts/lib/resources";
 import { getChartApiErrorMessage, previewChart } from "@/modules/ee/analysis/lib/api-client";
+import { toBuilderChartData } from "@/modules/ee/analysis/lib/chart-resources";
 import type { TChartDataRow, TChartLabelMaps, TChartType } from "@/modules/ee/analysis/types/analysis";
 
 export interface QueryResult extends TChartLabelMaps {
@@ -84,16 +85,7 @@ export function useChartQuery(
       // columns (e.g. valueText → valueId after a single-select rewrite).
       setChartData(result.rows);
       setQuery(result.query);
-      return {
-        query: result.query,
-        data: result.rows,
-        comparison: result.comparison,
-        table: result.table,
-        keyDrivers: result.keyDrivers,
-        ...(result.optionLabels ? { optionLabels: result.optionLabels } : {}),
-        ...(result.fieldLabels ? { fieldLabels: result.fieldLabels } : {}),
-        ...(result.memberLabels ? { memberLabels: result.memberLabels } : {}),
-      };
+      return toBuilderChartData(result);
     } catch (err: unknown) {
       if (seq !== runSeqRef.current) return null;
       setError(getChartApiErrorMessage(err, t("workspace.analysis.charts.failed_to_execute_query")));
