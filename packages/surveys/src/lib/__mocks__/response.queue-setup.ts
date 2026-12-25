@@ -39,6 +39,7 @@ export const getSurveyState: () => SurveyState = () => ({
   inviteToken: null,
   distributionId: null,
   restoredFromProgress: false,
+  responseOwnerUnproven: false,
   shouldCreateResponseFromState: false,
   responseAcc: { finished: false, data: {}, ttc: {}, variables: {} },
   updateResponseId: vi.fn(),

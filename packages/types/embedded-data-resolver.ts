@@ -64,6 +64,14 @@ export type TClientEmbeddedValueResponse = Pick<
 >;
 
 /**
+ * What an **ending** can read (ENG-6864): the mid-survey slice plus the `id` the server acknowledged
+ * for this response. Only `id` is added — `finished`, `createdAt` and the rest stay absent, because
+ * an ending still renders from what the browser holds, and the server-minted id is the one persisted
+ * field the browser is reliably told about.
+ */
+export type TEndingEmbeddedValueResponse = TClientEmbeddedValueResponse & Pick<TEmbeddedValueResponse, "id">;
+
+/**
  * What a reserved-catalog accessor may return. Confined to scalars and `Date` on purpose: an entry
  * that could return `meta` or `data` wholesale would leak objects into the value maps, and the
  * compiler stops that here rather than a runtime check discovering it per response.
@@ -81,6 +89,11 @@ export type TReservedFieldRawValue = string | number | boolean | Date | null | u
  * survey can only list fields the renderer can actually resolve at that moment (ENG-1840), and
  * {@link projectClientReservedValues} is the seam that enforces it. Server-side readers — exports,
  * filters, summaries — ignore this and read the whole catalog, because by then everything is known.
+ *
+ * Endings are the one exception, and it is spelled as `readOnEnding` on a `server` entry rather than
+ * as a fourth value here: `responseId` is still only knowable once the server acknowledges it, so
+ * "when" has not changed — what changed is that an ending may recall it from that acknowledgment
+ * (see {@link listEndingReservedEntries}, ENG-6864).
  */
 export type TReservedFieldAvailability = "client" | "server" | "both";
 
@@ -202,6 +215,14 @@ export interface TServerReservedFieldCatalogEntry extends TReservedFieldCatalogE
    * captured" by the resolver rather than crashing the caller.
    */
   read: (response: TEmbeddedValueResponse) => TReservedFieldRawValue;
+  /**
+   * Present only on a server entry an **ending** may recall (ending copy and the redirect URL),
+   * reading from the id the server acknowledged for this response (ENG-6864). Absent means the entry
+   * stays server-only everywhere. Typed against {@link TEndingEmbeddedValueResponse}, so it cannot
+   * read anything beyond the mid-survey slice and `id`. Declared only on the server variant: a client
+   * entry is already readable on an ending.
+   */
+  readOnEnding?: (response: TEndingEmbeddedValueResponse) => TReservedFieldRawValue;
 }
 
 /**
@@ -403,9 +424,13 @@ export const RESERVED_FIELD_CATALOG: readonly TReservedFieldCatalogEntry[] = [
   },
   /**
    * responseId/surveyId are `server` by decision, not by limitation — a client does know its survey
-   * id. Internal identifiers have no business being recalled into copy a respondent reads, and
-   * `availability` is what the mid-survey pickers filter on. They stay in the catalog because
+   * id. Internal identifiers have no business being recalled into copy a respondent reads mid-survey,
+   * and `availability` is what the mid-survey pickers filter on. They stay in the catalog because
    * server-side readers (exports, filters, webhooks) legitimately want them as columns.
+   *
+   * `responseId` alone carries `readOnEnding` (ENG-6864, reversing ENG-1840 for endings only): on an
+   * ending the response is finished and the browser holds the acknowledged id, so a respondent can
+   * carry it to another system to join records. `surveyId` stays server-only — nobody asked.
    */
   {
     name: "responseId",
@@ -415,6 +440,7 @@ export const RESERVED_FIELD_CATALOG: readonly TReservedFieldCatalogEntry[] = [
     display: "none",
     capturedWhen: { kind: "always" },
     read: (r) => r.id,
+    readOnEnding: (r) => r.id,
   },
   {
     name: "surveyId",
@@ -1153,6 +1179,49 @@ export const projectClientReservedValues = (
   );
 
 /**
+ * How an **ending** reads one reserved entry (ENG-6864), or `undefined` when an ending may not read it:
+ * a client entry through its own `read` (the ending slice extends the client one), a `server` entry
+ * only through `readOnEnding`. The single source of "an ending may read this entry", shared by
+ * {@link isEndingReadableEntry}, {@link listEndingReservedEntries} and
+ * {@link projectEndingReservedValues}, so the picker and the renderer cannot drift apart.
+ */
+const getEndingAccessor = (
+  entry: TReservedFieldCatalogEntry
+): ((response: TEndingEmbeddedValueResponse) => TReservedFieldRawValue) | undefined =>
+  entry.availability === "server" ? entry.readOnEnding : entry.read;
+
+/** Whether an ending may offer and recall this reserved entry (see {@link getEndingAccessor}). */
+export const isEndingReadableEntry = (entry: TReservedFieldCatalogEntry): boolean =>
+  getEndingAccessor(entry) !== undefined;
+
+/**
+ * The **ending** counterpart of {@link projectClientReservedValues} (ENG-6864): everything a client
+ * projects mid-survey, plus each `server` entry's `readOnEnding` value read from the id the server
+ * acknowledged for **this** response.
+ *
+ * `acknowledgedResponseId` is `null`/`undefined` until the acknowledgment arrives (slow network,
+ * offline, preview). Then no ending-only key is emitted at all, so a recall token falls through to
+ * the author's fallback — the ending never waits for the id. A server entry's full `read` is never
+ * invoked, with or without an id.
+ *
+ * Pass entries already filtered by {@link dropShadowedReservedEntries}, as for the mid-survey
+ * projection, so a declared `responseId` keeps owning the name.
+ */
+export const projectEndingReservedValues = (
+  entries: readonly TReservedFieldCatalogEntry[],
+  response: TClientEmbeddedValueResponse,
+  acknowledgedResponseId: string | null | undefined
+): Record<string, string | number> => {
+  if (!acknowledgedResponseId) return projectClientReservedValues(entries, response);
+
+  const endingEntries = entries.flatMap((entry) => {
+    const read = getEndingAccessor(entry);
+    return read ? [{ ...entry, read }] : [];
+  });
+  return projectEntries(endingEntries, { ...response, id: acknowledgedResponseId });
+};
+
+/**
  * **The grandfather rule, second half.** Reserved values go in FIRST so `responseData` spreads over
  * them and wins on every colliding key.
  *
@@ -1315,6 +1384,9 @@ export const listShadowingNames = (
  * Only the availability gate is the picker's own; the shadow gate is shared with the value maps,
  * which is the whole point of it being a separate function.
  *
+ * `readOnEnding` is deliberately not consulted: `responseId` stays out of every mid-survey picker,
+ * since the id can arrive after the next block renders. Endings use {@link listEndingReservedEntries}.
+ *
  * Pass the survey's declared storage keys (ingested fields, variables and element ids) as
  * `declaredStorageKeys`.
  */
@@ -1326,6 +1398,23 @@ export const listMidSurveyReservedEntries = (
     entries.filter((entry) => entry.availability !== "server"),
     declaredStorageKeys
   );
+
+/**
+ * Which reserved entries an **ending** may offer and recall for one survey (ENG-6864): everything
+ * {@link listMidSurveyReservedEntries} offers, plus the `server` entries that carry `readOnEnding`
+ * (today only `responseId`). The same shadow gate applies, so a survey declaring its own
+ * `responseId` keeps recalling its declared value.
+ *
+ * Used by the editor picker (ending cards and redirect-URL endings only). The renderer projects the
+ * values with {@link projectEndingReservedValues}; both go through {@link isEndingReadableEntry}'s rule,
+ * so the two cannot disagree on what an ending can resolve. Logic, variables, the welcome card and question
+ * copy keep using {@link listMidSurveyReservedEntries}: the id can arrive after the next block renders.
+ */
+export const listEndingReservedEntries = (
+  entries: readonly TReservedFieldCatalogEntry[],
+  declaredStorageKeys: readonly string[]
+): TReservedFieldCatalogEntry[] =>
+  dropShadowedReservedEntries(entries.filter(isEndingReadableEntry), declaredStorageKeys);
 
 /** One referenceable field, carrying the key a consumer must use to address it. */
 export interface TReadableField {

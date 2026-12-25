@@ -24,6 +24,16 @@ export interface SerializedSurveyState {
   userId: string | null;
   contactId: string | null;
   responseAcc: TResponseUpdate;
+  /**
+   * Set on a page whose response id an earlier page created during a replay that nothing tied to the
+   * live display (ENG-6864): that id proves nothing about who owns the page.
+   */
+  ownerUnproven?: boolean;
+  /**
+   * Written by a renderer that records `ownerUnproven` (ENG-6864). A response ID in a snapshot
+   * without it came from an older renderer, which never checked ownership, so it stays unproven.
+   */
+  ownerTracked?: true;
 }
 
 export interface PendingResponseEntry {
@@ -191,6 +201,8 @@ export const getPendingResponses = async (surveyId: string): Promise<PendingResp
 export interface NextReplayPage {
   id: number;
   responseId: string;
+  /** The response id came from a replay whose owner was unproven; the next page inherits that. */
+  ownerUnproven?: boolean;
 }
 
 // Commit both changes together so a retry can never see the first page removed without its
@@ -211,6 +223,7 @@ export const removePendingResponseStrict = async (id: number, nextPage?: NextRep
       const pending = request.result as PendingResponseEntry | undefined;
       if (!pending || pending.surveyStateSnapshot.responseId) return;
       pending.surveyStateSnapshot.responseId = nextPage.responseId;
+      if (nextPage.ownerUnproven) pending.surveyStateSnapshot.ownerUnproven = true;
       store.put(pending);
     };
   });
@@ -302,11 +315,45 @@ export const getSurveyProgress = async (surveyId: string): Promise<SurveyProgres
   }
 };
 
-/** Updates the saved progress of `respondent`. Progress saved for someone else stays as it is. */
+/**
+ * The run a progress patch belongs to (ENG-6864): the display it holds and, when given, the response
+ * ID it holds. Without a response ID, the patch's own response ID is expected.
+ */
+export interface ProgressOwner {
+  displayId: string | null;
+  responseId?: string | null;
+}
+
+/**
+ * Progress is kept per survey, so two runs in one browser share it. With `owner` (the run that made
+ * the patch, ENG-6864), the patch lands only on that run's progress, never replaces a response ID it
+ * already has, and marks a new response ID unproven when no display tells the runs apart.
+ */
+const patchFor = (
+  existing: SerializedSurveyState,
+  snapshotPatch: Partial<SerializedSurveyState>,
+  owner?: ProgressOwner
+): Partial<SerializedSurveyState> | null => {
+  if (!owner) return snapshotPatch;
+  if (existing.displayId !== owner.displayId) return null;
+  const expectedResponseId = owner.responseId === undefined ? snapshotPatch.responseId : owner.responseId;
+  if (existing.responseId && existing.responseId !== expectedResponseId) return null;
+  // A run with no display yet cannot tell its progress from another run's: a response ID or a
+  // display it adds proves nothing, and the marker stays for every later patch.
+  const unproven =
+    owner.displayId === null && (Boolean(snapshotPatch.responseId) || Boolean(snapshotPatch.displayId));
+  return unproven ? { ...snapshotPatch, ownerUnproven: true } : snapshotPatch;
+};
+
+/**
+ * Updates the saved progress of `respondent`. Progress saved for someone else stays as it is, and with
+ * `owner` so does progress of another run of this respondent (ENG-6864).
+ */
 export const patchSurveyProgressSnapshot = async (
   surveyId: string,
   respondent: TRespondent,
-  snapshotPatch: Partial<SerializedSurveyState>
+  snapshotPatch: Partial<SerializedSurveyState>,
+  owner?: ProgressOwner
 ): Promise<void> => {
   try {
     const db = await openDb();
@@ -317,7 +364,11 @@ export const patchSurveyProgressSnapshot = async (
 
       getRequest.onsuccess = () => {
         const existing = getRequest.result as SurveyProgressEntry | undefined;
-        if (!existing || !isSameRespondent(existing.surveyStateSnapshot, respondent)) {
+        const patch =
+          existing &&
+          isSameRespondent(existing.surveyStateSnapshot, respondent) &&
+          patchFor(existing.surveyStateSnapshot, snapshotPatch, owner);
+        if (!existing || !patch) {
           resolve();
           return;
         }
@@ -326,7 +377,7 @@ export const patchSurveyProgressSnapshot = async (
           ...existing,
           surveyStateSnapshot: {
             ...existing.surveyStateSnapshot,
-            ...snapshotPatch,
+            ...patch,
           },
           updatedAt: Date.now(),
         });

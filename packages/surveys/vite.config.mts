@@ -249,8 +249,21 @@ const config = async ({ command, mode }) => {
         provider: "v8",
         reporter: ["text", "html", "lcov"],
         reportsDirectory: "./coverage",
-        include: ["src/lib/**/*.ts"],
-        exclude: ["**/*.tsx", "**/__mocks__/**"],
+        // Every source `.ts` Sonar measures in this package, not only `src/lib`: the survey runtime hooks
+        // under `src/components` are plain `.ts` and would otherwise read as uncovered. Mirrors
+        // `sonar.coverage.exclusions` in sonar-project.properties for what stays out.
+        include: ["src/**/*.ts"],
+        exclude: [
+          "**/*.tsx",
+          "**/*.test.*",
+          "**/*.d.ts",
+          "**/__fixtures__/**",
+          "**/__mocks__/**",
+          "src/types/**",
+          "**/types.ts",
+          "**/constants.ts",
+          "src/index.ts",
+        ],
       },
     },
     build: {
