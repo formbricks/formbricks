@@ -9,8 +9,7 @@ export const useNotificationSettings = () => useQuery(notificationSettingsQueryO
 
 /**
  * Flip one switch. The server applies it to the stored settings and answers with all of them, which
- * replaces the cache. Flips run one at a time (`scope`): the server's read-modify-write would otherwise let
- * two quick flips race and lose one.
+ * replaces the cache. Flips run one at a time (`scope`) so their responses reach the cache in order.
  */
 export const useUpdateNotificationSetting = () => {
   const queryClient = useQueryClient();

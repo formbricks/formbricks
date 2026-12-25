@@ -1,16 +1,19 @@
+import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { AuthorizationError } from "@formbricks/types/errors";
 import {
   applyNotificationToggle,
   completeNotificationSettings,
   updateNotificationSetting,
 } from "./notification-settings";
 
-const mocks = vi.hoisted(() => ({ getUser: vi.fn(), updateUser: vi.fn(), findMany: vi.fn() }));
+const db = mockedPrisma(prisma);
+const updateUser = vi.hoisted(() => vi.fn());
 
 vi.mock("server-only", () => ({}));
-vi.mock("@formbricks/database", () => ({ prisma: { membership: { findMany: mocks.findMany } } }));
 vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: () => Promise.resolve(true) }));
-vi.mock("@/lib/user/service", () => ({ getUser: mocks.getUser, updateUser: mocks.updateUser }));
+vi.mock("@/lib/user/service", () => ({ updateUser }));
 vi.mock("@/lib/survey/visibility/predicate", () => ({
   buildVisibleSurveyWhereAcrossOrganizations: vi.fn(() => ({})),
 }));
@@ -30,7 +33,7 @@ describe("completeNotificationSettings", () => {
       // Settings from before the `alert` key existed kept a per-survey object.
       s2: { responseFinished: true },
       unsubscribedOrganizationIds: ["org9"],
-    } as never;
+    };
 
     expect(completeNotificationSettings(stored, [membership(["s1", "s2", "s3"])])).toEqual({
       alert: { s1: true, s2: true, s3: false },
@@ -89,26 +92,41 @@ describe("applyNotificationToggle", () => {
 describe("updateNotificationSetting", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.findMany.mockResolvedValue([membership(["s1", "s2"])]);
+    db.$transaction.mockImplementation((run) => run(prisma));
+    db.membership.findMany.mockResolvedValue([membership(["s1", "s2"])]);
   });
 
   test("applies the toggle to the stored, completed settings, and reports what was stored before", async () => {
-    mocks.getUser.mockResolvedValue({ id: "u1", notificationSettings: { alert: { s1: true } } });
+    db.$queryRaw.mockResolvedValue([{ notificationSettings: { alert: { s1: true } } }]);
 
     const result = await updateNotificationSetting("u1", { type: "alert", surveyId: "s2", enabled: true });
 
     const after = { alert: { s1: true, s2: true }, unsubscribedOrganizationIds: [] };
     // `before` is the stored value as it was, not the completed view: the audit log records what changed.
     expect(result).toEqual({ before: { alert: { s1: true } }, after });
-    expect(mocks.updateUser).toHaveBeenCalledWith("u1", { notificationSettings: after });
+    expect(updateUser).toHaveBeenCalledWith("u1", { notificationSettings: after }, prisma);
+  });
+
+  test.each([
+    { type: "alert", surveyId: "gone", enabled: false },
+    { type: "organizationEmails", organizationId: "gone", subscribed: false },
+  ] as const)("refuses an inaccessible $type target even when stored", async (toggle) => {
+    db.$queryRaw.mockResolvedValue([
+      {
+        notificationSettings: { alert: { gone: true }, unsubscribedOrganizationIds: ["gone"] },
+      },
+    ]);
+
+    await expect(updateNotificationSetting("u1", toggle)).rejects.toThrow(AuthorizationError);
+    expect(updateUser).not.toHaveBeenCalled();
   });
 
   test("returns null and writes nothing for a user that no longer exists", async () => {
-    mocks.getUser.mockResolvedValue(null);
+    db.$queryRaw.mockResolvedValue([]);
 
     expect(
       await updateNotificationSetting("u1", { type: "alert", surveyId: "s1", enabled: false })
     ).toBeNull();
-    expect(mocks.updateUser).not.toHaveBeenCalled();
+    expect(updateUser).not.toHaveBeenCalled();
   });
 });

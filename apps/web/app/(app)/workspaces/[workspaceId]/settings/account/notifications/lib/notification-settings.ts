@@ -1,8 +1,11 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
+import { AuthorizationError } from "@formbricks/types/errors";
 import type { TUserNotificationSettings } from "@formbricks/types/user";
 import { isSurveyVisibilityReady } from "@/lib/authzed/scope-readiness";
 import { buildVisibleSurveyWhereAcrossOrganizations } from "@/lib/survey/visibility/predicate";
+import { lockUserNotificationSettings } from "@/lib/user/notification-settings";
 import { getUser, updateUser } from "@/lib/user/service";
 import type { Membership } from "../types";
 
@@ -16,7 +19,7 @@ import type { Membership } from "../types";
  */
 
 export const completeNotificationSettings = (
-  notificationSettings: TUserNotificationSettings,
+  notificationSettings: Partial<TUserNotificationSettings>,
   memberships: Membership[]
 ): TUserNotificationSettings => {
   const newNotificationSettings: TUserNotificationSettings = {
@@ -30,22 +33,21 @@ export const completeNotificationSettings = (
         newNotificationSettings.alert[survey.id] =
           (notificationSettings as unknown as Record<string, Record<string, boolean>>)[survey.id]
             ?.responseFinished ||
-          notificationSettings.alert?.[survey.id] ||
-          false; // check for legacy notification settings w/o "alerts" key
+          (notificationSettings.alert?.[survey.id] ?? false); // Older rows may have no alert map.
       }
     }
   }
   return newNotificationSettings;
 };
 
-export const getNotificationMemberships = async (userId: string): Promise<Membership[]> => {
+const getNotificationMemberships = async (
+  userId: string,
+  visibilityReady: boolean,
+  tx: Prisma.TransactionClient = prisma
+): Promise<Membership[]> => {
   // ENG-3282: alerts are only offered for surveys whose responses this user may read.
-  const visibleSurveyWhere = buildVisibleSurveyWhereAcrossOrganizations(
-    true,
-    userId,
-    !(await isSurveyVisibilityReady())
-  );
-  const memberships = await prisma.membership.findMany({
+  const visibleSurveyWhere = buildVisibleSurveyWhereAcrossOrganizations(true, userId, !visibilityReady);
+  const memberships = await tx.membership.findMany({
     where: {
       userId,
       // Neither role reads responses: billing sees billing only, and a Dashboard viewer only dashboards
@@ -162,38 +164,41 @@ export type TNotificationSettingsView = {
   memberships: Membership[];
 };
 
-/** The settings as stored, and completed against what the user can see now. */
-const loadNotificationSettings = async (userId: string) => {
-  const [user, memberships] = await Promise.all([getUser(userId), getNotificationMemberships(userId)]);
-  if (!user) return null;
-  return {
-    stored: user.notificationSettings,
-    settings: completeNotificationSettings(user.notificationSettings, memberships),
-    memberships,
-  };
-};
-
 /** The user's complete settings and the organizations, workspaces and surveys they apply to. */
 export const getNotificationSettingsView = async (
   userId: string
 ): Promise<TNotificationSettingsView | null> => {
-  const loaded = await loadNotificationSettings(userId);
-  return loaded && { settings: loaded.settings, memberships: loaded.memberships };
+  const [user, memberships] = await Promise.all([
+    getUser(userId),
+    isSurveyVisibilityReady().then((ready) => getNotificationMemberships(userId, ready)),
+  ]);
+  return (
+    user && { settings: completeNotificationSettings(user.notificationSettings, memberships), memberships }
+  );
 };
 
-/**
- * Flip one switch and store the result. The switch is applied here, to the stored settings, so a request
- * carries one change rather than a whole settings object copied from a possibly stale page. It is still a
- * read-modify-write: two requests racing each other can lose one change, which is why the page sends its
- * changes one at a time. `before` is what was stored, for the audit log; `after` is what is stored now.
- */
+/** Two email links can open in separate tabs. Read both the audit snapshot and the current switches
+ * under the same user lock as automatic subscriptions, so one opt-out cannot undo the other. */
 export const updateNotificationSetting = async (
   userId: string,
   toggle: TNotificationToggle
-): Promise<{ before: TUserNotificationSettings; after: TUserNotificationSettings } | null> => {
-  const loaded = await loadNotificationSettings(userId);
-  if (!loaded) return null;
-  const after = applyNotificationToggle(loaded.settings, toggle);
-  await updateUser(userId, { notificationSettings: after });
-  return { before: loaded.stored, after };
+): Promise<{ before: Partial<TUserNotificationSettings>; after: TUserNotificationSettings } | null> => {
+  const visibilityReady = await isSurveyVisibilityReady();
+  return prisma.$transaction(async (tx) => {
+    const user = await lockUserNotificationSettings(tx, userId);
+    if (!user) return null;
+    const before = user.notificationSettings ?? {};
+
+    const memberships = await getNotificationMemberships(userId, visibilityReady, tx);
+    const settings = completeNotificationSettings(before, memberships);
+    const available =
+      toggle.type === "alert"
+        ? Object.hasOwn(settings.alert, toggle.surveyId)
+        : memberships.some(({ organization }) => organization.id === toggle.organizationId);
+    if (!available) throw new AuthorizationError("Notification setting unavailable");
+
+    const after = applyNotificationToggle(settings, toggle);
+    await updateUser(userId, { notificationSettings: after }, tx);
+    return { before, after };
+  });
 };
