@@ -1,12 +1,12 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import { NextRequest } from "next/server";
 import { beforeEach, vi } from "vitest";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
-import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 
 const mocks = vi.hoisted(() => ({
   can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
+  applyRateLimit: vi.fn<TApplyRateLimitStub>(),
   queueAuditEvent: vi.fn(),
   capturePostHogEvent: vi.fn(),
   getIsContactsEnabled: vi.fn(),

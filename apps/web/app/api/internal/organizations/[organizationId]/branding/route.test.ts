@@ -1,15 +1,15 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS, SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
-import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { PATCH } from "./route";
 
 const mocks = vi.hoisted(() => ({
   can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
+  applyRateLimit: vi.fn<TApplyRateLimitStub>(),
   queueAuditEvent: vi.fn(),
   capturePostHogEvent: vi.fn<typeof import("@/lib/posthog").capturePostHogEvent>(),
   getOrganization: vi.fn(),

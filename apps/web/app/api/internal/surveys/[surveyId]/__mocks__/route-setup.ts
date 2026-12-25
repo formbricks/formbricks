@@ -1,3 +1,4 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import {
   SAVED_SURVEY_ID as SURVEY_ID,
   SAVED_SURVEY_WORKSPACE_ID as WORKSPACE_ID,
@@ -7,7 +8,6 @@ import { NextRequest } from "next/server";
 import { beforeEach, vi } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
-import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { PUT as PUT_DRAFT } from "../draft/route";
 import { PUT } from "../route";
 
@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => {
     constants,
     can: vi.fn<typeof import("@/lib/authorization").can>(),
     getSession: vi.fn(),
-    applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
+    applyRateLimit: vi.fn<TApplyRateLimitStub>(),
     queueAuditEvent: vi.fn(),
     capturePostHogEvent: vi.fn<typeof import("@/lib/posthog").capturePostHogEvent>(),
     revalidatePath: vi.fn(),
