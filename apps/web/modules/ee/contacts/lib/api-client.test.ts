@@ -1,13 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
-import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
-import {
-  createContactPersonalLink,
-  deleteContact,
-  importContacts,
-  listContactActivity,
-  updateContactAttributes,
-} from "./api-client";
+import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { deleteContact, importContacts, listContactActivity, updateContactAttributes } from "./api-client";
 
 const CONTACT_ID = "clcontact1111111111111111";
 const SURVEY_ID = "clsurvey11111111111111111";
@@ -47,15 +41,6 @@ describe("contacts API client", () => {
       messages,
     });
     expect(sentBody()).toEqual({ attributes: { email: "ada@example.com", seats: 3 } });
-  });
-
-  test("POSTs the survey for a personal link", async () => {
-    routeFetch({ [`POST ${BASE}/personal-links`]: [json({ data: { surveyUrl: "https://f.test/c/t" } })] });
-
-    expect(await createContactPersonalLink(CONTACT_ID, SURVEY_ID)).toEqual({
-      surveyUrl: "https://f.test/c/t",
-    });
-    expect(sentBody()).toEqual({ surveyId: SURVEY_ID });
   });
 
   describe("importContacts", () => {
@@ -102,15 +87,6 @@ describe("contacts API client", () => {
       const error = await importContacts(WORKSPACE_ID, importBody).catch((caught: unknown) => caught);
       expect(getV3ApiErrorMessage(error, "fallback")).toBe(reason);
     });
-  });
-
-  test("surfaces a refusal's code as the error's message", async () => {
-    const detail = "contact_survey_workspace_mismatch";
-    routeFetch({ [`POST ${BASE}/personal-links`]: [json({ status: 422, detail }, 422)] });
-
-    const error = await createContactPersonalLink(CONTACT_ID, SURVEY_ID).catch((caught: unknown) => caught);
-    expect(error).toBeInstanceOf(V3ApiError);
-    expect((error as V3ApiError).message).toBe(detail);
   });
 
   // ENG-7962: a next page of the contact's timeline reaches the cards with the types the first page had.

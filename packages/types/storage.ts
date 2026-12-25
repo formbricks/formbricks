@@ -148,6 +148,8 @@ export type TUploadFileAccess = {
   pinAuthToken?: string | null;
   /** The survey invite whose link the survey runs on (ADR 0094): with it the PIN and single-use link don't apply. */
   inviteToken?: string | null;
+  /** The distribution whose link the survey runs on (ADR 0113): its PIN applies. */
+  distributionId?: string | null;
   singleUseId?: string | null;
   url?: string | null;
 };
@@ -201,6 +203,8 @@ export const ZUploadPrivateFileRequest = z
     url: z.string().nullish(),
     // An invite link's token (ADR 0094), which stands in for the PIN and the single-use link.
     inviteToken: ZSurveyInviteToken.nullish(),
+    // The distribution whose link the survey runs on (ADR 0113), whose PIN applies.
+    distributionId: z.cuid2().nullish(),
   })
   .superRefine((data, ctx) => {
     refineFileUploadInput({

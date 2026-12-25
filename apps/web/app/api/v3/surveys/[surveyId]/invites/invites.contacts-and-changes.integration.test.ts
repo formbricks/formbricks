@@ -5,6 +5,7 @@ import {
   createOne,
   inviteCount,
   issueNames,
+  list,
   owner,
   read,
   remove,
@@ -14,9 +15,9 @@ import {
 import { describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { PATCH as patchRoute } from "@/app/api/v3/surveys/[surveyId]/invites/[inviteId]/route";
-import { GET as listRoute } from "@/app/api/v3/surveys/[surveyId]/invites/route";
 import { type TApiOwner, callRoute, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
+import { getSurveyLinkId } from "@/integration/distribution-fixture";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { createEmptyWorkflowDefinition } from "@/modules/ee/workflows/lib/default-workflow";
 import { createApiKey } from "@/modules/organization/settings/api-keys/lib/api-key";
@@ -30,14 +31,6 @@ const createReadOnlyKey = async (target: TApiOwner): Promise<string> => {
   await synchronizeAuthzedIntegrationFixture();
   return actualKey;
 };
-
-const list = (surveyId: string, query: Record<string, string | number> = {}, key = apiKey) =>
-  callRoute(listRoute, {
-    path: `/api/v3/surveys/${surveyId}/invites`,
-    params: { surveyId },
-    query,
-    apiKey: key,
-  });
 
 const patch = (surveyId: string, inviteId: string, body: unknown, key = apiKey) =>
   callRoute(patchRoute, {
@@ -244,7 +237,7 @@ describe("update, revoke and delete follow what can change when", () => {
 });
 
 describe("list", () => {
-  test("filters by status, external reference, contact, workflow and creation time", async () => {
+  test("filters by status, external reference, Link, contact, workflow and creation time", async () => {
     const surveyId = await seedSurvey(owner.workspaceId);
     const [created, opened, expired] = await Promise.all([
       createOne(surveyId, { externalReference: "order-1" }),
@@ -274,6 +267,7 @@ describe("list", () => {
     // A reference with a comma is one value: the filter reads repeated keys, never splits.
     expect(ids(await list(surveyId, { "filter[externalReference][in]": "order,2" }))).toEqual([opened.id]);
     expect(ids(await list(surveyId, { workflowId: workflow.id }))).toEqual([created.id]);
+    expect(ids(await list(surveyId, { distributionId: await getSurveyLinkId(surveyId) }))).toHaveLength(3);
     expect(ids(await list(surveyId, { contactId: "clcontact0000000000000000" }))).toEqual([]);
     expect(
       ids(await list(surveyId, { "filter[createdAt][gt]": new Date(Date.now() + 60_000).toISOString() }))

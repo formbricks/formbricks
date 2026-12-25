@@ -2,14 +2,11 @@
 
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  type TCreativeStatsRangeSelection,
-  buildCreativeStatsSearchParams,
-  resolveCreativeStatsRange,
-} from "../lib/summary";
+import { type TStatsRangeSelection, resolveStatsRangeSelection } from "@/lib/stats-range";
+import { buildCreativeStatsSearchParams } from "../lib/summary";
 import { creativeStatsKeys, getCreativeStats } from "../lib/summary-api";
 
-const creativeStatsQuery = (creativeId: string, selection: TCreativeStatsRangeSelection, now: Date) => {
+const creativeStatsQuery = (creativeId: string, selection: TStatsRangeSelection, now: Date) => {
   const query = buildCreativeStatsSearchParams(selection, now).toString();
   return queryOptions({
     queryKey: creativeStatsKeys.range(creativeId, query),
@@ -25,14 +22,14 @@ const creativeStatsQuery = (creativeId: string, selection: TCreativeStatsRangeSe
  */
 export const useCreativeStats = (creativeId: string) => {
   const queryClient = useQueryClient();
-  const [selection, setSelection] = useState<TCreativeStatsRangeSelection>({ preset: "last 30 days" });
+  const [selection, setSelection] = useState<TStatsRangeSelection>({ preset: "last 30 days" });
   const [now, setNow] = useState(() => new Date());
   const stats = useQuery({
     ...creativeStatsQuery(creativeId, selection, now),
     placeholderData: keepPreviousData,
   });
 
-  const select = (next: TCreativeStatsRangeSelection) => {
+  const select = (next: TStatsRangeSelection) => {
     setNow(new Date());
     setSelection(next);
   };
@@ -45,5 +42,5 @@ export const useCreativeStats = (creativeId: string) => {
     await queryClient.fetchQuery(creativeStatsQuery(creativeId, selection, refreshedAt));
   };
 
-  return { stats, selection, range: resolveCreativeStatsRange(selection, now), now, select, refresh };
+  return { stats, selection, range: resolveStatsRangeSelection(selection, now), now, select, refresh };
 };

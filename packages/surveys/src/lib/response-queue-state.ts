@@ -211,6 +211,7 @@ export function prepareReplay(
         singleUseId: snapshot.singleUseId,
         responseId: findKnownResponseId(snapshot, live, savedProgress),
         pinAuthToken: live.pinAuthToken,
+        distributionId: live.distributionId,
       });
       state.updateDisplayId(snapshot.displayId);
     }

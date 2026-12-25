@@ -99,6 +99,18 @@ const ZResponseFilterCriteriaFields = z.object({
     )
     .optional(),
 
+  /**
+   * The distribution a response came through, by distribution ID (ENG-8347). Its own field, not an
+   * `others` entry: `others` maps a key straight onto a Response column. A response with no distribution
+   * on a link survey counts under its Survey link (ADR 0113).
+   */
+  distribution: z
+    .union([
+      z.object({ op: z.enum(["equals", "notEquals"]), value: ZId }),
+      z.object({ op: z.literal("in"), value: z.array(ZId).min(1).max(MAX_FILTER_VALUES) }),
+    ])
+    .optional(),
+
   meta: z
     .record(
       z.string(),

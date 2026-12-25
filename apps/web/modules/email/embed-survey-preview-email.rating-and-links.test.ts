@@ -2,7 +2,6 @@ import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
 import { t as mockT } from "@formbricks/email/src/lib/mock-translate";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
-import { extractEmailBodyFragment } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/emailTemplateFragment";
 import { mixColor } from "@/lib/utils/colors";
 import { getPreviewEmailTemplateHtml } from "@/modules/email/components/preview-email-template";
 import {
@@ -14,6 +13,7 @@ import {
   EMBED_SURVEY_PREVIEW_SURVEY_URL,
   createEmbedSurveyPreviewEmailSurvey,
 } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
+import { extractEmailBodyFragment } from "@/modules/email/lib/email-body-fragment";
 
 const mockPreviewT = mockT as unknown as TFunction;
 
@@ -47,7 +47,8 @@ describe("renderEmbedSurveyPreviewEmail", () => {
       EMBED_SURVEY_PREVIEW_SURVEY_URL,
       openTextStyling,
       EMBED_SURVEY_PREVIEW_LOCALE,
-      mockPreviewT
+      mockPreviewT,
+      "preview"
     );
     const singleLineFragment = extractEmailBodyFragment(singleLineHtml);
 
@@ -76,7 +77,8 @@ describe("renderEmbedSurveyPreviewEmail", () => {
       EMBED_SURVEY_PREVIEW_SURVEY_URL,
       openTextStyling,
       EMBED_SURVEY_PREVIEW_LOCALE,
-      mockPreviewT
+      mockPreviewT,
+      "preview"
     );
     const longAnswerFragment = extractEmailBodyFragment(longAnswerHtml);
 
@@ -111,7 +113,8 @@ describe("renderEmbedSurveyPreviewEmail", () => {
       EMBED_SURVEY_PREVIEW_SURVEY_URL,
       EMBED_SURVEY_PREVIEW_STYLING,
       EMBED_SURVEY_PREVIEW_LOCALE,
-      mockPreviewT
+      mockPreviewT,
+      "preview"
     );
     const starRatingFragment = extractEmailBodyFragment(starRatingHtml);
 
@@ -141,7 +144,8 @@ describe("preview email links", () => {
         EMBED_SURVEY_PREVIEW_SURVEY_URL,
         tintedStyling,
         EMBED_SURVEY_PREVIEW_LOCALE,
-        mockPreviewT
+        mockPreviewT,
+        "preview"
       )
     );
 
@@ -193,7 +197,8 @@ describe("preview email with a hostile headline or subheader", () => {
       EMBED_SURVEY_PREVIEW_SURVEY_URL,
       EMBED_SURVEY_PREVIEW_STYLING,
       EMBED_SURVEY_PREVIEW_LOCALE,
-      mockPreviewT
+      mockPreviewT,
+      "preview"
     );
   };
 

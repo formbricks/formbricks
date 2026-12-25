@@ -2,7 +2,7 @@
 
 import { ColumnDef } from "@tanstack/react-table";
 import { TFunction } from "i18next";
-import { CircleHelpIcon, EyeOffIcon, MailIcon, TagIcon } from "lucide-react";
+import { CircleHelpIcon, EyeOffIcon, MailIcon, SendIcon, TagIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { labelEmbeddedFields } from "@formbricks/types/embedded-data-label";
@@ -449,6 +449,25 @@ export const generateResponseTableColumns = (
     },
   };
 
+  const distributionColumn: ColumnDef<TResponseTableData> = {
+    accessorKey: "distribution",
+    meta: { label: t("common.distribution") },
+    header: () => (
+      <div className="flex items-center gap-x-2 overflow-hidden">
+        <SendIcon className="size-4 shrink-0" />
+        <span className="truncate">{t("common.distribution")}</span>
+      </div>
+    ),
+    cell: ({ row }) => {
+      const name = row.original.distribution;
+      return name ? (
+        <p className="truncate text-slate-900" title={name}>
+          {name}
+        </p>
+      ) : null;
+    },
+  };
+
   const quotasColumn: ColumnDef<TResponseTableData> = {
     accessorKey: "quota",
     meta: { label: t("common.quota") },
@@ -585,6 +604,8 @@ export const generateResponseTableColumns = (
     singleUseIdColumn,
     responseIdColumn,
     dateColumn,
+    // Only a link survey's responses come through a distribution.
+    ...(survey.type === "link" ? [distributionColumn] : []),
     ...(showQuotasColumn ? [quotasColumn] : []),
     statusColumn,
     ...(survey.isVerifyEmailEnabled ? [verifiedEmailColumn] : []),

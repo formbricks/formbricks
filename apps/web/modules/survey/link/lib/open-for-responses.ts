@@ -1,13 +1,13 @@
 import "server-only";
-import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { type TLinkSurvey, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
-import { isLinkSurveyOpenForResponses } from "@/modules/survey/link/lib/public-access";
+import { type TLinkSurvey, getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
+import { type TLinkEntryDistribution, getLinkEntry } from "@/modules/survey/link/lib/link-entry";
 import type { TSingleUseLinkSurface } from "@/modules/survey/link/lib/single-use-link-metrics";
-import { getUnansweredLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-unanswered";
 
 /**
- * Loads the survey behind one of the link page's public gate routes (the PIN check and the verify-email
- * request), or `null` when it is "not found". Both run without a session, so a survey respondents cannot take
+ * Loads the survey and distribution behind one of the link page's public gate routes (the PIN check and
+ * the verify-email request), or `null` when it is "not found". The survey carries the distribution's link
+ * settings. A paused, draft or archived distribution and an invite-only Link opened without an invite are
+ * "not found" too. Both run without a session, so a survey respondents cannot take
  * right now (a draft, archived, non-link, paused, scheduled or completed one) is "not found" here, before
  * anything else is checked, with the same answer as an unknown id. The page shows these as a 404 or as their
  * inactive screen, never their definition (ENG-4032).
@@ -27,24 +27,26 @@ import { getUnansweredLinkSurveySingleUseAccess } from "@/modules/survey/link/li
  */
 export const getLinkSurveyOpenForResponses = async ({
   surveyId,
+  distributionId,
   suId,
   suToken,
   surface,
 }: {
   surveyId: string;
+  /** The distribution whose link the gate screen is on; none from a page built before distributions. */
+  distributionId?: string;
   suId?: string;
   suToken?: string;
   surface: TSingleUseLinkSurface;
-}): Promise<TLinkSurvey | null> => {
-  let survey: TLinkSurvey;
-  try {
-    survey = await getSurveyWithMetadata(surveyId);
-  } catch (error) {
-    if (error instanceof ResourceNotFoundError) return null;
-    throw error;
-  }
-  if (!isLinkSurveyOpenForResponses(survey)) return null;
+}): Promise<{ survey: TLinkSurvey; distribution: TLinkEntryDistribution } | null> => {
+  // The page's own decision for the link the screen is on, so these routes gate exactly as it did. Without
+  // a distribution the survey ID names its Survey link (ADR 0114).
+  const entry = await getLinkEntry({ linkId: distributionId ?? surveyId, suId, suToken, surface });
+  if (entry.decision !== "allow" || entry.survey.id !== surveyId) return null;
 
-  const singleUse = await getUnansweredLinkSurveySingleUseAccess({ survey, suId, suToken, surface });
-  return singleUse.allowed ? survey : null;
+  if (entry.singleUseId) {
+    const response = await getResponseBySingleUseId(surveyId, entry.singleUseId)();
+    if (response?.finished) return null;
+  }
+  return { survey: entry.survey, distribution: entry.distribution };
 };

@@ -148,28 +148,36 @@ describe("getResponseOptionsSummary", () => {
           ...responseSurvey,
           publishOn: new Date("2027-01-01"),
           autoComplete: 500,
-          recaptcha: { enabled: true, threshold: 0.5 },
-          pin: "1234",
+          surveyClosedMessage: { heading: "Closed" },
           isBackButtonHidden: true,
         },
         true
       )
-    ).toEqual(["startsOnDate", "responseLimit", "spamProtection", "pin", "hideBackButton"]);
+    ).toEqual(["startsOnDate", "responseLimit", "closedMessage", "hideBackButton"]);
   });
 
-  test("link-only options don't count on an app survey; spam protection needs the plan", () => {
-    expect(
-      getResponseOptionsSummary(
-        {
-          ...responseSurvey,
-          type: "app",
-          pin: "1234",
-          isVerifyEmailEnabled: true,
-          recaptcha: { enabled: true, threshold: 0.5 },
-        },
-        false
-      )
-    ).toEqual([]);
+  // ENG-8354: a link survey's PIN, email verification and reCAPTCHA belong to its Links, so its card
+  // neither edits nor names them.
+  test("a link survey's card leaves out the settings its Links own", () => {
+    // The editor passes the whole survey, PIN and email verification included.
+    const linkSurvey = {
+      ...responseSurvey,
+      pin: "1234",
+      isVerifyEmailEnabled: true,
+      recaptcha: { enabled: true, threshold: 0.5 },
+    };
+    expect(getResponseOptionsSummary(linkSurvey, true)).toEqual([]);
+  });
+
+  test("an app survey names its spam protection, which needs the plan, and no closed message", () => {
+    const appSurvey = {
+      ...responseSurvey,
+      type: "app",
+      surveyClosedMessage: { heading: "Closed" },
+      recaptcha: { enabled: true, threshold: 0.5 },
+    } as const;
+    expect(getResponseOptionsSummary(appSurvey, true)).toEqual(["spamProtection"]);
+    expect(getResponseOptionsSummary(appSurvey, false)).toEqual([]);
   });
 
   test("anonymizing overrides IP capture", () => {

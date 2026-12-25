@@ -81,8 +81,8 @@ export const ResponsePage = ({
     [survey, selectedFilter, dateRange]
   );
 
-  // `survey` is an RSC prop, so every `router.refresh()` (survey status dropdown, share modal, reset
-  // survey) hands down a freshly deserialized object and `computedFilters` takes a new identity for
+  // `survey` is an RSC prop, so every `router.refresh()` (survey status dropdown, reset survey) hands
+  // down a freshly deserialized object and `computedFilters` takes a new identity for
   // unchanged content. Memoized so the serialization happens when the filters actually recompute
   // rather than on every render of this page — each scroll fetch, each row or tag edit.
   const filtersKey = useMemo(() => JSON.stringify(computedFilters), [computedFilters]);

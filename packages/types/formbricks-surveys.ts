@@ -218,6 +218,11 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
    */
   inviteToken?: string;
   /**
+   * The distribution whose link the survey runs on (ADR 0113), sent with the display, every response save
+   * and file upload. The server refuses them once it isn't open. Only the link and invite pages set it.
+   */
+  distributionId?: string;
+  /**
    * An unfinished response to continue (ADR 0090): a survey invite's earlier answers. Before the first
    * block is drawn the survey replays itself from the start over them, with the function the Next
    * button uses, and opens on the first block on that path that was never submitted, without the

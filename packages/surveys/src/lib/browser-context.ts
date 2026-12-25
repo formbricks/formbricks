@@ -62,6 +62,13 @@ const readCount = (read: () => number | null | undefined): number | undefined =>
   }
 };
 
+/**
+ * The page's `source` link parameter, read on its own for the display of a distribution's link: a Social
+ * post's network, so its opens split by network like its responses (`meta.source`).
+ */
+export const readSourceParam = (): string | undefined =>
+  readString(() => new URL(window.location.href).searchParams.get("source"));
+
 /** Drops the keys that resolved to `undefined` so they are absent from the JSON, not present-and-null. */
 const compact = (meta: Record<string, string | number | undefined>): TWebSurveyMeta =>
   Object.fromEntries(Object.entries(meta).filter(([, value]) => value !== undefined));

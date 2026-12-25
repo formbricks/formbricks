@@ -255,8 +255,8 @@ export const validateSurveySingleUseLinkParams = ({
 
   if (!isEncrypted) {
     // The signature has already passed, so this value was minted by us for this survey — but it does
-    // not say *which mode* it was minted in, and an operator can toggle encryption at any time from
-    // the share modal. Accepting an encrypted-mode id here would canonicalize the ciphertext while
+    // not say *which mode* it was minted in, and encryption could be switched on or off after a link
+    // was minted. Accepting an encrypted-mode id here would canonicalize the ciphertext while
     // encrypted mode canonicalizes the cuid inside it, splitting one link across two single-use
     // identities and letting it be answered twice.
     //

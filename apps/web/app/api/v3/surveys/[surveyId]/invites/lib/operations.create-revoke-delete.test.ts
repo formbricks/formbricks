@@ -1,4 +1,4 @@
-import { INVITE_ID, SURVEY_ID, ctx, grant, invite, json } from "./__mocks__/operations-setup";
+import { INVITE_ID, LINK_ID, SURVEY_ID, ctx, grant, invite, json } from "./__mocks__/operations-setup";
 import { describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { queueV3AuditLog } from "@/app/api/v3/lib/audit";
@@ -37,7 +37,7 @@ describe("createV3SurveyInvites", () => {
   const create = (count = 1, auditLog?: TV3AuditLog) =>
     createV3SurveyInvites({
       surveyId: SURVEY_ID,
-      body: { invites: rows(count), onContactNotFound: "reject" } as never,
+      body: { distributionId: LINK_ID, invites: rows(count), onContactNotFound: "reject" } as never,
       ...ctx(auditLog),
     });
 
@@ -54,9 +54,11 @@ describe("createV3SurveyInvites", () => {
     const { status, body } = await json(await create(2, auditLog));
 
     expect(status).toBe(201);
+    expect(vi.mocked(createSurveyInvites).mock.calls[0][0].distributionId).toBe(LINK_ID);
     expect(body.data).toEqual([
       expect.objectContaining({
         id: "clinvitea0000000000000000",
+        distributionId: LINK_ID,
         created: true,
         link: expect.stringContaining("/i/"),
       }),
@@ -68,7 +70,7 @@ describe("createV3SurveyInvites", () => {
     ]);
     expect(auditLog).toMatchObject({
       organizationId: "org_1",
-      newObject: { surveyId: SURVEY_ID, requested: 2, created: 1, existing: 1 },
+      newObject: { surveyId: SURVEY_ID, distributionId: LINK_ID, requested: 2, created: 1, existing: 1 },
     });
     expect(auditLog).not.toHaveProperty("targetId");
     expect(await isAudited(auditLog)).toBe(true);
@@ -148,6 +150,24 @@ describe("createV3SurveyInvites", () => {
       { invalid_params: [expect.objectContaining({ name: "surveyId" })] },
     ],
     ["an archived survey", { ok: false, reason: "survey_archived" }, 409, { code: "survey_archived" }],
+    [
+      "a distribution that isn't the survey's",
+      { ok: false, reason: "distribution_not_found" },
+      422,
+      { invalid_params: [expect.objectContaining({ name: "distributionId", code: "invalid_reference" })] },
+    ],
+    [
+      "a distribution that isn't a Link",
+      { ok: false, reason: "distribution_not_link" },
+      422,
+      { invalid_params: [expect.objectContaining({ name: "distributionId", code: "invalid_reference" })] },
+    ],
+    [
+      "an archived Link",
+      { ok: false, reason: "distribution_archived" },
+      409,
+      { code: "distribution_archived" },
+    ],
     [
       "a contact without the contacts licence",
       { ok: false, reason: "contacts_not_entitled" },
@@ -271,7 +291,7 @@ describe("revokeV3SurveyInvite", () => {
     vi.mocked(revokeSurveyInvite).mockResolvedValue({
       ok: true,
       revoked: true,
-      invite: invite({ revokedAt }),
+      invite: invite({ revokedAt, status: "revoked" }),
     });
     const auditLog = newAuditLog();
 

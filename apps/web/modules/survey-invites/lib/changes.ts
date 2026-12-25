@@ -4,10 +4,10 @@ import { isPrismaKnownRequestError } from "@formbricks/database/errors";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { type TSurveyInviteEmbeddedValue, planSurveyInviteEmbeddedData } from "./embedded-data";
+import { expiryProblem } from "./row-checks";
 import {
   type TSurveyInviteRecord,
   type TSurveyInviteSurvey,
-  expiryProblem,
   getSurveyInvite,
   surveyInviteSelect,
 } from "./service";

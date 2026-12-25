@@ -21,6 +21,7 @@ import { getSurvey } from "@/lib/survey/service";
 import { andVisibleSurveys } from "@/lib/survey/visibility/predicate";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { validateInputs } from "@/lib/utils/validate";
+import { connectSurveyLink } from "@/modules/distributions/lib/response-distribution";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
@@ -178,7 +179,7 @@ export const createResponse = async (
     const prismaClient = tx ?? prisma;
 
     const responsePrisma = await prismaClient.response.create({
-      data: prismaData,
+      data: { ...prismaData, ...(await connectSurveyLink(responseInput.surveyId, prismaClient)) },
       select: responseSelection,
     });
 

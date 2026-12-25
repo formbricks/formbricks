@@ -144,6 +144,19 @@ describe("POST /api/internal/surveys/{surveyId}/copies", () => {
     expect(data).toEqual({ id: COPY_ID, workspaceId: TARGET_WORKSPACE_ID, brandKitNotice });
   });
 
+  test("passes on that the copy left the source's other distributions behind", async () => {
+    mocks.copySurveyToOtherWorkspace.mockResolvedValue(
+      storedCopy({ distributionNotice: "survey_link_only" })
+    );
+
+    const { data } = await (await copy()).json();
+    expect(data).toEqual({
+      id: COPY_ID,
+      workspaceId: TARGET_WORKSPACE_ID,
+      distributionNotice: "survey_link_only",
+    });
+  });
+
   // ENG-3282: workspace write does not reach a restricted survey.
   test("refuses a workspace writer who cannot read the source survey, copying nothing", async () => {
     mocks.can.mockImplementation(async (_actor, action: string) => action !== "survey.read");

@@ -6,13 +6,14 @@ import {
   ZDisplayCreateInputV2,
 } from "@/app/api/v2/client/[workspaceId]/displays/types/display";
 import { validateInputs } from "@/lib/utils/validate";
+import { checkWriteDistribution } from "@/modules/distributions/lib/write-distribution";
 import { getCreativeAttribution } from "@/modules/ee/creatives/lib/attribution";
 import { doesContactExistInWorkspace } from "./contact";
 
 export const createDisplay = async (displayInput: TDisplayCreateInputV2): Promise<{ id: string }> => {
   validateInputs([displayInput, ZDisplayCreateInputV2]);
 
-  const { contactId, surveyId, workspaceId, creativeId } = displayInput;
+  const { contactId, surveyId, workspaceId, creativeId, distributionId, source } = displayInput;
 
   try {
     // The three lookups are independent reads, so they run together: this runs once per survey shown.
@@ -25,7 +26,7 @@ export const createDisplay = async (displayInput: TDisplayCreateInputV2): Promis
           id: surveyId,
           workspaceId,
         },
-        select: { status: true },
+        select: { status: true, type: true },
       }),
       creativeId ? getCreativeAttribution({ creativeId, workspaceId, surveyId }) : null,
     ]);
@@ -35,6 +36,15 @@ export const createDisplay = async (displayInput: TDisplayCreateInputV2): Promis
 
     if (survey.status !== "inProgress") {
       throw new InvalidInputError("Survey is not accepting submissions");
+    }
+
+    // The opens of each distribution (ADR 0113): refused like a closed survey when it isn't open.
+    const distributionCheck = await checkWriteDistribution({
+      survey: { id: surveyId, type: survey.type },
+      distributionId,
+    });
+    if (distributionCheck.refused) {
+      throw new InvalidInputError("Distribution is not accepting submissions");
     }
 
     const display = await prisma.display.create({
@@ -53,6 +63,10 @@ export const createDisplay = async (displayInput: TDisplayCreateInputV2): Promis
           },
         }),
         ...(openedBy && { creativeId: openedBy.id }),
+        ...(distributionCheck.distribution && {
+          distribution: { connect: { id: distributionCheck.distribution.id } },
+          ...(source && { source }),
+        }),
       },
       select: { id: true, contactId: true, surveyId: true },
     });

@@ -238,7 +238,7 @@ describe("putResponseHandler", () => {
     await expect(result.response.json()).resolves.toEqual({
       code: "forbidden",
       message: "Survey is not accepting submissions",
-      details: { surveyId },
+      details: { surveyId, code: "survey_closed" },
     });
     expect(mocks.updateResponseWithQuotaEvaluation).not.toHaveBeenCalled();
   });
@@ -261,7 +261,7 @@ describe("putResponseHandler", () => {
       message: "Survey is protected by a PIN",
       details: { surveyId },
     });
-    expect(mocks.verifyLinkSurveyPinToken).toHaveBeenCalledWith("invalid", surveyId);
+    expect(mocks.verifyLinkSurveyPinToken).toHaveBeenCalledWith("invalid", surveyId, undefined);
     expect(mocks.updateResponseWithQuotaEvaluation).not.toHaveBeenCalled();
   });
 
@@ -278,7 +278,7 @@ describe("putResponseHandler", () => {
     const result = await putResponseHandler(createHandlerParams());
 
     expect(result.response.status).toBe(200);
-    expect(mocks.verifyLinkSurveyPinToken).toHaveBeenCalledWith("valid-token", surveyId);
+    expect(mocks.verifyLinkSurveyPinToken).toHaveBeenCalledWith("valid-token", surveyId, undefined);
     expect(mocks.updateResponseWithQuotaEvaluation).toHaveBeenCalled();
   });
 
