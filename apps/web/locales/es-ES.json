@@ -2566,6 +2566,8 @@
         "export_earlier_value": "Valor anterior",
         "export_filters": "Filtros",
         "export_first_responses": "Primeras {n} de {total} respuestas",
+        "export_left_out_size": "Se ha omitido porque el archivo sería demasiado grande. Limita los datos del panel con un filtro o un intervalo de fechas.",
+        "export_left_out_time": "Se ha omitido porque la descarga ha tardado demasiado. Limita los datos del panel con un filtro o un intervalo de fechas.",
         "export_page": "Página: {pages}",
         "export_set_by": "Establecido por",
         "export_set_by_access": "Acceso a los datos",

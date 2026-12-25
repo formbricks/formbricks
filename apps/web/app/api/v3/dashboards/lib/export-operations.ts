@@ -3,14 +3,15 @@ import { logger } from "@formbricks/logger";
 import type { TV3ChartOperationContext } from "@/app/api/v3/charts/lib/access";
 import { DATA_ROUTE_DATE_RANGE_NAMES, requestedDateRangeOf } from "@/app/api/v3/charts/lib/data-operations";
 import {
-  ChartQuerySlotRefusedError,
+  ChartQueryRefusedError,
   getOrganizationReportingTimeZone,
   holdChartQuerySlot,
 } from "@/app/api/v3/charts/lib/query-run";
 import type { TWholeResponseTable } from "@/app/api/v3/charts/lib/response-table-operations";
+import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
-import { problemUnprocessableContent } from "@/app/api/v3/lib/response";
+import { problemBadGateway, problemUnprocessableContent } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { getSessionUserId } from "@/app/api/v3/surveys/lib/operations";
 import { getUserLocaleOrDefault } from "@/lib/user/locale";
@@ -19,15 +20,23 @@ import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import { getTranslate } from "@/lingodotdev/server";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { resolveDatasetValueLabels } from "@/modules/ee/analysis/charts/lib/option-grouping";
+import { type TBusyRetry, createBusyRetry } from "@/modules/ee/analysis/dashboards/export/busy-retry";
+import { createCellBudget } from "@/modules/ee/analysis/dashboards/export/cell-budget";
 import { buildChartSheet } from "@/modules/ee/analysis/dashboards/export/chart-sheet";
 import { buildFilterSheet } from "@/modules/ee/analysis/dashboards/export/filter-sheet";
-import { listExportedCharts } from "@/modules/ee/analysis/dashboards/export/list-charts";
-import { retryWhileBusy } from "@/modules/ee/analysis/dashboards/export/retry-while-busy";
 import {
+  CHART_CONCURRENCY,
+  EXPORT_TIME_LIMIT_MS,
+  MAX_BUSY_WAIT_SECONDS,
+  MAX_EXPORTED_CELLS,
   MAX_EXPORTED_RESPONSES,
-  type TExportChart,
-  type TExportChartData,
-  type TExportContext,
+} from "@/modules/ee/analysis/dashboards/export/limits";
+import { listExportedCharts } from "@/modules/ee/analysis/dashboards/export/list-charts";
+import type {
+  TExportChart,
+  TExportChartData,
+  TExportContext,
+  TExportSheet,
 } from "@/modules/ee/analysis/dashboards/export/types";
 import { writeDashboardWorkbook } from "@/modules/ee/analysis/dashboards/export/workbook";
 import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
@@ -50,25 +59,30 @@ import type { TV3DashboardFilterFields, TV3DashboardResource } from "./resources
 import type { TV3DashboardExportQuery } from "./schemas";
 import { getDashboardChartsRow } from "./service";
 
-/** Charts read at once: fewer than a dashboard page load asks for, so a download never crowds one out. */
-const CHART_CONCURRENCY = 4;
-
-const holdSlot: TWholeResponseTable["holdSlot"] = async (context, query) => {
-  const held = await retryWhileBusy(
-    () => holdChartQuerySlot(context, query),
-    (answer) => "refused" in answer
-  );
-  if ("refused" in held) throw new ChartQuerySlotRefusedError(held.refused);
-  return held.value;
-};
-
-const WHOLE_TABLE: TWholeResponseTable = { maxResponses: MAX_EXPORTED_RESPONSES, holdSlot };
+/** A Response table read whole, each query waiting for a slot, until the download is stopped. */
+const wholeTable = (retry: TBusyRetry, signal: AbortSignal): TWholeResponseTable => ({
+  maxResponses: MAX_EXPORTED_RESPONSES,
+  holdSlot: async (context, query) => {
+    if (signal.aborted) {
+      const { requestId, instance } = context;
+      throw new ChartQueryRefusedError(
+        problemBadGateway(requestId, "The download took too long and was stopped.", instance)
+      );
+    }
+    const held = await retry(
+      () => holdChartQuerySlot(context, query),
+      (answer) => ("refused" in answer ? answer.refused : undefined)
+    );
+    if ("refused" in held) throw new ChartQueryRefusedError(held.refused);
+    return held.value;
+  },
+});
 
 type TReadChartInput = TV3ChartOperationContext & {
   dashboardId: string;
   chartId: string;
-  type: TExportChart["type"];
   query: TV3DashboardExportQuery;
+  signal: AbortSignal;
 };
 
 /** Why a chart could not be read, as its tile says it. */
@@ -84,14 +98,34 @@ const readFailure = async (response: Response): Promise<{ error: string | undefi
  * One chart's data exactly as its tile reads it, access, locked filters and all, or why there is none. Never
  * throws: a chart that fails gets a sheet that says so, and the others are still downloaded.
  */
-const readChart = async ({ type, ...input }: TReadChartInput): Promise<TExportChart["result"]> => {
-  const response = await retryWhileBusy(
-    () => getV3DashboardChartData({ ...input, wholeTable: WHOLE_TABLE }),
-    // A Response table has already waited for a slot, query by query.
-    ({ status }) => status === 429 && type !== "response_table"
+const readChart = async ({ signal, ...input }: TReadChartInput): Promise<TExportChart["result"]> => {
+  if (signal.aborted) return { leftOut: "time" };
+  // One wait for the chart and the queries of its table, so a table that gave up is not read again.
+  const retry = createBusyRetry(MAX_BUSY_WAIT_SECONDS, signal);
+  const response = await retry(
+    () => getV3DashboardChartData({ ...input, wholeTable: wholeTable(retry, signal) }),
+    (answer) => (answer.status === 429 ? answer : undefined)
   );
   if (!response.ok) return readFailure(response);
   return { data: ((await response.json()) as { data: TExportChartData }).data };
+};
+
+/**
+ * A sheet per chart, in the dashboard's order. Each chart becomes its sheet as soon as it is read, so its
+ * answer is not kept beside the others'. A chart read once the file is full has a sheet that says so.
+ */
+const readChartSheets = async (
+  charts: ReturnType<typeof listExportedCharts>,
+  input: Omit<TReadChartInput, "chartId">,
+  context: TExportContext
+): Promise<TExportSheet[]> => {
+  const budget = createCellBudget(MAX_EXPORTED_CELLS);
+  return mapWithConcurrency(charts, CHART_CONCURRENCY, async ({ id, ...chart }) => {
+    const leftOut = () => buildChartSheet({ ...chart, result: { leftOut: "size" } }, context);
+    if (budget.isSpent()) return leftOut();
+    const sheet = buildChartSheet({ ...chart, result: await readChart({ ...input, chartId: id }) }, context);
+    return budget.take(sheet) ? sheet : leftOut();
+  });
 };
 
 /** The names of the survey, option and ending ids the filters hold, from the datasets of the charts. */
@@ -150,11 +184,14 @@ export async function exportV3Dashboard({
   dashboardId,
   query,
   auditLog,
+  signal,
   ...context
 }: TV3ChartOperationContext & {
   dashboardId: string;
   query: TV3DashboardExportQuery;
   auditLog?: TV3AuditLog;
+  /** Aborts when the caller goes away, which stops the reading. */
+  signal: AbortSignal;
 }): Promise<Response> {
   const { requestId, instance } = context;
   const log = logger.withContext({ requestId, dashboardId });
@@ -164,7 +201,12 @@ export async function exportV3Dashboard({
       config: rateLimitConfigs.api.v3DashboardExport,
       ...context,
     });
-    if (limited) return limited;
+    if (limited) {
+      // The limit caps the entries too.
+      skipV3AuditLog(auditLog);
+      return limited;
+    }
+    if (auditLog) auditLog.targetId = dashboardId;
 
     const read = await getV3Dashboard({ dashboardId, ...context });
     if (!read.ok) return read;
@@ -202,16 +244,18 @@ export async function exportV3Dashboard({
     };
 
     const charts = listExportedCharts(dashboard);
-    // Each chart becomes its sheet as soon as it is read, so its answer is not kept beside the others'.
-    const chartSheets = await mapWithConcurrency(charts, CHART_CONCURRENCY, async ({ id, ...chart }) =>
-      buildChartSheet(
-        {
-          ...chart,
-          result: await readChart({ dashboardId, chartId: id, type: chart.type, query, ...context }),
-        },
-        sheetContext
-      )
+    const chartSheets = await readChartSheets(
+      charts,
+      {
+        dashboardId,
+        query,
+        signal: AbortSignal.any([signal, AbortSignal.timeout(EXPORT_TIME_LIMIT_MS)]),
+        ...context,
+      },
+      sheetContext
     );
+    // Nobody is waiting for the file any more; nginx's status for that, as the survey export answers.
+    if (signal.aborted) return new Response(null, { status: 499 });
     const filterSheet = buildFilterSheet(
       {
         dashboardName: dashboard.name,
@@ -238,7 +282,6 @@ export async function exportV3Dashboard({
 
     if (auditLog) {
       auditLog.organizationId = access.organizationId;
-      auditLog.targetId = dashboardId;
       auditLog.newObject = {
         workspaceId: access.workspaceId,
         chartCount: charts.length,

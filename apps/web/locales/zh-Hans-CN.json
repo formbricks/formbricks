@@ -2566,6 +2566,8 @@
         "export_earlier_value": "较早值",
         "export_filters": "筛选条件",
         "export_first_responses": "共 {total} 条回复中的前 {n} 条",
+        "export_left_out_size": "因导出后文件会过大，已跳过此内容。请使用筛选条件或日期范围缩小仪表板的数据范围。",
+        "export_left_out_time": "因下载耗时过长，已跳过此内容。请使用筛选条件或日期范围缩小仪表板的数据范围。",
         "export_page": "页面：{pages}",
         "export_set_by": "设置来源",
         "export_set_by_access": "数据访问权限",

@@ -138,7 +138,7 @@ export const rateLimitConfigs = {
       allowedPerInterval: 20,
       namespace: "api:v3:dashboards:export",
     }, // 20 per 10 minutes per user or API key, instead of v3 — one download reads every chart of a dashboard and
-    // up to 5,000 responses of each Response table (ENG-8568). Its queries also spend from v3ChartQueries.
+    // up to 5,000 responses of each Response table (ENG-8568). Each chart also spends one from v3ChartQueries.
     v3ChartQueriesInFlight: {
       interval: 120,
       allowedPerInterval: 20,

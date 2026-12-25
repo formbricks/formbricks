@@ -2566,6 +2566,8 @@
         "export_earlier_value": "Eerdere waarde",
         "export_filters": "Filters",
         "export_first_responses": "Eerste {n} van {total} antwoorden",
+        "export_left_out_size": "Weggelaten omdat het bestand te groot zou worden. Beperk de gegevens in het dashboard met een filter of een datumbereik.",
+        "export_left_out_time": "Weggelaten omdat het downloaden te lang duurde. Beperk de gegevens in het dashboard met een filter of een datumbereik.",
         "export_page": "Pagina: {pages}",
         "export_set_by": "Ingesteld door",
         "export_set_by_access": "Gegevenstoegang",

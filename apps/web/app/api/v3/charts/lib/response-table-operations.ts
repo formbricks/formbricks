@@ -37,7 +37,7 @@ import type { TV3ChartOperationContext } from "./access";
 import { loadDatasetChartFields } from "./dataset-fields";
 import { refuseChartQuery } from "./problems";
 import {
-  ChartQuerySlotRefusedError,
+  ChartQueryRefusedError,
   cubeFailure,
   getOrganizationReportingTimeZone,
   validatePicks,
@@ -58,7 +58,7 @@ export type TResponseTablePaging = { sort?: unknown; cursor?: string };
 /**
  * A table read in one go, up to `maxResponses`, for a download. It takes far more queries than a page, so
  * each holds a slot of its own, waiting for one through `holdSlot`, which throws
- * `ChartQuerySlotRefusedError` when it gives up.
+ * `ChartQueryRefusedError` when it gives up.
  */
 export type TWholeResponseTable = {
   maxResponses: number;
@@ -274,7 +274,7 @@ export const runV3ResponseTable = async ({
       return successResponse(respond(data), { requestId: context.requestId });
     } catch (error) {
       if (error instanceof CubeQueryError) return cubeFailure(error, context);
-      if (error instanceof ChartQuerySlotRefusedError) return error.response;
+      if (error instanceof ChartQueryRefusedError) return error.response;
       throw error;
     }
   };

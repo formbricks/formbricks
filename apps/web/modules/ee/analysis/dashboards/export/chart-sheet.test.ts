@@ -106,6 +106,25 @@ describe("buildChartSheet", () => {
     expect(sheetOf({ query, rows }, "big_number").rows).toEqual([[25]]);
   });
 
+  test("a Big number without an answer still has the earlier value", () => {
+    const sheet = sheetOf(
+      {
+        query: { measures: ["FeedbackRecords.npsScore"], ...dates("this month") },
+        rows: [{ "FeedbackRecords.npsScore": null }],
+        comparison: {
+          compareWith: "previousPeriod",
+          timeZone: "America/New_York",
+          currentPeriod: { from: "2026-12-01", to: "2026-12-25" },
+          earlierPeriod: { from: "2026-11-01", to: "2026-11-25" },
+          earlierValue: 45,
+        },
+      },
+      "big_number"
+    );
+    const [[value, , earlier, , change]] = sheet.rows;
+    expect([value, earlier, change]).toEqual([null, 45, null]);
+  });
+
   test("Key drivers lists each Topic's impact with its minimum and the filter it left out", () => {
     const sheet = sheetOf(
       {
@@ -172,6 +191,59 @@ describe("buildChartSheet", () => {
   test("a Response table that was cut says how many responses there are", () => {
     const cut = { ...table, table: { ...table.table, totalResponses: 12_400 } };
     expect(sheetOf(cut as never, "response_table").intro).toContain("First 1 of 12,400 responses");
+  });
+
+  test("embedded data that holds numbers is written as numbers, whole columns only", () => {
+    const [revenue, plan] = ["FeedbackRecords.ed_revenue_0a1b2c3d", "FeedbackRecords.ed_code_1a1b2c3d"];
+    const listed = sheetOf(
+      {
+        query: {
+          columns: [
+            { id: "revenue", type: "field", field: revenue },
+            { id: "code", type: "field", field: plan },
+          ],
+        },
+        rows: [
+          { id: "r1", revenue: "1200.5", code: "12" },
+          { id: "r2", revenue: null, code: "007" },
+        ],
+        table: {
+          columns: [
+            { id: "revenue", label: "Revenue", type: "text", sortable: true },
+            { id: "code", label: "Code", type: "text", sortable: true },
+          ],
+          sort: null,
+          rowIds: ["r1", "r2"],
+          nextCursor: null,
+          timeZone: "UTC",
+        },
+      },
+      "response_table"
+    );
+    expect(listed.rows).toEqual([
+      [1200.5, "12"],
+      [null, "007"],
+    ]);
+
+    const grouped = sheetOf({
+      query: { measures: ["FeedbackRecords.count"], dimensions: [revenue] },
+      rows: [
+        { [revenue]: "40", "FeedbackRecords.count": "2" },
+        { [revenue]: "1200.5", "FeedbackRecords.count": "1" },
+      ],
+    });
+    expect(grouped.rows).toEqual([
+      [40, 2],
+      [1200.5, 1],
+    ]);
+  });
+
+  test("a chart the file goes without says why", () => {
+    const leftOut = (reason: "size" | "time") =>
+      buildChartSheet({ name: "My chart", type: "bar", pages: [], result: { leftOut: reason } }, context);
+    expect(leftOut("size")).toMatchObject({ rows: [], header: [] });
+    expect(leftOut("size").intro[1]).toContain("too large");
+    expect(leftOut("time").intro[1]).toContain("too long");
   });
 
   test("a chart with nothing to show, one that cannot be filtered and one that failed say so", () => {

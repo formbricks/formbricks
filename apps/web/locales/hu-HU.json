@@ -2566,6 +2566,8 @@
         "export_earlier_value": "Korábbi érték",
         "export_filters": "Szűrők",
         "export_first_responses": "Összesen {total} válaszból az első {n}",
+        "export_left_out_size": "Kihagyva, mert a fájl mérete túl nagy lenne. Kérjük, szűrő vagy dátumtartomány megadásával szűkítse az irányítópulton megjelenített adatok körét.",
+        "export_left_out_time": "Kihagyva, mert a letöltés túl sok időt vett igénybe. Kérjük, szűrő vagy dátumtartomány megadásával szűkítse az irányítópulton megjelenített adatok körét.",
         "export_page": "Oldal: {pages}",
         "export_set_by": "Beállította",
         "export_set_by_access": "Adathozzáférés",

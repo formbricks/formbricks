@@ -2566,6 +2566,8 @@
         "export_earlier_value": "Valeur antérieure",
         "export_filters": "Filtres",
         "export_first_responses": "Les {n} premières réponses sur {total}",
+        "export_left_out_size": "Exclu, car le fichier serait trop volumineux. Limite les données du tableau de bord à l’aide d’un filtre ou d’une plage de dates.",
+        "export_left_out_time": "Exclu, car le téléchargement a pris trop de temps. Limite les données du tableau de bord à l’aide d’un filtre ou d’une plage de dates.",
         "export_page": "Page : {pages}",
         "export_set_by": "Défini par",
         "export_set_by_access": "Accès aux données",

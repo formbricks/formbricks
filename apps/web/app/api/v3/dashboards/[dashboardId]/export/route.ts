@@ -7,14 +7,19 @@
  */
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
 import { ConcurrencyLimiter } from "@/app/lib/api/concurrency-limiter";
+import {
+  MAX_CONCURRENT_EXPORTS,
+  MAX_CONCURRENT_EXPORTS_PER_PERSON,
+} from "@/modules/ee/analysis/dashboards/export/limits";
 import { exportV3Dashboard } from "../../lib/export-operations";
 import { ZV3DashboardExportQuery, ZV3DashboardIdParams } from "../../lib/schemas";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** A file is built in memory, so a server process builds few at once, and one per person. */
-const exportConcurrency = new ConcurrencyLimiter(4, { maxPerKey: 1 });
+const exportConcurrency = new ConcurrencyLimiter(MAX_CONCURRENT_EXPORTS, {
+  maxPerKey: MAX_CONCURRENT_EXPORTS_PER_PERSON,
+});
 
 export const GET = withV3ApiWrapper({
   auth: "both",
@@ -23,7 +28,7 @@ export const GET = withV3ApiWrapper({
   action: "exported",
   targetType: "dashboard",
   concurrency: { limiter: exportConcurrency, retryAfterSeconds: 5 },
-  handler: async ({ authentication, parsedInput, requestId, instance, auditLog }) =>
+  handler: async ({ req, authentication, parsedInput, requestId, instance, auditLog }) =>
     exportV3Dashboard({
       dashboardId: parsedInput.params.dashboardId,
       query: parsedInput.query,
@@ -32,5 +37,6 @@ export const GET = withV3ApiWrapper({
       requestId,
       instance,
       auditLog,
+      signal: req.signal,
     }),
 });

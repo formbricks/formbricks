@@ -2566,6 +2566,8 @@
         "export_earlier_value": "Valoare anterioară",
         "export_filters": "Filtre",
         "export_first_responses": "Primele {n} răspunsuri din {total}",
+        "export_left_out_size": "Omis deoarece fișierul ar deveni prea mare. Restrânge datele din tabloul de bord folosind un filtru sau un interval de date.",
+        "export_left_out_time": "Omis deoarece descărcarea a durat prea mult. Restrânge datele din tabloul de bord folosind un filtru sau un interval de date.",
         "export_page": "Pagină: {pages}",
         "export_set_by": "Stabilit de",
         "export_set_by_access": "Acces la date",

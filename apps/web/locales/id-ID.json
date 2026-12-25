@@ -2566,6 +2566,8 @@
         "export_earlier_value": "Nilai sebelumnya",
         "export_filters": "Filter",
         "export_first_responses": "{n} respons pertama dari {total} respons",
+        "export_left_out_size": "Tidak disertakan karena ukuran file akan terlalu besar. Batasi data di dasbor dengan filter atau rentang tanggal.",
+        "export_left_out_time": "Tidak disertakan karena pengunduhan memakan waktu terlalu lama. Batasi data di dasbor dengan filter atau rentang tanggal.",
         "export_page": "Halaman: {pages}",
         "export_set_by": "Diatur oleh",
         "export_set_by_access": "Akses data",

@@ -43,11 +43,11 @@ export const holdChartQuerySlot = <T>(
 ): Promise<{ value: T } | { refused: Response }> =>
   holdV3OperationSlot({ config: rateLimitConfigs.api.v3ChartQueriesInFlight, ...context }, query);
 
-/** Every slot stayed taken for one query of an operation that runs several; `response` says so to the caller. */
-export class ChartQuerySlotRefusedError extends Error {
+/** One query of an operation that runs several was not run; `response` tells the caller why. */
+export class ChartQueryRefusedError extends Error {
   constructor(readonly response: Response) {
-    super("Every chart query slot stayed taken");
-    this.name = "ChartQuerySlotRefusedError";
+    super("A chart query was refused");
+    this.name = "ChartQueryRefusedError";
   }
 }
 

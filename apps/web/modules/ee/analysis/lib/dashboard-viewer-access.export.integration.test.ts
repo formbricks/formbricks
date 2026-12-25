@@ -13,11 +13,11 @@ import { problemTooManyRequests } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { type TCubeCall, cubeFake } from "@/integration/cube-fake";
 import { createTestWidget } from "@/integration/dashboard-rows";
-import { retryWhileBusy } from "@/modules/ee/analysis/dashboards/export/retry-while-busy";
-import { MAX_EXPORTED_RESPONSES } from "@/modules/ee/analysis/dashboards/export/types";
+import { createBusyRetry } from "@/modules/ee/analysis/dashboards/export/busy-retry";
+import { MAX_EXPORTED_RESPONSES } from "@/modules/ee/analysis/dashboards/export/limits";
 import type { TCubeViewerAccessClaim } from "@/modules/ee/dashboard-access/lib/viewer-access-claim";
 
-vi.mock("@/modules/ee/analysis/dashboards/export/retry-while-busy", { spy: true });
+vi.mock("@/modules/ee/analysis/dashboards/export/busy-retry", { spy: true });
 vi.mock("@/app/api/v3/charts/lib/query-run", { spy: true });
 
 /**
@@ -84,13 +84,15 @@ const download = async (
     query = {},
     viewAs,
     auditLog,
-  }: { query?: Record<string, string>; viewAs?: string; auditLog?: TV3AuditLog } = {}
+    signal = new AbortController().signal,
+  }: { query?: Record<string, string>; viewAs?: string; auditLog?: TV3AuditLog; signal?: AbortSignal } = {}
 ) =>
   exportV3Dashboard({
     dashboardId: ids.dashboard,
     query: ZV3DashboardExportQuery.parse(query),
     viewAs,
     auditLog,
+    signal,
     ...ctx(userId),
   });
 
@@ -155,7 +157,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.mocked(retryWhileBusy).mockReset();
+  vi.mocked(createBusyRetry).mockReset();
 });
 
 describe("a dashboard's download", () => {
@@ -220,7 +222,7 @@ describe("a dashboard's download", () => {
 
   test("a table that never gets a query slot says so on its sheet, like any chart that failed", async () => {
     // No waiting in a test: the first refusal is the last one.
-    vi.mocked(retryWhileBusy).mockImplementation((run) => run());
+    vi.mocked(createBusyRetry).mockReturnValue((run) => run());
     const refused = problemTooManyRequests("req", "At most 20 of these can run at once.", 1);
     vi.mocked(holdChartQuerySlot).mockResolvedValueOnce({ refused });
 
@@ -229,11 +231,17 @@ describe("a dashboard's download", () => {
     expect(sheets.Responses.at(-1)).toEqual([2]);
   });
 
-  test("is refused to a member of no team and to another organization, with nothing audited", async () => {
+  test("stops reading once the person has left", async () => {
+    const response = await download(fixture.users.owner, { signal: AbortSignal.abort() });
+    expect(response.status).toBe(499);
+    expect(cubeFake.calls).toHaveLength(0);
+  });
+
+  test("is refused to a member of no team and to another organization, and audited with no more than the dashboard", async () => {
     for (const userId of [ids.ungrantedViewer, ids.foreignViewer]) {
       const auditLog = {} as TV3AuditLog;
       expect((await download(userId, { auditLog })).status).toBe(403);
-      expect(auditLog).toEqual({});
+      expect(auditLog).toEqual({ targetId: ids.dashboard });
     }
     expect(cubeFake.calls).toHaveLength(0);
   });

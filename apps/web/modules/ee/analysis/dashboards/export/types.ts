@@ -3,9 +3,6 @@ import type { TV3DashboardChartData } from "@/app/api/v3/dashboards/lib/resource
 import type { TXlsxCell } from "@/lib/analysis-export/xlsx-writer";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 
-/** The most responses of one Response table a download holds. */
-export const MAX_EXPORTED_RESPONSES = 5000;
-
 /** One sheet of the file: lines saying what it is, then the table. */
 export type TExportSheet = {
   /** What the sheet is named after; Excel's rules are applied to all names together. */
@@ -36,6 +33,6 @@ export type TExportChart = {
   type: TChartType;
   /** The dashboard pages it is on, in order; empty when the dashboard has a single one. */
   pages: string[];
-  /** Its data, or why there is none. */
-  result: { data: TExportChartData } | { error: string | undefined };
+  /** Its data, why there is none, or why the file goes without it. */
+  result: { data: TExportChartData } | { error: string | undefined } | { leftOut: "size" | "time" };
 };

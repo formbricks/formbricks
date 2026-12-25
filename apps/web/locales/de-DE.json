@@ -2566,6 +2566,8 @@
         "export_earlier_value": "Früherer Wert",
         "export_filters": "Filter",
         "export_first_responses": "Erste {n} von {total} Antworten",
+        "export_left_out_size": "Ausgelassen, weil die Datei zu groß werden würde. Grenze die Daten im Dashboard mit einem Filter oder einem Datumsbereich ein.",
+        "export_left_out_time": "Ausgelassen, weil der Download zu lange gedauert hat. Grenze die Daten im Dashboard mit einem Filter oder einem Datumsbereich ein.",
         "export_page": "Seite: {pages}",
         "export_set_by": "Festgelegt durch",
         "export_set_by_access": "Datenzugriff",

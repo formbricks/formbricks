@@ -2566,6 +2566,8 @@
         "export_earlier_value": "Önceki değer",
         "export_filters": "Filtreler",
         "export_first_responses": "Toplam {total} yanıtın ilk {n} tanesi",
+        "export_left_out_size": "Dosya çok büyük olacağı için dahil edilmedi. Bir filtre veya tarih aralığı kullanarak panonun kapsamını daralt.",
+        "export_left_out_time": "İndirme çok uzun sürdüğü için dahil edilmedi. Bir filtre veya tarih aralığı kullanarak panonun kapsamını daralt.",
         "export_page": "Sayfa: {pages}",
         "export_set_by": "Ayarlayan",
         "export_set_by_access": "Veri erişimi",

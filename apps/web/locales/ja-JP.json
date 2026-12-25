@@ -2566,6 +2566,8 @@
         "export_earlier_value": "比較元の値",
         "export_filters": "フィルター",
         "export_first_responses": "全{total}件の回答のうち最初の{n}件",
+        "export_left_out_size": "ファイルサイズが大きくなりすぎるため、エクスポートから除外されました。フィルターや日付範囲を指定して、ダッシュボードの表示内容を絞り込んでください。",
+        "export_left_out_time": "ダウンロードに時間がかかりすぎたため、エクスポートから除外されました。フィルターや日付範囲を指定して、ダッシュボードの表示内容を絞り込んでください。",
         "export_page": "ページ：{pages}",
         "export_set_by": "設定元",
         "export_set_by_access": "データアクセス",

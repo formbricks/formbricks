@@ -2566,6 +2566,8 @@
         "export_earlier_value": "先前數值",
         "export_filters": "篩選條件",
         "export_first_responses": "共 {total} 則回覆中的前 {n} 則",
+        "export_left_out_size": "由於檔案會過大，因此未匯出。請使用篩選條件或日期範圍，縮小儀表板的資料範圍。",
+        "export_left_out_time": "由於下載耗時過長，因此未匯出。請使用篩選條件或日期範圍，縮小儀表板的資料範圍。",
         "export_page": "頁面：{pages}",
         "export_set_by": "設定來源",
         "export_set_by_access": "資料存取權限",

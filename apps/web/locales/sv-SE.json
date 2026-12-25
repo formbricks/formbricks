@@ -2566,6 +2566,8 @@
         "export_earlier_value": "Tidigare värde",
         "export_filters": "Filter",
         "export_first_responses": "De första {n} av {total} svaren",
+        "export_left_out_size": "Utelämnades eftersom filen skulle bli för stor. Begränsa innehållet i instrumentpanelen med ett filter eller ett datumintervall.",
+        "export_left_out_time": "Utelämnades eftersom nedladdningen tog för lång tid. Begränsa innehållet i instrumentpanelen med ett filter eller ett datumintervall.",
         "export_page": "Sida: {pages}",
         "export_set_by": "Anges av",
         "export_set_by_access": "Dataåtkomst",

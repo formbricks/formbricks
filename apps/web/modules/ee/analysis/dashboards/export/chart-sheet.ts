@@ -8,8 +8,10 @@ import { getChartDimensionValueLabel } from "@/modules/ee/analysis/charts/lib/di
 import { getKeyDriversTexts } from "@/modules/ee/analysis/charts/lib/key-drivers-texts";
 import { getMeasureFormat } from "@/modules/ee/analysis/charts/lib/measure-format";
 import { isInjectedResponseBaseColumn } from "@/modules/ee/analysis/charts/lib/response-base";
+import { formatTimeBucket, getTimeGranularityFromKey } from "@/modules/ee/analysis/charts/lib/time-axis";
 import { COLLECTED_AT_DIMENSION } from "@/modules/ee/analysis/dashboards/lib/dashboard-date-filter";
 import { formatFilterLabels } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-editing";
+import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import {
   DRIVER_SCORES,
   IMPACT_COLUMN,
@@ -20,11 +22,7 @@ import {
   readResponseTableColumn,
 } from "@/modules/ee/analysis/lib/response-table/cell-text";
 import type { TResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
-import {
-  TIME_GRANULARITIES,
-  formatCubeColumnHeader,
-  getFieldById,
-} from "@/modules/ee/analysis/lib/schema-definition";
+import { formatCubeColumnHeader, getFieldById } from "@/modules/ee/analysis/lib/schema-definition";
 import { isSubtopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
 import { dateRangeText } from "./date-range-text";
@@ -45,21 +43,13 @@ const measureHeader = (measure: string, { t }: TExportContext, memberLabels?: Re
   return getMeasureFormat(measure) === "percent" && !label.includes("%") ? `${label} (%)` : label;
 };
 
-const BUCKET_FORMATS: Record<(typeof TIME_GRANULARITIES)[number], Intl.DateTimeFormatOptions> = {
-  hour: { dateStyle: "medium", timeStyle: "short" },
-  day: { dateStyle: "medium" },
-  week: { dateStyle: "medium" },
-  month: { month: "short", year: "numeric" },
-  quarter: { month: "short", year: "numeric" },
-  year: { year: "numeric" },
-};
-
-/** The start of a time bucket. Cube has already cut it in the reporting zone, and writes it without one. */
-const bucketText = (value: unknown, granularity: keyof typeof BUCKET_FORMATS, locale: string): TXlsxCell => {
-  if (typeof value !== "string") return null;
-  const date = new Date(/(?:Z|[+-]\d\d:?\d\d)$/.test(value) ? value : `${value}Z`);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(locale, { ...BUCKET_FORMATS[granularity], timeZone: "UTC" }).format(date);
+/**
+ * Whether every value of an embedded-data column is a plain number. Embedded data is stored as text, so
+ * this is what makes a revenue add up in Excel; "007" and a 20-digit id stay text, as they are no numbers.
+ */
+const isNumberColumn = (values: readonly unknown[]): boolean => {
+  const present = values.filter((value) => value !== null && value !== undefined && value !== "");
+  return present.length > 0 && present.every((value) => String(Number(value)) === String(value));
 };
 
 const dimensionCell = (
@@ -68,8 +58,8 @@ const dimensionCell = (
   data: TExportChartData,
   { t, locale, timeZone }: TExportContext
 ): TXlsxCell => {
-  const granularity = TIME_GRANULARITIES.find((unit) => key.endsWith(`.${unit}`));
-  if (granularity) return bucketText(value, granularity, locale);
+  const granularity = getTimeGranularityFromKey(key);
+  if (granularity) return formatTimeBucket(value, granularity, locale) || null;
   if (key === "FeedbackRecords.valueId" && typeof value === "string")
     return data.optionLabels[value] ?? value;
   if (key === "FeedbackRecords.fieldId" && typeof value === "string") return data.fieldLabels[value] ?? value;
@@ -92,6 +82,11 @@ const groupedTable = (data: TExportChartData, context: TExportContext): TTable =
   const columns = [...new Set(data.rows.flatMap((row) => Object.keys(row)))].filter(
     (key) => !isInjectedResponseBaseColumn(key, query)
   );
+  const numberColumns = new Set(
+    columns.filter((key) => isEmbeddedMemberName(key) && isNumberColumn(data.rows.map((row) => row[key])))
+  );
+  const isNumber = (key: string, value: unknown) =>
+    measures.has(key) || (numberColumns.has(key) && toNumberCell(value) !== null);
   return {
     header: columns.map((key) =>
       measures.has(key)
@@ -100,7 +95,7 @@ const groupedTable = (data: TExportChartData, context: TExportContext): TTable =
     ),
     rows: data.rows.map((row) =>
       columns.map((key) =>
-        measures.has(key) ? toNumberCell(row[key]) : dimensionCell(key, row[key], data, context)
+        isNumber(key, row[key]) ? toNumberCell(row[key]) : dimensionCell(key, row[key], data, context)
       )
     ),
   };
@@ -194,6 +189,16 @@ const responseTable = (
     ...column,
     ...readResponseTableColumn(column, (data.query as TResponseTableQuery).columns, t),
   }));
+  const numberColumns = new Set(
+    columns
+      .filter(
+        ({ id, field }) =>
+          field !== undefined &&
+          isEmbeddedMemberName(field) &&
+          isNumberColumn(data.rows.map((row) => row[id]))
+      )
+      .map(({ id }) => id)
+  );
   const total = table.totalResponses;
   return {
     header: columns.map(({ header }) => header),
@@ -201,6 +206,7 @@ const responseTable = (
       columns.map(({ id, type, field }) => {
         const value = row[id];
         if (typeof value === "number") return value;
+        if (numberColumns.has(id)) return value ? Number(value) : null;
         return getResponseTableCellText({ type, field }, value, { t, locale, timeZone }) || null;
       })
     ),
@@ -219,13 +225,22 @@ const responseTable = (
 const toTable = (type: TExportChart["type"], data: TExportChartData, context: TExportContext): TTable => {
   // An empty Key drivers chart says why.
   if (data.keyDrivers) return keyDriversTable(data.keyDrivers, data, context);
-  const isEmpty = data.table ? data.rows.length === 0 : isChartResultEmpty(data.rows, data.query);
+  // A Big number without an answer still has the earlier value it is compared with.
+  const hasEarlierValue = (data.comparison?.earlierValue ?? null) !== null;
+  const isEmpty = data.table
+    ? data.rows.length === 0
+    : isChartResultEmpty(data.rows, data.query) && !hasEarlierValue;
   if (isEmpty) {
     return { header: [], rows: [], notes: [context.t("workspace.analysis.charts.no_data_available")] };
   }
   if (data.table) return responseTable(data.table, data, context);
   return type === "big_number" ? bigNumberTable(data, context) : groupedTable(data, context);
 };
+
+const leftOutText = (reason: "size" | "time", t: TExportContext["t"]): string =>
+  reason === "size"
+    ? t("workspace.analysis.dashboards.export_left_out_size")
+    : t("workspace.analysis.dashboards.export_left_out_time");
 
 /** The dates a chart was read for: the dashboard's, or the chart's own, which differ from chart to chart. */
 const chartDateRange = (query: TExportChartData["query"]) =>
@@ -251,6 +266,7 @@ export const buildChartSheet = (
     rows: [],
   });
 
+  if ("leftOut" in result) return withoutTable(leftOutText(result.leftOut, t));
   if ("error" in result) {
     const failed = t("workspace.analysis.dashboards.failed_to_load_chart_data");
     return result.error ? withoutTable(failed, result.error) : withoutTable(failed);
