@@ -6621,7 +6621,8 @@
       "preview_link": {
         "address": "Enlace de vista previa",
         "link_reset": "Enlace de vista previa restablecido",
-        "open": "Abrir vista previa",
+        "open": "Abrir vista previa interna",
+        "open_hint": "La misma vista previa, abierta con tu sesión de Formbricks. Funciona incluso cuando el enlace de vista previa está desactivado.",
         "read_only": "Solo quienes pueden editar esta encuesta pueden cambiar el enlace de vista previa.",
         "reset": "Restablecer enlace",
         "reset_body": "Quienes tengan el enlace actual verán «Encuesta no encontrada». Envía el nuevo enlace a quienes vayan a revisarla.",

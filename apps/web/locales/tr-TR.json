@@ -6621,7 +6621,8 @@
       "preview_link": {
         "address": "Önizleme bağlantısı",
         "link_reset": "Önizleme bağlantısı sıfırlandı",
-        "open": "Önizlemeyi aç",
+        "open": "Dahili önizlemeyi aç",
+        "open_hint": "Aynı önizlemeyi Formbricks hesabınla oturum açarak görüntüle. Önizleme bağlantısı devre dışı olsa bile çalışır.",
         "read_only": "Önizleme bağlantısını yalnızca bu anketi düzenleme yetkisi olan kişiler değiştirebilir.",
         "reset": "Bağlantıyı sıfırla",
         "reset_body": "Mevcut bağlantıyı kullanan herkes “Anket bulunamadı” mesajını görecek. Anketi inceleyecek kişilere yeni bağlantıyı gönder.",

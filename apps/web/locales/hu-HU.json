@@ -6621,7 +6621,8 @@
       "preview_link": {
         "address": "Előnézeti hivatkozás",
         "link_reset": "Az előnézeti hivatkozás alaphelyzetbe állítva",
-        "open": "Előnézet megnyitása",
+        "open": "Belső előnézet megnyitása",
+        "open_hint": "Ugyanaz az előnézet, amelyet a Formbricks-fiókjába bejelentkezve nyithat meg. Akkor is elérhető, ha az előnézeti hivatkozás le van tiltva.",
         "read_only": "Az előnézeti hivatkozást kizárólag a kérdőív szerkesztésére jogosult személyek módosíthatják.",
         "reset": "Hivatkozás alaphelyzetbe állítása",
         "reset_body": "A jelenlegi hivatkozás birtokosai „A kérdőív nem található.” üzenetet fogják látni. Kérjük, küldje el az új hivatkozást a véleményezőknek.",

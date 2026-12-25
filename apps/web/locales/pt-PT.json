@@ -6621,7 +6621,8 @@
       "preview_link": {
         "address": "Ligação de pré-visualização",
         "link_reset": "Ligação de pré-visualização reposta",
-        "open": "Abrir pré-visualização",
+        "open": "Abrir pré-visualização interna",
+        "open_hint": "A mesma pré-visualização, aberta com a tua sessão do Formbricks. Funciona mesmo quando a ligação de pré-visualização está desativada.",
         "read_only": "Só quem pode editar este inquérito pode alterar a ligação de pré-visualização.",
         "reset": "Repor ligação",
         "reset_body": "Quem usar a ligação atual verá «Inquérito não encontrado». Envia a nova ligação às pessoas que vão rever o inquérito.",

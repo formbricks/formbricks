@@ -6621,7 +6621,8 @@
       "preview_link": {
         "address": "Preview link",
         "link_reset": "Preview link reset",
-        "open": "Open preview",
+        "open": "Open internal preview",
+        "open_hint": "The same preview, opened with your Formbricks login. Works even when the preview link is off.",
         "read_only": "Only people who can edit this survey can change the preview link.",
         "reset": "Reset link",
         "reset_body": "Anyone with the current link will see “Survey not found.” Send reviewers the new link.",

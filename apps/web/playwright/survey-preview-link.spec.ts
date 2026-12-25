@@ -253,7 +253,7 @@ test.describe("survey preview link", () => {
     await expect(page.getByText("Copied to clipboard")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
 
-    const openPreview = dialog.getByRole("link", { name: "Open preview" });
+    const openPreview = dialog.getByRole("link", { name: "Open internal preview" });
     const [preview] = await Promise.all([context.waitForEvent("page"), openPreview.click()]);
     await expect(preview.getByText(REVIEW_SURVEY.arrival.en)).toBeVisible({ timeout: PAGE_TIMEOUT });
 
@@ -277,7 +277,7 @@ test.describe("survey preview link", () => {
     await expect(dialog.getByText(`${SURVEY_NAME} · Closed`)).toBeVisible();
 
     // The link stays off: the preview opens for the member all the same.
-    const openPreview = dialog.getByRole("link", { name: "Open preview" });
+    const openPreview = dialog.getByRole("link", { name: "Open internal preview" });
     const [preview] = await Promise.all([context.waitForEvent("page"), openPreview.click()]);
     await expect(preview.getByText(REVIEW_SURVEY.arrival.en)).toBeVisible({ timeout: PAGE_TIMEOUT });
     expect(await prisma.surveyPreviewLink.count({ where: { surveyId } })).toBe(0);

@@ -6621,7 +6621,8 @@
       "preview_link": {
         "address": "Voorbeeldlink",
         "link_reset": "Voorbeeldlink opnieuw ingesteld",
-        "open": "Voorbeeld openen",
+        "open": "Interne preview openen",
+        "open_hint": "Dezelfde preview, geopend met je Formbricks-account. Werkt ook als de previewlink is uitgeschakeld.",
         "read_only": "Alleen mensen die deze enquête kunnen bewerken, kunnen de voorbeeldlink wijzigen.",
         "reset": "Link opnieuw instellen",
         "reset_body": "Iedereen met de huidige link krijgt ‘Enquête niet gevonden’ te zien. Stuur de nieuwe link naar de beoordelaars.",

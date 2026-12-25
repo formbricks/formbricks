@@ -22,7 +22,7 @@ export const generateMetadata = async (props: SignedInPreviewPageProps): Promise
 };
 
 /**
- * *Open preview* in the app: the same preview for a member who may read the survey, whether its preview link
+ * *Open internal preview* in the app: the same preview for a member who may read the survey, whether its preview link
  * is on or off. It lives on the app domain, where the session is, and checks access on every load.
  */
 export const SignedInPreviewPage = async (props: SignedInPreviewPageProps) => {

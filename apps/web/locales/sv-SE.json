@@ -6621,7 +6621,8 @@
       "preview_link": {
         "address": "Förhandsvisningslänk",
         "link_reset": "Förhandsvisningslänken har återställts",
-        "open": "Öppna förhandsvisning",
+        "open": "Öppna intern förhandsvisning",
+        "open_hint": "Samma förhandsvisning, som du öppnar med din Formbricks-inloggning. Fungerar även när förhandsvisningslänken är inaktiverad.",
         "read_only": "Bara personer som kan redigera den här enkäten kan ändra förhandsvisningslänken.",
         "reset": "Återställ länk",
         "reset_body": "Alla som har den nuvarande länken får se ”Enkäten hittades inte.” Skicka den nya länken till granskarna.",

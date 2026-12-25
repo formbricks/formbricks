@@ -6621,7 +6621,8 @@
       "preview_link": {
         "address": "Tautan pratinjau",
         "link_reset": "Tautan pratinjau telah direset",
-        "open": "Buka pratinjau",
+        "open": "Buka pratinjau internal",
+        "open_hint": "Pratinjau yang sama, dibuka menggunakan akun Formbricks kamu. Tetap bisa diakses meskipun tautan pratinjau dinonaktifkan.",
         "read_only": "Hanya orang yang bisa mengedit survei ini yang bisa mengubah tautan pratinjau.",
         "reset": "Reset tautan",
         "reset_body": "Siapa pun yang membuka tautan saat ini akan melihat pesan “Survei tidak ditemukan.” Kirim tautan baru kepada peninjau.",

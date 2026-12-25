@@ -181,15 +181,19 @@ export const PreviewSurveyDialog = ({
           </DialogHeader>
           <DialogBody>{renderShareLink()}</DialogBody>
           <DialogFooter>
-            <Button variant="secondary" asChild>
-              <a
-                href={`/workspaces/${survey.workspaceId}/surveys/${survey.id}/preview`}
-                target="_blank"
-                rel="noopener noreferrer">
-                {t("workspace.surveys.preview_link.open")}
-                <SquareArrowOutUpRightIcon />
-              </a>
-            </Button>
+            <TooltipRenderer
+              tooltipContent={t("workspace.surveys.preview_link.open_hint")}
+              triggerClass="flex flex-col">
+              <Button variant="secondary" asChild>
+                <a
+                  href={`/workspaces/${survey.workspaceId}/surveys/${survey.id}/preview`}
+                  target="_blank"
+                  rel="noopener noreferrer">
+                  {t("workspace.surveys.preview_link.open")}
+                  <SquareArrowOutUpRightIcon />
+                </a>
+              </Button>
+            </TooltipRenderer>
             <Button onClick={() => setOpen(false)}>{t("common.done")}</Button>
           </DialogFooter>
         </DialogContent>

@@ -6621,7 +6621,8 @@
       "preview_link": {
         "address": "Vorschau-Link",
         "link_reset": "Vorschau-Link zurückgesetzt",
-        "open": "Vorschau öffnen",
+        "open": "Interne Vorschau öffnen",
+        "open_hint": "Dieselbe Vorschau, die du mit deinem Formbricks-Login öffnest. Funktioniert auch, wenn der Vorschaulink deaktiviert ist.",
         "read_only": "Nur Personen, die diese Umfrage bearbeiten können, können den Vorschau-Link ändern.",
         "reset": "Link zurücksetzen",
         "reset_body": "Alle, die den aktuellen Link verwenden, sehen „Umfrage nicht gefunden.“ Schicke allen, die die Umfrage prüfen sollen, den neuen Link.",

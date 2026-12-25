@@ -6621,7 +6621,8 @@
       "preview_link": {
         "address": "Lien d’aperçu",
         "link_reset": "Lien d’aperçu réinitialisé",
-        "open": "Ouvrir l’aperçu",
+        "open": "Ouvrir l’aperçu interne",
+        "open_hint": "Le même aperçu, accessible avec tes identifiants Formbricks. Fonctionne même si le lien d’aperçu est désactivé.",
         "read_only": "Seules les personnes qui peuvent modifier ce questionnaire peuvent changer le lien d’aperçu.",
         "reset": "Réinitialiser le lien",
         "reset_body": "Toute personne utilisant le lien actuel verra le message « Questionnaire introuvable ». Envoie le nouveau lien aux personnes chargées de la relecture.",

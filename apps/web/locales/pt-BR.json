@@ -6621,7 +6621,8 @@
       "preview_link": {
         "address": "Link da prévia",
         "link_reset": "Link da prévia redefinido",
-        "open": "Abrir prévia",
+        "open": "Abrir prévia interna",
+        "open_hint": "A mesma prévia, acessada com seu login do Formbricks. Funciona mesmo quando o link da prévia está desativado.",
         "read_only": "Só quem pode editar esta pesquisa pode alterar o link da prévia.",
         "reset": "Redefinir link",
         "reset_body": "Quem acessar o link atual verá a mensagem “Pesquisa não encontrada”. Envie o novo link para quem vai revisar a pesquisa.",
