@@ -33,7 +33,7 @@ import { getMcpGrant } from "./grant-store";
 
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>()),
-  queueAuditEventBackground: vi.fn(async () => undefined),
+  queueAuditEventBackground: vi.fn(() => Promise.resolve()),
 }));
 
 const BLOCKS = [

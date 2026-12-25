@@ -258,8 +258,8 @@ describe("workflow lastRun without Responses: Read", () => {
     const caller = (callerAuth: unknown) =>
       tools.get("enable_workflow")!.handler({ workflowId: WORKFLOW_ID }, { http: { authInfo: callerAuth } });
     // A fresh Response per call: a body can only be read once.
-    vi.mocked(workflowsHandlers.enable).mockImplementation(async () =>
-      successResponse(workflow, { requestId: "req_tool" })
+    vi.mocked(workflowsHandlers.enable).mockImplementation(() =>
+      Promise.resolve(successResponse(workflow, { requestId: "req_tool" }))
     );
 
     expect((await caller(authInfo)).structuredContent).toEqual({ data: redacted, requestId: "req_tool" });

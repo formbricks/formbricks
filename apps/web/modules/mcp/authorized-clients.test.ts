@@ -52,8 +52,8 @@ const list = (isDashboardViewer = false) =>
 
 /** The grants of consented clients first, then those of clients without a consent. */
 const grants = (consented: unknown[], unconsented: unknown[] = []) => {
-  prisma.mcpGrant.findMany.mockImplementation((async (args: { where: { clientId: object } }) =>
-    "notIn" in args.where.clientId ? unconsented : consented) as never);
+  prisma.mcpGrant.findMany.mockImplementation(((args: { where: { clientId: object } }) =>
+    Promise.resolve("notIn" in args.where.clientId ? unconsented : consented)) as never);
 };
 
 describe("listAuthorizedMcpClients", () => {

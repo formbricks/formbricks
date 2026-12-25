@@ -13,17 +13,17 @@ const mockCacheStore = new Map<string, { value: unknown; expiresAt: number }>();
 
 vi.mock("@/lib/cache", () => ({
   cache: {
-    get: vi.fn(async (key: string) => {
+    get: vi.fn((key: string) => {
       const entry = mockCacheStore.get(key);
       if (!entry || entry.expiresAt <= Date.now()) {
         mockCacheStore.delete(key);
-        return { ok: true, data: null };
+        return Promise.resolve({ ok: true, data: null });
       }
-      return { ok: true, data: entry.value };
+      return Promise.resolve({ ok: true, data: entry.value });
     }),
-    set: vi.fn(async (key: string, value: unknown, ttlMs: number) => {
+    set: vi.fn((key: string, value: unknown, ttlMs: number) => {
       mockCacheStore.set(key, { value, expiresAt: Date.now() + ttlMs });
-      return { ok: true };
+      return Promise.resolve({ ok: true });
     }),
   },
 }));

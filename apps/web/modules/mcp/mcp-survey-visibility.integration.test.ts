@@ -36,17 +36,17 @@ import { lockMcpGrant, writeMcpGrant } from "./grant-store";
 
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getAccessControlPermission: vi.fn(async () => true),
+  getAccessControlPermission: vi.fn(() => Promise.resolve(true)),
 }));
 
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>()),
-  queueAuditEventBackground: vi.fn(async () => undefined),
+  queueAuditEventBackground: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("@/app/api/v3/lib/audit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/api/v3/lib/audit")>()),
-  queueV3AuditLog: vi.fn(async () => undefined),
+  queueV3AuditLog: vi.fn(() => Promise.resolve()),
 }));
 
 const PASSWORD = "Correct-Horse1";

@@ -127,11 +127,13 @@ describe("create_feedback_records", () => {
       built.push(auditLog);
       return auditLog;
     });
-    vi.mocked(createV3FeedbackRecords).mockImplementation(async ({ auditLogs }) => {
+    vi.mocked(createV3FeedbackRecords).mockImplementation(({ auditLogs }) => {
       // Stand in for the operation: it stamps only the records it actually created.
       const [created] = auditLogs ?? [];
       if (created) created.targetId = "rec-1";
-      return successListResponse([{ id: "rec-1" }], { created: 1, failed: 1 }, { requestId: "req_tool" });
+      return Promise.resolve(
+        successListResponse([{ id: "rec-1" }], { created: 1, failed: 1 }, { requestId: "req_tool" })
+      );
     });
     const { tools } = createToolServer();
 
@@ -159,10 +161,12 @@ describe("create_feedback_records", () => {
       built.push(auditLog);
       return auditLog;
     });
-    vi.mocked(createV3FeedbackRecords).mockImplementation(async ({ auditLogs }) => {
+    vi.mocked(createV3FeedbackRecords).mockImplementation(({ auditLogs }) => {
       const [created] = auditLogs ?? [];
       if (created) created.targetId = "rec-1";
-      return successResponse({ data: [{ id: "rec-1" }], meta: { created: 1, failed: 0, failures: [] } });
+      return Promise.resolve(
+        successResponse({ data: [{ id: "rec-1" }], meta: { created: 1, failed: 0, failures: [] } })
+      );
     });
     vi.mocked(responseToMcpToolResult).mockRejectedValueOnce(new Error("boom"));
     const { tools } = createToolServer();
@@ -185,11 +189,11 @@ describe("create_feedback_records", () => {
       built.push(auditLog);
       return auditLog;
     });
-    vi.mocked(createV3FeedbackRecords).mockImplementation(async ({ auditLogs }) => {
+    vi.mocked(createV3FeedbackRecords).mockImplementation(({ auditLogs }) => {
       const [created] = auditLogs ?? [];
       if (created) created.targetId = "rec-1";
       // A 200 whose body is not JSON: the concise projection cannot read it and hands it back unchanged.
-      return new Response("not json", { status: 200 });
+      return Promise.resolve(new Response("not json", { status: 200 }));
     });
     const { tools } = createToolServer();
 

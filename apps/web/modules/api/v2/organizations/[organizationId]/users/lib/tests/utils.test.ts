@@ -23,8 +23,8 @@ vi.mock("@/lib/constants", () => ({
 }));
 vi.mock("@/lib/organization/service", () => ({ getOrganization: vi.fn() }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getAccessControlPermission: vi.fn(async () => true),
-  getIsDashboardViewerRoleEnabled: vi.fn(async () => true),
+  getAccessControlPermission: vi.fn(() => Promise.resolve(true)),
+  getIsDashboardViewerRoleEnabled: vi.fn(() => Promise.resolve(true)),
 }));
 
 vi.mock("@/lib/membership/utils", () => ({
