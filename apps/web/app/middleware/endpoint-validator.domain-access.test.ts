@@ -38,6 +38,7 @@ describe("endpoint-validator", () => {
       const gateRoutes = [
         "/api/internal/link-survey-verification-emails",
         "/api/internal/link-survey-pin-verifications",
+        "/api/internal/link-survey-continuations",
         "/api/internal/survey-invite-opens",
       ];
 

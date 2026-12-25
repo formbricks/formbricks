@@ -3,6 +3,8 @@ import type { TSegment } from "@formbricks/types/segment";
 import type { TSurvey, TSurveyLanguage } from "@formbricks/types/surveys/types";
 import type { TUserLocale } from "@formbricks/types/user";
 import type { TLanguage } from "@formbricks/types/workspace";
+import type { TLinkSurveyContinuationBody } from "@/app/api/internal/link-survey-continuations/schemas";
+import type { TLinkSurveyContinuationResource } from "@/app/api/internal/link-survey-continuations/serializers";
 import type { TLinkSurveyPinVerificationResource } from "@/app/api/internal/link-survey-pin-verifications/serializers";
 import type { TSurveyInviteOpenResource } from "@/app/api/internal/survey-invite-opens/serializers";
 import { sendApiRequest } from "@/modules/api/lib/internal-api-client";
@@ -107,6 +109,18 @@ export const openSurveyInvite = async (body: { token: string }): Promise<TSurvey
   );
   return { ...rest, survey: reviveLinkSurvey(survey) };
 };
+
+/**
+ * The earlier answers of the response this browser has in progress on a survey link (ADR 0119), if any. The
+ * browser's key travels in its cookie. A link that can't be answered right now is a 404.
+ */
+export const continueLinkSurvey = (
+  body: TLinkSurveyContinuationBody
+): Promise<TLinkSurveyContinuationResource> =>
+  sendApiRequest<TLinkSurveyContinuationResource>("/api/internal/link-survey-continuations", {
+    method: "POST",
+    body,
+  });
 
 /**
  * Check the PIN typed on the PIN screen. On a match: the survey (without its PIN), its compiled custom CSS,

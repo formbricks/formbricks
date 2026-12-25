@@ -38,6 +38,7 @@ export const getSurveyState: () => SurveyState = () => ({
   pinAuthToken: null,
   inviteToken: null,
   distributionId: null,
+  requestContinueKey: false,
   restoredFromProgress: false,
   shouldCreateResponseFromState: false,
   responseAcc: { finished: false, data: {}, ttc: {}, variables: {} },

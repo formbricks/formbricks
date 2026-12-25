@@ -8,11 +8,11 @@ import {
 type TSearchParamsWithKeys = Pick<URLSearchParams, "keys" | "get">;
 
 /**
- * An invite's Embedded Data, from the call that opened it (ADR 0095), in the shape the survey takes its
+ * An invite's or a continued response's Embedded Data, from the call that opened it (ADR 0095), in the shape the survey takes its
  * Embedded Data: text, a number or a list of text (a true/false value is already the text "true" or
  * "false"). A record is an answer's shape, never an Embedded Data value, and is left out.
  */
-export const getSurveyInviteHiddenFields = (embeddedData: TResponseData): TResponseHiddenFieldValue => {
+export const getStoredHiddenFields = (embeddedData: TResponseData): TResponseHiddenFieldValue => {
   const values: TResponseHiddenFieldValue = {};
   for (const [key, value] of Object.entries(embeddedData)) {
     if (typeof value === "string" || typeof value === "number" || Array.isArray(value)) values[key] = value;

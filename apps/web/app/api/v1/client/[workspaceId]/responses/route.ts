@@ -49,6 +49,7 @@ import {
 import { getOpenedByCreativeMeta } from "@/modules/ee/creatives/lib/attribution";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { createQuotaFullObject } from "@/modules/ee/quotas/lib/helpers";
+import { prepareLinkCreate } from "@/modules/finish-later/lib/link-saves";
 import { validateClientFileUploads } from "@/modules/storage/utils";
 import { verifyLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 import { enforceVerifiedEmailGate } from "@/modules/survey/link/lib/verify-email-gate";
@@ -481,6 +482,10 @@ export const POST = withV1ApiWrapper({
       };
     }
 
+    const { save, giveKey } = prepareLinkCreate(req, {
+      distributionCheck: { refused: false, distribution },
+      input: responseInputData,
+    });
     let response: TResponseWithQuotaFull;
     try {
       const meta = await buildClientResponseMeta({
@@ -497,6 +502,7 @@ export const POST = withV1ApiWrapper({
         {
           ...responseInputData,
           meta: metaToStore,
+          respondentSave: save,
         },
         ingestResult.flags,
         undefined,
@@ -518,7 +524,7 @@ export const POST = withV1ApiWrapper({
     };
 
     return {
-      response: responses.successResponse(responseDataWithQuota, true),
+      response: giveKey(responses.successResponse(responseDataWithQuota, true), response),
     };
   },
 });

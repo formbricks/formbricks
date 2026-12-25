@@ -84,6 +84,13 @@ export type TResponseInput = z.infer<typeof ZResponseInput> & TWithCalBookings;
 export const ZResponseMarkLowQuality = z.literal(true);
 
 /**
+ * The page can keep a continue key (Finish later, ADR 0119), so the create should give one when it leaves the
+ * response unfinished. Only the client create routes take it. A page that doesn't ask gets none, so a link with
+ * offline support and older bundles work as before.
+ */
+export const ZResponseRequestContinueKey = z.literal(true).optional();
+
+/**
  * The distribution whose link the survey runs on (ADR 0113), sent by the survey with every create and
  * update. The server only takes it after checking it is an Active distribution of the survey, and refuses
  * the write otherwise; an invite's response takes the invite's instead. Client routes only, like the flag
@@ -102,6 +109,7 @@ export const ZClientResponseInput = ZResponseInput.extend({
   notShown: ZResponseNotShownInput.optional(),
   inviteToken: ZSurveyInviteToken.nullish(),
   distributionId: ZResponseDistributionId,
+  requestContinueKey: ZResponseRequestContinueKey,
 });
 
 export type TClientResponseInput = z.infer<typeof ZClientResponseInput> & TWithCalBookings;

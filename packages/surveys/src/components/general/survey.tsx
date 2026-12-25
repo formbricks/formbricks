@@ -74,6 +74,7 @@ export function Survey({
   pinAuthToken,
   inviteToken,
   distributionId,
+  requestContinueKey,
   continuedResponse,
   isWebEnvironment = true,
   getRecaptchaToken,
@@ -112,6 +113,7 @@ export function Survey({
           pinAuthToken,
           inviteToken,
           distributionId,
+          requestContinueKey,
         });
       }
 
@@ -122,6 +124,7 @@ export function Survey({
         pinAuthToken,
         inviteToken,
         distributionId,
+        requestContinueKey,
       });
     }
     return null;
@@ -138,6 +141,7 @@ export function Survey({
     pinAuthToken,
     inviteToken,
     distributionId,
+    requestContinueKey,
   ]);
 
   // Update the responseQueue to use the stored responseId
@@ -429,6 +433,7 @@ export function Survey({
       surveyState,
       startOutcome,
       continued,
+      isContinuing: Boolean(continuedResponse),
       offlinePersistEnabled,
       persistSurveyStateSnapshot,
       responseQueue,

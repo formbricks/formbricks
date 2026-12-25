@@ -60,7 +60,12 @@ export interface SurveyClientWrapperProps {
    */
   readonly inviteEmbeddedData?: TResponseHiddenFieldValue;
   /**
-   * An unfinished invite's earlier answers, from the call that opened it (ADR 0090). The survey opens
+   * On a survey link continued in the same browser (ADR 0119), the Embedded Data its response started with.
+   * It replaces the link's own parameters, which are then ignored.
+   */
+  readonly continuedEmbeddedData?: TResponseHiddenFieldValue;
+  /**
+   * An unfinished response's earlier answers, from the call that opened it (ADR 0090, 0119). The survey opens
    * where they stop, in the response's language, and ignores the link's `startAt` and prefill.
    */
   readonly continuedResponse?: TSurveyContinuedResponse;
@@ -103,6 +108,7 @@ export const SurveyClientWrapper = ({
   pinAuthToken,
   inviteToken,
   inviteEmbeddedData,
+  continuedEmbeddedData,
   continuedResponse,
   customCss,
   creativeId,
@@ -128,6 +134,10 @@ export const SurveyClientWrapper = ({
   // An invite link ignores offline support (spec 5.1): the offline store is per survey and browser, so two
   // invites would share it, and its queue would keep the token where scripts can read it.
   const offlineSupport = !inviteToken && searchParams.get("offlineSupport") === "true";
+  // Finish later is for a distribution's own link (ADR 0119): an invite and a single-use link continue without
+  // it, and offline support keeps its own copy in the browser.
+  const requestContinueKey =
+    Boolean(distributionId) && !inviteToken && !singleUseId && !offlineSupport && !isPreview;
   const userId = canReadUserIdFromUrl ? getUserIdFromSearchParams(searchParams) : undefined;
   const elements = useMemo(() => getElementsFromBlocks(survey.blocks), [survey.blocks]);
 
@@ -328,6 +338,7 @@ export const SurveyClientWrapper = ({
           customCss={customCss}
           creativeId={creativeId}
           distributionId={distributionId}
+          requestContinueKey={requestContinueKey}
           rendererVersion={rendererVersion}
           languageCode={languageCode}
           onLanguageChange={setCurrentLanguageCode}
@@ -348,7 +359,7 @@ export const SurveyClientWrapper = ({
           startAtQuestionId={startAt && isStartAtValid ? (startAtElementId ?? startAt) : undefined}
           fullSizeCards={isEmbed}
           hiddenFieldsRecord={{
-            ...hiddenFieldsRecord,
+            ...(continuedEmbeddedData ?? hiddenFieldsRecord),
             ...getVerifiedEmail,
             ...inviteEmbeddedData,
           }}

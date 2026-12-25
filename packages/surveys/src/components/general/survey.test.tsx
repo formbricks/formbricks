@@ -511,3 +511,44 @@ describe("Survey display source", () => {
     expect(apiClientMocks.createDisplay.mock.calls[0][0]).not.toHaveProperty("source");
   });
 });
+
+// ADR 0121: a Display is one respondent seeing the survey, and continuing is the same respondent.
+describe("Survey continuing an unfinished response", () => {
+  beforeEach(() => {
+    resetSurveyMocks();
+    offlineStorageMocks.getSurveyProgress.mockResolvedValue(null);
+    apiClientMocks.createDisplay.mockResolvedValue({ ok: true, data: { id: "display-created" } });
+  });
+
+  afterEach(cleanup);
+
+  test("creates no display, and saves to the response it continues", async () => {
+    const onDisplayCreated = vi.fn();
+    apiClientMocks.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
+    render(
+      <Survey
+        appUrl="http://localhost:3000"
+        workspaceId="ws1234567890123456789012"
+        survey={baseSurvey}
+        styling={{} as any}
+        isBrandingEnabled={false}
+        languageCode="en"
+        isSpamProtectionEnabled={false}
+        distributionId="distribution123456789012"
+        continuedResponse={{ id: "resp-continued", data: {}, ttc: {}, language: null }}
+        onDisplayCreated={onDisplayCreated}
+      />
+    );
+
+    fireEvent.click(await screen.findByTestId("submit-block-1"));
+
+    await waitFor(() => {
+      expect(apiClientMocks.updateResponse).toHaveBeenCalledWith(
+        expect.objectContaining({ responseId: "resp-continued" })
+      );
+    });
+    expect(apiClientMocks.createDisplay).not.toHaveBeenCalled();
+    expect(onDisplayCreated).not.toHaveBeenCalled();
+    expect(apiClientMocks.createResponse).not.toHaveBeenCalled();
+  });
+});

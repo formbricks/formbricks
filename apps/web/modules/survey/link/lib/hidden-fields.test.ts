@@ -5,14 +5,14 @@ import {
 } from "@formbricks/types/surveys/validation";
 import {
   getHiddenFieldsFromSearchParams,
-  getSurveyInviteHiddenFields,
+  getStoredHiddenFields,
   warnOnMissingEmbeddedDataJoin,
 } from "./hidden-fields";
 
-describe("getSurveyInviteHiddenFields", () => {
+describe("getStoredHiddenFields", () => {
   test("hands the survey an invite's Embedded Data values and leaves out an answer-shaped record", () => {
     expect(
-      getSurveyInviteHiddenFields({
+      getStoredHiddenFields({
         agent: "Kim",
         seats: 3,
         vip: "true",

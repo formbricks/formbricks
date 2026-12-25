@@ -22,6 +22,7 @@ type TUseSurveyDisplayLifecycleInputs = Readonly<{
   readonly surveyState: SurveyState | null;
   readonly startOutcome: ReturnType<typeof useSurveyStartState>["startOutcome"];
   readonly continued: ReturnType<typeof useSurveyStartState>["continued"];
+  readonly isContinuing: boolean;
   readonly offlinePersistEnabled: ReturnType<typeof useSurveyStartState>["offlinePersistEnabled"];
   readonly persistSurveyStateSnapshot: ReturnType<typeof useSurveyStartState>["persistSurveyStateSnapshot"];
   readonly responseQueue: ResponseQueue | null;
@@ -43,6 +44,7 @@ export function useSurveyDisplayLifecycle(inputs: TUseSurveyDisplayLifecycleInpu
     surveyState,
     startOutcome,
     continued,
+    isContinuing,
     offlinePersistEnabled,
     persistSurveyStateSnapshot,
     responseQueue,
@@ -135,7 +137,10 @@ export function useSurveyDisplayLifecycle(inputs: TUseSurveyDisplayLifecycleInpu
     if (displayCreatedRef.current) return;
     displayCreatedRef.current = true;
 
-    if (appUrl && workspaceId) {
+    // Continuing is the same respondent, not another Display (ADR 0121).
+    if (isContinuing && !isPreviewMode) {
+      setIsDisplaySettled(true);
+    } else if (appUrl && workspaceId) {
       void createDisplay().finally(() => setIsDisplaySettled(true));
     } else {
       void onDisplay?.();

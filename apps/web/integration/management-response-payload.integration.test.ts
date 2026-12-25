@@ -85,6 +85,9 @@ const seedResponse = async () => {
       ingestFlags: INGEST_FLAGS,
       // ENG-6936: the not-shown record is read by the app's results and v3 only, never served here.
       notShown: { elements: ["satisfaction"] },
+      // ADR 0119, 0120: what Finish later keeps on the response never leaves the server.
+      continueKeyHash: "payload-key-hash",
+      lastAnsweredAt: new Date(),
     },
     select: { id: true },
   });
@@ -119,6 +122,8 @@ describe("ingestFlags at the Prisma client", () => {
 
     expect(row).not.toHaveProperty("ingestFlags");
     expect(row).not.toHaveProperty("notShown");
+    expect(row).not.toHaveProperty("continueKeyHash");
+    expect(row).not.toHaveProperty("lastAnsweredAt");
     expect(row.finished).toBe(true);
   });
 });

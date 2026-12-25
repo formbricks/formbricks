@@ -46,6 +46,9 @@ const SENSITIVE_KEY_NAMES = [
   "useragent",
   "value_text",
   "translated_text",
+  // Finish later's two private response fields (ADR 0119, 0120).
+  "continuekeyhash",
+  "lastansweredat",
 ];
 
 const SENSITIVE_KEYS = new Set(SENSITIVE_KEY_NAMES.map(normalizeKey));

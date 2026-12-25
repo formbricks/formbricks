@@ -409,6 +409,25 @@ describe("ResponseQueue", () => {
     );
   });
 
+  test("the create asks for a continue key only when the page can keep one, and no update does (ADR 0119)", async () => {
+    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.createResponse).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requestContinueKey: undefined })
+    );
+
+    surveyState.requestContinueKey = true;
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.createResponse).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requestContinueKey: true })
+    );
+
+    surveyState.responseId = "resp1";
+    apiMock.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.updateResponse.mock.lastCall?.[0]).not.toHaveProperty("requestContinueKey");
+  });
+
   test("without an invite, no token is sent", async () => {
     apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
     await queue.sendResponse(responseUpdate);

@@ -1,0 +1,56 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import { prisma } from "@formbricks/database";
+import { constantTimeEqual, hashSha256 } from "@/lib/crypto";
+
+/**
+ * The key that lets one browser read a response's earlier answers (ADR 0119): `<response ID>.<secret>`. The ID
+ * finds the row, so the hash needs no index on a very large table; it proves nothing. The secret is 256 random
+ * bits, stored only as its SHA-256 hash. Never log a key, and never put it in a URL.
+ */
+
+const KEY_SHAPE = /^([0-9a-z]{20,40})\.([\w-]{43})$/;
+
+export type TIssuedContinueSecret = { secret: string; hash: string };
+
+export const issueContinueSecret = (): TIssuedContinueSecret => {
+  const secret = randomBytes(32).toString("base64url");
+  return { secret, hash: hashSha256(secret) };
+};
+
+export const formatContinueKey = (responseId: string, secret: string): string => `${responseId}.${secret}`;
+
+const continuedResponseSelect = {
+  id: true,
+  surveyId: true,
+  distributionId: true,
+  finished: true,
+  lastAnsweredAt: true,
+  continueKeyHash: true,
+} as const;
+
+export type TResponseOfContinueKey = {
+  id: string;
+  surveyId: string;
+  distributionId: string | null;
+  finished: boolean;
+  lastAnsweredAt: Date | null;
+  /** Whether the secret is the response's. False once the respondent's save finished it, which removes the hash. */
+  isKeyValid: boolean;
+};
+
+/**
+ * The response a key names, and whether the key is right. The caller still checks that it belongs to the
+ * survey or distribution at hand, and must answer alike for every reason not to continue.
+ */
+export const findResponseByContinueKey = async (key: string): Promise<TResponseOfContinueKey | null> => {
+  const [, responseId, secret] = KEY_SHAPE.exec(key) ?? [];
+  if (!responseId) return null;
+  const response = await prisma.response.findUnique({
+    where: { id: responseId },
+    select: continuedResponseSelect,
+  });
+  if (!response) return null;
+  const { continueKeyHash, ...row } = response;
+  return { ...row, isKeyValid: constantTimeEqual(continueKeyHash ?? "", hashSha256(secret)) };
+};

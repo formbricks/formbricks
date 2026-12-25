@@ -75,6 +75,13 @@ model Response {
   /// from reads without a `select` (PRISMA_GLOBAL_OMIT). Its index is in ONLINE_INDEXES.
   distributionId    String?
   distribution      Distribution?       @relation(fields: [distributionId], references: [id], onDelete: NoAction)
+  /// SHA-256 of the key that lets one browser continue this response (ADR 0119). Null when no key was given,
+  /// and once the respondent's save finishes the response. Private: omitted from reads without a `select` (PRISMA_GLOBAL_OMIT)
+  /// and never in an API, webhook, export or log.
+  continueKeyHash   String?
+  /// When the respondent last answered (ADR 0120). Written by the respondent's own saves and nothing else, so
+  /// a teammate's edit leaves it alone. Private like `continueKeyHash`.
+  lastAnsweredAt    DateTime?
 
   @@unique([surveyId, singleUseId])
   // `id` is the keyset tie-breaker for `GET /api/v3/responses`. It has to be in the index for the

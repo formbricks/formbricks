@@ -6,9 +6,11 @@ import {
   ZResponseDistributionId,
   ZResponseInput,
   ZResponseMarkLowQuality,
+  ZResponseRequestContinueKey,
 } from "@formbricks/types/responses";
 import { ZSurveyInviteToken } from "@formbricks/types/survey-invite";
 import { ZResponseNotShownInput } from "@formbricks/types/surveys/not-shown";
+import type { TRespondentSave } from "@/modules/finish-later/lib/respondent-save";
 import type { TSurveyInviteCreate } from "@/modules/survey-invites/lib/response-writes";
 
 export const ZResponseInputV2 = ZResponseInput.omit({ userId: true }).extend({
@@ -23,8 +25,11 @@ export const ZResponseInputV2 = ZResponseInput.omit({ userId: true }).extend({
   inviteToken: ZSurveyInviteToken.nullish(),
   // The distribution whose link the survey runs on (ADR 0113); see `ZResponseDistributionId`.
   distributionId: ZResponseDistributionId,
+  // Finish later (ADR 0119); see `ZResponseRequestContinueKey`.
+  requestContinueKey: ZResponseRequestContinueKey,
 });
 // `TWithCalBookings` rides beside the parsed input, never in the schema: see `TResponseInput`. So does the
 // invite a create is tied to, which the route sets once the gate let the token through: no input names it.
+// Nor does any name `respondentSave`, what the route stores for Finish later.
 export type TResponseInputV2 = z.infer<typeof ZResponseInputV2> &
-  TWithCalBookings & { surveyInvite?: TSurveyInviteCreate };
+  TWithCalBookings & { surveyInvite?: TSurveyInviteCreate; respondentSave?: TRespondentSave };

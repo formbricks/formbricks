@@ -12,7 +12,7 @@ import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
-import { SurveyClientWrapper } from "@/modules/survey/link/components/survey-client-wrapper";
+import { ContinuableSurvey } from "@/modules/survey/link/components/continuable-survey";
 import { useAppLocale } from "@/modules/survey/link/hooks/use-app-locale";
 import { isLinkSurveyGoneApiError, verifyLinkSurveyPin } from "@/modules/survey/link/lib/api-client";
 import { OTPInput } from "@/modules/ui/components/otp-input";
@@ -21,6 +21,8 @@ interface PinScreenProps {
   surveyId: string;
   /** The Link the page is on, whose PIN is checked; without it, the Survey link. */
   distributionId?: string;
+  /** The browser has a key for this link, so there may be an unfinished response to continue. */
+  mayContinue?: boolean;
   workspace: Pick<Workspace, "customHeadScripts"> & { linkSurveyBranding: boolean } & TKitLookFields;
   singleUseId?: string;
   /** The single-use link as it appears in the URL, which the PIN check checks again. */
@@ -52,6 +54,7 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
   const {
     surveyId,
     distributionId,
+    mayContinue = false,
     workspace,
     publicDomain,
     singleUseId,
@@ -173,7 +176,8 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
   }
 
   return (
-    <SurveyClientWrapper
+    <ContinuableSurvey
+      mayContinue={mayContinue}
       survey={survey}
       workspace={workspace}
       styling={styling}

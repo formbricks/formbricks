@@ -10,6 +10,7 @@ export type TSurveyStateOptions = {
   pinAuthToken?: string | null;
   inviteToken?: string | null;
   distributionId?: string | null;
+  requestContinueKey?: boolean;
 };
 
 /** Who a link was opened for. All `null` on a multi-use link, which nothing tells apart. */
@@ -44,6 +45,8 @@ export class SurveyState {
   inviteToken: string | null;
   /** The distribution whose link the survey runs on (ADR 0113); sent with every save. */
   distributionId: string | null;
+  /** The create asks for a key that lets this browser continue the response later (ADR 0119). */
+  requestContinueKey: boolean;
 
   constructor(surveyId: string, options: TSurveyStateOptions = {}) {
     this.surveyId = surveyId;
@@ -54,6 +57,7 @@ export class SurveyState {
     this.pinAuthToken = options.pinAuthToken ?? null;
     this.inviteToken = options.inviteToken ?? null;
     this.distributionId = options.distributionId ?? null;
+    this.requestContinueKey = options.requestContinueKey ?? false;
   }
 
   /**
@@ -76,6 +80,7 @@ export class SurveyState {
       pinAuthToken: this.pinAuthToken,
       inviteToken: this.inviteToken,
       distributionId: this.distributionId,
+      requestContinueKey: this.requestContinueKey,
     });
     copyInstance.restoredFromProgress = this.restoredFromProgress;
     copyInstance.responseAcc = this.responseAcc;

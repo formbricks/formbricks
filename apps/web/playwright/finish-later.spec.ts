@@ -1,0 +1,189 @@
+import { createId } from "@paralleldrive/cuid2";
+import { type FrameLocator, type Page, expect } from "@playwright/test";
+import { prisma } from "@formbricks/database";
+import { test } from "./lib/fixtures";
+import { serveFramingPage } from "./utils/framing-page";
+import {
+  CARD_TIMEOUT,
+  type TOpenTextQuestion,
+  answer,
+  answerBox,
+  createSurveyOwner,
+  expectEndingCard,
+  openTextQuestion,
+  pollStoredResponse,
+  pollStoredResponses,
+} from "./utils/link-survey";
+import {
+  SEEDED_ENDING_HEADLINE,
+  type TLegacyQuestions,
+  seedHiddenField,
+  seedPublishedSurvey,
+} from "./utils/seed";
+
+/**
+ * Finishing a survey link later in the same browser (ADR 0119). Which key continues which response, and until
+ * when, is `link-survey-continuations.integration.test.ts`; only a browser proves that the cookie is kept,
+ * also inside another website, and that the page then opens where the respondent stopped.
+ */
+
+const CONTINUE_ROUTE = "**/api/internal/link-survey-continuations";
+
+const seedSurvey = async (users: Parameters<typeof createSurveyOwner>[0]) => {
+  const { user, workspaceId } = await createSurveyOwner(users);
+  const questions = [
+    openTextQuestion("What do you use us for?"),
+    openTextQuestion("What would you miss most?"),
+    openTextQuestion("What should we change?"),
+  ];
+  const { id: surveyId } = await seedPublishedSurvey({
+    workspaceId,
+    userId: user.id,
+    elements: questions as unknown as TLegacyQuestions,
+  });
+  await seedHiddenField({ workspaceId, surveyId, name: "source_code" });
+  return { surveyId, questions };
+};
+
+/** Answers the first question, waits until it is stored, and leaves the page. */
+const answerFirstAndLeave = async (page: Page, path: string, surveyId: string, first: TOpenTextQuestion) => {
+  await page.goto(path);
+  await answer(page, first, "Customer research");
+  await pollStoredResponse(surveyId, ({ data }) => data[first.id], "The first answer was not stored").toBe(
+    "Customer research"
+  );
+  await page.goto("about:blank");
+};
+
+/** A question added in a page of its own between the first and the second, as an edit in the editor stores it. */
+const insertSecondQuestion = async (surveyId: string, question: TOpenTextQuestion) => {
+  const survey = await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: { blocks: true } });
+  const [first, ...rest] = survey.blocks;
+  const added = { id: createId(), name: "Added", elements: [question] } as unknown as typeof first;
+  await prisma.survey.update({ where: { id: surveyId }, data: { blocks: [first, added, ...rest] } });
+};
+
+test.describe("Finish a survey link later", () => {
+  test("coming back opens the first unanswered page with the earlier answers, and finishing ends it", async ({
+    page,
+    users,
+  }) => {
+    const { surveyId, questions } = await seedSurvey(users);
+    const [first, second, third] = questions;
+    const continueCalls: string[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/link-survey-continuations")) continueCalls.push(request.url());
+    });
+
+    await answerFirstAndLeave(page, `/s/${surveyId}?source_code=mail`, surveyId, first);
+    expect(continueCalls).toEqual([]);
+    const [cookie] = (await page.context().cookies()).filter(({ name }) => name.includes("in-progress"));
+    expect(cookie).toMatchObject({ httpOnly: true, path: "/" });
+
+    const added = openTextQuestion("How often do you use us?");
+    await insertSecondQuestion(surveyId, added);
+
+    await test.step("a link with other values opens on the added page and changes nothing", async () => {
+      await page.goto(`/s/${surveyId}?source_code=poster&startAt=${third.id}&${second.id}=prefilled`);
+      await expect(answerBox(page, added)).toBeVisible({ timeout: CARD_TIMEOUT });
+      expect(continueCalls).toHaveLength(1);
+      expect(continueCalls[0]).not.toContain("?");
+    });
+
+    await test.step("Back shows the earlier answer, which can be changed", async () => {
+      await page.getByRole("button", { name: "Back" }).and(page.locator('[tabindex="0"]')).click();
+      await expect(answerBox(page, first)).toHaveValue("Customer research");
+      await answer(page, first, "Product research");
+    });
+
+    await test.step("the rest is saved to the same response, without another display", async () => {
+      await answer(page, added, "Weekly");
+      await answer(page, second, "The summary page");
+      await answer(page, third, "Nothing");
+      await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
+      await pollStoredResponses(
+        surveyId,
+        (responses) => responses.map(({ finished, data }) => ({ finished, data })),
+        "The continued answers were not stored in the one response"
+      ).toEqual([
+        {
+          finished: true,
+          data: {
+            source_code: "mail",
+            [first.id]: "Product research",
+            [added.id]: "Weekly",
+            [second.id]: "The summary page",
+            [third.id]: "Nothing",
+          },
+        },
+      ]);
+      expect(await prisma.display.count({ where: { surveyId } })).toBe(1);
+    });
+
+    await test.step("opened again, the survey starts empty", async () => {
+      await page.goto(`/s/${surveyId}`);
+      await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+      expect(continueCalls).toHaveLength(1);
+    });
+  });
+
+  test("a failed load is repeated once, then says so instead of starting empty", async ({ page, users }) => {
+    const { surveyId, questions } = await seedSurvey(users);
+    const [first, second] = questions;
+    await answerFirstAndLeave(page, `/s/${surveyId}`, surveyId, first);
+    let calls = 0;
+    await page.route(CONTINUE_ROUTE, async (route) => {
+      calls += 1;
+      await route.fulfill({ status: 500, contentType: "application/problem+json", body: "{}" });
+    });
+
+    await page.goto(`/s/${surveyId}`);
+
+    const tryAgain = page.getByRole("button", { name: "Try again" });
+    await expect(tryAgain).toBeVisible({ timeout: CARD_TIMEOUT });
+    expect(calls).toBe(2);
+    await expect(answerBox(page, first)).toHaveCount(0);
+
+    await page.unroute(CONTINUE_ROUTE);
+    await tryAgain.click();
+    await expect(answerBox(page, second)).toBeVisible({ timeout: CARD_TIMEOUT });
+  });
+
+  test("a survey embedded in another website continues there", async ({ browser, users }, testInfo) => {
+    const { surveyId, questions } = await seedSurvey(users);
+    const [first, second] = questions;
+    const surveyUrl = new URL(`/s/${surveyId}?embed=true`, testInfo.project.use.baseURL).href;
+    const site = await serveFramingPage(surveyUrl);
+    // Browsers keep a cookie inside another site only over HTTPS, or on localhost. The header is what a proxy
+    // that ends TLS sends, and makes the server set the cookie it sets there.
+    const context = await browser.newContext({ extraHTTPHeaders: { "x-forwarded-proto": "https" } });
+    try {
+      const host = await context.newPage();
+      const open = async (): Promise<FrameLocator> => {
+        await host.goto(site.origin);
+        return host.frameLocator("iframe[title=survey]");
+      };
+      const box = (frame: FrameLocator, question: TOpenTextQuestion) =>
+        frame.getByRole("textbox", { name: question.headline.default });
+
+      const frame = await open();
+      await box(frame, first).fill("Customer research", { timeout: CARD_TIMEOUT });
+      await frame
+        .getByRole("button", { name: /^(Next|Finish)$/ })
+        .and(frame.locator('[tabindex="0"]'))
+        .click();
+      await pollStoredResponse(
+        surveyId,
+        ({ data }) => data[first.id],
+        "The embedded survey's answer was not stored"
+      ).toBe("Customer research");
+      await host.goto("about:blank");
+
+      await expect(box(await open(), second)).toBeVisible({ timeout: CARD_TIMEOUT });
+      expect(await prisma.response.count({ where: { surveyId } })).toBe(1);
+    } finally {
+      await context.close();
+      await site.close();
+    }
+  });
+});

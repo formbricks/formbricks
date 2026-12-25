@@ -99,7 +99,7 @@ export const updateResponseWithQuotaEvaluation = async ({
       responseInput.notShown === undefined ? await getStoredResponseNotShown(responseId, tx) : null;
     const writeInput = storedNotShown ? { ...responseInput, notShown: storedNotShown } : responseInput;
 
-    const updated = await updateResponse(responseId, writeInput, tx, ingestFlags);
+    const updated = await updateResponse(responseId, writeInput, tx, ingestFlags, new Date());
     // ENG-6933: one way, and only on this flag; `outcome` itself is not part of the client update (#9847).
     lowQualityMark = responseInput.markLowQuality
       ? await markResponseLowQualityFromSurvey(tx, updated)

@@ -108,7 +108,13 @@ describe("updateResponseWithQuotaEvaluation", () => {
 
     // No ingest flags: this caller did not run the Embedded Data contract, so the stored column is
     // left alone rather than cleared (ENG-1845).
-    expect(mockUpdateResponse).toHaveBeenCalledWith(mockResponseId, mockResponseInput, mockTx, undefined);
+    expect(mockUpdateResponse).toHaveBeenCalledWith(
+      mockResponseId,
+      mockResponseInput,
+      mockTx,
+      undefined,
+      expect.any(Date)
+    );
     expect(mockEvaluateResponseQuotas).toHaveBeenCalledWith({
       surveyId: mockResponse.surveyId,
       responseId: mockResponse.id,
@@ -139,7 +145,13 @@ describe("updateResponseWithQuotaEvaluation", () => {
 
     // No ingest flags: this caller did not run the Embedded Data contract, so the stored column is
     // left alone rather than cleared (ENG-1845).
-    expect(mockUpdateResponse).toHaveBeenCalledWith(mockResponseId, mockResponseInput, mockTx, undefined);
+    expect(mockUpdateResponse).toHaveBeenCalledWith(
+      mockResponseId,
+      mockResponseInput,
+      mockTx,
+      undefined,
+      expect.any(Date)
+    );
     expect(mockEvaluateResponseQuotas).toHaveBeenCalledWith({
       surveyId: mockResponse.surveyId,
       responseId: mockResponse.id,
@@ -190,7 +202,13 @@ describe("updateResponseWithQuotaEvaluation", () => {
 
     await updateResponseWithQuotaEvaluation({ ...updateArgs, ingestFlags });
 
-    expect(mockUpdateResponse).toHaveBeenCalledWith(mockResponseId, mockResponseInput, mockTx, ingestFlags);
+    expect(mockUpdateResponse).toHaveBeenCalledWith(
+      mockResponseId,
+      mockResponseInput,
+      mockTx,
+      ingestFlags,
+      expect.any(Date)
+    );
   });
 
   test("writes an update without a not-shown record with the stored one, read under the lock (ENG-7332)", async () => {
@@ -209,7 +227,8 @@ describe("updateResponseWithQuotaEvaluation", () => {
       mockResponseId,
       { ...mockResponseInput, notShown: stored },
       mockTx,
-      undefined
+      undefined,
+      expect.any(Date)
     );
   });
 
@@ -221,7 +240,13 @@ describe("updateResponseWithQuotaEvaluation", () => {
     await updateResponseWithQuotaEvaluation({ ...updateArgs, responseInput });
 
     expect(mockTx.response.findUnique).not.toHaveBeenCalled();
-    expect(mockUpdateResponse).toHaveBeenCalledWith(mockResponseId, responseInput, mockTx, undefined);
+    expect(mockUpdateResponse).toHaveBeenCalledWith(
+      mockResponseId,
+      responseInput,
+      mockTx,
+      undefined,
+      expect.any(Date)
+    );
   });
 
   test("reads the quota definitions before opening the transaction, not inside it (ENG-3285)", async () => {

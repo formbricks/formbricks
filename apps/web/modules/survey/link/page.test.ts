@@ -11,6 +11,9 @@ import { LinkSurveyPage } from "./page";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/constants", () => ({ AUTH_SECRET: "test-secret-at-least-32-chars-long!!" }));
 vi.mock("next/navigation", () => ({ notFound: vi.fn() }));
+const cookieNames = vi.hoisted(() => new Set<string>());
+vi.mock("next/headers", () => ({ cookies: () => Promise.resolve(cookieNames) }));
+vi.mock("@/lib/getPublicUrl", () => ({ getPublicDomain: () => "https://surveys.example.com" }));
 vi.mock("@/lib/utils/locale", () => ({ findMatchingLocale: vi.fn(), getAcceptedLanguages: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/response-count", () => ({ getLinkSurveyResponseCount: vi.fn() }));
 vi.mock("@/modules/survey/link/components/survey-inactive", () => ({ SurveyInactive: vi.fn() }));
@@ -146,5 +149,57 @@ describe("LinkSurveyPage preview of a draft distribution", () => {
     await open({ preview: "true", previewToken }, "paused");
 
     expect(renderSurvey).not.toHaveBeenCalled();
+  });
+});
+
+// ADR 0119: only a browser that holds a key for this link makes the extra call for its earlier answers.
+describe("LinkSurveyPage with an unfinished response in this browser", () => {
+  const distributionId = "distribution0000000000001";
+  const open = async ({
+    enabled = true,
+    singleUseId,
+    searchParams = {},
+  }: { enabled?: boolean; singleUseId?: string; searchParams?: Record<string, string> } = {}) => {
+    vi.mocked(getLinkPageEntry).mockResolvedValue({
+      decision: "allow",
+      survey: { id: surveyId, status: "inProgress", workspaceId: "workspace-1", welcomeCard: {} },
+      distribution: {
+        id: distributionId,
+        surveyId,
+        isSurveyLink: true,
+        finishLater: { enabled, duration: "1w" },
+      },
+      singleUseId,
+      gates: { pin: false, verifyEmail: false, recaptcha: false },
+    } as never);
+    await LinkSurveyPage({
+      params: Promise.resolve({ surveyId }),
+      searchParams: Promise.resolve(searchParams),
+    });
+    return vi.mocked(renderSurvey).mock.lastCall?.[0].mayContinue;
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cookieNames.clear();
+    vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({ workspace: {} } as never);
+    vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve(null) as never);
+  });
+
+  test("may continue with this link's cookie, not without one or with another link's", async () => {
+    expect(await open()).toBe(false);
+    cookieNames.add("formbricks.in-progress.anotherlink00000000000001");
+    expect(await open()).toBe(false);
+    cookieNames.add(`formbricks.in-progress.${distributionId}`);
+    expect(await open()).toBe(true);
+  });
+
+  test("a preview, offline support, a single-use link and the setting off never continue", async () => {
+    cookieNames.add(`formbricks.in-progress.${distributionId}`);
+
+    expect(await open({ searchParams: { preview: "true" } })).toBe(false);
+    expect(await open({ searchParams: { offlineSupport: "true" } })).toBe(false);
+    expect(await open({ singleUseId: "single-use-1" })).toBe(false);
+    expect(await open({ enabled: false })).toBe(false);
   });
 });

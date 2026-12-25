@@ -587,6 +587,7 @@ export class ResponseQueue {
           pinAuthToken: state.pinAuthToken || null,
           inviteToken: state.inviteToken ?? undefined,
           distributionId: state.distributionId ?? undefined,
+          requestContinueKey: state.requestContinueKey || undefined,
           recaptchaToken: this.responseRecaptchaToken ?? undefined,
         });
 

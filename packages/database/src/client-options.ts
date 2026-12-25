@@ -27,11 +27,22 @@ import { DEFAULT_POOL_ACQUIRE_TIMEOUT_MS, MAX_TIMER_MS, createPrismaPgAdapter } 
  * `Response.distributionId` and `Display.distributionId` (the distribution a response or display came
  * through, ADR 0113) stay out of v1 and v2 payloads for the same reason; v3 and the UI select them. So does
  * `Display.source` (a Social post's network), which only the distribution numbers read.
+ *
+ * `Response.continueKeyHash` and `Response.lastAnsweredAt` (Finish later, ADR 0119, 0120) never leave the
+ * server at all: only `apps/web/modules/finish-later` reads them.
  */
 export const PRISMA_GLOBAL_OMIT = {
   // Internal allocation history, selected explicitly by the survey editor and save paths.
   survey: { highestQuestionNumber: true },
-  response: { ingestFlags: true, notShown: true, calBookings: true, inviteId: true, distributionId: true },
+  response: {
+    ingestFlags: true,
+    notShown: true,
+    calBookings: true,
+    inviteId: true,
+    distributionId: true,
+    continueKeyHash: true,
+    lastAnsweredAt: true,
+  },
   display: { distributionId: true, source: true },
 } as const;
 
