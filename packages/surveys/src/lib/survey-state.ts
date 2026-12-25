@@ -1,4 +1,4 @@
-import { mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
+import { mergeResponseChoiceIds } from "@formbricks/types/response-choice-ids";
 import { TResponseUpdate } from "@formbricks/types/responses";
 
 /** What a survey's state starts with besides its survey: each one optional, `null` when not given. */

@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { useTranslation } from "react-i18next";
 import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { TJsFileUploadParams, type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
+import { getLinkSurveyCardMaxWidth } from "@formbricks/types/link-survey-card-width";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
 import { TUploadFileConfig } from "@formbricks/types/storage";
-import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import { ApiClient } from "@/lib/api-client";
 import { getPageVisibility } from "@/lib/block-flow";
 import { type TNotShownStep } from "@/lib/not-shown-record";

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export { CUSTOM_CSS_LAYER_ORDER, CUSTOM_CSS_LAYER_PRELUDE } from "./custom-css-layers";
+
 /**
  * Custom CSS shared contract (ENG-2950, ENG-2949, ENG-3552, ENG-3641).
  *
@@ -125,21 +127,3 @@ export type TCustomCssWarning = z.infer<typeof ZCustomCssWarning>;
 
 export const ZCustomCssError = ZCustomCssIssueBase.extend({ code: ZCustomCssErrorCode }).strict();
 export type TCustomCssError = z.infer<typeof ZCustomCssError>;
-
-/**
- * Cascade layer order (M2.03). Customer declarations are `!important`, and for important declarations
- * the earlier layer wins, so this reads strongest-first: survey dark > survey base > workspace dark >
- * workspace base > the theme editor and built-in styles.
- */
-export const CUSTOM_CSS_LAYER_ORDER = [
-  "fb-survey-dark",
-  "fb-survey",
-  "fb-workspace-dark",
-  "fb-workspace",
-  "theme",
-  "base",
-  "components",
-  "utilities",
-] as const;
-
-export const CUSTOM_CSS_LAYER_PRELUDE = `@layer ${CUSTOM_CSS_LAYER_ORDER.join(", ")};`;

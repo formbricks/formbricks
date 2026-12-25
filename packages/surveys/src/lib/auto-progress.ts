@@ -1,5 +1,6 @@
 import { type TResponseData } from "@formbricks/types/responses";
-import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 
 const isAutoProgressElement = (element: TSurveyElement): boolean => {
   if (

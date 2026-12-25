@@ -1,9 +1,6 @@
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
-import {
-  MAX_RELATIVE_DATE_AMOUNT,
-  type TRelativeDateBound,
-  type TValidationRule,
-} from "@formbricks/types/surveys/validation-rules";
+import { MAX_RELATIVE_DATE_AMOUNT } from "@formbricks/types/surveys/validation-rule-limits";
+import type { TRelativeDateBound, TValidationRule } from "@formbricks/types/surveys/validation-rules";
 
 /**
  * Format a Date as YYYY-MM-DD using its local calendar fields.

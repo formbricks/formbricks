@@ -1,5 +1,5 @@
 import { useRef } from "preact/hooks";
-import { getResponseChoiceIds, mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
+import { getResponseChoiceIds, mergeResponseChoiceIds } from "@formbricks/types/response-choice-ids";
 import type { TResponseChoiceIds, TResponseData } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import type { TPageVisibility } from "./block-flow";

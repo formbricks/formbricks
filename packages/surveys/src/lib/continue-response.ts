@@ -1,7 +1,7 @@
 import type { TSurveyContinuedResponse } from "@formbricks/types/formbricks-surveys";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc, TResponseVariables } from "@formbricks/types/responses";
-import { getNotShownElementIds } from "@formbricks/types/surveys/not-shown";
+import { getNotShownElementIds } from "@formbricks/types/surveys/not-shown-record";
 import type { TPreselections } from "@formbricks/types/surveys/preselect-answer";
 import { getFittingAnswers } from "@/lib/answer-fit";
 import { advanceFromBlock, enterBlock, getPageVisibility } from "@/lib/block-flow";

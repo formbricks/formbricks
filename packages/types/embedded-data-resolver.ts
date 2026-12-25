@@ -1,8 +1,8 @@
-import { z } from "zod";
 import type { TContactAttributeKey } from "./contact-attribute-key";
 import type { TEmbeddedData, TEmbeddedDataType, TSurveyEmbeddedData } from "./embedded-data";
 import { type TEmbeddedFieldsSurvey, getIngestedEmbeddedFields } from "./embedded-data-fields";
 import type { TI18nString } from "./i18n";
+import { isIsoDateOrUtcDatetime } from "./iso-date";
 import type { TResponse, TResponseData, TResponseVariables } from "./responses";
 import { formatFieldNameToTitleCase } from "./safe-identifier";
 import type { TSurveyBlocks } from "./surveys/blocks";
@@ -785,12 +785,6 @@ export interface TLinkedEmbeddedField {
   link: TEmbeddedDataLink;
 }
 
-/**
- * Mirrors the date rule `ZEmbeddedData` pins for `date` default values (kept private there on
- * purpose — this module owns read-side semantics, that one owns the row schema).
- */
-const ZIsoDateOrDateTime = z.union([z.iso.date(), z.iso.datetime()]);
-
 /** A `Date` as an ISO string, or `undefined` for an invalid one. */
 const dateToIso = (value: Date): string | undefined =>
   Number.isNaN(value.getTime()) ? undefined : value.toISOString();
@@ -819,9 +813,13 @@ const coerceToBoolean = (value: unknown): boolean | undefined => {
   return undefined;
 };
 
+/**
+ * Mirrors the date rule `ZEmbeddedData` pins for `date` default values (kept private there on
+ * purpose — this module owns read-side semantics, that one owns the row schema).
+ */
 const coerceToDate = (value: unknown): string | undefined => {
   if (value instanceof Date) return dateToIso(value);
-  if (typeof value === "string") return ZIsoDateOrDateTime.safeParse(value).success ? value : undefined;
+  if (typeof value === "string") return isIsoDateOrUtcDatetime(value) ? value : undefined;
   return undefined;
 };
 
