@@ -1,8 +1,9 @@
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { getV3DashboardChartData } from "@/app/api/v3/dashboards/lib/chart-data-operations";
+import { exportV3Dashboard } from "@/app/api/v3/dashboards/lib/export-operations";
 import { getV3Dashboard } from "@/app/api/v3/dashboards/lib/operations";
-import { ZV3DashboardChartDataQuery } from "@/app/api/v3/dashboards/lib/schemas";
+import { ZV3DashboardChartDataQuery, ZV3DashboardExportQuery } from "@/app/api/v3/dashboards/lib/schemas";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { cubeFake, resetCubeFake } from "@/integration/cube-fake";
 import { createTestDashboard, createTestWidget } from "@/integration/dashboard-rows";
@@ -20,8 +21,9 @@ import * as resourceList from "@/lib/authorization/resource-list";
 freezeMonotonicClock();
 
 /**
- * Dashboards (ENG-3802), in three parts: the dashboard read must not grow with its charts; one widget's
- * chart data keeps a fixed, commented budget; and a Dashboard Viewer checks all pages of
+ * Dashboards (ENG-3802), in four parts: the dashboard read must not grow with its charts; one widget's
+ * chart data keeps a fixed, commented budget; an Excel download adds no more per chart than a widget read
+ * with cached decisions; and a Dashboard Viewer checks all pages of
  * a chart in one batch, keeping both authorization checks and queries flat.
  */
 
@@ -207,6 +209,40 @@ describe("dashboard chart data query count", () => {
     expect(cold.count, describeStatements(cold.statements)).toBe(COLD_BUDGET);
     expect(warm.count, describeStatements(warm.statements)).toBe(WARM_BUDGET);
     expect(warm.statements.some((sql) => sql.includes('"public"."Membership"'))).toBe(false);
+  });
+});
+
+describe("dashboard export query count", () => {
+  /**
+   * What a widget read costs once its decisions are cached: the export's charts share one dashboard's. A
+   * ceiling, not a count: charts are read several at a time, and those share some of their reads.
+   */
+  const MAX_PER_CHART = 7;
+
+  test("adds at most a cached widget read per chart", async () => {
+    const small = await seedDashboard("Export of 6", 6);
+    const large = await seedDashboard("Export of 16", 16);
+    await synchronizeAuthzedIntegrationFixture();
+    const download = (dashboardId: string) =>
+      countQueriesCold(async () => {
+        const response = await exportV3Dashboard({
+          dashboardId,
+          query: ZV3DashboardExportQuery.parse({}),
+          signal: new AbortController().signal,
+          ...ctx(fixture.users.owner, "/api/v3/dashboards/export"),
+        });
+        return { status: response.status, bytes: (await response.arrayBuffer()).byteLength };
+      });
+
+    const six = await download(small.id);
+    const sixteen = await download(large.id);
+
+    expect(six.result.status).toBe(200);
+    expect(sixteen.result.status).toBe(200);
+    expect(sixteen.result.bytes).toBeGreaterThan(six.result.bytes);
+    expect((sixteen.count - six.count) / 10, describeStatements(sixteen.statements)).toBeLessThanOrEqual(
+      MAX_PER_CHART
+    );
   });
 });
 
