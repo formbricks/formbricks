@@ -199,6 +199,16 @@ test.describe("survey preview link", () => {
     await reviewer.getByRole("button", { name: "Restart" }).click();
     await expect(question).toBeVisible();
 
+    // Finished, the ending card closes itself after three seconds, as on a site.
+    await reviewer.getByText(REVIEW_SURVEY.onTime.en).click();
+    await clickUntilVisible(advanceButton(reviewer), reviewer.getByText(REVIEW_SURVEY.rating.en));
+    const ending = reviewer.getByText(REVIEW_SURVEY.ending.en);
+    await advanceButton(reviewer).click();
+    await expect(ending).toBeVisible();
+    await expect(ending).toBeHidden({ timeout: 10_000 });
+    await reviewer.getByRole("button", { name: "Restart" }).click();
+    await expect(question).toBeVisible();
+
     // On a phone the page itself is the site: no frame to switch.
     await reviewer.setViewportSize({ width: 390, height: 844 });
     await expect(reviewer.getByRole("button", { name: "Mobile preview" })).toBeHidden();

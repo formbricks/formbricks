@@ -2,7 +2,7 @@
 
 import { MotionConfig } from "framer-motion";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-fields";
@@ -59,10 +59,13 @@ export const AppSurveyPreview = ({
   const isSmallScreen = useIsMobile();
   const [mode, setMode] = useState<TPreviewMode>("desktop");
   const [appearance, setAppearance] = useState<TStylingAppearance>("light");
-  const [isOpen, setIsOpen] = useState(true);
   const [currentLanguageCode, setCurrentLanguageCode] = useState(languageCode);
   const [run, setRun] = useState(0);
-  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Which run was closed, not whether one is: the renderer reports a close a second late, which must not
+  // close the run a quick Restart has begun since.
+  const [closedRun, setClosedRun] = useState<number | null>(null);
+  /** Set once the survey is finished: the widget closes itself after this many milliseconds. */
+  const [closeDelay, setCloseDelay] = useState<number | null>(null);
 
   useAppLocale(getWebAppLocale(currentLanguageCode, survey));
 
@@ -72,26 +75,28 @@ export const AppSurveyPreview = ({
     [survey, searchParams]
   );
 
-  const cancelClose = () => clearTimeout(closeTimer.current);
-  useEffect(() => cancelClose, []);
+  useEffect(() => {
+    if (closeDelay === null) return undefined;
+    const timer = setTimeout(() => setClosedRun(run), closeDelay);
+    return () => clearTimeout(timer);
+  }, [closeDelay, run]);
 
   const restart = () => {
-    cancelClose();
+    setCloseDelay(null);
     setRun((count) => count + 1);
-    setIsOpen(true);
   };
-  const close = () => setIsOpen(false);
+  const close = () => setClosedRun(run);
 
   const changeMode = (nextMode: TPreviewMode) => {
     // The survey starts over in the other frame.
-    cancelClose();
+    restart();
     setMode(nextMode);
   };
 
   const renderWidget = (widgetMode: TPreviewMode) => (
     <AppSurveyModal
       mode={widgetMode}
-      isOpen={isOpen}
+      isOpen={closedRun !== run}
       surveyKey={run}
       isScaledDown={false}
       survey={jsSurvey}
@@ -106,12 +111,7 @@ export const AppSurveyPreview = ({
       rendererVersion={rendererVersion}
       onClose={close}
       onClickOutside={close}
-      onFinished={() => {
-        const delay = getWidgetCloseDelay(survey);
-        if (delay === null) return;
-        cancelClose();
-        closeTimer.current = setTimeout(close, delay);
-      }}
+      onFinished={() => setCloseDelay(getWidgetCloseDelay(survey))}
     />
   );
 
