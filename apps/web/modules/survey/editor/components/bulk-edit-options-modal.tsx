@@ -1,7 +1,7 @@
 "use client";
 
 import { createId } from "@paralleldrive/cuid2";
-import { type JSX, useMemo, useState } from "react";
+import { type JSX, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
@@ -9,8 +9,16 @@ import { TI18nString } from "@formbricks/types/i18n";
 import { TSurveyMultipleChoiceElement } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
+import { SURVEY_SAVE_MAX_STRING_LENGTH } from "@/app/api/internal/surveys/[surveyId]/lib/limits";
 import { createI18nString } from "@/lib/i18n/utils";
 import { findElementLocation } from "@/modules/survey/editor/lib/blocks";
+import {
+  applyChoiceTranslations,
+  getEditableChoices,
+  haveChoicesChanged,
+} from "@/modules/survey/editor/lib/bulk-choice-translations";
+import type { TElementLock } from "@/modules/survey/editor/lib/published-lock";
+import { ensureSpecialChoicesOrder, isSpecialChoiceId } from "@/modules/survey/editor/lib/special-choices";
 import { findOptionUse } from "@/modules/survey/editor/lib/utils";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { Button } from "@/modules/ui/components/button";
@@ -22,11 +30,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
+import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/modules/ui/components/select";
+import { Textarea } from "@/modules/ui/components/textarea";
 
 interface BulkEditOptionsModalProps {
-  readonly isOpen: boolean;
+  readonly lock: TElementLock;
+  readonly carriedIds: ReadonlySet<string>;
   readonly onClose: () => void;
-  readonly regularChoices: TSurveyMultipleChoiceElement["choices"];
   readonly onSave: (updatedChoices: TSurveyMultipleChoiceElement["choices"]) => void;
   readonly element: TSurveyMultipleChoiceElement;
   readonly localSurvey: TSurvey;
@@ -60,47 +77,43 @@ const updateChoiceLabel = (
 };
 
 export const BulkEditOptionsModal = ({
-  isOpen,
+  lock,
   onClose,
-  regularChoices,
+  carriedIds,
   onSave,
   element,
   localSurvey,
   surveyLanguageCodes,
   locale,
 }: BulkEditOptionsModalProps): JSX.Element => {
-  const selectedLanguageCode = "default";
   const { t } = useTranslation();
-  const [textareaValue, setTextareaValue] = useState("");
+  // Keep the opening order for the whole edit, even if the survey refreshes underneath the dialog.
+  const [original] = useState(() => getEditableChoices(element.choices, carriedIds));
+  const [selectedLanguageCode, setSelectedLanguageCode] = useState("default");
+  const [textareaValue, setTextareaValue] = useState(() => original.map((c) => c.label.default).join("\n"));
   const [validationError, setValidationError] = useState<string | null>(null);
+  const isTranslation = selectedLanguageCode !== "default";
+  const canTranslate =
+    !lock.isActive &&
+    localSurvey.status === "draft" &&
+    localSurvey.languages.length > 1 &&
+    original.length > 0;
+  const languageName = (code: string) => getLanguageLabel(code, locale) ?? code;
+  const selectedCode = isTranslation
+    ? selectedLanguageCode
+    : localSurvey.languages.find((lang) => lang.default)?.language.code;
+  const title =
+    localSurvey.languages.length > 1 && selectedCode
+      ? t("workspace.surveys.edit.bulk_edit_options_for", { language: languageName(selectedCode) })
+      : t("workspace.surveys.edit.bulk_edit_options");
+  const description = isTranslation
+    ? t("workspace.surveys.edit.bulk_translate_description", { total: original.length })
+    : t("workspace.surveys.edit.bulk_edit_description");
 
-  const selectedLanguageName = useMemo(() => {
-    if (localSurvey.languages.length <= 1) return null;
-    const code =
-      selectedLanguageCode === "default"
-        ? localSurvey.languages.find((lang) => lang.default)?.language.code
-        : selectedLanguageCode;
-    return code ? getLanguageLabel(code, locale) : null;
-  }, [localSurvey.languages, selectedLanguageCode, locale]);
-
-  // Opening (or new choices or language while open) seeds the textarea. Adjusted during render.
-  const [seededFrom, setSeededFrom] = useState<{
-    regularChoices: typeof regularChoices;
-    selectedLanguageCode: string;
-  } | null>(null);
-  if (!isOpen && seededFrom !== null) {
-    setSeededFrom(null);
-  } else if (
-    isOpen &&
-    (seededFrom?.regularChoices !== regularChoices ||
-      seededFrom.selectedLanguageCode !== selectedLanguageCode)
-  ) {
-    setSeededFrom({ regularChoices, selectedLanguageCode });
-    setTextareaValue(regularChoices.map((c) => c.label[selectedLanguageCode] || "").join("\n"));
-    setValidationError(null);
-  }
-
-  const validateRemovedOptions = (newLabels: string[]): string | null => {
+  const validateRemovedOptions = (
+    newLabels: string[],
+    regularChoices: TSurveyMultipleChoiceElement["choices"]
+  ): string | null => {
     const originalLabels = regularChoices.map((c) => c.label[selectedLanguageCode] || "");
     const missingLabels = originalLabels.filter((label) => label && !newLabels.includes(label));
 
@@ -142,9 +155,47 @@ export const BulkEditOptionsModal = ({
       : t("workspace.surveys.edit.options_used_in_logic_bulk_error", { questionIndexes: details });
   };
 
+  const save = (choices: TSurveyMultipleChoiceElement["choices"]) => {
+    onSave(choices);
+    onClose();
+    toast.success(t("workspace.surveys.edit.changes_saved"));
+  };
+
   const handleSave = () => {
+    if (lock.isTypeLocked) return;
+    if (isTranslation) {
+      const result = applyChoiceTranslations({
+        choices: element.choices,
+        carriedIds,
+        original,
+        languageCode: selectedLanguageCode,
+        content: textareaValue,
+        lock,
+      });
+      if (
+        !canTranslate ||
+        !surveyLanguageCodes.includes(selectedLanguageCode) ||
+        result === "stale" ||
+        result === "locked"
+      ) {
+        setValidationError(t("workspace.surveys.edit.bulk_translate_stale"));
+      } else if (result === "tooLong") {
+        setValidationError(t("common.use_at_most_characters", { max: SURVEY_SAVE_MAX_STRING_LENGTH }));
+      } else if (result === "count") {
+        setValidationError(t("workspace.surveys.edit.bulk_translate_count", { total: original.length }));
+      } else {
+        save(result);
+      }
+      return;
+    }
+
+    const regularChoices = getEditableChoices(element.choices, carriedIds);
+    if (haveChoicesChanged(regularChoices, original, selectedLanguageCode)) {
+      setValidationError(t("workspace.surveys.edit.bulk_translate_stale"));
+      return;
+    }
     const newLabels = parseUniqueLines(textareaValue);
-    const error = validateRemovedOptions(newLabels);
+    const error = validateRemovedOptions(newLabels, regularChoices);
 
     if (error) {
       setValidationError(error);
@@ -157,25 +208,47 @@ export const BulkEditOptionsModal = ({
         : { id: createId(), label: createI18nString(label, surveyLanguageCodes) }
     );
 
-    onSave(updatedChoices);
-    onClose();
-    toast.success(t("workspace.surveys.edit.changes_saved"));
+    save(
+      ensureSpecialChoicesOrder([
+        ...element.choices.filter((c) => carriedIds.has(c.id)),
+        ...updatedChoices,
+        ...element.choices.filter((c) => isSpecialChoiceId(c.id)),
+      ])
+    );
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
+    <Dialog open onOpenChange={onClose}>
       <DialogContent className="max-w-2xl space-y-4">
         <DialogHeader>
-          <DialogTitle>
-            {selectedLanguageName
-              ? t("workspace.surveys.edit.bulk_edit_options_for", { language: selectedLanguageName })
-              : t("workspace.surveys.edit.bulk_edit_options")}
-          </DialogTitle>
-          <DialogDescription>{t("workspace.surveys.edit.bulk_edit_description")}</DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
 
+        {canTranslate && (
+          <Select
+            value={selectedLanguageCode}
+            onValueChange={(code) => {
+              setSelectedLanguageCode(code);
+              setTextareaValue(original.map((choice) => choice.label[code] ?? "").join("\n"));
+              setValidationError(null);
+            }}>
+            <SelectTrigger aria-label={t("common.language")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {localSurvey.languages.map(({ language, default: isDefault }) => (
+                <SelectItem key={language.id} value={isDefault ? "default" : language.code}>
+                  {languageName(language.code)} ({language.code})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <div className="space-y-2">
-          <textarea
+          <Textarea
+            aria-label={title}
+            {...getFieldErrorAria("bulk-edit-error", validationError)}
             value={textareaValue}
             onChange={(e) => {
               setTextareaValue(e.target.value);
@@ -188,10 +261,10 @@ export const BulkEditOptionsModal = ({
               }
             }}
             rows={15}
-            className="w-full rounded-md border border-slate-300 bg-white p-3 font-mono text-sm focus:border-brand focus:outline-hidden"
-            placeholder={t("workspace.surveys.edit.bulk_edit_description")}
+            className="max-h-[40dvh] resize-y bg-white p-3 font-mono"
+            placeholder={description}
           />
-          {validationError && <div className="text-sm text-red-600">{validationError}</div>}
+          <FieldError id="bulk-edit-error" message={validationError} />
         </div>
 
         <DialogFooter>
