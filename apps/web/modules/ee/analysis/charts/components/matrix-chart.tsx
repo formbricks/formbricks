@@ -18,6 +18,7 @@ import {
   MATRIX_MAX_COLUMNS,
   MATRIX_MAX_ROWS,
   MATRIX_ROW_DIMENSION_ID,
+  NO_DATA_PLACEHOLDER,
   type TMatrixGridCell,
   type TMatrixQueryIssue,
   buildMatrixPivot,
@@ -33,7 +34,6 @@ import { formatCubeColumnHeader, getTranslatedFieldLabel } from "@/modules/ee/an
 import type { TChartDataRow, TChartLabelMaps } from "@/modules/ee/analysis/types/analysis";
 
 /** Shown instead of a number when a row has no answers at all (an en dash, not a zero). */
-const NO_DATA_PLACEHOLDER = "–";
 
 /**
  * Background per colour step: the brand teal at rising opacity. Text stays slate-900 on every step —
@@ -186,7 +186,8 @@ export function MatrixChart({
   const formatShare = (share: number) =>
     new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(share);
 
-  const cellTitle = (cell: TMatrixGridCell): string => {
+  const cellTitle = (cell: TMatrixGridCell): string | undefined => {
+    if (cell.isEmptyRow || cell.value === null) return undefined;
     const base = `${cell.rowLabel} · ${cell.columnLabel}`;
     if (cell.share === null || cell.shareBase === null) return `${base}: ${formatValue(cell.value)}`;
     return t("workspace.analysis.charts.matrix_cell_tooltip", {
@@ -261,10 +262,10 @@ export function MatrixChart({
                   return (
                     <td
                       key={grid.columnHeaders[columnIndex].key}
-                      title={cell.isEmptyRow ? undefined : cellTitle(cell)}
+                      title={cellTitle(cell)}
                       className={cn(
                         "px-2 py-2 text-center whitespace-nowrap tabular-nums",
-                        cell.isEmptyRow ? "text-slate-400" : "text-slate-900"
+                        cell.isEmptyRow || cell.value === null ? "text-slate-400" : "text-slate-900"
                       )}
                       style={{ backgroundColor: cellBackground(step) }}>
                       {text}

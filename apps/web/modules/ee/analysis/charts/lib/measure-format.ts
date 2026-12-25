@@ -43,13 +43,17 @@ const toFiniteNumber = (value: unknown): number | null => {
 };
 
 const formatterCache = new Map<string, Intl.NumberFormat>();
-const getFormatter = (locale: string | undefined, format: TMeasureFormat): Intl.NumberFormat => {
+const getFormatter = (
+  locale: string | undefined,
+  format: TMeasureFormat | "percentCell"
+): Intl.NumberFormat => {
   const cacheKey = `${locale ?? ""}|${format}`;
   let formatter = formatterCache.get(cacheKey);
   if (!formatter) {
-    const optionsByFormat: Record<TMeasureFormat, Intl.NumberFormatOptions> = {
+    const optionsByFormat: Record<typeof format, Intl.NumberFormatOptions> = {
       integer: { maximumFractionDigits: 0 },
       percent: { style: "percent", maximumFractionDigits: 0 },
+      percentCell: { style: "percent", maximumFractionDigits: 2 },
       decimal: { minimumFractionDigits: 1, maximumFractionDigits: 1 },
       count: { maximumFractionDigits: 0 },
       default: { maximumFractionDigits: 2 },
@@ -95,7 +99,7 @@ export const formatPercentTableCell = (
 ): string | undefined => {
   const num = toFiniteNumber(value);
   if (num === null || getMeasureFormat(measureId) !== "percent") return undefined;
-  return new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }).format(num / 100);
+  return getFormatter(locale, "percentCell").format(num / 100);
 };
 
 /**

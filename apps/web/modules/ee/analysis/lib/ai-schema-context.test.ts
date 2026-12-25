@@ -25,9 +25,10 @@ describe("AI schema context", () => {
     ],
     ["the CSAT score alias", '"CSAT score" means `FeedbackRecords.csatScore`'],
     [
-      "the NPS and CSAT share aliases",
-      '"promoter percentage", "% promoters" or "share of detractors" means `FeedbackRecords.npsPromoterPercent`',
+      "the NPS share aliases, one phrase per measure",
+      '"% promoters" means `FeedbackRecords.npsPromoterPercent`, "% passives" means `FeedbackRecords.npsPassivePercent`, "% detractors" means `FeedbackRecords.npsDetractorPercent`',
     ],
+    ["the CSAT share aliases", '"% satisfied" means `FeedbackRecords.csatSatisfiedPercent`'],
     [
       "the NPS answer count alias",
       '"how many NPS answers" or "NPS responses" means `FeedbackRecords.npsCount`',

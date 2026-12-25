@@ -315,6 +315,7 @@ function SeriesChart({
             xAxisKey={xAxisKey}
             formatDimensionValue={formatDimensionValue}
             responseBaseKey={responseBaseKey}
+            formatValue={formatValue}
           />
         );
       }

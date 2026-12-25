@@ -64,6 +64,12 @@ export const evaluateCubeSchema = (path: string): CubeDefinition => {
   createContext(sandbox);
   runInContext(readFileSync(path, "utf8"), sandbox);
   if (!captured) throw new Error(`No cube() definition found in ${path}`);
+  // A member built by a helper carries its SQL as a function of the table alias, as Cube accepts it.
+  for (const measure of Object.values(captured.measures) as {
+    sql?: string | ((alias: string) => string);
+  }[]) {
+    if (typeof measure.sql === "function") measure.sql = measure.sql("TBL");
+  }
   return captured;
 };
 

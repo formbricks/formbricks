@@ -238,8 +238,8 @@ describe("schema-definition", () => {
         expect(scoreArms(model, "npsScore")).toContain(bucketPredicate(model, "npsCount"));
       });
 
-      // Each percentage divides one bucket by the answered records of its scale, so the three shares of a
-      // scale add up to 100 and a group without an answer has no share at all (ENG-8561).
+      // Each percentage divides one bucket by the answered records of its scale, and a group without an
+      // answer has no share at all rather than 0 (ENG-8561).
       test.each([
         ["npsPromoterPercent", "promoterCount", "npsCount"],
         ["npsPassivePercent", "passiveCount", "npsCount"],
@@ -247,15 +247,10 @@ describe("schema-definition", () => {
         ["csatSatisfiedPercent", "csatSatisfiedCount", "csatCount"],
         ["csatNeutralPercent", "csatNeutralCount", "csatCount"],
         ["csatDissatisfiedPercent", "csatDissatisfiedCount", "csatCount"],
-      ])("%s is the share of %s in %s", (percent, bucket, base) => {
-        expect(scoreArms(model, percent)).toEqual(
-          new Set([bucketPredicate(model, base), bucketPredicate(model, bucket)])
-        );
-        const sql = (model.measures[percent]?.sql ?? "").replace(/\s+/g, " ").trim();
-        expect(sql).toMatch(
-          new RegExp(
-            String.raw`^CASE WHEN COUNT\(CASE WHEN TBL\.field_type = '(nps|csat)' AND TBL\.value_number IS NOT NULL THEN 1 END\) = 0 THEN NULL ELSE ROUND\(.* \* 100, 2 \) END$`
-          )
+      ])("%s divides %s by %s", (percent, bucket, base) => {
+        const counted = (measure: string) => `COUNT(CASE WHEN ${bucketPredicate(model, measure)} THEN 1 END)`;
+        expect(model.measures[percent]?.sql).toBe(
+          `ROUND(100.0 * ${counted(bucket)} / NULLIF(${counted(base)}, 0), 2)`
         );
       });
 

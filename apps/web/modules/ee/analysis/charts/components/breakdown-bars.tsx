@@ -5,7 +5,6 @@ import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-e
 import {
   type TDistributionEntry,
   buildDistributionSegments,
-  formatCellValue,
   formatPercentShare,
   getSemanticDimensionColor,
   getSemanticMeasureColor,
@@ -27,6 +26,8 @@ interface BreakdownBarsProps {
   formatDimensionValue: (value: unknown) => string;
   /** Response base column; each grouped section's tooltip prints its own "n = …". */
   responseBaseKey?: string;
+  /** Prints a section's value by its measure, so a percentage keeps its sign as it does in a pie. */
+  formatValue: (dataKey: string, value: unknown) => string;
 }
 
 /**
@@ -49,6 +50,7 @@ export function BreakdownBars({
   xAxisKey,
   formatDimensionValue,
   responseBaseKey,
+  formatValue,
 }: Readonly<BreakdownBarsProps>) {
   const { t, i18n } = useTranslation();
 
@@ -90,7 +92,7 @@ export function BreakdownBars({
   // `label: value (share)` templates are translated, so a locale controls its own punctuation and
   // the order of the two numbers.
   const formattedSegments = result.segments.map((segment) => {
-    const value = formatCellValue(segment.value);
+    const value = formatValue(hasCategoryAxis ? dataKey : segment.key, segment.value);
     const percent = formatPercentShare(segment.percent, i18n.language);
     return {
       ...segment,

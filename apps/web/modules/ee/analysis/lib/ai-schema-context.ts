@@ -171,7 +171,9 @@ like \`start/end\` in any of these fields.
 - "NPS score" or "net promoter score" means \`${CUBE_NAME}.npsScore\`.
 - "NPS value", "NPS average", or "NPS average rating" means \`${CUBE_NAME}.npsAverage\`.
 - "CSAT score" means \`${CUBE_NAME}.csatScore\`; "CSAT average" means \`${CUBE_NAME}.csatAverage\`.
-- "promoter percentage", "% promoters" or "share of detractors" means \`${CUBE_NAME}.npsPromoterPercent\`, \`${CUBE_NAME}.npsPassivePercent\` or \`${CUBE_NAME}.npsDetractorPercent\`; "% satisfied", "% neutral" or "% dissatisfied" means \`${CUBE_NAME}.csatSatisfiedPercent\`, \`${CUBE_NAME}.csatNeutralPercent\` or \`${CUBE_NAME}.csatDissatisfiedPercent\`. Each is 0–100, a share of the answered questions of that type. CES has none.
+- "% promoters" means \`${CUBE_NAME}.npsPromoterPercent\`, "% passives" means \`${CUBE_NAME}.npsPassivePercent\`, "% detractors" means \`${CUBE_NAME}.npsDetractorPercent\`.
+- "% satisfied" means \`${CUBE_NAME}.csatSatisfiedPercent\` (the same number as the CSAT score), "% neutral" for CSAT means \`${CUBE_NAME}.csatNeutralPercent\`, "% dissatisfied" means \`${CUBE_NAME}.csatDissatisfiedPercent\`.
+- Each of these percentages is 0–100, a share of the answered questions of that type. CES has none.
 - "how many NPS answers" or "NPS responses" means \`${CUBE_NAME}.npsCount\`.
 - "NPS breakdown" or "promoters vs passives vs detractors" means measure \`${CUBE_NAME}.npsCount\`, dimension \`${CUBE_NAME}.valueBand\`, filter \`${CUBE_NAME}.fieldType\` equals ["nps"], chart type \`pie\`.
 - "CSAT breakdown" or "satisfied vs neutral vs dissatisfied" means measure \`${CUBE_NAME}.csatCount\`, dimension \`${CUBE_NAME}.valueBand\`, filter \`${CUBE_NAME}.fieldType\` equals ["csat"], chart type \`pie\`.
