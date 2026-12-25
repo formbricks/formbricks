@@ -24,7 +24,10 @@ beforeEach(() => {
 /** The resolver's reads, as this test reaches them: the workspace has none of the references yet. */
 const emptyReader = () => ({
   actionClass: { findMany: vi.fn(() => Promise.resolve([])) },
-  contactAttributeKey: { findMany: vi.fn(() => Promise.resolve([])), count: vi.fn(() => Promise.resolve(0)) },
+  contactAttributeKey: {
+    findMany: vi.fn<() => Promise<{ key: string }[]>>(() => Promise.resolve([])),
+    count: vi.fn(() => Promise.resolve(0)),
+  },
   language: { findMany: vi.fn(() => Promise.resolve([])) },
   embeddedData: {},
   $queryRaw: vi.fn(),
@@ -161,7 +164,7 @@ describe("planFormbricksFileReferences", () => {
 
   test("links a key the workspace already has, whatever it is called", async () => {
     const reader = emptyReader();
-    reader.contactAttributeKey.findMany = vi.fn(() => Promise.resolve([{ key: "userId" }])) as never;
+    reader.contactAttributeKey.findMany.mockResolvedValue([{ key: "userId" }]);
 
     const plan = await planFormbricksFileReferences(reader as never, {
       workspaceId: WORKSPACE_ID,

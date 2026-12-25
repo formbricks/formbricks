@@ -1,5 +1,6 @@
 import { CLIENT_ID, USER_ID, at } from "./__mocks__/authorized-clients-setup";
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test } from "vitest";
 import { listAuthorizedMcpClients } from "./authorized-clients";
 import type { TMcpGrantAccessOptions } from "./grant-access";
@@ -26,7 +27,7 @@ const consent = (
 const grantRow = (
   overrides: Partial<{
     clientId: string;
-    permissions: unknown;
+    permissions: Record<string, string>;
     updatedAt: Date;
     access: "all" | "organizations" | "workspaces";
     organizations: string[];
@@ -50,10 +51,15 @@ const OPTIONS: TMcpGrantAccessOptions = {
 const list = (isDashboardViewer = false) =>
   listAuthorizedMcpClients(USER_ID, { isDashboardViewer, accessOptions: OPTIONS });
 
+const db = mockedPrisma(prisma);
+type TGrants = Awaited<ReturnType<typeof db.mcpGrant.findMany>>;
+
 /** The grants of consented clients first, then those of clients without a consent. */
-const grants = (consented: unknown[], unconsented: unknown[] = []) => {
-  prisma.mcpGrant.findMany.mockImplementation(((args: { where: { clientId: object } }) =>
-    Promise.resolve("notIn" in args.where.clientId ? unconsented : consented)) as never);
+const grants = (consented: TGrants, unconsented: TGrants = []) => {
+  db.mcpGrant.findMany.mockImplementation(({ where }) => {
+    const clientId = where?.clientId;
+    return Promise.resolve(typeof clientId === "object" && "notIn" in clientId ? unconsented : consented);
+  });
 };
 
 describe("listAuthorizedMcpClients", () => {
