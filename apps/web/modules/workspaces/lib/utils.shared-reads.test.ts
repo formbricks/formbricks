@@ -54,10 +54,10 @@ vi.mock("@/lib/organization/service", () => ({
 }));
 vi.mock("@/lib/membership/service", () => ({ getMembershipByUserIdOrganizationId: vi.fn() }));
 vi.mock("@/lib/membership/navigation", () => ({ getBillingFallbackPath: vi.fn() }));
-vi.mock("@/lingodotdev/server", () => ({ getTranslate: vi.fn(async () => (key: string) => key) }));
+vi.mock("@/lingodotdev/server", () => ({ getTranslate: vi.fn(() => Promise.resolve((key: string) => key)) }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/modules/ee/analysis/lib/dashboard-viewer-access", () => ({
-  getDashboardViewerWorkspaceState: vi.fn(async () => "none"),
+  getDashboardViewerWorkspaceState: vi.fn(() => Promise.resolve("none")),
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getAccessControlPermission: vi.fn() }));
 vi.mock("@/modules/ee/license-check/lib/license", () => ({ getEnterpriseLicense: vi.fn() }));

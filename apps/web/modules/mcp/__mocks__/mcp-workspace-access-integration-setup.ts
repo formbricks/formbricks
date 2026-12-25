@@ -47,7 +47,7 @@ const spicedbLookups = vi.hoisted(() => ({
 /** The signed-in user the internal grant routes read, as Authorized apps sends it. */
 const session = vi.hoisted(() => ({ userId: "" }));
 vi.mock("@/modules/auth/lib/session", () => ({
-  getSession: vi.fn(async () => (session.userId ? { user: { id: session.userId } } : null)),
+  getSession: vi.fn(() => Promise.resolve(session.userId ? { user: { id: session.userId } } : null)),
 }));
 vi.mock("@/lib/authzed/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/authzed/client")>();
@@ -95,15 +95,15 @@ vi.mock("@/modules/ee/analysis/lib/dashboard-viewer-access", async (importOrigin
 });
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>()),
-  queueAuditEventBackground: vi.fn(async () => undefined),
+  queueAuditEventBackground: vi.fn(() => Promise.resolve()),
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsDashboardsEnabled: vi.fn(async () => true),
-  getIsCreativesEnabled: vi.fn(async () => true),
-  getIsWorkflowsEnabled: vi.fn(async () => true),
-  getIsContactsEnabled: vi.fn(async () => true),
-  getIsFeedbackDirectoriesEnabled: vi.fn(async () => true),
+  getIsDashboardsEnabled: vi.fn(() => Promise.resolve(true)),
+  getIsCreativesEnabled: vi.fn(() => Promise.resolve(true)),
+  getIsWorkflowsEnabled: vi.fn(() => Promise.resolve(true)),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(true)),
+  getIsFeedbackDirectoriesEnabled: vi.fn(() => Promise.resolve(true)),
 }));
 
 export const BLOCKS = [

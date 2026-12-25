@@ -52,7 +52,9 @@ export const getOrganizationAIKeys = reactCache(
           stripeCustomerId: organization.billing.stripeCustomerId,
           limits: organization.billing.limits as TOrganizationBilling["limits"],
           usageCycleAnchor: organization.billing.usageCycleAnchor,
-          ...(organization.billing.stripe === null ? {} : { stripe: organization.billing.stripe }),
+          ...(organization.billing.stripe === null
+            ? {}
+            : { stripe: organization.billing.stripe as TOrganizationBilling["stripe"] }),
         },
       };
     } catch (error) {

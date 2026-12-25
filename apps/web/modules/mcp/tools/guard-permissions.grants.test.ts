@@ -214,26 +214,30 @@ describe("registerMcpTool — what the grant doesn't reach (ADR-0042)", () => {
   };
 
   test("answers not found when the call was denied something on the grant's reach", async () => {
-    const call = register(async () => {
+    const call = register(() => {
       recordMcpReachConfirmed();
       recordMcpReachDenied();
-      return error(403, "forbidden");
+      return Promise.resolve(error(403, "forbidden"));
     });
 
     expect((await call()).structuredContent).toEqual(NOT_FOUND);
   });
 
   test("answers not found for a 403 or 404 given before any check confirmed the grant's reach", async () => {
-    expect((await register(async () => error(403, "forbidden"))()).structuredContent).toEqual(NOT_FOUND);
-    expect((await register(async () => error(404, "not_found"))()).structuredContent).toEqual(NOT_FOUND);
+    expect((await register(() => Promise.resolve(error(403, "forbidden")))()).structuredContent).toEqual(
+      NOT_FOUND
+    );
+    expect((await register(() => Promise.resolve(error(404, "not_found")))()).structuredContent).toEqual(
+      NOT_FOUND
+    );
   });
 
   test("passes an answer about something the grant reaches through unchanged", async () => {
     for (const result of [error(403, "forbidden"), error(428, "")]) {
       expect(
-        await register(async () => {
+        await register(() => {
           recordMcpReachConfirmed();
-          return result;
+          return Promise.resolve(result);
         })()
       ).toBe(result);
     }
@@ -242,9 +246,9 @@ describe("registerMcpTool — what the grant doesn't reach (ADR-0042)", () => {
   // A call that reached one resource and then missed another: the miss is an id that doesn't exist, or one
   // outside the grant, and the two must read alike.
   test("answers not found for a 404 even after the grant was confirmed to reach something", async () => {
-    const call = register(async () => {
+    const call = register(() => {
       recordMcpReachConfirmed();
-      return error(404, "not_found");
+      return Promise.resolve(error(404, "not_found"));
     });
 
     expect((await call()).structuredContent).toEqual(NOT_FOUND);
@@ -252,12 +256,12 @@ describe("registerMcpTool — what the grant doesn't reach (ADR-0042)", () => {
 
   test("passes any other error through, and every answer under All access", async () => {
     const invalid = error(422, "unprocessable_content");
-    expect(await register(async () => invalid)()).toBe(invalid);
+    expect(await register(() => Promise.resolve(invalid))()).toBe(invalid);
     const refused = error(403, "forbidden");
     expect(
-      await register(async () => {
+      await register(() => {
         recordMcpReachDenied();
-        return refused;
+        return Promise.resolve(refused);
       }, "all")()
     ).toBe(refused);
   });
@@ -267,9 +271,9 @@ describe("registerMcpTool — what the grant doesn't reach (ADR-0042)", () => {
   test.each([400, 409, 429, 500, 503])("passes a %i through after a recorded denial", async (status) => {
     const answer = error(status, "other");
     expect(
-      await register(async () => {
+      await register(() => {
         recordMcpReachDenied();
-        return answer;
+        return Promise.resolve(answer);
       })()
     ).toBe(answer);
   });
@@ -277,20 +281,20 @@ describe("registerMcpTool — what the grant doesn't reach (ADR-0042)", () => {
   test("passes a success through even when something along the way was out of reach", async () => {
     const result = { structuredContent: { data: [] }, content: [] } as CallToolResult;
     expect(
-      await register(async () => {
+      await register(() => {
         recordMcpReachDenied();
-        return result;
+        return Promise.resolve(result);
       })()
     ).toBe(result);
   });
 
   test("counts what a call learns only against that call", async () => {
     let calls = 0;
-    const call = register(async () => {
+    const call = register(() => {
       calls += 1;
       if (calls === 1) recordMcpReachDenied();
       else recordMcpReachConfirmed();
-      return error(403, "forbidden");
+      return Promise.resolve(error(403, "forbidden"));
     });
 
     expect((await call()).structuredContent).toEqual(NOT_FOUND);

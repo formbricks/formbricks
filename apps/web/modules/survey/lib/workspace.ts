@@ -5,7 +5,7 @@ import { Prisma, Workspace } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError } from "@formbricks/types/errors";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
-import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import type { TLogo, TWorkspaceConfig, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import {
@@ -18,8 +18,9 @@ import {
 // and editor pages, and the stored CSS with its previous revision can be ~400 KB. The CSS editor reads
 // it through `getWorkspaceCustomCssRecord`. `styling` and `logo` are the Workspace default kit's
 // (ADR-0067); the branding is the organization's.
-type WorkspaceWithTeam = Workspace &
+type WorkspaceWithTeam = Omit<Workspace, "config"> &
   TOrganizationBranding & {
+    config: TWorkspaceConfig;
     styling: TWorkspaceStyling;
     logo: TLogo | null;
     teamIds: string[];

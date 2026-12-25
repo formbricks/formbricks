@@ -248,7 +248,7 @@ async function handleInviteAcceptance(
   // Best-effort: the membership is committed by now, so a notice the SMTP server refuses must not fail the
   // sign-up.
   try {
-    const creatorLocale: TUserLocale = invite.creator.locale;
+    const creatorLocale = invite.creator.locale as TUserLocale;
     await sendInviteAcceptedEmail(
       invite.creator.name ?? "",
       user.name,

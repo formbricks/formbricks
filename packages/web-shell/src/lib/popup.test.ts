@@ -152,7 +152,7 @@ describe("a Pop-up holding a survey", () => {
 
   test("the X unmounts its survey, takes the Pop-up and the survey's CSS off, and answers popup.closed", async () => {
     // Unmounted while still on the page, so the survey's effects clean up its listeners.
-    const unmountSurvey = vi.fn((container: HTMLElement) => container.isConnected);
+    const unmountSurvey = vi.fn<(container: HTMLElement) => boolean>((container) => container.isConnected);
     const renderer = { ...createFakeRenderer(), unmountSurvey };
     window.formbricksSurveys = renderer;
     const answer = vi.fn<(message: unknown) => void>();
@@ -199,7 +199,7 @@ describe("a Pop-up holding a survey", () => {
   test("an appearance set while the renderer loads is the one the survey opens in", async () => {
     const renderer = createFakeRenderer();
     window.formbricksSurveys = renderer;
-    const display = createPopupDisplay(vi.fn(), getAppUrl);
+    const display = createPopupDisplay(vi.fn<Parameters<typeof createPopupDisplay>[0]>(), getAppUrl);
 
     const shown = display.show(view(), SURVEY);
     display.update("survey-3", "dark");
@@ -258,7 +258,7 @@ describe("the Pop-up's drawing code (ADR 0110)", () => {
   test("loads from the app URL with the page's nonce when a Pop-up is prepared, then draws from it", async () => {
     delete window.formbricksPopupDrawing;
     window.__formbricksNonce = "nonce-1";
-    const display = createPopupDisplay(vi.fn(), getAppUrl);
+    const display = createPopupDisplay(vi.fn<Parameters<typeof createPopupDisplay>[0]>(), getAppUrl);
 
     display.prepare(BUTTON_VIEW);
     const script = popupScript();

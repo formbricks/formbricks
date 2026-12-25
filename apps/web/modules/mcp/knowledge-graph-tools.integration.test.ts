@@ -23,12 +23,14 @@ import {
 // Only the external license authority is synthetic. Real OAuth, JWT, route, MCP protocol, operation,
 // PostgreSQL and SpiceDB boundaries remain in the path.
 vi.mock("@/modules/ee/license-check/lib/license", () => ({
-  getEnterpriseLicense: async () => ({
-    active: true,
-    status: "active",
-    features: { feedbackDirectories: true, accessControl: true },
-  }),
-  getLicenseFeatures: async () => ({ feedbackDirectories: true, accessControl: true, auditLogs: false }),
+  getEnterpriseLicense: () =>
+    Promise.resolve({
+      active: true,
+      status: "active",
+      features: { feedbackDirectories: true, accessControl: true },
+    }),
+  getLicenseFeatures: () =>
+    Promise.resolve({ feedbackDirectories: true, accessControl: true, auditLogs: false }),
 }));
 // The native handler has no Next request lifecycle; run its real deferred work explicitly.
 const frameworkTasks = vi.hoisted(() => new Array<() => unknown>());

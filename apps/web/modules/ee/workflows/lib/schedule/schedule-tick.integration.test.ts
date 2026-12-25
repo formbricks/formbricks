@@ -9,7 +9,7 @@ import { workflowBrandKitStore } from "../brand-kit-store";
 import { runWorkflowScheduleTick } from "./schedule-tick";
 
 vi.mock("@/modules/ee/billing/lib/metering", () => ({
-  recordWorkflowRunCreatedMeterEvent: vi.fn(async () => undefined),
+  recordWorkflowRunCreatedMeterEvent: vi.fn(() => Promise.resolve()),
 }));
 
 /**
@@ -79,8 +79,8 @@ const seedScheduledWorkflow = async (nextRunAt: Date) => {
   return { workflowId: workflow.id, versionId: version.id };
 };
 
-const dispatch = vi.fn(async () => undefined);
-const licensed = vi.fn(async (_organizationId: string) => true);
+const dispatch = vi.fn(() => Promise.resolve());
+const licensed = vi.fn((_organizationId: string) => Promise.resolve(true));
 
 const tick = (now: Date) => runWorkflowScheduleTick({ now, dispatch, isWorkflowsEnabled: licensed });
 

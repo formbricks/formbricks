@@ -76,23 +76,21 @@ const readEvents = async (response: Response) => {
 
 /** A generation that streams nothing until the provider call is aborted, then fails as the AI SDK does. */
 const hangUntilAborted = () => {
-  mocks.streamOrganizationAIObject.mockImplementation(
-    async ({ abortSignal }: { abortSignal: AbortSignal }) => {
-      const aborted = new Promise<never>((_resolve, reject) => {
-        abortSignal.addEventListener("abort", () => reject(toError(abortSignal.reason)), { once: true });
-      });
-      aborted.catch(() => undefined);
-      return {
-        partialObjectStream: {
-          // eslint-disable-next-line require-yield -- a stream that never yields, ended only by the abort
-          async *[Symbol.asyncIterator]() {
-            await aborted;
-          },
+  mocks.streamOrganizationAIObject.mockImplementation(({ abortSignal }: { abortSignal: AbortSignal }) => {
+    const aborted = new Promise<never>((_resolve, reject) => {
+      abortSignal.addEventListener("abort", () => reject(toError(abortSignal.reason)), { once: true });
+    });
+    aborted.catch(() => undefined);
+    return Promise.resolve({
+      partialObjectStream: {
+        // eslint-disable-next-line require-yield -- a stream that never yields, ended only by the abort
+        async *[Symbol.asyncIterator]() {
+          await aborted;
         },
-        completion: aborted,
-      };
-    }
-  );
+      },
+      completion: aborted,
+    });
+  });
 };
 
 const passedSignal = () =>
@@ -100,7 +98,7 @@ const passedSignal = () =>
 
 const asyncIterable = <T>(items: T[]) => ({
   async *[Symbol.asyncIterator]() {
-    for (const item of items) yield item;
+    for (const item of items) yield Promise.resolve(item);
   },
 });
 
@@ -141,7 +139,7 @@ describe("streamV3SurveyGeneration", () => {
           partialObjectStream: {
             async *[Symbol.asyncIterator]() {
               onQuotaWait(null);
-              yield { name: "Draft" };
+              yield Promise.resolve({ name: "Draft" });
             },
           },
           completion: Promise.resolve({ name: "Draft" }),

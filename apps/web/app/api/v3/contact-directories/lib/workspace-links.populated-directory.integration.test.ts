@@ -36,11 +36,11 @@ import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
 const entitlement = vi.hoisted(() => ({ contacts: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => entitlement.contacts),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(entitlement.contacts)),
 }));
 // The audit entries the operations queue; the audit log's own storage is not part of this test.
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
-  queueAuditEvent: vi.fn(async () => undefined),
+  queueAuditEvent: vi.fn(() => Promise.resolve()),
 }));
 
 beforeAll(seed, 120_000);

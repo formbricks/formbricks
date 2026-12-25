@@ -132,7 +132,7 @@ vi.mock("@/lib/authzed/team-workspace", () => ({
 // modules/brand-kits/lib/workspace-deletion.integration.test.ts.
 vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({
   deleteBrandKitFilesBestEffort: vi.fn(),
-  retainKitReferencedFiles: vi.fn(async () => new Set(["ws/public/kept.png"])),
+  retainKitReferencedFiles: vi.fn(() => Promise.resolve(new Set(["ws/public/kept.png"]))),
 }));
 
 vi.mock("@/lib/authzed/brand-kit", () => ({

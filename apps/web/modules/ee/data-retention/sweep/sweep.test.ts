@@ -63,6 +63,8 @@ const sweeperFor = (entity: RetentionEntity) => {
   return { sweeper, act };
 };
 
+const licensed = () => Promise.resolve(true);
+
 const orgs = (...organizationIds: string[]) =>
   vi
     .mocked(prisma.$queryRaw)
@@ -73,8 +75,8 @@ describe("runDataRetentionSweep", () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
-    vi.mocked(openRetentionRuns).mockImplementation(async (organizationId, entities) =>
-      entities.map((entity) => opened(organizationId, entity))
+    vi.mocked(openRetentionRuns).mockImplementation((organizationId, entities) =>
+      Promise.resolve(entities.map((entity) => opened(organizationId, entity)))
     );
     vi.mocked(sendSurveyNotices).mockResolvedValue({ changed: [] });
   });
@@ -90,7 +92,7 @@ describe("runDataRetentionSweep", () => {
 
     const summary = await runDataRetentionSweep({
       sweepers: { members: members.sweeper, surveys: surveys.sweeper, responses: responses.sweeper },
-      checkLicence: async () => true,
+      checkLicence: licensed,
     });
 
     expect(summary).toEqual({ organizations: 1, unlicensed: 0, runs: 3, failedRuns: 0, deferred: 0 });
@@ -137,7 +139,7 @@ describe("runDataRetentionSweep", () => {
 
     const summary = await runDataRetentionSweep({
       sweepers: { surveys: surveys.sweeper },
-      checkLicence: async () => true,
+      checkLicence: licensed,
     });
 
     expect(vi.mocked(openRetentionRuns).mock.calls).toEqual([["org-1", ["surveys"]]]);
@@ -149,9 +151,9 @@ describe("runDataRetentionSweep", () => {
 
   test("touches nothing of an unlicensed organisation, nor of one whose licence lookup fails", async () => {
     orgs("org-1", "org-2", "org-3");
-    const checkLicence = vi.fn(async (organizationId: string) => {
-      if (organizationId === "org-2") throw new Error("licence server down");
-      return organizationId === "org-3";
+    const checkLicence = vi.fn((organizationId: string) => {
+      if (organizationId === "org-2") return Promise.reject(new Error("licence server down"));
+      return Promise.resolve(organizationId === "org-3");
     });
 
     const summary = await runDataRetentionSweep({
@@ -181,13 +183,15 @@ describe("runDataRetentionSweep", () => {
     const surveys = sweeperFor("surveys");
     const members = sweeperFor("members");
     // The members run's act met a failing target (actOnTarget reports it and goes on).
-    members.sweeper.mockImplementation(async (context) => ({
-      act: async () => context.onTargetFailure?.(),
-    }));
+    members.sweeper.mockImplementation((context) =>
+      Promise.resolve({
+        act: () => Promise.resolve(context.onTargetFailure?.()),
+      })
+    );
 
     const summary = await runDataRetentionSweep({
       sweepers: { responses: responses.sweeper, surveys: surveys.sweeper, members: members.sweeper },
-      checkLicence: async () => true,
+      checkLicence: licensed,
     });
 
     expect(summary).toMatchObject({ runs: 3, failedRuns: 1 });
@@ -203,7 +207,7 @@ describe("runDataRetentionSweep", () => {
 
     const summary = await runDataRetentionSweep({
       sweepers: { responses: responses.sweeper, surveys: surveys.sweeper, members: members.sweeper },
-      checkLicence: async () => true,
+      checkLicence: licensed,
     });
 
     expect(summary).toMatchObject({ runs: 3, failedRuns: 1 });
@@ -229,7 +233,7 @@ describe("runDataRetentionSweep", () => {
 
     const summary = await runDataRetentionSweep({
       sweepers: { responses: responses.sweeper, surveys: surveys.sweeper },
-      checkLicence: async () => true,
+      checkLicence: licensed,
     });
 
     expect(summary).toMatchObject({ runs: 2, failedRuns: 0 });
@@ -246,7 +250,7 @@ describe("runDataRetentionSweep", () => {
 
     const summary = await runDataRetentionSweep({
       sweepers: { responses: responses.sweeper, surveys: surveys.sweeper, members: members.sweeper },
-      checkLicence: async () => true,
+      checkLicence: licensed,
     });
 
     expect(summary).toMatchObject({ runs: 3, failedRuns: 2 });
@@ -265,7 +269,7 @@ describe("runDataRetentionSweep", () => {
     await expect(
       runDataRetentionSweep({
         sweepers: { surveys: surveys.sweeper, members: members.sweeper },
-        checkLicence: async () => true,
+        checkLicence: licensed,
       })
     ).resolves.toMatchObject({ runs: 2, failedRuns: 1 });
   });
@@ -280,7 +284,7 @@ describe("runDataRetentionSweep", () => {
 
     const summary = await runDataRetentionSweep({
       sweepers: { members: members.sweeper },
-      checkLicence: async () => true,
+      checkLicence: licensed,
     });
 
     expect(summary).toMatchObject({ organizations: 2, runs: 1, failedRuns: 0 });
@@ -299,7 +303,7 @@ describe("runDataRetentionSweep", () => {
     await expect(
       runDataRetentionSweep({
         sweepers: { responses: sweeperFor("responses").sweeper, surveys: sweeperFor("surveys").sweeper },
-        checkLicence: async () => true,
+        checkLicence: licensed,
       })
     ).rejects.toBe(failure);
     expect(closeRetentionRun).toHaveBeenCalledWith("run-org-1-responses");
@@ -314,7 +318,10 @@ describe("runDataRetentionSweep", () => {
     vi.mocked(queueAuditEventWithoutRequest).mockRejectedValue(new Error("audit queue down"));
     const members = sweeperFor("members");
 
-    await runDataRetentionSweep({ sweepers: { members: members.sweeper }, checkLicence: async () => true });
+    await runDataRetentionSweep({
+      sweepers: { members: members.sweeper },
+      checkLicence: licensed,
+    });
 
     expect(queueAuditEventWithoutRequest).toHaveBeenCalledWith({
       action: "updated",
@@ -336,9 +343,9 @@ describe("runDataRetentionSweep", () => {
 
   test("leaves the organisations it has no time for to the next night", async () => {
     orgs("org-1", "org-2", "org-3");
-    const checkLicence = vi.fn(async () => {
+    const checkLicence = vi.fn(() => {
       vi.advanceTimersByTime(RETENTION_SWEEP_BUDGET_MS);
-      return false;
+      return Promise.resolve(false);
     });
 
     const summary = await runDataRetentionSweep({ sweepers: {}, checkLicence });
@@ -349,13 +356,13 @@ describe("runDataRetentionSweep", () => {
 
   test("marks the licensed organisations it had no time for, so the wait doesn't restart their warnings", async () => {
     orgs("org-1", "org-2", "org-3", "org-4");
-    const checkLicence = vi.fn(async (organizationId: string) => {
+    const checkLicence = vi.fn((organizationId: string) => {
       if (organizationId === "org-1") {
         vi.advanceTimersByTime(RETENTION_SWEEP_BUDGET_MS);
-        return false;
+        return Promise.resolve(false);
       }
-      if (organizationId === "org-3") throw new Error("licence server down");
-      return organizationId === "org-2";
+      if (organizationId === "org-3") return Promise.reject(new Error("licence server down"));
+      return Promise.resolve(organizationId === "org-2");
     });
 
     const summary = await runDataRetentionSweep({ sweepers: {}, checkLicence });
@@ -368,9 +375,9 @@ describe("runDataRetentionSweep", () => {
   test("finishes the night even when recording the deferral fails", async () => {
     orgs("org-1", "org-2");
     vi.mocked(recordRetentionDeferral).mockRejectedValueOnce(new Error("db down"));
-    const checkLicence = vi.fn(async () => {
+    const checkLicence = vi.fn(() => {
       vi.advanceTimersByTime(RETENTION_SWEEP_BUDGET_MS);
-      return true;
+      return Promise.resolve(true);
     });
     vi.mocked(openRetentionRuns).mockResolvedValue([]);
 

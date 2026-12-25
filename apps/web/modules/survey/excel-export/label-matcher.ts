@@ -31,7 +31,7 @@ interface TTrie {
 const keyAt = (text: string, index: number): number => text.codePointAt(index) ?? 0;
 
 const addNode = (trie: TTrie): number => {
-  trie.next.push(new Map());
+  trie.next.push(new Map<number, number>());
   trie.fail.push(0);
   trie.labelLength.push(0);
   trie.output.push(-1);
@@ -70,7 +70,7 @@ const linkFallbacks = (trie: TTrie): void => {
 };
 
 const buildTrie = (labels: readonly string[]): TTrie => {
-  const trie: TTrie = { next: [new Map()], fail: [0], labelLength: [0], output: [-1] };
+  const trie: TTrie = { next: [new Map<number, number>()], fail: [0], labelLength: [0], output: [-1] };
   for (const label of labels) insertLabel(trie, label);
   linkFallbacks(trie);
   return trie;

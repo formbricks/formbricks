@@ -21,6 +21,7 @@ import {
   JOBS_QUEUE_NAME,
   JOB_NAMES,
 } from "./constants";
+import type { JobHandler } from "./contracts";
 import { startJobsRuntime } from "./runtime";
 
 describe("@formbricks/jobs runtime", () => {
@@ -45,7 +46,7 @@ describe("@formbricks/jobs runtime", () => {
     expect(worker.on).toHaveBeenCalledWith("failed", expect.any(Function));
     expect(worker.on).toHaveBeenCalledWith("completed", expect.any(Function));
 
-    const processor = mockWorkerConstructor.mock.calls[0]?.[1] as (job: unknown) => Promise<void>;
+    const processor = mockWorkerConstructor.mock.calls[0][1];
     const job = {
       attemptsMade: 1,
       id: "job-1",
@@ -184,7 +185,7 @@ describe("@formbricks/jobs runtime", () => {
   );
 
   test("routes dedicated-queue jobs through the same processor bridge and logs them by queue", async () => {
-    const overrideHandler = vi.fn().mockResolvedValue(undefined);
+    const overrideHandler = vi.fn<JobHandler<unknown>>().mockResolvedValue(undefined);
     const runtime = await startJobsRuntime({
       redisUrl: "redis://localhost:6379",
       jobHandlerOverrides: { [JOB_NAMES.authzedProjectionDelivery]: overrideHandler },
@@ -193,9 +194,7 @@ describe("@formbricks/jobs runtime", () => {
     const dedicatedCallIndex = mockWorkerConstructor.mock.calls.findIndex(
       ([queueName]) => queueName === AUTHZED_PROJECTION_QUEUE_NAME
     );
-    const processor = mockWorkerConstructor.mock.calls[dedicatedCallIndex]?.[1] as (
-      job: unknown
-    ) => Promise<void>;
+    const processor = mockWorkerConstructor.mock.calls[dedicatedCallIndex][1];
     const job = {
       attemptsMade: 0,
       id: "job-delivery",

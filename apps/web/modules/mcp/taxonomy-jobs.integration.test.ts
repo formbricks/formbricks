@@ -12,12 +12,14 @@ import { topicJob } from "@/integration/topic-job";
 import { DEFAULT_FEATURES } from "@/modules/ee/license-check/lib/license-config";
 
 vi.mock("@/modules/ee/license-check/lib/license", () => ({
-  getEnterpriseLicense: async () => ({
-    active: true,
-    status: "active",
-    features: { ...DEFAULT_FEATURES, feedbackDirectories: true, accessControl: true },
-  }),
-  getLicenseFeatures: async () => ({ ...DEFAULT_FEATURES, feedbackDirectories: true, accessControl: true }),
+  getEnterpriseLicense: () =>
+    Promise.resolve({
+      active: true,
+      status: "active",
+      features: { ...DEFAULT_FEATURES, feedbackDirectories: true, accessControl: true },
+    }),
+  getLicenseFeatures: () =>
+    Promise.resolve({ ...DEFAULT_FEATURES, feedbackDirectories: true, accessControl: true }),
 }));
 vi.mock("next/server", async (importOriginal) =>
   (await import("@/integration/after")).withAfterMock(await importOriginal())

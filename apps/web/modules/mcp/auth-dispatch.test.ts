@@ -17,11 +17,11 @@ describe("handleAuthenticatedMcpRequest", () => {
 
   test("attaches MCP auth info and request headers to handler response", async () => {
     vi.mocked(authenticateApiKeyFromHeaders).mockResolvedValue(apiKeyAuth);
-    const handler = vi.fn(async (request: Request & { auth?: unknown }) => {
+    const handler = vi.fn((request: Request & { auth?: unknown }) => {
       expect(request.auth).toMatchObject({
         clientId: "key_1",
       });
-      return Response.json({ ok: true });
+      return Promise.resolve(Response.json({ ok: true }));
     });
 
     const response = await handleAuthenticatedMcpRequest(

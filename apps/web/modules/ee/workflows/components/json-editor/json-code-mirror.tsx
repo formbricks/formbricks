@@ -97,7 +97,10 @@ interface TErrorLineMarks {
   gutter: RangeSet<GutterMarker>;
 }
 
-const NO_ERROR_MARKS: TErrorLineMarks = { line: Decoration.none, gutter: RangeSet.empty };
+const NO_ERROR_MARKS: TErrorLineMarks = {
+  line: Decoration.none,
+  gutter: RangeSet.empty as RangeSet<GutterMarker>,
+};
 
 const buildErrorLineMarks = (state: EditorState, lineNumber: number | null): TErrorLineMarks => {
   if (lineNumber === null || lineNumber < 1 || lineNumber > state.doc.lines) return NO_ERROR_MARKS;

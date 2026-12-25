@@ -32,12 +32,12 @@ import { MCP_PERMISSIONS } from "./permissions";
 const session = vi.hoisted(() => ({ userId: "" }));
 
 vi.mock("@/modules/auth/lib/session", () => ({
-  getSession: vi.fn(async () => (session.userId ? { user: { id: session.userId } } : null)),
+  getSession: vi.fn(() => Promise.resolve(session.userId ? { user: { id: session.userId } } : null)),
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>()),
-  queueAuditEvent: vi.fn(async () => undefined),
-  queueAuditEventBackground: vi.fn(async () => undefined),
+  queueAuditEvent: vi.fn(() => Promise.resolve()),
+  queueAuditEventBackground: vi.fn(() => Promise.resolve()),
 }));
 
 const BLOCKS = [
