@@ -78,7 +78,8 @@ const createPieLegendFormatter = (
     const label = formatDimensionValue(value);
     if (!categoryPick) return label;
     return (
-      <TopicPickLabel field={categoryPick} value={value} label={label}>
+      // The key makes a new button per Topic: recharts reuses an entry for whichever one moves into its place.
+      <TopicPickLabel key={value} field={categoryPick} value={value} label={label}>
         {label}
       </TopicPickLabel>
     );
@@ -206,7 +207,7 @@ export const PieChartView = ({
   const pieResult = preparePieData(pieSource, pieDataKey, pieNameKey);
   // Every slice is zero: there is no whole to take a share of.
   if (!pieResult) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
   const { processedData, colors } = pieResult;
   const total = processedData.reduce((sum, row) => sum + (Number(row[pieDataKey]) || 0), 0);

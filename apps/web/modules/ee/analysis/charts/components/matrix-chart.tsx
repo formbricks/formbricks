@@ -189,7 +189,7 @@ export function MatrixChart({
   });
 
   if (pivot.rows.length === 0 || pivot.columns.length === 0) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
 
   if (isMatrixTooLarge(pivot)) {
@@ -257,7 +257,7 @@ export function MatrixChart({
                 <th
                   key={column.key}
                   scope="col"
-                  title={column.label}
+                  title={topPick ? undefined : column.label}
                   className="min-w-20 border-b border-slate-200 px-2 py-2 text-center text-xs font-medium text-slate-700">
                   <MatrixHeaderLabel pick={topPick} header={column} />
                 </th>
@@ -276,7 +276,7 @@ export function MatrixChart({
               <tr key={row.key} className="border-b border-slate-100 last:border-b-0">
                 <th
                   scope="row"
-                  title={row.label}
+                  title={sidePick ? undefined : row.label}
                   className="sticky left-0 z-10 max-w-56 min-w-32 bg-white px-3 py-2 text-left text-xs font-normal text-slate-700">
                   <MatrixHeaderLabel pick={sidePick} header={row} />
                 </th>

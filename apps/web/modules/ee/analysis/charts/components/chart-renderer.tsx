@@ -187,7 +187,7 @@ function SeriesChart({
   const { categoryPick, getSeriesPick } = useTopicPicks(grouping);
   const { barOrientation, pieDisplay, areaDisplay, stacked } = resolveChartDisplay(config);
   if (!data || data.length === 0) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
 
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
@@ -220,7 +220,7 @@ function SeriesChart({
   );
 
   if (measureKeys.length === 0) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
 
   // Labels for the measures, without a "NPS: " / "Emotion: " family prefix they all share.

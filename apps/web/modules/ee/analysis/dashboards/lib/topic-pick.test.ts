@@ -6,6 +6,7 @@ import {
   TOPIC_DIMENSION_ID,
 } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TDashboardFilterState } from "./dashboard-filter-state";
+import { NO_VALUE_PICK } from "./dashboard-filters";
 import type { TPickedOpenFilter } from "./open-filter-picks";
 import { isTopicPicked, pickTopic } from "./topic-pick";
 
@@ -62,6 +63,25 @@ describe("pickTopic with the person's own filters", () => {
     const two = { personal: [own(RESPONSE_TOPIC_DIMENSION_ID, "Pricing", "Booking")], open: [] };
     expect(isTopicPicked(two, PRICING)).toBe(false);
     expect(pickTopic(two, PRICING).personal).toEqual([own(RESPONSE_TOPIC_DIMENSION_ID, "Pricing")]);
+  });
+
+  test("clears the same Topic whichever way it was filtered", () => {
+    const byRecord = { personal: [own(TOPIC_DIMENSION_ID, "Pricing")], open: [] };
+    expect(pickTopic(byRecord, PRICING).personal).toEqual([]);
+
+    const pinnedSince = {
+      personal: [own(RESPONSE_TOPIC_DIMENSION_ID, "Pricing")],
+      open: [pinned("t", TOPIC_DIMENSION_ID, [])],
+    };
+    expect(pickTopic(pinnedSince, PRICING)).toEqual({ personal: [], openPicks: {} });
+
+    const noValue = { personal: [own(RESPONSE_TOPIC_DIMENSION_ID, NO_VALUE_PICK)], open: [] };
+    expect(pickTopic(noValue, { ...PRICING, value: null }).personal).toEqual([]);
+  });
+
+  test("picks a Topic of the same name as a Subtopic filter as another one", () => {
+    const view = { personal: [own(RESPONSE_SUBTOPIC_DIMENSION_ID, "Pricing")], open: [] };
+    expect(isTopicPicked(view, PRICING)).toBe(false);
   });
 
   test("keeps a filter that leaves a Topic out", () => {

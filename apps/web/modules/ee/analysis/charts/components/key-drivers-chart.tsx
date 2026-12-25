@@ -5,7 +5,11 @@ import type { TChartQuery } from "@formbricks/types/analysis";
 import type { TV3KeyDrivers } from "@/app/api/v3/charts/lib/resources";
 import { cn } from "@/lib/cn";
 import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-empty-state";
-import { TopicPickHint, useTopicPickField } from "@/modules/ee/analysis/charts/components/topic-pick";
+import {
+  TopicPickHint,
+  TopicPickTrigger,
+  useTopicPickField,
+} from "@/modules/ee/analysis/charts/components/topic-pick";
 import { CHART_SCALE_GREEN, CHART_SCALE_RED } from "@/modules/ee/analysis/charts/lib/chart-utils";
 import { formatImpact } from "@/modules/ee/analysis/charts/lib/impact-format";
 import { getKeyDriversTexts } from "@/modules/ee/analysis/charts/lib/key-drivers-texts";
@@ -18,7 +22,7 @@ import {
 import { getTranslatedFieldLabel } from "@/modules/ee/analysis/lib/schema-definition";
 import { isSubtopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider } from "@/modules/ui/components/tooltip";
 
 interface KeyDriversChartProps {
   data: TChartDataRow[];
@@ -68,10 +72,10 @@ export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDrivers
             return (
               <li key={topic}>
                 <Tooltip>
-                  <TooltipTrigger
+                  <TopicPickTrigger
+                    field={pick}
+                    value={topic}
                     aria-label={`${topic}: ${points}`}
-                    aria-pressed={pick?.isPicked(topic)}
-                    onClick={pick && (() => pick.onPick(topic))}
                     className={cn(
                       "flex w-full items-center gap-2 rounded-md py-0.5 focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:outline-hidden focus-visible:ring-inset",
                       pick ? "cursor-pointer hover:bg-slate-50" : "cursor-default",
@@ -90,7 +94,7 @@ export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDrivers
                       points={points}
                       isDimmed={picked.size > 0 && !isPicked}
                     />
-                  </TooltipTrigger>
+                  </TopicPickTrigger>
                   <TooltipContent>
                     <p className="font-medium">{topic}</p>
                     <dl className="mt-1 grid grid-cols-[auto_auto] gap-x-4 tabular-nums">

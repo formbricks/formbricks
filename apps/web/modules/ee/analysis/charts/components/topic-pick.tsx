@@ -1,9 +1,19 @@
 "use client";
 
-import { type ReactNode, createContext, useContext, useMemo } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
-import { EMPTY_GROUP_VALUE, type TChartGrouping } from "@/modules/ee/analysis/charts/lib/chart-series";
+import type { TChartGrouping } from "@/modules/ee/analysis/charts/lib/chart-series";
+import { getSeriesValues, toTopicPick } from "@/modules/ee/analysis/charts/lib/topic-pick-values";
 import type { TTopicPick } from "@/modules/ee/analysis/dashboards/lib/topic-pick";
 import { isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
@@ -16,15 +26,64 @@ type TTopicPicker = {
 
 const TopicPickContext = createContext<TTopicPicker | null>(null);
 
+/** The Topic last picked with the keyboard, and the dashboard tile it was picked on. */
+type TKeyboardPick = { tile: Element; value: unknown };
+type TKeyboardPickMemory = {
+  recall: () => TKeyboardPick | null;
+  remember: (pick: TKeyboardPick | null) => void;
+};
+const KeyboardPickContext = createContext<TKeyboardPickMemory | null>(null);
+
+/** What a dashboard's grid wraps each tile in; it stays mounted while the chart inside loads again. */
+const TILE_SELECTOR = ".react-grid-item";
+
 /** Lets the charts inside filter by the Topic clicked on them. Without a picker they are only read. */
 export const TopicPickProvider = ({
   picker,
   children,
-}: Readonly<{ picker: TTopicPicker | null; children: ReactNode }>) => (
-  <TopicPickContext.Provider value={picker}>
-    <TooltipProvider>{children}</TooltipProvider>
-  </TopicPickContext.Provider>
-);
+}: Readonly<{ picker: TTopicPicker | null; children: ReactNode }>) => {
+  // Outside React's state: a pick is remembered for the buttons to come, and changes nothing on screen.
+  const [keyboardPick] = useState((): TKeyboardPickMemory => {
+    let last: TKeyboardPick | null = null;
+    return {
+      recall: () => last,
+      remember: (pick) => {
+        last = pick;
+      },
+    };
+  });
+  return (
+    <TopicPickContext.Provider value={picker}>
+      <KeyboardPickContext.Provider value={keyboardPick}>
+        <TooltipProvider>{children}</TooltipProvider>
+      </KeyboardPickContext.Provider>
+    </TopicPickContext.Provider>
+  );
+};
+
+/**
+ * Keeps the focus on a Topic picked with the keyboard. The pick loads the chart again, which takes its
+ * buttons away for a moment, so the button that comes back for the same Topic takes the focus again.
+ */
+const useKeyboardPick = (value: unknown) => {
+  const memory = useContext(KeyboardPickContext);
+  const triggerRef = useRef<HTMLButtonElement & SVGGElement>(null);
+
+  useEffect(() => {
+    const last = memory?.recall();
+    const trigger = triggerRef.current;
+    if (!last || !trigger || last.value !== value || !last.tile.contains(trigger)) return;
+    // Focus the person has moved elsewhere in the meantime stays there. The pick is kept: a chart draws its
+    // axis again once it has measured itself, which takes the button away a second time.
+    if (document.activeElement === document.body) trigger.focus();
+  }, [memory, value]);
+
+  const rememberPick = (isKeyboard: boolean) => {
+    const tile = isKeyboard ? triggerRef.current?.closest(TILE_SELECTOR) : undefined;
+    memory?.remember(tile ? { tile, value } : null);
+  };
+  return { triggerRef, rememberPick };
+};
 
 /** A chart field whose values can be clicked; the values as the chart keys them (`EMPTY_GROUP_VALUE`). */
 export type TTopicPickField = {
@@ -40,13 +99,9 @@ export const useTopicPickField = (dimension: string | undefined): TTopicPickFiel
   const picker = useContext(TopicPickContext);
   return useMemo(() => {
     if (!picker || !dimension || !isTopicDimensionId(dimension)) return undefined;
-    const toPick = (value: unknown): TTopicPick => ({
-      dimension,
-      value: typeof value === "string" && value !== EMPTY_GROUP_VALUE ? value : null,
-    });
     return {
-      isPicked: (value) => picker.isPicked(toPick(value)),
-      onPick: (value) => picker.onPick(toPick(value)),
+      isPicked: (value) => picker.isPicked(toTopicPick(dimension, value)),
+      onPick: (value) => picker.onPick(toTopicPick(dimension, value)),
     };
   }, [picker, dimension]);
 };
@@ -59,12 +114,7 @@ export const useTopicPicks = ({ categoryKey, isTimeCategory, groupKeys }: TChart
   return {
     categoryPick,
     getSeriesPick: (seriesGroups: Record<string, string[]>): TTopicPickSeries | undefined =>
-      field && {
-        field,
-        values: Object.fromEntries(
-          Object.entries(seriesGroups).map(([key, groups]) => [key, groups[groupIndex]])
-        ),
-      },
+      field && { field, values: getSeriesValues(seriesGroups, groupIndex) },
   };
 };
 
@@ -77,6 +127,42 @@ export const TopicPickHint = ({ isPicked }: Readonly<{ isPicked: boolean }>) => 
         ? t("workspace.analysis.dashboards.topic_click_clears")
         : t("workspace.analysis.dashboards.topic_click_filters")}
     </p>
+  );
+};
+
+/** The tooltip of a Topic whose chart shows nothing else about it. */
+const TopicPickTooltip = ({ label, isPicked }: Readonly<{ label: string; isPicked: boolean }>) => (
+  <TooltipContent>
+    <p className="font-medium">{label}</p>
+    <TopicPickHint isPicked={isPicked} />
+  </TooltipContent>
+);
+
+/** A tooltip's trigger that filters by the Topic it stands for; without a `field`, a plain trigger. */
+export const TopicPickTrigger = ({
+  field,
+  value,
+  ...props
+}: Readonly<
+  Omit<ComponentProps<typeof TooltipTrigger>, "ref" | "onClick" | "aria-pressed" | "value"> & {
+    field: TTopicPickField | undefined;
+    value: unknown;
+  }
+>) => {
+  const { triggerRef, rememberPick } = useKeyboardPick(value);
+  if (!field) return <TooltipTrigger type="button" {...props} />;
+  return (
+    <TooltipTrigger
+      type="button"
+      {...props}
+      ref={triggerRef}
+      aria-pressed={field.isPicked(value)}
+      onClick={(event) => {
+        // A click made with the keyboard counts no presses of a pointer.
+        rememberPick(event.detail === 0);
+        field.onPick(value);
+      }}
+    />
   );
 };
 
@@ -112,22 +198,18 @@ export const TopicPickLabel = ({
   const isPicked = field.isPicked(value);
   return (
     <Tooltip>
-      <TooltipTrigger
-        type="button"
+      <TopicPickTrigger
+        field={field}
+        value={value}
         aria-label={label}
-        aria-pressed={isPicked}
-        onClick={() => field.onPick(value)}
         className={cn(
           "cursor-pointer rounded-sm hover:text-slate-900 hover:underline focus-visible:bg-slate-100 focus-visible:underline focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:outline-hidden focus-visible:ring-inset",
           isPicked && "font-semibold text-slate-900",
           className
         )}>
         {children}
-      </TooltipTrigger>
-      <TooltipContent>
-        <p className="font-medium">{label}</p>
-        <TopicPickHint isPicked={isPicked} />
-      </TooltipContent>
+      </TopicPickTrigger>
+      <TopicPickTooltip label={label} isPicked={isPicked} />
     </Tooltip>
   );
 };
@@ -139,11 +221,13 @@ export const TopicPickShape = ({
   label,
   children,
 }: Readonly<{ field: TTopicPickField; value: unknown; label: string; children: ReactNode }>) => {
+  const { triggerRef, rememberPick } = useKeyboardPick(value);
   const isPicked = field.isPicked(value);
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <g
+          ref={triggerRef}
           // eslint-disable-next-line jsx-a11y/prefer-tag-over-role -- an HTML button cannot sit inside SVG text
           role="button"
           tabIndex={0}
@@ -157,15 +241,13 @@ export const TopicPickShape = ({
           onKeyDown={(event) => {
             if (event.key !== "Enter" && event.key !== " ") return;
             event.preventDefault();
+            rememberPick(true);
             field.onPick(value);
           }}>
           {children}
         </g>
       </TooltipTrigger>
-      <TooltipContent>
-        <p className="font-medium">{label}</p>
-        <TopicPickHint isPicked={isPicked} />
-      </TooltipContent>
+      <TopicPickTooltip label={label} isPicked={isPicked} />
     </Tooltip>
   );
 };

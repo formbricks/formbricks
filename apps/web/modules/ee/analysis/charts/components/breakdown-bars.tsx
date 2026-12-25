@@ -7,6 +7,7 @@ import {
   type TTopicPickField,
   TopicPickHint,
   TopicPickLabel,
+  TopicPickTrigger,
 } from "@/modules/ee/analysis/charts/components/topic-pick";
 import {
   type TDistributionEntry,
@@ -20,7 +21,7 @@ import {
   sortMeasureIdsForCategoryAxis,
 } from "@/modules/ee/analysis/lib/schema-definition";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider } from "@/modules/ui/components/tooltip";
 
 interface BreakdownBarsProps {
   /** Rows in the dimension's display order; sections are re-sorted by share, as the pie's are. */
@@ -66,22 +67,20 @@ export function BreakdownBars({
   // A section's base, keyed like its entry. Not shown when the base is the plotted measure itself.
   const baseBySection = new Map<string, number>();
   /** The category behind a section, for its click. */
-  const categoryBySection = new Map<string, unknown>(
-    hasCategoryAxis
-      ? sortedData.map((row, index) => [`${String(row[xAxisKey] ?? "")}-${index}`, row[xAxisKey]])
-      : []
-  );
+  const categoryBySection = new Map<string, unknown>();
   let entries: TDistributionEntry[];
   if (hasCategoryAxis) {
+    const toSectionKey = (row: TChartDataRow, index: number) => `${String(row[xAxisKey] ?? "")}-${index}`;
+    sortedData.forEach((row, index) => categoryBySection.set(toSectionKey(row, index), row[xAxisKey]));
     if (responseBaseKey && responseBaseKey !== dataKey) {
       sortedData.forEach((row, index) => {
         const base = Number(row[responseBaseKey] ?? Number.NaN);
-        if (Number.isFinite(base)) baseBySection.set(`${String(row[xAxisKey] ?? "")}-${index}`, base);
+        if (Number.isFinite(base)) baseBySection.set(toSectionKey(row, index), base);
       });
     }
     // Grouped query: one section per row, the first measure supplying the size.
     entries = sortedData.map((row, index) => ({
-      key: `${String(row[xAxisKey] ?? "")}-${index}`,
+      key: toSectionKey(row, index),
       label: formatDimensionValue(row[xAxisKey]),
       value: row[dataKey],
       color: getSemanticDimensionColor(xAxisKey, row[xAxisKey]),
@@ -100,7 +99,7 @@ export function BreakdownBars({
   const result = buildDistributionSegments(entries);
   // Every section is zero: there is no whole to take a share of.
   if (!result) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
 
   // Formatted once per section and shared by the bar and the legend. The `value (share)` and
@@ -111,6 +110,7 @@ export function BreakdownBars({
     const percent = formatPercentShare(segment.percent, i18n.language);
     return {
       ...segment,
+      category: categoryBySection.get(segment.key),
       valueShare: t("workspace.analysis.charts.distribution_value_share", { value, percent }),
       ariaLabel: t("workspace.analysis.charts.distribution_segment_label", {
         label: segment.label,
@@ -134,13 +134,13 @@ export function BreakdownBars({
                   focusable div: keyboard users reach it natively and its label is announced as
                   the control it is. Shrink (never grow) so the gaps come out of the sections
                   proportionally and the widths stay a faithful read of each share. */}
-              <TooltipTrigger
+              <TopicPickTrigger
+                field={categoryPick}
+                value={segment.category}
                 className={cn(
                   "h-8 min-w-[3px] shrink grow-0 rounded-sm focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:ring-offset-1 focus-visible:outline-hidden",
                   categoryPick ? "cursor-pointer" : "cursor-default"
                 )}
-                onClick={categoryPick && (() => categoryPick.onPick(categoryBySection.get(segment.key)))}
-                aria-pressed={categoryPick?.isPicked(categoryBySection.get(segment.key))}
                 style={{ flexBasis: `${segment.percent * 100}%`, backgroundColor: segment.color }}
                 aria-label={segment.ariaLabel}
               />
@@ -160,9 +160,7 @@ export function BreakdownBars({
                     })}
                   </div>
                 )}
-                {categoryPick && (
-                  <TopicPickHint isPicked={categoryPick.isPicked(categoryBySection.get(segment.key))} />
-                )}
+                {categoryPick && <TopicPickHint isPicked={categoryPick.isPicked(segment.category)} />}
               </TooltipContent>
             </Tooltip>
           ))}
@@ -180,7 +178,7 @@ export function BreakdownBars({
             {categoryPick ? (
               <TopicPickLabel
                 field={categoryPick}
-                value={categoryBySection.get(segment.key)}
+                value={segment.category}
                 label={segment.label}
                 className="text-foreground">
                 {segment.label}

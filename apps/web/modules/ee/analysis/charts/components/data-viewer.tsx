@@ -51,7 +51,7 @@ export function DataViewer({
     Object.keys(data[0]).length === 0 ||
     (query && isChartResultEmpty(data, query))
   ) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
 
   const columns = Object.keys(data[0]).filter((key) => !query || !isInjectedResponseBaseColumn(key, query));

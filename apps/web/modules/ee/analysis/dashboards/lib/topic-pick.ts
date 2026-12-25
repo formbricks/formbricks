@@ -6,6 +6,7 @@ import {
   isTopicDimensionId,
 } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TDashboardFilterState } from "./dashboard-filter-state";
+import { NO_VALUE_PICK } from "./dashboard-filters";
 import type { TPickedOpenFilter } from "./open-filter-picks";
 
 /** A Topic or Subtopic clicked on a chart: the chart's field, and its value or `null` for "Unclassified". */
@@ -50,18 +51,25 @@ const findPinned = (open: readonly TPickedOpenFilter[], pick: TTopicPick): TPick
   return sameLevel.find(({ filter }) => isResponseTopicDimensionId(filter.field)) ?? sameLevel[0];
 };
 
-const holdsOnly = (values: readonly string[], value: string | null): boolean =>
-  value === null ? values.length === 0 : values.length === 1 && values[0] === value;
+/** The filters a click replaces, as they stand: the person's own, and the pinned ones with a pick. */
+const getTopicFiltersInEffect = ({ personal, open }: TTopicView): TDashboardFilterState[] =>
+  [
+    ...personal,
+    ...open
+      .filter(({ values }) => values.length > 0)
+      .map(({ filter, values }) => ({ field: filter.field, operator: filter.operator, values: [...values] })),
+  ].filter(isTopicPickFilter);
 
-/** Whether the dashboard is filtered by this Topic, so clicking it again clears it. */
-export const isTopicPicked = ({ personal, open }: TTopicView, pick: TTopicPick): boolean => {
-  const pinned = findPinned(open, pick);
-  if (pinned) return holdsOnly(pinned.values, pick.value);
-  const own = toPersonalFilter(pick);
-  return personal.some(
-    ({ field, operator, values }) =>
-      field === own.field && operator === own.operator && holdsOnly(values, pick.value)
-  );
+/**
+ * Whether the dashboard is filtered by this Topic and no other, so clicking it again clears it. However the
+ * filter was set: by a click, in the filter menu, on either Topic field, or in a pinned filter.
+ */
+export const isTopicPicked = (view: TTopicView, { dimension, value }: TTopicPick): boolean => {
+  const [filter, ...others] = getTopicFiltersInEffect(view);
+  if (!filter || others.length > 0) return false;
+  if (isSubtopicDimensionId(filter.field) !== isSubtopicDimensionId(dimension)) return false;
+  if (filter.operator === "notSet") return value === null;
+  return filter.values.length === 1 && filter.values[0] === (value ?? NO_VALUE_PICK);
 };
 
 /**
