@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Workspace } from "@formbricks/database/prisma-browser";
+import { getContinuedLanguage } from "@formbricks/i18n-utils/survey-language-match";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-fields";
 import type { TSurveyContinuedResponse } from "@formbricks/types/formbricks-surveys";
@@ -26,7 +27,7 @@ import {
   getHiddenFieldsFromSearchParams,
   warnOnMissingEmbeddedDataJoin,
 } from "@/modules/survey/link/lib/hidden-fields";
-import { getPrefillValue } from "@/modules/survey/link/lib/prefill";
+import { getLinkAnswers, getPrefillValue } from "@/modules/survey/link/lib/prefill";
 import { removeStartAtFromUrl } from "@/modules/survey/link/lib/start-at";
 import { getUserIdFromSearchParams } from "@/modules/survey/link/lib/user-id";
 import { getSurveyLanguageTag, getWebAppLocale, isRTLLanguage } from "@/modules/survey/link/lib/utils";
@@ -67,9 +68,12 @@ export interface SurveyClientWrapperProps {
   readonly continuedEmbeddedData?: TResponseHiddenFieldValue;
   /**
    * An unfinished response's earlier answers, from the call that opened it (ADR 0090, 0119). The survey opens
-   * where they stop, in the response's language, and ignores the link's `startAt` and prefill.
+   * where they stop, in the response's language, and ignores the link's `startAt`, and its prefill unless
+   * `applyLinkAnswers`.
    */
   readonly continuedResponse?: TSurveyContinuedResponse;
+  /** The link is a new click in the same email, so its answers replace the earlier ones (ADR 0119). */
+  readonly applyLinkAnswers?: boolean;
   /** Compiled workspace + survey custom CSS, resolved server-side (ENG-3552). Never the source. */
   readonly customCss?: TRendererCustomCss;
   /** The creative that opened this survey, already checked server-side from `?creativeId=` (ENG-4001). */
@@ -111,6 +115,7 @@ export const SurveyClientWrapper = ({
   inviteEmbeddedData,
   continuedEmbeddedData,
   continuedResponse,
+  applyLinkAnswers = false,
   customCss,
   creativeId,
   distributionId,
@@ -168,7 +173,13 @@ export const SurveyClientWrapper = ({
     return isValid;
   }, [welcomeCardEnabled, startAtElementId, startAt]);
 
-  const prefillValue = getPrefillValue(survey, searchParams, languageCode);
+  // Choice answers are stored as labels, so a new click's answers take the language the survey continues in.
+  const prefillLanguage = continuedResponse
+    ? getContinuedLanguage(survey.languages, continuedResponse.language, languageCode)
+    : languageCode;
+  const prefillValue = getPrefillValue(survey, searchParams, prefillLanguage);
+  const linkAnswers =
+    skipPrefilled && requestContinueKey ? getLinkAnswers(survey, searchParams, languageCode) : undefined;
   const [autoFocus, setAutoFocus] = useState(false);
 
   // Enable autofocus only when not in iframe
@@ -348,6 +359,8 @@ export const SurveyClientWrapper = ({
           creativeId={creativeId}
           distributionId={distributionId}
           requestContinueKey={requestContinueKey}
+          linkAnswers={linkAnswers}
+          applyLinkAnswers={applyLinkAnswers}
           rendererVersion={rendererVersion}
           languageCode={languageCode}
           onLanguageChange={setCurrentLanguageCode}

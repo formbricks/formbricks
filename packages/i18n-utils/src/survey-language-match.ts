@@ -280,3 +280,20 @@ export const resolveSurveyLanguage = ({
 
   return DEFAULT_SURVEY_LANGUAGE_KEY;
 };
+
+/**
+ * The language an unfinished response is continued in (ADR 0119): the one it was started in, because choice
+ * answers are stored as that language's labels, even when the link names another. The response stores a canonical
+ * code (`de-DE`) also when the survey still holds the legacy one (`de`). A language the survey no longer offers
+ * keeps `fallback`, the page's own.
+ */
+export const getContinuedLanguage = (
+  languages: readonly TMatchableSurveyLanguage[],
+  responseLanguage: string | null,
+  fallback: string
+): string => {
+  if (!responseLanguage) return fallback;
+  if (responseLanguage === DEFAULT_SURVEY_LANGUAGE_KEY || languages.length === 0)
+    return DEFAULT_SURVEY_LANGUAGE_KEY;
+  return matchSurveyLanguage(languages, responseLanguage) ?? fallback;
+};

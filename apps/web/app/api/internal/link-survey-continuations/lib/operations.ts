@@ -7,6 +7,7 @@ import { getContinuedResponse } from "@/modules/finish-later/lib/continued-respo
 import { isResponseInProgress, readFinishLater } from "@/modules/finish-later/lib/in-progress";
 import {
   clearContinueCookie,
+  isNewLinkClick,
   readContinueCookie,
   setContinueCookie,
 } from "@/modules/finish-later/lib/link-cookie";
@@ -72,11 +73,13 @@ export async function continueLinkSurveyOperation({
   }
 
   const now = new Date();
-  const key = readContinueCookie(request.headers.get("cookie"), distribution.id);
+  const cookieHeader = request.headers.get("cookie");
+  const key = readContinueCookie(cookieHeader, distribution.id);
   const response = await findResponseToContinue(key, distribution, now);
   const continued = response && (await getContinuedResponse(response.id, survey));
 
-  const answer = successResponse(serializeLinkSurveyContinuation(continued), { requestId });
+  const isNewClick = isNewLinkClick(cookieHeader, distribution.id, body.linkAnswers);
+  const answer = successResponse(serializeLinkSurveyContinuation(continued, isNewClick), { requestId });
   if (key && response && continued) {
     const { lastAnsweredAt } = response;
     setContinueCookie(answer, request, { distribution, key, lastAnsweredAt, now });

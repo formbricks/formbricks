@@ -27,6 +27,7 @@ export const getResponseCreatePayload = (
     endingId: response.endingId ?? update.endingId,
     markLowQuality: response.markLowQuality ?? update.markLowQuality,
     notShown: response.notShown ?? update.notShown,
+    linkAnswers: update.linkAnswers,
     choiceIds:
       ids === undefined ? undefined : mergeResponseChoiceIds(ids, update.hiddenFields ?? {}, undefined, data),
   };

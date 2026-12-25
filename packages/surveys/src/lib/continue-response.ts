@@ -1,6 +1,7 @@
 import type { TSurveyContinuedResponse } from "@formbricks/types/formbricks-surveys";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc, TResponseVariables } from "@formbricks/types/responses";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { getNotShownElementIds } from "@formbricks/types/surveys/not-shown";
 import type { TPreselections } from "@formbricks/types/surveys/preselect-answer";
 import { getFittingAnswers } from "@/lib/answer-fit";
@@ -11,6 +12,7 @@ import {
   buildNotShownRecord,
   mergeSubmittedAnswers,
 } from "@/lib/not-shown-record";
+import { isPrefilled } from "@/lib/prefill";
 import {
   type TPreselectionState,
   addPreselections,
@@ -39,6 +41,11 @@ export const hasEarlierAnswers = ({ data, ttc }: Pick<TSurveyContinuedResponse, 
 export interface TContinueResponseInput {
   survey: TJsWorkspaceStateSurvey;
   continued: Pick<TSurveyContinuedResponse, "data" | "ttc">;
+  /**
+   * The answers a new click in an email embed brings (ADR 0119), which replace the earlier ones. The link page
+   * checked them against the survey, as it does for a first click.
+   */
+  linkAnswers?: TResponseData;
   /** What the survey loaded with: the hidden fields and the invite's Embedded Data, after the ingest contract. */
   responseData: TResponseData;
   /** The computed fields after the rules before the first question (`startSurvey`). */
@@ -75,25 +82,11 @@ export interface TContinueResponseResult {
   preselectionState: TPreselectionState;
   /** A rule on the way marked the response Low quality. */
   markLowQuality: boolean;
+  /** The link's answers on the pages passed on the way. No page submits them again, so the survey saves them. */
+  submittedLinkAnswers: TResponseData;
+  /** The link's other answers: the page they are on takes them when it opens, as on a first click. */
+  openLinkAnswers: TResponseData;
 }
-
-/**
- * The language the survey continues in: the one the response was started in, because choice answers are
- * stored as that language's labels, even when the link names another. The survey's default language is
- * the renderer's `"default"`. A language the survey no longer offers keeps `fallback`, the page's own.
- */
-export const getContinuedLanguage = (
-  survey: Pick<TJsWorkspaceStateSurvey, "languages">,
-  language: string | null,
-  fallback: string
-): string => {
-  if (!language) return fallback;
-  if (language === "default") return "default";
-  const surveyLanguage = survey.languages.find((candidate) => candidate.language.code === language);
-  if (!surveyLanguage) return survey.languages.length === 0 ? "default" : fallback;
-  if (surveyLanguage.default) return "default";
-  return surveyLanguage.enabled ? language : fallback;
-};
 
 type TSurveyBlock = TJsWorkspaceStateSurvey["blocks"][number];
 
@@ -120,10 +113,37 @@ const wasSubmitted = (
         (ttc[element.id] !== undefined && !element.required && !required.has(element.id))
     );
 
+/** The earlier answers with the link's on top. A form is replaced field by field: a link can fill some only. */
+const replaceAnswers = (
+  elements: TSurveyBlock["elements"],
+  earlier: TResponseData,
+  linkAnswers: TResponseData
+): TResponseData => {
+  const answers = { ...earlier };
+  for (const { id, type } of elements) {
+    const linkAnswer = linkAnswers[id];
+    if (linkAnswer === undefined) continue;
+    answers[id] =
+      type === TSurveyElementTypeEnum.FormFields
+        ? {
+            ...(earlier[id] as Record<string, string> | undefined),
+            ...(linkAnswer as Record<string, string>),
+          }
+        : linkAnswer;
+  }
+  return answers;
+};
+
 /** What the replay has built so far: what the survey holds after the blocks it passed. */
 type TReplayState = Omit<
   TContinueResponseResult,
-  "blockId" | "responseData" | "ttc" | "requiredQuestionIds" | "entryBlockId"
+  | "blockId"
+  | "responseData"
+  | "ttc"
+  | "requiredQuestionIds"
+  | "entryBlockId"
+  | "submittedLinkAnswers"
+  | "openLinkAnswers"
 > & {
   data: TResponseData;
   required: Set<string>;
@@ -153,6 +173,12 @@ const replaySubmit = (
     reservedFieldValues,
   });
   if (!wasSubmitted(block, page.visibleElementIds, pageAnswers, ttc, state.required)) return null;
+  // A form the link filled with something a field refuses stays open, as on a first click.
+  const isLinkAnswerOpen = block.elements.some(
+    (element) =>
+      input.linkAnswers?.[element.id] !== undefined && !isPrefilled(element, pageAnswers[element.id])
+  );
+  if (isLinkAnswerOpen) return null;
 
   const next = advanceFromBlock({
     survey,
@@ -216,7 +242,12 @@ const recordReplayedSubmit = (
 export const continueResponse = (input: TContinueResponseInput): TContinueResponseResult | null => {
   const { survey, selectedLanguage, reservedFieldValues, startBlockId } = input;
   const elements = survey.blocks.flatMap((block) => block.elements);
-  const answers = getFittingAnswers(elements, input.continued.data, selectedLanguage);
+  const linkAnswers = input.linkAnswers ?? {};
+  const answers = replaceAnswers(
+    elements,
+    getFittingAnswers(elements, input.continued.data, selectedLanguage),
+    linkAnswers
+  );
   const ttc = pick(
     input.continued.ttc,
     elements.map((element) => element.id)
@@ -274,11 +305,29 @@ export const continueResponse = (input: TContinueResponseInput): TContinueRespon
   );
   const { data, required, droppedElementIds: _dropped, ...kept } = state;
 
+  const passedElementIds = new Set(
+    survey.blocks
+      .filter((block) => state.history.includes(block.id))
+      .flatMap((block) => block.elements.map((element) => element.id))
+  );
+  const linkElementIds = elements.map(({ id }) => id).filter((id) => linkAnswers[id] !== undefined);
+  // From `data`: a passed page submits its answers as the rules rewrite them, and none it hides.
+  const submittedLinkAnswers = pick(
+    data,
+    linkElementIds.filter((id) => passedElementIds.has(id))
+  );
+
   return {
     ...kept,
     blockId,
     responseData: { ...laterAnswers, ...data },
-    ttc,
+    // No time for a question only the link answered, as when a first click skips it.
+    ttc: { ...Object.fromEntries(Object.keys(submittedLinkAnswers).map((id) => [id, 0])), ...ttc },
+    submittedLinkAnswers,
+    openLinkAnswers: pick(
+      answers,
+      linkElementIds.filter((id) => !passedElementIds.has(id))
+    ),
     requiredQuestionIds: [...required],
     entryBlockId: getEntryBlockId({
       openedBlockId,

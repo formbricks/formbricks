@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "preact/hooks";
+import { getContinuedLanguage } from "@formbricks/i18n-utils/survey-language-match";
 import { applyIngestContract } from "@formbricks/types/embedded-data-ingest";
 import {
   RESERVED_FIELD_CATALOG,
@@ -16,7 +17,7 @@ import {
   readExplicitCountry,
   readExplicitLocation,
 } from "@/lib/browser-context";
-import { continueResponse, getContinuedLanguage } from "@/lib/continue-response";
+import { continueResponse } from "@/lib/continue-response";
 import { INGEST_DROP_MESSAGES, logIngestResult } from "@/lib/ingest-logging";
 import { type SerializedSurveyState, patchSurveyProgressSnapshot } from "@/lib/offline-storage";
 import { startSurvey } from "@/lib/start-survey";
@@ -36,6 +37,8 @@ type TUseSurveyStartStateInputs = Readonly<{
   readonly action: SurveyContainerProps["action"];
   readonly visit: SurveyContainerProps["visit"];
   readonly continuedResponse: SurveyContainerProps["continuedResponse"];
+  /** A new click's answers, which replace the continued response's (ADR 0119). */
+  readonly replacingAnswers: SurveyContainerProps["prefillResponseData"];
   readonly isWebEnvironment: Exclude<SurveyContainerProps["isWebEnvironment"], undefined>;
   readonly offlineSupport: Exclude<SurveyContainerProps["offlineSupport"], undefined>;
   readonly workspaceId: string | undefined;
@@ -54,6 +57,7 @@ export function useSurveyStartState(inputs: TUseSurveyStartStateInputs) {
     action,
     visit,
     continuedResponse,
+    replacingAnswers,
     isWebEnvironment,
     offlineSupport,
     workspaceId,
@@ -148,7 +152,7 @@ export function useSurveyStartState(inputs: TUseSurveyStartStateInputs) {
    */
   const [{ startOutcome, startLanguage, continued }] = useState(() => {
     const language = continuedResponse
-      ? getContinuedLanguage(survey, continuedResponse.language, languageCode)
+      ? getContinuedLanguage(survey.languages, continuedResponse.language, languageCode)
       : languageCode;
     const elementIds = getElementsFromSurveyBlocks(survey.blocks).map((element) => element.id);
     const variables = seedComputedVariables(survey.embeddedFields);
@@ -188,6 +192,7 @@ export function useSurveyStartState(inputs: TUseSurveyStartStateInputs) {
           ? continueResponse({
               survey,
               continued: continuedResponse,
+              linkAnswers: replacingAnswers,
               responseData: ingestedFieldsRecord,
               variables: outcome.variables,
               selectedLanguage: language,

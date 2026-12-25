@@ -9,7 +9,10 @@ import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/work
 import { LinkSurveyPage } from "./page";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/constants", () => ({ AUTH_SECRET: "test-secret-at-least-32-chars-long!!" }));
+vi.mock("@/lib/constants", () => ({
+  AUTH_SECRET: "test-secret-at-least-32-chars-long!!",
+  ENCRYPTION_KEY: "0".repeat(32),
+}));
 vi.mock("next/navigation", () => ({ notFound: vi.fn() }));
 const cookieNames = vi.hoisted(() => new Set<string>());
 vi.mock("next/headers", () => ({ cookies: () => Promise.resolve(cookieNames) }));

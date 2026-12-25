@@ -40,7 +40,7 @@ const setup = async () => {
   const fixture = await seedInviteSurvey();
   const distributionId = await seedDistribution(fixture);
 
-  const answer = async () => {
+  const answer = async (linkAnswers?: string) => {
     const response = await postResponse(
       new NextRequest(`http://localhost/api/v2/client/${fixture.workspaceId}/responses`, {
         method: "POST",
@@ -51,6 +51,7 @@ const setup = async () => {
           finished: false,
           data: { [Q.rating]: "Fine" },
           requestContinueKey: true,
+          linkAnswers,
         }),
       }),
       { params: Promise.resolve({ workspaceId: fixture.workspaceId }) }
@@ -111,6 +112,14 @@ describe("confirming that the browser kept the key", () => {
     expect(await canContinue(id, `${nameOnOtherLink}=${key}`, otherLink)).toBe(false);
   });
 
+  test("a cookie that also holds the fingerprint of an email's click is confirmed all the same", async () => {
+    const { answer, canContinue } = await setup();
+    const { id, cookie } = await answer("q=4");
+    expect(cookie.split("=")[1].split(".")).toHaveLength(3);
+
+    expect(await canContinue(id, cookie)).toBe(true);
+  });
+
   test("a finished response can't be continued", async () => {
     const { answer, canContinue } = await setup();
     const { id, cookie } = await answer();
@@ -142,6 +151,17 @@ describe("Restart", () => {
     const next = await answer();
     expect(next.id).not.toBe(id);
     expect(await prisma.response.count({ where: { surveyId: fixture.surveyId } })).toBe(2);
+  });
+
+  test("ends the key also when the cookie holds the fingerprint of an email's click", async () => {
+    const { answer, restart, comeBack } = await setup();
+    const { id, cookie } = await answer("q=4");
+    expect(cookie.split("=")[1].split(".")).toHaveLength(3);
+
+    expect((await restart(cookie)).status).toBe(204);
+
+    expect(await storedKeyHash(id)).toBeNull();
+    expect(await comeBack(cookie)).toBeNull();
   });
 
   test("another website can't restart with a visitor's cookie", async () => {

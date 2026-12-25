@@ -52,10 +52,18 @@ const seedSurvey = async (users: Parameters<typeof createSurveyOwner>[0]) => {
   return { user, workspaceId, surveyId, questions };
 };
 
+/** The answer to the create, which brings the cookie: the row is stored a moment before the browser has it. */
+const waitForCreate = (page: Page) =>
+  page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.url().endsWith("/responses")
+  );
+
 /** Answers the first question, waits until it is stored, and leaves the page. */
 const answerFirstAndLeave = async (page: Page, path: string, surveyId: string, first: TOpenTextQuestion) => {
+  const created = waitForCreate(page);
   await page.goto(path);
   await answer(page, first, "Customer research");
+  await created;
   await pollStoredResponse(surveyId, ({ data }) => data[first.id], "The first answer was not stored").toBe(
     "Customer research"
   );
@@ -132,6 +140,201 @@ test.describe("Finish a survey link later", () => {
       await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
       expect(continueCalls).toHaveLength(1);
     });
+  });
+
+  test("another answer clicked in the same email replaces the first, and a reload keeps what was changed since", async ({
+    page,
+    users,
+  }) => {
+    const { surveyId, questions } = await seedSurvey(users);
+    const [first, second, third] = questions;
+    await prisma.survey.update({ where: { id: surveyId }, data: { isAnonymizeResponsesEnabled: true } });
+    const emailLink = (value: string) => `/s/${surveyId}?${first.id}=${value}&skipPrefilled=true`;
+    const expectStored = (...answers: Record<string, string>[]) =>
+      pollStoredResponses(
+        surveyId,
+        (responses) => responses.map(({ data }) => data),
+        "The stored responses are not the expected ones"
+      ).toEqual(answers);
+    const created = waitForCreate(page);
+    await page.goto(emailLink("4"));
+    await created;
+    await answer(page, second, "The summary page");
+    await expectStored({ [first.id]: "4", [second.id]: "The summary page" });
+    await page.goto("about:blank");
+
+    await test.step("a click on 2 is stored at once and opens where the respondent stopped", async () => {
+      await page.goto(emailLink("2"));
+      await expect(answerBox(page, third)).toBeVisible({ timeout: CARD_TIMEOUT });
+      await expectStored({ [first.id]: "2", [second.id]: "The summary page" });
+    });
+
+    await test.step("changed to 3 in the survey, a reload and another click on 2 keep the 3", async () => {
+      await page.getByRole("button", { name: "Back" }).and(page.locator('[tabindex="0"]')).click();
+      await expect(answerBox(page, second)).toBeVisible();
+      await page.getByRole("button", { name: "Back" }).and(page.locator('[tabindex="0"]')).click();
+      await expect(answerBox(page, first)).toHaveValue("2");
+      await answer(page, first, "3");
+      await expectStored({ [first.id]: "3", [second.id]: "The summary page" });
+
+      for (const visit of [() => page.reload(), () => page.goto(emailLink("2"))]) {
+        const continued = page.waitForResponse(CONTINUE_ROUTE);
+        await visit();
+        await continued;
+        await expect(answerBox(page, third)).toBeVisible({ timeout: CARD_TIMEOUT });
+        await expectStored({ [first.id]: "3", [second.id]: "The summary page" });
+      }
+    });
+
+    await test.step("after Restart the link's answer counts again, and one changed then survives a reload too", async () => {
+      await restartButton(page).click();
+      const created = waitForCreate(page);
+      await confirmButton(page).click();
+      await created;
+      await expect(answerBox(page, second)).toHaveValue("", { timeout: CARD_TIMEOUT });
+      await page.getByRole("button", { name: "Back" }).and(page.locator('[tabindex="0"]')).click();
+      await answer(page, first, "1");
+      await answer(page, second, "Exports");
+      const afterRestart = { [first.id]: "1", [second.id]: "Exports" };
+      await expectStored(afterRestart, { [first.id]: "3", [second.id]: "The summary page" });
+      await page.reload();
+      await expect(answerBox(page, third)).toBeVisible({ timeout: CARD_TIMEOUT });
+      await expectStored(afterRestart, { [first.id]: "3", [second.id]: "The summary page" });
+    });
+
+    await test.step("without skipPrefilled another answer in the link is ignored", async () => {
+      await page.goto(`/s/${surveyId}?${first.id}=5`);
+      await answer(page, third, "Nothing");
+      await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
+      await expectStored(
+        { [first.id]: "1", [second.id]: "Exports", [third.id]: "Nothing" },
+        { [first.id]: "3", [second.id]: "The summary page" }
+      );
+    });
+  });
+
+  test("a new click is stored in the language the response was started in", async ({ page, users }) => {
+    const { user, workspaceId } = await createSurveyOwner(users);
+    const [english, german] = await Promise.all(
+      ["en", "de"].map((code) =>
+        prisma.language.create({ data: { code, workspaceId }, select: { id: true } })
+      )
+    );
+    const plan = {
+      id: createId(),
+      type: "multipleChoiceSingle",
+      headline: { default: "Which plan?", de: "Welcher Tarif?" },
+      required: true,
+      choices: [
+        { id: "monthly", label: { default: "Monthly", de: "Monatlich" } },
+        { id: "yearly", label: { default: "Yearly", de: "Jährlich" } },
+      ],
+    };
+    const reason = {
+      ...openTextQuestion("Why?"),
+      headline: { default: "Why?", de: "Warum?" },
+    };
+    const { id: surveyId } = await seedPublishedSurvey({
+      workspaceId,
+      userId: user.id,
+      elements: [plan, reason] as unknown as TLegacyQuestions,
+      data: {
+        languages: {
+          create: [
+            { languageId: english.id, default: true, enabled: true },
+            { languageId: german.id, default: false, enabled: true },
+          ],
+        },
+      },
+    });
+    const pollPlan = () =>
+      pollStoredResponse(surveyId, ({ data }) => data[plan.id], "The clicked plan was not stored");
+
+    const created = waitForCreate(page);
+    await page.goto(`/s/${surveyId}?lang=de&${plan.id}=monthly&skipPrefilled=true`);
+    await created;
+    await pollPlan().toBe("Monatlich");
+    await page.goto(`/s/${surveyId}?lang=en&${plan.id}=yearly&skipPrefilled=true`);
+
+    await pollPlan().toBe("Jährlich");
+    await expect(page.getByRole("textbox", { name: "Warum?" })).toBeVisible({ timeout: CARD_TIMEOUT });
+  });
+
+  test("offline support and a preview never continue, and ask for no key", async ({ page, users }) => {
+    const { surveyId, questions } = await seedSurvey(users);
+    const [first, second] = questions;
+    const continueCalls: string[] = [];
+    const creates: { requestContinueKey?: boolean }[] = [];
+    page.on("request", (request) => {
+      if (request.url().includes("/link-survey-continuations")) continueCalls.push(request.url());
+      if (request.method() === "POST" && /\/responses$/.test(request.url())) {
+        creates.push(request.postDataJSON() as { requestContinueKey?: boolean });
+      }
+    });
+
+    await test.step("offline support saves without a key", async () => {
+      await answerFirstAndLeave(page, `/s/${surveyId}?offlineSupport=true`, surveyId, first);
+      expect(creates).toHaveLength(1);
+      expect(creates[0].requestContinueKey).toBeUndefined();
+      expect((await page.context().cookies()).filter(({ name }) => name.includes("in-progress"))).toEqual([]);
+    });
+
+    // Now the browser holds a key, which neither page may use.
+    const created = waitForCreate(page);
+    await page.goto(`/s/${surveyId}`);
+    await answer(page, first, "With a key");
+    await created;
+    expect((await page.context().cookies()).some(({ name }) => name.includes("in-progress"))).toBe(true);
+    expect(creates).toHaveLength(2);
+
+    await test.step("a preview starts empty and saves nothing", async () => {
+      await page.goto(`/s/${surveyId}?preview=true`);
+      await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+      await answer(page, first, "Preview");
+      await expect(answerBox(page, second)).toBeVisible();
+      expect(creates).toHaveLength(2);
+    });
+
+    await test.step("offline support keeps to its own copy in the browser", async () => {
+      await page.goto(`/s/${surveyId}?offlineSupport=true`);
+      await expect(answerBox(page, first).or(answerBox(page, second)).first()).toBeVisible({
+        timeout: CARD_TIMEOUT,
+      });
+    });
+    expect(continueCalls).toEqual([]);
+  });
+
+  test("a browser that refuses the cookie works as before: each visit starts empty", async ({
+    page,
+    users,
+  }, testInfo) => {
+    const { surveyId, questions } = await seedSurvey(users);
+    const [first, second] = questions;
+    const surveyUrl = new URL(`/s/${surveyId}?embed=true`, testInfo.project.use.baseURL).href;
+    // Over plain HTTP the cookie is SameSite=Lax, which the browser refuses inside another website.
+    const site = await serveFramingPage(surveyUrl);
+    try {
+      for (const visits of [1, 2]) {
+        await page.goto(site.origin);
+        const frame = page.frameLocator("iframe[title=survey]");
+        const box = frame.getByRole("textbox", { name: first.headline.default });
+        await expect(box).toHaveValue("", { timeout: CARD_TIMEOUT });
+        await box.fill("Customer research");
+        await frame
+          .getByRole("button", { name: /^(Next|Finish)$/ })
+          .and(frame.locator('[tabindex="0"]'))
+          .click();
+        await expect(frame.getByRole("textbox", { name: second.headline.default })).toBeVisible();
+        await pollStoredResponses(
+          surveyId,
+          (responses) => responses.length,
+          "The visit was not stored in a response of its own"
+        ).toBe(visits);
+      }
+      expect((await page.context().cookies()).filter(({ name }) => name.includes("in-progress"))).toEqual([]);
+    } finally {
+      await site.close();
+    }
   });
 
   test("a failed load is repeated once, then says so instead of starting empty", async ({ page, users }) => {
@@ -220,6 +423,7 @@ test.describe("Finish a survey link later", () => {
       const box = (frame: FrameLocator, question: TOpenTextQuestion) =>
         frame.getByRole("textbox", { name: question.headline.default });
 
+      const created = waitForCreate(host);
       const frame = await open();
       await box(frame, first).fill("Customer research", { timeout: CARD_TIMEOUT });
       await frame
@@ -231,6 +435,7 @@ test.describe("Finish a survey link later", () => {
         ({ data }) => data[first.id],
         "The embedded survey's answer was not stored"
       ).toBe("Customer research");
+      await created;
       await host.goto("about:blank");
 
       await expect(box(await open(), second)).toBeVisible({ timeout: CARD_TIMEOUT });

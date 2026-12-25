@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
@@ -44,6 +45,7 @@ type TContinueBody = {
   data?: {
     continuedResponse: { id: string; data: Record<string, unknown>; language: string | null } | null;
     embeddedData: Record<string, unknown>;
+    applyLinkAnswers: boolean;
   };
 };
 
@@ -120,7 +122,7 @@ const createBrowser = (requestHeaders: Record<string, string> = SAME_ORIGIN) => 
   };
 };
 
-const NOTHING = { continuedResponse: null, embeddedData: {} };
+const NOTHING = { continuedResponse: null, embeddedData: {}, applyLinkAnswers: false };
 
 const setFinishLater = (id: string, finishLater: TFinishLater) =>
   prisma.distribution.update({ where: { id }, data: { finishLater } });
@@ -170,6 +172,7 @@ describe("coming back in the same browser", () => {
     expect(body.data).toEqual({
       continuedResponse: { id, data: { [Q.rating]: "Fine" }, ttc: { [Q.rating]: 1200 }, language: "de-DE" },
       embeddedData: { agent: "Kim", order: "A-1001" },
+      applyLinkAnswers: false,
     });
   });
 
@@ -258,6 +261,83 @@ describe("what starts empty", () => {
     expect(saved.status).toBe(200);
     expect(saved.setCookies).toEqual([]);
     expect((await stranger.comeBack(fixture, distributionId)).body.data).toEqual(NOTHING);
+  });
+});
+
+/** `linkAnswers` is what the link itself brought. A reload brings the same again; a click in the email others. */
+describe("another click in the same email", () => {
+  const appliesOnReturn = async (
+    { fixture, distributionId, browser }: Awaited<ReturnType<typeof setup>>,
+    linkAnswers?: string
+  ) => {
+    const { continuedResponse, applyLinkAnswers } =
+      (await browser.comeBack(fixture, distributionId, { linkAnswers })).body.data ?? {};
+    expect(continuedResponse).not.toBeNull();
+    return applyLinkAnswers;
+  };
+
+  test.each(["answer", "answerV1"] as const)(
+    "applies only answers other than the last applied, also when anonymized (%s)",
+    async (create) => {
+      const context = await setup();
+      const { fixture, distributionId, browser } = context;
+      await prisma.survey.update({
+        where: { id: fixture.surveyId },
+        data: { isAnonymizeResponsesEnabled: true },
+      });
+      const { id } = (await browser[create](fixture, { distributionId, linkAnswers: "q=4" })).body.data;
+
+      expect(await appliesOnReturn(context, "q=4")).toBe(false);
+      expect(await appliesOnReturn(context, "q=2")).toBe(true);
+      // Not stored yet, so the next visit still has it to apply.
+      expect(await appliesOnReturn(context, "q=2")).toBe(true);
+      expect(await appliesOnReturn(context)).toBe(false);
+
+      await browser.save(fixture, id, {
+        finished: false,
+        data: { [Q.rating]: "Bad" },
+        linkAnswers: "q=2",
+      });
+      // An answer changed in the survey, then a reload of the second click's page.
+      await browser.save(fixture, id, { finished: false, data: { [Q.rating]: "Fine" } });
+
+      expect(await appliesOnReturn(context, "q=2")).toBe(false);
+      expect(await appliesOnReturn(context, "q=4")).toBe(true);
+    }
+  );
+
+  test("a response started without a link's answers takes the first click's, and its key works as before", async () => {
+    const context = await setup();
+    await context.browser.answer(context.fixture, { distributionId: context.distributionId });
+    expect([...context.browser.jar.values()][0].split(".")).toHaveLength(2);
+
+    expect(await appliesOnReturn(context)).toBe(false);
+    expect(await appliesOnReturn(context, "q=2")).toBe(true);
+  });
+
+  test("the cookie doesn't tell the answer: the same click differs per response, and the plain hash isn't in it", async () => {
+    const { fixture, distributionId } = await setup();
+    const fingerprints: string[] = [];
+    for (const browser of [createBrowser(), createBrowser()]) {
+      await browser.answer(fixture, { distributionId, linkAnswers: "q=4" });
+      const cookie = [...browser.jar.values()][0];
+      const [, secret, fingerprint] = cookie.split(".");
+      fingerprints.push(fingerprint);
+      for (const guess of ["q=4", `${secret}q=4`, `${cookie.split(".").slice(0, 2).join(".")}:q=4`]) {
+        for (const encoding of ["hex", "base64url"] as const) {
+          expect(fingerprint).not.toBe(createHash("sha256").update(guess).digest(encoding));
+        }
+      }
+    }
+    expect(fingerprints[0]).toMatch(/^[\w-]{43}$/);
+    expect(fingerprints[0]).not.toBe(fingerprints[1]);
+  });
+
+  test("nothing to continue never says to apply", async () => {
+    const { fixture, distributionId, browser } = await setup();
+    expect((await browser.comeBack(fixture, distributionId, { linkAnswers: "q=4" })).body.data).toEqual(
+      NOTHING
+    );
   });
 });
 
@@ -461,24 +541,35 @@ describe("how the time runs", () => {
   });
 });
 
-test("neither the key, its hash nor the time reaches the pipeline or a log", async () => {
+test("neither the key, its hash, the link's answers nor the time reaches the pipeline or a log", async () => {
   const lines: unknown[] = [];
   for (const level of ["debug", "info", "warn", "error"] as const) {
     vi.spyOn(logger, level).mockImplementation((...line: unknown[]) => void lines.push(line));
   }
   const { fixture, distributionId, browser } = await setup();
-  const { id } = (await browser.answer(fixture, { distributionId })).body.data;
+  const { id } = (await browser.answer(fixture, { distributionId, linkAnswers: "from-link=4" })).body.data;
   const key = [...browser.jar.values()][0];
-  const secret = key.split(".").at(-1) ?? key;
+  const [, secret, fingerprint] = key.split(".");
   const { continueKeyHash } = await storedState(id);
-  await browser.save(fixture, id, { finished: false, data: { [Q.comment]: "x" } });
+  await browser.save(fixture, id, {
+    finished: false,
+    data: { [Q.comment]: "x" },
+    linkAnswers: "from-link=2",
+  });
   await browser.comeBack(fixture, distributionId);
   browser.jar.set([...browser.jar.keys()][0], `${key}x`);
   await browser.comeBack(fixture, distributionId);
 
   expect(sendToPipeline).toHaveBeenCalledTimes(2);
   const out = JSON.stringify([vi.mocked(sendToPipeline).mock.calls, lines]);
-  for (const hidden of [secret, String(continueKeyHash), "continueKeyHash", "lastAnsweredAt"]) {
+  for (const hidden of [
+    secret,
+    fingerprint,
+    "from-link",
+    String(continueKeyHash),
+    "continueKeyHash",
+    "lastAnsweredAt",
+  ]) {
     expect(out).not.toContain(hidden);
   }
 });

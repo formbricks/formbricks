@@ -30,6 +30,8 @@ type TUseSurveyResponseActionsInputs = Readonly<{
   readonly contactId: SurveyContainerProps["contactId"];
   readonly survey: SurveyContainerProps["survey"];
   readonly onResponse: SurveyContainerProps["onResponse"];
+  readonly prefillResponseData: SurveyContainerProps["prefillResponseData"];
+  readonly linkAnswers: SurveyContainerProps["linkAnswers"];
   readonly action: SurveyContainerProps["action"];
   readonly creativeId: SurveyContainerProps["creativeId"];
   readonly workspaceId: string | undefined;
@@ -67,6 +69,8 @@ export function useSurveyResponseActions(inputs: TUseSurveyResponseActionsInputs
     contactId,
     survey,
     onResponse,
+    prefillResponseData,
+    linkAnswers,
     action,
     creativeId,
     workspaceId,
@@ -208,6 +212,10 @@ export function useSurveyResponseActions(inputs: TUseSurveyResponseActionsInputs
         responseQueue.updateSurveyState(surveyState);
         const { send: markLowQuality, next: lowQualityFlag } = takeLowQualityFlag(lowQualityFlagRef.current);
         lowQualityFlagRef.current = lowQualityFlag;
+        // Named only by a save that stores one of them, so a click counts as applied once its answer is stored.
+        const storesLinkAnswer = Object.keys(prefillResponseData ?? {}).some((id) =>
+          Object.hasOwn(responseUpdate.data, id)
+        );
         responseQueue.add({
           ...(markLowQuality && { markLowQuality: true }),
           data: responseUpdate.data,
@@ -226,6 +234,7 @@ export function useSurveyResponseActions(inputs: TUseSurveyResponseActionsInputs
           endingId: responseUpdate.endingId,
           notShown: responseUpdate.notShown,
           choiceIds: responseUpdate.choiceIds,
+          ...(storesLinkAnswer && { linkAnswers }),
           // The filtered record, not the raw prop: `ResponseQueue` merges `hiddenFields` over `data`
           // on every submit, so sending the raw bag here would put the dropped and uncoerced values
           // straight back.
@@ -241,6 +250,8 @@ export function useSurveyResponseActions(inputs: TUseSurveyResponseActionsInputs
       surveyState,
       responseQueue,
       onResponse,
+      prefillResponseData,
+      linkAnswers,
       triggerResponseCreatedOnce,
       contactId,
       userId,

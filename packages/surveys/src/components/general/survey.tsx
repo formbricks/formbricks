@@ -21,6 +21,7 @@ import { useSurveyDisplaySession } from "./survey-display-session";
 import { useSurveyFinishLifecycle } from "./survey-finish-lifecycle";
 import { useSurveyHostCallbacks } from "./survey-host-callbacks";
 import { useSurveyInteractionState } from "./survey-interaction-state";
+import { getKeptChoiceIds, useSurveyLinkAnswers } from "./survey-link-answers";
 import { createSurveyNavigationActions } from "./survey-navigation-actions";
 import { useSurveyOfflineLifecycle } from "./survey-offline-lifecycle";
 import { useSurveyQuestionConfiguration } from "./survey-question-configuration";
@@ -77,6 +78,8 @@ export function Survey({
   inviteToken,
   distributionId,
   requestContinueKey,
+  linkAnswers,
+  applyLinkAnswers = false,
   continuedResponse,
   isProgressSaved = false,
   onRestart,
@@ -181,6 +184,7 @@ export function Survey({
     action,
     visit,
     continuedResponse: earlierAnswers,
+    replacingAnswers: applyLinkAnswers ? prefillResponseData : undefined,
     isWebEnvironment,
     offlineSupport,
     workspaceId,
@@ -322,7 +326,10 @@ export function Survey({
   const [responseData, setResponseData] = useState<TResponseData>(
     continued?.responseData ?? ingestedFieldsRecord
   );
-  const responseProvenance = useResponseProvenance(continued?.responseData, earlierAnswers?.choiceIds);
+  const responseProvenance = useResponseProvenance(
+    continued?.responseData,
+    continued ? getKeptChoiceIds(continued, earlierAnswers?.choiceIds) : undefined
+  );
   /**
    * Pre-select answer (ENG-7437): what rules pre-selected that no page opened with yet, what pages
    * opened with that is not submitted yet, and one step per submit so Back undoes it
@@ -513,6 +520,8 @@ export function Survey({
     contactId,
     survey,
     onResponse,
+    prefillResponseData,
+    linkAnswers,
     action,
     creativeId,
     workspaceId,
@@ -533,6 +542,7 @@ export function Survey({
     setVariableStack,
     lowQualityFlagRef,
   });
+  useSurveyLinkAnswers({ survey, continued, startLanguage, responseProvenance, onResponseCreateOrUpdate });
   const { reservedValues, recallValues } = useSurveyRecallValues({
     survey,
     action,
@@ -644,12 +654,12 @@ export function Survey({
     onClose,
     onOpenExternalURL,
     isRedirectDisabled,
-    prefillResponseData,
+    // The replay decides a continued response's pages (ADR 0090); only a new click's answers are left to apply.
+    prefillResponseData: earlierAnswers ? continued?.openLinkAnswers : prefillResponseData,
     skipPrefilled,
     responseCount,
     shouldResetQuestionId,
     fullSizeCards,
-    continuedResponse: earlierAnswers,
     restart: isProgressSaved && onRestart && !isPreviewMode ? restart : undefined,
     isRestarting,
     isSpamProtectionEnabled,

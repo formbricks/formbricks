@@ -26,7 +26,6 @@ export type TRenderSurveyCardsInputs = Readonly<{
   readonly responseCount: SurveyContainerProps["responseCount"];
   readonly shouldResetQuestionId: SurveyContainerProps["shouldResetQuestionId"];
   readonly fullSizeCards: Exclude<SurveyContainerProps["fullSizeCards"], undefined>;
-  readonly continuedResponse: SurveyContainerProps["continuedResponse"];
   /** Restarts the survey; only set when the survey may say that the progress is saved. */
   readonly restart: (() => Promise<void>) | undefined;
   readonly isRestarting: boolean;
