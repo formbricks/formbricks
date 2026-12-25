@@ -115,13 +115,13 @@ describe("a run with a Create invite step (real worker, queue and database)", ()
   let surveyId: string;
 
   const sent: WorkflowHttpCall[] = [];
-  let beforeDelivery: (data: TWorkflowHttpRequestDeliveryJobData) => Promise<void> = async () => undefined;
+  let beforeDelivery: (data: TWorkflowHttpRequestDeliveryJobData) => Promise<void> = () => Promise.resolve();
 
   const effects: WorkflowRunEffects = {
-    sendEmail: vi.fn(async () => true),
-    sendHttpRequest: async (call) => {
+    sendEmail: vi.fn(() => Promise.resolve(true)),
+    sendHttpRequest: (call) => {
       sent.push(call);
-      return echo(call);
+      return Promise.resolve(echo(call));
     },
     enqueueHttpRequestDelivery: async (data) => {
       await beforeDelivery(data);
@@ -140,9 +140,9 @@ describe("a run with a Create invite step (real worker, queue and database)", ()
       now: () => new Date(),
     });
     const deliveryHandler = createWorkflowHttpRequestDeliveryJobHandler({
-      send: async (call) => {
+      send: (call) => {
         sent.push(call);
-        return echo(call);
+        return Promise.resolve(echo(call));
       },
       organizationConcurrency: () => 5,
     });
@@ -203,7 +203,7 @@ describe("a run with a Create invite step (real worker, queue and database)", ()
   beforeEach(async () => {
     await resetDb();
     sent.length = 0;
-    beforeDelivery = async () => undefined;
+    beforeDelivery = () => Promise.resolve();
     const organization = await prisma.organization.create({ data: { name: "ACME Inc." } });
     workspaceId = (
       await prisma.workspace.create({ data: { name: "Retail Banking", organizationId: organization.id } })

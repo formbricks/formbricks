@@ -28,7 +28,9 @@ const {
 }));
 
 vi.mock("@formbricks/database", () => ({
-  prisma: { organization: { findUnique: vi.fn(async () => ({ displayTimeZone: "Europe/Berlin" })) } },
+  prisma: {
+    organization: { findUnique: vi.fn(() => Promise.resolve({ displayTimeZone: "Europe/Berlin" })) },
+  },
 }));
 vi.mock("@formbricks/workflows/server", () => ({
   createWorkflowsService: () => ({ getWorkflowById: mockGetWorkflowById }),

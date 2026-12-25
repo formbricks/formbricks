@@ -74,7 +74,7 @@ const dueSchedule = ({
 
 const dispatch =
   vi.fn<(input: { workflowRunId: string; workflowId: string; workspaceId: string }) => Promise<void>>();
-const licensed = vi.fn(async (_organizationId: string) => true);
+const licensed = vi.fn((_organizationId: string) => Promise.resolve(true));
 
 const tick = (now: Date, overrides: Partial<Parameters<typeof runWorkflowScheduleTick>[0]> = {}) =>
   runWorkflowScheduleTick({ now, dispatch, isWorkflowsEnabled: licensed, ...overrides });
@@ -87,10 +87,12 @@ beforeEach(() => {
   db.workflowSchedule.findMany.mockResolvedValue([]);
   tx.workflowSchedule.updateMany.mockResolvedValue({ count: 1 });
   tx.workflowSchedule.findUnique.mockResolvedValue({ lastRun: null });
-  tx.workflowRun.create.mockImplementation(async ({ data }) => ({
-    id: `run_${data.idempotencyKey}`,
-    createdAt: at("2026-12-04T09:00:31.000Z"),
-  }));
+  tx.workflowRun.create.mockImplementation(({ data }) =>
+    Promise.resolve({
+      id: `run_${data.idempotencyKey}`,
+      createdAt: at("2026-12-04T09:00:31.000Z"),
+    })
+  );
   dispatch.mockResolvedValue(undefined);
   licensed.mockResolvedValue(true);
 });

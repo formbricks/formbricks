@@ -16,7 +16,7 @@ import {
 } from "./run-errors";
 
 vi.mock("@/modules/ee/workflows/lib/analytics/run-failure", () => ({
-  captureWorkflowRunFailed: vi.fn(async () => undefined),
+  captureWorkflowRunFailed: vi.fn(() => Promise.resolve()),
 }));
 
 /**
@@ -166,8 +166,9 @@ describe("queued runs (real Postgres)", () => {
   const reconcile = () =>
     reconcileOrphanedWorkflowRuns({
       now: NOW,
-      dispatch: async (input: WorkflowRunDispatch) => {
+      dispatch: (input: WorkflowRunDispatch) => {
         dispatched.push(input.workflowRunId);
+        return Promise.resolve();
       },
     });
 
