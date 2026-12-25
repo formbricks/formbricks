@@ -5,7 +5,7 @@ import {
   requireUserManagementAccess,
 } from "./organization-access";
 
-const { mockCan } = vi.hoisted(() => ({ mockCan: vi.fn() }));
+const { mockCan } = vi.hoisted(() => ({ mockCan: vi.fn<typeof import("@/lib/authorization").can>() }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/authorization", () => ({ can: mockCan }));

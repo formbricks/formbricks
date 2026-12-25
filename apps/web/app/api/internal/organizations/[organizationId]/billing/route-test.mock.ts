@@ -3,11 +3,11 @@
  * import("../route-test.mock").then((m) => m.billingModules.<name>))`, so every route is driven through the
  * real wrapper, auth and refusal mapping with Stripe and the billing service mocked at their boundary.
  */
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import { NextRequest } from "next/server";
 import { vi } from "vitest";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
-import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 
 export const ORG_ID = "clorg11111111111111111111";
 export const USER_ID = "cluser1111111111111111111";
@@ -16,7 +16,7 @@ export const INTENT_KEY = "6f1c2b9e-3d4a-4c8b-9e2f-1a2b3c4d5e6f";
 export const billingMocks = {
   can: vi.fn(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<unknown>>(),
+  applyRateLimit: vi.fn<TApplyRateLimitStub>(),
   queueAuditEvent: vi.fn(),
   getOrganization: vi.fn(),
   capturePostHogEvent: vi.fn(),
@@ -26,7 +26,8 @@ export const billingMocks = {
   addOptimisticBillingFeature: vi.fn(),
   applySetupCheckoutUpgrade: vi.fn(),
   changeExtraWorkspaces: vi.fn(),
-  createPaidPlanCheckoutSession: vi.fn(),
+  createPaidPlanCheckoutSession:
+    vi.fn<typeof import("@/modules/ee/billing/lib/organization-billing").createPaidPlanCheckoutSession>(),
   createProTrialSubscription: vi.fn(),
   ensureCloudStripeSetupForOrganization: vi.fn(),
   ensureStripeCustomerForOrganization: vi.fn(),

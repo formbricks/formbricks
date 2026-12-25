@@ -90,8 +90,8 @@ describe("POST /api/internal/teams", () => {
   });
 
   test("asks about the organization the caller named, and refuses one they don't manage", async () => {
-    mocks.can.mockImplementation((_actor: unknown, _action: string, resource: { id: string }) =>
-      Promise.resolve(resource.id === ORG_ID)
+    mocks.can.mockImplementation((_actor, _action, resource) =>
+      Promise.resolve("id" in resource && resource.id === ORG_ID)
     );
     expect((await create({ name: "Team" }, { organizationId: OTHER_ORG_ID })).status).toBe(403);
     expect(mocks.can).toHaveBeenCalledWith(expect.anything(), "organization.manage", {

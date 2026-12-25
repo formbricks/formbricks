@@ -7,7 +7,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   resolveWorkspace: vi.fn(),
   applyRateLimit: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   capturePostHogEvent: vi.fn(),
   getIntegrationByType: vi.fn(),
   saveIntegrationKeepingStoredKey: vi.fn(),
