@@ -115,17 +115,19 @@ export const createSurveySchedulingDateUtils = (config: TSurveySchedulingConfig)
 
   const createSurveySchedulingDateTime = (year: number, month: number, day: number): Date => {
     const utcGuessMs = Date.UTC(year, month, day, config.localHour, config.localMinute, 0, 0);
-    let candidate = new Date(utcGuessMs);
-
-    for (let attempt = 0; attempt < 3; attempt++) {
-      candidate = new Date(utcGuessMs - getTimeZoneOffsetMs(candidate));
-
-      if (matchesSurveySchedulingLocalTime(candidate, year, month, day)) {
-        return candidate;
-      }
+    const candidate = new Date(utcGuessMs - getTimeZoneOffsetMs(new Date(utcGuessMs)));
+    if (matchesSurveySchedulingLocalTime(candidate, year, month, day)) {
+      return candidate;
     }
 
-    return candidate;
+    const corrected = new Date(utcGuessMs - getTimeZoneOffsetMs(candidate));
+    if (matchesSurveySchedulingLocalTime(corrected, year, month, day)) {
+      return corrected;
+    }
+
+    // A skipped local time alternates between the two sides of the gap. The later
+    // instant moves the scheduled time forward by the size of the clock change.
+    return corrected > candidate ? corrected : candidate;
   };
 
   const toCalendarDate = (date: Date): Date => {

@@ -44,6 +44,34 @@ describe("survey scheduling date utils", () => {
     );
   });
 
+  test.each([
+    ["Africa/Cairo", "2027-04-30", 0, 0, "2027-04-30T01:00:00+03:00"],
+    ["Asia/Beirut", "2027-03-28", 0, 0, "2027-03-28T01:00:00+03:00"],
+    ["Australia/Lord_Howe", "2027-10-03", 2, 15, "2027-10-03T02:45:00+11:00"],
+    ["America/New_York", "2027-03-14", 2, 30, "2027-03-14T03:30:00-04:00"],
+  ])(
+    "moves a skipped time forward by the clock change and stays stable on re-save in %s",
+    (timeZone, day, localHour, localMinute, expected) => {
+      const { normalizeDateOnlySelectionToSurveySchedulingDateTime: normalize } =
+        createSurveySchedulingDateUtils({ timeZone, localHour, localMinute });
+
+      const scheduled = normalize(new Date(`${day}T12:00:00Z`));
+
+      expect(scheduled).toEqual(new Date(expected));
+      expect(normalize(scheduled)).toEqual(scheduled);
+    }
+  );
+
+  test.each([
+    ["Europe/Berlin", "2027-10-31", 2, "2027-10-31T02:30:00+01:00"],
+    ["America/New_York", "2027-11-07", 1, "2027-11-07T01:30:00-04:00"],
+  ])("keeps the same occurrence of a repeated time in %s", (timeZone, day, localHour, expected) => {
+    const { normalizeDateOnlySelectionToSurveySchedulingDateTime: normalize } =
+      createSurveySchedulingDateUtils({ timeZone, localHour, localMinute: 30 });
+
+    expect(normalize(new Date(`${day}T12:00:00Z`))).toEqual(new Date(expected));
+  });
+
   test("keeps already-normalized survey scheduling values stable when re-saved", () => {
     const normalizedStoredDate = new Date("2026-04-16T22:00:00.000Z");
     const calendarDate = toCalendarDate(normalizedStoredDate);
