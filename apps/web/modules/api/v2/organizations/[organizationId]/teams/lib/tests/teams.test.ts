@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { TGetTeamsFilter } from "@/modules/api/v2/organizations/[organizationId]/teams/types/teams";
@@ -45,9 +45,9 @@ describe("Teams Lib", () => {
           organizationId: organizationId,
         },
       });
-      expect(result.ok).toBe(true);
+      assert.isTrue(result.ok);
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({ teamIds: ["team123"] });
-      if (result.ok) expect(result.data).toEqual(mockTeam);
+      expect(result.data).toEqual(mockTeam);
     });
 
     test("returns internal error when prisma.team.create fails", async () => {
@@ -55,10 +55,8 @@ describe("Teams Lib", () => {
       const teamInput = { name: "Test Team" };
       const organizationId = "org456";
       const result = await createTeam(teamInput, organizationId);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toEqual("internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toEqual("internal_server_error");
     });
   });
 
@@ -72,23 +70,19 @@ describe("Teams Lib", () => {
       const organizationId = "org456";
       const result = await getTeams(organizationId, filter as TGetTeamsFilter);
       expect(prisma.$transaction).toHaveBeenCalled();
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({
-          data: teamsArray,
-          meta: { total: teamsArray.length, limit: filter.limit, offset: filter.skip },
-        });
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toEqual({
+        data: teamsArray,
+        meta: { total: teamsArray.length, limit: filter.limit, offset: filter.skip },
+      });
     });
 
     test("returns internal_server_error when prisma transaction fails", async () => {
       vi.mocked(prisma.$transaction).mockRejectedValueOnce(new Error("Transaction error"));
       const organizationId = "org456";
       const result = await getTeams(organizationId, filter as TGetTeamsFilter);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toEqual("internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toEqual("internal_server_error");
     });
   });
 });

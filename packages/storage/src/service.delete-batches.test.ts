@@ -6,6 +6,7 @@ import {
   mockGetSignedUrl,
   mockLogger,
   mockPaginateListObjectsV2,
+  mockS3Client,
 } from "./__mocks__/service-setup";
 import { type ListObjectsV2CommandOutput } from "@aws-sdk/client-s3";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -29,14 +30,6 @@ describe("service.ts", () => {
     test("should handle empty Contents array", async () => {
       vi.doMock("./constants", () => ({
         ...mockConstants,
-      }));
-
-      const mockS3Client = {
-        send: vi.fn(),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
       }));
 
       // Mock paginator to return empty array
@@ -70,13 +63,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      const mockS3Client = {
-        send: vi.fn().mockResolvedValueOnce({}), // DeleteObjectsCommand response
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({});
 
       // Mock paginator to return a single file
       const mockPaginator = listingPages({
@@ -110,13 +97,7 @@ describe("service.ts", () => {
     test("should handle ListObjectsCommand throwing an error", async () => {
       vi.doMock("./constants", () => mockConstants);
 
-      const mockS3Client = {
-        send: vi.fn().mockRejectedValueOnce(new Error("AWS ListObjects Error")),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockPaginateListObjectsV2.mockReturnValueOnce(failingListing(new Error("AWS ListObjects Error")));
 
       const { deleteFilesByPrefix } = await import("./service");
 
@@ -128,13 +109,7 @@ describe("service.ts", () => {
     test("should handle DeleteObjectsCommand throwing an error", async () => {
       vi.doMock("./constants", () => mockConstants);
 
-      const mockS3Client = {
-        send: vi.fn().mockRejectedValueOnce(new Error("AWS Delete Error")), // DeleteObjectsCommand fails
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockRejectedValueOnce(new Error("AWS Delete Error"));
 
       // Mock paginator to return files
       const mockPaginator = listingPages({
@@ -170,13 +145,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      const mockS3Client = {
-        send: vi.fn().mockResolvedValueOnce({}), // DeleteObjectsCommand response
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({});
 
       // Mock paginator to return multiple pages
       const mockPaginator = listingPages(
@@ -230,16 +199,9 @@ describe("service.ts", () => {
         Key: `batch/file${(i + 1).toString()}.txt`,
       }));
 
-      const mockS3Client = {
-        send: vi
-          .fn()
-          .mockResolvedValueOnce({}) // First batch delete
-          .mockResolvedValueOnce({}), // Second batch delete
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send
+        .mockResolvedValueOnce({}) // First batch delete
+        .mockResolvedValueOnce({});
 
       // Mock paginator to return large file set
       const mockPaginator = listingPages({
@@ -311,13 +273,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      const mockS3Client = {
-        send: vi.fn().mockResolvedValueOnce({}), // DeleteObjectsCommand response
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({});
 
       // Mock paginator to return mixed pages (one with files, one empty)
       const mockPaginator = listingPages(
@@ -361,13 +317,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      const mockS3Client = {
-        send: vi.fn().mockResolvedValueOnce({}), // DeleteObjectsCommand response
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({});
 
       // Mock paginator to return mixed valid and invalid keys
       const mockPaginator = listingPages({
@@ -423,11 +373,6 @@ describe("service.ts", () => {
 
     const loggedText = () => JSON.stringify([...mockLogger.error.mock.calls, ...mockLogger.warn.mock.calls]);
 
-    const withFailingClient = (send: ReturnType<typeof vi.fn>) => {
-      vi.doMock("./constants", () => mockConstants);
-      vi.doMock("./client", () => ({ createS3Client: vi.fn(() => ({ send })) }));
-    };
-
     test.each([
       ["deleteFile", (svc: typeof import("./service")) => svc.deleteFile(KEY)],
       ["getFileStream", (svc: typeof import("./service")) => svc.getFileStream(KEY)],
@@ -446,7 +391,8 @@ describe("service.ts", () => {
         },
       ],
     ])("%s", async (_name, call) => {
-      withFailingClient(vi.fn().mockRejectedValue(providerError()));
+      vi.doMock("./constants", () => mockConstants);
+      mockS3Client.send.mockRejectedValue(providerError());
 
       await call(await import("./service"));
 
@@ -457,11 +403,10 @@ describe("service.ts", () => {
     });
 
     test("deleteFilesByPrefix, a failed batch and a failed listing", async () => {
-      withFailingClient(
-        vi.fn().mockResolvedValueOnce({
-          Errors: [{ Key: KEY, Code: "AccessDenied", Message: `Access denied: ${KEY}` }],
-        })
-      );
+      vi.doMock("./constants", () => mockConstants);
+      mockS3Client.send.mockResolvedValueOnce({
+        Errors: [{ Key: KEY, Code: "AccessDenied", Message: `Access denied: ${KEY}` }],
+      });
       mockPaginateListObjectsV2.mockReturnValueOnce(listingPages({ Contents: [{ Key: KEY }] }));
       const { deleteFilesByPrefix } = await import("./service");
       await deleteFilesByPrefix("ws1/private/");

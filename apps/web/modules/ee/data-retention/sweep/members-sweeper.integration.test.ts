@@ -42,7 +42,10 @@ const signOut = async (token: string) => (await betterAuthSessions()).deleteSess
 
 describe("members sweeper (real Postgres)", () => {
   const sweep = () =>
-    runDataRetentionSweep({ checkLicence: async () => true, sweepers: { members: createMembersSweeper() } });
+    runDataRetentionSweep({
+      checkLicence: () => Promise.resolve(true),
+      sweepers: { members: createMembersSweeper() },
+    });
 
   const isActive = async (userId: string) =>
     (await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { isActive: true } })).isActive;

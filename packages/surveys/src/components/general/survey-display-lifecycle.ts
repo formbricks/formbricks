@@ -76,7 +76,12 @@ export function useSurveyDisplayLifecycle(inputs: TUseSurveyDisplayLifecycleInpu
 
         surveyState.updateDisplayId(display.data.id);
         responseQueue.updateSurveyState(surveyState);
-        await persistSurveyStateSnapshot({ displayId: display.data.id });
+        // Only on this run's progress (no display yet, its own response ID): another run in this
+        // browser may have saved since (ENG-6864).
+        await persistSurveyStateSnapshot(
+          { displayId: display.data.id },
+          { displayId: null, responseId: surveyState.responseId }
+        );
 
         if (onDisplayCreated) {
           void onDisplayCreated();

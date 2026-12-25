@@ -58,9 +58,8 @@ describe("Survey offline restore", () => {
     expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
       baseSurvey.id,
       expect.any(SurveyState),
-      {
-        responseId: "response-recovered",
-      }
+      { responseId: "response-recovered" },
+      { displayId: "display1234567890123456789" }
     );
   });
 
@@ -85,12 +84,12 @@ describe("Survey offline restore", () => {
 
     expect(apiClientMocks.updateResponse).not.toHaveBeenCalled();
     expect(apiClientMocks.createDisplay).not.toHaveBeenCalled();
+    // Only the creating run's saved progress may take the ID (ENG-6864).
     expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
       baseSurvey.id,
       expect.any(SurveyState),
-      {
-        responseId: "response-created",
-      }
+      { responseId: "response-created" },
+      { displayId: expect.any(String) }
     );
   });
 
@@ -134,9 +133,8 @@ describe("Survey offline restore", () => {
     expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
       baseSurvey.id,
       expect.any(SurveyState),
-      {
-        displayId: "display-created",
-      }
+      { displayId: "display-created" },
+      { displayId: null, responseId: null }
     );
   });
 

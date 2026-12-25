@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { PICKED_ITEMS_MAX } from "@/app/api/internal/lib/limits";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { GET, PATCH } from "./[datasetId]/route";
 import { POST } from "./route";
@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   updateFeedbackDirectory: vi.fn(),
   getFeedbackDirectoryDetails: vi.fn(),
   capturePostHogEvent: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   applyRateLimit: vi.fn(),
 }));
 
@@ -87,7 +87,7 @@ const update = (body: unknown, id = DATASET_ID) =>
 
 const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
 const withoutRequestId = async (response: Response) => {
-  const { requestId: _requestId, ...rest } = await response.json();
+  const { requestId: _requestId, ...rest } = await readJson(response);
   return rest;
 };
 

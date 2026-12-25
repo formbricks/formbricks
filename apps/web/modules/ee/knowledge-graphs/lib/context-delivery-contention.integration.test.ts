@@ -165,10 +165,11 @@ test("an invalid immutable source never reaches HTTP and preserves business stat
   const f = await fixture();
   await prisma.$executeRaw`UPDATE "KnowledgeGraphRevision" SET "document"='{"schemaVersion":1,"sections":[],"unexpected":true}'::jsonb WHERE "graphId"=${f.dataset.knowledgeGraphId}`;
   let requests = 0;
-  const client = await receiver(async (_req, res) => {
+  const client = await receiver((_req, res) => {
     requests++;
     res.writeHead(500);
     res.end();
+    return Promise.resolve();
   });
   expect(await drainTaxonomyContextDeliveries({ client })).toEqual({ delivered: 0, failed: 1 });
   expect(requests).toBe(0);

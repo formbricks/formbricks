@@ -189,10 +189,13 @@ overrides:
   # can land at the root, so any workspace that imports @xmldom/xmldom must declare it (apps/web does).
   "@boxyhq/saml20>@xmldom/xmldom": 0.9.12
   # 1.20.0 fixed HTTP adapter DoS, redirect-control bypass and prototype-pollution gadgets.
-  # ENG-8452 / GHSA-6746-99mh-37fc: <1.21.0 calls a prototype-polluted `unsubscribe` in fetch signal cleanup (1.21.1
-  # is the latest 1.21 patch). Not reachable here: jackson's axios calls pass no signal and use the HTTP adapter.
+  # ENG-8452 / GHSA-6746-99mh-37fc: <1.21.0 calls a prototype-polluted `unsubscribe` in fetch signal cleanup.
+  # Not reachable here: jackson's axios calls pass no signal and use the HTTP adapter.
+  # ENG-8494 / GHSA-26pv-57r2-4g6r (CVE-2026-144616): <1.22.0 lets a backslash- or tab-prefixed path bypass
+  # allowAbsoluteUrls on a slash-only baseURL. 1.22.0 is the lowest patched 1.x. Not reachable here: jackson's axios
+  # calls set no baseURL.
   # load-bearing: @boxyhq/saml-jackson pins 1.13.5.
-  axios: 1.21.1
+  axios: 1.22.0
   # GHSA-rj75-hqrm-r3gf and GHSA-67xj-gfww-g738: quadratic selector parsing.
   # load-bearing: @tailwindcss/typography pins 6.0.10; 7.x retains its selector parser API.
   postcss-selector-parser: 7.1.8
@@ -348,6 +351,17 @@ overrides:
   # streaming `Parser`, so none of the six is reachable through this copy.
   # load-bearing: htmlparser2 12.0.0 (packages/workflows, and sanitize-html in apps/web) resolves 4.0.2.
   domutils@4: 4.1.0
+  # ENG-8206 / GHSA-2mw9-3rwf-qwcg (CVE-2026-150442, Dependabot #1065): tedious <=20.4.0 accepts a server-sent
+  # ENVCHANGE PACKET_SIZE without bounds, so a packet size <=8 spins OutgoingMessageStream forever and blocks
+  # the event loop; patched in 20.4.1 (rejects sizes outside 512-32767). Not reachable here: jackson is
+  # configured with postgres only (modules/ee/auth/saml/lib/jackson.ts) and the SQL Server chain is excluded
+  # from the image; pinned to clear the alert. No 19.x fix exists, so this is a cross-major move (19 to 20).
+  # mssql only accepts tedious 20 from 12.7.0 (`^19.2.2 || ^20.0.0`; 12.2.1-12.6.0 declare `^19.0.0`), so
+  # mssql is raised to 12.7.0, the lowest release that allows the patched tedious; typeorm 0.3.31 peers on
+  # mssql ^12.0.0. tedious 20 requires Node >=22, below our Node 26 floor.
+  # load-bearing: @boxyhq/saml-jackson pins mssql 12.2.1 (directly and via typeorm), which resolves tedious 19.2.1.
+  mssql: 12.7.0
+  tedious: 20.4.1
   # === Dependabot security batch (ENG-2821/ENG-2822, ENG-2823/ENG-2824, ENG-2839..ENG-2845) ===
   # ENG-2823 / GHSA-c83g-rgw3-j3cx (CVE-2026-73089): browserslist's query-result and AST caches grow
   # without eviction, so a stream of distinct queries (e.g. `since <year>-<month>-<day>`) accumulates

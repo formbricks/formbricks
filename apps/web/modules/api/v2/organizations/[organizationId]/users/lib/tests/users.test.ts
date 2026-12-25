@@ -1,5 +1,5 @@
 import { lockedAccount, mockUser, runInTransaction, targetMembership } from "./__mocks__/users-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma, type Team } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -39,26 +39,24 @@ describe("Users Lib", () => {
       vi.mocked(prisma.$transaction).mockResolvedValueOnce([usersArray, usersArray.length]);
       const result = await getUsers("org456", { limit: 10, skip: 0 } as TGetUsersFilter);
       expect(prisma.$transaction).toHaveBeenCalled();
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.data).toStrictEqual([
-          {
-            id: mockUser.id,
-            email: mockUser.email,
-            name: mockUser.name,
-            lastLoginAt: expect.any(Date),
-            isActive: true,
-            role: mockUser.role,
-            teams: ["Test Team"],
-            createdAt: expect.any(Date),
-            updatedAt: expect.any(Date),
-          },
-        ]);
-        expect(result.data.data[0]).not.toHaveProperty("password");
-        expect(result.data.data[0]).not.toHaveProperty("twoFactorSecret");
-        expect(result.data.data[0]).not.toHaveProperty("backupCodes");
-        expect(result.data.data[0]).not.toHaveProperty("identityProviderAccountId");
-      }
+      assert.isTrue(result.ok);
+      expect(result.data.data).toStrictEqual([
+        {
+          id: mockUser.id,
+          email: mockUser.email,
+          name: mockUser.name,
+          lastLoginAt: expect.any(Date),
+          isActive: true,
+          role: mockUser.role,
+          teams: ["Test Team"],
+          createdAt: expect.any(Date),
+          updatedAt: expect.any(Date),
+        },
+      ]);
+      expect(result.data.data[0]).not.toHaveProperty("password");
+      expect(result.data.data[0]).not.toHaveProperty("twoFactorSecret");
+      expect(result.data.data[0]).not.toHaveProperty("backupCodes");
+      expect(result.data.data[0]).not.toHaveProperty("identityProviderAccountId");
     });
 
     test("selects only this organization's teams and membership, and no credentials (ENG-6698)", async () => {
@@ -85,10 +83,8 @@ describe("Users Lib", () => {
     test("returns internal_server_error if prisma fails", async () => {
       vi.mocked(prisma.$transaction).mockRejectedValueOnce(new Error("Transaction error"));
       const result = await getUsers("org456", { limit: 10, skip: 0 } as TGetUsersFilter);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("internal_server_error");
     });
   });
 
@@ -115,23 +111,19 @@ describe("Users Lib", () => {
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
         teamMemberships: [{ teamId: "team123", userId: mockUser.id }],
       });
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.id).toBe(mockUser.id);
-        expect(result.data).not.toHaveProperty("password");
-        expect(result.data).not.toHaveProperty("twoFactorSecret");
-        expect(result.data).not.toHaveProperty("backupCodes");
-        expect(result.data).not.toHaveProperty("identityProviderAccountId");
-      }
+      assert.isTrue(result.ok);
+      expect(result.data.id).toBe(mockUser.id);
+      expect(result.data).not.toHaveProperty("password");
+      expect(result.data).not.toHaveProperty("twoFactorSecret");
+      expect(result.data).not.toHaveProperty("backupCodes");
+      expect(result.data).not.toHaveProperty("identityProviderAccountId");
     });
 
     test("returns internal_server_error if creation fails", async () => {
       vi.mocked(prisma.user.create).mockRejectedValueOnce(new Error("Create error"));
       const result = await createUser({ name: "fail", email: "fail@example.com", role: "manager" }, "org456");
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("internal_server_error");
     });
 
     test("returns conflict error if user with email already exists", async () => {
@@ -154,13 +146,11 @@ describe("Users Lib", () => {
         { name: "Duplicate", email: "test@example.com", role: "member" },
         "org456"
       );
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("conflict");
-        expect(result.error.details).toEqual([
-          { field: "email", issue: "A user with this email already exists" },
-        ]);
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("conflict");
+      expect(result.error.details).toEqual([
+        { field: "email", issue: "A user with this email already exists" },
+      ]);
     });
 
     test("maps a driver-adapter P2002 with no recoverable fields to conflict, never 500 (ENG-1801)", async () => {
@@ -177,10 +167,8 @@ describe("Users Lib", () => {
         { name: "Duplicate", email: "test@example.com", role: "member" },
         "org456"
       );
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("conflict");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("conflict");
     });
   });
 
@@ -196,23 +184,19 @@ describe("Users Lib", () => {
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
         teamMemberships: [{ teamId: "team123", userId: mockUser.id }],
       });
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.name).toBe("Updated User");
-        expect(result.data).not.toHaveProperty("password");
-        expect(result.data).not.toHaveProperty("twoFactorSecret");
-        expect(result.data).not.toHaveProperty("backupCodes");
-        expect(result.data).not.toHaveProperty("identityProviderAccountId");
-      }
+      assert.isTrue(result.ok);
+      expect(result.data.name).toBe("Updated User");
+      expect(result.data).not.toHaveProperty("password");
+      expect(result.data).not.toHaveProperty("twoFactorSecret");
+      expect(result.data).not.toHaveProperty("backupCodes");
+      expect(result.data).not.toHaveProperty("identityProviderAccountId");
     });
 
     test("returns not_found if user doesn't exist", async () => {
       vi.mocked(prisma.user.findFirst).mockResolvedValueOnce(null);
       const result = await updateUser({ email: "unknown@example.com" }, "org456");
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("not_found");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("not_found");
     });
 
     test("scopes the lookup to a membership in the authenticated organization", async () => {
@@ -223,10 +207,8 @@ describe("Users Lib", () => {
         "org456"
       );
 
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("not_found");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("not_found");
 
       // The lookup MUST filter by both email and an organization membership; otherwise a
       // caller could mutate a user that belongs only to another organization.
@@ -297,10 +279,8 @@ describe("Users Lib", () => {
       vi.mocked(prisma.user.findFirst, { partial: true }).mockResolvedValueOnce(mockUser);
       vi.mocked(prisma.$transaction).mockRejectedValueOnce(new Error("Update error"));
       const result = await updateUser({ email: mockUser.email }, "org456");
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("internal_server_error");
     });
 
     test("blocks demoting the organization's last owner", async () => {

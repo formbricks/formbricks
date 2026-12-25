@@ -1,5 +1,5 @@
 // Imported from the dependency-free constants module rather than from `./js`: a value import of
-// `@formbricks/types/js` pulls its zod schema graph into the widget bundle (+94 kB on the UMD build).
+// `@formbricks/types/js` pulls its zod schema graph into the widget bundle, which fails the build.
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { PUBLIC_API_SURVEY_NAME_PLACEHOLDER } from "@formbricks/types/js-constants";
 

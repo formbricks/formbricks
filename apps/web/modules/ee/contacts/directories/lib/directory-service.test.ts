@@ -31,11 +31,12 @@ const viewerOf =
     readableWorkspaceIds: string[],
     readableSurveyIds: ((ids: ReadonlyArray<string>) => Promise<ReadonlySet<string>>) | null = null
   ) =>
-  async () => ({
-    actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "u1" },
-    readableWorkspaceIds,
-    readableSurveyIds,
-  });
+  () =>
+    Promise.resolve({
+      actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "u1" },
+      readableWorkspaceIds,
+      readableSurveyIds,
+    });
 
 describe("listContactDirectories", () => {
   test("lists every directory, archived ones included, with its workspaces, contacts and status", async () => {
@@ -141,7 +142,8 @@ describe("getContactDirectoryTargetedSurveys", () => {
     });
 
     // The SQL predicate admits both; the graph confirms only s2 (a projection bug behind the first).
-    const readableSurveyIds = async (ids: ReadonlyArray<string>) => new Set(ids.filter((id) => id === "s2"));
+    const readableSurveyIds = (ids: ReadonlyArray<string>) =>
+      Promise.resolve(new Set(ids.filter((id) => id === "s2")));
 
     await expect(
       getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf(["w1"], readableSurveyIds))
@@ -164,8 +166,8 @@ describe("getContactDirectoryTargetedSurveys", () => {
       // A stored change the graph has not acknowledged: decided from PostgreSQL facts, as the list does.
       srv: [{ ...survey("s1", "w1"), visibilityVersion: 2, visibilityProjectedVersion: 1 }],
     });
-    const readableSurveyIds = async (): Promise<ReadonlySet<string>> => {
-      throw new Error("the graph must not be asked about a row still being projected");
+    const readableSurveyIds = (): Promise<ReadonlySet<string>> => {
+      return Promise.reject(new Error("the graph must not be asked about a row still being projected"));
     };
 
     await expect(

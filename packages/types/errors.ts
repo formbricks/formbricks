@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+export {
+  FILE_UPLOAD_ERROR_NAMES,
+  RESPONSE_ALREADY_FINISHED_ERROR_CODE,
+  SURVEY_CLOSED_ERROR_CODE,
+} from "./error-codes";
+
 export const INVALID_PASSWORD_RESET_TOKEN_ERROR_CODE = "ERR_INVALID_PASSWORD_RESET_TOKEN";
 
 /**
@@ -202,13 +208,6 @@ export {
 };
 export type { NetworkError, ForbiddenError };
 
-export const FILE_UPLOAD_ERROR_NAMES = {
-  INVALID_FILE_NAME: "InvalidFileNameError",
-  STORAGE_NOT_CONFIGURED: "StorageNotConfiguredError",
-  STORAGE_UPLOAD_FAILED: "StorageUploadFailedError",
-  FILE_TOO_LARGE: "FileTooLargeError",
-} as const;
-
 /**
  * Error names that represent expected business-logic failures.
  * These are handled gracefully in the UI and should NOT be reported to Sentry.
@@ -242,19 +241,6 @@ export const EXPECTED_ERROR_NAMES = new Set([
  * Works with both error instances and serialised errors (where only `name` survives).
  */
 export const isExpectedError = (error: Error): boolean => EXPECTED_ERROR_NAMES.has(error.name);
-
-/**
- * Stable, locale-independent marker placed in an ApiErrorResponse's `details.code` when a
- * response update is rejected because the response was already finalized. Clients key off this
- * instead of the human-readable (and potentially localized/reworded) error message.
- */
-export const RESPONSE_ALREADY_FINISHED_ERROR_CODE = "response_already_finished";
-
-/**
- * Stable marker in `details.code` when a response is refused because its survey or link was closed (paused,
- * completed, archived, or turned invite-only) while the respondent was answering, so the survey can say so.
- */
-export const SURVEY_CLOSED_ERROR_CODE = "survey_closed";
 
 /**
  * Cloud uses the same code for every blocked signup domain. The signup route and the SSO

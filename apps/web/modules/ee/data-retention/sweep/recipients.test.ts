@@ -44,9 +44,9 @@ const survey = (id: string, ownerId: string | null, createdBy: string | null = n
 
 /** A read check that lets each user read the listed surveys. */
 const readable = (grants: Record<string, string[]>) =>
-  vi.fn(async (actor: { id: string }, surveyIds: ReadonlyArray<string>) => {
+  vi.fn((actor: { id: string }, surveyIds: ReadonlyArray<string>) => {
     const allowed = grants[actor.id] ?? [];
-    return new Set(surveyIds.filter((surveyId) => allowed.includes(surveyId)));
+    return Promise.resolve(new Set(surveyIds.filter((surveyId) => allowed.includes(surveyId))));
   });
 
 describe("resolveSurveyNoticeRecipients", () => {
@@ -214,7 +214,7 @@ describe("resolveSurveyNoticeRecipients", () => {
       member("yan", "owner"),
     ] as never);
     vi.mocked(lookupAuthorizedWorkspaceIds).mockResolvedValue(["ws-team"]);
-    vi.mocked(filterReadableSurveyIds).mockImplementation(async (_actor, ids) => new Set(ids));
+    vi.mocked(filterReadableSurveyIds).mockImplementation((_actor, ids) => Promise.resolve(new Set(ids)));
     const inWorkspace = (id: string, workspaceId: string) => ({
       ...survey(id, "alice", "alice"),
       workspaceId,

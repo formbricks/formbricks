@@ -1,4 +1,10 @@
-import { mockCreatePresignedPost, mockGetSignedUrl, mockLogger } from "./__mocks__/service-setup";
+import {
+  mockCreatePresignedPost,
+  mockCreateS3Client,
+  mockGetSignedUrl,
+  mockLogger,
+  mockS3Client,
+} from "./__mocks__/service-setup";
 import { GetObjectCommand, HeadObjectCommand } from "@aws-sdk/client-s3";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -69,9 +75,7 @@ describe("service.ts", () => {
 
     test("should return error if s3Client is null", async () => {
       vi.doMock("./constants", () => mockConstants);
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => undefined),
-      }));
+      mockCreateS3Client.mockReturnValueOnce(undefined);
 
       const { getSignedUploadUrl } = await import("./service");
 
@@ -82,11 +86,6 @@ describe("service.ts", () => {
 
     test("should handle createPresignedPost throwing an error", async () => {
       vi.doMock("./constants", () => mockConstants);
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => ({
-          send: vi.fn(),
-        })),
-      }));
 
       mockCreatePresignedPost.mockRejectedValueOnce(new Error("AWS Error"));
 
@@ -99,11 +98,6 @@ describe("service.ts", () => {
 
     test("should create presigned upload URL without maxSize", async () => {
       vi.doMock("./constants", () => mockConstants);
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => ({
-          send: vi.fn(),
-        })),
-      }));
 
       const mockResponse = {
         fields: { key: "test-field" },
@@ -143,11 +137,6 @@ describe("service.ts", () => {
         ...mockConstants,
         S3_BUCKET_NAME: undefined,
       }));
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => ({
-          send: vi.fn(),
-        })),
-      }));
 
       const { getSignedDownloadUrl } = await import("./service");
 
@@ -161,16 +150,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      const mockS3Client = {
-        send: vi
-          .fn()
-          .mockResolvedValueOnce({}) // HeadObjectCommand response (file exists)
-          .mockResolvedValueOnce({}), // Any other send calls
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({}); // HeadObjectCommand response (file exists)
 
       const mockSignedUrl = "https://example.com/important-file.pdf?signature=abc123";
       mockGetSignedUrl.mockResolvedValueOnce(mockSignedUrl);
@@ -203,16 +183,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      const mockS3Client = {
-        send: vi
-          .fn()
-          .mockResolvedValueOnce({}) // HeadObjectCommand response (file exists)
-          .mockResolvedValueOnce({}), // Any other send calls
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({}); // HeadObjectCommand response (file exists)
 
       mockGetSignedUrl.mockResolvedValueOnce("https://example.com/nested/file.jpg");
 
@@ -233,9 +204,7 @@ describe("service.ts", () => {
 
     test("should return error if s3Client is null", async () => {
       vi.doMock("./constants", () => mockConstants);
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => undefined),
-      }));
+      mockCreateS3Client.mockReturnValueOnce(undefined);
 
       const { getSignedDownloadUrl } = await import("./service");
 
@@ -247,16 +216,7 @@ describe("service.ts", () => {
     test("should handle getSignedUrl throwing an error", async () => {
       vi.doMock("./constants", () => mockConstants);
 
-      const mockS3Client = {
-        send: vi
-          .fn()
-          .mockResolvedValueOnce({}) // HeadObjectCommand response (file exists)
-          .mockResolvedValueOnce({}), // Any other send calls
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({}); // HeadObjectCommand response (file exists)
 
       mockGetSignedUrl.mockRejectedValueOnce(new Error("AWS Error"));
 
@@ -273,13 +233,7 @@ describe("service.ts", () => {
       const notFoundError = new Error("Not Found");
       notFoundError.name = "NotFound";
 
-      const mockS3Client = {
-        send: vi.fn().mockRejectedValueOnce(notFoundError),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockRejectedValueOnce(notFoundError);
 
       const { getSignedDownloadUrl } = await import("./service");
 
@@ -300,13 +254,7 @@ describe("service.ts", () => {
         $metadata: { httpStatusCode: 404 },
       };
 
-      const mockS3Client = {
-        send: vi.fn().mockRejectedValueOnce(notFoundError),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockRejectedValueOnce(notFoundError);
 
       const { getSignedDownloadUrl } = await import("./service");
 
@@ -321,13 +269,7 @@ describe("service.ts", () => {
       const transientError = Object.assign(new Error("temporary head failure"), {
         $metadata: { httpStatusCode: 500 },
       });
-      const mockS3Client = {
-        send: vi.fn().mockRejectedValueOnce(transientError),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockRejectedValueOnce(transientError);
 
       const mockSignedUrl = "https://example.com/recovered.pdf?signature=abc123";
       mockGetSignedUrl.mockResolvedValueOnce(mockSignedUrl);
@@ -348,9 +290,7 @@ describe("service.ts", () => {
   describe("getFileStream", () => {
     test("returns an s3 client error when the client is unavailable", async () => {
       vi.doMock("./constants", () => mockConstants);
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => undefined),
-      }));
+      mockCreateS3Client.mockReturnValueOnce(undefined);
 
       const { getFileStream } = await import("./service");
 
@@ -364,11 +304,6 @@ describe("service.ts", () => {
         ...mockConstants,
         S3_BUCKET_NAME: undefined,
       }));
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => ({
-          send: vi.fn(),
-        })),
-      }));
 
       const { getFileStream } = await import("./service");
 
@@ -381,19 +316,13 @@ describe("service.ts", () => {
       vi.doMock("./constants", () => mockConstants);
 
       const stream = new ReadableStream<Uint8Array>();
-      const mockS3Client = {
-        send: vi.fn().mockResolvedValueOnce({
-          Body: {
-            transformToWebStream: vi.fn(() => stream),
-          },
-          ContentLength: 42,
-          ContentType: "application/pdf",
-        }),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({
+        Body: {
+          transformToWebStream: () => stream,
+        },
+        ContentLength: 42,
+        ContentType: "application/pdf",
+      });
 
       const { getFileStream } = await import("./service");
 
@@ -416,15 +345,9 @@ describe("service.ts", () => {
     test("returns file not found when the object body is missing", async () => {
       vi.doMock("./constants", () => mockConstants);
 
-      const mockS3Client = {
-        send: vi.fn().mockResolvedValueOnce({
-          Body: undefined,
-        }),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({
+        Body: undefined,
+      });
 
       const { getFileStream } = await import("./service");
 
@@ -438,13 +361,7 @@ describe("service.ts", () => {
 
       const noSuchKeyError = new Error("missing object");
       noSuchKeyError.name = "NoSuchKey";
-      const mockS3Client = {
-        send: vi.fn().mockRejectedValueOnce(noSuchKeyError),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockRejectedValueOnce(noSuchKeyError);
 
       const { getFileStream } = await import("./service");
 
@@ -458,13 +375,7 @@ describe("service.ts", () => {
 
       const notFoundError = new Error("not found");
       notFoundError.name = "NotFound";
-      const mockS3Client = {
-        send: vi.fn().mockRejectedValueOnce(notFoundError),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockRejectedValueOnce(notFoundError);
 
       const { getFileStream } = await import("./service");
 
@@ -479,13 +390,7 @@ describe("service.ts", () => {
       const s3Error = Object.assign(new Error("not found"), {
         $metadata: { httpStatusCode: 404 },
       });
-      const mockS3Client = {
-        send: vi.fn().mockRejectedValueOnce(s3Error),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockRejectedValueOnce(s3Error);
 
       const { getFileStream } = await import("./service");
 
@@ -502,13 +407,7 @@ describe("service.ts", () => {
         code: "ECONNREFUSED",
         $metadata: { attempts: 1, totalRetryDelay: 0 },
       });
-      const mockS3Client = {
-        send: vi.fn().mockRejectedValueOnce(s3Error),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockRejectedValueOnce(s3Error);
 
       const { getFileStream } = await import("./service");
 
@@ -533,9 +432,7 @@ describe("service.ts", () => {
   describe("getSignedDownloadUrl options", () => {
     test("signs the requested expiry and content disposition into the URL", async () => {
       vi.doMock("./constants", () => ({ ...mockConstants }));
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => ({ send: vi.fn().mockResolvedValue({}) })),
-      }));
+      mockS3Client.send.mockResolvedValue({});
       mockGetSignedUrl.mockResolvedValueOnce("https://example.com/export.zip?signature=abc");
 
       const { getSignedDownloadUrl } = await import("./service");

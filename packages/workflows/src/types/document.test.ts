@@ -1,4 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
+import { makeLogger } from "../__mocks__/logger";
+import { describe, expect, test } from "vitest";
 import { toProblemResponse } from "../errors";
 import {
   ZWorkflowChildNode,
@@ -89,7 +90,7 @@ describe("workflow node unions", () => {
   test("the v3 problem response names the field inside the step", async () => {
     const parsed = ZWorkflowDefinitionBase.safeParse(draftWith([ifElseWithoutCondition]));
     if (parsed.success) throw new Error("expected the parse to fail");
-    const logger = { warn: vi.fn(), error: vi.fn() };
+    const logger = makeLogger();
 
     const res = toProblemResponse(parsed.error, { requestId: "req_1", instance: "/x", logger });
     const body = (await res.json()) as { invalid_params: { name: string; reason: string }[] };

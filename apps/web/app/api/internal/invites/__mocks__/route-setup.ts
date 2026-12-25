@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, vi } from "vitest";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { POST as CREATE } from "../route";
 
 const mocks = vi.hoisted(() => ({
@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   reserveInviteRateLimit: vi.fn(),
   settleInviteRateLimit: vi.fn(),
   capturePostHogEvent: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   inviteDisabled: false,
   isFormbricksCloud: false,
   userManagementMinimumRole: "manager",
@@ -100,7 +100,7 @@ export const denyFloor = () =>
   mocks.can.mockImplementation((_actor: unknown, action: string) =>
     Promise.resolve(action !== "organization.manage_access")
   );
-export const detail = async (response: Response) => (await response.json()).detail;
+export const detail = async (response: Response) => (await readJson(response)).detail;
 
 beforeEach(() => {
   vi.clearAllMocks();

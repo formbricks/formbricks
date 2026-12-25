@@ -1,5 +1,5 @@
-import { type MockRedisClient, createMockRedisClient } from "./__mocks__/service-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { type MockRedisClient, createMockRedisClient, mockOrigin } from "./__mocks__/service-setup";
+import { beforeEach, describe, expect, test } from "vitest";
 import { logger } from "@formbricks/logger";
 import { CacheService } from "./service";
 import type { RedisClient } from "./types/client";
@@ -83,7 +83,7 @@ describe("CacheService", () => {
 
     test("should return false when ping times out", async () => {
       // Mock ping to hang indefinitely
-      const hangingPromise = new Promise(() => {
+      const hangingPromise = new Promise<never>(() => {
         // This promise never resolves to simulate timeout
       });
       mockRedis.ping.mockReturnValue(hangingPromise);
@@ -125,7 +125,7 @@ describe("CacheService", () => {
     test("should return cached value when available", async () => {
       const key = "test:key" as CacheKey;
       const cachedValue = { data: "cached" };
-      const fn = vi.fn().mockResolvedValue({ data: "fresh" });
+      const fn = mockOrigin({ data: "fresh" });
 
       mockRedis.get.mockResolvedValue(JSON.stringify(cachedValue));
 
@@ -138,7 +138,7 @@ describe("CacheService", () => {
     test("should compute and cache value when cache miss", async () => {
       const key = "test:key" as CacheKey;
       const freshValue = { data: "fresh" };
-      const fn = vi.fn().mockResolvedValue(freshValue);
+      const fn = mockOrigin(freshValue);
 
       mockRedis.get.mockResolvedValue(null);
       mockRedis.exists.mockResolvedValue(0); // Key doesn't exist
@@ -153,7 +153,7 @@ describe("CacheService", () => {
     test("should return fresh value when cache operation fails", async () => {
       const key = "test:key" as CacheKey;
       const freshValue = { data: "fresh" };
-      const fn = vi.fn().mockResolvedValue(freshValue);
+      const fn = mockOrigin(freshValue);
 
       mockRedis.get.mockRejectedValue(new Error("Redis connection failed"));
 
@@ -166,7 +166,7 @@ describe("CacheService", () => {
     test("should treat stringified null as a cache miss and re-execute fn", async () => {
       const key = "test:key" as CacheKey;
       const freshValue = { data: "fresh" };
-      const fn = vi.fn().mockResolvedValue(freshValue);
+      const fn = mockOrigin(freshValue);
 
       // Bare JSON null is a miss for non-null cache-aside calls.
       mockRedis.get.mockResolvedValue("null");
@@ -182,7 +182,7 @@ describe("CacheService", () => {
       // Simulates the removed GET/EXISTS race from ENG-1047.
       const key = "test:key" as CacheKey;
       const freshValue = { data: "fresh-from-fn" };
-      const fn = vi.fn().mockResolvedValue(freshValue);
+      const fn = mockOrigin(freshValue);
 
       mockRedis.get.mockResolvedValue(null);
       mockRedis.exists.mockResolvedValue(1);
@@ -200,10 +200,11 @@ describe("CacheService", () => {
       // If null were written, the read path would treat it as a perpetual miss,
       // re-running fn() and rewriting "null" on every request for a hot key.
       const key = "test:key" as CacheKey;
-      const fn = vi.fn().mockResolvedValue(null);
+      const fn = mockOrigin(null);
 
       mockRedis.get.mockResolvedValue(null); // cache miss
 
+      // @ts-expect-error Simulate a type-erased caller returning null outside the callback contract.
       const result = await cacheService.withCache(fn, key, 60000);
 
       expect(result).toBeNull();
@@ -218,7 +219,7 @@ describe("CacheService", () => {
 
     test("should return cached null without executing fn when boxed null is stored", async () => {
       const key = "test:nullable-key" as CacheKey;
-      const fn = vi.fn().mockResolvedValue({ id: "fresh" });
+      const fn = mockOrigin({ id: "fresh" });
 
       mockRedis.get.mockResolvedValue(box(null));
 
@@ -230,7 +231,7 @@ describe("CacheService", () => {
 
     test("should compute, box, and cache null on miss", async () => {
       const key = "test:nullable-key" as CacheKey;
-      const fn = vi.fn().mockResolvedValue(null);
+      const fn = mockOrigin(null);
 
       mockRedis.get.mockResolvedValue(null);
 
@@ -244,7 +245,7 @@ describe("CacheService", () => {
     test("should compute, box, and cache a real value on miss", async () => {
       const key = "test:nullable-key" as CacheKey;
       const freshValue = { id: "real" };
-      const fn = vi.fn().mockResolvedValue(freshValue);
+      const fn = mockOrigin(freshValue);
 
       mockRedis.get.mockResolvedValue(null);
 
@@ -258,7 +259,7 @@ describe("CacheService", () => {
     test("should return boxed cached value without executing fn", async () => {
       const key = "test:nullable-key" as CacheKey;
       const cachedValue = { id: "cached" };
-      const fn = vi.fn().mockResolvedValue({ id: "fresh" });
+      const fn = mockOrigin({ id: "fresh" });
 
       mockRedis.get.mockResolvedValue(box(cachedValue));
 
@@ -272,7 +273,7 @@ describe("CacheService", () => {
       const key = "test:nullable-key" as CacheKey;
       const legacyCachedValue = { id: "legacy" };
       const freshValue = { id: "fresh" };
-      const fn = vi.fn().mockResolvedValue(freshValue);
+      const fn = mockOrigin(freshValue);
 
       mockRedis.get.mockResolvedValue(JSON.stringify(legacyCachedValue));
 
@@ -291,7 +292,7 @@ describe("CacheService", () => {
       const key = "test:nullable-key" as CacheKey;
       const collidingShape = { value: { id: "colliding" }, otherField: 123 };
       const freshValue = { id: "fresh" };
-      const fn = vi.fn().mockResolvedValue(freshValue);
+      const fn = mockOrigin(freshValue);
 
       mockRedis.get.mockResolvedValue(JSON.stringify(collidingShape));
 
@@ -306,7 +307,7 @@ describe("CacheService", () => {
       const key = "test:nullable-key" as CacheKey;
       const malformedBox = { __fb_nullable_v1: true };
       const freshValue = { id: "fresh" };
-      const fn = vi.fn().mockResolvedValue(freshValue);
+      const fn = mockOrigin(freshValue);
 
       mockRedis.get.mockResolvedValue(JSON.stringify(malformedBox));
 
@@ -319,10 +320,11 @@ describe("CacheService", () => {
 
     test("should not cache undefined returned by a nullable callback", async () => {
       const key = "test:nullable-key" as CacheKey;
-      const fn = vi.fn().mockResolvedValue(undefined);
+      const fn = mockOrigin(undefined);
 
       mockRedis.get.mockResolvedValue(null);
 
+      // @ts-expect-error Simulate a type-erased caller returning undefined outside the callback contract.
       const result = await cacheService.withCacheNullable(fn, key, 60000);
 
       expect(result).toBeUndefined();
@@ -333,7 +335,7 @@ describe("CacheService", () => {
     test("should execute function directly when cache fails", async () => {
       const key = "test:key" as CacheKey;
       const expectedResult = { data: "result" };
-      const fn = vi.fn().mockResolvedValue(expectedResult);
+      const fn = mockOrigin(expectedResult);
 
       mockRedis.get.mockRejectedValue(new Error("Redis connection failed"));
 
@@ -347,7 +349,7 @@ describe("CacheService", () => {
     test("should execute function directly when validation fails", async () => {
       const invalidKey = "" as CacheKey; // Empty key should fail validation
       const expectedResult = { data: "result" };
-      const fn = vi.fn().mockResolvedValue(expectedResult);
+      const fn = mockOrigin(expectedResult);
 
       const result = await cacheService.withCache(fn, invalidKey, 60000);
 
@@ -362,7 +364,7 @@ describe("CacheService", () => {
       const key = "test:key" as CacheKey;
       const invalidTtl = 500; // Below minimum TTL of 1000ms
       const expectedResult = { data: "result" };
-      const fn = vi.fn().mockResolvedValue(expectedResult);
+      const fn = mockOrigin(expectedResult);
 
       const result = await cacheService.withCache(fn, key, invalidTtl);
 

@@ -93,11 +93,11 @@ vi.mock("@formbricks/database", () => ({
 // This file is about the rendered email; the cap and the checks before each step read the run rows this
 // file mocks, and are proven against Postgres in run-admission.integration.test.ts and the worker test.
 vi.mock("./run-admission", () => ({
-  admitWorkflowRun: vi.fn(async ({ now }: { now: Date }) => ({ kind: "admitted", startedAt: now })),
+  admitWorkflowRun: vi.fn(({ now }: { now: Date }) => Promise.resolve({ kind: "admitted", startedAt: now })),
 }));
 vi.mock("./run-step-gate", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./run-step-gate")>()),
-  checkBeforeWorkflowStep: vi.fn(async () => "go"),
+  checkBeforeWorkflowStep: vi.fn(() => Promise.resolve("go")),
 }));
 vi.mock("@/lib/response/service", () => ({ getResponse: mockGetResponse }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: mockGetSurvey }));
@@ -108,32 +108,34 @@ vi.mock("@/lib/workspace/service", () => ({ getWorkspaceMemberEmails: mockGetWor
 // The step's brand kit (ADR 0097) is a data edge too: the step names none, so it sends in the Workspace
 // default kit, whose look the real resolver and renderer then put into the email.
 vi.mock("@/modules/brand-kits/lib/email-source", () => ({
-  getUsableBrandKitEmailSources: vi.fn(async () => new Map()),
-  getWorkspaceDefaultBrandKitEmailSource: vi.fn(async () => ({
-    id: "clkitdefault0000000000001",
-    styling: { allowStyleOverwrite: true, brandColor: { light: "#0f766e" } },
-    logo: null,
-    email: {
+  getUsableBrandKitEmailSources: vi.fn(() => Promise.resolve(new Map())),
+  getWorkspaceDefaultBrandKitEmailSource: vi.fn(() =>
+    Promise.resolve({
+      id: "clkitdefault0000000000001",
+      styling: { allowStyleOverwrite: true, brandColor: { light: "#0f766e" } },
       logo: null,
-      brand: null,
-      brandText: null,
-      cardBackground: null,
-      cardText: null,
-      canvasBackground: null,
-      canvasText: null,
-      footer: "<p>Acme Retail, Main Street 1</p>",
-    },
-  })),
+      email: {
+        logo: null,
+        brand: null,
+        brandText: null,
+        cardBackground: null,
+        cardText: null,
+        canvasBackground: null,
+        canvasText: null,
+        footer: "<p>Acme Retail, Main Street 1</p>",
+      },
+    })
+  ),
 }));
 // The organization's respondent-email branding setting (ADR 0098), read from the database: shown.
 vi.mock("@/modules/brand-kits/lib/respondent-email-branding", () => ({
-  getShowFormbricksBrandingInRespondentEmails: vi.fn(async () => true),
+  getShowFormbricksBrandingInRespondentEmails: vi.fn(() => Promise.resolve(true)),
 }));
 // The run reads the contacts licence for `response.contactId`; this file's database is mocked, so the
 // licence check would reach for it in the background and reject unhandled.
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => false),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(false)),
 }));
 
 vi.mock("@formbricks/logger", () => {

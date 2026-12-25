@@ -2,7 +2,7 @@ import { beforeEach, vi } from "vitest";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
   getTeam: vi.fn(),
   checkRoleManagementPermission: vi.fn(),
@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   updateTeamDetails: vi.fn(),
   deleteTeam: vi.fn(),
   getTeamRoleByTeamIdUserId: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   getIsDashboardViewerRoleEnabled: vi.fn(),
 }));
 

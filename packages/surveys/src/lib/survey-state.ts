@@ -1,4 +1,4 @@
-import { mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
+import { mergeResponseChoiceIds } from "@formbricks/types/response-choice-ids";
 import { TResponseUpdate } from "@formbricks/types/responses";
 
 /** What a survey's state starts with besides its survey: each one optional, `null` when not given. */
@@ -36,6 +36,11 @@ export class SurveyState {
   contactId: string | null = null;
   surveyId: string;
   restoredFromProgress = false;
+  /**
+   * The response id was created by replaying a page nothing tied to this display (ENG-6864): it may
+   * hold another offline run's answers, so it is never released to the ending.
+   */
+  responseOwnerUnproven = false;
   shouldCreateResponseFromState = false;
   responseAcc: TResponseUpdate = { finished: false, data: {}, ttc: {}, variables: {} };
   singleUseId: string | null;
@@ -78,6 +83,7 @@ export class SurveyState {
       distributionId: this.distributionId,
     });
     copyInstance.restoredFromProgress = this.restoredFromProgress;
+    copyInstance.responseOwnerUnproven = this.responseOwnerUnproven;
     copyInstance.responseAcc = this.responseAcc;
     return copyInstance;
   }
@@ -167,6 +173,7 @@ export class SurveyState {
   clear() {
     this.responseId = null;
     this.restoredFromProgress = false;
+    this.responseOwnerUnproven = false;
     this.shouldCreateResponseFromState = false;
     this.responseAcc = { finished: false, data: {}, ttc: {}, variables: {} };
   }
