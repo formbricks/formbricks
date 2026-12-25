@@ -30,6 +30,8 @@ const closeSurvey = () => {
   onClose();
 };
 
+const createDisplay = () => createSurveyDisplay(vi.fn<Parameters<typeof createSurveyDisplay>[0]>());
+
 const props = (autoFocus?: boolean) =>
   ({ appUrl: "https://app.test", appearance: "light", autoFocus }) as unknown as TSurveyProps;
 
@@ -57,7 +59,7 @@ afterEach(() => {
 describe("createSurveyDisplay: the focus after a survey a press opened", () => {
   test("goes back to the pressed creative when the survey closes", async () => {
     const { button } = pressCreative();
-    await createSurveyDisplay(vi.fn<Parameters<typeof createSurveyDisplay>[0]>()).show("show-1", props(true));
+    await createDisplay().show("show-1", props(true));
     expect(document.activeElement?.textContent).toBe("Yes");
 
     closeSurvey();
@@ -67,7 +69,7 @@ describe("createSurveyDisplay: the focus after a survey a press opened", () => {
 
   test("goes back to the pressed creative when SDK Core takes the survey off (logout) too", async () => {
     const { button } = pressCreative();
-    const display = createSurveyDisplay(vi.fn<Parameters<typeof createSurveyDisplay>[0]>());
+    const display = createDisplay();
     await display.show("show-1", props(true));
 
     display.close("show-1");
@@ -78,7 +80,7 @@ describe("createSurveyDisplay: the focus after a survey a press opened", () => {
 
   test("stays on the body when the pressed creative is gone (a Banner dismissed by the press)", async () => {
     const { host } = pressCreative();
-    await createSurveyDisplay(vi.fn<Parameters<typeof createSurveyDisplay>[0]>()).show("show-1", props(true));
+    await createDisplay().show("show-1", props(true));
     host.remove();
 
     closeSurvey();
@@ -88,7 +90,7 @@ describe("createSurveyDisplay: the focus after a survey a press opened", () => {
 
   test("is left where the visitor put it, and a survey that opened by itself moves nothing", async () => {
     pressCreative();
-    await createSurveyDisplay(vi.fn<Parameters<typeof createSurveyDisplay>[0]>()).show("show-1", props(true));
+    await createDisplay().show("show-1", props(true));
     const elsewhere = document.createElement("input");
     document.body.append(elsewhere);
     elsewhere.focus();
@@ -98,7 +100,7 @@ describe("createSurveyDisplay: the focus after a survey a press opened", () => {
     document.body.innerHTML = "";
     renderSurvey.mockClear();
     pressCreative();
-    await createSurveyDisplay(vi.fn<Parameters<typeof createSurveyDisplay>[0]>()).show("show-2", props());
+    await createDisplay().show("show-2", props());
     (deepActive() as HTMLElement).blur();
     closeSurvey();
     expect(document.activeElement).toBe(document.body);

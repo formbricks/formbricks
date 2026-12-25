@@ -3,6 +3,7 @@ import {
   APP_URL,
   WORKSPACE_ID,
   codeAction,
+  type createFakeServer,
   inMinutes,
   makeSurvey,
   makeUserState,
@@ -71,6 +72,17 @@ const popupOnCheckout = {
 
 const workspaceWith = (...surveys: ReturnType<typeof makeSurvey>[]) =>
   makeWorkspaceState(surveys.length > 0 ? surveys : [makeSurvey("survey-1", codeAction("checkout"))]);
+
+const goOffline = () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(() => Promise.reject(new Error("offline")))
+  );
+};
+
+const reconnect = (server: ReturnType<typeof createFakeServer>) => {
+  vi.stubGlobal("fetch", vi.fn<typeof server.fetch>(server.fetch));
+};
 
 beforeEach(() => {
   resetPage();
@@ -217,10 +229,7 @@ describe("setup", () => {
 
   test("a failed setup resolves, logs, and adds nothing to the page", async () => {
     const page = await openPage({ workspace: workspaceWith() });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>(() => Promise.reject(new Error("offline")))
-    );
+    goOffline();
 
     await expect(page.setup()).resolves.toBeUndefined();
 
@@ -278,14 +287,11 @@ describe("setup", () => {
     try {
       const page = await openPage({ workspace, hasTargetingList: true, saved: JSON.stringify(saved) });
       await page.setup({ workspaceId: "", appUrl: "https://other.formbricks.test" });
-      vi.stubGlobal(
-        "fetch",
-        vi.fn<typeof fetch>(() => Promise.reject(new Error("offline")))
-      );
+      goOffline();
       const setup = page.setup();
       await vi.advanceTimersByTimeAsync(15_000);
       await setup;
-      vi.stubGlobal("fetch", vi.fn<typeof page.server.fetch>(page.server.fetch));
+      reconnect(page.server);
       await vi.advanceTimersByTimeAsync(60_000);
 
       await page.formbricks.track("checkout");
@@ -318,10 +324,7 @@ describe("setup", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     try {
       const page = await openPage({ workspace, hasTargetingList: true, saved: JSON.stringify(saved) });
-      vi.stubGlobal(
-        "fetch",
-        vi.fn<typeof fetch>(() => Promise.reject(new Error("offline")))
-      );
+      goOffline();
       const setup = page.setup();
       await vi.advanceTimersByTimeAsync(15_000);
       await setup;
@@ -329,7 +332,7 @@ describe("setup", () => {
       page.formbricks.on("formbricks_setup_successful", () => {
         void page.setup({ appUrl: "https://other.formbricks.test" });
       });
-      vi.stubGlobal("fetch", vi.fn<typeof page.server.fetch>(page.server.fetch));
+      reconnect(page.server);
       await vi.advanceTimersByTimeAsync(60_000);
 
       await page.setup({ appUrl: "https://other.formbricks.test" });
@@ -363,16 +366,13 @@ describe("setup", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     try {
       const page = await openPage({ workspace, hasTargetingList: true, saved: JSON.stringify(saved) });
-      vi.stubGlobal(
-        "fetch",
-        vi.fn<typeof fetch>(() => Promise.reject(new Error("offline")))
-      );
+      goOffline();
       const setup = page.setup();
       await vi.advanceTimersByTimeAsync(15_000);
       await setup;
       // SDK Core took the first server before its refresh failed, so it refuses this one.
       await page.setup({ appUrl: "https://other.formbricks.test" });
-      vi.stubGlobal("fetch", vi.fn<typeof page.server.fetch>(page.server.fetch));
+      reconnect(page.server);
       await vi.advanceTimersByTimeAsync(60_000);
 
       await page.formbricks.track("checkout");
@@ -401,16 +401,13 @@ describe("setup", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     try {
       const page = await openPage({ workspace, saved: JSON.stringify(saved) });
-      vi.stubGlobal(
-        "fetch",
-        vi.fn<typeof fetch>(() => Promise.reject(new Error("offline")))
-      );
+      goOffline();
       const setup = page.setup();
       await vi.advanceTimersByTimeAsync(15_000);
       await setup;
       expect(document.getElementById("formbricks-live-region")).toBeNull();
 
-      vi.stubGlobal("fetch", vi.fn<typeof page.server.fetch>(page.server.fetch));
+      reconnect(page.server);
       await vi.advanceTimersByTimeAsync(60_000);
 
       expect(document.getElementById("formbricks-live-region")).not.toBeNull();

@@ -1,3 +1,4 @@
+/// <reference lib="dom.asynciterable" />
 import { type GeneratedObject, mocks, model } from "./__mocks__/object-setup";
 import { MockLanguageModelV3 } from "ai/test";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -6,6 +7,13 @@ import { streamObject } from "./stream-object";
 import type { TStreamObjectOptions } from "./types";
 
 const schema = { type: "object" } as unknown as TStreamObjectOptions<{ title: string }>["schema"];
+
+const emptyStream = () =>
+  new ReadableStream<unknown>({
+    start(controller) {
+      controller.close();
+    },
+  });
 
 /**
  * Stands in for the SDK's StreamTextResult, recording the order in which the caller touches its
@@ -16,11 +24,11 @@ const createStreamResult = (
   overrides: Partial<Pick<GeneratedObject, "finishReason" | "usage" | "output">> = {}
 ) => {
   const accessOrder: string[] = [];
-  const partialOutputStream = Symbol("partialOutputStream");
+  const partialOutputStream = emptyStream();
 
   const result = {
     accessOrder,
-    partialOutputStreamToken: partialOutputStream,
+    originalStream: partialOutputStream,
     get partialOutputStream() {
       accessOrder.push("partialOutputStream");
       return partialOutputStream;
@@ -95,7 +103,7 @@ describe("streamObject", () => {
 
     expect(streamResult.accessOrder[0]).toBe("partialOutputStream");
     expect(streamResult.accessOrder.filter((entry) => entry === "partialOutputStream")).toHaveLength(1);
-    expect(result.partialObjectStream).toBe(streamResult.partialOutputStreamToken);
+    expect(result.partialObjectStream).toBe(streamResult.originalStream);
   });
 
   test("completion resolves with the parsed output", async () => {
@@ -132,7 +140,7 @@ describe("streamObject", () => {
       request.onError({ error: providerError });
       return {
         get partialOutputStream() {
-          return Symbol("partialOutputStream");
+          return emptyStream();
         },
         get finishReason() {
           return Promise.reject(new Error("No output generated"));

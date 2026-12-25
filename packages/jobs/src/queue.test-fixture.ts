@@ -1,6 +1,11 @@
 import type { Job, Queue, QueueOptions } from "bullmq";
 import { afterEach, beforeEach, vi } from "vitest";
-import { asRedisConnection, createMockLogger, createMockRedisConnection } from "../test/boundary-mocks";
+import {
+  asRedisConnection,
+  createMockLogger,
+  createMockRedisConnection,
+  createMockWaitUntilReady,
+} from "../test/boundary-mocks";
 import type { closeRedisConnection, createProducerConnection, getRedisUrlFromEnv } from "./connection";
 
 type QueueJob = Partial<Pick<Job, "id" | "name" | "queueName">>;
@@ -14,7 +19,7 @@ const mockQueueOn = vi.fn<Queue["on"]>();
 const mockQueueRemoveJobScheduler = vi.fn<Queue["removeJobScheduler"]>();
 const mockQueueUpsertJobScheduler =
   vi.fn<(...args: Parameters<Queue<unknown>["upsertJobScheduler"]>) => Promise<QueueJob>>();
-const mockQueueWaitUntilReady = vi.fn<() => Promise<void>>();
+const mockQueueWaitUntilReady = createMockWaitUntilReady();
 
 export const mockConnection = asRedisConnection(createMockRedisConnection());
 
@@ -84,7 +89,7 @@ function createQueue(name: string, _options?: QueueOptions) {
     on: mockQueueOn,
     removeJobScheduler: mockQueueRemoveJobScheduler,
     upsertJobScheduler: mockQueueUpsertJobScheduler,
-    waitUntilReady: mockQueueWaitUntilReady.mockResolvedValue(undefined),
+    waitUntilReady: mockQueueWaitUntilReady,
   };
 }
 

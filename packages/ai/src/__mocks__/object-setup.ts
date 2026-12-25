@@ -2,7 +2,7 @@ import type { Output, generateText, streamText } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
 import { vi } from "vitest";
 import type { getAiModel } from "../provider";
-import type { TGenerateTextResult } from "../types";
+import type { TGenerateTextResult, TStreamObjectResult } from "../types";
 
 type OutputObjectOptions = Parameters<typeof Output.object>[0];
 
@@ -21,7 +21,7 @@ export const model = new MockLanguageModelV3({ provider: "test", modelId: "model
 
 type StreamRequest = Parameters<typeof streamText>[0] & { onError: (event: { error: unknown }) => void };
 type StreamResult = {
-  partialOutputStream: symbol;
+  partialOutputStream: TStreamObjectResult["partialObjectStream"];
   finishReason: Promise<GeneratedObject["finishReason"]>;
   usage: Promise<GeneratedObject["usage"]>;
   output: Promise<unknown>;
