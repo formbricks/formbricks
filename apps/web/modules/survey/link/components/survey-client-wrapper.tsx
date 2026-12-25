@@ -83,6 +83,8 @@ export interface SurveyClientWrapperProps {
    * server checks it on each and refuses them once it isn't open.
    */
   readonly distributionId?: string;
+  /** The distribution's Finish later setting. While it is off the survey asks for no key (ADR 0119). */
+  readonly isFinishLaterOn?: boolean;
   /** The app's release version, which the survey renderer is loaded under. */
   readonly rendererVersion?: string;
 }
@@ -119,6 +121,7 @@ export const SurveyClientWrapper = ({
   customCss,
   creativeId,
   distributionId,
+  isFinishLaterOn = false,
   rendererVersion,
 }: SurveyClientWrapperProps) => {
   const { t } = useTranslation();
@@ -143,7 +146,12 @@ export const SurveyClientWrapper = ({
   // Finish later is for a distribution's own link (ADR 0119): an invite and a single-use link continue without
   // it, and offline support keeps its own copy in the browser.
   const requestContinueKey =
-    Boolean(distributionId) && !inviteToken && !singleUseId && !offlineSupport && !isPreview;
+    isFinishLaterOn &&
+    Boolean(distributionId) &&
+    !inviteToken &&
+    !singleUseId &&
+    !offlineSupport &&
+    !isPreview;
   const userId = canReadUserIdFromUrl ? getUserIdFromSearchParams(searchParams) : undefined;
   const elements = useMemo(() => getElementsFromBlocks(survey.blocks), [survey.blocks]);
 

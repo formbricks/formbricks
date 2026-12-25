@@ -109,13 +109,14 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
   }
   const singleUseId = entry.decision === "allow" ? entry.singleUseId : undefined;
 
+  const isFinishLaterOn = readFinishLater(distribution.finishLater)?.enabled === true;
   // Only a key's presence, so a visitor without one costs nothing more. The key itself is checked by the call
   // the page then makes, after the PIN and the email check (ADR 0119).
   const mayContinue =
+    isFinishLaterOn &&
     !isPreview &&
     !singleUseId &&
     searchParams.offlineSupport !== "true" &&
-    readFinishLater(distribution.finishLater)?.enabled === true &&
     readContinueCookie(await headers(), distribution.id) !== null;
 
   // Stage 2: Parallel fetch of all remaining data
@@ -137,6 +138,7 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
   return renderSurvey({
     survey,
     distribution,
+    isFinishLaterOn,
     mayContinue,
     searchParams,
     singleUseId,

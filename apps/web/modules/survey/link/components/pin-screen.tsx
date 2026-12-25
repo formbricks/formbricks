@@ -21,6 +21,8 @@ interface PinScreenProps {
   surveyId: string;
   /** The Link the page is on, whose PIN is checked; without it, the Survey link. */
   distributionId?: string;
+  /** The link's Finish later setting. */
+  isFinishLaterOn?: boolean;
   /** The browser has a key for this link, so there may be an unfinished response to continue. */
   mayContinue?: boolean;
   workspace: Pick<Workspace, "customHeadScripts"> & { linkSurveyBranding: boolean } & TKitLookFields;
@@ -54,6 +56,7 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
   const {
     surveyId,
     distributionId,
+    isFinishLaterOn = false,
     mayContinue = false,
     workspace,
     publicDomain,
@@ -177,6 +180,7 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
 
   return (
     <ContinuableSurvey
+      isFinishLaterOn={isFinishLaterOn}
       mayContinue={mayContinue}
       survey={survey}
       workspace={workspace}

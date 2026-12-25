@@ -43,6 +43,8 @@ interface SurveyRendererProps {
    * pass none: their screens check the Survey link's.
    */
   distribution?: Pick<TLinkEntryDistribution, "id" | "isSurveyLink">;
+  /** The `/s/` distribution's Finish later setting; a page without one asks for no key. */
+  isFinishLaterOn?: boolean;
   /** Whether `/s/` found this browser's key for the distribution (ADR 0119). */
   mayContinue?: boolean;
   searchParams: TLinkSurveySearchParams;
@@ -80,6 +82,7 @@ interface SurveyRendererProps {
 export const renderSurvey = async ({
   survey,
   distribution,
+  isFinishLaterOn = false,
   mayContinue = false,
   searchParams,
   singleUseId,
@@ -226,6 +229,7 @@ export const renderSurvey = async ({
       <PinScreen
         surveyId={survey.id}
         distributionId={distribution?.id}
+        isFinishLaterOn={isFinishLaterOn}
         mayContinue={mayContinue}
         styling={styling}
         publicDomain={publicDomain}
@@ -256,6 +260,7 @@ export const renderSurvey = async ({
   // Render interactive survey with client component for interactivity
   return (
     <ContinuableSurvey
+      isFinishLaterOn={isFinishLaterOn}
       mayContinue={mayContinue}
       survey={publicSurvey}
       workspace={workspace}

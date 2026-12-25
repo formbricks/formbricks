@@ -254,7 +254,8 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
   requestContinueKey?: boolean;
   /**
    * The answers the link itself brought, as it spells them, on a link with `skipPrefilled` that can be continued
-   * (ADR 0119). The save that stores one of them sends it, and the server remembers its fingerprint.
+   * (ADR 0119). The save that stores one of them sends it, and so does the first save after a Restart, which
+   * applies none of them. The server remembers its fingerprint.
    */
   linkAnswers?: string;
   /** With `continuedResponse`: the link is a new click, so `prefillResponseData` replaces the earlier answers. */

@@ -205,30 +205,37 @@ test.describe("Finish a survey link later", () => {
       }
     });
 
-    await test.step("after Restart the link's answer counts again, and one changed then survives a reload too", async () => {
+    const beforeRestart = { [first.id]: "3", [second.id]: "The summary page" };
+    await test.step("after Restart the survey is empty, and the link's answer isn't saved by itself", async () => {
       await restartButton(page).click();
-      const created = waitForCreate(page);
       await confirmButton(page).click();
+      await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+      await expectStored(beforeRestart);
+
+      const created = waitForCreate(page);
+      await answer(page, first, "5");
       await created;
-      await expect(answerBox(page, second)).toHaveValue("", { timeout: CARD_TIMEOUT });
-      await page.getByRole("button", { name: "Back" }).and(page.locator('[tabindex="0"]')).click();
-      await answer(page, first, "1");
-      await answer(page, second, "Exports");
-      const afterRestart = { [first.id]: "1", [second.id]: "Exports" };
-      await expectStored(afterRestart, { [first.id]: "3", [second.id]: "The summary page" });
+      await expectStored({ [first.id]: "5" }, beforeRestart);
+    });
+
+    await test.step("a reload keeps the 5, and a click on 1 in the email replaces it", async () => {
+      const continued = page.waitForResponse(CONTINUE_ROUTE);
       await page.reload();
-      await expect(answerBox(page, third)).toBeVisible({ timeout: CARD_TIMEOUT });
-      await expectStored(afterRestart, { [first.id]: "3", [second.id]: "The summary page" });
+      await continued;
+      await expect(answerBox(page, second)).toBeVisible({ timeout: CARD_TIMEOUT });
+      await expectStored({ [first.id]: "5" }, beforeRestart);
+
+      await page.goto(emailLink("1"));
+      await expectStored({ [first.id]: "1" }, beforeRestart);
+      await answer(page, second, "Exports");
+      await expect(answerBox(page, third)).toBeVisible();
     });
 
     await test.step("without skipPrefilled another answer in the link is ignored", async () => {
       await page.goto(`/s/${surveyId}?${first.id}=5`);
       await answer(page, third, "Nothing");
       await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
-      await expectStored(
-        { [first.id]: "1", [second.id]: "Exports", [third.id]: "Nothing" },
-        { [first.id]: "3", [second.id]: "The summary page" }
-      );
+      await expectStored({ [first.id]: "1", [second.id]: "Exports", [third.id]: "Nothing" }, beforeRestart);
     });
   });
 
@@ -279,7 +286,10 @@ test.describe("Finish a survey link later", () => {
     await expect(page.getByRole("textbox", { name: "Warum?" })).toBeVisible({ timeout: CARD_TIMEOUT });
   });
 
-  test("offline support and a preview never continue, and ask for no key", async ({ page, users }) => {
+  test("offline support, a preview and a link with the setting off never continue, and ask for no key", async ({
+    page,
+    users,
+  }) => {
     const { surveyId, questions } = await seedSurvey(users);
     const [first, second] = questions;
     const continueCalls: string[] = [];
@@ -323,9 +333,30 @@ test.describe("Finish a survey link later", () => {
       });
     });
     expect(continueCalls).toEqual([]);
+
+    await test.step("with the setting off, the save asks for nothing and no check follows it", async () => {
+      const checks: string[] = [];
+      page.on("request", (request) => {
+        if (request.url().includes("/link-survey-continuation-checks")) checks.push(request.url());
+      });
+      await prisma.distribution.updateMany({
+        where: { surveyId },
+        data: { finishLater: { enabled: false, duration: "1w" }, pin: "1234" },
+      });
+      const created = waitForCreate(page);
+      await page.goto(`/s/${surveyId}`);
+      await page.getByRole("textbox").first().click();
+      await page.keyboard.type("1234");
+      await answer(page, first, "Switched off");
+      await created;
+      await expect(answerBox(page, second)).toBeVisible();
+      expect(creates.at(-1)?.requestContinueKey).toBeUndefined();
+      expect(checks).toEqual([]);
+      expect(continueCalls).toEqual([]);
+    });
   });
 
-  test("a browser that refuses the cookie works as before: each visit starts empty", async ({
+  test("a browser that refuses the cookie works as before: no line, and each visit starts empty", async ({
     page,
     users,
   }, testInfo) => {
@@ -341,11 +372,16 @@ test.describe("Finish a survey link later", () => {
         const box = frame.getByRole("textbox", { name: first.headline.default });
         await expect(box).toHaveValue("", { timeout: CARD_TIMEOUT });
         await box.fill("Customer research");
+        const checked = page.waitForResponse((response) =>
+          response.url().includes("/link-survey-continuation-checks")
+        );
         await frame
           .getByRole("button", { name: /^(Next|Finish)$/ })
           .and(frame.locator('[tabindex="0"]'))
           .click();
+        expect(await (await checked).json()).toEqual({ data: { canContinue: false } });
         await expect(frame.getByRole("textbox", { name: second.headline.default })).toBeVisible();
+        await expect(frame.getByText(NOTE)).toHaveCount(0);
         await pollStoredResponses(
           surveyId,
           (responses) => responses.length,
@@ -676,25 +712,6 @@ test.describe("Progress saved and Restart", () => {
       await expect(answerBox(page, second)).toBeVisible({ timeout: CARD_TIMEOUT });
       await expect(page.getByText(NOTE)).toBeVisible();
     });
-  });
-
-  test("a browser that blocks cookies never sees the line", async ({ page, users }) => {
-    const { surveyId, questions } = await seedSurvey(users);
-    // The page's own calls lose their cookies, as in a browser set to block them.
-    await page.route("**/api/**", async (route) => {
-      const response = await route.fetch({ headers: { ...route.request().headers(), cookie: "" } });
-      const { "set-cookie": _blocked, ...headers } = response.headers();
-      await route.fulfill({ response, headers });
-    });
-    await page.goto(`/s/${surveyId}`);
-    const checked = page.waitForResponse((response) =>
-      response.url().includes("/link-survey-continuation-checks")
-    );
-    await answer(page, questions[0], "Customer research");
-
-    expect(await (await checked).json()).toEqual({ data: { canContinue: false } });
-    await expect(answerBox(page, questions[1])).toBeVisible();
-    await expect(page.getByText(NOTE)).toHaveCount(0);
   });
 
   test("a Restart that fails says so and keeps the survey as it was", async ({ page, users }) => {

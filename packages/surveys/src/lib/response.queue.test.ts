@@ -430,6 +430,25 @@ describe("ResponseQueue", () => {
     expect(apiMock.updateResponse.mock.lastCall?.[0]).not.toHaveProperty("requestContinueKey");
   });
 
+  test("waiting for the last save gives up when the server never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const hanging = new ResponseQueue(getConfig({ surveyId: "s-hangs" }), surveyState);
+      vi.mocked(hanging.api.createResponse).mockReturnValue(new Promise(() => {}));
+      hanging.add(responseUpdate);
+      const settled = vi.fn<(result: unknown) => void>();
+      void hanging.waitUntilSent().then(() => settled("sent"), settled);
+
+      // The four tries of a failing save, with their pauses, still fit.
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(settled).toHaveBeenCalledWith(expect.any(Error));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   describe("telling the host about a save (ADR 0119)", () => {
     const onResponseSaved = vi.fn<NonNullable<QueueConfig["onResponseSaved"]>>();
     const partial = { ...responseUpdate, finished: false };

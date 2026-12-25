@@ -23,6 +23,20 @@ import type { useSurveyQuestionConfiguration } from "./survey-question-configura
 import type { useSurveyStartState } from "./survey-start-state";
 import { type VariableStackEntry } from "./survey-state-helpers";
 
+/**
+ * Named only by a save that stores one of the link's answers, so a click counts as applied once its answer is
+ * stored. After a Restart none is applied, and the save that creates the new response names them: a reload of the
+ * link would otherwise count as a new click and replace what the respondent answered since.
+ */
+const namesLinkAnswers = (
+  prefillResponseData: SurveyContainerProps["prefillResponseData"],
+  { data }: TResponseUpdate,
+  { responseId }: SurveyState
+): boolean =>
+  prefillResponseData
+    ? Object.keys(prefillResponseData).some((id) => Object.hasOwn(data, id))
+    : responseId === null;
+
 type TUseSurveyResponseActionsInputs = Readonly<{
   readonly appUrl: SurveyContainerProps["appUrl"];
   readonly isPreviewMode: Exclude<SurveyContainerProps["isPreviewMode"], undefined>;
@@ -212,10 +226,6 @@ export function useSurveyResponseActions(inputs: TUseSurveyResponseActionsInputs
         responseQueue.updateSurveyState(surveyState);
         const { send: markLowQuality, next: lowQualityFlag } = takeLowQualityFlag(lowQualityFlagRef.current);
         lowQualityFlagRef.current = lowQualityFlag;
-        // Named only by a save that stores one of them, so a click counts as applied once its answer is stored.
-        const storesLinkAnswer = Object.keys(prefillResponseData ?? {}).some((id) =>
-          Object.hasOwn(responseUpdate.data, id)
-        );
         responseQueue.add({
           ...(markLowQuality && { markLowQuality: true }),
           data: responseUpdate.data,
@@ -234,7 +244,7 @@ export function useSurveyResponseActions(inputs: TUseSurveyResponseActionsInputs
           endingId: responseUpdate.endingId,
           notShown: responseUpdate.notShown,
           choiceIds: responseUpdate.choiceIds,
-          ...(storesLinkAnswer && { linkAnswers }),
+          ...(namesLinkAnswers(prefillResponseData, responseUpdate, surveyState) && { linkAnswers }),
           // The filtered record, not the raw prop: `ResponseQueue` merges `hiddenFields` over `data`
           // on every submit, so sending the raw bag here would put the dropped and uncoerced values
           // straight back.

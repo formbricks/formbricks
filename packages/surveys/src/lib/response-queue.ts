@@ -40,6 +40,9 @@ import {
 } from "./response-queue-state";
 import { SurveyState } from "./survey-state";
 
+/** Longer than the four tries of a failing save with their pauses (15 seconds). */
+const WAIT_UNTIL_SENT_TIMEOUT_MS = 30_000;
+
 export class ResponseQueue {
   private readonly ownQueue: TResponseUpdate[] = [];
   readonly config: QueueConfig;
@@ -219,9 +222,16 @@ export class ResponseQueue {
     }
   }
 
-  /** Resolves once nothing is being sent: every queued page has arrived, or sending them failed. */
+  /**
+   * Resolves once nothing is being sent: every queued page has arrived, or sending them failed. Rejects when a
+   * request hangs, which nothing else ends.
+   */
   async waitUntilSent(): Promise<void> {
-    while (this.isRequestInProgress) await delay(50);
+    const deadline = Date.now() + WAIT_UNTIL_SENT_TIMEOUT_MS;
+    while (this.isRequestInProgress) {
+      if (Date.now() >= deadline) throw new Error("The last save got no answer in time");
+      await delay(50);
+    }
   }
 
   async processQueue(): Promise<{ success: boolean }> {

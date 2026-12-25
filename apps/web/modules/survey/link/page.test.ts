@@ -209,4 +209,11 @@ describe("LinkSurveyPage with an unfinished response in this browser", () => {
     expect(await open({ singleUseId: "single-use-1" })).toBe(false);
     expect(await open({ enabled: false })).toBe(false);
   });
+
+  test("tells the page whether the setting is on, so it asks for no key while it is off", async () => {
+    await open();
+    expect(renderSurvey).toHaveBeenLastCalledWith(expect.objectContaining({ isFinishLaterOn: true }));
+    await open({ enabled: false });
+    expect(renderSurvey).toHaveBeenLastCalledWith(expect.objectContaining({ isFinishLaterOn: false }));
+  });
 });

@@ -62,7 +62,8 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
   );
 
   // Restart (Finish later) mounts the survey anew, as opening it does. What the host returned wins over its
-  // props, which still describe the response that was just ended or emptied.
+  // props, which still describe the response that was just ended or emptied. The survey starts empty on its first
+  // page: what the link fills in and where it starts are for its first opening.
   const [restarted, setRestarted] = useState<TSurveyRestartResult & { count: number; languageCode?: string }>(
     { count: 0 }
   );
@@ -142,6 +143,9 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
           continuedResponse: restarted.continuedResponse,
           hiddenFieldsRecord: restarted.hiddenFieldsRecord ?? props.hiddenFieldsRecord,
           languageCode: restarted.languageCode ?? props.languageCode,
+          prefillResponseData: undefined,
+          skipPrefilled: undefined,
+          startAtQuestionId: undefined,
         })}
         onRestart={onRestart && restart}
         isProgressSaved={isKeyKept ?? props.isProgressSaved}

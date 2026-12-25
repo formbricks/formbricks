@@ -166,6 +166,43 @@ describe("restarting", () => {
     expect(updateResponse).not.toHaveBeenCalled();
   });
 
+  test("a link that fills in and starts elsewhere applies neither, but its answers count as seen", async () => {
+    open({
+      prefillResponseData: { q1: "4" },
+      skipPrefilled: true,
+      startAtQuestionId: "q1",
+      linkAnswers: "q1=4",
+    });
+    await secondPage();
+    await waitFor(() => expect(createResponse).toHaveBeenCalledTimes(1));
+
+    await restart();
+
+    await firstPage();
+    const box = screen.getByRole<HTMLInputElement>("textbox", { name: "What did you order?" });
+    expect(box.value).toBe("");
+    // Time for a page that skips itself to do so.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(createResponse).toHaveBeenCalledTimes(1);
+
+    await answerFirstPage();
+    await waitFor(() => expect(createResponse).toHaveBeenCalledTimes(2));
+    expect(createResponse.mock.calls[1][0]).toMatchObject({ data: { q1: "A bicycle" }, linkAnswers: "q1=4" });
+    fireEvent.click(await secondPage());
+    await waitFor(() => expect(updateResponse).toHaveBeenCalledTimes(1));
+    expect(updateResponse.mock.calls[0][0].linkAnswers).toBeUndefined();
+  });
+
+  test("a link that starts at a later question starts over on the first page", async () => {
+    open({
+      startAtQuestionId: "q2",
+      continuedResponse: { id: "resp-1", data: { q1: "earlier" }, ttc: { q1: 5 }, language: null },
+    });
+    await secondPage();
+    await restart();
+    expect(await firstPage()).toBeTruthy();
+  });
+
   test("an invite starts over on the same response, welcome card included, without a new display", async () => {
     const emptied = { id: "resp-invite", data: {}, ttc: {}, language: null };
     open({
