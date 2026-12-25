@@ -29,7 +29,7 @@ vi.mock("@/lib/api-client", () => ({
 vi.mock("@/lib/offline-storage", () => offlineStorageMocks);
 
 vi.mock("@/lib/use-online-status", () => ({
-  useOnlineStatus: () => true,
+  useOnlineStatus: () => navigator.onLine,
 }));
 
 export const resetSurveyServices = () => {

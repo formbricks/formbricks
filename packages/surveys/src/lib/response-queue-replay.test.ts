@@ -13,6 +13,8 @@ import { ResponseQueue, _syncLocks } from "./response-queue";
 import type { QueueConfig } from "./response-queue-state";
 import { SurveyState } from "./survey-state";
 
+type OnFinishedResponseAcknowledged = NonNullable<QueueConfig["onFinishedResponseAcknowledged"]>;
+
 afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -605,7 +607,7 @@ test("a bootstrap create that already carries finished: true acknowledges the fi
       createdAt: page,
     });
   }
-  const onFinishedResponseAcknowledged = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -638,7 +640,7 @@ test("a finished entry that only a restored form's flag ties to the live display
   });
   const live = new SurveyState(surveyId);
   live.restoredFromProgress = true;
-  const onFinishedResponseAcknowledged = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -673,7 +675,7 @@ test("an ID created by an unattributable page stays unproven when its finishing 
   }
   const live = new SurveyState(surveyId);
   live.restoredFromProgress = true;
-  const onFinishedResponseAcknowledged = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -714,7 +716,7 @@ test("an ID created by an unattributable page stays unproven when its finishing 
   }
   const restored = new SurveyState(surveyId);
   restored.restoredFromProgress = true;
-  const onFinishedResponseAcknowledged = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -797,8 +799,8 @@ test("the live run's own finishing save never releases an ID an unattributable p
   });
   const live = new SurveyState(surveyId);
   live.restoredFromProgress = true;
-  const onFinishedResponseAcknowledged = vi.fn();
-  const onResponseSendingFinished = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -838,8 +840,8 @@ test("an unattributable page that already carries a response ID marks the live s
   });
   const live = new SurveyState(surveyId);
   live.restoredFromProgress = true;
-  const onFinishedResponseAcknowledged = vi.fn();
-  const onResponseSendingFinished = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -874,7 +876,7 @@ test("a response created for an unattributable page is reported to onResponseCre
   });
   const live = new SurveyState(surveyId);
   live.restoredFromProgress = true;
-  const onResponseCreated = vi.fn();
+  const onResponseCreated = vi.fn<NonNullable<QueueConfig["onResponseCreated"]>>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",

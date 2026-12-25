@@ -1,3 +1,8 @@
+import {
+  apiClientMocks as api,
+  resetSurveyServices,
+  offlineStorageMocks as storage,
+} from "./__mocks__/survey-services";
 import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
@@ -18,57 +23,7 @@ import {
  * Real survey tree; only storage and the API are mocked.
  */
 
-const storage = vi.hoisted(() => ({
-  addPendingResponse: vi.fn(),
-  countPendingResponses: vi.fn(),
-  getPendingResponses: vi.fn(),
-  removePendingResponse: vi.fn(),
-  clearSurveyProgress: vi.fn(),
-  getSurveyProgress: vi.fn(),
-  patchSurveyProgressSnapshot: vi.fn(),
-  saveSurveyProgress: vi.fn(),
-}));
-
-const api = vi.hoisted(() => ({
-  createDisplay: vi.fn(),
-  createResponse: vi.fn(),
-  updateResponse: vi.fn(),
-  getResponseIdByDisplayId: vi.fn(),
-}));
-
-vi.mock("@/lib/api-client", () => ({
-  ApiClient: vi.fn(function ApiClient() {
-    return api;
-  }),
-}));
-
-vi.mock("@/lib/offline-storage", () => ({
-  ...storage,
-  countPendingResponsesStrict: storage.countPendingResponses,
-  getPendingResponsesStrict: storage.getPendingResponses,
-  removePendingResponseStrict: storage.removePendingResponse,
-}));
-
-const network = vi.hoisted(() => ({ online: true }));
-
-vi.mock("@/lib/use-online-status", () => ({ useOnlineStatus: () => network.online }));
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  network.online = true;
-  storage.addPendingResponse.mockResolvedValue(1);
-  storage.countPendingResponses.mockResolvedValue(0);
-  storage.getPendingResponses.mockResolvedValue([]);
-  storage.removePendingResponse.mockResolvedValue(undefined);
-  storage.clearSurveyProgress.mockResolvedValue(undefined);
-  storage.getSurveyProgress.mockResolvedValue(null);
-  storage.patchSurveyProgressSnapshot.mockResolvedValue(undefined);
-  storage.saveSurveyProgress.mockResolvedValue(undefined);
-  api.createDisplay.mockResolvedValue({ ok: true, data: { id: "display-created" } });
-  api.createResponse.mockResolvedValue({ ok: true, data: { id: "response-created" } });
-  api.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
-  api.getResponseIdByDisplayId.mockResolvedValue({ ok: true, data: { responseId: null } });
-});
+beforeEach(resetSurveyServices);
 
 afterEach(() => {
   cleanup();
@@ -118,8 +73,9 @@ const live = (overrides: Partial<SurveyContainerProps> = {}): Partial<SurveyCont
   isPreviewMode: false,
   appUrl: "http://localhost:3000",
   workspaceId: "ws1234567890123456789012",
-  getSetIsResponseSendingFinished: vi.fn(),
-  onOpenExternalURL: vi.fn(),
+  getSetIsResponseSendingFinished:
+    vi.fn<NonNullable<SurveyContainerProps["getSetIsResponseSendingFinished"]>>(),
+  onOpenExternalURL: vi.fn<NonNullable<SurveyContainerProps["onOpenExternalURL"]>>(),
   ...overrides,
 });
 
@@ -155,7 +111,6 @@ const answerLastPageAndFinish = async () => {
 };
 
 const goOffline = () => {
-  network.online = false;
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
 };
 
@@ -165,6 +120,12 @@ const deferred = <T,>() => {
     resolve = res;
   });
   return { promise, resolve };
+};
+
+const deferResponseCreation = () => {
+  const create = deferred<Awaited<ReturnType<typeof api.createResponse>>>();
+  api.createResponse.mockReturnValueOnce(create.promise);
+  return () => create.resolve({ ok: true, data: { id: "response-late", quotaFull: false } });
 };
 
 describe("Response ID on endings", () => {
@@ -238,13 +199,12 @@ describe("Response ID on endings", () => {
   });
 
   test("an ID not known yet redirects at once with the fallback, and the late ID never redirects again", async () => {
-    const create = deferred<{ ok: true; data: { id: string } }>();
-    api.createResponse.mockReturnValueOnce(create.promise);
+    const acknowledgeCreate = deferResponseCreation();
     // No acknowledgment gate: the ending is shown, and the redirect fires, before the server answers.
-    const onOpenExternalURL = vi.fn();
+    const onOpenExternalURL = vi.fn<NonNullable<SurveyContainerProps["onOpenExternalURL"]>>();
     const props = live({
       getSetIsResponseSendingFinished: undefined,
-      onResponseCreated: vi.fn(),
+      onResponseCreated: vi.fn<NonNullable<SurveyContainerProps["onResponseCreated"]>>(),
       onOpenExternalURL,
     });
     renderSurvey(oneQuestion(redirectEnding), props);
@@ -255,7 +215,7 @@ describe("Response ID on endings", () => {
       expect(props.onOpenExternalURL).toHaveBeenCalledWith("https://example.com/thanks?rid=none")
     );
 
-    create.resolve({ ok: true, data: { id: "response-late" } });
+    acknowledgeCreate();
     // The host hears of the acknowledgment from the same handler that hands the ID to the ending;
     // waitFor runs inside act, so the ending's re-render and effects are flushed when it returns.
     await waitFor(() => expect(props.onResponseCreated).toHaveBeenCalledWith("response-late"));
@@ -264,8 +224,7 @@ describe("Response ID on endings", () => {
   });
 
   test("a redirect URL that is unsafe until the ID arrives redirects once the ID makes it valid", async () => {
-    const create = deferred<{ ok: true; data: { id: string } }>();
-    api.createResponse.mockReturnValueOnce(create.promise);
+    const acknowledgeCreate = deferResponseCreation();
     // Without the ID the URL resolves to `https://`, which the safety check refuses.
     const unsafeUntilId = { ...redirectEnding, url: "https://#recall:responseId/fallback:#" };
     const props = live({ getSetIsResponseSendingFinished: undefined });
@@ -275,22 +234,21 @@ describe("Response ID on endings", () => {
     await waitFor(() => expect(api.createResponse).toHaveBeenCalled());
     expect(props.onOpenExternalURL).not.toHaveBeenCalled();
 
-    create.resolve({ ok: true, data: { id: "response-late" } });
+    acknowledgeCreate();
 
     await waitFor(() => expect(props.onOpenExternalURL).toHaveBeenCalledWith("https://response-late"));
     expect(props.onOpenExternalURL).toHaveBeenCalledTimes(1);
   });
 
   test("an ending shown before the ID arrives renders the fallback, then the late ID", async () => {
-    const create = deferred<{ ok: true; data: { id: string } }>();
-    api.createResponse.mockReturnValueOnce(create.promise);
+    const acknowledgeCreate = deferResponseCreation();
     renderSurvey(oneQuestion(endScreenEnding), live({ getSetIsResponseSendingFinished: undefined }));
 
     await answerAndFinish();
 
     expect(await screen.findByText("Your ID: none")).toBeTruthy();
 
-    create.resolve({ ok: true, data: { id: "response-late" } });
+    acknowledgeCreate();
 
     expect(await screen.findByText("Your ID: response-late")).toBeTruthy();
   });
@@ -314,8 +272,7 @@ describe("Response ID on endings", () => {
     // The response is kept in IndexedDB and no acknowledgment can arrive: the ending must not wait
     // for the ID, even on a host that gates the ending on the server's acknowledgment.
     beforeEach(() => {
-      network.online = false;
-      vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      goOffline();
       api.createResponse.mockReturnValue(new Promise(() => {}));
     });
 
@@ -356,8 +313,8 @@ describe("Response ID on endings", () => {
       surveyStateSnapshot: snapshot,
       updatedAt: Date.now(),
     });
-    storage.countPendingResponses.mockResolvedValue(1);
-    storage.getPendingResponses.mockResolvedValue([
+    storage.countPendingResponsesStrict.mockResolvedValue(1);
+    storage.getPendingResponsesStrict.mockResolvedValue([
       {
         id: 1,
         surveyId: survey.id,
@@ -397,8 +354,8 @@ describe("Response ID on endings", () => {
         surveyStateSnapshot: snapshot,
         updatedAt: Date.now(),
       });
-      storage.countPendingResponses.mockResolvedValue(1);
-      storage.getPendingResponses.mockResolvedValue([
+      storage.countPendingResponsesStrict.mockResolvedValue(1);
+      storage.getPendingResponsesStrict.mockResolvedValue([
         {
           id: 1,
           surveyId,
@@ -440,19 +397,19 @@ describe("Response ID on endings", () => {
     test("keeps the fallback when an older response syncs but this one's update is rejected", async () => {
       const survey = oneQuestion(endScreenEnding);
       resumeOnEnding(survey.id);
-      const [current] = await storage.getPendingResponses();
+      const [current] = await storage.getPendingResponsesStrict(survey.id);
       const older = serializeSurveyState(new SurveyState(survey.id, { responseId: "response-older" }));
       // The older display's response syncs first; this display's update is refused for good (409).
-      storage.getPendingResponses.mockResolvedValue([
+      storage.getPendingResponsesStrict.mockResolvedValue([
         { ...current, id: 2, surveyStateSnapshot: older },
         current,
       ]);
-      storage.countPendingResponses.mockResolvedValue(2);
-      api.updateResponse.mockImplementation(({ responseId }: { responseId: string }) =>
+      storage.countPendingResponsesStrict.mockResolvedValue(2);
+      api.updateResponse.mockImplementation(({ responseId }) =>
         Promise.resolve(
           responseId === "response-older"
             ? { ok: true, data: { quotaFull: false } }
-            : { ok: false, error: { status: 409, message: "stale" } }
+            : { ok: false, error: { code: "bad_request", status: 409, message: "stale" } }
         )
       );
       renderSurvey(survey, live({ offlineSupport: true, getSetIsResponseSendingFinished: undefined }));
@@ -468,7 +425,10 @@ describe("Response ID on endings", () => {
     });
 
     test("keeps the fallback while the server has not taken the update", async () => {
-      api.updateResponse.mockResolvedValue({ ok: false, error: { status: 500, message: "down" } });
+      api.updateResponse.mockResolvedValue({
+        ok: false,
+        error: { code: "internal_server_error", status: 500, message: "down" },
+      });
       const survey = oneQuestion(endScreenEnding);
       resumeOnEnding(survey.id);
       // No acknowledgment gate, so the ending shows while the sync fails.
@@ -486,7 +446,10 @@ describe("Response ID on endings", () => {
     // finishing write, the ID could still be used to overwrite the answers.
 
     test("keeps the fallback while the final save waits offline", async () => {
-      const props = live({ offlineSupport: true, onResponseCreated: vi.fn() });
+      const props = live({
+        offlineSupport: true,
+        onResponseCreated: vi.fn<NonNullable<SurveyContainerProps["onResponseCreated"]>>(),
+      });
       renderSurvey(twoQuestions(endScreenEnding), props);
       await answerFirstPage(props);
 
@@ -499,7 +462,10 @@ describe("Response ID on endings", () => {
     });
 
     test("redirects with the fallback while the final save waits offline", async () => {
-      const props = live({ offlineSupport: true, onResponseCreated: vi.fn() });
+      const props = live({
+        offlineSupport: true,
+        onResponseCreated: vi.fn<NonNullable<SurveyContainerProps["onResponseCreated"]>>(),
+      });
       renderSurvey(twoQuestions(redirectEnding), props);
       await answerFirstPage(props);
 
@@ -513,9 +479,12 @@ describe("Response ID on endings", () => {
     });
 
     test("on a host without the acknowledgment gate, shows the ID only once the final save is taken", async () => {
-      const update = deferred<{ ok: true; data: { quotaFull: false } }>();
+      const update = deferred<Awaited<ReturnType<typeof api.updateResponse>>>();
       api.updateResponse.mockReturnValueOnce(update.promise);
-      const props = live({ getSetIsResponseSendingFinished: undefined, onResponseCreated: vi.fn() });
+      const props = live({
+        getSetIsResponseSendingFinished: undefined,
+        onResponseCreated: vi.fn<NonNullable<SurveyContainerProps["onResponseCreated"]>>(),
+      });
       renderSurvey(twoQuestions(endScreenEnding), props);
       await answerFirstPage(props);
 
