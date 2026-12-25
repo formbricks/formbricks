@@ -315,7 +315,8 @@ describe("/api/internal/users/me/notification-settings", () => {
 
   test("PATCH flips one switch for the caller only, and audits before and after", async () => {
     const after = { ...settings, alert: { [SURVEY_ID]: false } };
-    mocks.updateNotificationSetting.mockResolvedValue({ before: settings, after, stored: after });
+    const stored = { ...after, alert: { ...after.alert, hidden: true } };
+    mocks.updateNotificationSetting.mockResolvedValue({ before: settings, after, stored });
 
     const toggle = { type: "alert", surveyId: SURVEY_ID, enabled: false };
     const response = await send(PATCH_NOTIFICATIONS, "/notification-settings", "PATCH", toggle);
@@ -327,7 +328,7 @@ describe("/api/internal/users/me/notification-settings", () => {
       expect.objectContaining({
         targetId: USER_ID,
         oldObject: { notificationSettings: settings },
-        newObject: { notificationSettings: after },
+        newObject: { notificationSettings: stored },
       })
     );
   });
@@ -347,14 +348,13 @@ describe("/api/internal/users/me/notification-settings", () => {
     mocks.updateNotificationSetting.mockResolvedValue({ before: settings, after: settings });
     const toggle = { type: "alert", surveyId: "a".repeat(128), enabled: false };
     expect((await send(PATCH_NOTIFICATIONS, "/notification-settings", "PATCH", toggle)).status).toBe(200);
-    expect(
-      (
-        await send(PATCH_NOTIFICATIONS, "/notification-settings", "PATCH", {
-          ...toggle,
-          surveyId: toggle.surveyId + "a",
-        })
-      ).status
-    ).toBe(400);
+    const response = await send(PATCH_NOTIFICATIONS, "/notification-settings", "PATCH", {
+      ...toggle,
+      surveyId: toggle.surveyId + "a",
+    });
+    expect(response.status).toBe(422);
+    expect((await response.json()).detail).toContain("128");
+    expect(mocks.updateNotificationSetting).toHaveBeenCalledTimes(1);
   });
 
   test.each([

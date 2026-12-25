@@ -19,6 +19,7 @@ import {
   problemBadRequest,
   problemForbidden,
   problemUnauthorized,
+  problemUnprocessableContent,
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { PASSWORD_RESET_DISABLED, WEBAPP_URL } from "@/lib/constants";
@@ -26,7 +27,11 @@ import { getUser } from "@/lib/user/service";
 import { requestSsoAccountDeletionEmail } from "@/modules/account/lib/better-auth-account-deletion-request";
 import { auth } from "@/modules/auth/lib/auth";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
-import type { TNotificationSettingPatchBody, TProfilePatchBody } from "../schemas";
+import {
+  MAX_NOTIFICATION_TARGET_LENGTH,
+  type TNotificationSettingPatchBody,
+  type TProfilePatchBody,
+} from "../schemas";
 import { updateOwnProfile } from "./profile";
 
 /**
@@ -100,12 +105,24 @@ export async function getNotificationSettingsOperation(context: TRequestContext)
   return successResponse(view.settings, { requestId: context.requestId });
 }
 
-/** `PATCH /api/internal/users/me/notification-settings`: flip one switch. Returns every switch. */
+/** `PATCH /api/internal/users/me/notification-settings`: flip one switch. */
 export async function updateNotificationSettingOperation({
   body,
   ...context
 }: TRequestContext & { body: TNotificationSettingPatchBody }): Promise<Response> {
   const { auditLog, requestId, instance } = context;
+  // The wrapper maps malformed CUIDs to 400. Report a field limit separately as 422.
+  const targetId = body.type === "alert" ? body.surveyId : body.organizationId;
+  if (
+    targetId.length > MAX_NOTIFICATION_TARGET_LENGTH ||
+    (body.expectedUserId && body.expectedUserId.length > MAX_NOTIFICATION_TARGET_LENGTH)
+  ) {
+    return problemUnprocessableContent(
+      requestId,
+      `Notification IDs cannot exceed ${MAX_NOTIFICATION_TARGET_LENGTH} characters.`,
+      { instance }
+    );
+  }
   const user = await requireCurrentUser(context);
   if (user instanceof Response) return user;
 

@@ -7,6 +7,6 @@ const BASE_PATH = "/api/internal/users/me/notification-settings";
 export const getNotificationSettings = ({ signal }: { signal?: AbortSignal } = {}) =>
   getApiData<TUserNotificationSettings>(BASE_PATH, { signal });
 
-/** Flip one switch. Answers with every switch, as stored. */
+/** Flip one switch. Email confirmations receive one switch, desktop settings receive the full view. */
 export const updateNotificationSetting = (toggle: TNotificationSettingPatchBody) =>
   sendApiRequest<TUserNotificationSettings>(BASE_PATH, { method: "PATCH", body: toggle });

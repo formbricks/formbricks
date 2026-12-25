@@ -11,7 +11,7 @@ export const ZProfilePatchBody = ZUserPersonalInfoUpdateInput.extend({
 }).strict();
 export type TProfilePatchBody = z.infer<typeof ZProfilePatchBody>;
 
-const MAX_NOTIFICATION_TARGET_LENGTH = 128;
+export const MAX_NOTIFICATION_TARGET_LENGTH = 128;
 export const ZNotificationTargetId = z.cuid2().max(MAX_NOTIFICATION_TARGET_LENGTH);
 
 /**
@@ -23,17 +23,17 @@ export const ZNotificationSettingPatchBody = z.discriminatedUnion("type", [
   z
     .object({
       type: z.literal("alert"),
-      surveyId: ZNotificationTargetId,
+      surveyId: z.cuid2(),
       enabled: z.boolean(),
-      expectedUserId: ZNotificationTargetId.optional(),
+      expectedUserId: z.cuid2().optional(),
     })
     .strict(),
   z
     .object({
       type: z.literal("organizationEmails"),
-      organizationId: ZNotificationTargetId,
+      organizationId: z.cuid2(),
       subscribed: z.boolean(),
-      expectedUserId: ZNotificationTargetId.optional(),
+      expectedUserId: z.cuid2().optional(),
     })
     .strict(),
 ]);

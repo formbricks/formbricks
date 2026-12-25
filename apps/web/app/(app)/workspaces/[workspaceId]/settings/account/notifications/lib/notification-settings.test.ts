@@ -29,9 +29,10 @@ const membership = (surveyIds: string[]) => ({
 describe("completeNotificationSettings", () => {
   test("gives every visible survey a value: stored, legacy, or off", () => {
     const stored = {
-      alert: { s1: true },
+      alert: { s1: true, s3: false },
       // Settings from before the `alert` key existed kept a per-survey object.
       s2: { responseFinished: true },
+      s3: { responseFinished: true },
       unsubscribedOrganizationIds: ["org9"],
     };
 
@@ -118,6 +119,25 @@ describe("updateNotificationSetting", () => {
       }),
       prisma
     );
+  });
+
+  test("an email opt-out neither activates legacy alerts nor loads the full settings list", async () => {
+    const before = {
+      alert: { s1: false, s2: true },
+      s1: { responseFinished: true },
+      legacy: { responseFinished: true },
+    };
+    db.$queryRaw.mockResolvedValue([{ notificationSettings: before }]);
+    db.membership.findFirst.mockResolvedValue({ organization: { name: "Org" } });
+    const result = await updateNotificationSetting("u1", {
+      type: "organizationEmails",
+      organizationId: "org1",
+      subscribed: false,
+      expectedUserId: "u1",
+    });
+    expect(result?.stored).toEqual({ ...before, unsubscribedOrganizationIds: ["org1"] });
+    expect(result?.after).toEqual({ alert: {}, unsubscribedOrganizationIds: ["org1"] });
+    expect(db.membership.findMany).not.toHaveBeenCalled();
   });
 
   test.each([

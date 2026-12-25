@@ -13,14 +13,27 @@ import type { Membership } from "../types";
 
 // A user can have a legacy per-survey responseFinished flag, an alert map, or neither.
 // Only a stored boolean true enables an alert. Keep hidden alerts out of the view, not out of storage.
-export const readNotificationSettings = (
-  stored: Partial<TUserNotificationSettings>
-): TUserNotificationSettings => {
+const storedSwitches = (stored: Partial<TUserNotificationSettings>): TUserNotificationSettings => {
   const alert = Object.fromEntries(
     Object.entries(stored.alert ?? {}).map(([id, value]) => [id, isStoredFlagEnabled(value)])
   );
+  const ids = stored.unsubscribedOrganizationIds;
+  return {
+    ...stored,
+    alert,
+    unsubscribedOrganizationIds: Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : [],
+  };
+};
+
+// Legacy flags are a read fallback only. Migrating them on a different switch's write could
+// start sending mail: the response pipeline reads only the modern alert map.
+export const readNotificationSettings = (
+  stored: Partial<TUserNotificationSettings>
+): TUserNotificationSettings => {
+  const { alert, unsubscribedOrganizationIds } = storedSwitches(stored);
   for (const [id, value] of Object.entries(stored)) {
     if (
+      !Object.hasOwn(alert, id) &&
       value &&
       typeof value === "object" &&
       "responseFinished" in value &&
@@ -29,7 +42,7 @@ export const readNotificationSettings = (
       alert[id] = true;
     }
   }
-  return { alert, unsubscribedOrganizationIds: stored.unsubscribedOrganizationIds ?? [] };
+  return { alert, unsubscribedOrganizationIds };
 };
 
 /** Every switch in the caller's view has an explicit boolean, including surveys with no stored alert. */
@@ -157,7 +170,7 @@ export const getNotificationSettingsView = async (
  * under the same user lock as automatic subscriptions, so one opt-out cannot undo the other. */
 export const updateNotificationSetting = async (
   userId: string,
-  toggle: TNotificationToggle
+  toggle: TNotificationToggle & { expectedUserId?: string }
 ): Promise<{
   before: Partial<TUserNotificationSettings>;
   after: TUserNotificationSettings;
@@ -172,11 +185,25 @@ export const updateNotificationSetting = async (
     const target = await getNotificationTarget(userId, toggle, visibilityReady, tx);
     if (!target) throw new AuthorizationError("Notification setting unavailable");
 
-    const stored = applyNotificationToggle(readNotificationSettings(before), toggle);
+    const stored = applyNotificationToggle(storedSwitches(before), toggle);
     await updateUser(userId, { notificationSettings: stored }, tx);
     return { before, stored };
   });
   if (!result) return null;
+
+  // Email confirmations only need the switch the user confirmed. Never return unrelated stored IDs.
+  if (toggle.expectedUserId) {
+    const after =
+      toggle.type === "alert"
+        ? { alert: { [toggle.surveyId]: result.stored.alert[toggle.surveyId] } }
+        : {
+            alert: {},
+            unsubscribedOrganizationIds: result.stored.unsubscribedOrganizationIds?.filter(
+              (id) => id === toggle.organizationId
+            ),
+          };
+    return { ...result, after };
+  }
 
   // The desktop PATCH response still carries every visible switch. Keep that list outside the lock.
   const memberships = await getNotificationMemberships(userId, visibilityReady);
