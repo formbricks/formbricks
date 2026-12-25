@@ -1,5 +1,7 @@
 import type { TSurveyProps } from "@/bridge/types";
 import type { TTargetingSurvey, TWorkspaceState, TWorkspaceStateSurvey } from "@/types/config";
+import type { TDebugFetchError } from "@/types/debug";
+import type { Result } from "@/types/error";
 
 /**
  * Where the web build plugs its web-only rules into the code both builds share: show conditions, visit
@@ -35,6 +37,14 @@ export interface TWebExtensions {
   onUserReset?: () => void;
   /** For every tracked action, before the surveys it triggers (the old creative actions). */
   onActionTracked?: (actionName: string) => void;
+  /**
+   * The full survey's fetch, before it shows: the web build adds the earlier answers of the response this
+   * browser has in progress (Finish later, ADR 0119), and an error there skips the survey like a failed fetch.
+   */
+  onSurveyFetch?: (
+    surveyId: string,
+    fetching: Promise<Result<TWorkspaceStateSurvey, TDebugFetchError>>
+  ) => Promise<Result<TWorkspaceStateSurvey, TDebugFetchError>>;
   /**
    * The show conditions: once when a trigger fires (`"trigger"`) and again right before the survey shows
    * (`"beforeShow"`). Without the hook every survey passes.

@@ -28,7 +28,16 @@ const SAVED_DATA: TLevel = {
       known: ["expiresAt", "data"],
       nested: {
         data: {
-          known: ["userId", "contactId", "segments", "displays", "responses", "lastDisplayAt", "language"],
+          known: [
+            "userId",
+            "contactId",
+            "segments",
+            "displays",
+            "responses",
+            "lastDisplayAt",
+            "language",
+            "responsesInProgress",
+          ],
         },
       },
     },

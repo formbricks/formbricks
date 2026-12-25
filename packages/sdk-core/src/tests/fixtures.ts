@@ -162,6 +162,7 @@ const TARGETING_FIELDS = [
   "showConditions",
   "interactionRefresh",
   "workspaceOverwrites",
+  "finishLater",
 ] as const;
 
 /** A survey as the Targeting list carries it. */

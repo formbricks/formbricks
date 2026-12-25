@@ -117,6 +117,7 @@ const TARGETING_FIELDS = new Set([
   "showConditions",
   "interactionRefresh",
   "workspaceOverwrites",
+  "finishLater",
 ]);
 
 /** The Targeting list of a workspace state: the same envelope, its surveys without content. */
@@ -156,10 +157,13 @@ export const createFakeServer = ({
   workspace,
   user = makeUserState(),
   hasTargetingList = false,
+  continuation,
 }: {
   workspace: TWorkspaceState;
   user?: TUserState;
   hasTargetingList?: boolean;
+  /** What `survey-continuations` answers (Finish later). */
+  continuation?: Record<string, unknown>;
 }) => {
   const requests: { method: string; url: string; body?: string }[] = [];
   const fetch = (
@@ -189,11 +193,15 @@ export const createFakeServer = ({
     if (method === "POST" && input.endsWith("/user")) {
       return Promise.resolve(new Response(JSON.stringify({ data: { state: user } }), { status: 200 }));
     }
+    if (continuation && method === "POST" && input.endsWith("/survey-continuations")) {
+      return Promise.resolve(new Response(JSON.stringify({ data: continuation }), { status: 200 }));
+    }
     return Promise.resolve(new Response("{}", { status: 404 }));
   };
   const hasRoute = (url: string, method: string): boolean =>
     url.includes("/environment") ||
     (method === "POST" && url.endsWith("/user")) ||
+    (!!continuation && url.endsWith("/survey-continuations")) ||
     (hasTargetingList && (url.includes("/targeting") || url.includes("/surveys/")));
   return { fetch, requests };
 };

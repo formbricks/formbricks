@@ -11,12 +11,14 @@ import {
   handleCreativeDismiss,
   handlePopupClick,
   reconcileCreatives,
+  settleCreativeShow,
 } from "@/web/creatives";
+import { handleResponseSaved, receiveInProgressCookies } from "@/web/finish-later";
 import type { TPageFacts, TVisitEvent, TWebCommandArgs, TWebDevice } from "@/web/messages";
 import { runNoCodeAction } from "@/web/no-code";
 import { getPageFacts, setDevice, setPageFacts, setStoredValues } from "@/web/page";
 import { checkPageUrl } from "@/web/page-url";
-import { handlePopupClosed, handlePopupLanguage, handlePopupShown } from "@/web/popups";
+import { handlePopupClosed, handlePopupLanguage, handlePopupShown, watchPopupSurvey } from "@/web/popups";
 import { receiveVisitEvent } from "@/web/visit";
 
 /**
@@ -102,6 +104,7 @@ const receiveWebStart = (message: Record<string, unknown>): void => {
     if (storedValue !== undefined) stored[key] = storedValue;
   }
   setStoredValues(stored);
+  receiveInProgressCookies(toRecord(message.inProgress));
 };
 
 const receiveVisit = (message: Record<string, unknown>): void => {
@@ -139,6 +142,15 @@ const webEvents: Record<string, (message: Record<string, unknown>) => void> = {
     if (typeof message.id === "string" && typeof message.language === "string") {
       handlePopupLanguage(message.id, message.language);
     }
+  },
+  "survey.responseSaved": (message) => {
+    if (typeof message.id !== "string") return;
+    handleResponseSaved(message.id, message);
+    watchPopupSurvey(message.type, message.id);
+  },
+  // It saves no display, so this says that a creative's press opened it.
+  "survey.continued": (message) => {
+    if (typeof message.id === "string") settleCreativeShow(message.id, true);
   },
 };
 

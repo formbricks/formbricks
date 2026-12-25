@@ -3,6 +3,7 @@ import { Config } from "@/lib/common/config";
 import { getActiveState } from "@/lib/workspace/active-state";
 import type { TWorkspaceStateSettings, TWorkspaceStateSurvey } from "@/types/config";
 import { takeCreativeOpener } from "@/web/creatives";
+import { getFinishLaterProps } from "@/web/finish-later";
 import { getOpeningPopupId } from "@/web/popups";
 import { getVisitSnapshot } from "@/web/visit-store";
 
@@ -44,6 +45,7 @@ export const extendSurveyProps = (
     visit: getVisitSnapshot() ?? undefined,
     // Only the web SDK passes it: an app survey on a web page is the one with a page font to take.
     pageFont: getPageFont(settings, survey),
+    ...getFinishLaterProps(survey),
     recaptchaSiteKey,
     isSpamProtectionEnabled: Boolean(recaptchaSiteKey && survey.recaptcha?.enabled),
   };

@@ -120,23 +120,23 @@ export const waitAndFetch = (
   timeoutStack.add(event, timeoutId);
 
   if (survey && needsFetch) {
-    void new ApiClient({ appUrl: config.appUrl, workspaceId: config.workspaceId, isDebug: isDebugEnabled() })
-      .getSurvey(survey.id)
-      .then((fetched) => {
-        // Called off while the fetch was out: the entry left the stack, and whoever called it off
-        // released what it held.
-        if (!isScheduled(timeoutId)) {
-          onCalledOff?.();
-          return;
-        }
-        if (!fetched.ok) {
-          timeoutStack.remove(timeoutId);
-          onFetchFailed(fetched.error);
-          return;
-        }
-        fullSurvey = fetched.data;
-        readyIfDone();
-      });
+    const { appUrl, workspaceId } = config;
+    const fetching = new ApiClient({ appUrl, workspaceId, isDebug: isDebugEnabled() }).getSurvey(survey.id);
+    void (getExtensions().onSurveyFetch?.(survey.id, fetching) ?? fetching).then((fetched) => {
+      // Called off while the fetch was out: the entry left the stack, and whoever called it off
+      // released what it held.
+      if (!isScheduled(timeoutId)) {
+        onCalledOff?.();
+        return;
+      }
+      if (!fetched.ok) {
+        timeoutStack.remove(timeoutId);
+        onFetchFailed(fetched.error);
+        return;
+      }
+      fullSurvey = fetched.data;
+      readyIfDone();
+    });
   }
   return timeoutId;
 };
@@ -328,6 +328,10 @@ export const forgetClosedShows = (): void => {
 
 /** Whether a show that ended may still report back: a logout or user switch forgets them all. */
 export const isClosedShow = (id: string): boolean => closedShows.has(id);
+
+/** The survey of a show that is open, or closed but may still report back. */
+export const getShowSurveyId = (id: string): string | undefined =>
+  (openShows.get(id) ?? closedShows.get(id))?.surveyId;
 
 export const hasOpenShows = (): boolean => openShows.size > 0;
 

@@ -104,8 +104,12 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * Raised to 37,800 by Identify conflict recovery (ENG-3728; 37,686 B gz, same margin, to the next 100): the
  * SDK reports conflicts to the website and doesn't replay attribute writes whose outcome it can't confirm
  * (~470 B).
+ *
+ * Raised to 39,300 by Finish later on websites (ENG-8577; 39,248 B gz, same margin, to the next 100): keeping
+ * a response's key in the saved data or a session cookie, moving its end, and fetching the earlier answers
+ * beside the survey (~1,550 B).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 37_800;
+const WEB_SHELL_MAX_GZIP_BYTES = 39_300;
 
 /**
  * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0110): 4,444 B gz when it moved out of the shell,

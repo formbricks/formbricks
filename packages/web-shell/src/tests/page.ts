@@ -36,6 +36,11 @@ export const lastRender = (renderer: TFakeRenderer) => {
     onDisplayCreated: () => void;
     onResponseCreated: (responseId?: string) => void;
     onFinished: (responseId?: string) => void;
+    onResponseSaved: (save: {
+      responseId: string;
+      continueKey?: string;
+      finished: boolean;
+    }) => Promise<boolean>;
     onClose: () => void;
   };
 };
@@ -70,6 +75,8 @@ export const resetPage = (): void => {
   vi.unstubAllGlobals();
   localStorage.clear();
   sessionStorage.clear();
+  for (const cookie of document.cookie.split("; "))
+    document.cookie = `${cookie.split("=")[0]}=; Max-Age=0; Path=/`;
   document.head.replaceChildren();
   document.body.replaceChildren();
   delete window.formbricksSurveys;
@@ -83,13 +90,15 @@ export const openPage = async ({
   user,
   saved = null,
   hasTargetingList = false,
+  continuation,
 }: {
   workspace: TWorkspaceState;
   user?: TUserState;
   saved?: string | null;
   hasTargetingList?: boolean;
+  continuation?: Record<string, unknown>;
 }) => {
-  const server = createFakeServer({ workspace, user, hasTargetingList });
+  const server = createFakeServer({ workspace, user, hasTargetingList, continuation });
   vi.stubGlobal("fetch", vi.fn(server.fetch));
   if (saved !== null) localStorage.setItem("formbricks-js", saved);
 

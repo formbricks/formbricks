@@ -128,6 +128,9 @@ export interface TWorkspaceStateSurvey {
     onResponse: boolean;
     onFinished: boolean;
   };
+  // Finish later, on the Targeting list only while it is on (ENG-8577). `duration` is one of
+  // `FINISH_LATER_DURATIONS` in @formbricks/types, or a newer one.
+  finishLater?: { enabled: boolean; duration: string };
   // Compiled survey custom CSS (ENG-3552). Forwarded to the renderer untouched; absent when the
   // survey has none or the server withholds it.
   customCss?: TCustomCssCompiled;
@@ -153,6 +156,7 @@ export type TTargetingSurvey = Pick<
   | "showConditions"
   | "interactionRefresh"
   | "workspaceOverwrites"
+  | "finishLater"
 >;
 
 export interface TWorkspaceStateSettings {
@@ -191,6 +195,16 @@ export interface TWorkspaceState {
   };
 }
 
+/** A response this browser can continue (Finish later, ADR 0119). Web build only. */
+export interface TResponseInProgress {
+  surveyId: string;
+  /** Proves to the server that this browser gave the earlier answers. Never log it. */
+  key: string;
+  expiresAt: string;
+  /** What `expiresAt` counts from, so a time the creator changed moves it. */
+  lastAnsweredAt: string;
+}
+
 export interface TUserState {
   expiresAt: Date | null;
   data: {
@@ -201,6 +215,7 @@ export interface TUserState {
     responses: string[];
     lastDisplayAt: Date | null;
     language?: string;
+    responsesInProgress?: TResponseInProgress[];
   };
 }
 

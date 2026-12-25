@@ -443,15 +443,19 @@ describe("ResponseQueue", () => {
         data: { id: "newid", continueKey: "newid.k", quotaFull: false },
       });
       await queue.sendResponse(partial);
-      expect(onResponseSaved).toHaveBeenLastCalledWith({ continueKey: "newid.k", finished: false });
+      expect(onResponseSaved).toHaveBeenLastCalledWith({
+        responseId: "newid",
+        continueKey: "newid.k",
+        finished: false,
+      });
 
       surveyState.responseId = "newid";
       apiMock.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
       await queue.sendResponse(partial);
-      expect(onResponseSaved).toHaveBeenLastCalledWith({ finished: false });
+      expect(onResponseSaved).toHaveBeenLastCalledWith({ responseId: "newid", finished: false });
 
       await queue.sendResponse(responseUpdate);
-      expect(onResponseSaved).toHaveBeenLastCalledWith({ finished: true });
+      expect(onResponseSaved).toHaveBeenLastCalledWith({ responseId: "newid", finished: true });
       expect(onResponseSaved).toHaveBeenCalledTimes(3);
     });
 
@@ -461,7 +465,7 @@ describe("ResponseQueue", () => {
 
       await queue.sendResponse(partial);
 
-      expect(onResponseSaved).toHaveBeenCalledWith({ finished: true });
+      expect(onResponseSaved).toHaveBeenCalledWith({ responseId: "newid", finished: true });
     });
 
     test("says nothing about a save that failed", async () => {

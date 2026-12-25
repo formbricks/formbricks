@@ -559,11 +559,12 @@ export class ResponseQueue {
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     try {
       let response;
+      let { responseId } = state;
       let continueKey: string | undefined;
-      if (state.responseId !== null) {
+      if (responseId !== null) {
         response = await this.api.updateResponse({
           ...responseUpdate,
-          responseId: state.responseId,
+          responseId,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
           pinAuthToken: state.pinAuthToken || null,
           inviteToken: state.inviteToken ?? undefined,
@@ -598,7 +599,8 @@ export class ResponseQueue {
         }
 
         continueKey = response.data.continueKey;
-        state.updateResponseId(response.data.id);
+        responseId = response.data.id;
+        state.updateResponseId(responseId);
         state.disableBootstrapResponseCreate();
         if (state === this.surveyState) {
           this.config.onResponseCreated?.(response.data.id);
@@ -609,6 +611,7 @@ export class ResponseQueue {
       if (state === this.surveyState) {
         const isEndedByQuota = response.data.quotaFull && response.data.quota.action === "endSurvey";
         this.reportSave({
+          responseId,
           ...(continueKey && { continueKey }),
           finished: responseUpdate.finished || isEndedByQuota,
         });

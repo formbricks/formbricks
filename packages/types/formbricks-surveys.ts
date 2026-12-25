@@ -145,6 +145,7 @@ export interface SurveyModalProps extends SurveyBaseProps {
 
 /** One stored save, as `onResponseSaved` reports it. */
 export interface TSurveyResponseSave {
+  responseId: string;
   /** Only from the save that created the response, when the server gave a key. Never log it. */
   continueKey?: string;
   /** This save finished the response, or a quota it filled ended the survey. */

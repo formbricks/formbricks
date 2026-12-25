@@ -1,4 +1,4 @@
-import type { TSurveyProps } from "@formbricks/sdk-core/web";
+import type { TSurveyProps, TWebToCore } from "@formbricks/sdk-core/web";
 import { log } from "@/lib/logger";
 import { executeRecaptcha, loadRecaptchaScript } from "@/lib/recaptcha";
 import { loadRenderer, removeSurveyFromPage, setRendererAppearance } from "@/lib/renderer";
@@ -10,7 +10,19 @@ import { loadRenderer, removeSurveyFromPage, setRendererAppearance } from "@/lib
 export type TSurveyAnswer =
   | { type: "survey.displayCreated" | "survey.closed"; id: string }
   | { type: "survey.responseCreated" | "survey.finished"; id: string; responseId?: string }
-  | { type: "survey.failed"; id: string; reason: string };
+  | { type: "survey.failed"; id: string; reason: string }
+  | Extract<TWebToCore, { type: "survey.continued" | "survey.responseSaved" }>;
+
+type TSavedMessage = Extract<TWebToCore, { type: "survey.responseSaved" }>;
+
+/** The renderer's saves waiting for SDK Core's `survey.keyKept`, by show. */
+const waitingSaves = new Map<string, (isKept: boolean) => void>();
+
+/** `survey.keyKept`: tells the renderer whether this browser can continue the response later. */
+export const settleKeyKept = (id: string, isKept: boolean): void => {
+  waitingSaves.get(id)?.(isKept);
+  waitingSaves.delete(id);
+};
 
 /**
  * The survey renderer, with reCAPTCHA first for a spam-protected survey: without it no response could be
@@ -40,6 +52,11 @@ export const getSurveyAnswerCallbacks = (
   onFinished: (responseId?: string) => {
     answer({ type: "survey.finished", id, responseId });
   },
+  onResponseSaved: (save: Omit<TSavedMessage, "type" | "id">) =>
+    new Promise<boolean>((resolve) => {
+      waitingSaves.set(id, resolve);
+      answer({ type: "survey.responseSaved", id, ...save });
+    }),
   getSetIsResponseSendingFinished: () => undefined,
   getRecaptchaToken: () => executeRecaptcha(props.recaptchaSiteKey),
 });
@@ -115,6 +132,7 @@ export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) =>
           end(id, { type: "survey.closed", id });
         },
       });
+      if (props.continuedResponse) answer({ type: "survey.continued", id });
     } catch (error) {
       log("error", `The Formbricks survey renderer failed: ${String(error)}`);
       removeSurveyFromPage();

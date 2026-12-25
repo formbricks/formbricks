@@ -94,3 +94,16 @@ describe("createSurveyDisplay: the focus after a survey a press opened", () => {
     expect(document.activeElement).toBe(document.body);
   });
 });
+
+describe("createSurveyDisplay: a survey that continues a response", () => {
+  test("says so once it is drawn, since no display will", async () => {
+    const answer = vi.fn();
+    const continuedResponse = { id: "response-1" };
+    await createSurveyDisplay(answer).show("show-1", { ...props(), continuedResponse });
+    expect(answer.mock.calls).toEqual([[{ type: "survey.continued", id: "show-1" }]]);
+
+    answer.mockClear();
+    await createSurveyDisplay(answer).show("show-2", props());
+    expect(answer).not.toHaveBeenCalled();
+  });
+});
