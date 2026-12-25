@@ -22,6 +22,7 @@ import {
   type TLegacyQuestions,
   seedHiddenField,
   seedPublishedSurvey,
+  seedResponse,
 } from "./utils/seed";
 import { openSeededSurveyInEditor } from "./utils/seeded-editor";
 
@@ -47,7 +48,7 @@ const seedSurvey = async (users: Parameters<typeof createSurveyOwner>[0]) => {
     elements: questions as unknown as TLegacyQuestions,
   });
   await seedHiddenField({ workspaceId, surveyId, name: "source_code" });
-  return { surveyId, questions };
+  return { user, workspaceId, surveyId, questions };
 };
 
 /** Answers the first question, waits until it is stored, and leaves the page. */
@@ -152,6 +153,53 @@ test.describe("Finish a survey link later", () => {
     await page.unroute(CONTINUE_ROUTE);
     await tryAgain.click();
     await expect(answerBox(page, second)).toBeVisible({ timeout: CARD_TIMEOUT });
+  });
+
+  test("deleting a response in progress warns first, one or several, and its respondent then starts empty", async ({
+    page,
+    users,
+  }) => {
+    const { user, workspaceId, surveyId, questions } = await seedSurvey(users);
+    const [first] = questions;
+    await seedResponse({ surveyId, data: { [first.id]: "Finished long ago" } });
+    await answerFirstAndLeave(page, `/s/${surveyId}`, surveyId, first);
+
+    await user.login();
+    await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/responses`);
+    const table = page.getByTestId("response-table");
+    const inProgressRow = table.getByRole("row").filter({ hasText: "Customer research" });
+    const finishedRow = table.getByRole("row").filter({ hasText: "Finished long ago" });
+    const bulkDelete = page.getByRole("button", { name: "Delete", exact: true });
+    const dialog = page.getByRole("dialog").filter({ hasText: "This action cannot be undone" });
+    const warning = dialog.getByText(/in progress/);
+
+    await test.step("bulk delete warns only when the selection holds the response in progress", async () => {
+      await clickUntilVisible(finishedRow.getByRole("checkbox"), bulkDelete);
+      await bulkDelete.click();
+      await expect(dialog.getByRole("button", { name: /^Delete/ })).toBeEnabled();
+      await expect(warning).toHaveCount(0);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+
+      await inProgressRow.getByRole("checkbox").click();
+      await bulkDelete.click();
+      await expect(warning).toHaveText(/^At least one of these responses is in progress\./);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+    });
+
+    await test.step("the response card warns, and still deletes", async () => {
+      const deleteResponse = page.getByRole("button", { name: "Delete response" });
+      await clickUntilVisible(inProgressRow, deleteResponse);
+      await deleteResponse.click();
+      await expect(warning).toHaveText(/^This response is in progress\./);
+      await dialog.getByRole("button", { name: "Delete response" }).click();
+      await expect(inProgressRow).toHaveCount(0);
+      await expect(finishedRow).toHaveCount(1);
+    });
+
+    await test.step("the respondent's next visit starts empty", async () => {
+      await page.goto(`/s/${surveyId}`);
+      await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+    });
   });
 
   test("a survey embedded in another website continues there", async ({ browser, users }, testInfo) => {

@@ -10,20 +10,19 @@ import { TTag } from "@formbricks/types/tags";
 import { TUser, TUserLocale } from "@formbricks/types/user";
 import type { TOutcomeActions } from "@/modules/analysis/response-outcome/lib/outcome";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { useInProgressWarning } from "@/modules/finish-later/hooks/use-in-progress-warning";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { Alert, AlertTitle } from "@/modules/ui/components/alert";
 import { DecrementQuotasCheckbox } from "@/modules/ui/components/decrement-quotas-checkbox";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
-import { useIsHydrated } from "@/modules/ui/hooks/use-is-hydrated";
 import { ResponseTagsWrapper } from "./components/ResponseTagsWrapper";
 import { SingleResponseCardBody } from "./components/SingleResponseCardBody";
 import { SingleResponseCardHeader } from "./components/SingleResponseCardHeader";
 import { deleteResponse, getResponseCard } from "./lib/api-client";
 import { getResponseCardRows, hasEndedBeforeFirstQuestion } from "./lib/card-rows";
-import { isSubmissionTimeMoreThan5Minutes } from "./util";
 
 export interface SingleResponseCardHeaderRenderProps {
   onDeleteClick: () => void;
-  canResponseBeDeleted: boolean;
 }
 
 interface SingleResponseCardProps {
@@ -57,12 +56,14 @@ export const SingleResponseCard = ({
   const hasQuotas = (response?.quotas && response.quotas.length > 0) ?? false;
   const [decrementQuotas, setDecrementQuotas] = useState(hasQuotas);
   const { t } = useTranslation();
-  const isHydrated = useIsHydrated();
-  const canResponseBeDeleted =
-    response.finished || (isHydrated && isSubmissionTimeMoreThan5Minutes(response.updatedAt));
   const workspaceId = survey.workspaceId;
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const deleteWarning = useInProgressWarning({
+    surveyId: survey.id,
+    responseIds: [response.id],
+    isOpen: deleteDialogOpen,
+  });
 
   // What each question shows: an answer, a skipped or aborted run, or Not shown (ENG-6936). A
   // response that ended before the first question never showed the welcome card either (ENG-7030).
@@ -121,12 +122,10 @@ export const SingleResponseCard = ({
         {renderHeader ? (
           renderHeader({
             onDeleteClick: () => setDeleteDialogOpen(true),
-            canResponseBeDeleted,
           })
         ) : (
           <SingleResponseCardHeader
             pageType="response"
-            canResponseBeDeleted={canResponseBeDeleted}
             response={response}
             survey={survey}
             user={user}
@@ -163,10 +162,16 @@ export const SingleResponseCard = ({
           deleteWhat={t("common.mid_sentence.response")}
           onDelete={handleDeleteResponse}
           isDeleting={isDeleting}
+          disabled={deleteWarning.isChecking}
           text={t("workspace.surveys.responses.delete_response_confirmation")}>
           {/* ADR 0078: the invite goes with its response, so its link stops working. */}
           {response.inviteId && (
             <p className="mt-2">{t("workspace.surveys.responses.delete_response_invite_notice")}</p>
+          )}
+          {deleteWarning.text && (
+            <Alert variant="warning" alertRole="status" className="mt-2">
+              <AlertTitle>{deleteWarning.text}</AlertTitle>
+            </Alert>
           )}
           {hasQuotas && (
             <DecrementQuotasCheckbox

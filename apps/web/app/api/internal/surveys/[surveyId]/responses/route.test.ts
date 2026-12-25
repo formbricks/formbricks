@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { DatabaseError } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import { IN_PROGRESS_CHECK_MAX_RESPONSES } from "@/modules/finish-later/lib/limits";
 import { POST as COUNT } from "./counts/route";
+import { POST as CHECK } from "./in-progress-checks/route";
 import { POST as QUERY } from "./queries/route";
 import { SURVEY_RESPONSES_QUERY_MAX_LIMIT, SURVEY_RESPONSES_QUERY_MAX_OFFSET } from "./schemas";
 
@@ -14,12 +16,16 @@ const mocks = vi.hoisted(() => ({
   queueAuditEvent: vi.fn(),
   getResponses: vi.fn(),
   getResponseCountBySurveyId: vi.fn(),
+  hasResponseInProgress: vi.fn(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can, assertCan: vi.fn() }));
 vi.mock("@/lib/response/service", () => ({
   getResponses: mocks.getResponses,
   getResponseCountBySurveyId: mocks.getResponseCountBySurveyId,
+}));
+vi.mock("@/modules/finish-later/lib/responses-in-progress", () => ({
+  hasResponseInProgress: mocks.hasResponseInProgress,
 }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
@@ -83,7 +89,7 @@ const revivedFilterCriteria = { ...filterCriteria, createdAt: { min: WINDOW_MIN,
 
 const post = (
   handler: typeof QUERY,
-  resource: "queries" | "counts",
+  resource: "queries" | "counts" | "in-progress-checks",
   body: unknown,
   {
     surveyId = SURVEY_ID,
@@ -103,6 +109,8 @@ const queryResponses = (body: unknown, options?: Parameters<typeof post>[3]) =>
   post(QUERY, "queries", body, options);
 const countResponses = (body: unknown, options?: Parameters<typeof post>[3]) =>
   post(COUNT, "counts", body, options);
+const checkInProgress = (body: unknown, options?: Parameters<typeof post>[3]) =>
+  post(CHECK, "in-progress-checks", body, options);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -111,6 +119,7 @@ beforeEach(() => {
   mocks.applyRateLimit.mockResolvedValue(undefined);
   mocks.getResponses.mockResolvedValue([storedResponse]);
   mocks.getResponseCountBySurveyId.mockResolvedValue(42);
+  mocks.hasResponseInProgress.mockResolvedValue(true);
 });
 
 describe("POST /api/internal/surveys/{surveyId}/responses/queries", () => {
@@ -286,6 +295,52 @@ describe("POST /api/internal/surveys/{surveyId}/responses/counts", () => {
     mocks.getResponseCountBySurveyId.mockRejectedValue(new DatabaseError("connection reset"));
 
     const response = await countResponses({});
+
+    expect(response.status).toBe(500);
+    expect(JSON.stringify(await response.json())).not.toContain("connection reset");
+  });
+});
+
+describe("POST /api/internal/surveys/{surveyId}/responses/in-progress-checks", () => {
+  const responseIds = [RESPONSE_ID];
+  const idsOf = (length: number) =>
+    Array.from({ length }, (_, index) => `clresp${String(index).padStart(19, "0")}`);
+
+  test("answers yes or no and nothing else about the responses", async () => {
+    const response = await checkInProgress({ responseIds });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect((await response.json()).data).toEqual({ hasResponseInProgress: true });
+    expect(mocks.hasResponseInProgress).toHaveBeenCalledWith({ surveyId: SURVEY_ID, responseIds });
+  });
+
+  test("asks survey.response_read on the survey, and reads nothing for a caller without it", async () => {
+    mocks.can.mockResolvedValue(false);
+
+    expect((await checkInProgress({ responseIds })).status).toBe(403);
+    expect(mocks.can).toHaveBeenCalledWith(actor, "survey.response_read", { type: "survey", id: SURVEY_ID });
+    expect(mocks.hasResponseInProgress).not.toHaveBeenCalled();
+  });
+
+  test("takes as many responses as its cap", async () => {
+    expect((await checkInProgress({ responseIds: idsOf(IN_PROGRESS_CHECK_MAX_RESPONSES) })).status).toBe(200);
+  });
+
+  test.each([
+    ["no responses", { responseIds: [] }],
+    ["more responses than its cap", { responseIds: idsOf(IN_PROGRESS_CHECK_MAX_RESPONSES + 1) }],
+    ["an ID that is none", { responseIds: ["../x"] }],
+    ["an unknown body key", { responseIds, all: true }],
+  ])("rejects %s with 400", async (_name, body) => {
+    expect((await checkInProgress(body)).status).toBe(400);
+    expect(mocks.hasResponseInProgress).not.toHaveBeenCalled();
+  });
+
+  test("a failed check is mapped, not leaked", async () => {
+    mocks.hasResponseInProgress.mockRejectedValue(new DatabaseError("connection reset"));
+
+    const response = await checkInProgress({ responseIds });
 
     expect(response.status).toBe(500);
     expect(JSON.stringify(await response.json())).not.toContain("connection reset");
