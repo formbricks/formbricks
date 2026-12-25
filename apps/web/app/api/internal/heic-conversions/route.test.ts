@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { HEIC_CONVERSION_BODY_LIMIT_BYTES, HEIC_CONVERSION_MAX_BASE64_LENGTH } from "./lib/constants";
 import { POST } from "./route";
 
@@ -14,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   can: vi.fn(),
   assertCan: vi.fn(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
   queueAuditEvent: vi.fn(),
 }));
 

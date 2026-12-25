@@ -9,6 +9,7 @@ import {
 } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS, SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { DELETE, PATCH } from "./[contactAttributeKeyId]/route";
 import { POST } from "./route";
 import {
@@ -18,10 +19,10 @@ import {
 } from "./schemas";
 
 const mocks = vi.hoisted(() => ({
-  assertCan: vi.fn(),
+  assertCan: vi.fn<typeof import("@/lib/authorization").assertCan>(),
   getSession: vi.fn(),
   resolveWorkspace: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
   queueAuditEvent: vi.fn(),
   capturePostHogEvent: vi.fn(),
   getIsContactsEnabled: vi.fn(),

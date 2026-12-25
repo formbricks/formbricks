@@ -3,15 +3,16 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AuthorizationError, ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { TagError } from "@/modules/workspaces/settings/types/tag";
 import { POST } from "./route";
 import { TAG_NAME_MAX_LENGTH } from "./schemas";
 
 const mocks = vi.hoisted(() => ({
-  assertCan: vi.fn(),
+  assertCan: vi.fn<typeof import("@/lib/authorization").assertCan>(),
   getSession: vi.fn(),
   resolveWorkspace: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
   queueAuditEvent: vi.fn(),
   createTag: vi.fn(),
 }));

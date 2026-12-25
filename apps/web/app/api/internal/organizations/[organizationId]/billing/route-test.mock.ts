@@ -26,7 +26,8 @@ export const billingMocks = {
   addOptimisticBillingFeature: vi.fn(),
   applySetupCheckoutUpgrade: vi.fn(),
   changeExtraWorkspaces: vi.fn(),
-  createPaidPlanCheckoutSession: vi.fn(),
+  createPaidPlanCheckoutSession:
+    vi.fn<typeof import("@/modules/ee/billing/lib/organization-billing").createPaidPlanCheckoutSession>(),
   createProTrialSubscription: vi.fn(),
   ensureCloudStripeSetupForOrganization: vi.fn(),
   ensureStripeCustomerForOrganization: vi.fn(),

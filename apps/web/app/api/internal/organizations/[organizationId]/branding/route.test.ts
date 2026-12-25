@@ -3,14 +3,15 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS, SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { PATCH } from "./route";
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
   queueAuditEvent: vi.fn(),
-  capturePostHogEvent: vi.fn(),
+  capturePostHogEvent: vi.fn<typeof import("@/lib/posthog").capturePostHogEvent>(),
   getOrganization: vi.fn(),
   getRemoveBrandingPermission: vi.fn(),
   getOrganizationBranding: vi.fn(),
@@ -127,7 +128,7 @@ describe("PATCH /api/internal/organizations/{organizationId}/branding", () => {
     await patch({ linkSurveyBranding: false, inAppSurveyBranding: false, emailBranding: false });
 
     expect(
-      mocks.capturePostHogEvent.mock.calls.map(([, event, props]) => [event, props.branding_type])
+      mocks.capturePostHogEvent.mock.calls.map(([, event, props]) => [event, props?.branding_type])
     ).toEqual([
       ["remove_branding_enabled", "link"],
       ["remove_branding_enabled", "in_app"],

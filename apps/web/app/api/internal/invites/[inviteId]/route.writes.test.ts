@@ -8,6 +8,7 @@ import {
 } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { POST as RESEND } from "./emails/route";
 import { DELETE } from "./route";
 import { POST as SHARE_LINK } from "./share-links/route";
@@ -19,9 +20,9 @@ import { POST as SHARE_LINK } from "./share-links/route";
  */
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
   getInvite: vi.fn(),
   getMembershipByUserIdOrganizationId: vi.fn(),
   getInviteAuditSnapshot: vi.fn(),
@@ -33,7 +34,7 @@ const mocks = vi.hoisted(() => ({
   sendInviteMemberEmail: vi.fn(),
   reserveInviteRateLimit: vi.fn(),
   settleInviteRateLimit: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   inviteDisabled: false,
 }));
 

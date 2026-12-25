@@ -6,8 +6,12 @@ import {
   NO_CONTACTS_IN_SEGMENT_ERROR_CODE,
   SEGMENT_SURVEY_WORKSPACE_MISMATCH_ERROR_CODE,
 } from "@/modules/ee/contacts/lib/personal-link-errors";
+import type { TCreateSurveyInvitesResult } from "@/modules/survey-invites/lib/service";
 import { POST } from "./route";
 import type { TSurveySegmentInvitesResource } from "./schemas";
+
+type TInviteBatch = { rows: { contact: { id: string }; expiresAt?: string }[] };
+type TInviteResult = ReturnType<typeof madeFor> | Extract<TCreateSurveyInvitesResult, { ok: false }>;
 
 const mocks = vi.hoisted(() => ({
   can: vi.fn(),
@@ -17,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   resolveSurveyActorContext: vi.fn(),
   getSegmentContactsForWorkspace: vi.fn(),
   getSurveyInviteSurvey: vi.fn(),
-  createSurveyInvites: vi.fn(),
+  createSurveyInvites: vi.fn<(input: TInviteBatch) => Promise<TInviteResult>>(),
   reserveRateLimitUsage: vi.fn(),
   settleRateLimitUsage: vi.fn(),
 }));
@@ -68,8 +72,8 @@ const contact = (index: number, attributes: Record<string, string> = {}) => ({
 });
 
 /** What `createSurveyInvites` returns for the rows it was given: one new invite per row. */
-const madeFor = (input: { rows: { contact: { id: string }; expiresAt?: string }[] }) => ({
-  ok: true,
+const madeFor = (input: TInviteBatch) => ({
+  ok: true as const,
   invites: input.rows.map((row) => ({
     created: true,
     invite: {

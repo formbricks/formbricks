@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   getWorkspaces: vi.fn(),
   setOrgDefault: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   signUpload: vi.fn(),
 }));
 

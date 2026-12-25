@@ -8,6 +8,7 @@ import {
 } from "@formbricks/types/errors";
 import { SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import {
   RESTRICTED_SURVEY_IN_SEGMENT_MESSAGE,
   SegmentRuleRefusedError,
@@ -15,10 +16,10 @@ import {
 import { POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
   queueAuditEvent: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
   getWorkspaceIdFromSurveyId: vi.fn(),
   getOrganizationIdFromWorkspaceId: vi.fn(),
   copySurveyToOtherWorkspace: vi.fn(),
@@ -180,8 +181,8 @@ describe("POST /api/internal/surveys/{surveyId}/copies", () => {
     ["target", TARGET_WORKSPACE_ID],
   ])("refuses a caller who can't write the %s workspace", async (_label, workspaceId) => {
     mocks.can.mockImplementation(
-      async (_actor, action: string, resource: { id: string }) =>
-        !(action === "workspace.write" && resource.id === workspaceId)
+      async (_actor, action, resource) =>
+        !(action === "workspace.write" && "id" in resource && resource.id === workspaceId)
     );
 
     expect((await copy()).status).toBe(403);

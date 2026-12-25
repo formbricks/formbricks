@@ -6,14 +6,15 @@ import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { buildWritableSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { POST as copySegment } from "../[segmentId]/copies/route";
 import { DELETE, PATCH } from "../[segmentId]/route";
 import { POST } from "../route";
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
   queueAuditEvent: vi.fn(),
   capturePostHogEvent: vi.fn(),
   getIsContactsEnabled: vi.fn(),

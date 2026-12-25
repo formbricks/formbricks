@@ -7,6 +7,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, vi } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { PUT as PUT_DRAFT } from "../draft/route";
 import { PUT } from "../route";
 
@@ -18,11 +19,11 @@ const mocks = vi.hoisted(() => {
   };
   return {
     constants,
-    can: vi.fn(),
+    can: vi.fn<typeof import("@/lib/authorization").can>(),
     getSession: vi.fn(),
-    applyRateLimit: vi.fn(),
+    applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
     queueAuditEvent: vi.fn(),
-    capturePostHogEvent: vi.fn(),
+    capturePostHogEvent: vi.fn<typeof import("@/lib/posthog").capturePostHogEvent>(),
     revalidatePath: vi.fn(),
     getOrganizationIdFromSurveyId: vi.fn(),
     getWorkspaceIdFromSurveyId: vi.fn(),

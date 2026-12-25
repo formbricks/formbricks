@@ -7,6 +7,7 @@ import {
 } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { EXAMPLE_RESPONSES_MAX_IN_FLIGHT, EXAMPLE_RESPONSES_RETRY_AFTER_SECONDS } from "./lib/constants";
 import { POST } from "./route";
 
@@ -14,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   can: vi.fn(),
   getSession: vi.fn(),
   queueAuditEvent: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<(config: TRateLimitConfig, identifier: string) => Promise<void>>(),
   getSurvey: vi.fn(),
   getOrganizationIdFromSurveyId: vi.fn(),
   getWorkspaceIdFromSurveyId: vi.fn(),

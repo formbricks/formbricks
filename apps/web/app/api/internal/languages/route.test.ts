@@ -12,11 +12,12 @@ import {
 } from "./__mocks__/route-setup";
 import { describe, expect, test } from "vitest";
 import { AuthorizationError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { readJson } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 
 const actor = { type: "user", id: USER_ID };
 const withoutRequestId = async (response: Response) => {
-  const { requestId: _requestId, ...rest } = await response.json();
+  const { requestId: _requestId, ...rest } = await readJson(response);
   return rest;
 };
 
