@@ -20,8 +20,8 @@ const tx = {
 
 /** The join's segment reads: the directoryless public segments, then the directory's titles among the others. */
 const givenSegments = ({ orphans, taken = [] }: { orphans: TSegmentRow[]; taken?: string[] }) => {
-  tx.segment.findMany.mockImplementation(async ({ where }: { where: Record<string, unknown> }) =>
-    where.isPrivate === false ? orphans : taken.map((title) => ({ title }))
+  tx.segment.findMany.mockImplementation(({ where }: { where: Record<string, unknown> }) =>
+    Promise.resolve(where.isPrivate === false ? orphans : taken.map((title) => ({ title })))
   );
 };
 

@@ -30,12 +30,12 @@ describe("Segment Service Tests", () => {
       const nonExistentSegmentId = "non-existent-segment";
 
       // Mock findUnique to return null, which causes getSegment to throw
-      vi.mocked(prisma.segment.findUnique, { partial: true, deep: true }).mockImplementation(async (args) => {
+      vi.mocked(prisma.segment.findUnique, { partial: true, deep: true }).mockImplementation((args) => {
         if (args?.where?.id === nonExistentSegmentId) {
-          return null;
+          return Promise.resolve(null);
         }
         // Mock return for other potential calls if necessary, or keep returning null
-        return null;
+        return Promise.resolve(null);
       });
 
       const filters = [

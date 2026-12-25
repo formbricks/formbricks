@@ -119,8 +119,8 @@ describe("assertNoAddedRestrictedSurveyReferences (ENG-7539)", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(getRestrictedSurveyIds).mockImplementation(async (ids) =>
-      ids.filter((id) => id === restrictedId || id === ownSurveyId)
+    vi.mocked(getRestrictedSurveyIds).mockImplementation((ids) =>
+      Promise.resolve(ids.filter((id) => id === restrictedId || id === ownSurveyId))
     );
   });
 

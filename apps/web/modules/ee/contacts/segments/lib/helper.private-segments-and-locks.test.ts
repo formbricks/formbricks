@@ -213,9 +213,9 @@ describe("segment filter edit locks (ENG-7746)", () => {
   // segments it nests, so a survey attached to one of them meanwhile is seen by the write's re-check.
   test("a filter edit locks the segments that nest it between its own row and the segments it nests", async () => {
     const { calls, tx } = makeTx();
-    vi.mocked(lockSegmentsNestingSegmentInItsScope).mockImplementation(async () => {
+    vi.mocked(lockSegmentsNestingSegmentInItsScope).mockImplementation(() => {
       calls.push("nesting-segments");
-      return [];
+      return Promise.resolve([]);
     });
 
     await lockSegmentForFilterEdit(tx, { segmentId: "s1", scopeId: "dir1", filters: nestsSegment("s2") });

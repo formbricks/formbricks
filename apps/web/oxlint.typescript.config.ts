@@ -79,7 +79,7 @@ export const typescriptOverrides: OxlintOverride[] = [
     // Enforce require-await in these EE tests as the web backlog is cleared (ENG-8003).
     files: TEST_FILES.map(
       (pattern) =>
-        `modules/ee/{data-retention,feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel,workflows}/${pattern}`
+        `modules/ee/{contacts,data-retention,feedback-directory,knowledge-graphs,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel,workflows}/${pattern}`
     ),
     rules: { "typescript/require-await": "error" },
   },
