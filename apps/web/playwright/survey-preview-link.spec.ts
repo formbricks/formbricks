@@ -2,6 +2,7 @@ import { type Browser, type Locator, type Page, expect } from "@playwright/test"
 import { prisma } from "@formbricks/database";
 import { type UsersFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
+import { waitForAuthzedOutbox } from "./utils/authzed";
 import { clickUntilVisible } from "./utils/click-until";
 import { advanceButton, createSurveyOwner } from "./utils/link-survey";
 import { REVIEW_SURVEY, seedReviewSurvey } from "./utils/preview-links";
@@ -234,7 +235,7 @@ test.describe("survey preview link", () => {
       where: { userId_organizationId: { userId: user.id, organizationId } },
       data: { role: "member" },
     });
-    await prisma.team.create({
+    const { id: teamId } = await prisma.team.create({
       data: {
         name: "Reviewers",
         organizationId,
@@ -242,6 +243,7 @@ test.describe("survey preview link", () => {
         workspaceTeams: { create: { workspaceId, permission: "read" } },
       },
     });
+    await waitForAuthzedOutbox([user.id, organizationId, workspaceId, surveyId, teamId]);
 
     const dialog = await openDialogFromList(page, workspaceId);
     await expect(linkSwitch(dialog)).toBeChecked();
