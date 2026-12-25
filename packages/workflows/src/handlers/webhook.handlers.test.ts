@@ -1,5 +1,7 @@
+import { makeLogger } from "../__mocks__/logger";
+import { makeAccessChecks } from "./__mocks__/access-checks";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { WorkflowRowWithLastRun, WorkflowSampleRow, WorkflowsLogger } from "../services/ports";
+import type { WorkflowRowWithLastRun, WorkflowSampleRow } from "../services/ports";
 import type { WorkflowsService } from "../services/workflows.service";
 import { WEBHOOK_PAYLOAD_MAX_BYTES } from "../webhook/limits";
 import type { AuthorizedWorkspace, WorkflowApiContext } from "./context";
@@ -95,7 +97,7 @@ const handlers = createWorkflowsHandlers(service);
 const authorize = vi.fn<WorkflowApiContext["authorize"]>();
 const verifyTriggerSurvey = vi.fn<WorkflowApiContext["verifyTriggerSurvey"]>();
 const recordAudit = vi.fn<NonNullable<WorkflowApiContext["recordAudit"]>>();
-const logger: WorkflowsLogger = { warn: vi.fn(), error: vi.fn() };
+const logger = makeLogger();
 const authorized: AuthorizedWorkspace = { workspaceId, organizationId: "cm9zr5org00000000000000000" };
 
 const makeCtx = (overrides: Partial<WorkflowApiContext> = {}): WorkflowApiContext => ({
@@ -105,9 +107,7 @@ const makeCtx = (overrides: Partial<WorkflowApiContext> = {}): WorkflowApiContex
   webhookBaseUrl: "https://app.example.com",
   authorize,
   verifyTriggerSurvey,
-  verifyRecipientsAllowed: vi.fn().mockResolvedValue({ disallowedEmails: [] }),
-  listUnreadableSurveyIds: vi.fn().mockResolvedValue([]),
-  loadCreateInviteChecks: vi.fn().mockResolvedValue({ surveys: [], isContactsEnabled: true }),
+  ...makeAccessChecks(),
   recordAudit,
   ...overrides,
 });

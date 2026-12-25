@@ -1,5 +1,6 @@
+import { makeLogger } from "../../__mocks__/logger";
 import { beforeEach, vi } from "vitest";
-import type { WorkflowRowWithLastRun, WorkflowsLogger } from "../../services/ports";
+import type { WorkflowRowWithLastRun } from "../../services/ports";
 import type { WorkflowsService } from "../../services/workflows.service";
 import type { AuthorizedWorkspace, WorkflowApiContext } from "../context";
 import { createWorkflowsHandlers } from "../workflows.handlers";
@@ -80,7 +81,7 @@ export const verifyTriggerSurvey = vi.fn<WorkflowApiContext["verifyTriggerSurvey
 export const verifyRecipientsAllowed = vi.fn<WorkflowApiContext["verifyRecipientsAllowed"]>();
 export const listUnreadableSurveyIds = vi.fn<WorkflowApiContext["listUnreadableSurveyIds"]>();
 export const loadCreateInviteChecks = vi.fn<WorkflowApiContext["loadCreateInviteChecks"]>();
-export const logger: WorkflowsLogger = { warn: vi.fn(), error: vi.fn() };
+export const logger = makeLogger();
 
 export const authorized: AuthorizedWorkspace = { workspaceId, organizationId: "cm9zr5org00000000000000000" };
 
