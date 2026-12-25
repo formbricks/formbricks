@@ -1,6 +1,6 @@
 import type { TEmbeddedDataType } from "../embedded-data";
 import { TSurveyElementTypeEnum } from "./constants";
-import { type TExpression, type TExpressionFunction, isExpressionOverLimits } from "./expressions";
+import { type TExpression, type TExpressionFunction, isExpressionOverLimits } from "./expression-tree";
 
 /**
  * The types of Set value expressions (ENG-6935): what each leaf and each function yields, and the

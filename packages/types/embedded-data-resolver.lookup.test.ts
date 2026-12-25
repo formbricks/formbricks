@@ -1,13 +1,19 @@
 import { makeField } from "./__mocks__/embedded-data-resolver-fixtures";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   RESERVED_FIELD_CATALOG,
+  type TClientEmbeddedValueResponse,
   type TLinkedEmbeddedField,
+  type TReservedFieldCatalogEntry,
   buildEmbeddedLookup,
   dropShadowedReservedEntries,
+  isEndingReadableEntry,
+  listEndingReservedEntries,
   listMidSurveyReservedEntries,
   listShadowingNames,
   mergeReservedValues,
+  projectClientReservedValues,
+  projectEndingReservedValues,
   projectIngestedDefaults,
 } from "./embedded-data-resolver";
 
@@ -283,5 +289,162 @@ describe("buildEmbeddedLookup", () => {
 
     expect(buildEmbeddedLookup(survey, { pts: 7 }, { pts: 0 })).toStrictEqual({ pts: 0 });
     expect(buildEmbeddedLookup(text, {}, { who: "" })).toStrictEqual({ who: "" });
+  });
+});
+
+describe("projectEndingReservedValues", () => {
+  const atEnding: TClientEmbeddedValueResponse = {
+    surveyId: "clx0000000000000000000s2",
+    language: "de",
+    data: {},
+    variables: {},
+    ttc: {},
+    meta: { source: "link", url: "https://example.com/pricing" },
+  };
+  const ACKED_ID = "clx0000000000000000000r9";
+
+  test("recalls the acknowledged response id alongside the mid-survey values", () => {
+    expect(projectEndingReservedValues(RESERVED_FIELD_CATALOG, atEnding, ACKED_ID)).toStrictEqual({
+      source: "link",
+      url: "https://example.com/pricing",
+      language: "de",
+      responseId: ACKED_ID,
+    });
+  });
+
+  test.each([null, undefined])(
+    "emits no responseId key while the id is unknown (%s), so recall uses the fallback",
+    (unknown) => {
+      // Slow network or offline: the ending must render (and the redirect fire) at once with the
+      // author's fallback. A key holding "" would be recalled as an empty answer instead.
+      const projected = projectEndingReservedValues(RESERVED_FIELD_CATALOG, atEnding, unknown);
+
+      expect(projected).not.toHaveProperty("responseId");
+      expect(projected).toStrictEqual(projectClientReservedValues(RESERVED_FIELD_CATALOG, atEnding));
+    }
+  );
+
+  test("reads through readOnEnding and never invokes a server accessor", () => {
+    // The full server accessor reads a persisted response this side does not have; only the
+    // ending accessor, fed the acknowledged id, may run.
+    const read = vi.fn(() => "server value");
+    const readOnEnding = vi.fn((r: { id: string }) => r.id);
+    const plainServerRead = vi.fn(() => "never");
+
+    const projected = projectEndingReservedValues(
+      [
+        {
+          name: "acked",
+          dataType: "string",
+          availability: "server",
+          privacy: "keep",
+          display: "none",
+          capturedWhen: { kind: "always" },
+          read,
+          readOnEnding,
+        },
+        {
+          name: "server_only",
+          dataType: "string",
+          availability: "server",
+          privacy: "keep",
+          display: "none",
+          capturedWhen: { kind: "always" },
+          read: plainServerRead,
+        },
+      ],
+      atEnding,
+      ACKED_ID
+    );
+
+    expect(projected).toStrictEqual({ acked: ACKED_ID });
+    expect(read).not.toHaveBeenCalled();
+    expect(plainServerRead).not.toHaveBeenCalled();
+  });
+
+  test("a declared field named responseId keeps owning the name on an ending", () => {
+    // How the renderer composes it: entries are shadow-filtered first, then merged under the
+    // response. The declared field wins whether it holds a value or was left empty.
+    const survey = {
+      embeddedFields: [{ field: makeField({}), link: { storageKey: "responseId" } }],
+    };
+    const entries = dropShadowedReservedEntries(
+      RESERVED_FIELD_CATALOG,
+      listShadowingNames(survey.embeddedFields, [])
+    );
+    const reserved = projectEndingReservedValues(entries, atEnding, ACKED_ID);
+
+    expect(buildEmbeddedLookup(survey, reserved, { responseId: "crm-42" }).responseId).toBe("crm-42");
+    expect(buildEmbeddedLookup(survey, reserved, {})).not.toHaveProperty("responseId");
+  });
+});
+
+describe("listEndingReservedEntries", () => {
+  const names = (declared: string[]): string[] =>
+    listEndingReservedEntries(RESERVED_FIELD_CATALOG, declared).map((entry) => entry.name);
+
+  test("offers Response ID on an ending, on top of everything a mid-survey picker offers", () => {
+    // ENG-6864: the response is finished on an ending and the browser holds the server-minted id, so
+    // the one thing an ending adds is `responseId`. Everything else must stay the mid-survey set.
+    const midSurvey = listMidSurveyReservedEntries(RESERVED_FIELD_CATALOG, []).map((entry) => entry.name);
+
+    expect(names([]).sort()).toStrictEqual([...midSurvey, "responseId"].sort());
+  });
+
+  test("an ending recalls only what its picker offers, from one rule", () => {
+    // The picker lists entries and the renderer projects values; both apply isEndingReadableEntry,
+    // so a server entry gaining readOnEnding shows up in both or neither.
+    const custom: TReservedFieldCatalogEntry[] = [
+      ...RESERVED_FIELD_CATALOG,
+      {
+        name: "acked_extra",
+        dataType: "string",
+        availability: "server",
+        privacy: "keep",
+        display: "none",
+        capturedWhen: { kind: "always" },
+        read: () => "never",
+        readOnEnding: () => "extra",
+      },
+    ];
+    const atEnding: TClientEmbeddedValueResponse = {
+      surveyId: "clx0000000000000000000s2",
+      language: "de",
+      data: {},
+      variables: {},
+      ttc: {},
+      meta: { source: "link", url: "https://example.com/pricing" },
+    };
+    const offered = listEndingReservedEntries(custom, []).map((entry) => entry.name);
+    const projected = Object.keys(projectEndingReservedValues(custom, atEnding, "clx0000000000000000000r9"));
+
+    expect(offered).toContain("acked_extra");
+    expect(projected).toContain("acked_extra");
+    expect(projected.filter((name) => !offered.includes(name))).toStrictEqual([]);
+    expect(custom.filter(isEndingReadableEntry).map((entry) => entry.name)).toStrictEqual(offered);
+  });
+
+  test("keeps every other server-derived field out, surveyId included", () => {
+    // `surveyId` is out of scope by decision (nobody asked), and the rest are not known in a browser
+    // at all — offering them would recall the fallback forever.
+    const offered = names([]);
+
+    for (const serverOnly of [
+      "surveyId",
+      "country",
+      "ipAddress",
+      "durationSeconds",
+      "finished",
+      "startedAt",
+    ]) {
+      expect(offered).not.toContain(serverOnly);
+    }
+  });
+
+  test("a declared field named responseId removes the reserved entry", () => {
+    // A legacy hidden field called `responseId` already owns the name (RESERVED_FIELD_NAMES stops only
+    // new declarations), so the picker must not list a second, reserved `responseId`.
+    expect(names(["responseId"])).not.toContain("responseId");
+    expect(names(["responseId"])).toContain("url");
   });
 });

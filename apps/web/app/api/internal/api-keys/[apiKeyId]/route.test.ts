@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_REQUEST_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { DELETE, PATCH } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -139,7 +139,7 @@ describe("PATCH /api/internal/api-keys/{apiKeyId}", () => {
     const forbidden = await patch({ label: "Renamed" });
 
     const withoutRequestId = async (response: Response) => {
-      const { requestId: _requestId, ...rest } = await response.json();
+      const { requestId: _requestId, ...rest } = await readJson(response);
       return rest;
     };
     expect(vanished.status).toBe(403);

@@ -2,9 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { useTranslation } from "react-i18next";
 import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { TJsFileUploadParams, type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
+import { getLinkSurveyCardMaxWidth } from "@formbricks/types/link-survey-card-width";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
 import { TUploadFileConfig } from "@formbricks/types/storage";
-import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import { ApiClient } from "@/lib/api-client";
 import { getPageVisibility } from "@/lib/block-flow";
 import { type TNotShownStep } from "@/lib/not-shown-record";
@@ -24,6 +24,7 @@ import { createSurveyNavigationActions } from "./survey-navigation-actions";
 import { useSurveyOfflineLifecycle } from "./survey-offline-lifecycle";
 import { useSurveyQuestionConfiguration } from "./survey-question-configuration";
 import { useSurveyRecallValues } from "./survey-recall-values";
+import { useSurveyResponseAcknowledgement } from "./survey-response-acknowledgement";
 import { useSurveyResponseActions } from "./survey-response-actions";
 import { useSurveyStartState } from "./survey-start-state";
 import { type VariableStackEntry } from "./survey-state-helpers";
@@ -220,6 +221,7 @@ export function Survey({
     signatureDraftsRef,
     cardVisit,
   });
+  const { acknowledgedResponseId, acknowledgeResponse } = useSurveyResponseAcknowledgement({ surveyState });
   const responseQueue = useMemo(() => {
     if (appUrl && workspaceId && surveyState) {
       return new ResponseQueue(
@@ -238,6 +240,9 @@ export function Survey({
               getSetIsError((_prev) => {});
             }
           },
+          onFinishedResponseAcknowledged: (responseId) => {
+            acknowledgeResponse(surveyState, responseId);
+          },
           onResponseSendingFinished: () => {
             setIsResponseSendingFinished(true);
             setShowError(false);
@@ -254,8 +259,13 @@ export function Survey({
               setBlockId(quotaInfo.endingCardId);
             }
           },
-          onResponseCreated: (responseId) => {
-            void persistSurveyStateSnapshot({ responseId });
+          onResponseCreated: (responseId, { ownerUnproven, displayId }) => {
+            // Saved progress keeps the ID's unproven owner with it, or a reload would trust the ID, and
+            // only the creating run's progress takes the ID: another tab may have saved over it.
+            void persistSurveyStateSnapshot(
+              { responseId, ...(ownerUnproven ? { ownerUnproven: true } : {}) },
+              { displayId }
+            );
             try {
               triggerResponseCreatedOnce(responseId);
             } catch (error) {
@@ -281,6 +291,7 @@ export function Survey({
     offlinePersistEnabled,
     persistSurveyStateSnapshot,
     triggerResponseCreatedOnce,
+    acknowledgeResponse,
     setBlockId,
     survey.id,
     displayKeyRef,
@@ -517,7 +528,7 @@ export function Survey({
     setVariableStack,
     lowQualityFlagRef,
   });
-  const { reservedValues, recallValues } = useSurveyRecallValues({
+  const { reservedValues, recallValues, endingRecallValues } = useSurveyRecallValues({
     survey,
     action,
     localSurvey,
@@ -527,6 +538,7 @@ export function Survey({
     responseData,
     ttc,
     getWebSurveyMeta,
+    acknowledgedResponseId,
   });
   const { blurOutgoingCard } = useSurveyFinishLifecycle({
     isPreviewMode,
@@ -670,6 +682,7 @@ export function Survey({
     onChange,
     reservedValues,
     recallValues,
+    endingRecallValues,
     onSubmit,
     onBack,
     retryResponse,

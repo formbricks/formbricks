@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { beforeEach, vi } from "vitest";
+import type { TFeedbackSourceImportJobData } from "@formbricks/jobs";
 import { AuthorizationError } from "@formbricks/types/errors";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { POST as CREATE } from "../route";
 
 const mocks = vi.hoisted(() => ({
@@ -10,14 +11,14 @@ const mocks = vi.hoisted(() => ({
   resolveWorkspace: vi.fn(),
   findDataset: vi.fn(),
   applyRateLimit: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   getFeedbackSourceScope: vi.fn(),
   getFeedbackSourceWithMappingsById: vi.fn(),
   createFeedbackSourceWithMappings: vi.fn(),
   updateFeedbackSourceWithMappings: vi.fn(),
   deleteFeedbackSource: vi.fn(),
   resolveFormbricksMappingsInput: vi.fn(),
-  enqueueImport: vi.fn(),
+  enqueueImport: vi.fn<(data: TFeedbackSourceImportJobData) => Promise<{ jobId: string }>>(),
   getSurvey: vi.fn(),
   assertVisible: vi.fn(),
   isUnifyEnabled: vi.fn(),
@@ -116,7 +117,7 @@ export const importSource = (elementIds: string[]) => ({
 
 export const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
 export const withoutRequestId = async (response: Response) => {
-  const { requestId: _requestId, ...rest } = await response.json();
+  const { requestId: _requestId, ...rest } = await readJson(response);
   return rest;
 };
 /** Refuse exactly one authorization action. */

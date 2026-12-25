@@ -1,3 +1,4 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AuthorizationError, ResourceNotFoundError } from "@formbricks/types/errors";
@@ -7,7 +8,7 @@ import { PUT } from "./route";
 
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<TApplyRateLimitStub>(),
   queueAuditEvent: vi.fn(),
   assertCanSetWorkspaceDefaultBrandKit: vi.fn(),
   setWorkspaceDefaultBrandKit: vi.fn(),

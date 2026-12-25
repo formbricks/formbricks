@@ -1,9 +1,6 @@
 import { createContext } from "preact";
-import {
-  CUSTOM_CSS_LAYER_ORDER,
-  type TCustomCssCompiled,
-  type TRendererCustomCss,
-} from "@formbricks/types/custom-css";
+import type { TCustomCssCompiled, TRendererCustomCss } from "@formbricks/types/custom-css";
+import { CUSTOM_CSS_LAYER_ORDER } from "@formbricks/types/custom-css-layers";
 import { getStyleNonce } from "@/lib/styles";
 
 /**

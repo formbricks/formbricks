@@ -110,7 +110,8 @@ const RESERVED_FIELD_LABELS: Record<string, (t: TFunction) => string> = {
   durationSeconds: (t) => t("workspace.surveys.responses.duration_seconds"),
   language: (t) => t("common.language"),
   // The response's identity and timing, which no column shows as a field but the workflow @ picker's
-  // Survey info lists (ADR 0089), with the two values only Workflows read.
+  // Survey info lists (ADR 0089), with the two values only Workflows read. The ending recall picker
+  // offers Response ID too (ENG-6864).
   responseId: (t) => t("common.response_id"),
   surveyId: (t) => t("common.survey_id"),
   startedAt: (t) => t("workspace.surveys.responses.started_at"),
@@ -142,7 +143,8 @@ export const formatReservedFieldValue = (name: string, value: string, locale: st
  * (`responses/lib/utils.ts`, `ElementsComboBox.tsx`), while the pickers go through
  * {@link getReservedFieldIcon} and take its fallback. So an entry left out does not render "without
  * one" in the pickers — it borrows the fallback, which is `browser`'s and `url`'s globe. Every
- * `availability !== "server"` entry therefore has its own icon here, and the fallback exists for the
+ * entry a recall picker can offer (`listEndingReservedEntries`, the widest set: the mid-survey
+ * entries plus Response ID) therefore has its own icon here, and the fallback exists for the
  * catalog additions ENG-1858 will bring rather than as the rule.
  */
 export const RESERVED_FIELD_ICONS: Record<string, LucideIcon> = {
@@ -183,8 +185,9 @@ export const RESERVED_FIELD_ICONS: Record<string, LucideIcon> = {
   visitTimeOnSite: HourglassIcon,
   visitUniquePagesViewed: LayersIcon,
   visitUrls: RouteIcon,
-  // Listed by the workflow @ picker's Survey info only (ADR 0089).
+  // Offered on endings by the recall picker (ENG-6864) and listed by the workflow @ picker's Survey info.
   responseId: FingerprintIcon,
+  // Listed by the workflow @ picker's Survey info only (ADR 0089).
   surveyId: FileTextIcon,
   startedAt: ClockIcon,
   finishedAt: ClockIcon,

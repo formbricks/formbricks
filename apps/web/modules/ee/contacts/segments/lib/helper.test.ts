@@ -100,8 +100,8 @@ describe("checkForRecursiveSegmentFilter", () => {
       [segmentIdB]: [segmentReference(segmentIdC)] as unknown as TBaseFilters,
       [segmentIdC]: [segmentReference(segmentIdA)] as unknown as TBaseFilters,
     };
-    vi.mocked(getSegmentsByIds).mockImplementation(async (ids) =>
-      ids.map((id) => ({ id, filters: filtersById[id] }))
+    vi.mocked(getSegmentsByIds).mockImplementation((ids) =>
+      Promise.resolve(ids.map((id) => ({ id, filters: filtersById[id] })))
     );
 
     await expect(
@@ -122,8 +122,8 @@ describe("checkForRecursiveSegmentFilter", () => {
     const first = "segment-B";
     const second = "segment-C";
 
-    vi.mocked(getSegmentsByIds).mockImplementation(async (ids) =>
-      ids.map((id) => ({ id, filters: [] as unknown as TBaseFilters }))
+    vi.mocked(getSegmentsByIds).mockImplementation((ids) =>
+      Promise.resolve(ids.map((id) => ({ id, filters: [] as unknown as TBaseFilters })))
     );
 
     await checkForRecursiveSegmentFilter(
@@ -159,8 +159,8 @@ describe("checkForRecursiveSegmentFilter", () => {
       [segmentA]: [segmentReference(segmentB)] as unknown as TBaseFilters,
       [segmentB]: [segmentReference(segmentA)] as unknown as TBaseFilters,
     };
-    vi.mocked(getSegmentsByIds).mockImplementation(async (ids) =>
-      ids.map((id) => ({ id, filters: filtersById[id] }))
+    vi.mocked(getSegmentsByIds).mockImplementation((ids) =>
+      Promise.resolve(ids.map((id) => ({ id, filters: filtersById[id] })))
     );
 
     await expect(
@@ -192,13 +192,15 @@ describe("checkForRecursiveSegmentFilter", () => {
     const segmentId = "segment-root";
     const missing = "segment-gone";
     const existing = "segment-existing";
-    vi.mocked(getSegmentsByIds).mockImplementation(async (ids) =>
-      ids
-        .filter((id) => id === existing)
-        .map((id) => ({
-          id,
-          filters: [segmentReference(segmentId)] as unknown as TBaseFilters,
-        }))
+    vi.mocked(getSegmentsByIds).mockImplementation((ids) =>
+      Promise.resolve(
+        ids
+          .filter((id) => id === existing)
+          .map((id) => ({
+            id,
+            filters: [segmentReference(segmentId)] as unknown as TBaseFilters,
+          }))
+      )
     );
 
     await expect(
@@ -337,7 +339,9 @@ describe("assertSurveyInteractionSurveyIds", () => {
 
   test("splits an oversized id list into bounded sequential batches, all workspace-scoped", async () => {
     const surveyIds = Array.from({ length: 450 }, (_, index) => `s_${index}`);
-    mockSurveyFindMany.mockImplementation(async ({ where }) => where.id.in.map((id: string) => ({ id })));
+    mockSurveyFindMany.mockImplementation(({ where }) =>
+      Promise.resolve(where.id.in.map((id: string) => ({ id })))
+    );
 
     await expect(
       assertSurveyInteractionSurveyIds(buildSpecificFilter(surveyIds), "workspace-1")
@@ -355,8 +359,10 @@ describe("assertSurveyInteractionSurveyIds", () => {
     const surveyIds = Array.from({ length: 450 }, (_, index) => `s_${index}`);
     // Two ids in the second batch are foreign/unknown; the earlier one must win, and the third
     // batch must never be queried.
-    mockSurveyFindMany.mockImplementation(async ({ where }) =>
-      where.id.in.filter((id: string) => id !== "s_205" && id !== "s_210").map((id: string) => ({ id }))
+    mockSurveyFindMany.mockImplementation(({ where }) =>
+      Promise.resolve(
+        where.id.in.filter((id: string) => id !== "s_205" && id !== "s_210").map((id: string) => ({ id }))
+      )
     );
 
     await expect(
@@ -385,7 +391,9 @@ describe("assertSurveyInteractionSurveyIds", () => {
         },
       },
     })) as unknown as TBaseFilters;
-    mockSurveyFindMany.mockImplementation(async ({ where }) => where.id.in.map((id: string) => ({ id })));
+    mockSurveyFindMany.mockImplementation(({ where }) =>
+      Promise.resolve(where.id.in.map((id: string) => ({ id })))
+    );
 
     await expect(assertSurveyInteractionSurveyIds(filters, "workspace-1")).resolves.toBeUndefined();
 

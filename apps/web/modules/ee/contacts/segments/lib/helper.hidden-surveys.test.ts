@@ -127,10 +127,12 @@ describe("segmentFiltersReadHiddenSurvey (ENG-6870)", () => {
   test("follows nested segment filters, at any depth and inside groups", async () => {
     const outer = "clouter0000000000000000001";
     const inner = "clinner0000000000000000001";
-    vi.mocked(getSegmentInWorkspace).mockImplementation(async (id: string) =>
-      id === outer
-        ? segment(outer, tree({ id: "g", connector: null, resource: tree(nestedSegment(inner)) }))
-        : segment(inner, tree(interaction("specific", [restrictedId])))
+    vi.mocked(getSegmentInWorkspace).mockImplementation((id: string) =>
+      Promise.resolve(
+        id === outer
+          ? segment(outer, tree({ id: "g", connector: null, resource: tree(nestedSegment(inner)) }))
+          : segment(inner, tree(interaction("specific", [restrictedId])))
+      )
     );
     mockSurveyFindFirst.mockResolvedValue({ id: restrictedId });
 
@@ -145,10 +147,10 @@ describe("segmentFiltersReadHiddenSurvey (ENG-6870)", () => {
     const self = "clself00000000000000000001";
     const missing = "clmissing00000000000000001";
     const foreign = "clforeign00000000000000001";
-    vi.mocked(getSegmentInWorkspace).mockImplementation(async (id: string, ws: string) => {
+    vi.mocked(getSegmentInWorkspace).mockImplementation((id: string, ws: string) => {
       expect(ws).toBe(workspaceId);
-      if (id === missing || id === foreign) throw new ResourceNotFoundError("segment", id);
-      throw new Error(`unexpected lookup of ${id}`);
+      if (id === missing || id === foreign) return Promise.reject(new ResourceNotFoundError("segment", id));
+      return Promise.reject(new Error(`unexpected lookup of ${id}`));
     });
 
     const result = await segmentFiltersReadHiddenSurvey(
@@ -177,8 +179,8 @@ describe("segmentFiltersReadHiddenSurvey (ENG-6870)", () => {
   // CodeRabbit on #9935: many references sharing one nested chain must not each walk it again.
   test("getSurveyIdsReadBySegments reads a chain shared by several segments once", async () => {
     const shared = "clshared00000000000000001";
-    vi.mocked(getSegmentInWorkspace).mockImplementation(async (id: string) =>
-      segment(id, tree(interaction("specific", [restrictedId])))
+    vi.mocked(getSegmentInWorkspace).mockImplementation((id: string) =>
+      Promise.resolve(segment(id, tree(interaction("specific", [restrictedId]))))
     );
     const referencing = Array.from({ length: 5 }, (_, i) => ({
       id: `clref${String(i).padStart(21, "0")}`,

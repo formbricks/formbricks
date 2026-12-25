@@ -21,6 +21,7 @@ import {
   SIGNUP_DISABLED_ERROR_CODE,
   SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE,
 } from "@formbricks/types/errors";
+import { readJson } from "@/app/api/v3/lib/test-utils";
 import { flushAfter } from "@/integration/after";
 import { getIsFreshInstance, markInstanceSetupCompleted } from "@/lib/instance/service";
 import { verifyInviteToken } from "@/lib/jwt";
@@ -39,7 +40,7 @@ import { acceptInviteInTransaction, resolveInviteMatch } from "@/modules/auth/si
 import { queueAuditEvent, queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { subscribeUserToMailingList } from "@/modules/ee/mailing/lib/mailing-subscription";
 
-const reasonOf = async (response: Response) => (await response.json()).details?.reason;
+const reasonOf = async (response: Response) => (await readJson(response)).details?.reason;
 const asExistingAddress = () =>
   vi.mocked(auth.api.signUpEmail).mockResolvedValue({
     user: { ...createdUser, id: "synthetic-generated-id" },

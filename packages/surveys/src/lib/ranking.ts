@@ -1,5 +1,5 @@
 import type { TSurveyRankingElement } from "@formbricks/types/surveys/elements";
-import { getMaxRankedCap } from "@formbricks/types/surveys/validation-rules";
+import { getMaxRankedCap } from "@formbricks/types/surveys/validation-rule-limits";
 
 interface TRankingOption {
   id: string;

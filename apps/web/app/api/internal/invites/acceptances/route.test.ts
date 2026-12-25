@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   findCommittedMembership: vi.fn(),
   getSession: vi.fn(),
   applyRateLimit: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   transaction: vi.fn(),
   verifyInviteToken: vi.fn(),
   getInvite: vi.fn(),

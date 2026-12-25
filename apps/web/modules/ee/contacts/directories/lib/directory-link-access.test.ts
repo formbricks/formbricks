@@ -15,8 +15,8 @@ const directory = ({
   organizationWorkspaceIds = [] as string[],
 } = {}) => ({
   linkedWorkspaceIds,
-  holdsContents: vi.fn(async () => holdsContents),
-  organizationWorkspaceIds: vi.fn(async () => organizationWorkspaceIds),
+  holdsContents: vi.fn(() => Promise.resolve(holdsContents)),
+  organizationWorkspaceIds: vi.fn(() => Promise.resolve(organizationWorkspaceIds)),
 });
 
 describe("assertMayLinkInto", () => {

@@ -9,7 +9,7 @@ import * as workspaceRoute from "./route";
 const { GET, PATCH } = workspaceRoute;
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
   getWorkspace: vi.fn(),
   getEditorWorkspace: vi.fn(),
@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   deleteWorkspaceIfNotLast: vi.fn(),
   resolvePostWorkspaceDeletionDestination: vi.fn(),
   applyRateLimit: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
