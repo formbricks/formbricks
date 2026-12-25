@@ -26,7 +26,6 @@ describe("validators", () => {
     });
 
     test("should return correct error message with translation function", () => {
-      vi.mocked(mockT).mockClear();
       const message = validators.minLength.getDefaultMessage({ min: 10 }, {} as TSurveyElement, mockT);
       expect(message).toBe("errors.min_length");
       expect(mockT).toHaveBeenCalledWith("errors.min_length", { min: 10 });
@@ -50,7 +49,6 @@ describe("validators", () => {
     });
 
     test("should return correct error message with translation function", () => {
-      vi.mocked(mockT).mockClear();
       const message = validators.maxLength.getDefaultMessage({ max: 100 }, {} as TSurveyElement, mockT);
       expect(message).toBe("errors.max_length");
       expect(mockT).toHaveBeenCalledWith("errors.max_length", { max: 100 });

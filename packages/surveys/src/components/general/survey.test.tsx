@@ -159,12 +159,12 @@ describe("Survey offline restore", () => {
 
   test("skips responseId recovery while pending offline entries exist", async () => {
     offlineStorageMocks.getSurveyProgress.mockResolvedValue(makeProgress());
-    offlineStorageMocks.countPendingResponses.mockResolvedValue(2);
+    offlineStorageMocks.countPendingResponsesStrict.mockResolvedValue(2);
 
     renderSurvey();
 
     await waitFor(() => {
-      expect(offlineStorageMocks.countPendingResponses).toHaveBeenCalled();
+      expect(offlineStorageMocks.countPendingResponsesStrict).toHaveBeenCalled();
     });
 
     expect(apiClientMocks.getResponseIdByDisplayId).not.toHaveBeenCalled();

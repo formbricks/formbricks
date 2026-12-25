@@ -11,9 +11,9 @@ const apiClientMocks = vi.hoisted(() => ({
 
 const offlineStorageMocks = vi.hoisted(() => ({
   addPendingResponse: vi.fn<typeof offlineStorage.addPendingResponse>(),
-  countPendingResponses: vi.fn<typeof offlineStorage.countPendingResponses>(),
-  getPendingResponses: vi.fn<typeof offlineStorage.getPendingResponses>(),
-  removePendingResponse: vi.fn<typeof offlineStorage.removePendingResponse>(),
+  countPendingResponsesStrict: vi.fn<typeof offlineStorage.countPendingResponsesStrict>(),
+  getPendingResponsesStrict: vi.fn<typeof offlineStorage.getPendingResponsesStrict>(),
+  removePendingResponseStrict: vi.fn<typeof offlineStorage.removePendingResponseStrict>(),
   clearSurveyProgress: vi.fn<typeof offlineStorage.clearSurveyProgress>(),
   getSurveyProgress: vi.fn<typeof offlineStorage.getSurveyProgress>(),
   patchSurveyProgressSnapshot: vi.fn<typeof offlineStorage.patchSurveyProgressSnapshot>(),
@@ -26,12 +26,7 @@ vi.mock("@/lib/api-client", () => ({
   },
 }));
 
-vi.mock("@/lib/offline-storage", () => ({
-  ...offlineStorageMocks,
-  countPendingResponsesStrict: offlineStorageMocks.countPendingResponses,
-  getPendingResponsesStrict: offlineStorageMocks.getPendingResponses,
-  removePendingResponseStrict: offlineStorageMocks.removePendingResponse,
-}));
+vi.mock("@/lib/offline-storage", () => offlineStorageMocks);
 
 vi.mock("@/lib/use-online-status", () => ({
   useOnlineStatus: () => true,
@@ -40,9 +35,9 @@ vi.mock("@/lib/use-online-status", () => ({
 export const resetSurveyServices = () => {
   vi.clearAllMocks();
   offlineStorageMocks.addPendingResponse.mockResolvedValue(1);
-  offlineStorageMocks.countPendingResponses.mockResolvedValue(0);
-  offlineStorageMocks.getPendingResponses.mockResolvedValue([]);
-  offlineStorageMocks.removePendingResponse.mockResolvedValue(undefined);
+  offlineStorageMocks.countPendingResponsesStrict.mockResolvedValue(0);
+  offlineStorageMocks.getPendingResponsesStrict.mockResolvedValue([]);
+  offlineStorageMocks.removePendingResponseStrict.mockResolvedValue(undefined);
   offlineStorageMocks.clearSurveyProgress.mockResolvedValue(undefined);
   offlineStorageMocks.getSurveyProgress.mockResolvedValue(undefined);
   offlineStorageMocks.patchSurveyProgressSnapshot.mockResolvedValue(undefined);

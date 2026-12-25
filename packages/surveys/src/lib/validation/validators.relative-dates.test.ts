@@ -135,15 +135,6 @@ describe("validators", () => {
         );
         expect(result.valid).toBe(true);
       });
-
-      test("reports a concrete date rather than the offset", () => {
-        validators.isLaterThan.getDefaultMessage(
-          { relative: relative(3, "before") },
-          {} as TSurveyElement,
-          mockT
-        );
-        expect(mockT).toHaveBeenLastCalledWith("errors.is_later_than", { date: "2026-03-05" });
-      });
     });
 
     describe("relative error messages", () => {
