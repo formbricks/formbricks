@@ -10,7 +10,7 @@ On a link that verifies the respondent's email, the key alone is not enough: the
 
 Beside the key, the cookie holds a fingerprint of the answers the link itself brought, as an email embed's links do. A reload and a new click look the same to the server, so only a link whose answers differ from the last ones applied replaces an earlier answer. The response's `meta.url` can't tell this: it loses its parameters when "Anonymize responses" is on.
 
-**Website & App surveys** run inside the customer's page, where our own cookie would be a third-party one. The script keeps the survey ID, the key and its end time in the `formbricks-js` storage it already has, as an optional field (ADR 0072). It is part of the user's data, so logout clears it. For "When the browser closes" it uses a session cookie on the customer's own site instead, because localStorage doesn't notice a browser closing. The key travels in the request body, never in a URL.
+**Website & App surveys** run inside the customer's page, where our own cookie would be a third-party one. The script keeps one localStorage entry per survey, `formbricks-in-progress-<surveyId>`, with the key, the time of the last save and the duration. For "When the browser closes" it uses a session cookie of the same name on the customer's own site instead, because localStorage doesn't notice a browser closing. Logout removes them all. Every tab reads the entries again before it acts on one, so it never brings back a key another tab removed. The key travels in the request body, never in a URL.
 
 ## Considered Options
 
@@ -18,6 +18,7 @@ Beside the key, the cookie holds a fingerprint of the answers the link itself br
 - **The response ID as the proof**: it travels in webhooks, exports and the app.
 - **One key per browser for all surveys**: fewer cookies, but it ties one person's responses together across surveys.
 - **`SameSite=Lax` on our page and a second cookie shape in embeds**: the server would have to know which of the two it is in.
+- **A field in the script's `formbricks-js` storage**: each tab writes back the whole copy it holds in memory, so a second tab would wipe a key the first one just stored.
 - **sessionStorage for "When the browser closes"**: it belongs to one tab and ends with it.
 - **Requiring the key to save**: a browser that blocks cookies could no longer finish a survey.
 

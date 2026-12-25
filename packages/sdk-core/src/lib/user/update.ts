@@ -59,8 +59,6 @@ export const mergeUserState = (local: TUserState, server: TUserState): TUserStat
     displays: mergeDisplays(local.data.displays, server.data.displays),
     responses: [...new Set([...server.data.responses, ...local.data.responses])],
     lastDisplayAt: laterOf(local.data.lastDisplayAt, server.data.lastDisplayAt),
-    // Web build: only this browser knows them (ADR 0119).
-    ...(local.data.responsesInProgress && { responsesInProgress: local.data.responsesInProgress }),
   },
 });
 

@@ -128,15 +128,15 @@ Add these to your cookie policy if you use Finish later. They hold a random key 
 | ------------------------------------------ | ------------------------------------ | ---------------------------------- | ------------------------------------------------- |
 | Cookie `__Host-formbricks.in-progress.<distributionId>` | Your Formbricks domain, one per distribution | Link surveys and embeds | For the time you chose. With **When the browser closes**, it is a session cookie. |
 | Cookie `formbricks-in-progress-<surveyId>` | Your website, one per survey         | Website surveys set to **When the browser closes** | Session cookie                        |
-| Local storage `formbricks-js`, field `responsesInProgress` | Your website         | Website surveys with the other three times | For the time you chose                    |
+| Local storage `formbricks-in-progress-<surveyId>` | Your website, one per survey  | Website surveys with the other three times | For the time you chose                    |
 | Session storage `formbricks-dismissed-creatives` | Your website                   | Remembers that the visitor closed an unfinished survey. It holds the survey's ID, and no key. | Until the tab closes |
 
-- The first two and the storage field are set when the respondent submits a page without finishing, and removed when
+- The first three are set when the respondent submits a page without finishing, and removed when
   they finish or restart. In a link's cookie, scripts can't read the key.
 - If your Formbricks instance runs without HTTPS, the link's cookie has no `__Host-` in front of its name.
 - An Email embed's cookie also holds a signed code for the answer that was clicked. The answer can't be read from it.
-- `formbricks-js` is the script's own storage, which it uses with or without Finish later. It also uses
-  `formbricks-dismissed-creatives` for [creatives](/surveys/creatives/overview) the visitor closed.
+- The website script also uses `formbricks-dismissed-creatives` for [creatives](/surveys/creatives/overview) the
+  visitor closed, with or without Finish later.
 - The website script sends the key to your Formbricks instance at
   `/api/v2/client/<workspaceId>/survey-continuations` to continue, and to
   `/api/v2/client/<workspaceId>/survey-restarts` to restart. Allow both if you filter requests.

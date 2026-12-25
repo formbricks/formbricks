@@ -30,6 +30,9 @@ export const EARLIER = {
 };
 export const continueWith = (data: unknown): THttpReply => ({ status: 200, body: JSON.stringify({ data }) });
 
+/** The entries each page load found. */
+const startedWith = new WeakMap<THarness, Record<string, string>>();
+
 /** What a browser holds from one page load to the next. */
 export interface TBrowser {
   saved?: string | null;
@@ -61,8 +64,9 @@ export const loadPage = async (
     device: DESKTOP,
     page: PAGE,
     stored: { ...FRESH_STORAGE, ...stored },
-    inProgress,
   });
+  startedWith.set(harness, inProgress);
+  harness.receive({ type: "inProgress.entries", entries: inProgress });
   expect(await harness.run("setup", { workspaceId: WORKSPACE_ID, appUrl: APP_URL })).toMatchObject({
     ok: true,
   });
@@ -83,31 +87,50 @@ export const save = (
   harness.receive({ type: "survey.responseSaved", id, responseId: RESPONSE_ID, finished: false, ...message });
 };
 
-export const held = (harness: THarness): unknown =>
-  (harness.lastSaved()?.user as { data?: { responsesInProgress?: unknown } } | undefined)?.data
-    ?.responsesInProgress;
+/** The entries the shell was told to write (`null` for one removed), and whether as a session cookie. */
+export const writes = (harness: THarness) =>
+  webMessages(harness, "inProgress.save").map(({ surveyId, value, isSession }) => [
+    surveyId,
+    value,
+    isSession,
+  ]);
 
-/** The cookies the shell was told to write, as survey ID → value (`null` for one removed). */
-export const cookieWrites = (harness: THarness) =>
-  webMessages(harness, "inProgress.cookie").map(({ surveyId, value }) => [surveyId, value]);
+/** The entries this browser holds now, survey ID → value. */
+export const held = (harness: THarness): Record<string, string> => {
+  const entries = new Map<string, string>(Object.entries(startedWith.get(harness) ?? {}));
+  for (const { surveyId, value } of webMessages(harness, "inProgress.save")) {
+    if (value === null) entries.delete(surveyId);
+    else entries.set(surveyId, value);
+  }
+  return Object.fromEntries(entries);
+};
 
-export const savedBy = (harness: THarness): string | null =>
-  harness.messages("storage.save").at(-1)?.value ?? null;
+const savedBy = (harness: THarness): string | null => harness.messages("storage.save").at(-1)?.value ?? null;
+
+/** What the visitor's next page load finds. */
+export const browserOf = (harness: THarness): TBrowser => ({
+  saved: savedBy(harness),
+  inProgress: held(harness),
+});
+
+/** The value of a key saved at `savedAt`, while the setting had `duration`. */
+export const entry = (duration: string, savedAt = Date.now(), key = KEY): string =>
+  `${key}.${savedAt.toString()}.${duration}`;
 
 /** A visitor who answered the first page of `survey-1` and left. */
-export const leaveUnfinished = async (duration = "1w"): Promise<string | null> => {
+export const leaveUnfinished = async (duration = "1w"): Promise<TBrowser> => {
   const harness = await loadPage([survey(duration)]);
   await track(harness);
   save(harness, { continueKey: KEY });
-  return savedBy(harness);
+  return browserOf(harness);
 };
 
 /** The visitor's next page load, once the script's Targeting list is refreshed. */
 export const comeBack = async (
-  saved: string | null,
+  browser: TBrowser,
   surveys: TWorkspaceStateSurvey[],
   { afterMs = 2 * HOUR_MS, listed }: { afterMs?: number; listed?: object } = {}
 ): Promise<THarness> => {
   vi.setSystemTime(Date.now() + afterMs);
-  return loadPage(surveys, { saved }, { listed });
+  return loadPage(surveys, browser, { listed });
 };

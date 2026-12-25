@@ -13,7 +13,7 @@ import {
   reconcileCreatives,
   settleCreativeShow,
 } from "@/web/creatives";
-import { handleResponseSaved, handleRestart, receiveInProgressCookies } from "@/web/finish-later";
+import { handleResponseSaved, handleRestart, receiveInProgress } from "@/web/finish-later";
 import type { TPageFacts, TVisitEvent, TWebCommandArgs, TWebDevice } from "@/web/messages";
 import { runNoCodeAction } from "@/web/no-code";
 import { getPageFacts, setDevice, setPageFacts, setStoredValues } from "@/web/page";
@@ -105,7 +105,6 @@ const receiveWebStart = (message: Record<string, unknown>): void => {
     if (storedValue !== undefined) stored[key] = storedValue;
   }
   setStoredValues(stored);
-  receiveInProgressCookies(toRecord(message.inProgress));
 };
 
 const receiveVisit = (message: Record<string, unknown>): void => {
@@ -123,6 +122,9 @@ const webEvents: Record<string, (message: Record<string, unknown>) => void> = {
     if (isPageFacts(message.page)) setPageFacts(message.page);
   },
   visit: receiveVisit,
+  "inProgress.entries": (message) => {
+    receiveInProgress(toRecord(message.entries));
+  },
   "page.hidden": sendCreativeEvents,
   "creative.click": (message) => {
     if (typeof message.id === "string") handleCreativeClick(message.id);

@@ -195,16 +195,6 @@ export interface TWorkspaceState {
   };
 }
 
-/** A response this browser can continue (Finish later, ADR 0119). Web build only. */
-export interface TResponseInProgress {
-  surveyId: string;
-  /** Proves to the server that this browser gave the earlier answers. Never log it. */
-  key: string;
-  expiresAt: string;
-  /** What `expiresAt` counts from, so a time the creator changed moves it. */
-  lastAnsweredAt: string;
-}
-
 export interface TUserState {
   expiresAt: Date | null;
   data: {
@@ -215,7 +205,6 @@ export interface TUserState {
     responses: string[];
     lastDisplayAt: Date | null;
     language?: string;
-    responsesInProgress?: TResponseInProgress[];
   };
 }
 

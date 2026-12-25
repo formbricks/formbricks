@@ -24,12 +24,7 @@ import {
 import { loadDebugPanel } from "@/lib/debug-panel";
 import { dispatchCoreEvent, offFormbricksEvent, onFormbricksEvent } from "@/lib/events";
 import { sendHttpRequest } from "@/lib/http";
-import {
-  clearInProgressCookies,
-  isKeyStored,
-  readInProgressCookies,
-  writeInProgressCookie,
-} from "@/lib/in-progress";
+import { clearInProgress, isKeyStored, readInProgress, writeInProgress } from "@/lib/in-progress";
 import { log, setLogLevel } from "@/lib/logger";
 import { setClickActions } from "@/lib/no-code";
 import { getDevice, getIsDebug, getPageFacts, getPreferredLanguages } from "@/lib/page";
@@ -102,6 +97,9 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     isDrainScheduled = false;
     let json = inbox.shift();
     while (json !== undefined) {
+      core.receive(
+        JSON.stringify({ type: "inProgress.entries", entries: readInProgress() } satisfies TWebToCore)
+      );
       core.receive(json);
       json = inbox.shift();
     }
@@ -199,11 +197,11 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
       case "survey.restarted":
         settleRestart(message);
         return;
-      case "inProgress.cookie":
-        writeInProgressCookie(message.surveyId, message.value);
+      case "inProgress.save":
+        writeInProgress(message.surveyId, message.value, message.isSession);
         return;
       case "inProgress.clear":
-        clearInProgressCookies();
+        clearInProgress();
         return;
       default:
       // A message this shell doesn't know: ignored (ADR 0070).
@@ -237,7 +235,6 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     device: getDevice(),
     page: getPageFacts(),
     stored: readWebStorage(),
-    inProgress: readInProgressCookies(),
   });
 
   /** The page as SDK Core last heard of it, sent again only when it changed. */

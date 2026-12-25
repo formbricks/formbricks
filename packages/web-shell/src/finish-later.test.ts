@@ -10,7 +10,7 @@ import { CHECKOUT, workspaceWith } from "./__mocks__/shell-setup";
  */
 
 const KEY = "response-1.secret";
-const COOKIE = "formbricks-in-progress-survey-1";
+const ENTRY = "formbricks-in-progress-survey-1";
 const EARLIER = {
   continuedResponse: { id: "response-1", data: { q1: "Earlier" }, ttc: {}, language: null },
   embeddedData: {},
@@ -35,12 +35,12 @@ const keep = (renderer: TFakeRenderer) =>
   lastRender(renderer).onResponseSaved({ responseId: "response-1", continueKey: KEY, finished: false });
 
 describe("keeping the key of a response in progress", () => {
-  test("in the saved data, told to the renderer, and continued on the next page load", async () => {
+  test("in an entry of its own, told to the renderer, and continued on the next page load", async () => {
     const first = await loadPage("1w");
     expect(lastRender(first.renderer)).toMatchObject({ requestContinueKey: true });
 
     await expect(keep(first.renderer)).resolves.toBe(true);
-    expect(first.saved()).toMatchObject({ user: { data: { responsesInProgress: [{ key: KEY }] } } });
+    expect(localStorage.getItem(ENTRY)).toMatch(new RegExp(String.raw`^${KEY}\.\d+\.1w$`));
     expect(document.cookie).toBe("");
 
     vi.resetModules();
@@ -54,10 +54,10 @@ describe("keeping the key of a response in progress", () => {
     const first = await loadPage("browserClose");
     await expect(keep(first.renderer)).resolves.toBe(true);
 
-    expect(document.cookie).toMatch(new RegExp(String.raw`^${COOKIE}=${KEY}\.\d+$`));
+    expect(document.cookie).toMatch(new RegExp(String.raw`^${ENTRY}=${KEY}\.\d+\.browserClose$`));
     // No Max-Age or Expires: the browser drops it when it closes.
     expect(setCookie).toHaveBeenLastCalledWith(expect.stringMatching(/; Path=\/; SameSite=Lax$/));
-    expect(localStorage.getItem("formbricks-js")).not.toContain(KEY);
+    expect(localStorage.getItem(ENTRY)).toBeNull();
 
     vi.resetModules();
     const next = await loadPage("browserClose");
@@ -67,16 +67,19 @@ describe("keeping the key of a response in progress", () => {
     expect(document.cookie).toBe("");
   });
 
-  test("logout removes every one of its cookies, and leaves the site's own", async () => {
+  test("logout removes every one of its entries, and leaves the site's own", async () => {
     const page = await loadPage("browserClose");
     await keep(page.renderer);
     // Written by another tab since this page loaded.
-    document.cookie = "formbricks-in-progress-survey-2=response-2.other.1; Path=/";
+    document.cookie = "formbricks-in-progress-survey-2=response-2.other.1.browserClose; Path=/";
+    localStorage.setItem("formbricks-in-progress-survey-3", "response-3.other.1.1w");
+    localStorage.setItem("cart", "full");
     document.cookie = "cart=full; Path=/";
 
     await page.formbricks.logout();
 
     expect(document.cookie).toBe("cart=full");
+    expect(Object.keys(localStorage).sort()).toEqual(["cart", "formbricks-js"]);
   });
 
   test("a browser that stores nothing says so, and the survey goes on", async () => {
@@ -86,6 +89,42 @@ describe("keeping the key of a response in progress", () => {
     });
 
     await expect(keep(page.renderer)).resolves.toBe(false);
+  });
+});
+
+describe.each(["1w", "browserClose"])("two tabs of one site, kept for %s", (duration) => {
+  const openTab = () => {
+    vi.resetModules();
+    return loadPage(duration);
+  };
+  const continues = async () => {
+    const { renderer } = await openTab();
+    return Boolean(lastRender(renderer).continuedResponse);
+  };
+
+  test("what the other tab saves about its visitor leaves the key alone", async () => {
+    const first = await openTab();
+    const second = await openTab();
+    await expect(keep(first.renderer)).resolves.toBe(true);
+
+    lastRender(second.renderer).onDisplayCreated();
+    await second.formbricks.track("something-else");
+    await settle();
+
+    await expect(continues()).resolves.toBe(true);
+  });
+
+  test("a key one tab removed stays away, whatever the other tab does with the copy it read", async () => {
+    const first = await openTab();
+    await keep(first.renderer);
+    const second = await openTab();
+
+    await lastRender(first.renderer).onResponseSaved({ responseId: "response-1", finished: true });
+    await second.formbricks.track("something-else");
+    const { onResponseSaved } = lastRender(second.renderer);
+    await expect(onResponseSaved({ responseId: "response-1", finished: false })).resolves.toBe(false);
+
+    await expect(continues()).resolves.toBe(false);
   });
 });
 
@@ -117,7 +156,7 @@ describe("Progress saved and Restart", () => {
     const [request, ...more] = page.server.requests.filter(({ url }) => url.endsWith("/survey-restarts"));
     expect(more).toEqual([]);
     expect(JSON.parse(request.body ?? "")).toEqual({ surveyId: "survey-1", key: KEY });
-    expect(localStorage.getItem("formbricks-js")).not.toContain(KEY);
+    expect(localStorage.getItem(ENTRY)).toBeNull();
   });
 
   test("a Restart the server refuses rejects without naming the key", async () => {
@@ -129,7 +168,7 @@ describe("Progress saved and Restart", () => {
       .catch((reason: unknown) => reason);
     expect(error).toBeInstanceOf(Error);
     expect(String(error)).not.toContain("secret");
-    expect(localStorage.getItem("formbricks-js")).toContain(KEY);
+    expect(localStorage.getItem(ENTRY)).toContain(KEY);
   });
 
   test("two saves close together each get their own answer", async () => {

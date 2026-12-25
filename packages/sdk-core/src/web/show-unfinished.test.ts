@@ -6,12 +6,12 @@ import {
   HOUR_MS,
   KEY,
   RESPONSE_ID,
+  browserOf,
   comeBack,
   continueWith,
   held,
   loadPage,
   save,
-  savedBy,
   survey,
   track,
 } from "@/web/tests/finish-later-fixtures";
@@ -52,7 +52,7 @@ const nextPage = (
   stored: string | null = lastStored(harness, CLOSED_KEY) ?? null
 ) => {
   vi.setSystemTime(Date.now() + 2 * HOUR_MS);
-  return loadPage(surveys, { saved: savedBy(harness), stored: { [CLOSED_KEY]: stored } }, options);
+  return loadPage(surveys, { ...browserOf(harness), stored: { [CLOSED_KEY]: stored } }, options);
 };
 
 const debugEvents = (harness: THarness) => harness.events("formbricks_debug");
@@ -160,7 +160,7 @@ describe("the normal rules apply again", () => {
     vi.setSystemTime(Date.now() + DAY_MS);
     await track(harness);
     expect(harness.shownSurveyIds()).toHaveLength(1);
-    expect(held(harness)).toEqual([]);
+    expect(held(harness)).toEqual({});
   });
 
   test.each<[string, Partial<TWorkspaceStateSurvey>, object]>([
@@ -267,7 +267,7 @@ describe("inside a Pop-up", () => {
       finished: false,
     });
 
-    const second = await comeBack(savedBy(first), [once()], { listed });
+    const second = await comeBack(browserOf(first), [once()], { listed });
     await second.advance(50);
     expect(shown(second)).toHaveLength(1);
     second.receive({ type: "popup.shown", id: "popup-1" });

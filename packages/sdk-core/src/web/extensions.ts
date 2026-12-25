@@ -9,7 +9,7 @@ import {
   removeCreatives,
   showCachedCreatives,
 } from "@/web/creatives";
-import { fetchWithEarlierAnswers, forgetInProgressCookies, reconcileInProgress } from "@/web/finish-later";
+import { fetchWithEarlierAnswers, forgetInProgress, reconcileInProgress } from "@/web/finish-later";
 import { sendClickActions } from "@/web/no-code";
 import { closePopup, forgetPopupTurns, sendPopupSurveyShow } from "@/web/popups";
 import { forgetClosed, getUnfinishedState, passesSkippedRules } from "@/web/show-unfinished";
@@ -46,7 +46,7 @@ export const webExtensions: TWebExtensions = {
   onUserReset: () => {
     // The Pop-up a logout or user switch called off may start again for whoever comes next.
     forgetPopupTurns();
-    forgetInProgressCookies();
+    forgetInProgress();
   },
   // A Pop-up's survey shows inside it (`popup.show`), not in the website survey card.
   sendSurveyShow: sendPopupSurveyShow,

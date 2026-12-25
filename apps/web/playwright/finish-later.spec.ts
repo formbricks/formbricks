@@ -552,16 +552,18 @@ test.describe("Finish a website survey later", () => {
     const urls: string[] = [];
     page.context().on("request", (request) => urls.push(request.url()));
     const heldKey = () =>
-      page.evaluate(() => {
-        const saved = JSON.parse(localStorage.getItem("formbricks-js") ?? "{}") as {
-          user?: { data?: { responsesInProgress?: { key: string }[] } };
-        };
-        return saved.user?.data?.responsesInProgress?.[0]?.key ?? null;
-      });
+      page.evaluate((id) => {
+        const entry = localStorage.getItem(`formbricks-in-progress-${id}`);
+        // The key itself, without the time of the last save and the duration behind it.
+        return entry?.replace(/\.\d+\.\w+$/, "") ?? null;
+      }, surveyId);
     // The debug panel says why a survey showed or not, so an absence is not just a survey that is slow.
     const debugUrl = `${website.url}/?formbricksDebug=true`;
 
+    // sessionStorage belongs to a tab, so a second one is the visitor's next visit too.
+    const nextVisit = await page.context().newPage();
     try {
+      await nextVisit.goto(website.url);
       await showSurveyOnHostPage(page, website.url, actionKey);
       await expect(answerBox(page, first)).toBeVisible({ timeout: CARD_TIMEOUT });
       await expect(page.getByText(NOTE)).toHaveCount(0);
@@ -569,6 +571,19 @@ test.describe("Finish a website survey later", () => {
       await expect(page.getByText(NOTE)).toBeVisible({ timeout: CARD_TIMEOUT });
       const key = (await heldKey()) ?? "";
       expect(key).not.toBe("");
+
+      await test.step("a tab opened before keeps the key when it saves its own state", async () => {
+        const language = await nextVisit.evaluate(async () => {
+          const { formbricks } = window as unknown as {
+            formbricks: { setLanguage: (language: string) => Promise<void> };
+          };
+          await formbricks.setLanguage("de");
+          await formbricks.setLanguage("default");
+          return localStorage.getItem("formbricks-js");
+        });
+        expect(language).toContain('"language":"default"');
+        expect(await heldKey()).toBe(key);
+      });
 
       await test.step("on another page of the visit it opens on the next question, until the visitor closes it", async () => {
         await showSurveyOnHostPage(page, website.url, actionKey);
@@ -583,8 +598,6 @@ test.describe("Finish a website survey later", () => {
         await expect(answerBox(page, second)).toHaveCount(0);
       });
 
-      // sessionStorage belongs to a tab, so a new one is the visitor's next visit.
-      const nextVisit = await page.context().newPage();
       await test.step("in the next visit it is back, in the same response", async () => {
         await showSurveyOnHostPage(nextVisit, debugUrl, actionKey);
         await expect(answerBox(nextVisit, second)).toBeVisible({ timeout: CARD_TIMEOUT });

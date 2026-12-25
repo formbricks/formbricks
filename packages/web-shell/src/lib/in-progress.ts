@@ -1,48 +1,54 @@
-import { STORAGE_KEY } from "@/lib/constants";
-
 /**
- * The browser's side of Finish later (ADR 0119): the session cookies on the customer's own site that hold the
- * keys for "When the browser closes", one per survey. SDK Core owns the values and ends them after a day,
- * since some browsers restore their last session with its cookies.
+ * The browser's side of Finish later (ADR 0119): one entry per survey that holds the key of its response in
+ * progress, in a session cookie on the customer's own site for "When the browser closes" and in localStorage for
+ * every other time. SDK Core owns the values and ends them, since some browsers restore their last session with
+ * its cookies.
  */
 
-const COOKIE_PREFIX = "formbricks-in-progress-";
+const PREFIX = "formbricks-in-progress-";
 
-/** Survey ID → value. A sandboxed iframe refuses cookies: read as none. */
-export const readInProgressCookies = (): Record<string, string> => {
+/** Runs `use`; a sandboxed iframe or a private window refuses storage, and a full one a write. */
+const attempt = (use: () => void): void => {
   try {
-    return Object.fromEntries(
-      document.cookie
-        .split("; ")
-        .filter((cookie) => cookie.startsWith(COOKIE_PREFIX))
-        .map((cookie) => cookie.slice(COOKIE_PREFIX.length).split("=") as [string, string])
-    );
+    use();
   } catch {
-    return {};
+    // Read as none. A write that failed is noticed by `isKeyStored`.
   }
 };
 
-/** `null` removes it. A browser that refuses the cookie is noticed by `isKeyStored`. */
-export const writeInProgressCookie = (surveyId: string, value: string | null): void => {
+/** Survey ID → value, as every tab of the site sees it now. */
+export const readInProgress = (): Record<string, string> => {
+  const stored: [string, string][] = [];
+  attempt(() => stored.push(...(Object.entries(localStorage) as [string, string][])));
+  attempt(() =>
+    stored.push(...document.cookie.split("; ").map((cookie) => cookie.split("=") as [string, string]))
+  );
+  return Object.fromEntries(
+    stored
+      .filter(([name]) => name.startsWith(PREFIX))
+      .map(([name, value]) => [name.slice(PREFIX.length), value])
+  );
+};
+
+/** `null` removes it. An entry is in one of the two places only, so it leaves the other. */
+export const writeInProgress = (surveyId: string, value: string | null, isSession: boolean): void => {
+  const name = PREFIX + surveyId;
+  attempt(() => {
+    if (value === null || isSession) localStorage.removeItem(name);
+    else localStorage.setItem(name, value);
+  });
+  const cookie = isSession ? value : null;
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
-  const end = value === null ? "; Max-Age=0" : "";
-  try {
-    document.cookie = `${COOKIE_PREFIX}${surveyId}=${value ?? ""}; Path=/; SameSite=Lax${secure}${end}`;
-  } catch {
-    // A sandboxed iframe.
-  }
+  const end = cookie === null ? "; Max-Age=0" : "";
+  attempt(() => {
+    document.cookie = `${name}=${cookie ?? ""}; Path=/; SameSite=Lax${secure}${end}`;
+  });
 };
 
-/** Also those another tab wrote since this page loaded. */
-export const clearInProgressCookies = (): void => {
-  for (const surveyId of Object.keys(readInProgressCookies())) writeInProgressCookie(surveyId, null);
+export const clearInProgress = (): void => {
+  for (const surveyId of Object.keys(readInProgress())) writeInProgress(surveyId, null, false);
 };
 
 /** Whether the browser really stored the key: blocked or full storage fails without telling SDK Core. */
-export const isKeyStored = (key: string): boolean => {
-  try {
-    return document.cookie.includes(key) || !!localStorage.getItem(STORAGE_KEY)?.includes(key);
-  } catch {
-    return false;
-  }
-};
+export const isKeyStored = (key: string): boolean =>
+  Object.values(readInProgress()).some((value) => value.startsWith(`${key}.`));

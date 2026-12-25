@@ -54,9 +54,12 @@ export type TWebToCore =
       page: TPageFacts;
       /** The web build's own storage keys as the shell read them. A key that is missing could not be read. */
       stored: Partial<Record<string, string | null>>;
-      /** The session cookies of responses in progress (`inProgress.cookie`): survey ID → value. */
-      inProgress?: Record<string, string>;
     }
+  /**
+   * The responses in progress this browser holds now (`inProgress.save`), survey ID → value. Sent before every
+   * other message, so SDK Core never decides on an entry another tab has changed.
+   */
+  | { type: "inProgress.entries"; entries: Record<string, string> }
   | { type: "page.facts"; page: TPageFacts }
   /** `stored` is the visit key as read now, so a visit the site cleared starts over; missing when blocked. */
   | { type: "visit"; event: TVisitEvent; page: TPageFacts; stored?: string | null }
@@ -130,9 +133,12 @@ export type TWebToShell =
       isRestarted: boolean;
       hiddenFieldsRecord?: TSurveyProps["hiddenFieldsRecord"];
     }
-  /** Writes the survey's session cookie on the customer's site; `null` removes it. */
-  | { type: "inProgress.cookie"; surveyId: string; value: string | null }
-  /** Removes every one of those cookies: logout, a user switch. */
+  /**
+   * Writes the survey's entry on the customer's site, in a session cookie or in localStorage, and removes it from
+   * the other; `null` removes both.
+   */
+  | { type: "inProgress.save"; surveyId: string; value: string | null; isSession: boolean }
+  /** Removes every entry: logout, a user switch. */
   | { type: "inProgress.clear" };
 
 /** The web-only commands. They are queued and answered like the shared ones. */

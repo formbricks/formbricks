@@ -3,19 +3,19 @@ import { httpRequest } from "@/bridge/http";
 import { startTimer } from "@/bridge/timers";
 import type { TSurveyProps } from "@/bridge/types";
 import { Config } from "@/lib/common/config";
-import { filterSurveys, isNowExpired } from "@/lib/common/utils";
+import { filterSurveys } from "@/lib/common/utils";
 import { getOpenSurveyIds, getShowSurveyId } from "@/lib/survey/show";
 import { getActiveState } from "@/lib/workspace/active-state";
-import type { TResponseInProgress, TWorkspaceStateSurvey } from "@/types/config";
+import type { TWorkspaceStateSurvey } from "@/types/config";
 import type { TDebugFetchError } from "@/types/debug";
 import { type Result, err, ok } from "@/types/error";
 import { sendWebMessage } from "@/web/host";
 
 /**
  * Finish later on a website (ADR 0119-0121). The browser keeps the key of the response in progress on each
- * survey: with the user's data, or in a session cookie on the customer's site for "When the browser closes",
- * which the web shell writes. When the survey shows again, the key fetches the earlier answers. The key goes
- * nowhere else: never into a URL, an event or a log line.
+ * survey in an entry of its own, which the web shell writes: in localStorage, or in a session cookie on the
+ * customer's site for "When the browser closes". When the survey shows again, the key fetches the earlier
+ * answers. The key goes nowhere else: never into a URL, an event or a log line.
  */
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -41,67 +41,47 @@ const getDuration = (surveyId: string): string | undefined => {
 
 export const isFinishLaterOn = (surveyId: string): boolean => getDuration(surveyId) !== undefined;
 
-/** The session cookies' entries, as the shell read them at start and as written since. */
-const cookies = new Map<string, TResponseInProgress>();
+/**
+ * What the browser holds: survey ID → `<key>.<time of the last save in ms>.<the setting's time then>`. The shell
+ * sends it before every message, since another tab can write or remove an entry at any moment.
+ */
+let entries = new Map<string, string>();
 
-const toEntry = (
-  surveyId: string,
-  key: string,
-  lastAnsweredAt: number,
-  lengthMs: number
-): TResponseInProgress => ({
-  surveyId,
-  key,
-  lastAnsweredAt: new Date(lastAnsweredAt).toISOString(),
-  expiresAt: new Date(lastAnsweredAt + lengthMs).toISOString(),
-});
-
-/** `web.start`: a cookie holds `<key>.<time of the last save in ms>`. */
-export const receiveInProgressCookies = (values: Record<string, unknown>): void => {
-  for (const [surveyId, value] of Object.entries(values)) {
-    const [, key, savedAt] = /^(.+)\.(\d+)$/.exec(String(value)) ?? [];
-    if (key) cookies.set(surveyId, toEntry(surveyId, key, Number(savedAt), DAY_MS));
-  }
+/** `inProgress.entries`. */
+export const receiveInProgress = (values: Record<string, unknown>): void => {
+  entries = new Map(Object.entries(values).map(([surveyId, value]) => [surveyId, String(value)]));
 };
 
-const getSaved = (): TResponseInProgress[] =>
-  Config.getInstance().peek()?.user.data.responsesInProgress ?? [];
+interface THeld {
+  key: string;
+  savedAt: number;
+  duration: string;
+}
 
-const getHeld = (surveyId: string): TResponseInProgress | undefined =>
-  cookies.get(surveyId) ?? getSaved().find((entry) => entry.surveyId === surveyId);
+const getHeld = (surveyId: string): THeld | undefined => {
+  const [, key, savedAt, duration] = /^(.+)\.(\d+)\.(\w+)$/.exec(entries.get(surveyId) ?? "") ?? [];
+  return key ? { key, savedAt: Number(savedAt), duration } : undefined;
+};
+
+const isOver = ({ savedAt, duration }: THeld): boolean => {
+  const lengthMs = DURATION_MS[duration];
+  return lengthMs === undefined || Date.now() >= savedAt + lengthMs;
+};
 
 /** A key whose time is still running, for a survey that has Finish later on. */
-const getValid = (surveyId: string): TResponseInProgress | undefined => {
+const getValid = (surveyId: string): THeld | undefined => {
   const held = getHeld(surveyId);
-  return held && isFinishLaterOn(surveyId) && !isNowExpired(new Date(held.expiresAt)) ? held : undefined;
+  return held && isFinishLaterOn(surveyId) && !isOver(held) ? held : undefined;
 };
 
 export const holdsKey = (surveyId: string): boolean => getValid(surveyId) !== undefined;
 
-const isSame = (before: TResponseInProgress | undefined, after: TResponseInProgress | null): boolean =>
-  before?.key === after?.key &&
-  before?.lastAnsweredAt === after?.lastAnsweredAt &&
-  before?.expiresAt === after?.expiresAt;
-
-const writeSaved = (surveyId: string, entry: TResponseInProgress | null): void => {
-  const saved = getSaved();
-  const others = saved.filter((other) => other.surveyId !== surveyId);
-  const before = saved.find((other) => other.surveyId === surveyId);
-  if (isSame(before, entry)) return;
-  const config = Config.getInstance();
-  const { user } = config.get();
-  config.update({
-    ...config.get(),
-    user: { ...user, data: { ...user.data, responsesInProgress: entry ? [...others, entry] : others } },
-  });
-};
-
-const writeCookie = (surveyId: string, entry: TResponseInProgress | null): void => {
-  if (isSame(cookies.get(surveyId), entry)) return;
-  if (entry) cookies.set(surveyId, entry);
-  else cookies.delete(surveyId);
-  const value = entry && `${entry.key}.${new Date(entry.lastAnsweredAt).getTime().toString()}`;
-  sendWebMessage({ type: "inProgress.cookie", surveyId, value });
+const write = (surveyId: string, held: THeld | null): void => {
+  const value = held && `${held.key}.${held.savedAt.toString()}.${held.duration}`;
+  if ((entries.get(surveyId) ?? null) === value) return;
+  if (value === null) entries.delete(surveyId);
+  else entries.set(surveyId, value);
+  sendWebMessage({ type: "inProgress.save", surveyId, value, isSession: held?.duration === "browserClose" });
 };
 
 /** Which surveys can show depends on the keys this browser holds. */
@@ -115,22 +95,17 @@ const refilterSurveys = (): void => {
 };
 
 const drop = (surveyId: string): void => {
-  writeSaved(surveyId, null);
-  writeCookie(surveyId, null);
+  write(surveyId, null);
   refilterSurveys();
 };
 
 /** Keeps the key where, and as long as, the survey's setting says now: not when it is off, or that end is over. */
-const keep = (surveyId: string, key: string, lastAnsweredAt: number): string | null => {
-  const duration = getDuration(surveyId);
-  const lengthMs = DURATION_MS[duration ?? ""];
-  const isOver = lengthMs === undefined || Date.now() >= lastAnsweredAt + lengthMs;
-  const entry = isOver ? null : toEntry(surveyId, key, lastAnsweredAt, lengthMs);
-  const isCookie = duration === "browserClose";
-  writeSaved(surveyId, isCookie ? null : entry);
-  writeCookie(surveyId, isCookie ? entry : null);
+const keep = (surveyId: string, key: string, savedAt: number): string | null => {
+  const held = { key, savedAt, duration: getDuration(surveyId) ?? "" };
+  const isKept = !isOver(held);
+  write(surveyId, isKept ? held : null);
   refilterSurveys();
-  return entry && key;
+  return isKept ? key : null;
 };
 
 /** What a stored save leaves in the browser: the key it keeps for that response, or `null`. */
@@ -162,11 +137,14 @@ export const handleResponseSaved = (showId: string, message: Record<string, unkn
 export const reconcileInProgress = (): void => {
   if (!Config.getInstance().peek()?.targeting) return;
   const openIds = getOpenSurveyIds();
-  for (const { surveyId, key, lastAnsweredAt, expiresAt } of [...getSaved(), ...cookies.values()]) {
+  for (const surveyId of [...entries.keys()]) {
     if (openIds.includes(surveyId)) continue;
-    if (isNowExpired(new Date(expiresAt))) drop(surveyId);
-    else if (findListed(surveyId)) keep(surveyId, key, new Date(lastAnsweredAt).getTime());
+    const held = getHeld(surveyId);
+    if (!held || isOver(held)) drop(surveyId);
+    else if (findListed(surveyId)) keep(surveyId, held.key, held.savedAt);
   }
+  // Also for a key another tab removed.
+  refilterSurveys();
 };
 
 /** What the server gives back for a key: the earlier answers, and the Embedded Data the response has. */
@@ -301,8 +279,8 @@ export const handleRestart = async (showId: string): Promise<void> => {
   });
 };
 
-/** Logout and a user switch: the saved keys went with the user's data, the cookies go here. */
-export const forgetInProgressCookies = (): void => {
-  cookies.clear();
+/** Logout and a user switch. */
+export const forgetInProgress = (): void => {
+  entries.clear();
   sendWebMessage({ type: "inProgress.clear" });
 };
