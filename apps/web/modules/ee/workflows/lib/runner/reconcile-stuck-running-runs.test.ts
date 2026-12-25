@@ -330,9 +330,9 @@ describe("failInterruptedTestRuns", () => {
       for (const row of runs) snapshot.set(row.id, { ...row });
       try {
         return await fn(prismaMock);
-      } catch (error) {
+      } catch (caught) {
         runs = runs.map((row) => snapshot.get(row.id) ?? row);
-        throw error;
+        throw caught;
       }
     };
 

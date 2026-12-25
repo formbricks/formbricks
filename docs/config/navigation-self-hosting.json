@@ -5,6 +5,10 @@
       "pages": ["self-hosting/overview", "self-hosting/deployment-components"]
     },
     {
+      "group": "Licensing",
+      "pages": ["self-hosting/advanced/license", "self-hosting/advanced/license-activation"]
+    },
+    {
       "group": "Install",
       "pages": ["self-hosting/setup/kubernetes", "self-hosting/setup/one-click", "self-hosting/setup/docker"]
     },
@@ -13,6 +17,7 @@
       "pages": [
         "self-hosting/advanced/upgrade",
         "self-hosting/upgrade/paths",
+        "self-hosting/advanced/release-maintenance-policy",
         {
           "group": "Runbooks",
           "pages": [
@@ -50,7 +55,12 @@
                 "self-hosting/upgrade/versions/contact-directories",
                 "self-hosting/upgrade/versions/dashboard-access-control",
                 "self-hosting/upgrade/versions/mcp-access",
-                "self-hosting/upgrade/versions/session-cookie-writes"
+                "self-hosting/upgrade/versions/session-cookie-writes",
+                "self-hosting/upgrade/versions/envoy-valkey",
+                "self-hosting/upgrade/versions/embeddings-image",
+                "self-hosting/upgrade/versions/distributions",
+                "self-hosting/upgrade/versions/mcp-client-metadata",
+                "self-hosting/upgrade/versions/survey-collaborators"
               ]
             },
             {
@@ -112,6 +122,7 @@
         "self-hosting/configuration/ai-timeouts",
         "self-hosting/configuration/rate-limiting",
         "self-hosting/configuration/envoy",
+        "self-hosting/advanced/enterprise-features/audit-logging",
         {
           "group": "Auth & SSO",
           "icon": "lock",
@@ -155,15 +166,6 @@
         "self-hosting/operate/backup-restore",
         "self-hosting/advanced/migrating-surveys",
         "self-hosting/advanced/migrating-survey-responses"
-      ]
-    },
-    {
-      "group": "Licensing and support",
-      "pages": [
-        "self-hosting/advanced/license",
-        "self-hosting/advanced/license-activation",
-        "self-hosting/advanced/enterprise-features/audit-logging",
-        "self-hosting/advanced/release-maintenance-policy"
       ]
     }
   ],

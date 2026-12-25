@@ -133,6 +133,7 @@ export const createUser = async (
       name,
       email,
       isActive: isActive,
+      notificationSettings: { alert: {}, unsubscribedOrganizationIds: [organizationId] },
       memberships: {
         create: {
           accepted: true, // auto accept because there is no invite
@@ -264,6 +265,11 @@ const toUpdateUserError = (error: unknown, demoting: boolean): ApiErrorResponseV
   };
 };
 
+/**
+ * New teams, then the role, then the teams left: a person who swaps teams or is promoted never passes
+ * through a moment without access to a workspace, which would remove them from its surveys for good
+ * (ADR-0118).
+ */
 export const updateUser = async (
   userInput: TUserInputPatch,
   organizationId: string
@@ -385,17 +391,7 @@ export const updateUser = async (
 
           // Re-run against `tx` rather than reusing deleteTeamOps/createTeamOps below: those are
           // built against the root client, so awaiting them here would run them as separate
-          // queries outside this transaction instead of as part of it.
-          for (const teamUser of existingUser.teamUsers) {
-            if (teams && !teams.includes(teamUser.team.name)) {
-              await tx.teamUser.delete({
-                where: {
-                  teamId_userId: { teamId: teamUser.team.id, userId: existingUser.id },
-                },
-                select: { teamId: true },
-              });
-            }
-          }
+          // queries outside this transaction instead of as part of it. Teams go last (`updateUser`).
           for (const team of newTeams ?? []) {
             if (!existingUserTeamNames.includes(team.name)) {
               await tx.teamUser.create({
@@ -416,6 +412,16 @@ export const updateUser = async (
             data: prismaData,
             select: apiUserSelect(organizationId),
           });
+          for (const teamUser of existingUser.teamUsers) {
+            if (teams && !teams.includes(teamUser.team.name)) {
+              await tx.teamUser.delete({
+                where: {
+                  teamId_userId: { teamId: teamUser.team.id, userId: existingUser.id },
+                },
+                select: { teamId: true },
+              });
+            }
+          }
           if (reactivating) await reactivateLockedUser(tx, existingUser.id);
           return user;
         },
@@ -433,14 +439,12 @@ export const updateUser = async (
       });
 
       // Combine all operations into one transaction.
-      const operations = [...deleteTeamOps, ...createTeamOps, updateUserOp];
+      const operations = [...createTeamOps, updateUserOp, ...deleteTeamOps];
 
       // Execute the transaction. The result will be an array with the results in the same order.
       const results = await prisma.$transaction(operations);
 
-      // Retrieve the updated user result. Since the update was the last operation, it is the last item.
-      // The update is the last operation, so its row is the last result.
-      updatedUser = results.at(-1) as TApiUserRow;
+      updatedUser = results[createTeamOps.length] as TApiUserRow;
     }
 
     await reconcileOrganizationMembership(organizationId, updatedUser.id);

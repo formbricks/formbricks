@@ -103,6 +103,10 @@
       "message": "Ihre Antwort konnte nicht übermittelt werden und kann nicht erneut versucht werden. Bitte kontaktieren Sie den Umfrageersteller, falls das weiterhin passiert.",
       "title": "Ihre Antwort konnte nicht übermittelt werden."
     },
+    "survey_closed": {
+      "message": "Die Umfrage wurde pausiert, geschlossen oder auf die Teilnahme nur mit Einladung umgestellt, bevor alle Antworten eingegangen waren. Deshalb wurden die letzten Antworten nicht gespeichert. Nur die Person, der die Umfrage gehört, kann sie wieder öffnen.",
+      "title": "Diese Umfrage nimmt keine Antworten mehr an."
+    },
     "value_must_contain": "Wert muss {value} enthalten",
     "value_must_equal": "Wert muss {value} entsprechen",
     "value_must_not_contain": "Wert darf {value} nicht enthalten",

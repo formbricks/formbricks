@@ -103,6 +103,10 @@
       "message": "Răspunsul tău nu a putut fi trimis și nu poate fi reîncercat. Te rugăm să contactezi proprietarul sondajului dacă problema persistă.",
       "title": "Răspunsul tău nu a putut fi trimis."
     },
+    "survey_closed": {
+      "message": "Chestionarul a fost pus pe pauză, închis sau restricționat la acces doar pe bază de invitație înainte să fie trimise toate răspunsurile, așa că ultimele răspunsuri nu au fost salvate. Doar proprietarul chestionarului îl poate redeschide.",
+      "title": "Acest chestionar nu mai acceptă răspunsuri."
+    },
     "value_must_contain": "Valoarea trebuie să conțină {value}",
     "value_must_equal": "Valoarea trebuie să fie egală cu {value}",
     "value_must_not_contain": "Valoarea nu trebuie să conțină {value}",

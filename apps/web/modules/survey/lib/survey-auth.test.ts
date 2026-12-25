@@ -239,6 +239,30 @@ describe("survey visibility enforced (ENG-3282)", () => {
     mockSurveyLookup({ workspaceId: VICTIM_WORKSPACE_ID });
     mockCan.mockResolvedValue(true);
 
-    await expect(getSurveyAuth(VICTIM_WORKSPACE_ID, SURVEY_ID)).resolves.toBe(auth);
+    await expect(getSurveyAuth(VICTIM_WORKSPACE_ID, SURVEY_ID)).resolves.toMatchObject({ isOwner: true });
+  });
+
+  // ENG-8433: a Read collaborator can write, or manage, the workspace through another team.
+  test.each([
+    { workspace: "manage", survey: "read", expected: { canManage: false, isReadOnly: true } },
+    { workspace: "manage", survey: "write", expected: { canManage: false, isReadOnly: false } },
+    { workspace: "manage", survey: "manage", expected: { canManage: true, isReadOnly: false } },
+    { workspace: "read", survey: "read", expected: { canManage: false, isReadOnly: true } },
+  ])("getSurveyAuth gives $survey on the survey to $workspace on the workspace", async (row) => {
+    const levels = ["read", "write", "manage"];
+    mockGetWorkspaceAuth.mockResolvedValue({
+      ...buildWorkspaceAuth(VICTIM_WORKSPACE_ID),
+      canManage: row.workspace === "manage",
+      isReadOnly: row.workspace === "read",
+    });
+    mockSurveyLookup({ workspaceId: VICTIM_WORKSPACE_ID });
+    mockCan.mockImplementation((_actor, action) =>
+      Promise.resolve(levels.slice(0, levels.indexOf(row.survey) + 1).includes(action.replace("survey.", "")))
+    );
+
+    await expect(getSurveyAuth(VICTIM_WORKSPACE_ID, SURVEY_ID)).resolves.toMatchObject({
+      ...row.expected,
+      canManageWorkspace: row.workspace === "manage",
+    });
   });
 });

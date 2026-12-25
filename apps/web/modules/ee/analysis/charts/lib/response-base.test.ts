@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { TChartQuery } from "@formbricks/types/analysis";
-import { computeResponseBase, isInjectedResponseBaseColumn, withResponseBaseMeasure } from "./response-base";
+import {
+  computeResponseBase,
+  isInjectedResponseBaseColumn,
+  isResponseBaseMisleading,
+  withResponseBaseMeasure,
+} from "./response-base";
 
 const NPS_SCORE = "FeedbackRecords.npsScore";
 const NPS_COUNT = "FeedbackRecords.npsCount";
@@ -33,6 +38,27 @@ describe("withResponseBaseMeasure", () => {
   });
 });
 
+describe("withResponseBaseMeasure with topics in the response (ENG-6989)", () => {
+  test("adds no base when the chart groups by a response-topic field", () => {
+    for (const dimension of ["FeedbackRecords.responseTopic", "FeedbackRecords.responseSubtopic"]) {
+      const query: TChartQuery = { measures: [NPS_SCORE], dimensions: [dimension] };
+      expect(withResponseBaseMeasure(query)).toBe(query);
+    }
+  });
+
+  test("still adds it for a response-topic filter, or a grouping by the record's own topic", () => {
+    expect(
+      withResponseBaseMeasure({
+        measures: [NPS_SCORE],
+        filters: [{ member: "FeedbackRecords.responseTopic", operator: "equals", values: ["Billing"] }],
+      }).measures
+    ).toEqual([NPS_SCORE, NPS_COUNT]);
+    expect(
+      withResponseBaseMeasure({ measures: [NPS_SCORE], dimensions: ["FeedbackRecords.topic"] }).measures
+    ).toEqual([NPS_SCORE, NPS_COUNT]);
+  });
+});
+
 describe("computeResponseBase", () => {
   test("sums the base over every row, numeric strings included", () => {
     expect(
@@ -62,5 +88,29 @@ describe("isInjectedResponseBaseColumn", () => {
     expect(isInjectedResponseBaseColumn(NPS_COUNT, { measures: [NPS_COUNT] })).toBe(false);
     expect(isInjectedResponseBaseColumn(NPS_SCORE, { measures: [NPS_SCORE] })).toBe(false);
     expect(isInjectedResponseBaseColumn("FeedbackRecords.csatCount", { measures: [NPS_SCORE] })).toBe(false);
+  });
+});
+
+describe("isResponseBaseMisleading (ENG-6990)", () => {
+  test("is true for a chart grouped by a response topic, even when the user picked the base count", () => {
+    expect(
+      isResponseBaseMisleading({
+        measures: [NPS_SCORE, NPS_COUNT],
+        dimensions: ["FeedbackRecords.responseTopic"],
+      })
+    ).toBe(true);
+    expect(
+      isResponseBaseMisleading({ measures: [NPS_COUNT], dimensions: ["FeedbackRecords.responseSubtopic"] })
+    ).toBe(true);
+  });
+
+  test("is false for the record's own topic and for other groupings", () => {
+    expect(isResponseBaseMisleading({ measures: [NPS_SCORE], dimensions: ["FeedbackRecords.topic"] })).toBe(
+      false
+    );
+    expect(
+      isResponseBaseMisleading({ measures: [NPS_SCORE], dimensions: ["FeedbackRecords.sourceName"] })
+    ).toBe(false);
+    expect(isResponseBaseMisleading({ measures: [NPS_SCORE] })).toBe(false);
   });
 });

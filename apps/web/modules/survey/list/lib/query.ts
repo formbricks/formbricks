@@ -13,6 +13,10 @@ export const surveyKeys = {
   lists: () => [...surveyKeys.all, "list"] as const,
   list: (input: TSurveyListKeyInput) => [...surveyKeys.lists(), input] as const,
   visibility: (surveyId: string) => [...surveyKeys.all, "visibility", surveyId] as const,
+  collaboratorCandidates: (surveyId: string, search: string) =>
+    [...surveyKeys.all, "collaboratorCandidates", surveyId, search] as const,
+  suggestedCollaborators: (surveyId: string) =>
+    [...surveyKeys.all, "suggestedCollaborators", surveyId] as const,
 };
 
 export const surveyMutationKeys = {

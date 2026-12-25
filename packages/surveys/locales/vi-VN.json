@@ -103,6 +103,10 @@
       "message": "Phản hồi của bạn không thể được gửi đi và không thể thử lại. Vui lòng liên hệ với chủ sở hữu khảo sát nếu vấn đề này tiếp tục xảy ra.",
       "title": "Phản hồi của bạn không thể được gửi đi."
     },
+    "survey_closed": {
+      "message": "Khảo sát đã bị tạm dừng, đóng hoặc chuyển sang chế độ chỉ dành cho người được mời trước khi nhận đủ câu trả lời, nên những câu trả lời mới nhất chưa được lưu. Chỉ chủ sở hữu khảo sát mới có thể mở lại.",
+      "title": "Khảo sát này đã ngừng nhận câu trả lời."
+    },
     "value_must_contain": "Giá trị phải chứa {value}",
     "value_must_equal": "Giá trị phải bằng {value}",
     "value_must_not_contain": "Giá trị không được chứa {value}",

@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
 import { KNOWLEDGE_GRAPH_LIMITS, ZKnowledgeGraphDocument, ZKnowledgeGraphName } from "./document";
 
 const document = () => ({
@@ -82,9 +82,8 @@ describe("Knowledge Graph content JSON", () => {
       description: "界".repeat(KNOWLEDGE_GRAPH_LIMITS.descriptionCharacters),
     }));
     const result = ZKnowledgeGraphDocument.safeParse(large);
-    expect(result.success).toBe(false);
-    if (!result.success)
-      expect(result.error.issues.some((issue) => issue.message.includes("bytes"))).toBe(true);
+    assert.isFalse(result.success);
+    expect(result.error.issues.some((issue) => issue.message.includes("bytes"))).toBe(true);
   });
   test("normalizes names before measuring the complete canonical document budget", () => {
     const content = {
@@ -93,7 +92,7 @@ describe("Knowledge Graph content JSON", () => {
         id: `section-${section}`,
         name: " ".repeat(199) + "X",
         description: "",
-        items: Array.from({ length: 19 }, (_, item) => ({
+        items: Array.from({ length: 19 }, (_item, item) => ({
           id: `item-${section}-${item}`,
           name: " ".repeat(199) + "Y",
           description: "",

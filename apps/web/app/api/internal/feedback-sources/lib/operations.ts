@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { enqueueFeedbackSourceImportJob } from "@formbricks/jobs";
 import { InvalidInputError, OperationNotAllowedError } from "@formbricks/types/errors";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { requireUnifyFeedbackWorkspaceAccess } from "@/app/api/v3/lib/feedback-access";
@@ -15,7 +16,7 @@ import {
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { assertCan } from "@/lib/authorization";
 import { assertFeedbackSourceDirectoryAccess } from "@/lib/feedback-source/access";
-import { importHistoricalResponses } from "@/lib/feedback-source/import";
+import { assertFormbricksSurveySource, getFeedbackSourceImportRevision } from "@/lib/feedback-source/import";
 import { resolveFormbricksMappingsInput } from "@/lib/feedback-source/mappings";
 import {
   type TMappingsInput,
@@ -186,10 +187,10 @@ export async function createFeedbackSourceOperation({
     auditLog.targetId = created.id;
     auditLog.newObject = created;
   }
-  return createdResponse<TFeedbackSourceWriteResource>(
-    { id: created.id },
-    { requestId, location: `/api/internal/feedback-sources/${created.id}` }
-  );
+  return createdResponse({ id: created.id } satisfies TFeedbackSourceWriteResource, {
+    requestId,
+    location: `/api/internal/feedback-sources/${created.id}`,
+  });
 }
 
 /** `PATCH /api/internal/feedback-sources/{id}`: rename, pause or resume a source, or change its mappings. */
@@ -230,7 +231,9 @@ export async function updateFeedbackSourceOperation({
     context.auditLog.oldObject = scope;
     context.auditLog.newObject = updated;
   }
-  return successResponse<TFeedbackSourceWriteResource>({ id: updated.id }, { requestId: context.requestId });
+  return successResponse({ id: updated.id } satisfies TFeedbackSourceWriteResource, {
+    requestId: context.requestId,
+  });
 }
 
 /** `DELETE /api/internal/feedback-sources/{id}`: remove a source. Its records stay in the dataset. */
@@ -253,7 +256,7 @@ export async function deleteFeedbackSourceOperation({
 }
 
 /**
- * `POST /api/internal/feedback-sources/{id}/imports`: replay one survey's past responses into the source.
+ * `POST /api/internal/feedback-sources/{id}/imports`: enqueue one survey's past responses into the source.
  * Safe to repeat: the import reconciles rather than inserts.
  *
  * The survey must be in the source's own workspace — the import copies every response of it into the
@@ -288,10 +291,17 @@ export async function importFeedbackSourceResponsesOperation({
 
   const result = await runWrite(context, async () => {
     await assertNewlyAttachedSurveysWorkspaceVisible([survey.id]);
-    return importHistoricalResponses(feedbackSource, survey);
+    assertFormbricksSurveySource(feedbackSource);
+    const { jobId } = await enqueueFeedbackSourceImportJob({
+      configRevision: getFeedbackSourceImportRevision(feedbackSource, survey.id),
+      feedbackSourceId,
+      surveyId: survey.id,
+      workspaceId: scope.workspaceId,
+    });
+    return { jobId };
   });
   if (result instanceof Response) return result;
 
   if (auditLog) auditLog.newObject = result;
-  return successResponse<TFeedbackSourceImportResource>(result, { requestId });
+  return successResponse(result satisfies TFeedbackSourceImportResource, { requestId, status: 202 });
 }

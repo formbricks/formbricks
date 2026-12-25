@@ -103,6 +103,10 @@
       "message": "Teie vastust ei saanud esitada ja seda ei saa uuesti proovida. Palun võtke küsitluse omanikuga ühendust, kui see jätkub.",
       "title": "Teie vastust ei saanud esitada."
     },
+    "survey_closed": {
+      "message": "Küsitlus peatati, suleti või muudeti ainult kutsega ligipääsetavaks enne kõigi vastuste laekumist, nii et viimaseid vastuseid ei salvestatud. Ainult küsitluse omanik saab selle uuesti avada.",
+      "title": "See küsitlus ei võta enam vastuseid vastu."
+    },
     "value_must_contain": "Väärtus peab sisaldama {value}",
     "value_must_equal": "Väärtus peab võrduma {value}",
     "value_must_not_contain": "Väärtus ei tohi sisaldada {value}",

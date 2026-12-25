@@ -98,7 +98,10 @@ describe("logoutPlain", () => {
     await expect(logoutPlain(plain)).resolves.toBeUndefined();
 
     expect(logger.warn).toHaveBeenCalledWith(
-      { step: "clearCustomer", error: "unsupported" },
+      {
+        step: "clearCustomer",
+        error: { errName: "Error", errStack: expect.not.stringContaining("unsupported") },
+      },
       "Plain SDK call failed"
     );
   });

@@ -103,6 +103,10 @@
       "message": "We konden je antwoord niet verzenden en opnieuw proberen is niet mogelijk. Neem contact op met de eigenaar van de enquête als dit blijft gebeuren.",
       "title": "We konden je antwoord niet verzenden."
     },
+    "survey_closed": {
+      "message": "De enquête werd gepauzeerd, gesloten of alleen toegankelijk gemaakt op uitnodiging voordat alle antwoorden binnen waren. Daardoor zijn de laatste antwoorden niet opgeslagen. Alleen de eigenaar van de enquête kan ze opnieuw openen.",
+      "title": "Deze enquête aanvaardt geen antwoorden meer."
+    },
     "value_must_contain": "De waarde moet {value} bevatten",
     "value_must_equal": "De waarde moet gelijk zijn aan {value}",
     "value_must_not_contain": "De waarde mag {value} niet bevatten",

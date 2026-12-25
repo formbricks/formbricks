@@ -183,8 +183,8 @@ export const ResponseTable = ({
       )
     );
 
-    if (savedExpandedSettings !== null) {
-      setIsExpanded(JSON.parse(savedExpandedSettings));
+    if (savedExpandedSettings === "true" || savedExpandedSettings === "false") {
+      setIsExpanded(savedExpandedSettings === "true");
     }
   }, [survey.id, defaultColumnOrder, isOpenedByCreatives]);
 
@@ -270,6 +270,7 @@ export const ResponseTable = ({
       <ListTable
         table={table}
         testId="response-table"
+        shouldVirtualizeRows
         isLoading={isFetchingFirstPage}
         hasFilters={toolbar.filterState.hasFilters}
         onClearFilters={toolbar.filterState.clearFilters}
@@ -288,6 +289,8 @@ export const ResponseTable = ({
           onResponseClosed={onResponseClosed}
           survey={survey}
           responses={responses}
+          matchCount={toolbar.matchCount}
+          listedCount={isFetchingFirstPage || !toolbar.filterState.isReady ? null : data.length}
           user={user}
           environmentTags={environmentTags}
           isReadOnly={isReadOnly}

@@ -296,10 +296,9 @@ export const collectSurveyIdsFromSegmentFilters = (filters: TBaseFilters): strin
  * Ensures every id in `surveyIds` is a survey of `workspaceScope` (one workspace, or several of one
  * directory: `TSegmentWorkspaceScope`) that `visibleSurveyWhere` admits (the
  * caller's visibility predicate, `getUserVisibleSurveyWhere`), in bounded batches — one query per
- * batch, never one per survey. A caller that has already passed `workspace.write` on that workspace and
- * is admitted here holds `survey.write` on each of them: the predicate admits a workspace-visible survey,
- * the owner's own restricted or pending one, or any survey for an organization owner/manager — the three
- * arms of `survey#write` (ENG-3282). An id it does not admit is rejected exactly like an unknown one.
+ * batch, never one per survey. Being admitted means the caller may see each survey, not change it: a
+ * collaborator can hold Read, so a write is decided with `buildWritableSurveyWhere`. An id it does not
+ * admit is rejected exactly like an unknown one.
  * @throws {InvalidInputError} When a survey is not found in the workspace or not visible to the caller
  */
 const findSurveysInWorkspace = (
@@ -365,7 +364,7 @@ const getSurveyIdsNamedBySegmentsOfWorkspace = async (
 ): Promise<Set<string>> => {
   const directory = await getWorkspaceContactDirectory(workspaceIdsOfScope(workspaceScope)[0]);
   if (!directory) return new Set();
-  const segments = await prisma.segment.findMany({
+  const segments: { filters: TBaseFilters }[] = await prisma.segment.findMany({
     where: {
       directoryId: directory.id,
       OR: [{ isPrivate: false }, { workspaceId: whereWorkspaceInScope(workspaceScope) }],

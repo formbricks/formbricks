@@ -20,9 +20,15 @@ import {
   runBestEffortProjection,
 } from "./projection";
 import { deleteRelationshipsInBoundedBatches, packRelationshipUpdateGroups } from "./relationship-batches";
-import { TEAM_RELATIONS, WORKSPACE_TEAM_RELATIONS } from "./relationship-map";
+import {
+  TEAM_RELATIONS,
+  WORKSPACE_TEAM_OBJECT_RELATIONS,
+  WORKSPACE_TEAM_RELATIONS,
+} from "./relationship-map";
 import { surveyRelationshipsOnWorkspaceFilter } from "./survey";
+import { WORKSPACE_TEAM_OBJECT_TYPE, workspaceTeamObjectRelationship } from "./workspace-team-object";
 
+const WORKSPACE_TEAM_PERMISSIONS = Object.keys(WORKSPACE_TEAM_OBJECT_RELATIONS) as WorkspaceTeamPermission[];
 const TEAM_RELATION_NAMES = Object.values(TEAM_RELATIONS);
 const WORKSPACE_TEAM_RELATION_NAMES = Object.values(WORKSPACE_TEAM_RELATIONS);
 
@@ -202,6 +208,16 @@ const createWorkspaceTeamUpdates = (
     },
   }));
 
+/** The same grant as an object surveys can name (ADR-0117), which caps the team's collaborator level. */
+const createWorkspaceTeamObjectUpdates = (
+  target: TWorkspaceTeamProjectionTarget,
+  permission: WorkspaceTeamPermission | null
+): ReadonlyArray<TAuthzedRelationshipUpdate> =>
+  WORKSPACE_TEAM_PERMISSIONS.map((candidate) => ({
+    operation: candidate === permission ? "touch" : "delete",
+    relationship: workspaceTeamObjectRelationship(target, candidate),
+  }));
+
 const writeSnapshot = async (
   client: TAuthzedClient,
   targets: TNormalizedTargets,
@@ -235,7 +251,11 @@ const writeSnapshot = async (
   }
   for (const target of targets.workspaceTeamGrants) {
     const grant = grantsByPair.get(pairKey(target.workspaceId, target.teamId));
-    updateGroups.push([...createWorkspaceTeamUpdates(target, grant?.permission ?? null)]);
+    const permission = grant?.permission ?? null;
+    updateGroups.push([
+      ...createWorkspaceTeamUpdates(target, permission),
+      ...createWorkspaceTeamObjectUpdates(target, permission),
+    ]);
   }
 
   await deleteOrganizationParentRelationships(client, [
@@ -254,6 +274,10 @@ const writeSnapshot = async (
         { resourceId: teamId, resourceType: "team" },
         {
           resourceType: "workspace",
+          subject: { objectId: teamId, objectType: "team", relation: "member" },
+        },
+        {
+          resourceType: WORKSPACE_TEAM_OBJECT_TYPE,
           subject: { objectId: teamId, objectType: "team", relation: "member" },
         }
       );

@@ -23,8 +23,8 @@ const seedDirectory = async (organizationId: string, workspaceId: string): Promi
 /**
  * The sources page itself: add a source from a suggested survey, disable it, delete it. Asserted on what
  * the database holds, so it holds before and after the page moved from server actions onto
- * `/api/internal/feedback-sources` (ENG-3984). The one-click add also asks the Hub to import the
- * survey's past responses; the E2E stack runs without a Hub, so that half is not asserted here.
+ * `/api/internal/feedback-sources` (ENG-3984). The one-click add queues the import of the
+ * survey's past responses. CI has no Hub, so we check acceptance through the toast, not delivery.
  */
 test.describe("Feedback sources page", () => {
   test("adds a source from a suggested survey, disables it and deletes it", async ({ page, users }) => {
@@ -53,6 +53,7 @@ test.describe("Feedback sources page", () => {
     await test.step("add a source from the suggestion", async () => {
       // The page is server-rendered, so a click before hydration is dropped: click until the row shows.
       await clickUntilVisible(suggestion.getByRole("button", { name: "Import responses" }), sourceRow());
+      await expect(page.getByText("Import started. It will finish in the background.")).toBeVisible();
 
       await expect.poll(storedSource).toMatchObject({ status: "active", formbricksMappings: [{ surveyId }] });
     });

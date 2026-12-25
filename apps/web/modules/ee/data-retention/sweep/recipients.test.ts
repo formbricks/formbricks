@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { filterReadableSurveyIds, lookupAuthorizedWorkspaceIds } from "@/lib/authorization/resource-list";
 import { AUTHZED_MAX_BULK_CHECK_ITEMS } from "@/lib/authzed/constants";
+import { findCollaboratorIdsBySurvey } from "@/lib/survey/visibility/collaborators";
 import { findEffectivelyRestrictedSurveyIds } from "@/lib/survey/visibility/outbound";
 import { type TNoticeSurvey, resolveSurveyNoticeRecipients } from "./recipients";
 
@@ -11,6 +12,7 @@ vi.mock("@/lib/authorization/resource-list", () => ({
   filterReadableSurveyIds: vi.fn(),
   lookupAuthorizedWorkspaceIds: vi.fn(),
 }));
+vi.mock("@/lib/survey/visibility/collaborators", () => ({ findCollaboratorIdsBySurvey: vi.fn() }));
 vi.mock("@/lib/survey/visibility/outbound", () => ({ findEffectivelyRestrictedSurveyIds: vi.fn() }));
 
 /**
@@ -51,6 +53,7 @@ describe("resolveSurveyNoticeRecipients", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(findEffectivelyRestrictedSurveyIds).mockResolvedValue([]);
+    vi.mocked(findCollaboratorIdsBySurvey).mockResolvedValue(new Map());
   });
 
   test("reads nothing for no surveys", async () => {
@@ -172,6 +175,29 @@ describe("resolveSurveyNoticeRecipients", () => {
       ])
     );
     expect(findEffectivelyRestrictedSurveyIds).toHaveBeenCalledWith(["s1", "s2"]);
+  });
+
+  test("a creator who collaborates on an effectively restricted survey is told", async () => {
+    vi.mocked(prisma.membership.findMany).mockResolvedValue([
+      member("bob", "member"),
+      member("yan", "owner"),
+    ] as never);
+    vi.mocked(findEffectivelyRestrictedSurveyIds).mockResolvedValue(["s1", "s2"]);
+    vi.mocked(findCollaboratorIdsBySurvey).mockResolvedValue(new Map([["s1", new Set(["bob"])]]));
+
+    const recipients = await resolveSurveyNoticeRecipients(
+      ORG_ID,
+      [survey("s1", null, "bob"), survey("s2", null, "bob")],
+      readable({ bob: ["s1", "s2"] })
+    );
+
+    expect(recipients).toEqual(
+      new Map([
+        ["s1", recipient("bob")],
+        ["s2", recipient("yan")],
+      ])
+    );
+    expect(findCollaboratorIdsBySurvey).toHaveBeenCalledWith(["s1", "s2"], ["bob"]);
   });
 
   test("looks up no visibility when nobody needs a read check", async () => {

@@ -272,19 +272,19 @@ describe("User Management", () => {
     const mockEmail = "test@example.com";
 
     test("retrieves a user by email successfully", async () => {
-      const mockUser = {
+      const existingUser = {
         id: "user123",
         email: mockEmail,
         locale: "en",
         emailVerified: false,
       };
       vi.mocked(prisma.user.findFirst).mockResolvedValueOnce(
-        mockUser as Awaited<ReturnType<typeof prisma.user.findFirst>>
+        existingUser as Awaited<ReturnType<typeof prisma.user.findFirst>>
       );
 
       const result = await getUserByEmail(mockEmail);
 
-      expect(result).toEqual(mockUser);
+      expect(result).toEqual(existingUser);
     });
 
     // ENG-3257. Cheap guard in the fast suite for what the integration test proves for real: the query
@@ -324,16 +324,16 @@ describe("User Management", () => {
     const mockUserId = "cm5xj580r00000cmgdj9ohups";
 
     test("retrieves a user by id successfully", async () => {
-      const mockUser = {
+      const existingUser = {
         id: mockUserId,
       };
       vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(
-        mockUser as Awaited<ReturnType<typeof prisma.user.findUnique>>
+        existingUser as Awaited<ReturnType<typeof prisma.user.findUnique>>
       );
 
       const result = await getUser(mockUserId);
 
-      expect(result).toEqual(mockUser);
+      expect(result).toEqual(existingUser);
     });
 
     test("returns null when user doesn't exist", async () => {

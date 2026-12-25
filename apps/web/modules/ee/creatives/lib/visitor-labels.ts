@@ -1,5 +1,5 @@
 import "server-only";
-import type { TBannerPayload } from "@formbricks/creatives";
+import type { TBannerPayload, TPopupPayload } from "@formbricks/creatives";
 import { normalizeLanguageCode } from "@formbricks/i18n-utils/canonical";
 import { resolveSurveyLanguageDefaultTag } from "@formbricks/i18n-utils/survey-runtime-languages";
 import { type TUserLocale, ZUserLocale } from "@formbricks/types/user";
@@ -12,7 +12,7 @@ import { getTranslate } from "@/lingodotdev/server";
  * languages, so the SDK ships no translations and names both in the language the texts show in.
  */
 
-type TLabels = { siteNotice: string; dismiss: string };
+type TLabels = { siteNotice: string; dismiss: string; close: string };
 
 /**
  * The dashboard locale (`apps/web/locales`) whose words a language gets: the same code, its canonical
@@ -33,6 +33,8 @@ const loadLabels = async (locale: TUserLocale): Promise<TLabels> => {
   return {
     siteNotice: t("workspace.creatives.visitor_site_notice"),
     dismiss: t("workspace.creatives.visitor_dismiss"),
+    // The Pop-up's X: the app's own Close, already translated into every dashboard locale.
+    close: t("common.close"),
   };
 };
 
@@ -50,13 +52,20 @@ const getLabels = (locale: TUserLocale): Promise<TLabels> => {
   return labels;
 };
 
+const getLabelEntries = (codes: readonly string[]) =>
+  Promise.all(codes.map(async (code) => [code, await getLabels(toLabelLocale(code))] as const));
+
 /** A banner's `labels`: both words in each of its language codes. */
 export const getBannerLabels = async (codes: readonly string[]): Promise<TBannerPayload["labels"]> => {
-  const entries = await Promise.all(
-    codes.map(async (code) => [code, await getLabels(toLabelLocale(code))] as const)
-  );
+  const entries = await getLabelEntries(codes);
   return {
     siteNotice: Object.fromEntries(entries.map(([code, labels]) => [code, labels.siteNotice])),
     dismiss: Object.fromEntries(entries.map(([code, labels]) => [code, labels.dismiss])),
   };
+};
+
+/** A Pop-up's `labels`: the X's name in each of its language codes. */
+export const getPopupLabels = async (codes: readonly string[]): Promise<TPopupPayload["labels"]> => {
+  const entries = await getLabelEntries(codes);
+  return { close: Object.fromEntries(entries.map(([code, labels]) => [code, labels.close])) };
 };

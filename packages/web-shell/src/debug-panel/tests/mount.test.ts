@@ -71,6 +71,9 @@ describe("what the panel shows", () => {
         stage: "trigger",
         outcome: "shown",
       });
+      // Told again on the next decision: shown once.
+      handler({ type: "popup", at: 0, popupId: "popup-1", outcome: "excluded", exclusion: "cooldown" });
+      handler({ type: "popup", at: 0, popupId: "popup-1", outcome: "excluded", exclusion: "cooldown" });
     });
     (window as { formbricks?: unknown }).formbricks = { on };
 
@@ -79,6 +82,8 @@ describe("what the panel shows", () => {
     expect(on).toHaveBeenCalledWith("formbricks_debug", expect.any(Function));
     expect(panelText()).toContain("Pages viewed: 2 (2 unique)");
     expect(panelText()).toContain("Survey survey-1");
+    expect(panelText()).toContain("Pop-up popup-1");
+    expect(panelText().split("Not shown (its survey): inside the cooldown period")).toHaveLength(2);
   });
 
   test("says so when no Formbricks SDK is on the page", async () => {

@@ -12,13 +12,15 @@ icon: "x"
 
 ## Types of Variables
 
-There are three types of variables you can add to your survey:
+There are four types of variables you can add to your survey:
 
 1. **Text**: You can add text variables to your survey to capture text data.
 
 2. **Number**: You can add number variables to your survey to capture number data.
 
 3. **Date**: You can add date variables, set with an [expression](/surveys/general-features/set-value) such as `now()`, to record when something happened or to count days with `daysBetween()`. Dates are stored in UTC. A date variable is listed only in the API's typed `embeddedFields`, not in the older `variables` list.
+
+4. **True/false**: You can add true/false variables to mark a respondent, for example `qualified`. A true/false variable is set to True, False or another true/false field (see [Set Value](/surveys/general-features/set-value)), and like a date variable it is listed only in `embeddedFields`.
 
 ## How to Add Variables
 
@@ -51,15 +53,15 @@ Variables are different from passed-in fields in the following ways:
 
 1. Once you have added variables to your survey, open the [Flow tab](/surveys/general-features/flow-tab) and a rule. The list of what a condition can test has an **Embedded Data** group with your variables, between the passed-in fields and the survey info.
 
-![The If list of a rule, scrolled to the Embedded Data group with the variables fee_score, tenure_days and segment](/images/surveys/general-features/variables/variables-usage.webp)
+![The If list of a rule, scrolled to the Embedded Data group with the variables fee_score, tenure_days, segment and fee_review_requested_on](/images/surveys/general-features/variables/variables-usage.webp)
 
-1. Use a variable in a condition, and update it with a [Set value](/surveys/general-features/set-value) action as the respondent answers. This rule sends quiz takers whose `score` is 2 or more to the pass ending:
+2. Use a variable in a condition, and update it with a [Set value](/surveys/general-features/set-value) action as the respondent answers. This rule sends quiz takers whose `score` is 2 or more to the pass ending:
 
 ![A rule that tests a variable: If score is 2 or more, then Jump to the ending Well done, you know your money basics](/images/surveys/general-features/variables/logic-with-variables.webp)
 
 ### Recalling Variables in the Survey
 
-You can recall show the variable value to the respondent by using the [Recall Data](/surveys/general-features/recall) function.
+You can show the variable value to the respondent by using the [Recall Data](/surveys/general-features/recall) function.
 
 <Note>
   To know more about how to use logic in Formbricks, check out the [Conditional

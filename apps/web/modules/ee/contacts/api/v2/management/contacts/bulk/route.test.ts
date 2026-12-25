@@ -1,5 +1,7 @@
+import { mockGetWorkspaceContactDirectory } from "../__mocks__/contact-directory";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
+import type { TWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import type { TContactBulkUploadContact } from "@/modules/ee/contacts/types/contact-api-requests";
 import { PUT } from "./route";
 
@@ -7,23 +9,18 @@ const mocks = vi.hoisted(() => ({
   authenticatedApiClient: vi.fn(),
   can: vi.fn(),
   upsertBulkContacts: vi.fn(),
-  getWorkspaceContactDirectory: vi.fn(),
 }));
 
 vi.mock("@/modules/api/v2/auth/authenticated-api-client", () => ({
   authenticatedApiClient: mocks.authenticatedApiClient,
 }));
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: vi.fn(async () => true) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: vi.fn() }));
 vi.mock("@/app/lib/api/api-error-reporter", () => ({ reportApiError: vi.fn() }));
 vi.mock("@/modules/api/v2/management/lib/workspace-resolver", () => ({ resolveBodyIdsV2: vi.fn() }));
-vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>()),
-  getWorkspaceContactDirectory: mocks.getWorkspaceContactDirectory,
-  // The route reads the directory again after the guard; both go through the same mock.
-  requireWorkspaceContactDirectory: (workspaceId: string) => mocks.getWorkspaceContactDirectory(workspaceId),
-}));
 vi.mock("./lib/contact", () => ({ upsertBulkContacts: mocks.upsertBulkContacts }));
 
 const workspaceId = "clworkspace0000000000000a";
@@ -58,7 +55,7 @@ describe("PUT /management/contacts/bulk", () => {
   });
 
   test("a workspace with no contact directory gets 403 with the directory message and nothing is written", async () => {
-    mocks.getWorkspaceContactDirectory.mockResolvedValue(null);
+    mockGetWorkspaceContactDirectory.mockResolvedValue(null);
 
     const response = await callPut([contact({ email: "a@example.com" })]);
 
@@ -69,7 +66,7 @@ describe("PUT /management/contacts/bulk", () => {
   });
 
   test("a userId directory requires userId on every contact", async () => {
-    mocks.getWorkspaceContactDirectory.mockResolvedValue({ id: "dir-1", matchingKey: "userId" });
+    mockGetWorkspaceContactDirectory.mockResolvedValue({ id: "dir-1", matchingKey: "userId" });
 
     const response = await callPut([contact({ userId: "user-1" }), contact({ email: "b@example.com" })]);
 
@@ -82,8 +79,8 @@ describe("PUT /management/contacts/bulk", () => {
   });
 
   test("upserts into the workspace's directory and keeps the response shape", async () => {
-    const directory = { id: "dir-1", matchingKey: "email" };
-    mocks.getWorkspaceContactDirectory.mockResolvedValue(directory);
+    const directory: TWorkspaceContactDirectory = { id: "dir-1", matchingKey: "email" };
+    mockGetWorkspaceContactDirectory.mockResolvedValue(directory);
     mocks.upsertBulkContacts.mockResolvedValue({ ok: true, data: { contactIdxWithConflictingUserIds: [] } });
     const contacts = [contact({ email: "a@example.com" })];
 
@@ -94,11 +91,11 @@ describe("PUT /management/contacts/bulk", () => {
       data: { status: "success", message: "Contacts bulk upload successful" },
     });
     expect(mocks.upsertBulkContacts).toHaveBeenCalledWith(contacts, workspaceId, directory);
-    expect(mocks.getWorkspaceContactDirectory).toHaveBeenCalledTimes(1);
+    expect(mockGetWorkspaceContactDirectory).toHaveBeenCalledTimes(1);
   });
 
   test("a userId directory reports contacts skipped for a taken email", async () => {
-    mocks.getWorkspaceContactDirectory.mockResolvedValue({ id: "dir-1", matchingKey: "userId" });
+    mockGetWorkspaceContactDirectory.mockResolvedValue({ id: "dir-1", matchingKey: "userId" });
     mocks.upsertBulkContacts.mockResolvedValue({ ok: true, data: { contactIdxWithConflictingUserIds: [1] } });
 
     const response = await callPut([

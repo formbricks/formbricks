@@ -13,11 +13,6 @@ export type TContactAttributesResource = {
   messages: { code: string; params: Record<string, string> }[];
 };
 
-/** A personal link to a survey for one contact. */
-export type TContactPersonalLinkResource = {
-  surveyUrl: string;
-};
-
 /**
  * The outcome of a CSV import: the contacts it created or updated (ids only; skipped duplicates are left
  * out), or, when nothing was written, the columns whose values don't fit their existing attribute's type.
@@ -51,13 +46,14 @@ export const serializeContactImport = (result: TCreateContactsFromCSVResult): TC
 
 /**
  * One page of a contact's activity timeline: its responses as the response card renders them, its displays,
- * the surveys they reference, and the cursor of the next page (`null`: none). Timestamps travel as ISO
+ * the surveys they reference, which of those the viewer may change, and the cursor of the next page (`null`: none). Timestamps travel as ISO
  * strings; the surveys go as the page loaded them, and the client revives their dates.
  */
 export type TContactActivityPageResource = {
   responses: TResponseCardResource[];
   displays: { id: string; createdAt: string; surveyId: string }[];
   surveys: unknown[];
+  writableSurveyIds: string[];
   nextCursor: string | null;
 };
 
@@ -69,5 +65,6 @@ export const serializeContactActivityPage = (page: TContactActivityPage): TConta
     surveyId,
   })),
   surveys: page.surveys,
+  writableSurveyIds: page.writableSurveyIds,
   nextCursor: page.nextCursor,
 });

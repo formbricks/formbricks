@@ -38,13 +38,23 @@ export const useDashboardToolbarFilters = ({
       buildToolbarProperties({
         t,
         embeddedFields: fields.embeddedFields,
+        topicFields: fields.topicFields,
         numericFields: fields.numericFields,
         dashboardId,
         viewAs,
         filters,
         dateRange,
       }),
-    [t, fields.embeddedFields, fields.numericFields, dashboardId, viewAs, filters, dateRange]
+    [
+      t,
+      fields.embeddedFields,
+      fields.topicFields,
+      fields.numericFields,
+      dashboardId,
+      viewAs,
+      filters,
+      dateRange,
+    ]
   );
   const toolbarFilters = useMemo(() => toToolbarFilters(filters), [filters]);
   const labelOf = useMemo(() => {

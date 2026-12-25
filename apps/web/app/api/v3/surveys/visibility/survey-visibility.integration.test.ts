@@ -11,7 +11,7 @@ import {
   setProjectionScopeReady,
 } from "@/lib/authzed/scope-readiness";
 import { lockSurveyVisibility } from "@/lib/authzed/survey";
-import { expectedSurveyRelationships } from "@/lib/authzed/survey-relationships";
+import { expectedSurveyRelationships, surveyProjectionSelect } from "@/lib/authzed/survey-relationships";
 import { getSurveysWithCustomCssAndOwnerName } from "@/lib/survey/service";
 import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
@@ -85,7 +85,7 @@ const graphEdges = async (surveyId: string) =>
 const expectedEdges = async (surveyId: string) => {
   const row = await prisma.survey.findUniqueOrThrow({
     where: { id: surveyId },
-    select: { id: true, ownerId: true, visibility: true, visibilityVersion: true, workspaceId: true },
+    select: surveyProjectionSelect,
   });
   return expectedSurveyRelationships(row)
     .map(({ relation, subject }) => `${relation}@${subject.objectType}:${subject.objectId}`)

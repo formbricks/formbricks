@@ -1,5 +1,6 @@
 import { S3Client, type S3ClientConfig } from "@aws-sdk/client-s3";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import {
   S3_ACCESS_KEY,
   S3_BUCKET_NAME,
@@ -51,7 +52,7 @@ export const createS3ClientFromEnv = (): Result<S3Client, StorageError> => {
 
     return ok(s3ClientInstance);
   } catch (error) {
-    logger.error({ error }, "Error creating S3 client from environment variables");
+    logger.error(loggableError(error), "Error creating S3 client from environment variables");
     return err({
       code: StorageErrorCode.Unknown,
     });

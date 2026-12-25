@@ -22,8 +22,7 @@ post:
     Because `deleted` can therefore be lower than the number of ids sent — or zero — do not treat a
     shortfall as an error. Deletion also removes the responses' uploaded files and their Hub copies:
     both are queued in the delete's transaction and cleaned up after it commits, files at once and Hub
-    feedback records within minutes, retried until done. This differs from the single-response delete,
-    which does not yet remove the Hub copy (see that operation).
+    feedback records within minutes, retried until done, as for the single-response delete.
 
 
     **`workspaceId` is the scope, and it is required.** Unlike the single-response delete — which

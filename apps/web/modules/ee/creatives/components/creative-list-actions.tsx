@@ -5,11 +5,12 @@ import {
   ArchiveIcon,
   ArchiveRestoreIcon,
   CircleCheckIcon,
-  CopyPlusIcon,
+  CopyIcon,
   type LucideIcon,
   MoreVertical,
   PauseIcon,
   PlayIcon,
+  RotateCcwIcon,
   SquarePenIcon,
   TrashIcon,
   ZapIcon,
@@ -33,8 +34,12 @@ import { useCreativeRowActions } from "../hooks/use-creatives-list";
 import { getOpenedSurveyName, surveyLeftUnopenedQuery } from "../lib/last-opener-check";
 import type { TCreativeListItem } from "../lib/list-api";
 import { getCreativeEditPath } from "../lib/paths";
+import { type TPopupDeleteBlocker, getPopupDeleteBlockers } from "../lib/popup-delete";
+import { popupOpenersQuery } from "../lib/popup-opener-api";
 import { type TRowStatusAction, getRowStatusActions } from "../lib/summary";
 import { LastOpenerConfirmationModal } from "./last-opener-confirmation-modal";
+import { PopupDeleteBlockedDialog } from "./popup-delete-blocked-dialog";
+import { PopupTakedownDialog } from "./popup-takedown-dialog";
 
 const STATUS_ACTION_ICONS: Record<TRowStatusAction["action"], LucideIcon> = {
   publish: ZapIcon,
@@ -42,7 +47,7 @@ const STATUS_ACTION_ICONS: Record<TRowStatusAction["action"], LucideIcon> = {
   keepPaused: PauseIcon,
   resume: PlayIcon,
   close: CircleCheckIcon,
-  reopen: PlayIcon,
+  reopen: RotateCcwIcon,
 };
 
 interface CreativeListActionsProps {
@@ -59,6 +64,7 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isArchiveWarningOpen, setIsArchiveWarningOpen] = useState(false);
+  const [deleteBlockers, setDeleteBlockers] = useState<readonly TPopupDeleteBlocker[] | null>(null);
   const queryClient = useQueryClient();
   // Deleting the last creative that opens a live app survey says so in the delete dialog.
   const { data: deleteLeavesSurveyUnopened = false } = useQuery({
@@ -67,7 +73,7 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
   });
   const surveyName = getOpenedSurveyName(creative);
   const { duplicate, archive, restore, remove } = useCreativeRowActions();
-  const statusChange = useCreativeStatusChange(creative.id);
+  const statusChange = useCreativeStatusChange({ workspaceId, id: creative.id, type: creative.type });
   const isArchived = creative.displayStatus === "archived";
   const statusActions = getRowStatusActions(creative);
   const name = creative.name || t("workspace.creatives.untitled_creative");
@@ -82,7 +88,7 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
     close: t("workspace.creatives.status_action_close"),
     reopen: t("workspace.creatives.status_action_reopen"),
   };
-  // A draft's Publish opens the editor, which checks it before it goes live.
+  // A draft's Activate opens the editor, which checks it before it goes live.
   const runStatusAction = (item: TRowStatusAction) => {
     if (item.action === "publish") router.push(editPath);
     else statusChange.changeStatus(item.status, creative.status);
@@ -104,13 +110,15 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
     });
 
   // Archiving the last creative that opens a live app survey asks first.
-  const handleArchive = async () => {
+  const archiveUnlessLastOpener = async () => {
     if (await queryClient.fetchQuery(surveyLeftUnopenedQuery(workspaceId, creative))) {
       setIsArchiveWarningOpen(true);
     } else {
       archiveNow();
     }
   };
+  // So does archiving a Pop-up that creatives open: it takes them off the site.
+  const handleArchive = () => statusChange.confirmArchive(() => void archiveUnlessLastOpener());
 
   // Restoring always brings a creative back as a Draft; one whose survey was unlinked has nothing to open.
   const handleRestore = () =>
@@ -130,8 +138,35 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
         toast.success(t("workspace.creatives.toast_deleted"));
         setIsDeleteDialogOpen(false);
       },
-      onError,
+      onError: (error) => {
+        // One started opening it since the check below: say why instead of a bare error.
+        const blockers = getPopupDeleteBlockers(error);
+        if (!blockers) {
+          onError(error);
+          return;
+        }
+        setIsDeleteDialogOpen(false);
+        setDeleteBlockers(blockers);
+      },
     });
+
+  // A Pop-up that Feedback buttons or Banners open can't be deleted: say so before asking to confirm.
+  const startDelete = async () => {
+    if (creative.type === "popup") {
+      try {
+        const openers = await queryClient.fetchQuery(
+          popupOpenersQuery({ workspaceId, popupId: creative.id })
+        );
+        if (openers.length > 0) {
+          setDeleteBlockers(openers.map((opener) => ({ id: opener.id, name: opener.name })));
+          return;
+        }
+      } catch {
+        // The delete itself still refuses with the openers named, so a failed read doesn't block asking.
+      }
+    }
+    setIsDeleteDialogOpen(true);
+  };
 
   return (
     <>
@@ -152,6 +187,12 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
               onSelect={() => router.push(editPath)}>
               {t("common.edit")}
             </DropdownMenuItem>
+            <DropdownMenuItem
+              icon={<CopyIcon className="size-4" />}
+              disabled={duplicate.isPending}
+              onSelect={handleDuplicate}>
+              {t("common.duplicate")}
+            </DropdownMenuItem>
             {statusActions.map((item) => {
               const Icon = STATUS_ACTION_ICONS[item.action];
               return (
@@ -164,12 +205,6 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
                 </DropdownMenuItem>
               );
             })}
-            <DropdownMenuItem
-              icon={<CopyPlusIcon className="size-4" />}
-              disabled={duplicate.isPending}
-              onSelect={handleDuplicate}>
-              {t("common.duplicate")}
-            </DropdownMenuItem>
             {isArchived ? (
               <DropdownMenuItem
                 icon={<ArchiveRestoreIcon className="size-4" />}
@@ -181,19 +216,20 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
               <DropdownMenuItem
                 icon={<ArchiveIcon className="size-4" />}
                 disabled={archive.isPending}
-                onSelect={() => void handleArchive()}>
+                onSelect={handleArchive}>
                 {t("common.archive")}
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
+              className="text-red-600 focus:text-red-600"
               icon={<TrashIcon className="size-4" />}
               onSelect={(event) => {
                 // Same as the workflows list: close the menu ourselves, then open the dialog, so the
                 // menu's focus return doesn't fight the dialog's.
                 event.preventDefault();
                 setIsMenuOpen(false);
-                setIsDeleteDialogOpen(true);
+                void startDelete();
               }}>
               {t("common.delete")}
             </DropdownMenuItem>
@@ -223,6 +259,17 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
         confirmText={t("workspace.creatives.archive_anyway")}
         isConfirming={archive.isPending}
         onConfirm={archiveNow}
+      />
+
+      <PopupTakedownDialog {...statusChange.takedownDialog} />
+
+      <PopupDeleteBlockedDialog
+        open={deleteBlockers !== null}
+        setOpen={(open) => {
+          if (!open) setDeleteBlockers(null);
+        }}
+        workspaceId={workspaceId}
+        blockers={deleteBlockers ?? []}
       />
     </>
   );

@@ -16,10 +16,14 @@ import {
   OperationNotAllowedError,
   ResourceNotFoundError,
 } from "@formbricks/types/errors";
+import type { TBaseFilters } from "@formbricks/types/segment";
 import { withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
-import { TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
+import { type TSurvey, TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
-import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import {
+  getOrganizationByWorkspaceId,
+  subscribeOrganizationMembersToSurveyResponses,
+} from "@/lib/organization/service";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
@@ -27,6 +31,7 @@ import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context
 import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { WorkspaceSurveyLimitError, assertWorkspaceSurveyLimit } from "@/lib/survey/visibility/limit";
 import { type TSurveyVisibilityFilter, buildSurveyAccessWhere } from "@/lib/survey/visibility/predicate";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getTranslate } from "@/lingodotdev/server";
 import { resolveCopiedBrandKit } from "@/modules/brand-kits/lib/copied-kit";
@@ -131,6 +136,10 @@ const getExistingSurvey = async (surveyId: string) => {
       customCss: true,
       // ENG-7664: read for the decision only — the copy connects the kit it can use (`resolveCopiedBrandKit`).
       brandKit: { select: { id: true, name: true } },
+      // ENG-8355: read for the notice only. The copy's one Survey link comes from the copied columns, which
+      // the source's Survey link keeps in step (`updateDistributionLinkSettings`); its other distributions
+      // stay behind.
+      _count: { select: { distributions: { where: { isSurveyLink: false } } } },
       inlineTriggers: true,
       // `publishOn` and `closeOn` are the deliberate exceptions. The scheduler promotes a survey on
       // `paused` + publishOn <= now and closes it on `inProgress` + closeOn <= now, so a copy that
@@ -551,8 +560,9 @@ const assertCopiedSegmentVisible = async (
   target: TCopyTarget,
   { userId, organizationId }: { userId: string; organizationId: string }
 ): Promise<void> => {
+  const filters: TBaseFilters = segment.filters;
   await assertSegmentSurveyFiltersVisible(
-    segment.filters,
+    filters,
     target.targetWorkspaceId,
     await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
     isSegmentShared(segment, target) ? segment.id : undefined
@@ -568,7 +578,7 @@ const getTargetOrganizationId = async (targetWorkspaceId: string): Promise<strin
 /** The error a failed copy surfaces: database errors and the survey limit mapped, anything else as is. */
 const toCopySurveyError = (error: unknown): unknown => {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
-    logger.error(error, "Error copying survey to other workspace");
+    logger.error({ err: loggableError(error) }, "Error copying survey to other workspace");
     return new DatabaseError(error.message);
   }
   if (error instanceof WorkspaceSurveyLimitError) {
@@ -642,6 +652,7 @@ export const copySurveyToOtherWorkspace = async (
       embeddedDataLinks,
       customCss: sourceCustomCss,
       brandKit: sourceBrandKit,
+      _count: { distributions: otherDistributionCount },
       ...restExistingSurvey
     } = existingSurvey;
     const copiedCustomCss = await resolveCopiedSurveyCustomCss({
@@ -667,7 +678,8 @@ export const copySurveyToOtherWorkspace = async (
 
     // ENG-6782: the copy keeps every code; an older survey that never had any is coded here.
     // ADR 0069: the copy has no answers yet, so it starts without the source's earlier texts.
-    const copiedBlocks = fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(existingSurvey.blocks)), {
+    const sourceBlocks: TSurvey["blocks"] = existingSurvey.blocks;
+    const copiedBlocks = fillSurveyBlockCodes(withoutEarlierLabels(structuredClone(sourceBlocks)), {
       embeddedFields: copiedEmbeddedFields,
     });
     const mediaCheck = checkForInvalidMediaInBlocks(copiedBlocks);
@@ -800,6 +812,13 @@ export const copySurveyToOtherWorkspace = async (
           patch: { embeddedFields: copiedEmbeddedFields },
         });
 
+        await subscribeOrganizationMembersToSurveyResponses(
+          createdSurvey.id,
+          userId,
+          targetOrganizationId,
+          tx
+        );
+
         // The legacy keys this result has always carried (it is the audit log's `newObject`), derived
         // from the plan the rows were just written from, as every other read derives them.
         return {
@@ -809,6 +828,10 @@ export const copySurveyToOtherWorkspace = async (
           ...(copiedCustomCss.notice ? { customCssNotice: copiedCustomCss.notice } : {}),
           // ENG-7664: why the copy has another kit than its source. Absent otherwise.
           ...(copiedBrandKit.notice ? { brandKitNotice: copiedBrandKit.notice } : {}),
+          // ENG-8355: the source had distributions besides its Survey link, which the copy leaves out.
+          ...(existingSurvey.type === "link" && otherDistributionCount > 0
+            ? { distributionNotice: "survey_link_only" as const }
+            : {}),
         };
       },
       // This create was untransacted before ENG-1978, so wrapping it introduced Prisma's 5s
@@ -852,7 +875,7 @@ export const getSurveyCount = reactCache(
       return surveyCount;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error getting survey count");
+        logger.error({ err: loggableError(error) }, "Error getting survey count");
         throw new DatabaseError(error.message);
       }
 
@@ -877,7 +900,7 @@ export const getWorkspaceSurveyCount = reactCache(
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error counting the workspace's surveys");
+        logger.error({ err: loggableError(error) }, "Error counting the workspace's surveys");
         throw new DatabaseError(error.message);
       }
 

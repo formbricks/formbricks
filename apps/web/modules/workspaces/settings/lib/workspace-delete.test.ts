@@ -7,6 +7,7 @@ import {
   deleteWorkspace,
   deleteWorkspaceFilesBestEffort,
   deleteWorkspaceIfNotLast,
+  enqueueWorkspaceDeletionCleanups,
   invalidateWorkspaceStates,
   prisma,
   reconcileFeedbackDirectoryRelationships,
@@ -109,6 +110,28 @@ describe("workspace lib", () => {
       );
     });
 
+    test("locks the workspace's surveys before the audit update and queues their Hub cleanup", async () => {
+      vi.mocked(prisma.$queryRaw)
+        .mockResolvedValueOnce([{ id: "p1" }])
+        .mockResolvedValueOnce([{ id: "survey-1" }, { id: "survey-2" }]);
+      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(toRow(baseWorkspace));
+
+      await deleteWorkspace("p1");
+
+      const surveyLockQuery = vi.mocked(prisma.$queryRaw).mock.calls[1][0] as unknown as string[];
+      expect(surveyLockQuery.join("?")).toContain(
+        'SELECT "id" FROM "Survey" WHERE "workspaceId" = ? ORDER BY "id" FOR UPDATE'
+      );
+      expect(vi.mocked(prisma.$queryRaw).mock.invocationCallOrder[1]).toBeLessThan(
+        vi.mocked(requestEmailAuditErasureRequired).mock.invocationCallOrder[0]
+      );
+      expect(enqueueWorkspaceDeletionCleanups).toHaveBeenCalledWith(prisma, {
+        organizationId: "org1",
+        workspaceId: "p1",
+        surveyIds: ["survey-1", "survey-2"],
+      });
+    });
+
     test("throws DatabaseError on Prisma error", async () => {
       const err = new Prisma.PrismaClientKnownRequestError("Test Prisma Error", {
         code: "P2001",
@@ -129,6 +152,7 @@ describe("workspace lib", () => {
       vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(toRow(baseWorkspace));
 
       await expect(deleteWorkspaceIfNotLast("p1", "org1")).resolves.toEqual(baseWorkspace);
+      expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 60_000 });
     });
 
     test("does not delete the last workspace", async () => {

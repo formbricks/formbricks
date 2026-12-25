@@ -1,0 +1,32 @@
+description: >-
+  Conflict — the distribution can't make this move or be deleted. `code` says why:
+  `invalid_distribution_state` (its status doesn't allow the move; `details.status` is its status and
+  `details.action` the move), `survey_link_not_removable` (the Survey link is never archived or deleted)
+  or `distribution_has_responses` (a distribution with responses can't be deleted; archive or pause it).
+  Nothing was written.
+headers:
+  X-Request-Id:
+    required: true
+    schema:
+      type: string
+    description: Request correlation ID
+  Cache-Control:
+    required: true
+    schema:
+      type: string
+      enum:
+        - private, no-store
+    example: private, no-store
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/Problem.yml
+    example:
+      title: Conflict
+      status: 409
+      detail: A draft can't be paused. Publish it first.
+      code: invalid_distribution_state
+      requestId: req_123
+      details:
+        status: draft
+        action: pause

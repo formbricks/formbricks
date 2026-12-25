@@ -1,0 +1,10 @@
+type: object
+description: No background of its own; the Pop-up's background shows through.
+required:
+  - type
+properties:
+  type:
+    type: string
+    enum:
+      - none
+additionalProperties: false

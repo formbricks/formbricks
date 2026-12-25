@@ -103,6 +103,10 @@
       "message": "Vašega odgovora ni bilo mogoče poslati in ponovnega poskusa ni mogoče izvesti. Če se to še naprej dogaja, se obrnite na lastnika ankete.",
       "title": "Vašega odgovora ni bilo mogoče poslati."
     },
+    "survey_closed": {
+      "message": "Anketa je bila začasno ustavljena, zaprta ali omejena le na povabljene, še preden so prispeli vsi odgovori, zato zadnji odgovori niso bili shranjeni. Znova jo lahko odpre le njen lastnik.",
+      "title": "Ta anketa ne sprejema več odgovorov."
+    },
     "value_must_contain": "Vrednost mora vsebovati {value}",
     "value_must_equal": "Vrednost mora biti enaka {value}",
     "value_must_not_contain": "Vrednost ne sme vsebovati {value}",

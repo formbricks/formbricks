@@ -10,12 +10,14 @@ import { TOrganizationAccess } from "@formbricks/types/api-key";
 import { TUserLocale } from "@formbricks/types/user";
 import type { TApiKeyResource } from "@/app/api/internal/api-keys/serializers";
 import { timeSince } from "@/lib/time";
+import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { ViewPermissionModal } from "@/modules/organization/settings/api-keys/components/view-permission-modal";
 import {
   TApiKeyUpdateInput,
   TOrganizationWorkspace,
 } from "@/modules/organization/settings/api-keys/types/api-keys";
+import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
 import { SettingsTable, type TSettingsTableColumn } from "@/modules/ui/components/settings-table";
@@ -66,6 +68,43 @@ const ApiKeyDisplay = ({ apiKey }: Readonly<{ apiKey: string }>) => {
 };
 
 /**
+ * Who created the key. A creator who has left the organization keeps their name with a badge: the key still
+ * works, and that is the case an admin reviewing keys after offboarding is looking for. An unknown creator
+ * (a migrated legacy key, or a deleted account) shows a dash, like the other lists' creator columns.
+ */
+const ApiKeyCreator = ({ creator }: Readonly<{ creator: TApiKeyResource["creator"] }>) => {
+  const { t } = useTranslation();
+  if (!creator) return <span className="text-slate-500">—</span>;
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="ph-no-capture break-words">{creator.name}</span>
+      {!creator.isMember && (
+        <Badge
+          text={t("workspace.api_keys.former_member")}
+          type="gray"
+          size="tiny"
+          className="whitespace-nowrap"
+        />
+      )}
+    </div>
+  );
+};
+
+/** Relative time, with the exact time on hover; "Never" for a key that has not authenticated a request. */
+const ApiKeyLastUsed = ({
+  lastUsedAt,
+  locale,
+}: Readonly<{ lastUsedAt: string | null; locale: TUserLocale }>) => {
+  const { t } = useTranslation();
+  if (!lastUsedAt) return <span className="text-slate-500">{t("workspace.api_keys.never_used")}</span>;
+  return (
+    <TooltipRenderer tooltipContent={formatDateTimeForDisplay(new Date(lastUsedAt), locale)} focusableTrigger>
+      <span>{timeSince(lastUsedAt, locale)}</span>
+    </TooltipRenderer>
+  );
+};
+
+/**
  * Exported so `loading.tsx` renders its skeleton from the same column array. That is the whole point of
  * the factory: the old skeleton hand-rolled the header and had drifted to **three** columns against the
  * table's four, which no test could catch.
@@ -85,7 +124,7 @@ export const getApiKeyColumns = ({
   {
     id: "label",
     header: t("common.label"),
-    headerClassName: "w-[25%]",
+    headerClassName: "w-[22%]",
     cellClassName: "font-semibold",
     skeletonWidth: "w-32",
     cell: (apiKey) => apiKey.label,
@@ -93,7 +132,7 @@ export const getApiKeyColumns = ({
   {
     id: "apiKey",
     header: t("workspace.api_keys.api_key"),
-    headerClassName: "w-[45%]",
+    headerClassName: "w-[14%]",
     // Replaces `hidden sm:block`, which would have restored a `<td>` to `display: block` and dropped it
     // out of the table's column layout. `hideBelow` uses `table-cell` for exactly that reason.
     hideBelow: "sm",
@@ -101,17 +140,34 @@ export const getApiKeyColumns = ({
     cell: (apiKey) => <ApiKeyDisplay apiKey={apiKey.actualKey ?? ""} />,
   },
   {
+    id: "createdBy",
+    header: t("common.created_by"),
+    headerClassName: "w-[26%]",
+    hideBelow: "md",
+    skeletonWidth: "w-24",
+    cell: (apiKey) => <ApiKeyCreator creator={apiKey.creator} />,
+  },
+  {
     id: "createdAt",
     header: t("common.created_at"),
-    headerClassName: "w-[20%]",
+    headerClassName: "w-[14%]",
+    cellClassName: "whitespace-nowrap",
     skeletonWidth: "w-20",
     cell: (apiKey) => timeSince(apiKey.createdAt, locale),
+  },
+  {
+    id: "lastUsedAt",
+    header: t("workspace.api_keys.last_used"),
+    headerClassName: "w-[16%]",
+    cellClassName: "whitespace-nowrap",
+    skeletonWidth: "w-20",
+    cell: (apiKey) => <ApiKeyLastUsed lastUsedAt={apiKey.lastUsedAt} locale={locale} />,
   },
   {
     id: "actions",
     header: null,
     srLabel: t("common.actions"),
-    headerClassName: "w-[10%]",
+    headerClassName: "w-[8%]",
     stopRowClick: true,
     skeletonWidth: "w-8",
     // The flex goes on a wrapper inside the cell, never on `cellClassName`: that class lands on the `<td>`

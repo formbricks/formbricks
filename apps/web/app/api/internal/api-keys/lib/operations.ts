@@ -160,7 +160,7 @@ export async function updateApiKeyOperation({
   if (authorized instanceof Response) return authorized;
   if (auditLog) auditLog.organizationId = authorized.organizationId;
 
-  const updated = await updateApiKey(apiKeyId, body);
+  const updated = await updateApiKey(apiKeyId, authorized.organizationId, body);
   return successResponse(serializeApiKey(updated), { requestId });
 }
 

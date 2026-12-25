@@ -8,13 +8,11 @@ export const GET = async (request: NextRequest) =>
   authenticatedApiClient({
     request,
     allowOrganizationOnlyApiKey: true,
-    handler: async () => {
+    handler: () => {
       const res = getRoles();
 
-      if (res.ok) {
-        return responses.successResponse(res.data);
-      }
-
-      return handleApiError(request, res.error);
+      return Promise.resolve(
+        res.ok ? responses.successResponse(res.data) : handleApiError(request, res.error)
+      );
     },
   });

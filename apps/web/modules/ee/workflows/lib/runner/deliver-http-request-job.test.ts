@@ -400,7 +400,7 @@ describe("workflow HTTP request delivery job", () => {
       logUpdateMany.mockImplementation(
         async ({
           where,
-          data,
+          data: updateData,
         }: {
           where: { status?: string; AND?: PathFilter[] };
           data: Partial<FakeRow>;
@@ -412,7 +412,7 @@ describe("workflow HTTP request delivery job", () => {
               return equals === Prisma.DbNull ? value === undefined || value === null : value === equals;
             });
           if (!matches) return { count: 0 };
-          Object.assign(row, data);
+          Object.assign(row, updateData);
           return { count: 1 };
         }
       );

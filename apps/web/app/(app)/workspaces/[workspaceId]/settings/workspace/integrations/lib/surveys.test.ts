@@ -7,7 +7,7 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { selectSurvey } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
-import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
+import { buildVisibleSurveyWhere, collaboratorSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { validateInputs } from "@/lib/utils/validate";
 import { getSurveys } from "./surveys";
 
@@ -168,6 +168,7 @@ describe("getSurveys", () => {
                   ],
                 },
                 { ownerId: userId },
+                collaboratorSurveyWhere(userId),
               ],
             },
           ],
@@ -185,7 +186,10 @@ describe("getSurveys", () => {
     vi.mocked(prisma.survey.findMany).mockRejectedValueOnce(prismaError);
 
     await expect(getSurveys(workspaceId, userId, organizationId)).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith({ error: prismaError }, "getSurveys: Could not fetch surveys");
+    expect(logger.error).toHaveBeenCalledWith(
+      { error: expect.objectContaining({ errName: "PrismaClientKnownRequestError" }) },
+      "getSurveys: Could not fetch surveys"
+    );
     // React cache is already mocked globally - no need to check it here
   });
 

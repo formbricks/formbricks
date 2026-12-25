@@ -6,6 +6,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError } from "@formbricks/types/errors";
 import { can } from "@/lib/authorization";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getSession } from "@/modules/auth/lib/session";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
 import { TWorkspaceAuth } from "@/modules/workspaces/types/workspace-auth";
@@ -23,7 +24,7 @@ const getWorkspaceIdOfSurvey = reactCache(async (surveyId: string): Promise<stri
     return survey?.workspaceId ?? null;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error resolving the workspace of a survey");
+      logger.error({ err: loggableError(error) }, "Error resolving the workspace of a survey");
       throw new DatabaseError(error.message);
     }
     throw error;
@@ -66,6 +67,8 @@ export const canReadSurveyInWorkspace = async (workspaceId: string, surveyId: st
   return can(actor, "survey.read", { type: "survey", id: surveyId });
 };
 
+export type TSurveyAuth = TWorkspaceAuth & { canManageWorkspace: boolean };
+
 /**
  * Authorization for pages addressed by both a workspace id and a survey id.
  *
@@ -78,9 +81,13 @@ export const canReadSurveyInWorkspace = async (workspaceId: string, surveyId: st
  *
  * Fails closed with a 404 rather than a 403, so a foreign survey id is indistinguishable
  * from one that does not exist.
+ *
+ * `isReadOnly` and `canManage` answer for the survey, not the workspace: a collaborator can hold Read on
+ * a survey of a workspace they can write or manage through another team (ENG-8433). The other flags are
+ * the workspace's, and `canManageWorkspace` is what `canManage` says there.
  */
 export const getSurveyAuth = reactCache(
-  async (workspaceId: string, surveyId: string): Promise<TWorkspaceAuth> => {
+  async (workspaceId: string, surveyId: string): Promise<TSurveyAuth> => {
     const [workspaceAuth, surveyWorkspaceId] = await Promise.all([
       getWorkspaceAuth(workspaceId),
       getWorkspaceIdOfSurvey(surveyId),
@@ -92,15 +99,21 @@ export const getSurveyAuth = reactCache(
 
     // ENG-3282: workspace access is necessary but no longer sufficient once visibility is enforced.
     // The same 404 as a foreign id, so a restricted survey's existence is not revealed.
-    if (
-      !(await can({ type: "user", id: workspaceAuth.session.user.id }, "survey.read", {
-        type: "survey",
-        id: surveyId,
-      }))
-    ) {
+    const actor = { type: "user", id: workspaceAuth.session.user.id } as const;
+    const survey = { type: "survey", id: surveyId } as const;
+    if (!(await can(actor, "survey.read", survey))) {
       notFound();
     }
 
-    return workspaceAuth;
+    const [canWriteSurvey, canManageSurvey] = await Promise.all([
+      !workspaceAuth.isReadOnly && can(actor, "survey.write", survey),
+      workspaceAuth.canManage && can(actor, "survey.manage", survey),
+    ]);
+    return {
+      ...workspaceAuth,
+      isReadOnly: !canWriteSurvey,
+      canManage: canManageSurvey,
+      canManageWorkspace: workspaceAuth.canManage,
+    };
   }
 );

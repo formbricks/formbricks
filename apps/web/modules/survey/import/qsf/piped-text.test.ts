@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import { QSF_RECALL_FALLBACK, collectEmbeddedDataReferences, replacePipedText } from "./piped-text";
 
 const context = {
@@ -86,10 +87,10 @@ describe("replacePipedText", () => {
   });
 
   test("stays linear on a long run of unclosed pipes", () => {
-    const text = "${q://".repeat(20_000);
-    const started = performance.now();
+    const unclosed = (pipes: number) => "${q://".repeat(pipes);
+    const replace = (text: string) => replacePipedText(text, context);
 
-    expect(replacePipedText(text, context).removed).toBe(0);
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(replace(unclosed(20_000)).removed).toBe(0);
+    expect(costGrowth(unclosed, replace, 16_000)).toBeLessThan(LINEAR_COST_GROWTH);
   });
 });

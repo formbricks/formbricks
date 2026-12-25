@@ -1,0 +1,117 @@
+---
+title: "Knowledge Graphs"
+description: "Tell Formbricks AI about your products, brands and terms, so it builds better topics from your feedback."
+icon: "network-wired"
+---
+
+A **Knowledge Graph** is a list of your products, brands and business terms, each with a short description. Formbricks
+AI uses it when it builds and matches [Topics & Subtopics](/unify-feedback/topics-subtopics). Fill one in when your
+feedback is full of names an outsider wouldn't know, such as product names, plans or internal terms.
+
+Every workspace uses exactly one Knowledge Graph. Your organization starts with one called **Default Knowledge Graph**.
+Create more when workspaces cover different businesses or brands.
+
+<Note>
+  Only organization **Owners** and **Managers** can manage Knowledge Graphs. They come with Topics & Subtopics: on a
+  self-hosted instance that is part of the Unify Feedback module of your [license](/self-hosting/advanced/license),
+  on Formbricks Cloud it is an add-on to Unify Feedback.
+</Note>
+
+## Create a Knowledge Graph
+
+<Steps>
+  <Step title="Open the Knowledge Graphs settings">
+    Go to **Settings → Organization → Knowledge Graphs** and click **Create Knowledge Graph**.
+  </Step>
+  <Step title="Name it and pick workspaces">
+    Enter a **Name**. Under **Workspaces**, choose the workspaces that use this graph. You can also do this later.
+  </Step>
+  <Step title="Add the content">
+    Click **Add section** and name it, for example "Products". Describe what the section covers, then click **Add
+    item** for each product, brand or term. An item has a name and a description.
+  </Step>
+  <Step title="Save">
+    Click **Create**.
+  </Step>
+</Steps>
+
+<Frame>
+  <img
+    src="/images/unify-feedback/knowledge-graphs/create-knowledge-graph.webp"
+    alt="Create Knowledge Graph dialog with one workspace selected, a Products section with three items and a Business terms section with one item"
+  />
+</Frame>
+
+To change a graph later, click **Manage** next to it. Changing the content or the workspaces while a topic refresh runs
+interrupts the refresh, so you have to start it again. A topic draft that isn't applied yet has to be rebuilt.
+
+## Connect workspaces
+
+The **Workspaces** field in a graph's settings decides who uses it:
+
+- A workspace on the default graph can be added to any other graph.
+- A workspace on another graph is greyed out. Remove it from that graph first.
+- A workspace you remove from a graph goes back to the default graph. On the default graph itself, you can't remove
+  workspaces.
+
+Workspaces that share a [Feedback Dataset](/unify-feedback/feedback-datasets) must use the same graph, because they
+share one topic tree. If you move one of them, the others and the dataset move too. Formbricks lists the other
+workspaces first, and you confirm with **Save and move them**. For the same reason, you can't add a workspace to a
+dataset that uses a different graph: connect the workspace to that graph first.
+
+To see which graph a topic tree uses, open **Feedback data → Topics & Subtopics** and hover the Knowledge Graph button
+at the top right. Owners and Managers can click it to open the graph's settings.
+
+## Set the default
+
+New workspaces start on the default graph. To change it, click **Manage** on another graph and choose **Set as
+default**. Workspaces that already have a graph stay where they are.
+
+## Import and export
+
+- **Export JSON** downloads the last saved content of a graph, without its name or its workspaces.
+- **Import JSON** replaces the content in the editor with a file exported from Formbricks. Nothing changes until you
+  save. The file can be up to 1 MB.
+
+Use both to copy content from one graph to another.
+
+## Archive a Knowledge Graph
+
+<Steps>
+  <Step title="Start archiving">
+    Click **Manage** on the graph, then **Archive Knowledge Graph**. The dialog lists the workspaces and Feedback
+    Datasets that use it.
+  </Step>
+  <Step title="Choose a replacement">
+    If the graph is the default, or anything still uses it, pick a **Replacement Knowledge Graph**. Everything listed
+    switches to the replacement at once. If you archive the default graph, the replacement becomes the default.
+  </Step>
+  <Step title="Confirm">
+    Click **Archive and replace**, or **Archive** if nothing uses the graph.
+  </Step>
+</Steps>
+
+<Frame>
+  <img
+    src="/images/unify-feedback/knowledge-graphs/archive-knowledge-graph.webp"
+    alt="Archive Knowledge Graph dialog listing one affected workspace, with the Default Knowledge Graph picked as the replacement"
+  />
+</Frame>
+
+<Warning>
+  An archived graph leaves the list, and you can't restore it in the app. Use **Export JSON** first if you may need the
+  content again.
+</Warning>
+
+## Limits
+
+| What | Limit |
+| --- | --- |
+| Knowledge Graphs per organization | 100 |
+| Sections per graph | 100 |
+| Items | 100 per section, 2,000 per graph |
+| Names | 200 characters |
+| Descriptions | 8,000 characters |
+| Total content per graph | 256 KB |
+
+You can also manage Knowledge Graphs with an AI assistant through the [MCP server](/platform/mcp/overview).

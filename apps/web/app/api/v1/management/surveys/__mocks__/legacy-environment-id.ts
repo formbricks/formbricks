@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-const passthrough = async <T>(value: T) => value;
+const passthrough = <T>(value: T) => Promise.resolve(value);
 
 export const addLegacyEnvironmentId = vi.fn(passthrough);
 export const addLegacyEnvironmentIdBestEffort = vi.fn(passthrough);

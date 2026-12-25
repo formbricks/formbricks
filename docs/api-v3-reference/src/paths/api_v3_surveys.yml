@@ -3,7 +3,7 @@ get:
   summary: List surveys
   description: |
     Returns the surveys in the workspace **that the caller may read**. A restricted survey is listed only
-    to its owner and to the organisation's owners and managers; to everyone else, API keys included, it
+    to its owner, its collaborators and the organisation's owners and managers; to everyone else, API keys included, it
     does not exist here. `meta.totalCount` and `meta.workspaceSurveyCount` count that same readable set,
     so neither number reveals a restricted survey to someone who cannot see it. The visibility predicate
     is applied in the query and the cursor, never after the fact: `limit` keeps its meaning and
@@ -107,7 +107,7 @@ get:
         Keep only surveys with one of these visibilities, as each item reports it (a survey with a
         change in flight counts as `restricted`). Same repeat-or-comma rules as `filter[status][in]`;
         unknown values → **400**. Filters within the readable set: a workspace member asking for
-        `restricted` gets their own restricted surveys, an organisation manager gets everyone's.
+        `restricted` gets their own and the ones shared with them, an organisation manager gets everyone's.
     - in: query
       name: filter[owner][in]
       schema:
@@ -500,14 +500,19 @@ post:
       description: >-
         Forbidden — no write access, missing external URL permission, missing
         Contacts entitlement for app-survey targeting, or workspace does not
-        exist (404 not used; avoids existence leak). Survey custom CSS on an
-        organization without the Scale plan (Formbricks Cloud) is refused with
+        exist (404 not used; avoids existence leak). Survey custom CSS on a
+        Cloud plan without that feature is refused with
         `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403.
         A create asking for
         `visibility: restricted` while survey visibility is not enabled for the
         organization (or the deployment's readiness marker is unset) is refused
         with `code: visibility_not_enabled`; nothing is written, and the survey
         is never silently created as `workspace` instead.
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
       content:
         application/problem+json:
           schema:

@@ -187,7 +187,13 @@ export async function listV3SurveyInvites({
     });
 
     return successListResponse(
-      page.map((invite) => toV3SurveyInviteResource(invite, { withLink: access.canSeeLinks, now })),
+      page.map((invite) =>
+        toV3SurveyInviteResource(invite, {
+          withLink: access.canSeeLinks,
+          now,
+          surveyLinkId: access.survey.surveyLinkId,
+        })
+      ),
       { limit: query.limit, nextCursor, totalCount },
       { requestId: ctx.requestId, cache: "private, no-store" }
     );
@@ -210,7 +216,11 @@ export async function getV3SurveyInvite({
     if (!invite) return problemForbidden(ctx.requestId, undefined, ctx.instance);
 
     return successResponse(
-      toV3SurveyInviteResource(invite, { withLink: access.canSeeLinks, now: new Date() }),
+      toV3SurveyInviteResource(invite, {
+        withLink: access.canSeeLinks,
+        now: new Date(),
+        surveyLinkId: access.survey.surveyLinkId,
+      }),
       {
         requestId: ctx.requestId,
         cache: "private, no-store",
@@ -266,6 +276,7 @@ export async function createV3SurveyInvites({
     const result = await createSurveyInvites({
       survey: access.survey,
       organizationId: access.organizationId,
+      distributionId: body.distributionId,
       rows: body.invites,
       onContactNotFound: body.onContactNotFound,
       source: "api",
@@ -305,6 +316,30 @@ export async function createV3SurveyInvites({
               code: "survey_archived",
             }
           );
+        case "distribution_not_found":
+        case "distribution_not_link":
+          return unprocessable(
+            [
+              {
+                name: "distributionId",
+                reason:
+                  result.reason === "distribution_not_found"
+                    ? "No distribution of this survey has this ID."
+                    : "Only a Link distribution holds invites; a QR code, Social post or embed doesn't.",
+                code: "invalid_reference",
+              },
+            ],
+            ctx.requestId,
+            ctx.instance,
+            "The distribution doesn't take invites."
+          );
+        case "distribution_archived":
+          return problemConflict(
+            ctx.requestId,
+            "The Link is archived, so it takes no new invites.",
+            ctx.instance,
+            { code: "distribution_archived" }
+          );
         case "contacts_not_entitled":
           return problemContactsNotEntitled(ctx.requestId, ctx.instance);
         case "invalid_rows":
@@ -325,6 +360,7 @@ export async function createV3SurveyInvites({
       ctx.auditLog.organizationId = access.organizationId;
       ctx.auditLog.newObject = {
         surveyId: access.survey.id,
+        distributionId: body.distributionId,
         requested: result.invites.length,
         created: made,
         existing: result.invites.length - made,
@@ -333,7 +369,11 @@ export async function createV3SurveyInvites({
 
     return successResponse(
       result.invites.map(({ invite, created }) => ({
-        ...toV3SurveyInviteResource(invite, { withLink: true, now }),
+        ...toV3SurveyInviteResource(invite, {
+          withLink: true,
+          now,
+          surveyLinkId: access.survey.surveyLinkId,
+        }),
         created,
       })),
       { requestId: ctx.requestId, cache: "private, no-store", status: made > 0 ? 201 : 200 }
@@ -381,10 +421,17 @@ export async function updateV3SurveyInvite({
       };
     }
 
-    return successResponse(toV3SurveyInviteResource(result.invite, { withLink: true, now: new Date() }), {
-      requestId: ctx.requestId,
-      cache: "private, no-store",
-    });
+    return successResponse(
+      toV3SurveyInviteResource(result.invite, {
+        withLink: true,
+        now: new Date(),
+        surveyLinkId: access.survey.surveyLinkId,
+      }),
+      {
+        requestId: ctx.requestId,
+        cache: "private, no-store",
+      }
+    );
   } catch (error) {
     return failed(error, "surveyInvites.update", ctx, { surveyId, inviteId });
   }
@@ -415,10 +462,17 @@ export async function revokeV3SurveyInvite({
       ctx.auditLog.newObject = { revokedAt: result.invite.revokedAt?.toISOString() ?? null };
     }
 
-    return successResponse(toV3SurveyInviteResource(result.invite, { withLink: true, now: new Date() }), {
-      requestId: ctx.requestId,
-      cache: "private, no-store",
-    });
+    return successResponse(
+      toV3SurveyInviteResource(result.invite, {
+        withLink: true,
+        now: new Date(),
+        surveyLinkId: access.survey.surveyLinkId,
+      }),
+      {
+        requestId: ctx.requestId,
+        cache: "private, no-store",
+      }
+    );
   } catch (error) {
     return failed(error, "surveyInvites.revoke", ctx, { surveyId, inviteId });
   }

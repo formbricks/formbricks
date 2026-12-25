@@ -1,3 +1,4 @@
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { type TAuthzedClient, type TAuthzedRelationship, getAuthzedClient } from "./client";
@@ -36,6 +37,8 @@ const WORKSPACE_ID = "workspace-id";
 const row = (overrides: Partial<TSurveyProjectionRow> = {}): TSurveyProjectionRow => ({
   id: SURVEY_ID,
   ownerId: "owner-id",
+  teamCollaborators: [],
+  userCollaborators: [],
   visibility: "workspace",
   visibilityVersion: 3,
   workspaceId: WORKSPACE_ID,
@@ -44,7 +47,7 @@ const row = (overrides: Partial<TSurveyProjectionRow> = {}): TSurveyProjectionRo
 
 const edge = (
   relation: string,
-  objectType: "user" | "workspace",
+  objectType: "user" | "workspace" | "workspace_team",
   objectId: string
 ): TAuthzedRelationship => ({
   relation,
@@ -98,6 +101,33 @@ describe("expectedSurveyRelationships", () => {
       edge("workspace", "workspace", WORKSPACE_ID),
     ]);
   });
+
+  test.each(["restricted", "workspace"] as const)(
+    "names every collaborator at its stored level on a %s survey, a team through its own workspace access",
+    (visibility) => {
+      const collaborators = expectedSurveyRelationships(
+        row({
+          ownerId: null,
+          teamCollaborators: [
+            { permission: "read", teamId: "team-r" },
+            { permission: "write", teamId: "team-w" },
+          ],
+          userCollaborators: [
+            { permission: "read", userId: "user-r" },
+            { permission: "write", userId: "user-w" },
+          ],
+          visibility,
+        })
+      ).filter(({ relation }) => relation.startsWith("reader_") || relation.startsWith("writer_"));
+
+      expect(collaborators).toEqual([
+        edge("reader_team", "workspace_team", `${WORKSPACE_ID}/team-r`),
+        edge("writer_team", "workspace_team", `${WORKSPACE_ID}/team-w`),
+        edge("reader_user", "user", "user-r"),
+        edge("writer_user", "user", "user-w"),
+      ]);
+    }
+  );
 });
 
 describe("diffSurveyRelationships", () => {
@@ -136,8 +166,7 @@ describe("reconcileSurveyRelationships", () => {
     vi.clearAllMocks();
     vi.mocked(isAuthzedEnabled).mockReturnValue(true);
     vi.mocked(getAuthzedClient).mockReturnValue(client as unknown as ReturnType<typeof getAuthzedClient>);
-    vi.mocked(prisma.$transaction).mockImplementation((async (run: (value: typeof tx) => unknown) =>
-      run(tx)) as never);
+    mockedPrisma(prisma).$transaction.mockImplementation(async (run) => run(tx));
     client.deleteRelationships.mockResolvedValue(undefined);
     client.writeRelationships.mockResolvedValue(undefined);
     tx.$executeRaw.mockResolvedValue(1);
@@ -200,7 +229,9 @@ describe("reconcileSurveyRelationships", () => {
 
   test("does not acknowledge a row that moved during the pass, and fails once it keeps moving", async () => {
     let version = 0;
-    tx.survey.findUnique.mockImplementation(async () => row({ ownerId: `owner-${(version++).toString()}` }));
+    tx.survey.findUnique.mockImplementation(() =>
+      Promise.resolve(row({ ownerId: `owner-${(version++).toString()}` }))
+    );
 
     await expect(reconcileSurveyRelationships([SURVEY_ID])).resolves.toMatchObject({
       code: "authzed_projection_unstable",

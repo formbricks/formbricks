@@ -11,6 +11,7 @@ import type { TAuthzedClient, TAuthzedRelationship } from "./client";
 import { AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES, AUTHZED_MAX_TRACKED_ORPHAN_REFS } from "./constants";
 import { getFeedbackDirectoryAssignmentObjectId } from "./feedback-directory-assignment-id";
 import { readAllRelationships } from "./relationship-reads";
+import { WORKSPACE_TEAM_OBJECT_TYPE, getWorkspaceTeamObjectId } from "./workspace-team-object";
 
 /**
  * Read every relationship on each named resource.
@@ -45,6 +46,15 @@ export const observeResources = async (
 
   return { relationships, snapshot };
 };
+
+/** Read filters for the `workspace_team` objects of a source's grants (ADR-0117). */
+export const workspaceTeamObservationFilters = (
+  source: Pick<TAuthzedOrganizationSource, "workspaceTeamGrants">
+): ReadonlyArray<Readonly<{ resourceId: string; resourceType: string }>> =>
+  source.workspaceTeamGrants.map((grant) => ({
+    resourceId: getWorkspaceTeamObjectId(grant),
+    resourceType: WORKSPACE_TEAM_OBJECT_TYPE,
+  }));
 
 /** Read filters for a source's dashboards and pages (ADR-0060). */
 export const dashboardObservationFilters = (
@@ -82,6 +92,7 @@ export const observeOrganizationResources = async (
     { resourceId: organizationId, resourceType: "organization" },
     ...source.teamIds.map((teamId) => ({ resourceId: teamId, resourceType: "team" })),
     ...source.workspaceIds.map((workspaceId) => ({ resourceId: workspaceId, resourceType: "workspace" })),
+    ...workspaceTeamObservationFilters(source),
     ...source.apiKeyIds.map((apiKeyId) => ({ resourceId: apiKeyId, resourceType: "api_key" })),
     ...source.feedbackDirectoryIds.map((feedbackDirectoryId) => ({
       resourceId: feedbackDirectoryId,

@@ -149,7 +149,7 @@ export type TV3DashboardFilterValues = z.infer<typeof ZV3DashboardFilterValues>;
  * once, in key order, with the member a filter names (`FeedbackRecords.ed_*`), the label it is shown by, and
  * its `type` on this dashboard: `number` when every Embedded Data field it holds is a number field
  * (`getNumericEmbeddedFields`), which a filter may then compare with `gt` / `gte` / `lt` / `lte`; `string`
- * otherwise.
+ * otherwise. And `topicFields`: the topic fields, when a chart's dataset has an active taxonomy (ENG-6990).
  */
 export const ZV3DashboardFilterFields = z
   .object({
@@ -158,6 +158,7 @@ export const ZV3DashboardFilterFields = z
         .object({ name: z.string(), key: z.string(), label: z.string(), type: z.enum(["string", "number"]) })
         .strict()
     ),
+    topicFields: z.array(z.object({ name: z.string(), label: z.string() }).strict()),
   })
   .strict();
 export type TV3DashboardFilterFields = z.infer<typeof ZV3DashboardFilterFields>;

@@ -2,25 +2,32 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const mockListFeedbackRecords = vi.fn();
-const mockGetFeedbackDirectoriesByWorkspaceId = vi.fn();
-const mockCacheGet = vi.fn();
-const mockCacheSet = vi.fn();
+const { mockListFeedbackRecords, mockGetFeedbackDirectoriesByWorkspaceId, mockCacheGet, mockCacheSet } =
+  vi.hoisted(() => ({
+    mockListFeedbackRecords:
+      vi.fn<() => Promise<ReturnType<typeof recordsResult | typeof errorResult | typeof nullDataResult>>>(),
+    mockGetFeedbackDirectoriesByWorkspaceId: vi.fn<() => Promise<{ id: string; name: string }[]>>(),
+    mockCacheGet:
+      vi.fn<
+        (key: string) => Promise<{ ok: true; data: boolean | null } | { ok: false; error: { code: string } }>
+      >(),
+    mockCacheSet:
+      vi.fn<() => Promise<{ ok: true; data: undefined } | { ok: false; error: { code: string } }>>(),
+  }));
 
 vi.mock("@/lib/cache", () => ({
   cache: {
-    get: (...args: unknown[]) => mockCacheGet(...args),
-    set: (...args: unknown[]) => mockCacheSet(...args),
+    get: mockCacheGet,
+    set: mockCacheSet,
   },
 }));
 
 vi.mock("@/modules/hub/service", () => ({
-  listFeedbackRecords: (...args: unknown[]) => mockListFeedbackRecords(...args),
+  listFeedbackRecords: mockListFeedbackRecords,
 }));
 
 vi.mock("@/modules/ee/feedback-directory/lib/feedback-directory", () => ({
-  getFeedbackDirectoriesByWorkspaceId: (...args: unknown[]) =>
-    mockGetFeedbackDirectoriesByWorkspaceId(...args),
+  getFeedbackDirectoriesByWorkspaceId: mockGetFeedbackDirectoriesByWorkspaceId,
 }));
 
 const mockWorkspaceId = "workspace-abc-123";
@@ -44,7 +51,7 @@ const nullDataResult = () => ({
 
 const PROBE = { failFast: true };
 
-const cacheMiss = () => ({ ok: true, data: null });
+const cacheMiss = () => ({ ok: true, data: null }) as const;
 
 const resetCache = () => {
   mockCacheGet.mockResolvedValue(cacheMiss());

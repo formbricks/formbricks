@@ -16,6 +16,14 @@ describe("sanitizeTranslationCell", () => {
     expect(result.issues).toEqual([]);
   });
 
+  test("keeps a translated inline link inline in storage", () => {
+    const result = rich('Read <a href="https://example.com">more</a>');
+
+    if ("tooLong" in result) throw new Error("unexpected tooLong");
+    expect(result.value).toContain('target="_blank"');
+    expect(result.value).not.toContain("<p>");
+  });
+
   test("rewrites a link target the way the renderer does", () => {
     const result = rich('<p><a href="https://example.com" target="_top">x</a></p>');
 

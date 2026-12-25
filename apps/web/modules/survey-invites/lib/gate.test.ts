@@ -32,8 +32,11 @@ const survey = (overrides: Partial<TSurveyInviteGateSurvey> = {}): TSurveyInvite
   ...overrides,
 });
 
-const open = (i: TSurveyInviteGateInvite | null, s: TSurveyInviteGateSurvey | null = survey()) =>
-  decideSurveyInviteAccess({ intent: "open", invite: i, survey: s, now: NOW });
+const open = (
+  i: TSurveyInviteGateInvite | null,
+  s: TSurveyInviteGateSurvey | null = survey(),
+  link: { status: "draft" | "active" | "paused" | "archived" } | null = { status: "active" }
+) => decideSurveyInviteAccess({ intent: "open", invite: i, survey: s, link, now: NOW });
 
 describe("what a link shows: the order of checks", () => {
   test("1. an unknown or malformed token is invalid, whatever else is true", () => {
@@ -69,6 +72,26 @@ describe("what a link shows: the order of checks", () => {
       status: "completed",
       repairCompletedAt: true,
     });
+  });
+
+  test("5. a draft, paused or archived Link shows its own closed screen (ADR 0116)", () => {
+    for (const status of ["paused", "archived", "draft"] as const) {
+      expect(open(invite(), survey(), { status })).toEqual({
+        decision: "link_inactive",
+        pauseReason: status,
+      });
+    }
+    // An invite made before distributions has no Link of its own: nothing stops it here.
+    expect(open(invite(), survey(), null)).toEqual({ decision: "allow" });
+  });
+
+  test("5. a closed invite and a closed survey show their own screens before a paused Link's", () => {
+    const paused = { status: "paused" } as const;
+    expect(open(invite({ revokedAt: PAST }), survey(), paused)).toEqual({
+      decision: "invite_closed",
+      status: "revoked",
+    });
+    expect(open(invite(), survey({ status: "paused" }), paused)).toEqual({ decision: "survey_closed" });
   });
 
   test("4. a paused, scheduled or closed survey shows its own screen", () => {

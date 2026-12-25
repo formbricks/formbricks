@@ -43,6 +43,8 @@ export const ZV3ChartFieldCatalog = z
     datePresets: z.array(z.string()),
     answerQuestions: z.array(ZV3ChartAnswerQuestion),
     questions: z.array(ZV3ChartQuestion),
+    /** Whether `fields` lists the dataset's topic fields, and why not (ENG-6989). */
+    topicsStatus: z.enum(["active", "inactive", "unavailable", "forbidden"]),
   })
   .strict();
 

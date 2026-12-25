@@ -1,4 +1,5 @@
 import type { CallToolResult } from "@modelcontextprotocol/server";
+import { DEFAULT_FORBIDDEN_DETAIL } from "@/app/api/v3/lib/problem-response";
 import type { ProblemBody } from "@/app/api/v3/lib/response";
 
 type TMcpSuccessPayload = Record<string, unknown> & {
@@ -31,6 +32,15 @@ function toTextResult(payload: TMcpSuccessPayload | TMcpErrorPayload, isError = 
       },
     ],
   };
+}
+
+/** Name the requirement without confirming an id exists or replacing a plan or dataset refusal. */
+export function withApiKeyAccessHint(result: CallToolResult, access: string): CallToolResult {
+  const error = (result.structuredContent as TMcpErrorPayload | undefined)?.error;
+  if (error?.status !== 403 || error.code !== "forbidden" || error.detail !== DEFAULT_FORBIDDEN_DETAIL) {
+    return result;
+  }
+  return toTextResult({ error: { ...error, detail: `Not permitted: this API key needs ${access}.` } }, true);
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {

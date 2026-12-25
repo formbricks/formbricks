@@ -83,6 +83,22 @@ paths:
     $ref: paths/api_v3_surveys_{surveyId}_restore.yml
   /api/v3/surveys/{surveyId}/visibility:
     $ref: paths/api_v3_surveys_{surveyId}_visibility.yml
+  /api/v3/surveys/{surveyId}/collaborator-candidates:
+    $ref: paths/api_v3_surveys_{surveyId}_collaborator-candidates.yml
+  /api/v3/surveys/{surveyId}/distributions:
+    $ref: paths/api_v3_surveys_{surveyId}_distributions.yml
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}:
+    $ref: paths/api_v3_surveys_{surveyId}_distributions_{distributionId}.yml
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/publish:
+    $ref: paths/api_v3_surveys_{surveyId}_distributions_{distributionId}_publish.yml
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/pause:
+    $ref: paths/api_v3_surveys_{surveyId}_distributions_{distributionId}_pause.yml
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/resume:
+    $ref: paths/api_v3_surveys_{surveyId}_distributions_{distributionId}_resume.yml
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/archive:
+    $ref: paths/api_v3_surveys_{surveyId}_distributions_{distributionId}_archive.yml
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/unarchive:
+    $ref: paths/api_v3_surveys_{surveyId}_distributions_{distributionId}_unarchive.yml
   /api/v3/surveys/{surveyId}/invites:
     $ref: paths/api_v3_surveys_{surveyId}_invites.yml
   /api/v3/surveys/{surveyId}/invites/{inviteId}:

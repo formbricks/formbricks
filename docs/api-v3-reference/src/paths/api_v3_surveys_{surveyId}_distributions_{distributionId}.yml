@@ -1,0 +1,222 @@
+get:
+  operationId: getSurveyDistributionV3
+  summary: Get a distribution
+  description: >-
+    Reads one distribution of the survey, with its link and its numbers. Needs read on the workspace and
+    on the survey.
+  tags:
+    - V3 Distributions
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+    - $ref: ../components/parameters/DistributionIdPath.yml
+  responses:
+    "200":
+      description: Distribution retrieved successfully
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/Distribution.yml
+          examples:
+            draft:
+              summary: A Link for a newsletter, not published yet
+              value:
+                data:
+                  id: cldi1234567890123456789012
+                  surveyId: clsv1234567890123456789012
+                  name: Newsletter
+                  type: link
+                  status: draft
+                  isSurveyLink: false
+                  link: https://app.formbricks.com/s/cldi1234567890123456789012
+                  access: anyone
+                  hasPin: false
+                  isVerifyEmailEnabled: false
+                  recaptcha: null
+                  shareCard: {}
+                  slug: null
+                  stats:
+                    opens: 0
+                    responses: 0
+                    completedResponses: 0
+                    completionRate: 0
+                    invites: 0
+                  createdAt: "2026-12-04T09:00:00.000Z"
+                  updatedAt: "2026-12-04T09:00:00.000Z"
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+patch:
+  operationId: updateSurveyDistributionV3
+  summary: Update a distribution
+  description: >
+    Renames a distribution or changes its link settings. Any distribution can be renamed, the Survey link
+    included. A change to an active distribution applies to its link at once.
+
+
+    **Checks.** `access: invite_only` and `slug` are for a `link` distribution only (**422**). A slug
+    another survey or distribution uses answers **409** `distribution_slug_taken`; pretty URLs exist on
+    self-hosted instances only (**403** `pretty_urls_not_available`). Turning reCAPTCHA on needs spam
+    protection (**403** `spam_protection_not_enabled`). `shareCard` maps are keyed by the survey's
+    language codes and must hold the default language (**422**).
+
+
+    **The Survey link.** Its settings are also written to the survey's own link settings, so they stay the
+    same wherever the survey is read. Needs write on the workspace and edit access to the survey.
+
+
+    **Concurrent changes.** Send `expectedUpdatedAt` (the `updatedAt` you last read) to have the change
+    refused with **409** `conflict` when the distribution changed since your read. Each change moves
+    `updatedAt`.
+  tags:
+    - V3 Distributions
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+    - $ref: ../components/parameters/DistributionIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/PatchDistributionRequest.yml
+        examples:
+          pin:
+            summary: Ask for a PIN on an event's Link
+            value:
+              pin: "4821"
+  responses:
+    "200":
+      description: Distribution updated
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/Distribution.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      description: "Conflict. `distribution_slug_taken`: another survey or distribution uses the slug. `conflict`: `expectedUpdatedAt` did not match, so the distribution changed since your read (`details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`). Nothing was written."
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+          example:
+            title: Conflict
+            status: 409
+            detail: The distribution changed since it was last read; updatedAt is now 2026-12-22T09:45:00.000Z. Re-read the distribution and retry.
+            code: conflict
+            requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+            details:
+              expectedUpdatedAt: "2026-12-22T09:30:00.000Z"
+              currentUpdatedAt: "2026-12-22T09:45:00.000Z"
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+delete:
+  operationId: deleteSurveyDistributionV3
+  summary: Delete a distribution
+  description: >-
+    Deletes a distribution that has no responses, in any status. Its invites are deleted with it, and
+    their links stop working; displays stay and lose their distribution. A distribution with responses
+    answers **409** `distribution_has_responses`: archive or pause it instead. The Survey link is never
+    deleted (**409** `survey_link_not_removable`). Needs write on the workspace and edit access to the
+    survey.
+  tags:
+    - V3 Distributions
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+    - $ref: ../components/parameters/DistributionIdPath.yml
+  responses:
+    "204":
+      description: Distribution deleted
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      $ref: ../components/responses/V3InvalidDistributionState.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

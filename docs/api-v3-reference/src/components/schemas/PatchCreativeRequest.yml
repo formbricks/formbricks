@@ -35,10 +35,12 @@ properties:
     oneOf:
       - $ref: ./FeedbackButtonContent.yml
       - $ref: ./BannerContent.yml
+      - $ref: ./PopupContent.yml
   styling:
     oneOf:
       - $ref: ./FeedbackButtonStyling.yml
       - $ref: ./BannerStyling.yml
+      - $ref: ./PopupStyling.yml
   destination:
     anyOf:
       - $ref: ./CreativeDestinationInput.yml

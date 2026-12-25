@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_REQUEST_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { DELETE, PATCH } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -74,6 +74,8 @@ beforeEach(() => {
     id: KEY_ID,
     label: "Renamed",
     createdAt: CREATED_AT,
+    lastUsedAt: null,
+    creator: { name: "Ada", memberships: [{ userId: USER_ID }] },
     organizationAccess: ORG_ACCESS,
     apiKeyWorkspaces: [],
   });
@@ -96,6 +98,8 @@ describe("PATCH /api/internal/api-keys/{apiKeyId}", () => {
       id: KEY_ID,
       label: "Renamed",
       createdAt: CREATED_AT.toISOString(),
+      lastUsedAt: null,
+      creator: { name: "Ada", isMember: true },
       organizationAccess: ORG_ACCESS,
       apiKeyWorkspaces: [],
     });
@@ -103,7 +107,8 @@ describe("PATCH /api/internal/api-keys/{apiKeyId}", () => {
       type: "apiKey",
       id: KEY_ID,
     });
-    expect(mocks.update).toHaveBeenCalledWith(KEY_ID, { label: "Renamed" });
+    // The organization comes from the authorization check, which scopes the creator's membership lookup.
+    expect(mocks.update).toHaveBeenCalledWith(KEY_ID, ORG_ID, { label: "Renamed" });
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "updated",
@@ -134,7 +139,7 @@ describe("PATCH /api/internal/api-keys/{apiKeyId}", () => {
     const forbidden = await patch({ label: "Renamed" });
 
     const withoutRequestId = async (response: Response) => {
-      const { requestId: _requestId, ...rest } = await response.json();
+      const { requestId: _requestId, ...rest } = await readJson(response);
       return rest;
     };
     expect(vanished.status).toBe(403);

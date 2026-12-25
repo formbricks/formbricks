@@ -1,3 +1,4 @@
+import type { TCalBookingsByQuestionId } from "@formbricks/types/cal-booking";
 import type { TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
@@ -71,6 +72,13 @@ const asEmbeddedValueResponse = (row: TV3ResponseRow): TEmbeddedValueResponse =>
 const toContact = (contact: TV3ResponseRow["contact"]): TV3ResponseContact | null =>
   contact ? { id: contact.id, userId: contact.attributes[0]?.value ?? null } : null;
 
+/**
+ * The distribution a response with none stored came through: a link survey's Survey link (ADR 0113),
+ * which covers responses from before distributions and clients that sent none. `null` for an app survey.
+ */
+const surveyLinkIdOf = (survey: Pick<TV3ResponseSurveyRow, "type" | "distributions">): string | null =>
+  survey.type === "link" ? (survey.distributions[0]?.id ?? null) : null;
+
 const toTags = (tags: TV3ResponseRow["tags"]): TV3ResponseTag[] =>
   tags.map(({ tag }) => ({ id: tag.id, name: tag.name }));
 
@@ -114,12 +122,10 @@ export const createV3ResponseSerializer = (): TV3ResponseSerializer => {
   const toListItem = (row: TV3ResponseRow, survey: TV3ResponseSurveyRow): TV3ResponseListItem => {
     const { lookupKey, labelsLanguage } = resolveV3LabelContext(survey.languages, row.language);
 
-    const answerResult = serializeAnswers(
-      answerPlanFor(survey, lookupKey),
-      (row.data ?? {}) as TResponseData,
-      (row.ttc ?? undefined) as TResponseTtc | undefined,
-      row.calBookings
-    );
+    const data: TResponseData = row.data ?? {};
+    const ttc: TResponseTtc | undefined = row.ttc ?? undefined;
+    const calBookings: TCalBookingsByQuestionId | null = row.calBookings;
+    const answerResult = serializeAnswers(answerPlanFor(survey, lookupKey), data, ttc, calBookings);
     const embeddedResult = serializeEmbeddedData(embeddedPlanFor(survey), asEmbeddedValueResponse(row));
 
     // Answers first, then Embedded Data — the order the two collections appear in the payload, so a
@@ -131,7 +137,7 @@ export const createV3ResponseSerializer = (): TV3ResponseSerializer => {
       ...embeddedResult.unresolved,
     ];
 
-    const durationSeconds = sumV3DurationSeconds((row.ttc ?? undefined) as TResponseTtc | undefined);
+    const durationSeconds = sumV3DurationSeconds(ttc);
 
     return {
       id: row.id,
@@ -145,6 +151,7 @@ export const createV3ResponseSerializer = (): TV3ResponseSerializer => {
       language: row.language,
       outcome: row.outcome,
       notShown: row.notShown ?? null,
+      distributionId: row.distributionId ?? surveyLinkIdOf(survey),
       ...(durationSeconds === undefined ? {} : { durationSeconds }),
       resolution: {
         labelPolicy: "currentSurveyDefinition",

@@ -31,6 +31,7 @@ export function VerificationEmail({
         </Link>
         <Text className="text-sm">
           {t("emails.verification_email_if_expired_request_new_token")}
+          <br />
           <Link className="text-sm text-black underline" href={verificationRequestLink}>
             {t("emails.verification_email_request_new_verification")}
           </Link>

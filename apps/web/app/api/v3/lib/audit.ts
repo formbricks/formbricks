@@ -1,5 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { buildAuditLogBaseObject } from "@/app/lib/api/with-api-logging";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
 import { TAuditAction, TAuditTarget } from "@/modules/ee/audit-logs/types/audit-log";
 import type { TV3AuditLog, TV3Authentication } from "./types";
@@ -64,6 +65,6 @@ export async function queueV3AuditLog(
       ...(auditLog.status === "failure" ? { eventId: auditLog.eventId ?? requestId } : {}),
     });
   } catch (error) {
-    log.error({ error }, "Failed to queue V3 audit event");
+    log.error({ error: loggableError(error) }, "Failed to queue V3 audit event");
   }
 }

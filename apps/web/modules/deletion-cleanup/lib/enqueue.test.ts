@@ -1,48 +1,7 @@
+import { NOW, SCOPE, makeTx, storage, urls } from "./__mocks__/enqueue-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { CLEANUP_SETTLE_MS, STORAGE_CLEANUP_CHUNK_SIZE } from "./constants";
-import {
-  enqueueOrganizationDeletionCleanups,
-  enqueueResponseFilesDeletionCleanup,
-  enqueueResponseOutcomeCleanups,
-  enqueueResponsesDeletionCleanups,
-  enqueueSurveyDeletionCleanups,
-} from "./enqueue";
-
-vi.mock("server-only", () => ({}));
-const storage = vi.hoisted(() => ({ configured: true, auditConfigured: false }));
-vi.mock("@/lib/constants", () => ({
-  get IS_STORAGE_CONFIGURED() {
-    return storage.configured;
-  },
-  get EMAIL_SEND_AUDIT_BUCKET() {
-    return storage.auditConfigured ? "private-audit-bucket" : undefined;
-  },
-}));
-
-/**
- * Enqueueing against a real database (rows committed with the delete, rolled back with it, drained in
- * order) is proven in `deletion-cleanup.integration.test.ts`. These pin which rows each delete queues,
- * and which of them are drained straight after commit.
- */
-const NOW = new Date("2030-01-10T00:00:00.000Z");
-const SCOPE = { organizationId: "clorg", workspaceId: "clwsp", surveyId: "clsrv" };
-
-const makeTx = (tenantIds: string[]) => {
-  let next = 0;
-  return {
-    feedbackDirectory: { findMany: vi.fn().mockResolvedValue(tenantIds.map((id) => ({ id }))) },
-    outboundEmailAudit: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
-    deletionCleanup: {
-      createManyAndReturn: vi.fn(({ data }: { data: unknown[] }) =>
-        Promise.resolve(data.map(() => ({ id: `cln-${++next}` })))
-      ),
-      createMany: vi.fn(),
-      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
-    },
-  };
-};
-
-const urls = (count: number) => Array.from({ length: count }, (_, index) => `https://files/${index}`);
+import { CLEANUP_SETTLE_MS, HUB_RESPONSE_IDS_PER_CLEANUP, STORAGE_CLEANUP_CHUNK_SIZE } from "./constants";
+import { enqueueResponsesDeletionCleanups, enqueueSurveyDeletionCleanups } from "./enqueue";
 
 describe("enqueueSurveyDeletionCleanups", () => {
   beforeEach(() => {
@@ -75,6 +34,7 @@ describe("enqueueSurveyDeletionCleanups", () => {
     expect(tx.feedbackDirectory.findMany).toHaveBeenCalledWith({
       where: { organizationId: "clorg" },
       select: { id: true },
+      orderBy: { id: "asc" },
     });
     expect(tx.deletionCleanup.createManyAndReturn).toHaveBeenCalledWith({
       data: [
@@ -155,17 +115,14 @@ describe("enqueueResponsesDeletionCleanups", () => {
     expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
   });
 
-  test("marks deleted response audit records for erasure in the deletion transaction", async () => {
+  test("leaves email-audit erasure to the caller rather than repeating a weaker update", async () => {
     storage.auditConfigured = true;
     const tx = makeTx([]);
     await enqueueResponsesDeletionCleanups(tx as never, {
       ...WORKSPACE,
       surveys: [deleted("survey-1", ["response-1", "response-2"])],
     });
-    expect(tx.outboundEmailAudit.updateMany).toHaveBeenCalledWith({
-      where: { responseId: { in: ["response-1", "response-2"] } },
-      data: { erasureRequestedAt: NOW },
-    });
+    expect(tx.outboundEmailAudit.updateMany).not.toHaveBeenCalled();
   });
 
   test("drains the responses' files now, and their Hub records once anything on its way has landed", async () => {
@@ -214,6 +171,31 @@ describe("enqueueResponsesDeletionCleanups", () => {
     ]);
   });
 
+  test("chunks each survey's response ids at the Hub's 100-value filter limit", async () => {
+    const tx = makeTx(["dir-a"]);
+    const responseIds = Array.from(
+      { length: HUB_RESPONSE_IDS_PER_CLEANUP * 2 + 1 },
+      (_, index) => `r${index}`
+    );
+
+    await enqueueResponsesDeletionCleanups(tx as never, {
+      ...WORKSPACE,
+      surveys: [deleted("clsrv", responseIds)],
+    });
+
+    expect(tx.deletionCleanup.createMany.mock.calls[0][0].data).toEqual([
+      expect.objectContaining({
+        kind: "hubResponses",
+        responseIds: responseIds.slice(0, 100),
+      }),
+      expect.objectContaining({
+        kind: "hubResponses",
+        responseIds: responseIds.slice(100, 200),
+      }),
+      expect.objectContaining({ kind: "hubResponses", responseIds: responseIds.slice(200) }),
+    ]);
+  });
+
   test("without file storage, queues the responses' Hub cleanup but none for their files", async () => {
     storage.configured = false;
     try {
@@ -239,181 +221,6 @@ describe("enqueueResponsesDeletionCleanups", () => {
     await expect(
       enqueueResponsesDeletionCleanups(tx as never, { ...WORKSPACE, surveys: [deleted("clsrv", ["r1"])] })
     ).resolves.toEqual({ drainNowIds: [] });
-    expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
-    expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
-  });
-});
-
-describe("enqueueResponseOutcomeCleanups", () => {
-  const changes = [
-    { id: "r1", surveyId: "s1" },
-    { id: "r2", surveyId: "s2" },
-  ];
-
-  test("queues one row per changed response, due now, and returns them to drain straight after commit", async () => {
-    const tx = makeTx(["dir-a", "dir-b"]);
-
-    await expect(
-      enqueueResponseOutcomeCleanups(tx as never, { organizationId: "clorg", workspaceId: "clwsp", changes })
-    ).resolves.toEqual({ drainNowIds: ["cln-1", "cln-2"] });
-
-    // The whole batch costs one directory read and one insert, not one of each per response.
-    expect(tx.feedbackDirectory.findMany).toHaveBeenCalledTimes(1);
-    expect(tx.deletionCleanup.createManyAndReturn).toHaveBeenCalledTimes(1);
-    expect(tx.deletionCleanup.createManyAndReturn).toHaveBeenCalledWith({
-      data: [
-        {
-          organizationId: "clorg",
-          workspaceId: "clwsp",
-          surveyId: "s1",
-          kind: "hubResponseOutcome",
-          tenantIds: ["dir-a", "dir-b"],
-          responseIds: ["r1"],
-        },
-        {
-          organizationId: "clorg",
-          workspaceId: "clwsp",
-          surveyId: "s2",
-          kind: "hubResponseOutcome",
-          tenantIds: ["dir-a", "dir-b"],
-          responseIds: ["r2"],
-        },
-      ],
-      select: { id: true },
-    });
-  });
-
-  test("cancels what is still pending for those responses first, so a restore cannot be undone by an older row", async () => {
-    const tx = makeTx(["dir-a"]);
-    const order: string[] = [];
-    tx.deletionCleanup.deleteMany.mockImplementation(() => {
-      order.push("cancel");
-      return Promise.resolve({ count: 1 });
-    });
-    tx.deletionCleanup.createManyAndReturn.mockImplementation(() => {
-      order.push("insert");
-      return Promise.resolve([{ id: "cln-1" }, { id: "cln-2" }]);
-    });
-
-    await enqueueResponseOutcomeCleanups(tx as never, {
-      organizationId: "clorg",
-      workspaceId: "clwsp",
-      changes,
-    });
-
-    expect(tx.deletionCleanup.deleteMany).toHaveBeenCalledTimes(1);
-    expect(tx.deletionCleanup.deleteMany).toHaveBeenCalledWith({
-      where: { kind: "hubResponseOutcome", workspaceId: "clwsp", responseIds: { hasSome: ["r1", "r2"] } },
-    });
-    expect(order).toEqual(["cancel", "insert"]);
-  });
-
-  test("queues nothing for an organisation without a feedback directory: no record can exist", async () => {
-    const tx = makeTx([]);
-
-    await expect(
-      enqueueResponseOutcomeCleanups(tx as never, { organizationId: "clorg", workspaceId: "clwsp", changes })
-    ).resolves.toEqual({ drainNowIds: [] });
-
-    expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
-  });
-
-  test("does nothing for no changes", async () => {
-    const tx = makeTx(["dir-a"]);
-
-    await expect(
-      enqueueResponseOutcomeCleanups(tx as never, {
-        organizationId: "clorg",
-        workspaceId: "clwsp",
-        changes: [],
-      })
-    ).resolves.toEqual({ drainNowIds: [] });
-
-    expect(tx.feedbackDirectory.findMany).not.toHaveBeenCalled();
-  });
-});
-
-describe("enqueueResponseFilesDeletionCleanup", () => {
-  test("queues only the files, in chunks, and no Hub or folder cleanup: the response stays", async () => {
-    const tx = makeTx(["dir-a"]);
-    const fileUrls = urls(STORAGE_CLEANUP_CHUNK_SIZE + 1);
-
-    await enqueueResponseFilesDeletionCleanup(tx as never, { ...SCOPE, fileUrls });
-
-    expect(tx.deletionCleanup.createManyAndReturn).toHaveBeenCalledWith({
-      data: [
-        { ...SCOPE, kind: "storageFiles", fileKeys: fileUrls.slice(0, STORAGE_CLEANUP_CHUNK_SIZE) },
-        { ...SCOPE, kind: "storageFiles", fileKeys: fileUrls.slice(STORAGE_CLEANUP_CHUNK_SIZE) },
-      ],
-      select: { id: true },
-    });
-    expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
-    expect(tx.feedbackDirectory.findMany).not.toHaveBeenCalled();
-  });
-
-  test("queues nothing for no files", async () => {
-    const tx = makeTx([]);
-
-    await enqueueResponseFilesDeletionCleanup(tx as never, { ...SCOPE, fileUrls: [] });
-
-    expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
-  });
-
-  test("queues nothing without file storage: a storage row could never succeed", async () => {
-    storage.configured = false;
-    try {
-      const tx = makeTx([]);
-
-      await enqueueResponseFilesDeletionCleanup(tx as never, { ...SCOPE, fileUrls: urls(1) });
-
-      expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
-    } finally {
-      storage.configured = true;
-    }
-  });
-});
-
-describe("enqueueOrganizationDeletionCleanups", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.setSystemTime(NOW);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  test("purges each tenant now, and sweeps it once more after anything on its way to the Hub has landed", async () => {
-    const tx = makeTx([]);
-
-    const result = await enqueueOrganizationDeletionCleanups(tx as never, {
-      organizationId: "clorg",
-      tenantIds: ["dir-a", "dir-b"],
-    });
-
-    expect(tx.deletionCleanup.createManyAndReturn).toHaveBeenCalledWith({
-      data: [
-        { organizationId: "clorg", kind: "hubTenant", tenantIds: ["dir-a"] },
-        { organizationId: "clorg", kind: "hubTenant", tenantIds: ["dir-b"] },
-      ],
-      select: { id: true },
-    });
-    const settledAt = new Date(NOW.getTime() + CLEANUP_SETTLE_MS);
-    expect(tx.deletionCleanup.createMany).toHaveBeenCalledWith({
-      data: [
-        { organizationId: "clorg", kind: "hubTenant", tenantIds: ["dir-a"], nextAttemptAt: settledAt },
-        { organizationId: "clorg", kind: "hubTenant", tenantIds: ["dir-b"], nextAttemptAt: settledAt },
-      ],
-    });
-    expect(result).toEqual({ drainNowIds: ["cln-1", "cln-2"] });
-  });
-
-  test("queues nothing for an organisation without a feedback directory", async () => {
-    const tx = makeTx([]);
-
-    await expect(
-      enqueueOrganizationDeletionCleanups(tx as never, { organizationId: "clorg", tenantIds: [] })
-    ).resolves.toEqual({ drainNowIds: [] });
-
     expect(tx.deletionCleanup.createManyAndReturn).not.toHaveBeenCalled();
     expect(tx.deletionCleanup.createMany).not.toHaveBeenCalled();
   });

@@ -103,6 +103,10 @@
       "message": "Jūsu atbildi nevarēja iesniegt un nevar mēģināt vēlreiz. Lūdzu, sazinieties ar aptaujas īpašnieku, ja tas turpinās.",
       "title": "Jūsu atbildi nevarēja iesniegt."
     },
+    "survey_closed": {
+      "message": "Aptauja tika apturēta, slēgta vai padarīta pieejama tikai ar uzaicinājumu, pirms tika iesniegtas visas atbildes, tāpēc pēdējās atbildes netika saglabātas. Tikai aptaujas īpašnieks var to atkal atvērt.",
+      "title": "Šī aptauja vairs nepieņem atbildes."
+    },
     "value_must_contain": "Vērtībai ir jāsatur {value}",
     "value_must_equal": "Vērtībai ir jābūt vienādai ar {value}",
     "value_must_not_contain": "Vērtībā nedrīkst būt {value}",

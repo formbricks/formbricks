@@ -2,7 +2,9 @@ import { afterEach, beforeEach, vi } from "vitest";
 
 const online = vi.hoisted(() => ({ enabled: true }));
 
-vi.mock("@/lib/upgrade/compatibility", () => ({ isNewReleaseWorkEnabled: async () => online.enabled }));
+vi.mock("@/lib/upgrade/compatibility", () => ({
+  isNewReleaseWorkEnabled: () => Promise.resolve(online.enabled),
+}));
 
 export const mockStartJobsRuntime = vi.fn();
 

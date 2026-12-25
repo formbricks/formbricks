@@ -5,11 +5,13 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TChartQuery } from "@formbricks/types/analysis";
 
-const mockPreviewChart = vi.fn();
+const mockPreviewChart = vi.hoisted(() =>
+  vi.fn<(input: { signal: AbortSignal }) => Promise<ReturnType<typeof previewOf>>>()
+);
 
 vi.mock("@/modules/ee/analysis/lib/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/analysis/lib/api-client")>()),
-  previewChart: (...args: unknown[]) => mockPreviewChart(...args),
+  previewChart: mockPreviewChart,
 }));
 
 vi.mock("react-i18next", () => ({
@@ -228,7 +230,7 @@ describe("useChartQuery", () => {
 
     expect(firstResponse).toBeNull();
     // The superseded request is aborted, not left to finish in the background.
-    expect((mockPreviewChart.mock.calls[0][0] as { signal: AbortSignal }).signal.aborted).toBe(true);
+    expect(mockPreviewChart.mock.calls[0][0].signal.aborted).toBe(true);
     expect(secondResponse).toEqual({
       query: { ...sampleQuery, dimensions: ["FeedbackRecords.status"] },
       data: secondData,
@@ -296,7 +298,7 @@ describe("useChartQuery", () => {
     rerender({ feedbackDirectoryId: "frd-2" });
 
     expect(result.current.isLoading).toBe(false);
-    expect((mockPreviewChart.mock.calls[0][0] as { signal: AbortSignal }).signal.aborted).toBe(true);
+    expect(mockPreviewChart.mock.calls[0][0].signal.aborted).toBe(true);
   });
 
   test("clears the previous data source's error when the data source changes", async () => {

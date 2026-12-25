@@ -61,21 +61,22 @@ const matchesWhere = (row: TPagedRow, where: Prisma.ResponseWhereInput): boolean
  */
 export const createInMemoryResponseFindMany =
   <T extends TPagedRow>(rows: T[]) =>
-  async ({ where = {}, skip = 0, take, cursor }: TFindManyArgs): Promise<T[]> => {
-    if (cursor !== undefined) throw new Error("In-memory findMany does not support Prisma's cursor option");
+  ({ where = {}, skip = 0, take, cursor }: TFindManyArgs): Promise<T[]> =>
+    Promise.try(() => {
+      if (cursor !== undefined) throw new Error("In-memory findMany does not support Prisma's cursor option");
 
-    const ordered = rows
-      .filter((row) => matchesWhere(row, where))
-      .sort((a, b) => compareDesc(a.createdAt.getTime(), b.createdAt.getTime()) || compareDesc(a.id, b.id));
+      const ordered = rows
+        .filter((row) => matchesWhere(row, where))
+        .sort((a, b) => compareDesc(a.createdAt.getTime(), b.createdAt.getTime()) || compareDesc(a.id, b.id));
 
-    return ordered.slice(skip, take === undefined ? undefined : skip + take);
-  };
+      return ordered.slice(skip, take === undefined ? undefined : skip + take);
+    });
 
 /** `prisma.response.count` over `rows`, for the same `where` as `createInMemoryResponseFindMany`. */
 export const createInMemoryResponseCount =
-  <T extends TPagedRow>(rows: T[]) =>
-  async ({ where = {} }: Pick<TFindManyArgs, "where">): Promise<number> =>
-    rows.filter((row) => matchesWhere(row, where)).length;
+  (rows: readonly TPagedRow[]) =>
+  ({ where = {} }: Pick<TFindManyArgs, "where">): Promise<number> =>
+    Promise.try(() => rows.filter((row) => matchesWhere(row, where)).length);
 
 /**
  * `prisma.response.findFirst` over `rows`, for the newest one: it throws on any order but newest first, so a

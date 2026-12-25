@@ -1,4 +1,7 @@
+import DOMPurify from "isomorphic-dompurify";
 import { describe, expect, test } from "vitest";
+import { renderWorkflowEmailBody } from "@formbricks/workflows";
+import { sanitizeEmailHtml } from "@/modules/email/lib/survey-response-email";
 import { WORKFLOW_EMAIL_PREVIEW_SAMPLE_LINK, toWorkflowEmailPreviewContent } from "./email-preview-content";
 
 const preview = (content: { subject?: string; body?: string }, labels: Record<string, string> = {}) =>
@@ -45,6 +48,34 @@ describe("toWorkflowEmailPreviewContent (ENG-7915)", () => {
       `<p><a data-button href="${WORKFLOW_EMAIL_PREVIEW_SAMPLE_LINK}">Start the survey</a> ` +
         `<a href="${WORKFLOW_EMAIL_PREVIEW_SAMPLE_LINK}">Open it</a></p>`
     );
+  });
+
+  test("the email and preview keep the first destination and the author’s label for each link", () => {
+    const invite = "#recall:steps.invite.surveyInviteLink/fallback:#";
+    const body =
+      `<a title="x"href='${invite}'>Start</a>` +
+      '<a/href="#recall:response.responseLink/fallback:#">View</a>' +
+      `<a href="https://example.com/help" href="${invite}">Help</a>`;
+    const sent = renderWorkflowEmailBody(
+      body,
+      { steps: { invite: { surveyInviteLink: "https://example.com/invite" } } },
+      { responseLink: "https://example.com/response" }
+    );
+
+    const links = (html: string) => {
+      const doc = DOMPurify.sanitize(sanitizeEmailHtml(html), { RETURN_DOM_FRAGMENT: true });
+      return Array.from(doc.querySelectorAll("a"), (link) => [link.textContent, link.href]);
+    };
+    expect(links(sent)).toEqual([
+      ["Start", "https://example.com/invite"],
+      ["View", "https://example.com/response"],
+      ["Help", "https://example.com/help"],
+    ]);
+    expect(links(preview({ body }).body)).toEqual([
+      ["Start", WORKFLOW_EMAIL_PREVIEW_SAMPLE_LINK],
+      ["View", WORKFLOW_EMAIL_PREVIEW_SAMPLE_LINK],
+      ["Help", "https://example.com/help"],
+    ]);
   });
 
   test("a subject token that is a survey answer's bare id stays as written, as the sent subject keeps it", () => {

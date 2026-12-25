@@ -15,6 +15,11 @@ const rows = [
   { "No.": 4, "Response ID": "r4", Answer: "", Score: 1 },
 ];
 
+async function* brokenBatches() {
+  yield [rows[0]];
+  await Promise.reject(new Error("database went away"));
+}
+
 describe("standardCsvStream", () => {
   test("is byte for byte what the in-memory converter wrote", async () => {
     const stream = (await standardFile("csv", headers, rows, 2)).toString("utf8");
@@ -59,7 +64,7 @@ describe("standardCsvStream", () => {
     async function* batches() {
       for (let i = 0; i < 100; i++) {
         read.push(i);
-        yield [{ "No.": i, "Response ID": "x".repeat(10_000), Answer: "", Score: 0 }];
+        yield Promise.resolve([{ "No.": i, "Response ID": "x".repeat(10_000), Answer: "", Score: 0 }]);
       }
     }
     const stream = standardCsvStream(headers, batches());
@@ -70,11 +75,9 @@ describe("standardCsvStream", () => {
   });
 
   test("an error while reading the batches fails the stream with it", async () => {
-    async function* broken() {
-      yield [rows[0]];
-      throw new Error("database went away");
-    }
-    await expect(readStream(standardCsvStream(headers, broken()))).rejects.toThrow("database went away");
+    await expect(readStream(standardCsvStream(headers, brokenBatches()))).rejects.toThrow(
+      "database went away"
+    );
   });
 });
 
@@ -128,11 +131,9 @@ describe("standardXlsxStream", () => {
   });
 
   test("an error while reading the batches fails the stream with it", async () => {
-    async function* broken() {
-      yield [rows[0]];
-      throw new Error("database went away");
-    }
-    await expect(readStream(standardXlsxStream(headers, broken()))).rejects.toThrow("database went away");
+    await expect(readStream(standardXlsxStream(headers, brokenBatches()))).rejects.toThrow(
+      "database went away"
+    );
   });
 
   test("batches in a file are the batches of the source", async () => {

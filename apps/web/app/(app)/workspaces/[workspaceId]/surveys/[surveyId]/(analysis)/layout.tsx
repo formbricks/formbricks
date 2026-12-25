@@ -34,7 +34,7 @@ export const generateMetadata = async (props: Props): Promise<Metadata> => {
   };
 };
 
-const SurveyLayout = async ({ children }: Readonly<{ children: React.ReactNode }>) => {
+const SurveyLayout = ({ children }: Readonly<{ children: React.ReactNode }>) => {
   return <ResponseFilterProvider>{children}</ResponseFilterProvider>;
 };
 

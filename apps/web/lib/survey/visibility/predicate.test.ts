@@ -4,9 +4,11 @@ import { getEffectiveVisibility } from "./policy";
 import {
   andVisibleSurveys,
   buildHiddenSurveyWhere,
+  buildManageableSurveyWhere,
   buildVisibleResponseWhere,
   buildVisibleSurveyWhere,
   buildVisibleSurveyWhereAcrossOrganizations,
+  buildWritableSurveyWhere,
   isSurveyHiddenFromMember,
   visibleSurveySqlPredicate,
 } from "./predicate";
@@ -25,6 +27,20 @@ const sqlOf = (ctx: TSurveyActorContext) => {
   return { text: fragment.sql, values: fragment.values };
 };
 
+const settledWorkspaceVisible = {
+  visibility: "workspace",
+  OR: [{ visibilityPending: false }, { visibilityVersion: 0, visibilityProjectedVersion: { lt: 0 } }],
+};
+
+/** The surveys `userId` reads as a collaborator: by name, or through a team they are on. */
+const readsAsCollaborator = (userId: string) => ({
+  visibilityPending: false,
+  OR: [
+    { userCollaborators: { some: { userId } } },
+    { teamCollaborators: { some: { workspaceTeam: { team: { teamUsers: { some: { userId } } } } } } },
+  ],
+});
+
 describe("buildVisibleSurveyWhere", () => {
   test.each([
     ["an unenforced member", { ...member, enforced: false }],
@@ -36,34 +52,19 @@ describe("buildVisibleSurveyWhere", () => {
     expect(sqlOf(ctx)).toEqual({ text: "TRUE", values: [] });
   });
 
-  test("a member sees settled workspace-visible surveys and their own, pending or not", () => {
-    expect(buildVisibleSurveyWhere(member)).toEqual({
-      OR: [
-        {
-          visibility: "workspace",
-          OR: [{ visibilityPending: false }, { visibilityVersion: 0, visibilityProjectedVersion: { lt: 0 } }],
-        },
-        { ownerId: "u-1" },
-      ],
-    });
-    expect(buildVisibleResponseWhere(member)).toEqual({
-      survey: {
-        OR: [
-          {
-            visibility: "workspace",
-            OR: [
-              { visibilityPending: false },
-              { visibilityVersion: 0, visibilityProjectedVersion: { lt: 0 } },
-            ],
-          },
-          { ownerId: "u-1" },
-        ],
-      },
-    });
-    expect(sqlOf(member)).toEqual({
-      text: '(("s"."visibility" = \'workspace\' AND ("s"."visibilityPending" = false OR ("s"."visibilityVersion" = 0 AND "s"."visibilityProjectedVersion" < 0))) OR "s"."ownerId" = ?)',
-      values: ["u-1"],
-    });
+  test("a member sees settled workspace-visible surveys, their own, and the ones they collaborate on", () => {
+    const visible = { OR: [settledWorkspaceVisible, { ownerId: "u-1" }, readsAsCollaborator("u-1")] };
+    expect(buildVisibleSurveyWhere(member)).toEqual(visible);
+    expect(buildVisibleResponseWhere(member)).toEqual({ survey: visible });
+
+    const { text, values } = sqlOf(member);
+    expect(text).toContain('"s"."ownerId" = ?');
+    // A collaborator is locked out while a visibility change is pending, unlike the owner.
+    expect(text).toContain(
+      '("s"."visibilityPending" = false AND (EXISTS (SELECT 1 FROM "SurveyUserCollaborator"'
+    );
+    expect(text).toContain('FROM "SurveyTeamCollaborator"');
+    expect(values).toEqual(["u-1", "u-1", "u-1"]);
   });
 
   test("an API key sees settled workspace-visible surveys only — never a restricted or pending one", () => {
@@ -82,6 +83,42 @@ describe("buildVisibleSurveyWhere", () => {
   });
 });
 
+describe("buildWritableSurveyWhere and buildManageableSurveyWhere", () => {
+  test.each([
+    ["write", buildWritableSurveyWhere, ["readWrite", "manage"]],
+    ["manage", buildManageableSurveyWhere, ["manage"]],
+  ] as const)(
+    "%s needs Write on the survey, and a team's own workspace access caps its members (ADR-0117)",
+    (_level, build, grants) => {
+      expect(build(member)).toEqual({
+        OR: [
+          settledWorkspaceVisible,
+          { ownerId: "u-1" },
+          {
+            visibilityPending: false,
+            OR: [
+              { userCollaborators: { some: { permission: "write", userId: "u-1" } } },
+              {
+                teamCollaborators: {
+                  some: {
+                    permission: "write",
+                    workspaceTeam: {
+                      permission: { in: [...grants] },
+                      team: { teamUsers: { some: { userId: "u-1" } } },
+                    },
+                  },
+                },
+              },
+            ],
+          },
+        ],
+      });
+      expect(build(admin)).toEqual({});
+      expect(build(apiKey)).toEqual(buildVisibleSurveyWhere(apiKey));
+    }
+  );
+});
+
 describe("buildVisibleSurveyWhereAcrossOrganizations", () => {
   test("restricts nothing while enforcement is off", () => {
     expect(buildVisibleSurveyWhereAcrossOrganizations(false, "u1")).toEqual({});
@@ -95,6 +132,7 @@ describe("buildVisibleSurveyWhereAcrossOrganizations", () => {
           OR: [{ visibilityPending: false }, { visibilityVersion: 0, visibilityProjectedVersion: { lt: 0 } }],
         },
         { ownerId: "u1" },
+        readsAsCollaborator("u1"),
         {
           workspace: {
             organization: { memberships: { some: { userId: "u1", role: { in: ["owner", "manager"] } } } },
@@ -121,6 +159,9 @@ describe("andVisibleSurveys", () => {
 
 describe("buildHiddenSurveyWhere", () => {
   type TRow = Readonly<{
+    /** The user collaborators, and the members of the collaborating teams. */
+    namedCollaborators: string[];
+    teamCollaborators: string[];
     ownerId: string | null;
     visibility: "workspace" | "restricted";
     visibilityPending: boolean;
@@ -134,6 +175,15 @@ describe("buildHiddenSurveyWhere", () => {
       if (key === "AND") return (condition as Record<string, unknown>[]).every((c) => matches(c, row));
       if (key === "OR") return (condition as Record<string, unknown>[]).some((c) => matches(c, row));
       if (key === "NOT") return !matches(condition as Record<string, unknown>, row);
+      if (key === "userCollaborators") {
+        return row.namedCollaborators.includes((condition as { some: { userId: string } }).some.userId);
+      }
+      if (key === "teamCollaborators") {
+        const { some } = condition as {
+          some: { workspaceTeam: { team: { teamUsers: { some: { userId: string } } } } };
+        };
+        return row.teamCollaborators.includes(some.workspaceTeam.team.teamUsers.some.userId);
+      }
       const value = row[key as keyof TRow];
       if (condition !== null && typeof condition === "object") {
         const operator = condition as { lt?: number; not?: unknown };
@@ -152,13 +202,22 @@ describe("buildHiddenSurveyWhere", () => {
         [1, 0],
         [2, 2],
       ]) {
-        rows.push({
-          ownerId,
-          visibility,
-          visibilityPending: visibilityVersion !== visibilityProjectedVersion,
-          visibilityProjectedVersion,
-          visibilityVersion,
-        });
+        for (const [namedCollaborators, teamCollaborators] of [
+          [[], []],
+          [["u-other"], ["u-other"]],
+          [["u-1"], []],
+          [[], ["u-1"]],
+        ]) {
+          rows.push({
+            namedCollaborators,
+            teamCollaborators,
+            ownerId,
+            visibility,
+            visibilityPending: visibilityVersion !== visibilityProjectedVersion,
+            visibilityProjectedVersion,
+            visibilityVersion,
+          });
+        }
       }
     }
   }
@@ -181,8 +240,14 @@ describe("buildHiddenSurveyWhere", () => {
     expect(hidden).not.toBeNull();
 
     for (const row of rows) {
+      const collaborates =
+        ctx.kind === "user" &&
+        !row.visibilityPending &&
+        [...row.namedCollaborators, ...row.teamCollaborators].includes(ctx.userId);
       const visible =
-        getEffectiveVisibility(row) === "workspace" || (ctx.kind === "user" && row.ownerId === ctx.userId);
+        getEffectiveVisibility(row) === "workspace" ||
+        (ctx.kind === "user" && row.ownerId === ctx.userId) ||
+        collaborates;
       expect(matches(hidden ?? {}, row)).toBe(!visible);
       expect(matches(buildVisibleSurveyWhere(ctx), row)).toBe(visible);
     }
@@ -190,7 +255,13 @@ describe("buildHiddenSurveyWhere", () => {
 });
 
 describe("isSurveyHiddenFromMember", () => {
-  const restricted = { role: "member", userId: "u-1", ownerId: "u-9", effectivelyRestricted: true } as const;
+  const restricted = {
+    role: "member",
+    userId: "u-1",
+    ownerId: "u-9",
+    effectivelyRestricted: true,
+    isCollaborator: false,
+  } as const;
 
   test("hides an effectively restricted survey from a plain member who doesn't own it", () => {
     expect(isSurveyHiddenFromMember(restricted)).toBe(true);
@@ -203,7 +274,8 @@ describe("isSurveyHiddenFromMember", () => {
     expect(isSurveyHiddenFromMember({ ...restricted, role: "auditor" as never })).toBe(true);
   });
 
-  test("never from its owner or the organization's owners and managers", () => {
+  test("never from its owner, a collaborator, or the organization's owners and managers", () => {
+    expect(isSurveyHiddenFromMember({ ...restricted, isCollaborator: true })).toBe(false);
     expect(isSurveyHiddenFromMember({ ...restricted, ownerId: "u-1" })).toBe(false);
     expect(isSurveyHiddenFromMember({ ...restricted, role: "owner" })).toBe(false);
     expect(isSurveyHiddenFromMember({ ...restricted, role: "manager", ownerId: null })).toBe(false);

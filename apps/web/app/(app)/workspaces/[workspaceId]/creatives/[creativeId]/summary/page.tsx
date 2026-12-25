@@ -1,1 +1,4 @@
-export { CreativeSummaryPage as default, creativesMetadata as metadata } from "@/modules/ee/creatives/pages";
+export {
+  CreativeSummaryPage as default,
+  generateCreativesMetadata as generateMetadata,
+} from "@/modules/ee/creatives/pages";

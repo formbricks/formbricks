@@ -37,11 +37,13 @@ describe("metering", () => {
   test("records meter event with Date createdAt", async () => {
     const { recordResponseCreatedMeterEvent } = await import("./metering");
 
-    await recordResponseCreatedMeterEvent({
-      stripeCustomerId: "cus_1",
-      responseId: "resp_1",
-      createdAt: new Date("2026-01-01T00:00:00Z"),
-    });
+    await expect(
+      recordResponseCreatedMeterEvent({
+        stripeCustomerId: "cus_1",
+        responseId: "resp_1",
+        createdAt: new Date("2026-01-01T00:00:00Z"),
+      })
+    ).resolves.toBe("success");
 
     expect(mocks.meterEventsCreate).toHaveBeenCalledWith({
       event_name: "response_created",
@@ -84,10 +86,12 @@ describe("metering", () => {
   test("skips when stripeCustomerId is null", async () => {
     const { recordResponseCreatedMeterEvent } = await import("./metering");
 
-    await recordResponseCreatedMeterEvent({
-      stripeCustomerId: null,
-      responseId: "resp_4",
-    });
+    await expect(
+      recordResponseCreatedMeterEvent({
+        stripeCustomerId: null,
+        responseId: "resp_4",
+      })
+    ).resolves.toBe("skipped");
 
     expect(mocks.meterEventsCreate).not.toHaveBeenCalled();
   });
@@ -108,13 +112,15 @@ describe("metering", () => {
     mocks.meterEventsCreate.mockRejectedValue(new Error("stripe error"));
     const { recordResponseCreatedMeterEvent } = await import("./metering");
 
-    await recordResponseCreatedMeterEvent({
-      stripeCustomerId: "cus_1",
-      responseId: "resp_6",
-    });
+    await expect(
+      recordResponseCreatedMeterEvent({
+        stripeCustomerId: "cus_1",
+        responseId: "resp_6",
+      })
+    ).resolves.toBe("failure");
 
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
-      { error: expect.any(Error), stripeCustomerId: "cus_1", responseId: "resp_6" },
+      { err: expect.objectContaining({ errName: "Error" }), stripeCustomerId: "cus_1", responseId: "resp_6" },
       "Failed to record Stripe meter event for response_created"
     );
   });
@@ -177,7 +183,11 @@ describe("metering", () => {
       await recordWorkflowRunCreatedMeterEvent({ stripeCustomerId: "cus_1", workflowRunId: "wr_5" });
 
       expect(mocks.loggerWarn).toHaveBeenCalledWith(
-        { error: expect.any(Error), stripeCustomerId: "cus_1", workflowRunId: "wr_5" },
+        {
+          err: expect.objectContaining({ errName: "Error" }),
+          stripeCustomerId: "cus_1",
+          workflowRunId: "wr_5",
+        },
         "Failed to record Stripe meter event for workflow_run_created"
       );
     });

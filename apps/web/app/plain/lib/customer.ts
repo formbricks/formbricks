@@ -3,6 +3,7 @@ import { logger } from "@formbricks/logger";
 import { TCloudBillingPlan } from "@formbricks/types/organizations";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getOrganizationsByUserId } from "@/lib/organization/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 const PAID_BILLING_PLANS = new Set<TCloudBillingPlan>(["pro", "scale"]);
 
@@ -32,7 +33,7 @@ export const getIsActiveCustomer = async (userId: string): Promise<boolean> => {
       return isPaidPlan && isActiveSubscription;
     });
   } catch (error) {
-    logger.error({ error, userId }, "Failed to resolve Plain active-customer status");
+    logger.error({ error: loggableError(error), userId }, "Failed to resolve Plain active-customer status");
     return false;
   }
 };

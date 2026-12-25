@@ -10,7 +10,7 @@ const fileUploadElement = {
   allowMultipleFiles: false,
 };
 
-// ADR 0108: photo optimization is opt-in, and a missing value means off.
+// ADR 0120: photo optimization is opt-in, and a missing value means off.
 describe.each([
   ["ZSurveyFileUploadElement", ZSurveyFileUploadElement],
   ["ZSurveyFileUploadQuestion", ZSurveyFileUploadQuestion],

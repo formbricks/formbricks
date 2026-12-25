@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError, InvalidInputError } from "@formbricks/types/errors";
+import { collaboratorSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { buildWhereClause } from "@/modules/survey/lib/utils";
 import { decodeSurveyListPageCursor, encodeSurveyListPageCursor, getSurveyListPage } from "./survey-page";
 
@@ -50,6 +51,9 @@ function makeSurveyRow(overrides: Record<string, unknown> = {}) {
     updatedAt: new Date("2025-01-02T00:00:00.000Z"),
     creator: { name: "Alice" },
     singleUse: null,
+    teamCollaborators: [],
+    userCollaborators: [],
+    _count: { teamCollaborators: 0, userCollaborators: 0 },
     ...overrides,
   };
 }
@@ -137,6 +141,7 @@ describe("getSurveyListPage", () => {
                   ],
                 },
                 { ownerId: "user_1" },
+                collaboratorSurveyWhere("user_1"),
               ],
             },
             {
@@ -394,7 +399,10 @@ describe("getSurveyListPage", () => {
         sortBy: "updatedAt",
       })
     ).rejects.toThrow(DatabaseError);
-    expect(logger.error).toHaveBeenCalledWith(prismaError, "Error getting paginated surveys");
+    expect(logger.error).toHaveBeenCalledWith(
+      { err: { errName: prismaError.name, errStack: expect.any(String) } },
+      "Error getting paginated surveys"
+    );
   });
 
   test("rethrows InvalidInputError unchanged", async () => {

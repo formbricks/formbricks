@@ -30,6 +30,11 @@ import {
   getFilterOperatorsForType,
   getTranslatedFieldLabel,
 } from "@/modules/ee/analysis/lib/schema-definition";
+import {
+  RESPONSE_TOPIC_FILTER_OPERATORS,
+  isResponseTopicDimensionId,
+  isTopicDimensionId,
+} from "@/modules/ee/analysis/lib/topic-field-definitions";
 import { AiGlyph } from "@/modules/ui/components/ai";
 import type {
   TGenericCondition,
@@ -61,8 +66,31 @@ export function createDefaultFilterRow(): FilterRow {
   return { id: crypto.randomUUID(), field, operator: getDefaultFilterOperator(field), values: null };
 }
 
-/** What the chart's Feedback Dataset adds to the filter fields (ENG-6893, ENG-6637). */
+/**
+ * A topic field of a dataset: its catalog listing carries the operators the API accepts on it; the
+ * dashboard's field list names only the field, and its operators are then the field's own.
+ */
+export type TTopicFilterField = { name: string; filterOperators?: readonly string[] };
+
+/**
+ * The operators a field offers in the filter editor. A topic field takes them from the catalog field when
+ * the dataset's catalog is at hand; a response topic otherwise keeps its three (`equals`, `set`, `notSet`),
+ * since `notEquals Billing` on it would keep a response that mentions Billing and something else (ENG-6989).
+ */
+export function getFilterOperatorsForField(
+  fieldId: string,
+  topicFields: readonly TTopicFilterField[] = []
+): readonly string[] {
+  const catalogField = topicFields.find((field) => field.name === fieldId);
+  if (catalogField?.filterOperators) return catalogField.filterOperators;
+  if (isResponseTopicDimensionId(fieldId)) return RESPONSE_TOPIC_FILTER_OPERATORS;
+  return getFilterOperatorsForType(getFilterFieldType(fieldId));
+}
+
+/** What the chart's Feedback Dataset adds to the filter fields (ENG-6893, ENG-6637, ENG-6990). */
 export type TDatasetFilterFields = {
+  /** The topic fields of a dataset with an active taxonomy; absent or empty: the dataset has none. */
+  topicFields?: readonly TTopicFilterField[];
   embeddedFields: readonly TEmbeddedChartField[];
   answerQuestions: readonly TAnswerQuestion[];
   /** The questions a question filter picks from by label and stores by id (ENG-7323). Absent: none. */
@@ -72,6 +100,15 @@ export type TDatasetFilterFields = {
 /** A dataset that adds nothing: no embedded-data keys, no answerable questions. */
 const NO_DATASET_FIELDS: TDatasetFilterFields = { embeddedFields: [], answerQuestions: [] };
 
+/** The ids of the groups `getFilterFieldOptions` lists, so a caller that takes some of them names them here. */
+export const FILTER_FIELD_GROUP = {
+  dimensions: "dimensions",
+  topics: "topics",
+  measures: "measures",
+  embeddedData: "embeddedData",
+  answerToQuestion: "answerToQuestion",
+} as const;
+
 export function getFilterFieldOptions(
   t: TFunction,
   dataset: TDatasetFilterFields = NO_DATASET_FIELDS
@@ -79,7 +116,7 @@ export function getFilterFieldOptions(
   return [
     {
       label: t("workspace.analysis.charts.dimensions"),
-      value: "dimensions",
+      value: FILTER_FIELD_GROUP.dimensions,
       options: orderDimensionOptions(
         FEEDBACK_FIELDS.dimensions.map((d) => ({
           value: d.id,
@@ -90,9 +127,22 @@ export function getFilterFieldOptions(
         (dataset.questions ?? []).length > 0
       ),
     },
+    // Only a dataset with an active taxonomy has topics; the others show no empty heading.
+    ...(dataset.topicFields && dataset.topicFields.length > 0
+      ? [
+          {
+            label: t("workspace.analysis.charts.topics"),
+            value: FILTER_FIELD_GROUP.topics,
+            options: dataset.topicFields.map((field) => ({
+              value: field.name,
+              label: getTranslatedFieldLabel(field.name, t),
+            })),
+          },
+        ]
+      : []),
     {
       label: t("workspace.analysis.charts.measures"),
-      value: "measures",
+      value: FILTER_FIELD_GROUP.measures,
       // Only continuous aggregate measures (scores + averages) make sense as filters — you
       // threshold them (e.g. NPS score > 50, average sentiment > 0.5). Count measures are
       // excluded: filtering by a count is either a no-op here or redundant with a dimension
@@ -106,7 +156,7 @@ export function getFilterFieldOptions(
       ? [
           {
             label: t("workspace.analysis.charts.embedded_data"),
-            value: "embeddedData",
+            value: FILTER_FIELD_GROUP.embeddedData,
             // Each key under its own name, as collected (ENG-6893).
             options: dataset.embeddedFields.map((field) => ({
               value: field.name,
@@ -119,7 +169,7 @@ export function getFilterFieldOptions(
       ? [
           {
             label: t("workspace.analysis.charts.answer_to_question"),
-            value: "answerToQuestion",
+            value: FILTER_FIELD_GROUP.answerToQuestion,
             options: dataset.answerQuestions.map((question) => ({
               value: toAnswerBuilderField(question.id),
               label: question.label,
@@ -185,6 +235,7 @@ export function getNpsSegmentLabel(segment: TNpsSegment, t: TFunction): string {
     case "detractor":
       return t("workspace.analysis.charts.nps_segment_detractor");
   }
+  throw new Error("Unhandled NPS segment", { cause: segment satisfies never });
 }
 
 /** The three NPS segments as the value options of an "NPS segment is" rule. */
@@ -245,13 +296,39 @@ export function getFilterOperatorLabel(operator: string, t: TFunction): string {
   }
 }
 
+/**
+ * The fields every record the filters keep must have a value in: those of the rules that need one
+ * (`equals`, `set`), wherever `logic` makes them unavoidable. ANDed, each rule's field is; in an `or`, only
+ * a field every branch needs, since a branch without it keeps records that have none. The topic pairing
+ * hints read these: "not set" and "not equal to" keep the records without a topic, such as every score, so
+ * they never empty a chart, and neither does a topic rule with an alternative beside it.
+ */
+export const collectValueRequiringFieldIds = (
+  nodes: readonly FilterNode[],
+  logic: "and" | "or" = "and"
+): string[] => {
+  const perNode = nodes.map((node) => {
+    if (isFilterGroup(node)) return collectValueRequiringFieldIds(node.children, node.logic);
+    return node.operator === "equals" || node.operator === "set" ? [node.field] : [];
+  });
+  if (logic === "and") return [...new Set(perNode.flat())];
+  const [first = [], ...rest] = perNode;
+  return first.filter((field) => rest.every((fields) => fields.includes(field)));
+};
+
+/** Whether the rule's value control picks several values: `equals` / `notEquals` on a topic field. */
+export const isMultiValueTopicRule = (field: string, operator: string): boolean =>
+  isTopicDimensionId(field) && (operator === "equals" || operator === "notEquals");
+
 function toCondition(node: FilterNode): TGenericCondition | TGenericConditionGroup {
   if (isFilterGroup(node)) {
     return { id: node.id, connector: node.logic, conditions: node.children.map(toCondition) };
   }
 
-  // "Is any of" holds every picked value; every other operator shows its first.
-  const value = node.operator === ANSWER_IS_ANY_OF_OPERATOR ? node.values?.map(String) : node.values?.[0];
+  // "Is any of" and a topic pick hold every picked value; every other operator shows its first.
+  const holdsEveryValue =
+    node.operator === ANSWER_IS_ANY_OF_OPERATOR || isMultiValueTopicRule(node.field, node.operator);
+  const value = holdsEveryValue ? node.values?.map(String) : node.values?.[0];
   return {
     id: node.id,
     leftOperand: { value: node.field, type: "field" },

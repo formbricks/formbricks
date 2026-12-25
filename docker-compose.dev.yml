@@ -48,7 +48,7 @@ services:
         condition: service_healthy
 
   spicedb-migrate:
-    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.57.1}
+    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.58.0}
     restart: "no"
     command: datastore migrate head
     environment:
@@ -59,7 +59,7 @@ services:
         condition: service_completed_successfully
 
   spicedb:
-    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.57.1}
+    image: ${SPICEDB_IMAGE_REF:-authzed/spicedb:v1.58.0}
     restart: unless-stopped
     command: serve
     mem_limit: 512m
@@ -244,17 +244,20 @@ services:
       SENTIMENT_PROVIDER: ${SENTIMENT_PROVIDER:-}
       SENTIMENT_MODEL: ${SENTIMENT_MODEL:-}
       SENTIMENT_PROVIDER_API_KEY: ${SENTIMENT_PROVIDER_API_KEY:-}
+      SENTIMENT_BASE_URL: ${SENTIMENT_BASE_URL:-}
       SENTIMENT_GOOGLE_CLOUD_PROJECT: ${SENTIMENT_GOOGLE_CLOUD_PROJECT:-}
       SENTIMENT_GOOGLE_CLOUD_LOCATION: ${SENTIMENT_GOOGLE_CLOUD_LOCATION:-}
       EMOTIONS_PROVIDER: ${EMOTIONS_PROVIDER:-}
       EMOTIONS_MODEL: ${EMOTIONS_MODEL:-}
       EMOTIONS_PROVIDER_API_KEY: ${EMOTIONS_PROVIDER_API_KEY:-}
+      EMOTIONS_BASE_URL: ${EMOTIONS_BASE_URL:-}
       EMOTIONS_GOOGLE_CLOUD_PROJECT: ${EMOTIONS_GOOGLE_CLOUD_PROJECT:-}
       EMOTIONS_GOOGLE_CLOUD_LOCATION: ${EMOTIONS_GOOGLE_CLOUD_LOCATION:-}
       TRANSLATION_PROVIDER: ${TRANSLATION_PROVIDER:-}
       TRANSLATION_MODEL: ${TRANSLATION_MODEL:-}
       TRANSLATION_PROVIDER_API_KEY: ${TRANSLATION_PROVIDER_API_KEY:-}
       TRANSLATION_DEFAULT_LANGUAGE: ${TRANSLATION_DEFAULT_LANGUAGE:-}
+      TRANSLATION_BASE_URL: ${TRANSLATION_BASE_URL:-}
       TRANSLATION_GOOGLE_CLOUD_PROJECT: ${TRANSLATION_GOOGLE_CLOUD_PROJECT:-}
       TRANSLATION_GOOGLE_CLOUD_LOCATION: ${TRANSLATION_GOOGLE_CLOUD_LOCATION:-}
       TAXONOMY_SERVICE_URL: ${TAXONOMY_SERVICE_URL:-}
@@ -372,7 +375,7 @@ services:
   # Playground) runs its refresh keys on an embedded Cube Store, which ghcr.io/formbricks/cube leaves
   # out. cube.js refuses to start without CUBEJS_API_SECRET.
   cube:
-    image: cubejs/cube:v1.8.40
+    image: cubejs/cube:v1.8.45
     env_file:
       - path: apps/web/.env
         required: false

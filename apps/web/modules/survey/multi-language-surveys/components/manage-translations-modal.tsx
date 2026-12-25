@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDownIcon, SparklesIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { TSurvey } from "@formbricks/types/surveys/types";
@@ -37,6 +37,7 @@ import {
 } from "@/modules/ui/components/dropdown-menu";
 import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
 import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { useDraftTranslations } from "../hooks/use-draft-translations";
 import { getTranslationPathOption, isTranslationPathLocked } from "../lib/published-translation-lock";
 import { type TranslatableString } from "../lib/types";
 import {
@@ -108,23 +109,12 @@ export const ManageTranslationsModal = ({
 
   const strings = useMemo(() => extractTranslatableStrings(localSurvey, t), [localSurvey, t]);
 
-  const [draftTranslations, setDraftTranslations] = useState<Record<string, string>>({});
+  const [draftTranslations, setDraftTranslations] = useDraftTranslations({ open, strings, languageCode });
   const [missingFirst, setMissingFirst] = useState(false);
   const [isTranslating, setIsTranslating] = useState(false);
   const [translatingPaths, setTranslatingPaths] = useState<Set<string>>(new Set());
   const translationRunId = useRef(0);
   const translationToastId = useRef<string | undefined>(undefined);
-
-  // Initialize drafts when modal opens
-  useEffect(() => {
-    if (open) {
-      const drafts: Record<string, string> = {};
-      for (const s of strings) {
-        drafts[s.path] = s.value[languageCode] ?? "";
-      }
-      setDraftTranslations(drafts);
-    }
-  }, [open, strings, languageCode]);
 
   const isDraftEmpty = useCallback(
     (s: TranslatableString) => {
@@ -172,9 +162,12 @@ export const ManageTranslationsModal = ({
     return clone;
   }, [localSurvey, strings, draftTranslations, languageCode]);
 
-  const handleDraftChange = useCallback((path: string, value: string) => {
-    setDraftTranslations((prev) => ({ ...prev, [path]: value }));
-  }, []);
+  const handleDraftChange = useCallback(
+    (path: string, value: string) => {
+      setDraftTranslations((prev) => ({ ...prev, [path]: value }));
+    },
+    [setDraftTranslations]
+  );
 
   const emptyFields = useMemo(() => {
     return strings.filter((s) => {
@@ -200,10 +193,10 @@ export const ManageTranslationsModal = ({
           targetLanguage: languageCode,
         });
       } catch (error) {
-        if (runId !== translationRunId.current) return;
+        if (runId !== translationRunId.current) return undefined;
         return getAITranslationErrorMessage(error, t);
       }
-      if (runId !== translationRunId.current) return;
+      if (runId !== translationRunId.current) return undefined;
 
       setDraftTranslations((prev) => ({ ...prev, ...result.translations }));
       // Some of the batch's model calls failed: what did translate is kept, and the reason is shown.
@@ -211,6 +204,7 @@ export const ManageTranslationsModal = ({
         return getAITranslationErrorCodeMessage(result.errorCode, t);
       }
     }
+    return undefined;
   };
 
   const handleTranslateWithAI = async () => {

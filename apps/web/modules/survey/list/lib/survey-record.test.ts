@@ -30,6 +30,9 @@ const makeSurveyRow = (overrides: Partial<TSurveyRow> = {}): TSurveyRow =>
     updatedAt: new Date("2026-04-16T10:00:00.000Z"),
     creator: { name: "Alice" },
     singleUse: null,
+    teamCollaborators: [],
+    userCollaborators: [],
+    _count: { teamCollaborators: 0, userCollaborators: 0 },
     ...overrides,
   }) as TSurveyRow;
 
@@ -85,6 +88,44 @@ describe("mapSurveyRowToSurvey", () => {
 
     expect(survey.responseCount).toBe(0);
     expect(survey.completedResponseCount).toBe(0);
+  });
+});
+
+describe("the collaborators a list row names", () => {
+  const teams = (...names: string[]) => names.map((name) => ({ workspaceTeam: { team: { name } } }));
+  const users = (...names: string[]) => names.map((name) => ({ user: { name } }));
+
+  test.each([
+    ["nobody", [], [], 0, { names: [], total: 0 }],
+    ["one person", [], users("Lee Park"), 1, { names: ["Lee Park"], total: 1 }],
+    [
+      "teams before people",
+      teams("Mortgages"),
+      users("Ada", "Lee Park"),
+      3,
+      { names: ["Mortgages", "Ada", "Lee Park"], total: 3 },
+    ],
+    [
+      "the first three and the count of all",
+      teams("Compliance", "Mortgages"),
+      users("Ada", "Lee Park", "Sam"),
+      7,
+      { names: ["Compliance", "Mortgages", "Ada"], total: 7 },
+    ],
+  ])("%s", (_label, teamCollaborators, userCollaborators, total, expected) => {
+    const row = makeSurveyRow({
+      teamCollaborators,
+      userCollaborators,
+      _count: {
+        teamCollaborators: teamCollaborators.length,
+        userCollaborators: total - teamCollaborators.length,
+      },
+    });
+    const survey = mapSurveyRowToSurvey(row);
+
+    expect(survey.collaborators).toEqual(expected);
+    expect(survey).not.toHaveProperty("teamCollaborators");
+    expect(survey).not.toHaveProperty("_count");
   });
 });
 

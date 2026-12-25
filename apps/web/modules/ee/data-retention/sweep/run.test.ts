@@ -39,7 +39,11 @@ const HOUR = 60 * 60 * 1000;
 const makeTx = () => ({
   $queryRaw: vi.fn(),
   $executeRaw: vi.fn(),
-  retentionRun: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+  retentionRun: {
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn<(args: { data: unknown }) => Promise<void>>(),
+  },
   retentionPolicy: { update: vi.fn() },
   retentionRunItem: { createMany: vi.fn(), updateMany: vi.fn(), create: vi.fn() },
 });

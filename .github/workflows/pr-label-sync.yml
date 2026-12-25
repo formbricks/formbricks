@@ -8,34 +8,39 @@ name: PR Label Sync
 #   - the checkbox in the "Merge danger" section -> `breaking-change`
 #     Release notes and the self-hoster migration guide are compiled from the PRs carrying it.
 #
-# Uses pull_request_target because adding a label needs a write-scoped token (incl. fork PRs). This is
-# safe here: the job only reads the PR *body* (data) and never checks out or runs PR code.
-# Note: pull_request_target always runs the workflow definition from the base branch, so changes here
-# take effect once merged to main — they do not self-run on their own introducing PR.
-
+# Check PR also runs on title/body edits. Keep writes on the default branch, including
+# for forks. Never check out PR code or consume artifacts from the triggering run.
 on:
-  pull_request_target:
-    types: [opened, edited, reopened]
+  workflow_run:
+    workflows: ["Check PR"]
+    types: [completed]
 
 permissions: {}
 
 concurrency:
-  group: pr-label-sync-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: pr-label-sync-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+  # A late check for a stale SHA must not replace the current head in the pending queue.
+  queue: max
 
 jobs:
   sync-labels:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.path == '.github/workflows/semantic-pull-requests.yml' &&
+      contains(fromJSON('["success", "failure"]'), github.event.workflow_run.conclusion)
     permissions:
-      pull-requests: write # add and remove the PR's labels
+      actions: read # distinguish validation failures from runner failures
+      pull-requests: write # labels, title feedback and Dependabot review requests
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Harden the runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
-      - name: Sync labels from PR body sections
+      - name: Verify the current PR and sync labels
+        id: sync
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
@@ -95,7 +100,25 @@ jobs:
               },
             ];
 
-            const pr = context.payload.pull_request;
+            // A fork can edit run-name. Use it only to look up a candidate, then
+            // bind every write to GitHub's repository, branch and commit metadata.
+            const run = context.payload.workflow_run;
+            const match = /^PR #([1-9]\d{0,9}) /.exec(run.display_title);
+            if (!match || !run.head_repository || !run.head_branch) return;
+            const { data: pr } = await github.rest.pulls.get({
+              ...context.repo,
+              pull_number: Number(match[1]),
+            }).catch((error) => {
+              if (error.status === 404) return { data: null };
+              throw error;
+            });
+            if (pr?.state !== "open" || pr.head.repo?.id !== run.head_repository.id ||
+                pr.head.ref !== run.head_branch || pr.head.sha !== run.head_sha) return;
+
+            core.setOutput("number", pr.number);
+            core.setOutput("dependabot", pr.user.login === "dependabot[bot]");
+            core.setOutput("current-title", run.display_title === `PR #${pr.number} ${pr.title}`);
+
             // Strip HTML comments so template guidance and example rows never count as content.
             const body = (pr.body || "").replace(/<!--[\s\S]*?-->/g, "");
 
@@ -150,8 +173,8 @@ jobs:
                   });
                   core.info(`[${rule.label}] removed.`);
                 } catch (error) {
-                  // A 404 means the label is already gone. `pr.labels` is a snapshot taken when the event
-                  // fired, so a label removed by hand races with the `edited` event that still observes it
+                  // A 404 means the label is already gone. `pr.labels` is a snapshot from the API
+                  // lookup, so a label removed by hand races with the `edited` event that still observes it
                   // — #8762 went red exactly that way, the two events two seconds apart. The desired end
                   // state is already in place, so treat it as success; anything else is a real failure.
                   if (error.status !== 404) throw error;
@@ -161,3 +184,66 @@ jobs:
                 core.info(`[${rule.label}] already in the correct state.`);
               }
             }
+
+      # Reconcile on every verified run so a fast rebase cannot lose the opening
+      # event. Never re-request a completed review or depend on label API success.
+      - name: Request review and assign Dependabot PRs
+        if: "!cancelled() && steps.sync.outputs.dependabot == 'true'"
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ steps.sync.outputs.number }}
+        with:
+          script: |
+            const owner = "xernobyl";
+            const pull_number = Number(process.env.PR_NUMBER);
+            const params = { ...context.repo, pull_number };
+            const { data: pr } = await github.rest.pulls.get(params);
+            if (pr.state !== "open" || pr.user.login !== "dependabot[bot]") return;
+            const assign = async () => {
+              if (pr.assignees.some(({ login }) => login === owner)) return;
+              await github.rest.issues.addAssignees({
+                ...context.repo, issue_number: pull_number, assignees: [owner],
+              });
+            };
+            const requestReview = async () => {
+              if (pr.requested_reviewers.some(({ login }) => login === owner)) return;
+              const MAX_REVIEW_PAGES = 5;
+              for (let page = 1; page <= MAX_REVIEW_PAGES; page++) {
+                const { data, headers } = await github.rest.pulls.listReviews({ ...params, per_page: 100, page });
+                if (data.some(({ user }) => user?.login === owner)) return;
+                if (!headers.link?.includes('rel="next"')) {
+                  return github.rest.pulls.requestReviewers({ ...params, reviewers: [owner] });
+                }
+              }
+              core.warning(`Review history exceeds ${MAX_REVIEW_PAGES} pages. Check the reviewer manually.`);
+            };
+            const results = await Promise.allSettled([assign(), requestReview()]);
+            for (const result of results) {
+              if (result.status === "rejected") core.setFailed(result.reason.message);
+            }
+
+      - name: Check that validation failed for the current title
+        id: validation
+        if: >-
+          !cancelled() && github.event.workflow_run.conclusion == 'failure' &&
+          steps.sync.outputs.current-title == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const { data } = await github.rest.actions.listJobsForWorkflowRunAttempt({
+              ...context.repo, run_id: run.id, attempt_number: run.run_attempt,
+            });
+            return data.jobs.some(job => job.steps?.some(step =>
+              step.name === "Validate PR title" && step.conclusion === "failure"
+            ));
+
+      - name: Link to the failed title check
+        if: "!cancelled() && steps.validation.outputs.result == 'true'"
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
+        with:
+          number: ${{ steps.sync.outputs.number }}
+          header: pr-title-lint-error
+          message: |
+            The [PR title check](${{ github.event.workflow_run.html_url }}) failed. See the run for details.
+            For title format errors, see [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurveyGenerationDraftSnapshot } from "@/app/api/internal/surveys/generate/lib/events";
 import type { TV3CreateSurveyBody } from "@/app/api/v3/surveys/schemas";
 import { INITIAL_AI_CREATE_STATE, aiCreateReducer } from "./ai-create-machine";
@@ -12,11 +13,10 @@ const buildPayload = (name: string): TV3CreateSurveyBody =>
 
 const payload = buildPayload("Onboarding");
 
-const snapshot = (headline: string): TSurveyGenerationDraftSnapshot =>
-  ({
-    name: "Onboarding",
-    blocks: [{ name: "Block", questions: [{ type: "openText", headline }] }],
-  }) as TSurveyGenerationDraftSnapshot;
+const snapshot = (headline: string): TSurveyGenerationDraftSnapshot => ({
+  name: "Onboarding",
+  blocks: [{ name: "Block", questions: [{ type: TSurveyElementTypeEnum.OpenText, headline }] }],
+});
 
 const generatingWithOneQuestion = () =>
   aiCreateReducer(aiCreateReducer(INITIAL_AI_CREATE_STATE, { type: "SUBMIT", sourceLabel: "a prompt" }), {
@@ -47,7 +47,7 @@ describe("aiCreateReducer", () => {
     const after = aiCreateReducer(stopped, { type: "SNAPSHOT", snapshot: snapshot("Late arrival") });
 
     expect(after).toBe(stopped);
-    expect(after.status).toBe("review");
+    expect(after.status).toBe("idle");
   });
 
   test("DONE moves to review and keeps the payload", () => {
@@ -85,11 +85,15 @@ describe("aiCreateReducer", () => {
     expect(state.errorCode).toBeNull();
   });
 
-  test("STOP keeps a partial draft the user can still act on", () => {
-    const state = aiCreateReducer(generatingWithOneQuestion(), { type: "STOP" });
+  test.each(["prompt", "file"] as const)("STOP discards a partial first draft from a %s", (sourceKind) => {
+    const submitted = aiCreateReducer(INITIAL_AI_CREATE_STATE, {
+      type: "SUBMIT",
+      sourceKind,
+      sourceLabel: sourceKind === "file" ? "survey.qsf" : "a prompt",
+    });
+    const partial = aiCreateReducer(submitted, { type: "SNAPSHOT", snapshot: snapshot("How was it?") });
 
-    expect(state.status).toBe("review");
-    expect(state.draft.questions).toHaveLength(1);
+    expect(aiCreateReducer(partial, { type: "STOP" })).toEqual(INITIAL_AI_CREATE_STATE);
   });
 
   test("STOP with nothing generated returns to the prompt", () => {
@@ -192,9 +196,9 @@ describe("dismissing an error", () => {
 });
 
 describe("terminal events from an abandoned generation", () => {
-  test("DONE after Stop does not pair the restored draft with the new payload", () => {
+  test("DONE after Stop cannot revive a discarded draft", () => {
     const stopped = aiCreateReducer(generatingWithOneQuestion(), { type: "STOP" });
-    expect(stopped.status).toBe("review");
+    expect(stopped.status).toBe("idle");
 
     const late = aiCreateReducer(stopped, {
       type: "DONE",
@@ -305,11 +309,10 @@ describe("regenerating does not cost you the draft you had", () => {
     expect(aiCreateReducer(state, { type: "BACK_TO_DRAFT" }).draft.questions).toHaveLength(1);
   });
 
-  test("stopping a first generation is unaffected — there is nothing to restore", () => {
-    const state = aiCreateReducer(generatingWithOneQuestion(), { type: "STOP" });
+  test("a repeated Stop cannot discard the restored draft", () => {
+    const restored = aiCreateReducer(regenerating(), { type: "STOP" });
 
-    expect(state.status).toBe("review");
-    expect(state.draft.questions).toHaveLength(1);
+    expect(aiCreateReducer(restored, { type: "STOP" })).toBe(restored);
   });
 });
 

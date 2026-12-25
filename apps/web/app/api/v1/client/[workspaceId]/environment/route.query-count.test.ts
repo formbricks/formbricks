@@ -22,14 +22,16 @@ vi.mock("@formbricks/logger", () => ({
 vi.mock("@formbricks/database", () => ({ prisma: { workspace: { findFirst: vi.fn() } } }));
 vi.mock("@/lib/cache", () => ({
   cache: {
-    get: vi.fn(async (key: string) =>
-      redis.down
-        ? { ok: false, error: { code: "redis_connection_error" } }
-        : { ok: true, data: store.get(key) ?? null }
+    get: vi.fn((key: string) =>
+      Promise.resolve(
+        redis.down
+          ? { ok: false, error: { code: "redis_connection_error" } }
+          : { ok: true, data: store.get(key) ?? null }
+      )
     ),
-    set: vi.fn(async (key: string, value: unknown) => {
+    set: vi.fn((key: string, value: unknown) => {
       store.set(key, value);
-      return { ok: true, data: undefined };
+      return Promise.resolve({ ok: true, data: undefined });
     }),
   },
 }));
@@ -52,13 +54,13 @@ const callGet = async (id: string): Promise<Response> => {
 
 /** The database holds one workspace, reachable by its id and by its legacy environment id. */
 const seedWorkspace = (workspaceId: string, legacyEnvironmentId: string) => {
-  vi.mocked(prisma.workspace.findFirst).mockImplementation((async (args: {
+  vi.mocked(prisma.workspace.findFirst).mockImplementation(((args: {
     where: { OR: [{ id: string }, { legacyEnvironmentId: string }] };
   }) => {
     const id = args.where.OR[0].id;
-    return id === workspaceId || id === legacyEnvironmentId
-      ? { id: workspaceId, organizationId: "org" }
-      : null;
+    return Promise.resolve(
+      id === workspaceId || id === legacyEnvironmentId ? { id: workspaceId, organizationId: "org" } : null
+    );
   }) as never);
 };
 

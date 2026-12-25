@@ -12,6 +12,7 @@ import {
   Rows3Icon,
   SmilePlusIcon,
   StarIcon,
+  TextCursorInputIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -21,7 +22,8 @@ import {
   listMidSurveyReservedEntries,
   listReadableFields,
 } from "@formbricks/types/embedded-data-resolver";
-import { TSurveyElementId } from "@formbricks/types/surveys/elements";
+import { TSurveyElementId, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getRecallItemDisplayLabel } from "@/lib/utils/recall-item-display-label";
@@ -42,6 +44,7 @@ import { Input } from "@/modules/ui/components/input";
 
 export const elementIconMapping = {
   openText: MessageSquareTextIcon,
+  formFields: TextCursorInputIcon,
   multipleChoiceSingle: Rows3Icon,
   multipleChoiceMulti: ListIcon,
   rating: StarIcon,
@@ -195,12 +198,21 @@ export const RecallItemSelect = ({
         const notAllowed = isRecallExcludedElementType(element);
         return !recallItemIds.includes(element.id) && !notAllowed && element.id !== elementId && idx > index;
       })
-      .map((element) => ({
-        id: element.id,
-        label: element.headline[selectedLanguageCode],
-        type: "element" as const,
-        icon: elementIconMapping[element.type as keyof typeof elementIconMapping] ?? null,
-      }));
+      .flatMap((element): TRecallOption[] => {
+        const icon = elementIconMapping[element.type as keyof typeof elementIconMapping] ?? null;
+        if (element.type !== TSurveyElementTypeEnum.FormFields) {
+          return [{ id: element.id, label: element.headline[selectedLanguageCode], type: "element", icon }];
+        }
+        // A form is recalled one field at a time. A field without a label yet has no `@Label` to show.
+        return element.fields
+          .map((field) => ({
+            id: toFormFieldPath(element.id, field.id),
+            label: field.label[selectedLanguageCode] ?? "",
+            type: "element" as const,
+            icon,
+          }))
+          .filter(({ id, label }) => getTextContent(label).trim() !== "" && !recallItemIds.includes(id));
+      });
   }, [elementId, elements, recallItemIds, selectedLanguageCode]);
 
   /**

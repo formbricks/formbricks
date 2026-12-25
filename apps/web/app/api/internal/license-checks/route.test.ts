@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { POST } from "./route";
 
@@ -207,7 +207,7 @@ describe("POST /api/internal/license-checks", () => {
 
   test("answers a workspace id that names nothing exactly like a workspace in another organization", async () => {
     const withoutRequestId = async (response: Response) => {
-      const { requestId: _requestId, ...rest } = await response.json();
+      const { requestId: _requestId, ...rest } = await readJson(response);
       return { status: response.status, ...rest };
     };
 

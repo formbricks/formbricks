@@ -290,7 +290,11 @@ describe("patchV3WorkspaceCustomCss", () => {
     const response = await patch(owner, { customCss: { light: "b{}", dark: null } });
 
     expect(response.status).toBe(403);
-    expect(await readJson(response)).toMatchObject({ code: "custom_css_plan_required" });
+    expect(await readJson(response)).toMatchObject({
+      code: "custom_css_plan_required",
+      detail:
+        "Adding or editing custom CSS requires Formbricks Pro. Existing custom CSS keeps applying, and you can still remove it.",
+    });
   });
 
   test("rejected CSS is a 422 with located errors, and the saved CSS is left as it was", async () => {

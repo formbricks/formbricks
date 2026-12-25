@@ -375,6 +375,7 @@ export const FeedbackDirectorySettingsModal = ({
                   <DashboardViewerAccessSection
                     ref={viewerAccessRef}
                     datasetId={directory.id}
+                    workspaceId={initialWorkspaceIds[0]}
                     organizationId={organizationId}
                     canEdit={isOwnerOrManager}
                   />

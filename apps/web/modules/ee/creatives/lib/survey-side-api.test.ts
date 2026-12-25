@@ -11,6 +11,8 @@ import {
 const pausedWithSurvey = (index: number): TSurveyLinkedCreative => ({
   id: `creative-${index}`,
   name: `Creative ${index}`,
+  type: "feedbackButton",
+  destination: { type: "survey", surveyId: "survey-1", surveyName: "Site visit", opensAs: "popup" },
   status: "inProgress",
   displayStatus: "paused",
   displayStatusReason: "surveyNotActive",

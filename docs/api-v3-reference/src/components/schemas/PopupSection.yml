@@ -1,0 +1,38 @@
+type: object
+description: >-
+  A band of a Pop-up that holds its content items, one above the other. Sections stack and do not nest.
+required:
+  - id
+  - background
+  - contentPosition
+  - contentBackground
+  - items
+properties:
+  id:
+    type: string
+    minLength: 1
+    maxLength: 64
+    description: Unique among the Pop-up's Sections and content items (**422** otherwise).
+  background:
+    $ref: ./PopupSectionBackground.yml
+  contentPosition:
+    type: string
+    enum:
+      - left
+      - middle
+      - right
+    description: Where the items sit across the Section.
+  contentBackground:
+    anyOf:
+      - $ref: ./CreativeColor.yml
+      - type: "null"
+    description: >-
+      A background drawn behind the items only, such as a white card on a photo; `null` for none.
+  items:
+    type: array
+    minItems: 0
+    maxItems: 10
+    items:
+      $ref: ./PopupItem.yml
+    description: 0 to 10 content items, top to bottom.
+additionalProperties: false

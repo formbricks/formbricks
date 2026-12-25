@@ -137,8 +137,8 @@ delete:
     change a member's restricted survey); `keep` it, or have someone who can change it unlink. Without it
     the request answers **409** `contact_directory_workspace_has_targeted_surveys` and nothing changes;
     `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`,
-    `hiddenCount`). Only surveys you could read anyway are named; a restricted survey you don't own (an API
-    key never sees one) is counted in `hiddenCount` instead. **GET …/targeted-surveys** lists them
+    `hiddenCount`). Only surveys you could read anyway are named; a restricted survey not shared with you
+    (an API key never sees one) is counted in `hiddenCount` instead. **GET …/targeted-surveys** lists them
     beforehand.
 
 

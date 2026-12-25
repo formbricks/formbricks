@@ -1,3 +1,4 @@
+import { v7 as uuidv7 } from "uuid";
 import {
   TSurveyElement,
   TSurveyElementTypeEnum,
@@ -10,6 +11,7 @@ import {
   TValidationRuleType,
 } from "@formbricks/types/surveys/validation-rules";
 import { RULE_TYPE_CONFIG } from "./validation-rules-config";
+import { createRuleParams } from "./validation-rules-utils";
 
 /**
  * The OpenText invariant: no validation rules means `inputType` must be `"text"`.
@@ -159,34 +161,89 @@ export const normalizeFileExtension = (value: string): string => {
   return value.startsWith(".") ? value : `.${value}`;
 };
 
+/** A plain decimal, optionally signed. See `parseRuleValue` for why nothing else, and why in this form. */
+const PLAIN_DECIMAL_PATTERN = /^-?\d*(\.\d*)?$/;
+
 // Helper function to parse and validate rule value based on rule type
 export const parseRuleValue = (
   ruleType: TValidationRuleType,
   value: string,
   config: (typeof RULE_TYPE_CONFIG)[TValidationRuleType]
-): string | number => {
+): string | number | undefined => {
   // Handle file extension formatting: auto-add dot if missing
   if (ruleType === "fileExtensionIs" || ruleType === "fileExtensionIsNot") {
     return normalizeFileExtension(value);
   }
 
   if (config.valueType === "number") {
+    // Maximum ranked distinguishes clearing the field, entering zero and rejecting a paste.
+    if (ruleType === "maxRanked" && value === "") return "";
+    const fallback = ruleType === "maxRanked" ? undefined : 0;
+
     // `onKeyDown` blocks the exponent keys but not paste, and `Number()` happily reads `1e5` as
     // 100000. Accept only a plain decimal — optionally signed, since the numeric rule params are
-    // bare `z.number()` and a negative threshold is legitimate — and treat anything else as 0.
+    // bare `z.number()` and a negative threshold is legitimate.
     // The fractional part is one group starting with the literal `.` rather than `\.?\d*`: the
     // latter lets a digit run be split between two `\d*`, so a long non-numeric paste backtracks
     // quadratically (Sonar S8786). Same accepted strings, linear time.
-    if (!/^-?\d*(\.\d*)?$/.test(value.trim())) return 0;
-    // The regex admits an arbitrarily long digit run, and `Number()` turns anything past ~1e308 into
-    // `Infinity`, which is truthy — so `Number(value) || 0` let it through. `createMinParams` /
-    // `createMaxParams` are also truthy-guarded, so it reached the stored rule, and `JSON.stringify`
-    // writes `Infinity` as `null`: a 400-digit paste stored `{ max: null }` against a `z.number()`
-    // param. `NaN` (from a lone `-`, `.` or `-.`, which the regex also admits) was already caught by
-    // the truthy guard; requiring a finite number covers both without relying on falsiness.
+    if (!PLAIN_DECIMAL_PATTERN.test(value.trim())) return fallback;
+    // The regex also admits partial decimals and digit runs that overflow. JSON would
+    // serialize NaN or Infinity as null, which is invalid for a numeric rule.
     const parsed = Number(value.trim());
-    return Number.isFinite(parsed) ? parsed : 0;
+    return Number.isFinite(parsed) ? parsed : fallback;
   }
 
   return value;
 };
+
+const updateRule = (
+  rules: TValidationRule[],
+  ruleId: string,
+  update: (rule: TValidationRule) => TValidationRule
+): TValidationRule[] => rules.map((rule) => (rule.id === ruleId ? update(rule) : rule));
+
+/** A new rule of `type` with the value its input starts with. */
+export const createRule = (
+  type: TValidationRuleType,
+  element?: TSurveyElement,
+  field?: TValidationRule["field"]
+): TValidationRule => ({
+  id: uuidv7(),
+  type,
+  params: createRuleParams(type, getDefaultRuleValue(RULE_TYPE_CONFIG[type], element)),
+  field,
+});
+
+/** One rule switched to another type, starting over with that type's default params. */
+export const withRuleType = (
+  rules: TValidationRule[],
+  ruleId: string,
+  type: TValidationRuleType
+): TValidationRule[] =>
+  updateRule(rules, ruleId, (rule) => ({ ...rule, type, params: createRuleParams(type) }));
+
+/**
+ * A typed 0 is a real largest number. `createRuleParams` reads 0 as "nothing usable was typed", which is
+ * what an emptied input and a rejected paste parse to, and gives those its default instead.
+ */
+const isZeroMaximum = (type: TValidationRuleType, value: string): boolean =>
+  (type === "maxValue" || type === "isLessThan") &&
+  value.trim() !== "" &&
+  PLAIN_DECIMAL_PATTERN.test(value.trim()) &&
+  Number(value) === 0;
+
+/** One rule with the text typed into its value input. */
+export const withRuleValue = (rules: TValidationRule[], ruleId: string, value: string): TValidationRule[] =>
+  updateRule(rules, ruleId, (rule) => ({
+    ...rule,
+    params: isZeroMaximum(rule.type, value)
+      ? { max: 0 }
+      : createRuleParams(rule.type, parseRuleValue(rule.type, value, RULE_TYPE_CONFIG[rule.type])),
+  }));
+
+/** One rule with `params` set as they are: relative date bounds and file extensions are not a single string. */
+export const withRuleParams = (
+  rules: TValidationRule[],
+  ruleId: string,
+  params: TValidationRule["params"]
+): TValidationRule[] => updateRule(rules, ruleId, (rule) => ({ ...rule, params }));

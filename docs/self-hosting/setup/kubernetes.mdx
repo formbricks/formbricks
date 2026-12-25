@@ -129,9 +129,66 @@ cube:
 
 ### Using External Secrets
 
-If your cluster already uses an external secret manager, enable `externalSecret` and point it at your existing
-SecretStore. Ensure the resulting app secret exposes the values your deployment needs, including `DATABASE_URL`,
-`REDIS_URL`, and `HUB_API_KEY`.
+If your cluster runs the [External Secrets Operator](https://external-secrets.io), the chart can create the
+`ExternalSecret` resources for you. The operator must serve the `external-secrets.io/v1` API. Enabling
+`externalSecret` alone creates nothing: list each Secret under `externalSecret.files`.
+
+```yaml
+secret:
+  enabled: false # the app Secret comes from your secret manager instead
+
+externalSecret:
+  enabled: true
+  refreshInterval: "1h"
+  secretStore:
+    name: your-secret-store
+    kind: ClusterSecretStore
+  files:
+    # Every key of one entry in your secret manager
+    app-secrets:
+      dataFrom:
+        key: formbricks/app
+    # Or single keys, each with its own reference
+    ai-secrets:
+      data:
+        AI_OPENAI_COMPATIBLE_API_KEY:
+          remoteRef:
+            key: formbricks/ai
+            property: apiKey
+```
+
+Each name under `files` becomes a Secret called `formbricks-<name>` and needs `data`, `dataFrom` or both. Add
+`secretStore` to an entry to read it from a different store.
+
+- **`app-secrets`** is loaded into the app, Hub and Cube automatically. Set `secret.enabled: false` with it, because
+  the chart otherwise generates a Secret with the same name.
+- **Any other name** is only created. Load it into the app through `deployment.env` with `valueFrom.secretKeyRef`, or
+  load all its keys with `deployment.envFrom`:
+
+  ```yaml
+  deployment:
+    envFrom:
+      ai-secrets:
+        type: secret
+        nameSuffix: ai-secrets
+  ```
+
+With `secret.enabled: false`, the chart no longer writes these values, so `app-secrets` has to hold them:
+
+| Keys | Needed |
+| --- | --- |
+| `WEBAPP_URL`, `BETTER_AUTH_URL`, `DATABASE_URL`, `REDIS_URL`, `HUB_API_KEY`, `CUBEJS_API_SECRET`, `ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` | Always |
+| `POSTGRES_ADMIN_PASSWORD`, `POSTGRES_USER_PASSWORD` | With the bundled PostgreSQL |
+| `REDIS_PASSWORD` | With the bundled Valkey |
+| `credential`, set to `Bearer <HUB_API_KEY>` | With `envoy.enabled: true` |
+| `PUBLIC_URL`, `ENTERPRISE_LICENSE_KEY` | When you use a [split domain](/self-hosting/configuration/domain-configuration#on-kubernetes) or a license |
+
+<Warning>
+  On an existing installation, Helm deletes the generated `formbricks-app-secrets` Secret when you set
+  `secret.enabled: false`. Before you upgrade, copy all its current values into your secret manager and keep a backup.
+  If `ENCRYPTION_KEY` is lost or changes, data that is already encrypted can't be read anymore. After the upgrade,
+  check that the operator has created the Secret again before you restart any pods.
+</Warning>
 
 ### SpiceDB authorization
 
@@ -265,12 +322,13 @@ Since 4.0, each release publishes a chart with the same version number as the ap
 | Field                            | Description                                                    |
 | -------------------------------- | -------------------------------------------------------------- |
 | `formbricks.webappUrl`           | Public base URL for the Formbricks app                         |
+| `formbricks.publicUrl`           | Public URL for surveys, for a [split domain](/self-hosting/configuration/domain-configuration#on-kubernetes) |
 | `deployment.image.tag`           | Formbricks image tag override                                  |
 | `hub.enabled`                    | Keep `true`                              |
 | `hub.image.tag`                  | Hub image tag override                                         |
 | `envoy.enabled`                  | Enables chart-managed Envoy Gateway resources                  |
 | `envoy.controller.enabled`       | Installs the bundled Envoy controller when `true`              |
-| `envoyRedis.enabled`             | Deploys a dedicated Redis backend for Envoy rate limiting      |
+| `envoyRedis.enabled`             | Deploys a dedicated Valkey backend for Envoy rate limiting     |
 | `llm.enabled`                    | Deploys the optional bundled Qwen/vLLM runtime                 |
 | `llm.autoConfigureApp`           | Injects Formbricks OpenAI-compatible env vars for bundled Qwen |
 | `taxonomy.enabled`               | Deploys the optional standalone AI taxonomy service            |

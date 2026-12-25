@@ -10,6 +10,14 @@ import {
   type THubSentiment,
 } from "@formbricks/types/feedback-source";
 import { type TDateRangePreset } from "@/lib/date-ranges";
+import {
+  RESPONSE_SUBTOPIC_DIMENSION_ID,
+  RESPONSE_TOPIC_DIMENSION_ID,
+  SUBTOPIC_DIMENSION_ID,
+  TOPIC_DIMENSION_ID,
+  TOPIC_FIELDS,
+  isTopicDimensionId,
+} from "./topic-field-definitions";
 
 export interface FieldDefinition {
   id: string;
@@ -627,6 +635,14 @@ const isEmptyDimensionValue = (value: unknown): boolean =>
 export const isNotEnrichedDimensionValue = (dimensionId: string, value: unknown): boolean =>
   isEnrichmentDimensionId(dimensionId) && isEmptyDimensionValue(value);
 
+/**
+ * The empty bucket of a topic field: no current topic (an answer that was not classified, a record that is
+ * not open text, a response without a topic). Named on its own rather than through
+ * `isEnrichmentDimensionId`, which would call it "Not enriched" (ENG-6990).
+ */
+export const isUnclassifiedTopicDimensionValue = (dimensionId: string, value: unknown): boolean =>
+  isTopicDimensionId(dimensionId) && isEmptyDimensionValue(value);
+
 /** Grouping by language yields an unlabelled bucket beside the explicit codes, and it has more than
  * one cause: a survey response in its own default language stores no code (transform.ts only writes
  * `language` when it is not "default"), and a review, support or manually entered record may never
@@ -688,6 +704,9 @@ export function getTranslatedDimensionValueLabel(
 ): string | undefined {
   if (isNotEnrichedDimensionValue(dimensionId, value)) {
     return t("workspace.analysis.charts.not_enriched");
+  }
+  if (isUnclassifiedTopicDimensionValue(dimensionId, value)) {
+    return t("workspace.analysis.charts.topic_value_unclassified");
   }
   if (isUnspecifiedLanguageDimensionValue(dimensionId, value)) {
     return t("workspace.analysis.charts.language_value_unspecified");
@@ -807,6 +826,11 @@ export const SELECTABLE_VALUE_DIMENSION_IDS = [
   "FeedbackRecords.metadataCountry",
   "FeedbackRecords.metadataAction",
   "FeedbackRecords.metadataEndingId",
+  // The dataset's current topic labels (ENG-6989), a short list a taxonomy names.
+  TOPIC_DIMENSION_ID,
+  SUBTOPIC_DIMENSION_ID,
+  RESPONSE_TOPIC_DIMENSION_ID,
+  RESPONSE_SUBTOPIC_DIMENSION_ID,
 ] as const;
 
 export type TSelectableValueDimensionId = (typeof SELECTABLE_VALUE_DIMENSION_IDS)[number];
@@ -866,12 +890,13 @@ export function getFilterOperatorsForType(type: "string" | "number" | "time" | "
 }
 
 /**
- * Get field definition by ID.
+ * Get field definition by ID: a FEEDBACK_FIELDS dimension or measure, or a topic field (which is not
+ * offered to every dataset, but is named by its label wherever a query uses it).
  */
 export function getFieldById(id: string): FieldDefinition | MeasureDefinition | undefined {
   const dimension = FEEDBACK_FIELDS.dimensions.find((d) => d.id === id);
   if (dimension) return dimension;
-  return FEEDBACK_FIELDS.measures.find((m) => m.id === id);
+  return FEEDBACK_FIELDS.measures.find((m) => m.id === id) ?? TOPIC_FIELDS.find((field) => field.id === id);
 }
 
 /**
@@ -909,6 +934,10 @@ export function getTranslatedFieldDescription(
       "FeedbackRecords.metadataDurationSeconds",
       t("workspace.analysis.charts.field_description_time_to_complete"),
     ],
+    [TOPIC_DIMENSION_ID, t("workspace.analysis.charts.field_description_topic")],
+    [SUBTOPIC_DIMENSION_ID, t("workspace.analysis.charts.field_description_subtopic")],
+    [RESPONSE_TOPIC_DIMENSION_ID, t("workspace.analysis.charts.field_description_response_topic")],
+    [RESPONSE_SUBTOPIC_DIMENSION_ID, t("workspace.analysis.charts.field_description_response_subtopic")],
   ]);
   return descriptions.get(id) ?? fallback;
 }
@@ -982,6 +1011,10 @@ export function getTranslatedFieldLabel(id: string, t: TFunction): string {
     "FeedbackRecords.fearCount": t("workspace.analysis.charts.field_label_fear_count"),
     "FeedbackRecords.surpriseCount": t("workspace.analysis.charts.field_label_surprise_count"),
     "FeedbackRecords.disgustCount": t("workspace.analysis.charts.field_label_disgust_count"),
+    [TOPIC_DIMENSION_ID]: t("workspace.analysis.charts.field_label_topic"),
+    [SUBTOPIC_DIMENSION_ID]: t("workspace.analysis.charts.field_label_subtopic"),
+    [RESPONSE_TOPIC_DIMENSION_ID]: t("workspace.analysis.charts.field_label_response_topic"),
+    [RESPONSE_SUBTOPIC_DIMENSION_ID]: t("workspace.analysis.charts.field_label_response_subtopic"),
   };
   return labels[id] ?? getFieldById(id)?.label ?? id;
 }

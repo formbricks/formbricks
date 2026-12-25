@@ -27,10 +27,10 @@ rule.
 Languages live on the workspace, so every survey in it can use the same list.
 
 <Steps>
-  <Step title="Open the Survey Languages settings">
-    Go to your workspace settings and open **Survey Languages**:
+  <Step title="Open the Survey languages settings">
+    Go to your workspace settings and open **Survey languages**:
 
-    ![Survey Languages settings in the workspace](/images/surveys/general-features/multi-language-surveys/survey-languages-settings.webp)
+    ![Survey languages settings in the workspace](/images/surveys/general-features/multi-language-surveys/survey-languages-settings.webp)
   </Step>
 
   <Step title="Add a language">
@@ -51,6 +51,16 @@ Languages live on the workspace, so every survey in it can use the same list.
   editable. A language that is still used by a survey cannot be removed; Formbricks lists the surveys that
   hold it so you can remove it there first.
 </Note>
+
+### Set the default survey language
+
+On the same page, **Default survey language** sets the language new surveys start in. Click **Edit languages**, pick one of the workspace's languages and click **Save changes**.
+
+- Without it, a new survey starts in the app language of the person who creates it.
+- Existing surveys keep their language, and you can still choose another default language per survey.
+- Surveys [created with AI](/surveys/create-with-ai) use the [language you choose there](/surveys/create-with-ai#create-the-draft).
+- A language marked **Not supported yet** can't be the default, because Formbricks has no [built-in interface translations](#built-in-interface-translations) for it.
+- To remove the default language from the workspace, pick another default first.
 
 ---
 
@@ -245,10 +255,8 @@ A link survey renders in whatever language the `lang` URL parameter asks for:
 https://app.formbricks.com/s/<survey-id>?lang=de
 ```
 
-You do not have to build that URL by hand. Open **Distribute** and use the language picker next to the
-survey URL — Formbricks appends the parameter for you, so you can copy one link per language:
-
-![Choosing a language for the survey link in the Distribute modal](/images/surveys/general-features/multi-language-surveys/share-link-language.webp)
+Add the parameter to any [distribution](/surveys/link-surveys/distributions)'s link, invite link or pretty URL
+to share one link per language.
 
 `lang` accepts the language's identifier (`de-DE`), its alias, or any code that
 [matches](#how-a-language-is-matched) one of them — `?lang=de` reaches `de-DE`, `?lang=ar` reaches `ar-SA`, and
@@ -259,9 +267,9 @@ shown — the survey opens in the respondent's browser language when **Use the r
 default** is on and that language is shown, and in its default language otherwise.
 
 <Note>
-  In **Distribute → Link settings** you can also set the link preview title and description per language,
-  so a survey shared in a German-speaking channel previews in German. The preview image is one image for the
-  whole survey — it is not per-language.
+  In a Link's or Social post's [share card](/surveys/link-surveys/link-settings#share-card) you can also set the
+  link preview title and description per language, so a survey shared in a German-speaking channel previews in
+  German. The preview image is one image for the whole distribution — it is not per-language.
 </Note>
 
 ---
@@ -326,23 +334,32 @@ from you. These include:
 - Offline, retry, and "sending responses" notices
 - Attribution and helper labels like "Powered by" and "Required"
 
-These built-in strings are currently provided in languages including:
+These built-in strings are currently provided in these languages:
 
 | Language | Code | Language | Code |
 | --- | --- | --- | --- |
-| English (base) | `en-US` | Japanese | `ja-JP` |
-| Arabic | `ar-EG` | Khmer | `km-KH` |
+| English (base) | `en-US` | Korean | `ko-KR` |
+| Arabic | `ar-EG` | Latvian | `lv-LV` |
+| Bulgarian | `bg-BG` | Lithuanian | `lt-LT` |
 | Chinese (Simplified) | `zh-Hans-CN` | Malay | `ms-MY` |
 | Chinese (Traditional) | `zh-Hant-TW` | Nepali | `ne-NP` |
-| Danish | `da-DK` | Portuguese (Brazil) | `pt-BR` |
-| Dutch | `nl-NL` | Romanian | `ro-RO` |
+| Croatian | `hr-HR` | Norwegian | `no-NO` |
+| Czech | `cs-CZ` | Norwegian Bokmål | `nb-NO` |
+| Danish | `da-DK` | Polish | `pl-PL` |
+| Dutch | `nl-NL` | Portuguese (Brazil) | `pt-BR` |
+| Dutch (Belgium) | `nl-BE` | Romanian | `ro-RO` |
 | Estonian | `et-EE` | Russian | `ru-RU` |
-| French | `fr-FR` | Spanish | `es-ES` |
-| German | `de-DE` | Swedish | `sv-SE` |
+| Finnish | `fi-FI` | Slovak | `sk-SK` |
+| French | `fr-FR` | Slovenian | `sl-SI` |
+| German | `de-DE` | Spanish | `es-ES` |
+| Greek | `el-GR` | Swedish | `sv-SE` |
 | Hindi | `hi-IN` | Turkish | `tr-TR` |
-| Hungarian | `hu-HU` | Urdu | `ur-PK` |
-| Indonesian | `id-ID` | Uzbek | `uz-UZ` |
-| Italian | `it-IT` | Vietnamese | `vi-VN` |
+| Hungarian | `hu-HU` | Ukrainian | `uk-UA` |
+| Indonesian | `id-ID` | Urdu | `ur-PK` |
+| Italian | `it-IT` | Uzbek | `uz-UZ` |
+| Italian (Switzerland) | `it-CH` | Vietnamese | `vi-VN` |
+| Japanese | `ja-JP` | | |
+| Khmer | `km-KH` | | |
 
 Formbricks matches the survey's active language to the closest available bundle — for example, `de-AT` and
 `de` both use the German bundle, and `pt-PT` uses `pt-BR`. Writing script is preserved when matching, so

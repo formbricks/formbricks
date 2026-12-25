@@ -1,10 +1,52 @@
 import { TResponseData } from "@formbricks/types/responses";
 import { findElementByIdOrCode } from "@formbricks/types/surveys/element-lookup";
+import {
+  type TSurveyElement,
+  TSurveyElementTypeEnum,
+  type TSurveyFormField,
+  type TSurveyFormFieldsElement,
+} from "@formbricks/types/surveys/elements";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { FORBIDDEN_IDS, LINK_SURVEY_SYSTEM_PARAM_KEYS } from "@formbricks/types/surveys/link-survey-params";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
+import { parseNumber } from "./parsers";
 import { transformElement } from "./transformers";
 import { validateElement } from "./validators";
+
+/** The form field a parameter names: by its path (`<question id>.<field id>`), else by its field code. */
+const findFormFieldByPathOrCode = (
+  elements: TSurveyElement[],
+  name: string
+): { element: TSurveyFormFieldsElement; field: TSurveyFormField; isPath: boolean } | undefined => {
+  const forms = elements.filter((element) => element.type === TSurveyElementTypeEnum.FormFields);
+  const fields = forms.flatMap((element) => element.fields.map((field) => ({ element, field })));
+  const byPath = fields.find(({ element, field }) => toFormFieldPath(element.id, field.id) === name);
+  if (byPath) return { ...byPath, isPath: true };
+  const byCode = fields.find(({ field }) => field.code === name);
+  return byCode && { ...byCode, isPath: false };
+};
+
+/**
+ * Fills the one form field a parameter names. A field code never overwrites a value given by the path. A
+ * number field takes a number only: its input shows any other text as empty and then refuses it.
+ */
+const prefillFormField = (
+  prefillData: TResponseData,
+  filledById: Set<string>,
+  elements: TSurveyElement[],
+  { name, value }: { name: string; value: string }
+): void => {
+  const match = findFormFieldByPathOrCode(elements, name);
+  if (!match || value.trim() === "") return;
+  const { element, field, isPath } = match;
+  if (field.inputType === "number" && parseNumber(value) === null) return;
+  const path = toFormFieldPath(element.id, field.id);
+  if (!isPath && filledById.has(path)) return;
+  const filledFields = prefillData[element.id] as Record<string, string> | undefined;
+  prefillData[element.id] = { ...filledFields, [field.id]: value };
+  if (isPath) filledById.add(path);
+};
 
 /**
  * Extract prefilled values from URL search parameters
@@ -14,6 +56,7 @@ import { validateElement } from "./validators";
  *   that order (see `matchOption`), so ID and label links keep their meaning
  * - Comma-separated values for multi-select
  * - Picture selection takes 1-based image indices
+ * - A Form fields question is filled one field at a time, by the field's path or its field code
  *
  * @param survey - The survey object containing blocks and elements
  * @param searchParams - URL search parameters (e.g., from useSearchParams() or new URLSearchParams())
@@ -37,6 +80,9 @@ import { validateElement } from "./validators";
  *
  * // NPS question
  * ?npsId=9
+ *
+ * // One form field, by its path or its field code
+ * ?questionId.fieldId=Ada&q5_2=ada@example.com
  *
  * // Multiple questions
  * ?q1=answer1&q2=10&q3=option-xyz
@@ -68,6 +114,7 @@ export const getPrefillValue = (
       }
       const element = findElementByIdOrCode(elements, key);
       if (!element) {
+        prefillFormField(prefillData, filledById, elements, { name: key, value });
         return;
       }
       if (!isId && filledById.has(element.id)) {

@@ -1,6 +1,10 @@
 import type { TFunction } from "i18next";
 import { HUB_EMOTION_VALUES, HUB_SENTIMENT_VALUES } from "@formbricks/types/feedback-source";
-import { getFilterFieldOptions } from "@/modules/ee/analysis/charts/lib/filter-conditions";
+import {
+  FILTER_FIELD_GROUP,
+  type TTopicFilterField,
+  getFilterFieldOptions,
+} from "@/modules/ee/analysis/charts/lib/filter-conditions";
 import type { TChartDateRangeInput } from "@/modules/ee/analysis/lib/api-client";
 import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
@@ -12,6 +16,7 @@ import {
   VALUE_BAND_VALUES,
   getTranslatedDimensionValueLabel,
 } from "@/modules/ee/analysis/lib/schema-definition";
+import { isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type {
   TAvailableValues,
   TFilterOption,
@@ -42,7 +47,7 @@ import {
  * to be looked up in the data, is filtered in Advanced filter, which lists them when a rule on the field is
  * written. On a field that holds one of a list of values (a list filter, `isListDashboardFilter`) "is" /
  * "is not" take one value or several (`multiValueEquals`), so a rule holds every value a quick filter
- * would; such a list also offers "(No value)" (`NO_VALUE_PICK`). A multi-label field (emotions) picks
+ * would; such a list also offers "(no value)" (`NO_VALUE_PICK`). A multi-label field (emotions) picks
  * several of its labels with "contains any of" / "contains none of" (`multiValueContains`). Every field can
  * be "is set" / "is not set". A fixed-option field greys the options the charts do not have
  * (`availableValues`).
@@ -57,15 +62,6 @@ const SENTIMENT_SCORE_FIELD = "FeedbackRecords.sentimentScore";
  * its hint. Emotions, filled with it too, is a multi-label field and gets the same (`labelAvailability`).
  */
 const ENRICHED_WITH_SENTIMENT: ReadonlySet<string> = new Set([SENTIMENT_SCORE_FIELD]);
-
-/**
- * Fields of one record's question rather than of the feedback: which question type and which question id
- * a record answers. A chart builder groups by them; a dashboard reader does not filter by them.
- */
-const RECORD_LEVEL_FIELDS: ReadonlySet<string> = new Set([
-  "FeedbackRecords.fieldType",
-  "FeedbackRecords.fieldId",
-]);
 
 /** The values of a field that has a fixed set of them, as the toolbar lists them; `undefined` for any other. */
 const getFixedValueOptions = (field: string, t: TFunction): TFilterOption[] | undefined => {
@@ -84,22 +80,33 @@ const getFixedValueOptions = (field: string, t: TFunction): TFilterOption[] | un
 };
 
 /**
- * What "(No value)" reads for a field. A record without a language was answered in its survey's default
+ * The empty option depends on the field. A record without a language was answered in its survey's default
  * language (transform.ts stores none then), so for Language it reads "Default".
  */
 const noValueOptionOf = (field: string, t: TFunction): TFilterOption => ({
   value: NO_VALUE_PICK,
-  label:
-    field === LANGUAGE_DIMENSION_ID
-      ? t("workspace.analysis.dashboards.filter_no_value_language")
-      : t("workspace.analysis.dashboards.filter_no_value"),
+  label: noValueLabelOf(field, t),
 });
+
+const noValueLabelOf = (field: string, t: TFunction): string => {
+  if (field === LANGUAGE_DIMENSION_ID) return t("workspace.analysis.dashboards.filter_no_value_language");
+  // A record or response without a current topic is Unclassified, as the charts name that group.
+  if (isTopicDimensionId(field)) return t("workspace.analysis.charts.topic_value_unclassified");
+  return t("workspace.analysis.charts.no_value");
+};
 
 /** How the toolbar takes a catalog field's values: a number, a day, or text. */
 const TOOLBAR_VALUE_TYPE: Partial<Record<string, TFilterProperty["valueType"]>> = {
   number: "number",
   time: "date",
 };
+
+/** The groups of the filter field options a dashboard filters by: not measures, not answer rules. */
+const TOOLBAR_FIELD_GROUPS: ReadonlySet<string> = new Set([
+  FILTER_FIELD_GROUP.dimensions,
+  FILTER_FIELD_GROUP.topics,
+  FILTER_FIELD_GROUP.embeddedData,
+]);
 
 /** The fields whose values are a fixed set: quick filters of the Filter menu. */
 const QUICK_FIELDS: ReadonlySet<string> = new Set([SENTIMENT_DIMENSION_ID, VALUE_BAND_DIMENSION_ID]);
@@ -362,6 +369,7 @@ export const disambiguateEmbeddedLabels = (
 export const buildToolbarProperties = ({
   t,
   embeddedFields,
+  topicFields = [],
   numericFields = new Set(),
   dashboardId,
   viewAs,
@@ -370,16 +378,24 @@ export const buildToolbarProperties = ({
 }: TPropertyScope &
   Readonly<{
     embeddedFields: readonly TEmbeddedChartField[];
+    /**
+     * The topic fields of the dashboard's datasets (`GET …/filter-fields`, ENG-6990); none when no chart's
+     * dataset has an active taxonomy. A response topic offers only is / is not set / is set.
+     */
+    topicFields?: readonly TTopicFilterField[];
     /** The embedded-data keys that are numbers on this dashboard, by member. */
     numericFields?: ReadonlySet<string>;
   }>): TFilterProperty[] => {
   const propertyScope: TPropertyScope = { t, dashboardId, viewAs, filters, dateRange };
-  const properties = getFilterFieldOptions(t, { embeddedFields: [...embeddedFields], answerQuestions: [] })
-    .filter((group) => group.value === "dimensions" || group.value === "embeddedData")
+  const properties = getFilterFieldOptions(t, {
+    embeddedFields: [...embeddedFields],
+    answerQuestions: [],
+    topicFields,
+  })
+    .filter((group) => TOOLBAR_FIELD_GROUPS.has(String(group.value)))
     .flatMap((group) =>
       (group.options ?? []).flatMap<TFilterProperty>((option) => {
         const field = String(option.value);
-        if (RECORD_LEVEL_FIELDS.has(field)) return [];
         const definition = getDashboardFilterField(field);
         const numeric = numericFields.has(field);
         const ruleOperators = getToolbarRuleOperators(field, numeric);

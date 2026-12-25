@@ -71,7 +71,7 @@ describe("page surface — request-scoped boundary (ENG-2444)", () => {
     // Exactly the shape of a real page: await the choke point, then keep authorizing. Before this
     // change the surface closed with the helper and this check answered from the legacy evaluator
     // with no rollout target at all — correct, invisible, and unenforceable.
-    await withAuthorizationSurface("page", async () => "workspace-auth");
+    await withAuthorizationSurface("page", () => "workspace-auth");
 
     expect(getAuthorizationSurface()).toBe("page");
   });
@@ -80,8 +80,8 @@ describe("page surface — request-scoped boundary (ENG-2444)", () => {
     enterRequestScope();
 
     // Two choke points in one render — a layout's and its page's.
-    await withAuthorizationSurface("page", async () => recordAuthorizationCheckIssued());
-    await withAuthorizationSurface("page", async () => recordAuthorizationCheckIssued());
+    await withAuthorizationSurface("page", () => recordAuthorizationCheckIssued());
+    await withAuthorizationSurface("page", () => recordAuthorizationCheckIssued());
     // ...plus a check the page makes on its own, outside both.
     recordAuthorizationCheckIssued();
 
@@ -95,12 +95,12 @@ describe("page surface — request-scoped boundary (ENG-2444)", () => {
 
   test("two requests never share a context", async () => {
     enterRequestScope();
-    await withAuthorizationSurface("page", async () => recordAuthorizationCheckIssued());
+    await withAuthorizationSurface("page", () => recordAuthorizationCheckIssued());
     expect(getIssuedAuthorizationCheckCount()).toBe(1);
 
     enterRequestScope();
     expect(getAuthorizationSurface()).toBe("unscoped");
-    await withAuthorizationSurface("page", async () => undefined);
+    await withAuthorizationSurface("page", () => undefined);
     expect(getIssuedAuthorizationCheckCount()).toBe(0);
   });
 
@@ -108,7 +108,7 @@ describe("page surface — request-scoped boundary (ENG-2444)", () => {
     enterRequestScope();
 
     await withAuthorizationSurface("server_action", async () => {
-      await withAuthorizationSurface("page", async () => undefined);
+      await withAuthorizationSurface("page", () => undefined);
       // The action opened first and owns the request: a page choke point inside it must not
       // re-attribute the request to `the page surface`.
       expect(getAuthorizationSurface()).toBe("server_action");
@@ -119,7 +119,7 @@ describe("page surface — request-scoped boundary (ENG-2444)", () => {
     enterRequestScope();
 
     await withAuthorizationSurface("page", async () => {
-      await withAuthorizationSurface("server_action", async () => {
+      await withAuthorizationSurface("server_action", () => {
         recordAuthorizationCheckIssued();
         expect(getAuthorizationSurface()).toBe("page");
       });
@@ -134,7 +134,7 @@ describe("page surface — request-scoped boundary (ENG-2444)", () => {
   test("outside a request scope it falls back to the async-scoped boundary", async () => {
     // Scripts and non-RSC callers have no scope to hang the slot on. The surface must still work
     // within the callback — that is the pre-ENG-2444 behaviour — and must not leak past it.
-    await withAuthorizationSurface("page", async () => {
+    await withAuthorizationSurface("page", () => {
       expect(getAuthorizationSurface()).toBe("page");
     });
 

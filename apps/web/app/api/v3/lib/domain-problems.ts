@@ -33,7 +33,7 @@ export function problemVisibilityBlocked(
 }
 
 /**
- * A survey delete refused while non-archived creatives open the survey; lists them so the caller
+ * A survey delete refused while non-archived creatives open or show the survey; lists them so the caller
  * can delete each one (pausing or closing a creative keeps its link).
  */
 export function problemSurveyHasLinkedCreatives(
@@ -44,10 +44,32 @@ export function problemSurveyHasLinkedCreatives(
   return problemResponse(
     409,
     "Conflict",
-    "Delete the creatives that open this survey before deleting it",
+    "Delete the creatives that open or show this survey before deleting it",
     requestId,
     {
       code: "survey_has_linked_creatives",
+      details: { creatives: creatives.map(({ id, name }) => ({ id, name })) },
+      instance,
+    }
+  );
+}
+
+/**
+ * A Pop-up delete refused while non-archived feedback buttons or banners open it; lists them, in the
+ * shape `problemSurveyHasLinkedCreatives` uses, so the caller can delete each one or point it elsewhere.
+ */
+export function problemPopupHasLinkedCreatives(
+  requestId: string,
+  creatives: ReadonlyArray<Readonly<{ id: string; name: string }>>,
+  instance?: string
+): Response {
+  return problemResponse(
+    409,
+    "Conflict",
+    "Delete the creatives that open this Pop-up before deleting it",
+    requestId,
+    {
+      code: "popup_has_linked_creatives",
       details: { creatives: creatives.map(({ id, name }) => ({ id, name })) },
       instance,
     }
@@ -77,6 +99,65 @@ export function problemVisibilityChangeNotAllowed(
     VISIBILITY_CHANGE_NOT_ALLOWED_DETAIL[context],
     requestId,
     { code: "visibility_change_not_allowed", instance }
+  );
+}
+
+/** ENG-8432: the collaborators list was built on a version someone else has replaced since. */
+export function problemSurveyVisibilityChanged(
+  requestId: string,
+  currentVersion: number,
+  instance?: string
+): Response {
+  return problemResponse(
+    409,
+    "Conflict",
+    "Someone else changed who can see this survey. Read its visibility again, then repeat your change.",
+    requestId,
+    { code: "survey_visibility_changed", details: { currentVersion }, instance }
+  );
+}
+
+/** ENG-8432: more collaborators than a survey can have. A team counts as one. */
+export function problemSurveyCollaboratorLimitReached(
+  requestId: string,
+  limit: number,
+  instance?: string
+): Response {
+  return problemResponse(
+    422,
+    "Unprocessable Content",
+    `A survey can have at most ${limit} collaborators. A team counts as one.`,
+    requestId,
+    { code: "survey_collaborator_limit_reached", details: { limit }, instance }
+  );
+}
+
+const REFUSED_COLLABORATOR_REASONS = {
+  no_workspace_access: "This team or person has no access to the survey's workspace",
+  survey_owner: "The survey's owner already has access",
+} as const;
+
+/** ENG-8432: the list names teams or people who can't collaborate. Unknown ids read like the rest. */
+export function problemSurveyCollaboratorsRefused(
+  requestId: string,
+  refused: ReadonlyArray<Readonly<{ index: number; reason: keyof typeof REFUSED_COLLABORATOR_REASONS }>>,
+  instance?: string
+): Response {
+  return problemResponse(
+    422,
+    "Unprocessable Content",
+    "Collaborators must be teams or people with access to the survey's workspace, other than its owner",
+    requestId,
+    {
+      code: "survey_collaborators_refused",
+      instance,
+      ...(refused.length > 0 && {
+        invalid_params: refused.map(({ index, reason }) => ({
+          name: `collaborators.${index}.id`,
+          reason: REFUSED_COLLABORATOR_REASONS[reason],
+        })),
+      }),
+    }
   );
 }
 

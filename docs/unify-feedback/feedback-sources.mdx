@@ -4,26 +4,26 @@ description: "Sources that bring feedback data into a Feedback Dataset."
 icon: "plug"
 ---
 
-<Note>Feedback Datasets are part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite). You have them when your Cloud plan or your self-hosted license includes Unify Feedback.</Note>
+<Note>Feedback Datasets are part of the [Experience Suite](https://formbricks.com/pricing). You have them when your Cloud plan or your self-hosted license includes Unify Feedback.</Note>
 
-A **Source** defines how external data is mapped into Feedback Records inside a Feedback Dataset. Manage them from **Analyze → Feedback Data → Feedback Sources**.
+A **Source** defines how external data is mapped into Feedback Records inside a Feedback Dataset. Manage them from **Analyze → Feedback data → Feedback sources**.
 
 ## Source types
 
-Formbricks supports three source types:
+The **Add feedback source** dialog lists **Formbricks surveys**, **CSV import**, **API ingestion** and **Use MCP server**:
 
 ### 1. Formbricks Surveys
 
-Pipe responses from a Formbricks survey directly into a Feedback Dataset. Pick a survey, select the questions you want to ingest - that's it. Formbricks automatically maps each question to its `field_type`. Optionally create Feedback Records of existing responses on connect.
+Pipe responses from a Formbricks survey directly into a Feedback Dataset. Pick a survey, select the questions you want to ingest - that's it. Formbricks automatically maps each question to its `field_type`. Optionally create Feedback Records of existing responses on connect, either from completed responses only or from all responses, including partial ones.
 
 The question list says which of two cases applies. When every supported question is selected, questions you add to the survey later are tracked automatically. When only some are selected, questions added later are not tracked until you select them. A source connected before 6.2 keeps tracking only its selected questions, even when all of them are selected: open it and save it once with every supported question selected to track later questions too.
 
 ### 2. CSV Import
 
-Upload a CSV (up to **2 MB** and **1,000 rows**) and Formbricks auto-suggests a column mapping based on common header names (`timestamp`, `response_id`, `rating`, `feedback_text`, ...). Required columns: `submission_id`, `field_id`, `field_type`, and the feedback value.
+Upload a CSV (up to **15 MB** and **10,000 rows**) and Formbricks auto-suggests a column mapping based on common header names (`timestamp`, `response_id`, `question`, `rating`, ...). Required columns: `submission_id`, `field_id`, `field_type`, and the feedback value.
 
 <Note>
-  Re-uploading a CSV with the same `submission_id` updates existing records instead of creating duplicates.
+  Rows whose `submission_id` and `field_id` already exist in the dataset are skipped, so uploading the same file twice does not create duplicates. The existing records are not changed.
 </Note>
 
 A sample CSV is available from the source creation dialog.
@@ -32,27 +32,61 @@ A sample CSV is available from the source creation dialog.
 
 Push records into a dataset from your backend using the ingestion interface available to your deployment. Formbricks gateway ingestion is private Beta; confirm access with your Formbricks contact. A standalone [Hub API](/unify-feedback/formbricks-hub#api-and-deployment-boundaries) is a separate interface and does not grant access to Formbricks Cloud datasets.
 
+### 4. MCP server
+
+Let an AI assistant such as Claude create Feedback Records for you, for example from call notes or a list of support
+tickets. Choosing **Use MCP server** in the dialog only opens the setup guide: connect your assistant as described in
+[Formbricks MCP server](/platform/mcp/overview), then ask it to add the feedback to your workspace.
+
+The assistant uses the tools `create_feedback_record` and `create_feedback_records`. An MCP client doesn't appear in
+the list of feedback sources. The records it creates appear under **Feedback Records**.
+
+## Suggested surveys
+
+Surveys that aren't connected yet appear below your sources, marked **Suggestion**. Drafts are left out, and you only
+see suggestions if you can edit sources in the workspace.
+
+<Frame>
+  <img
+    src="/images/unify-feedback/feedback-sources/source-suggestion.webp"
+    alt="Feedback sources list with two connected surveys and the Support feedback survey suggested below them, with the buttons Select questions for import and Import responses"
+  />
+</Frame>
+
+- **Import responses** connects the survey in one click. It selects every supported question except
+  [Form fields](/surveys/question-type/form-fields), imports the completed responses you already have, and keeps
+  syncing new ones.
+- **Select questions for import** opens the source dialog with the survey filled in. Use it to pick only some questions,
+  or to choose whether partial responses are included.
+- **×** hides the suggestion. This is saved in your browser only, and you can still connect the survey through **Add
+  feedback source**.
+
+If a survey is restricted, both buttons are disabled. Make the survey visible to its workspace first.
+
 ## Field mapping
 
-For CSV and API sources, you map each source column or question to a Feedback Record field. CSV mapping suggests matches automatically with high/medium/low confidence based on header names.
+For CSV and API sources, you map each source column or question to a Feedback Record field. CSV mapping suggests matches automatically based on header names and marks them **Auto-mapped**. You can change every suggestion.
 
 For Formbricks Surveys, we handle the mapping internally - each question type is translated into the matching Hub `field_type`:
 
-- Single-select, multi-select, dropdown → `categorical`
+- Single-select, multi-select, picture selection, matrix, ranking → `categorical`
 - NPS → `nps`
 - Rating → `rating`
 - CSAT → `csat`
 - CES → `ces`
 - Free text → `text`
-- Number → `number`
 - Date → `date`
-- Boolean / consent → `boolean`
+- Form fields → `text`, one record per field. Form fields often hold names and emails, so they start unselected and are
+  only sent if you select them.
+
+Contact info, address, file upload, signature, consent, Cal.com and call-to-action questions cannot be sent to a dataset. The `number` and `boolean` field types are available for CSV and API records.
 
 ## Managing sources
 
-From the Sources page you can:
+From the **Feedback sources** page you can:
 
-- **Create** a new source for any source type.
+- **Create** a new survey or CSV source.
 - **Edit** the mapping for an existing source.
-- **Pause** or **resume** ingestion.
+- **Import feedback** into a CSV source, or **Re-import historic data** for a survey source.
+- **Disable** or **enable** ingestion.
 - **Delete** a source. Existing records stay in the dataset.

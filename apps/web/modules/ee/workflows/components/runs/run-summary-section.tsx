@@ -1,13 +1,17 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
+import { useOrganization } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
+import { cn } from "@/lib/cn";
+import { getReportingTimeZone } from "@/lib/date-ranges";
 import { RunBadgeTick } from "@/modules/ee/workflows/components/runs/run-badge-tick";
 import { formatCallerIp } from "@/modules/ee/workflows/lib/caller-ip";
 import {
   getWorkflowRunQueuedReasonText,
   getWorkflowRunStatusBadge,
 } from "@/modules/ee/workflows/lib/display";
+import { getRunValueClassName } from "@/modules/ee/workflows/lib/run-display";
+import { formatStartedAt } from "@/modules/ee/workflows/lib/runs-view";
 import { getRunScheduleSummary } from "@/modules/ee/workflows/lib/schedule-display";
 import { Badge } from "@/modules/ui/components/badge";
 
@@ -17,21 +21,12 @@ interface RunSummarySectionProps {
   locale: string;
 }
 
-const STARTED_AT_DISPLAY_OPTIONS: Intl.DateTimeFormatOptions = {
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-};
-
-const formatStartedAt = (iso: string, locale: string): string =>
-  formatDateTimeForDisplay(new Date(iso), locale, STARTED_AT_DISPLAY_OPTIONS);
-
 // Status, start, caller and run id (mock screens 7–9). Renders from the list row for an instant
 // paint, then from fetched detail (which adds the caller IP) once available.
 export const RunSummarySection = ({ run, locale }: Readonly<RunSummarySectionProps>) => {
   const { t } = useTranslation();
+  const { organization } = useOrganization();
+  const timeZone = getReportingTimeZone(organization?.displayTimeZone);
   const statusBadge = getWorkflowRunStatusBadge(run.status, t);
   // A Test run is started from the editor; a Webhook run by whoever called the Secret URL.
   // A run with no caller IP at all (a response run) shows no Caller; a stored one is shown compactly.
@@ -59,26 +54,28 @@ export const RunSummarySection = ({ run, locale }: Readonly<RunSummarySectionPro
         {schedule.scheduledAt ? (
           <div>
             <dt className="text-xs text-slate-500">{t("workspace.workflows.run_scheduled_time")}</dt>
-            <dd className="text-xs break-all text-slate-800">{schedule.scheduledAt}</dd>
+            <dd className={cn("text-xs text-slate-800", getRunValueClassName("text"))}>
+              {schedule.scheduledAt}
+            </dd>
           </div>
         ) : null}
         {run.status === "skipped" ? null : (
           <div>
             <dt className="text-xs text-slate-500">{t("workspace.workflows.run_started")}</dt>
-            <dd className="text-xs text-slate-800">
-              {run.startedAt ? formatStartedAt(run.startedAt, locale) : t("common.not_set")}
+            <dd className={cn("text-xs text-slate-800", getRunValueClassName("text"))}>
+              {run.startedAt ? formatStartedAt(run.startedAt, locale, timeZone) : t("common.not_set")}
             </dd>
           </div>
         )}
         {caller ? (
           <div>
             <dt className="text-xs text-slate-500">{t("workspace.workflows.run_caller")}</dt>
-            <dd className="font-mono text-xs break-all text-slate-800">{caller}</dd>
+            <dd className={cn("font-mono text-xs text-slate-800", getRunValueClassName("text"))}>{caller}</dd>
           </div>
         ) : null}
         <div>
           <dt className="text-xs text-slate-500">{t("workspace.workflows.run_id")}</dt>
-          <dd className="font-mono text-xs break-all text-slate-800">{run.id}</dd>
+          <dd className={cn("text-xs text-slate-800", getRunValueClassName("id"))}>{run.id}</dd>
         </div>
       </dl>
       {queuedReason ? (

@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { PICKED_ITEMS_MAX } from "@/app/api/internal/lib/limits";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { GET, PATCH } from "./[datasetId]/route";
 import { POST } from "./route";
@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   updateFeedbackDirectory: vi.fn(),
   getFeedbackDirectoryDetails: vi.fn(),
   capturePostHogEvent: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   applyRateLimit: vi.fn(),
 }));
 
@@ -87,7 +87,7 @@ const update = (body: unknown, id = DATASET_ID) =>
 
 const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
 const withoutRequestId = async (response: Response) => {
-  const { requestId: _requestId, ...rest } = await response.json();
+  const { requestId: _requestId, ...rest } = await readJson(response);
   return rest;
 };
 
@@ -272,16 +272,16 @@ describe("dataset input limits", () => {
     ["update", 200, (body: unknown) => update(body)],
   ])(
     "%s: takes a 255-character name and 500 workspaces, and answers 400 naming the field one past either",
-    async (_label, ok, send) => {
+    async (_label, ok, sendRequest) => {
       expect(
-        (await send({ name: "a".repeat(255), workspaceIds: workspaceIds(PICKED_ITEMS_MAX) })).status
+        (await sendRequest({ name: "a".repeat(255), workspaceIds: workspaceIds(PICKED_ITEMS_MAX) })).status
       ).toBe(ok);
 
       for (const [field, body] of [
         ["name", { name: "a".repeat(256) }],
         ["workspaceIds", { name: "Support", workspaceIds: workspaceIds(PICKED_ITEMS_MAX + 1) }],
       ] as const) {
-        const response = await send(body);
+        const response = await sendRequest(body);
         expect(response.status).toBe(400);
         expect((await response.json()).invalid_params).toEqual([expect.objectContaining({ name: field })]);
       }

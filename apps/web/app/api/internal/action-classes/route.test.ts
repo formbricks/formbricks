@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AuthorizationError, UniqueConstraintError } from "@formbricks/types/errors";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { DELETE, PATCH } from "./[actionClassId]/route";
 import { GET as SURVEYS } from "./[actionClassId]/surveys/route";
 import {
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   deleteActionClass: vi.fn(),
   getSurveysByActionClassId: vi.fn(),
   getUserVisibleSurveyWhere: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: vi.fn() }));
@@ -227,7 +227,7 @@ describe("PATCH /api/internal/action-classes/{actionClassId}", () => {
     const unreachable = await patch(codeInput());
 
     const strip = async (response: Response) => {
-      const { requestId: _requestId, ...rest } = await response.json();
+      const { requestId: _requestId, ...rest } = await readJson(response);
       return rest;
     };
     expect(missing.status).toBe(403);

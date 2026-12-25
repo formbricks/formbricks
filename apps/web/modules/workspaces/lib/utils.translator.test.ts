@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { AuthenticationError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { AuthenticationError } from "@formbricks/types/errors";
 import { can } from "@/lib/authorization";
-import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
-import { getOrganization } from "@/lib/organization/service";
 import { getUser } from "@/lib/user/service";
 import { canUserNavigateWorkspace } from "@/lib/workspace/auth";
 import { getWorkspace } from "@/lib/workspace/service";
@@ -11,6 +9,7 @@ import { getSession } from "@/modules/auth/lib/session";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import { getAccessControlPermission } from "@/modules/ee/license-check/lib/utils";
 import { getWorkspacePermissionByUserId } from "@/modules/ee/teams/lib/roles";
+import { workspaceRelationRow } from "./__fixtures__/workspace-relation-row";
 import { getWorkspaceAuth, getWorkspaceLayoutData } from "./utils";
 
 // getTranslate builds a new i18next instance per call (and resolves the user's locale first), and both
@@ -32,11 +31,7 @@ vi.mock("@/lib/workspace/service", () => ({ getWorkspace: vi.fn() }));
 vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
 vi.mock("@/lib/workspace/auth", () => ({ canUserNavigateWorkspace: vi.fn() }));
 vi.mock("@/lib/user/service", () => ({ getUser: vi.fn() }));
-vi.mock("@/lib/organization/service", () => ({
-  getOrganization: vi.fn(),
-  getMonthlyOrganizationResponseCount: vi.fn(),
-}));
-vi.mock("@/lib/membership/service", () => ({ getMembershipByUserIdOrganizationId: vi.fn() }));
+vi.mock("@/lib/organization/service", () => ({ getMonthlyOrganizationResponseCount: vi.fn() }));
 vi.mock("@/lib/membership/navigation", () => ({ getBillingFallbackPath: vi.fn() }));
 vi.mock("@/lingodotdev/server", () => ({
   getTranslate: vi.fn(async () => (key: string) => `translated:${key}`),
@@ -56,6 +51,9 @@ const userId = "cl9ebqhxk00023b60kzlmydho";
 
 const session = { user: { id: userId }, expires: new Date(0).toISOString() };
 
+const workspaceRow = (role: "owner" | "member") =>
+  workspaceRelationRow({ workspaceId, organizationId, userId, role });
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getSession).mockResolvedValue(session);
@@ -64,13 +62,7 @@ beforeEach(() => {
 describe("getWorkspaceAuth translator (ENG-7990)", () => {
   beforeEach(() => {
     vi.mocked(getWorkspace, { partial: true }).mockResolvedValue({ id: workspaceId, organizationId });
-    vi.mocked(getOrganization, { partial: true }).mockResolvedValue({ id: organizationId });
-    vi.mocked(getMembershipByUserIdOrganizationId).mockResolvedValue({
-      role: "owner",
-      organizationId,
-      userId,
-      accepted: true,
-    });
+    mocks.workspaceFindUnique.mockResolvedValue(workspaceRow("owner"));
     vi.mocked(can).mockResolvedValue(true);
     vi.mocked(getWorkspacePermissionByUserId).mockResolvedValue(null);
   });
@@ -89,15 +81,6 @@ describe("getWorkspaceAuth translator (ENG-7990)", () => {
       new AuthenticationError("translated:common.not_authenticated")
     );
   });
-
-  test("throws the translated organization-not-found error when the organization is missing", async () => {
-    vi.mocked(getOrganization).mockResolvedValue(null);
-
-    const error = await getWorkspaceAuth(workspaceId).catch((e: unknown) => e);
-
-    expect(error).toBeInstanceOf(ResourceNotFoundError);
-    expect(error).toHaveProperty("message", "translated:common.organization not found");
-  });
 });
 
 describe("getWorkspaceLayoutData translator (ENG-7990)", () => {
@@ -107,21 +90,7 @@ describe("getWorkspaceLayoutData translator (ENG-7990)", () => {
     vi.mocked(getAccessControlPermission).mockResolvedValue(false);
     vi.mocked(getWorkspacePermissionByUserId).mockResolvedValue("read");
     vi.mocked(getEnterpriseLicense, { partial: true }).mockResolvedValue({ active: false });
-    mocks.workspaceFindUnique.mockResolvedValue({
-      id: workspaceId,
-      defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
-      organizationId,
-      organization: {
-        id: organizationId,
-        createdAt: new Date(0),
-        updatedAt: new Date(0),
-        name: "Org",
-        billing: { stripeCustomerId: null, limits: {}, usageCycleAnchor: null, stripe: null },
-        isAISmartToolsEnabled: false,
-        whitelabel: null,
-        memberships: [{ userId, role: "member" }],
-      },
-    });
+    mocks.workspaceFindUnique.mockResolvedValue(workspaceRow("member"));
   });
 
   test("resolves the layout data without creating a translator", async () => {

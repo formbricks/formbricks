@@ -1,7 +1,13 @@
 import "server-only";
 import { MAX_DASHBOARD_WIDGETS } from "@/app/api/v3/dashboards/lib/schemas";
-import { type InvalidParam, problemConflict, problemUnprocessableContent } from "@/app/api/v3/lib/response";
+import {
+  type InvalidParam,
+  problemBadGateway,
+  problemConflict,
+  problemUnprocessableContent,
+} from "@/app/api/v3/lib/response";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
+import type { TDatasetChartFields } from "@/modules/ee/analysis/lib/field-catalog";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import type { TV3ChartOperationContext } from "./access";
 
@@ -15,6 +21,18 @@ export const refuseChartQuery = (
     instance,
     invalid_params: invalidParams,
   });
+
+/**
+ * 502 when a query being written or previewed names a topic field and Hub could not answer for the dataset's
+ * topics (ENG-6989): a fault upstream the caller may retry, not one in the query. `null` otherwise.
+ */
+export const refuseTopicsUnavailable = (
+  dataset: TDatasetChartFields | undefined,
+  { requestId, instance }: TV3ChartOperationContext
+): Response | null =>
+  dataset?.topics?.status === "unavailable"
+    ? problemBadGateway(requestId, "The topics could not be loaded. Try again shortly.", instance)
+    : null;
 
 /** 409 for a name another chart in the workspace already has; names are how people find charts. */
 export const chartNameTaken = ({ requestId, instance }: TV3ChartOperationContext): Response =>

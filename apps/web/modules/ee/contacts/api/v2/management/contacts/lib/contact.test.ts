@@ -36,9 +36,11 @@ describe("contact.ts", () => {
     vi.clearAllMocks();
     workspaceOnDirectory(emailDirectory);
     // The created contact is read back in the transaction: what the insert returned.
-    vi.mocked(prisma.contact.findUniqueOrThrow).mockImplementation(
-      (async () => await vi.mocked(prisma.contact.create).mock.results.at(-1)?.value) as never
-    );
+    vi.mocked(prisma.contact.findUniqueOrThrow).mockImplementation(() => {
+      const insert = vi.mocked(prisma.contact.create).mock.results.at(-1);
+      if (insert?.type !== "return") throw new Error("Expected a created contact");
+      return insert.value;
+    });
   });
 
   describe("createContact", () => {

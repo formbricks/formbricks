@@ -20,7 +20,8 @@ export const RetentionHealthAlerts = ({
 
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const describe = (issue: TRetentionHealthIssue): { title: string; description: string } => {
-    switch (issue.code) {
+    const { code } = issue;
+    switch (code) {
       case "jobsNotConfigured":
         return {
           title: t("workspace.settings.data_retention.health_jobs_title"),
@@ -48,6 +49,7 @@ export const RetentionHealthAlerts = ({
           }),
         };
     }
+    throw new Error("Unhandled retention health issue", { cause: code satisfies never });
   };
 
   return (

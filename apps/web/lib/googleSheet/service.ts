@@ -36,6 +36,13 @@ import { truncateText } from "../utils/strings";
 import { validateInputs } from "../utils/validate";
 
 /**
+ * How long one Google request (the token check, a token refresh or a Sheets call) may take before it is
+ * abandoned. googleapis sets no timeout of its own, so a hung Google would hold the response pipeline
+ * worker until the socket gave up.
+ */
+export const GOOGLE_REQUEST_TIMEOUT_MS = 10_000;
+
+/**
  * ENG-2250: `sheets.spreadsheets.values.*` take a node-style callback, so a `throw` inside one escapes
  * the surrounding `try/catch` and lands as an unhandled rejection — the write fails, the sheet silently
  * stops receiving responses and the caller is never told. Wrap the call so the error rejects a promise
@@ -153,6 +160,17 @@ const RENEW_LOCK_SCRIPT = `if redis.call("GET", KEYS[1]) == ARGV[1] then return 
 
 /** Called before each sheet write; throws once this writer has lost the lock to another one. */
 type TAssertLockHeld = () => void;
+/** Leaves the lock to expire instead of releasing it, for a write whose outcome is unknown. */
+type TKeepLockUntilExpiry = () => void;
+
+/**
+ * True when Google answered with an HTTP status, so the request's outcome is known. A timeout or a dropped
+ * connection has none: Google may still be applying the request.
+ */
+const googleAnswered = (err: Error): boolean => {
+  const { status, response } = err as { status?: unknown; response?: { status?: unknown } };
+  return typeof status === "number" || typeof response?.status === "number";
+};
 
 /** Returns when the acquired lease expires at the latest, or `null` when the write goes ahead without it. */
 const acquireSpreadsheetWriteLock = async (
@@ -184,6 +202,18 @@ const acquireSpreadsheetWriteLock = async (
 const runLockScript = (script: string, lockKey: string, args: string[]): Promise<unknown> =>
   cache.runRedisOperation((redis) => redis.eval(script, { keys: [lockKey], arguments: args }));
 
+const releaseSpreadsheetWriteLock = async (lockKey: string, token: string, spreadsheetId: string) => {
+  try {
+    await runLockScript(RELEASE_LOCK_SCRIPT, lockKey, [token]);
+  } catch (error) {
+    // The lock expires on its own after SHEET_WRITE_LOCK_TTL_MS; the write's outcome stands.
+    logger.warn(
+      { error: loggableError(error), spreadsheetId },
+      "Could not release the Google Sheets write lock"
+    );
+  }
+};
+
 /**
  * ENG-3907: `writeData` reads the header row, may extend it, then appends a row placed by that header. Two
  * response-pipeline jobs writing to one spreadsheet at once (several workers or replicas) could both read
@@ -198,12 +228,15 @@ const runLockScript = (script: string, lockKey: string, args: string[]): Promise
  */
 const withSpreadsheetWriteLock = async <T>(
   spreadsheetId: string,
-  write: (assertLockHeld: TAssertLockHeld) => Promise<T>
+  write: (assertLockHeld: TAssertLockHeld, keepLockUntilExpiry: TKeepLockUntilExpiry) => Promise<T>
 ): Promise<T> => {
   const lockKey = createCacheKey.integration.googleSheetWriteLock(spreadsheetId);
   const token = randomUUID();
   const acquiredLeaseEnd = await acquireSpreadsheetWriteLock(lockKey, token, spreadsheetId);
-  if (acquiredLeaseEnd === null) return await write(() => {});
+  if (acquiredLeaseEnd === null) {
+    const noop = () => {};
+    return await write(noop, noop);
+  }
 
   let leaseEnd = acquiredLeaseEnd;
   let lost = false;
@@ -235,18 +268,20 @@ const withSpreadsheetWriteLock = async <T>(
     }
   };
 
+  let keepLock = false;
   try {
-    return await write(assertLockHeld);
+    return await write(assertLockHeld, () => {
+      keepLock = true;
+    });
   } finally {
     clearInterval(renewal);
-    try {
-      await runLockScript(RELEASE_LOCK_SCRIPT, lockKey, [token]);
-    } catch (error) {
-      // The lock expires on its own after SHEET_WRITE_LOCK_TTL_MS; the write's outcome stands.
+    if (keepLock) {
       logger.warn(
-        { error: loggableError(error), spreadsheetId },
-        "Could not release the Google Sheets write lock"
+        { spreadsheetId },
+        "Google Sheets header update got no answer; keeping the write lock until its lease ends"
       );
+    } else {
+      await releaseSpreadsheetWriteLock(lockKey, token, spreadsheetId);
     }
   }
 };
@@ -268,14 +303,14 @@ export const writeData = async (
 
   try {
     const authClient = await authorize(integrationData);
-    const sheets = google.sheets({ version: "v4", auth: authClient });
+    const sheets = google.sheets({ version: "v4", auth: authClient, timeout: GOOGLE_REQUEST_TIMEOUT_MS });
     const truncatedResponses = responses.map((response) =>
       response.length > GOOGLE_SHEET_MESSAGE_LIMIT
         ? truncateText(response, GOOGLE_SHEET_MESSAGE_LIMIT)
         : response
     );
 
-    await withSpreadsheetWriteLock(spreadsheetId, async (assertLockHeld) => {
+    await withSpreadsheetWriteLock(spreadsheetId, async (assertLockHeld, keepLockUntilExpiry) => {
       const existingHeaders = await readHeaderRow((callback) =>
         sheets.spreadsheets.values.get({ spreadsheetId, range: "1:1" }, callback)
       );
@@ -288,6 +323,8 @@ export const writeData = async (
 
       if (headersChanged) {
         assertLockHeld();
+        // ENG-3765: a header update that timed out may still land. Released now, the lock would let the next
+        // writer read the old header and add its own column, which this late update then overwrites.
         await runSheetsWrite((callback) =>
           sheets.spreadsheets.values.update(
             {
@@ -296,7 +333,10 @@ export const writeData = async (
               valueInputOption: "RAW",
               requestBody: { values: [headers] },
             },
-            callback
+            (err) => {
+              if (err && !googleAnswered(err)) keepLockUntilExpiry();
+              callback(err);
+            }
           )
         );
       }
@@ -356,7 +396,7 @@ export const getSpreadsheetNameById = async (
 
   try {
     const authClient = await authorize(googleSheetIntegrationData);
-    const sheets = google.sheets({ version: "v4", auth: authClient });
+    const sheets = google.sheets({ version: "v4", auth: authClient, timeout: GOOGLE_REQUEST_TIMEOUT_MS });
 
     return new Promise((resolve, reject) => {
       sheets.spreadsheets.get(
@@ -420,12 +460,19 @@ const GOOGLE_TOKENINFO_URL = "https://www.googleapis.com/oauth2/v1/tokeninfo";
 /**
  * Verifies that the access token is still valid and not revoked (e.g. user removed app access).
  * Returns true if token is valid, false if invalid/revoked.
+ *
+ * A check that times out rejects instead: a refresh would save the integration as this caller loaded
+ * it, which could undo a mapping change or a disconnect saved meanwhile, and a hung Google would likely
+ * hang the refresh too.
  */
 const isAccessTokenValid = async (accessToken: string): Promise<boolean> => {
   try {
-    const res = await fetch(`${GOOGLE_TOKENINFO_URL}?access_token=${encodeURIComponent(accessToken)}`);
+    const res = await fetch(`${GOOGLE_TOKENINFO_URL}?access_token=${encodeURIComponent(accessToken)}`, {
+      signal: AbortSignal.timeout(GOOGLE_REQUEST_TIMEOUT_MS),
+    });
     return res.ok;
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.name === "TimeoutError") throw error;
     return false;
   }
 };
@@ -434,7 +481,12 @@ const authorize = async (googleSheetIntegrationData: TIntegrationGoogleSheets) =
   const client_id = GOOGLE_SHEETS_CLIENT_ID;
   const client_secret = GOOGLE_SHEETS_CLIENT_SECRET;
   const redirect_uri = GOOGLE_SHEETS_REDIRECT_URL;
-  const oAuth2Client = new google.auth.OAuth2(client_id, client_secret, redirect_uri);
+  const oAuth2Client = new google.auth.OAuth2({
+    clientId: client_id,
+    clientSecret: client_secret,
+    redirectUri: redirect_uri,
+    transporterOptions: { timeout: GOOGLE_REQUEST_TIMEOUT_MS },
+  });
   const key = googleSheetIntegrationData.config.key;
 
   const hasStoredCredentials =

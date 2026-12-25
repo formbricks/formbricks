@@ -28,22 +28,24 @@ vi.mock("./sso-request-context", async () => {
 // The gate and the membership writes have their own suites; here they must only let the sign-up reach
 // the database, which is what this file asserts on.
 vi.mock("./sso-provisioning", () => ({
-  gateSsoProvisioning: vi.fn(async () => ({
-    action: "provision",
-    organizationId: "org-1",
-    assignToDefaultTeam: false,
-    signupSource: "direct",
-  })),
+  gateSsoProvisioning: vi.fn(() =>
+    Promise.resolve({
+      action: "provision",
+      organizationId: "org-1",
+      assignToDefaultTeam: false,
+      signupSource: "direct",
+    })
+  ),
   provisionSsoUserMemberships: vi.fn(),
 }));
 vi.mock("./sso-recovery", () => ({ startSsoRecovery: vi.fn() }));
 vi.mock("@formbricks/database", () => ({ prisma: { user: { findUnique: vi.fn() } } }));
 vi.mock("@/lib/posthog", () => ({ identifyPostHogPerson: vi.fn() }));
-vi.mock("@/lib/utils/locale", () => ({ findMatchingLocale: vi.fn(async () => "en-US") }));
+vi.mock("@/lib/utils/locale", () => ({ findMatchingLocale: vi.fn(() => Promise.resolve("en-US")) }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
-  queueAuditEventBackground: vi.fn(async () => undefined),
+  queueAuditEventBackground: vi.fn(() => Promise.resolve(undefined)),
 }));
-vi.mock("next/headers", () => ({ cookies: vi.fn(async () => new Map()) }));
+vi.mock("next/headers", () => ({ cookies: vi.fn(() => Promise.resolve(new Map())) }));
 vi.mock("@/lib/env", async () => {
   const actual = await vi.importActual<{ env: Record<string, unknown> }>("@/lib/env");
   return { env: { ...actual.env, BETTER_AUTH_URL: BASE_URL } };
@@ -100,31 +102,35 @@ const signUpThroughAzure = async ({
 
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: string | URL | Request) => {
+    vi.fn((input: string | URL | Request) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 
       // Discovery, only reached on the concrete-tenant branch. No `jwks_uri`: with one present Better
       // Auth would demand a verifiable id_token signature, which a stub cannot produce.
       if (url.includes("/.well-known/openid-configuration")) {
         const authority = `https://login.microsoftonline.com/${tenant}`;
-        return Response.json({
-          issuer: `${authority}/v2.0`,
-          authorization_endpoint: `${authority}/oauth2/v2.0/authorize`,
-          token_endpoint: `${authority}/oauth2/v2.0/token`,
-          userinfo_endpoint: GRAPH,
-        });
+        return Promise.resolve(
+          Response.json({
+            issuer: `${authority}/v2.0`,
+            authorization_endpoint: `${authority}/oauth2/v2.0/authorize`,
+            token_endpoint: `${authority}/oauth2/v2.0/token`,
+            userinfo_endpoint: GRAPH,
+          })
+        );
       }
       if (url.includes("/oauth2/v2.0/token")) {
-        return Response.json({
-          access_token: "az-access-token",
-          token_type: "Bearer",
-          expires_in: 3600,
-          // Only the discovery branch reads identity from the token; the Graph override ignores it.
-          ...(usesDiscovery ? { id_token: idTokenFor(profile) } : {}),
-        });
+        return Promise.resolve(
+          Response.json({
+            access_token: "az-access-token",
+            token_type: "Bearer",
+            expires_in: 3600,
+            // Only the discovery branch reads identity from the token; the Graph override ignores it.
+            ...(usesDiscovery ? { id_token: idTokenFor(profile) } : {}),
+          })
+        );
       }
-      if (url.startsWith(GRAPH)) return Response.json(profile);
-      throw new Error(`unexpected outbound fetch: ${url}`);
+      if (url.startsWith(GRAPH)) return Promise.resolve(Response.json(profile));
+      return Promise.reject(new Error(`unexpected outbound fetch: ${url}`));
     })
   );
 

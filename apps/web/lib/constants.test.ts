@@ -23,7 +23,7 @@ const setTestEnv = (overrides: Record<string, string | undefined> = {}) => {
     HUB_API_KEY: "test-hub-api-key",
     CUBEJS_API_URL: "https://cube.formbricks.local",
     CUBEJS_API_SECRET: "cube-secret",
-    // Explicitly cleared, like the AUTHZED_* block in env.test.ts: `.env` is loaded into process.env
+    // Explicitly cleared, like the AUTHZED_* block in env.authzed.test.ts: `.env` is loaded into process.env
     // by vite.config.mts, and CI's `pnpm dev:setup` puts a secret in it — so without this every
     // assertion below would be satisfied by ambient values rather than by the case under test.
     BETTER_AUTH_SECRET: undefined,
@@ -142,7 +142,7 @@ describe("auth secret and URL resolution", () => {
     // every consumer's guard *and* lets Better Auth fall through to its own hardcoded default secret,
     // on an instance whose NEXTAUTH_SECRET was perfectly good.
     //
-    // env.ts rejects a blank secret outright (see env.test.ts), so this is the second line of defence,
+    // env.ts rejects a blank secret outright (see env.auth-secret.test.ts), so this is the second line of defence,
     // driven through a mocked env because the first one would otherwise stop the case from arising.
     // It keeps the invariant local to the resolution instead of resting on a distant schema.
     const loadWithEnv = async (values: Record<string, string | undefined>) => {

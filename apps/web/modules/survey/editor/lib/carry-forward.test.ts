@@ -3,7 +3,7 @@ import {
   applyCopiedOptionsPlan,
   planRequestedCopiedOptions,
 } from "@formbricks/types/surveys/copied-options-fill";
-import type { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { withFilledCodes } from "./blocks";
 import {
@@ -27,7 +27,7 @@ const option = (id: string, label: string, extra: Record<string, unknown> = {}) 
 
 const c1 = {
   id: "c1",
-  type: "multipleChoiceMulti",
+  type: TSurveyElementTypeEnum.MultipleChoiceMulti,
   headline: { default: "Which brands do you know?" },
   required: false,
   choices: [option("acme", "Acme"), option("globex", "Globex"), option("other", "Other")],
@@ -35,7 +35,7 @@ const c1 = {
 
 const c2 = {
   id: "c2",
-  type: "multipleChoiceSingle",
+  type: TSurveyElementTypeEnum.MultipleChoiceSingle,
   headline: { default: "Which is your favourite?" },
   required: false,
   choices: [option("own", "Something else"), option("none", "None of these")],
@@ -177,6 +177,25 @@ describe("syncCarriedForwardOptions", () => {
     const synced = syncCarriedForwardOptions(chained, idCounter());
     const last = synced.blocks[2].elements[0] as unknown as typeof c2;
     expect(last.choices.map((choice) => choice.id)).toEqual(["initech", "acme", "globex", "own", "x", "y"]);
+  });
+
+  test("settles a long chain inside one block: Q4 from Q3 from Q2 from C1", () => {
+    const s = linked();
+    const q2 = { ...s.blocks[1].elements[0], id: "q2" };
+    const q3 = { ...c2, id: "q3", optionsCopiedFrom: "q2", choices: [] };
+    const q4 = { ...c2, id: "q4", optionsCopiedFrom: "q3", choices: [] };
+    const oneBlock = structuredClone({
+      ...s,
+      blocks: [{ id: "b0", name: "Block 0", elements: [s.blocks[0].elements[0], q2, q3, q4] }],
+    }) as TSurvey;
+    const settled = structuredClone(syncCarriedForwardOptions(oneBlock, idCounter()));
+    (settled.blocks[0].elements[0] as unknown as typeof c1).choices[0].label = { default: "Acme Inc." };
+    const synced = syncCarriedForwardOptions(settled, idCounter());
+    const acmeLabels = synced.blocks[0].elements.map(
+      (element) =>
+        (element as unknown as typeof c1).choices.find((choice) => choice.id === "acme")?.label.default
+    );
+    expect(acmeLabels).toEqual(["Acme Inc.", "Acme Inc.", "Acme Inc.", "Acme Inc."]);
   });
 
   test("leaves a question alone whose source is missing or below it", () => {

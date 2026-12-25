@@ -240,7 +240,7 @@ describe("processSurveySchedulingJob", () => {
     expect(mockLoggerError).toHaveBeenCalledWith(
       expect.objectContaining({
         auditStatus: "success",
-        err: auditError,
+        err: { errName: "Error", errStack: expect.any(String) },
         surveyId: "survey123",
         transition: "publish",
       }),

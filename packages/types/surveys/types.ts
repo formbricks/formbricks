@@ -57,6 +57,7 @@ import {
   ZSurveyCsatElement,
   ZSurveyDateElement,
   ZSurveyFileUploadElement,
+  ZSurveyFormFieldsElement,
   ZSurveyMatrixElement,
   ZSurveyMultipleChoiceElement,
   ZSurveyNPSElement,
@@ -69,6 +70,7 @@ import {
 import { validateElementLabels } from "./elements-validation";
 import { type TExpressionTypeContext, getSetValueExpressionIssues } from "./expression-types";
 import { ZSurveyFollowUp } from "./follow-up";
+import { getConditionFieldId, isFormRequired, toFormFieldPath } from "./form-fields";
 import {
   type TConditionGroup,
   type TConditionGroupDeprecated,
@@ -1569,6 +1571,27 @@ const validateElementSubfields = (
   });
 };
 
+/** Every form field has a label, and each label and used placeholder is translated. */
+const validateFormFieldLabels = (
+  element: TElementOfType<TSurveyElementTypeEnum.FormFields>,
+  loc: TElementLocation
+): void => {
+  element.fields.forEach((field, fieldIndex) => {
+    const name = `field ${String(fieldIndex + 1)}`;
+    addElementLabelIssueAt(
+      loc,
+      elementLabelIssue(loc, `Label of ${name}`, field.label, true),
+      elementPath(loc, "fields", fieldIndex, "label")
+    );
+    if (!hasDefaultText(field.placeholder)) return;
+    addElementLabelIssueAt(
+      loc,
+      elementLabelIssue(loc, `Placeholder of ${name}`, field.placeholder, true),
+      elementPath(loc, "fields", fieldIndex, "placeholder")
+    );
+  });
+};
+
 /** The checks only some element types have. */
 const validateElementByType = (element: TSurveyElement, loc: TElementLocation): void => {
   const where = `Question ${String(loc.elementIndex + 1)} in block ${String(loc.blockIndex + 1)}`;
@@ -1623,6 +1646,9 @@ const validateElementByType = (element: TSurveyElement, loc: TElementLocation): 
         (label) => label.toLowerCase().replace(" ", ""),
         loc
       );
+      break;
+    case TSurveyElementTypeEnum.FormFields:
+      validateFormFieldLabels(element, loc);
       break;
     case TSurveyElementTypeEnum.Address:
       validateElementSubfields(
@@ -1846,6 +1872,13 @@ const followUpRecipientOptions = (survey: TSurveyInput): string[] => {
         return false;
       })
       .map((q) => q.id),
+    ...questionsFromBlocks.flatMap((q) =>
+      q.type === TSurveyElementTypeEnum.FormFields
+        ? q.fields
+            .filter((field) => field.inputType === "email")
+            .map((field) => toFormFieldPath(q.id, field.id))
+        : []
+    ),
     ...(survey.hiddenFields.fieldIds ?? []),
   ];
 };
@@ -3495,6 +3528,8 @@ const ELEMENT_OPERATORS: Partial<Record<TSurveyElementTypeEnum, TOperatorList>> 
   ],
   [TSurveyElementTypeEnum.Address]: ELEMENT_SUBMITTED_OPERATORS,
   [TSurveyElementTypeEnum.ContactInfo]: ELEMENT_SUBMITTED_OPERATORS,
+  // The whole form. A condition on one form field follows the field's input type instead.
+  [TSurveyElementTypeEnum.FormFields]: ELEMENT_SUBMITTED_OPERATORS,
 };
 
 // Looked up through Maps, so a prototype key (`constructor`, `toString`) has no entry. Not
@@ -3506,7 +3541,9 @@ const isInvalidOperatorsForElementType = (
   element: TSurveyElement,
   operator: TSurveyLogicConditionsOperator
 ): boolean => {
-  if (element.required && operator === "isSkipped") return true;
+  const required =
+    element.type === TSurveyElementTypeEnum.FormFields ? isFormRequired(element.fields) : element.required;
+  if (required && operator === "isSkipped") return true;
 
   const allowedOperators =
     element.type === TSurveyElementTypeEnum.OpenText
@@ -3514,6 +3551,34 @@ const isInvalidOperatorsForElementType = (
       : ELEMENT_OPERATOR_MAP.get(element.type);
 
   return allowedOperators !== undefined && !allowedOperators.includes(operator);
+};
+
+/** The checks of a condition on one form field: it exists, and its input type allows the operator. */
+const validateFormFieldCondition = (
+  element: TElementOfType<TSurveyElementTypeEnum.FormFields>,
+  fieldId: string,
+  condition: TSingleCondition,
+  check: TConditionCheck
+): void => {
+  const { operator, rightOperand } = condition;
+  const { where } = check.scope;
+  const field = element.fields.find((candidate) => candidate.id === fieldId);
+  if (!field) {
+    check.report(`Form field "${fieldId}" does not exist in question "${element.id}" in ${where}`);
+    return;
+  }
+
+  const allowedOperators = OPEN_TEXT_ELEMENT_OPERATOR_MAP.get(field.inputType);
+  if ((field.required && operator === "isSkipped") || !allowedOperators?.includes(operator)) {
+    check.report(`Invalid operator "${operator}" for form field "${fieldId}" in ${where}`);
+  }
+  if (ELEMENT_OPERATORS_WITHOUT_RIGHT_OPERAND.includes(operator)) {
+    if (rightOperand !== undefined) {
+      check.report(`Right operand should not be defined for operator "${operator}" in ${where}`);
+    }
+    return;
+  }
+  validateTextRightOperand(field.inputType, condition, check);
 };
 
 /**
@@ -3587,8 +3652,9 @@ const checkElementOperand = (
   }
 };
 
-const validateOpenTextElementCondition = (
-  element: TElementOfType<TSurveyElementTypeEnum.OpenText>,
+/** The right operand of a condition on typed text: an open text question, or one form field. */
+const validateTextRightOperand = (
+  inputType: TElementOfType<TSurveyElementTypeEnum.OpenText>["inputType"],
   condition: TSingleCondition,
   check: TConditionCheck
 ): void => {
@@ -3598,11 +3664,16 @@ const validateOpenTextElementCondition = (
     case "element": {
       const validElementTypes: TSurveyElementTypeEnum[] = [TSurveyElementTypeEnum.OpenText];
 
-      if (element.inputType === "number") {
-        validElementTypes.push(...[TSurveyElementTypeEnum.Rating, TSurveyElementTypeEnum.NPS]);
+      if (inputType === "number") {
+        validElementTypes.push(
+          TSurveyElementTypeEnum.Rating,
+          TSurveyElementTypeEnum.NPS,
+          TSurveyElementTypeEnum.CSAT,
+          TSurveyElementTypeEnum.CES
+        );
       }
 
-      if (["equals", "doesNotEqual"].includes(condition.operator) && element.inputType !== "number") {
+      if (["equals", "doesNotEqual"].includes(condition.operator) && inputType !== "number") {
         validElementTypes.push(
           ...[
             TSurveyElementTypeEnum.Date,
@@ -3788,7 +3859,7 @@ const validateElementRightOperand = (
   const element = elementInfo.data;
   switch (element.type) {
     case TSurveyElementTypeEnum.OpenText:
-      validateOpenTextElementCondition(element, condition, check);
+      validateTextRightOperand(element.inputType, condition, check);
       break;
     case TSurveyElementTypeEnum.MultipleChoiceSingle:
     case TSurveyElementTypeEnum.MultipleChoiceMulti:
@@ -3844,6 +3915,13 @@ const validateElementCondition = (
   }
 
   const element = elementInfo.data;
+
+  const fieldId =
+    condition.leftOperand.type === "element" ? getConditionFieldId(condition.leftOperand.meta) : undefined;
+  if (element.type === TSurveyElementTypeEnum.FormFields && fieldId !== undefined) {
+    validateFormFieldCondition(element, fieldId, condition, check);
+    return;
+  }
 
   // Validate operator based on element type
   if (isInvalidOperatorsForElementType(element, operator)) {
@@ -4669,7 +4747,10 @@ const ZSurveyImportDraftCreateInput = makeSurveyCreateInput({ allowBlankTranslat
 export const getZSurveyCreateInput = ({ importDraft }: { importDraft?: boolean }) =>
   importDraft ? ZSurveyImportDraftCreateInput : ZSurveyCreateInput;
 
-export type TSurvey = z.infer<typeof ZSurvey>;
+export type TSurvey = z.infer<typeof ZSurvey> & {
+  /** Read from the stored survey for edits only. Never taken from a save payload. */
+  highestQuestionNumber?: number;
+};
 
 export const ZSurveyCreateInputWithWorkspaceId = makeSchemaOptional(ZSurveyBase)
   .omit({
@@ -5106,6 +5187,24 @@ export const ZSurveyElementSummaryContactInfo = z.object({
 
 export type TSurveyElementSummaryContactInfo = z.infer<typeof ZSurveyElementSummaryContactInfo>;
 
+export const ZSurveyElementSummaryFormFields = z.object({
+  type: z.literal(TSurveyElementTypeEnum.FormFields),
+  element: ZSurveyFormFieldsElement,
+  responseCount: z.number(),
+  samples: z.array(
+    z.object({
+      id: z.string(),
+      updatedAt: z.date(),
+      /** Form field id to the text given; a field left empty has no entry. */
+      value: z.record(z.string(), z.string()),
+      contact: ZSurveySummaryContact,
+      contactAttributes: ZContactAttributes.nullable(),
+    })
+  ),
+});
+
+export type TSurveyElementSummaryFormFields = z.infer<typeof ZSurveyElementSummaryFormFields>;
+
 export const ZSurveyElementSummaryRanking = z.object({
   type: z.literal(TSurveyElementTypeEnum.Ranking),
   element: ZSurveyRankingElement,
@@ -5147,6 +5246,7 @@ export const ZSurveyElementSummary = z.union([
   ZSurveyElementSummaryAddress,
   ZSurveyElementSummaryRanking,
   ZSurveyElementSummaryContactInfo,
+  ZSurveyElementSummaryFormFields,
   ZSurveyElementSummaryCsat,
   ZSurveyElementSummaryCes,
 ]);

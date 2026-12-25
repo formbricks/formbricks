@@ -4,7 +4,6 @@ import type {
   TContactActivityPageResource,
   TContactAttributesResource,
   TContactImportResource,
-  TContactPersonalLinkResource,
 } from "@/app/api/internal/contacts/serializers";
 import type { TCreatedAtOrder } from "@/lib/utils/created-at-keyset";
 import { reviveResponse } from "@/modules/analysis/components/SingleResponseCard/lib/api-client";
@@ -37,13 +36,6 @@ export const updateContactAttributes = (
       body: { attributes },
     }
   );
-
-/** A personal link to a survey for the contact. */
-export const createContactPersonalLink = (contactId: string, surveyId: string) =>
-  sendApiRequest<TContactPersonalLinkResource>(`${contactPath(contactId)}/personal-links`, {
-    method: "POST",
-    body: { surveyId },
-  });
 
 /**
  * Import contacts from a CSV into the workspace. Answers the contacts written, or the columns whose values
@@ -82,6 +74,7 @@ export const listContactActivity = async ({
     responses: page.responses.map(reviveResponse),
     displays: page.displays.map((display) => ({ ...display, createdAt: new Date(display.createdAt) })),
     surveys: page.surveys.map((survey) => reviveSurveyDates(survey)),
+    writableSurveyIds: page.writableSurveyIds,
     nextCursor: page.nextCursor,
   };
 };

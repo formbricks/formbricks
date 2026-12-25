@@ -103,6 +103,10 @@
       "message": "Je reactie kon niet worden verzonden en kan niet opnieuw worden geprobeerd. Neem contact op met de eigenaar van de enquête als dit blijft gebeuren.",
       "title": "Je reactie kon niet worden verzonden."
     },
+    "survey_closed": {
+      "message": "De enquête is gepauzeerd, gesloten of alleen op uitnodiging beschikbaar gemaakt voordat alle antwoorden binnen waren. Daarom zijn de laatste antwoorden niet opgeslagen. Alleen de eigenaar van de enquête kan deze weer openen.",
+      "title": "Deze enquête accepteert geen antwoorden meer."
+    },
     "value_must_contain": "Waarde moet {value} bevatten",
     "value_must_equal": "Waarde moet gelijk zijn aan {value}",
     "value_must_not_contain": "Waarde mag {value} niet bevatten",

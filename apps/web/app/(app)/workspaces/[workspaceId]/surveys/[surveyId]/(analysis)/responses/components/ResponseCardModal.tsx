@@ -1,11 +1,20 @@
 import { VisuallyHidden } from "@radix-ui/react-visually-hidden";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type Ref, startTransition, useCallback, useImperativeHandle, useMemo, useState } from "react";
+import {
+  type Ref,
+  startTransition,
+  useCallback,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TTag } from "@formbricks/types/tags";
 import { TUser, TUserLocale } from "@formbricks/types/user";
+import { getResponseDialogText } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/lib/response-dialog";
 import {
   isNavigationInFlight,
   navigatingFromIdAfterSelect,
@@ -35,6 +44,8 @@ interface ResponseCardModalProps {
    */
   readonly handleRef: Ref<TResponseCardModalHandle>;
   readonly responses: TResponse[];
+  readonly matchCount: number | null;
+  readonly listedCount: number | null;
   readonly survey: TSurvey;
   readonly user?: TUser;
   readonly environmentTags: TTag[];
@@ -52,6 +63,8 @@ interface ResponseCardModalProps {
 export const ResponseCardModal = ({
   handleRef,
   responses,
+  matchCount,
+  listedCount,
   survey,
   user,
   environmentTags,
@@ -104,7 +117,25 @@ export const ResponseCardModal = ({
     }
   };
 
-  useImperativeHandle(handleRef, () => ({ open: (responseId) => selectResponse(responseId) }));
+  // The dialog opens imperatively, so Radix has no DialogTrigger to restore focus to.
+  const focusTargets = useRef<HTMLElement[]>([]);
+  useImperativeHandle(handleRef, () => ({
+    open: (responseId) => {
+      // Deleting the open response removes its row. Prefer the next record, then the previous one.
+      const row = document.activeElement?.closest("tr");
+      focusTargets.current = [
+        row,
+        row?.nextElementSibling,
+        row?.previousElementSibling,
+        row?.closest("table"),
+      ].filter(
+        (target): target is HTMLElement =>
+          target instanceof HTMLTableElement ||
+          (target instanceof HTMLTableRowElement && target.tabIndex === 0)
+      );
+      selectResponse(responseId);
+    },
+  }));
 
   const handleClose = (open: boolean) => {
     if (!open) {
@@ -124,16 +155,28 @@ export const ResponseCardModal = ({
   )
     return null;
 
+  const { title, description } = getResponseDialogText({
+    currentIndex,
+    loadedCount: responses.length,
+    listedCount,
+    matchCount,
+    t,
+  });
+
   return (
     <Dialog open onOpenChange={handleClose}>
-      <DialogContent width="wide">
+      <DialogContent
+        width="wide"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          focusTargets.current.find((target) => target.isConnected)?.focus();
+          focusTargets.current = [];
+        }}>
         <VisuallyHidden asChild>
-          <DialogTitle>Survey Response Details</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </VisuallyHidden>
         <VisuallyHidden asChild>
-          <DialogDescription>
-            Response {currentIndex + 1} of {responses.length}
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </VisuallyHidden>
         <DialogBody>
           <div className="my-3">

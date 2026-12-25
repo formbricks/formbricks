@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import { Prisma } from "../prisma";
 import { assertPrismaCliTlsSupported } from "../prisma-cli-tls";
 import { runDataMigration } from "./migration-data-runner";
@@ -80,7 +81,7 @@ const loadAppliedSchemaMigrations = async (): Promise<Set<string>> => {
       return new Set<string>();
     }
 
-    logger.error(error, "Failed to load applied schema migrations");
+    logger.error(loggableError(error), "Failed to load applied schema migrations");
     throw error;
   }
 };
@@ -99,7 +100,7 @@ const countRecordedDataMigrations = async (): Promise<number> => {
       return 0;
     }
 
-    logger.error(error, "Failed to count recorded data migrations");
+    logger.error(loggableError(error), "Failed to count recorded data migrations");
     throw error;
   }
 };

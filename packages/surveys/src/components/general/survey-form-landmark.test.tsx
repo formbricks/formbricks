@@ -15,12 +15,12 @@ afterEach(() => {
   cleanup();
 });
 
-test("the survey is a named form landmark whose instructions persist past the welcome card", async () => {
+const renderInstructionsSurvey = (welcomeCardEnabled: boolean) => {
   renderSurvey(
     buildSurvey({
       name: "Instructions survey",
       welcomeCard: {
-        enabled: true,
+        enabled: welcomeCardEnabled,
         headline: i18n("Welcome"),
         subheader: i18n(INSTRUCTIONS),
         timeToFinish: false,
@@ -37,6 +37,19 @@ test("the survey is a named form landmark whose instructions persist past the we
       ],
     })
   );
+};
+
+test("a disabled welcome card supplies neither instructions nor a form description", async () => {
+  renderInstructionsSurvey(false);
+
+  const form = await screen.findByRole("form", { name: "Instructions survey" });
+  await screen.findByText("What brought you here?");
+  expect(form.hasAttribute("aria-describedby")).toBe(false);
+  expect(document.getElementById(INSTRUCTIONS_ID)).toBeNull();
+});
+
+test("the survey is a named form landmark whose instructions persist past the welcome card", async () => {
+  renderInstructionsSurvey(true);
 
   const form = await screen.findByRole("form", { name: "Instructions survey" });
   expect(form.id).toBe("fbjs");

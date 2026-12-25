@@ -103,6 +103,10 @@
       "message": "A sua resposta não pôde ser enviada e não pode ser retentada. Por favor, contacte o responsável pelo questionário se isto continuar a acontecer.",
       "title": "A sua resposta não pôde ser enviada."
     },
+    "survey_closed": {
+      "message": "A pesquisa foi pausada, encerrada ou restrita a pessoas convidadas antes que todas as respostas fossem recebidas. Por isso, as respostas mais recentes não foram salvas. Só quem criou a pesquisa pode reabri-la.",
+      "title": "Esta pesquisa não está mais aceitando respostas."
+    },
     "value_must_contain": "O valor deve conter {value}",
     "value_must_equal": "O valor deve ser igual a {value}",
     "value_must_not_contain": "O valor não deve conter {value}",

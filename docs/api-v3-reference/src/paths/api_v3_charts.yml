@@ -81,7 +81,8 @@ post:
     Creates a chart on a Feedback Dataset. The chart query goes through the chart query validator
     (422 naming each problem); write it against `GET /api/v3/charts/fields` and check it with
     `POST /api/v3/charts/preview` first. Needs write access to the workspace and to the Feedback
-    Dataset. A name already used in the workspace answers 409.
+    Dataset. A name already used in the workspace answers 409. A query naming a topic field answers 502
+    when the dataset's topics cannot be loaded; retrying later is safe.
   tags:
     - V3 Charts
   requestBody:
@@ -134,6 +135,8 @@ post:
       $ref: ../components/responses/V3TooManyRequests.yml
     "500":
       $ref: ../components/responses/V3InternalServerError.yml
+    "502":
+      $ref: ../components/responses/V3ChartQueryFailed.yml
   security:
     - sessionAuth: []
     - apiKeyAuth: []

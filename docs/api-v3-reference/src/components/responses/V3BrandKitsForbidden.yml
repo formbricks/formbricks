@@ -3,8 +3,8 @@ description: >-
   organization owner or manager, or an API key without Access Control read (reads) or write (writes).
   Creating a second kit on a plan without more kits answers `brand_kits_plan_required`; setting a new
   favicon or link preview image without a plan that can remove branding answers
-  `brand_kit_images_plan_required`; adding or editing custom CSS without the Scale plan on Formbricks
-  Cloud answers `custom_css_plan_required`.
+  `brand_kit_images_plan_required`; adding or editing custom CSS on a Cloud plan without
+  that feature answers `custom_css_plan_required`.
 headers:
   X-Request-Id:
     required: true

@@ -1,3 +1,4 @@
+import { Parser } from "htmlparser2";
 import type { TWorkflowRunContext } from "./context";
 import {
   type TPathToken,
@@ -40,34 +41,45 @@ export interface TWorkflowEmailLinkTarget {
   value: string;
 }
 
-const ANCHOR_START = /<a[\s/>]/gi;
-const HREF_ATTRIBUTE = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
-
-/**
- * Every `<a>` tag's `href` value in an HTML body, in order. Index scans, so a long run of `<a` with no
- * `>` stays linear: a tag without its `>` ends the scan.
- */
-export const findWorkflowEmailLinkTargets = (html: string): TWorkflowEmailLinkTarget[] => {
+/** Read the same anchors as sanitize-html, keeping source offsets for rendering and preview. */
+const parseEmailLinkTargets = (html: string, mode: "validate" | "render"): TWorkflowEmailLinkTarget[] => {
   const targets: TWorkflowEmailLinkTarget[] = [];
-  ANCHOR_START.lastIndex = 0;
-  for (let match = ANCHOR_START.exec(html); match; match = ANCHOR_START.exec(html)) {
-    const tagEnd = html.indexOf(">", match.index + 2);
-    if (tagEnd === -1) break;
-    // From the character after `<a`, so the attribute's leading whitespace is part of the tag text.
-    const tagStart = match.index + 2;
-    const tag = html.slice(tagStart, tagEnd);
-    const href = HREF_ATTRIBUTE.exec(tag);
-    if (href) {
-      // One of the three groups matched: double-quoted, single-quoted or unquoted.
-      const groups: readonly (string | undefined)[] = href;
-      const value = groups[1] ?? groups[2] ?? groups[3] ?? "";
-      const closingQuote = groups[3] === undefined ? 1 : 0;
-      const start = tagStart + href.index + href[0].length - value.length - closingQuote;
-      targets.push({ start, end: start + value.length, value });
-    }
-    ANCHOR_START.lastIndex = tagEnd + 1;
-  }
+  let anchorHrefs: TWorkflowEmailLinkTarget[] | undefined;
+  const parser = new Parser(
+    {
+      onopentagname(name) {
+        // htmlparser2 can emit attributes for ignored tags (e.g. a nested form) without opening them.
+        anchorHrefs = name === "a" ? [] : undefined;
+      },
+      onattribute(name, value, quote) {
+        if (!anchorHrefs || name !== "href") return;
+        // The sanitizer keeps the first occurrence of a duplicate attribute.
+        if (mode === "validate" && anchorHrefs.length > 0) return;
+        // endIndex is just past the attribute, including its closing quote when present.
+        const end = parser.endIndex - (quote ? 1 : 0);
+        anchorHrefs.push({ start: end - value.length, end, value });
+      },
+      onopentag() {
+        // Wait for the complete opening tag so an unfinished anchor contributes no target.
+        if (anchorHrefs) targets.push(...anchorHrefs);
+        anchorHrefs = undefined;
+      },
+    },
+    // Recall tokens are replaced in the original HTML, before the sanitizer decodes entities.
+    { decodeEntities: false }
+  );
+  parser.end(html);
   return targets;
+};
+
+/** The first href of each anchor is the one that sets its destination. */
+export const findWorkflowEmailLinkTargets = (html: string): TWorkflowEmailLinkTarget[] =>
+  parseEmailLinkTargets(html, "validate");
+
+/** Even in an ignored duplicate href, inserting a whole anchor would break the author's link text. */
+export const createWorkflowEmailLinkTargetCheck = (html: string) => {
+  const targets = parseEmailLinkTargets(html, "render");
+  return (position: number) => targets.some((target) => position >= target.start && position < target.end);
 };
 
 const RECALL_TOKEN_START = "#recall:";
@@ -205,9 +217,7 @@ export const renderWorkflowEmailBody = (
     budget = createWorkflowTextBudget(undefined, { html: true }),
   }: Readonly<{ responseLink?: string; budget?: TWorkflowInsertBudget }> = {}
 ): string => {
-  const targets = findWorkflowEmailLinkTargets(template);
-  const isInTarget = (position: number) =>
-    targets.some((target) => position >= target.start && position < target.end);
+  const isInTarget = createWorkflowEmailLinkTargetCheck(template);
   const readTokenText = createWorkflowTokenTextReader(context);
   const renderToken = (token: TPathToken): string => {
     if (token.path === WORKFLOW_RESPONSE_LINK_PATH && responseLink !== undefined) {
@@ -235,11 +245,12 @@ export const renderWorkflowEmailBody = (
   return replaceWorkflowRecallTokens(template, (token) => {
     recallHead = advanceRecallHead(recallHead, template.slice(copiedUpTo, token.start));
     copiedUpTo = token.end;
-    const [source, questionId] = token.path.split(".");
+    // `<questionId>`, or `<questionId>.<fieldId>` for one field of a form: survey recall reads both.
+    const [source, ...answerPath] = token.path.split(".");
     const isBuiltResponseLink = token.path === WORKFLOW_RESPONSE_LINK_PATH && responseLink !== undefined;
     if (source === "response" && !isBuiltResponseLink) {
       // The author's own tag for survey recall, which it is meant to read.
-      const tag = `${RECALL_TOKEN_START}${questionId}/fallback:${token.rawFallback}#`;
+      const tag = `${RECALL_TOKEN_START}${answerPath.join(".")}/fallback:${token.rawFallback}#`;
       recallHead = advanceRecallHead(recallHead, tag);
       return tag;
     }

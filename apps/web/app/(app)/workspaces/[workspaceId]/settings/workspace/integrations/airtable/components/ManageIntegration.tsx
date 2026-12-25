@@ -30,7 +30,7 @@ interface ManageIntegrationProps {
   airtableArray: TIntegrationItem[];
   locale: TUserLocale;
   showReconnectButton: boolean;
-  handleAirtableAuthorization: () => Promise<void>;
+  handleAirtableAuthorization: () => void;
 }
 
 export const ManageIntegration = ({

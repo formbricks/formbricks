@@ -28,6 +28,7 @@ describe("parseAndValidateJsonBody", () => {
     }
 
     expect(result.issue).toBe("invalid_json");
+    expect(result.logError).toEqual({ errName: "SyntaxError", errStack: expect.any(String) });
     expect(result.details).toEqual({
       error: expect.any(String),
     });

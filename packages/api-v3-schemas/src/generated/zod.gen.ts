@@ -1,6 +1,6 @@
 // GENERATED FILE — do not edit. Source of truth: docs/api-v3-reference/src/ (bundled to openapi.yml).
 // Regenerate with `pnpm api:v3:schemas`; CI verifies freshness with `pnpm api:v3:schemas:check`.
-// Scope: V3 Taxonomy, V3 Knowledge Graphs, V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts, V3 Contact Attribute Keys, V3 Survey Invites — see packages/api-v3-schemas/scripts/adopted.ts.
+// Scope: V3 Taxonomy, V3 Knowledge Graphs, V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts, V3 Contact Attribute Keys, V3 Distributions, V3 Survey Invites — see packages/api-v3-schemas/scripts/adopted.ts.
 import * as z from "zod";
 
 export const zGenerateTaxonomyRequest = z.strictObject({
@@ -151,8 +151,12 @@ export const zProblem = z.object({
       "custom_css_plan_required",
       "dashboard_access_plan_required",
       "dashboards_plan_required",
+      "distribution_archived",
+      "distribution_has_responses",
+      "distribution_slug_taken",
       "forbidden",
       "internal_server_error",
+      "invalid_distribution_state",
       "invalid_invite_state",
       "invalid_workflow_state",
       "member_attribute_key_in_use",
@@ -160,14 +164,21 @@ export const zProblem = z.object({
       "not_authenticated",
       "not_found",
       "payload_too_large",
+      "popup_has_linked_creatives",
+      "pretty_urls_not_available",
       "projection_pending",
       "segment_in_use",
       "segment_title_taken",
       "service_unavailable",
+      "spam_protection_not_enabled",
       "stored_survey_invalid",
       "survey_archived",
+      "survey_collaborator_limit_reached",
+      "survey_collaborators_refused",
       "survey_has_linked_creatives",
+      "survey_link_not_removable",
       "survey_not_workspace_visible",
+      "survey_visibility_changed",
       "too_many_requests",
       "unprocessable_content",
       "unsupported_media_type",
@@ -414,7 +425,159 @@ export const zLocaleCode = z.string().regex(/^[a-z]{2}(?:-[A-Z][a-z]{3})?-[A-Z]{
 export type LocaleCodeZodType = z.infer<typeof zLocaleCode>;
 
 /**
- * Read from the invite's timestamps; when several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
+ * The kind of creative, which fixes its `content` and `styling` shape. A `feedbackButton` is a tab on an edge of the page that always opens its Destination; a `banner` is a bar across the top or bottom of the page with a message and an optional button; a `popup` is a dialog in the middle of the page, over a backdrop, built from Sections, that holds one survey or one button. Fixed at creation: it can never change. New values may be added.
+ */
+export const zCreativeType = z.enum(["feedbackButton", "banner", "popup"]);
+
+export type CreativeTypeZodType = z.infer<typeof zCreativeType>;
+
+/**
+ * Only an `active` distribution's link takes responses. A `draft` link shows the survey as not open yet; a `paused` one shows it as paused, and an `archived` one says the link is no longer in use.
+ *
+ * Moves: publish (`draft` → `active`), pause (`active` → `paused`), resume (`paused` → `active`), archive (`active` or `paused` → `archived`) and unarchive (`archived` → `paused`). A draft is deleted, not archived. The survey's own status still wins: a paused or completed survey stops every distribution.
+ *
+ */
+export const zDistributionStatus = z.enum(["draft", "active", "paused", "archived"]);
+
+export type DistributionStatusZodType = z.infer<typeof zDistributionStatus>;
+
+/**
+ * The kind of distribution. Every kind has its own link, `/s/{id}`. Only a `link` holds survey invites and can be set to take answers only from people with an invite. The type can't change after create.
+ */
+export const zDistributionType = z.enum(["link", "qr_code", "social_post", "website_embed", "email_embed"]);
+
+export type DistributionTypeZodType = z.infer<typeof zDistributionType>;
+
+/**
+ * Who may answer through the distribution's own link: `anyone` with the link, or `invite_only`, where the link itself takes no responses and only the Link's invite links do. `invite_only` is for a `link` distribution only.
+ */
+export const zDistributionAccess = z.enum(["anyone", "invite_only"]);
+
+export type DistributionAccessZodType = z.infer<typeof zDistributionAccess>;
+
+/**
+ * Spam protection with reCAPTCHA v3 on this distribution's link. Turning it on needs spam protection on the organization's plan and reCAPTCHA keys on the instance (**403** `spam_protection_not_enabled`).
+ */
+export const zDistributionRecaptcha = z.strictObject({
+  enabled: z.boolean(),
+  threshold: z.number().gte(0.1).lte(0.9),
+});
+
+export type DistributionRecaptchaZodType = z.infer<typeof zDistributionRecaptcha>;
+
+/**
+ * How the distribution's link looks when it is shared (its link preview). `title` and `description` are maps keyed by the survey's language codes, like the survey's own text; a key that isn't one of the survey's languages answers **422**, and the default language's key is required whenever a map is sent. A field left out falls back to the survey's name and description.
+ */
+export const zDistributionShareCard = z.strictObject({
+  title: z.record(z.string(), z.string().max(200)).optional(),
+  description: z.record(z.string(), z.string().max(500)).optional(),
+  ogImage: z.string().max(2048).optional(),
+});
+
+export type DistributionShareCardZodType = z.infer<typeof zDistributionShareCard>;
+
+/**
+ * The distribution's numbers since it was made. The Survey link's also count displays, responses and invites stored before distributions existed, and any that name no distribution.
+ */
+export const zDistributionStats = z.strictObject({
+  opens: z.int().gte(0),
+  responses: z.int().gte(0),
+  completedResponses: z.int().gte(0),
+  completionRate: z.number().gte(0),
+  invites: z.int().gte(0),
+});
+
+export type DistributionStatsZodType = z.infer<typeof zDistributionStats>;
+
+/**
+ * One way a link survey is shared, with its own link, settings and numbers. Every link survey has one Survey link (`isSurveyLink`), made with the survey: it keeps the address `/s/{surveyId}`, can be renamed, changed and paused, and can never be archived or deleted.
+ *
+ * A PIN is never returned: `hasPin` says whether one is set.
+ *
+ */
+export const zDistribution = z.strictObject({
+  id: z.cuid2(),
+  surveyId: z.cuid2(),
+  name: z.string(),
+  type: zDistributionType,
+  status: zDistributionStatus,
+  isSurveyLink: z.boolean(),
+  link: z.url(),
+  access: zDistributionAccess,
+  hasPin: z.boolean(),
+  isVerifyEmailEnabled: z.boolean(),
+  recaptcha: zDistributionRecaptcha.nullable(),
+  shareCard: zDistributionShareCard,
+  slug: z.string().nullable(),
+  stats: zDistributionStats,
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+
+export type DistributionZodType = z.infer<typeof zDistribution>;
+
+/**
+ * A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
+ */
+export const zCountedListMeta = z.strictObject({
+  limit: z.int().gte(1),
+  nextCursor: z.string().nullable(),
+  totalCount: z.int().gte(0).nullable(),
+});
+
+export type CountedListMetaZodType = z.infer<typeof zCountedListMeta>;
+
+/**
+ * A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, the survey's own share card, no pretty URL.
+ *
+ */
+export const zCreateDistributionRequest = z.strictObject({
+  name: z.string().min(1).max(100),
+  type: zDistributionType,
+  access: zDistributionAccess.optional(),
+  pin: z
+    .string()
+    .regex(/^[0-9]{4}$/)
+    .nullish(),
+  isVerifyEmailEnabled: z.boolean().optional(),
+  recaptcha: zDistributionRecaptcha.nullish(),
+  shareCard: zDistributionShareCard.optional(),
+  slug: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[a-z0-9-]+$/)
+    .nullish(),
+});
+
+export type CreateDistributionRequestZodType = z.infer<typeof zCreateDistributionRequest>;
+
+/**
+ * What to change; a field left out stays as it is, and `shareCard` is replaced as a whole. Changes to an active distribution apply to its link at once. The type and the status don't change here: the status moves through the publish, pause, resume, archive and unarchive actions.
+ */
+export const zPatchDistributionRequest = z.strictObject({
+  name: z.string().min(1).max(100).optional(),
+  access: zDistributionAccess.optional(),
+  pin: z
+    .string()
+    .regex(/^[0-9]{4}$/)
+    .nullish(),
+  isVerifyEmailEnabled: z.boolean().optional(),
+  recaptcha: zDistributionRecaptcha.nullish(),
+  shareCard: zDistributionShareCard.optional(),
+  slug: z
+    .string()
+    .min(1)
+    .max(100)
+    .regex(/^[a-z0-9-]+$/)
+    .nullish(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type PatchDistributionRequestZodType = z.infer<typeof zPatchDistributionRequest>;
+
+/**
+ * Stored with the invite and changed together with the timestamp that changes it, except `expired`, which is read from `expiresAt`: a `created`, `opened` or `started` invite whose expiry has passed is `expired`. When several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
  *
  */
 export const zSurveyInviteStatus = z.enum([
@@ -444,6 +607,7 @@ export type SurveyInviteEmbeddedDataZodType = z.infer<typeof zSurveyInviteEmbedd
 export const zSurveyInviteBase = z.object({
   id: z.cuid2(),
   surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
   status: zSurveyInviteStatus,
   link: z.string().nullable(),
   externalReference: z.string().nullable(),
@@ -468,6 +632,7 @@ export type SurveyInviteBaseZodType = z.infer<typeof zSurveyInviteBase>;
 export const zSurveyInvite = z.strictObject({
   id: z.cuid2(),
   surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
   status: zSurveyInviteStatus,
   link: z.string().nullable(),
   externalReference: z.string().nullable(),
@@ -485,17 +650,6 @@ export const zSurveyInvite = z.strictObject({
 });
 
 export type SurveyInviteZodType = z.infer<typeof zSurveyInvite>;
-
-/**
- * A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
- */
-export const zCountedListMeta = z.strictObject({
-  limit: z.int().gte(1),
-  nextCursor: z.string().nullable(),
-  totalCount: z.int().gte(0).nullable(),
-});
-
-export type CountedListMetaZodType = z.infer<typeof zCountedListMeta>;
 
 /**
  * The contact the invite's response is tied to, named by exactly one of its ID, email or user ID. Email and user ID are looked up in the workspace's contact directory. Needs the contacts licence: a call in which any row names a contact answers **403** without it.
@@ -534,6 +688,7 @@ export type CreateSurveyInviteRowZodType = z.infer<typeof zCreateSurveyInviteRow
  *
  */
 export const zCreateSurveyInvitesRequest = z.strictObject({
+  distributionId: z.cuid2(),
   invites: z.array(zCreateSurveyInviteRow).min(1),
   onContactNotFound: z.enum(["reject", "createWithoutContact"]).optional().default("reject"),
 });
@@ -546,6 +701,7 @@ export type CreateSurveyInvitesRequestZodType = z.infer<typeof zCreateSurveyInvi
 export const zCreatedSurveyInvite = z.strictObject({
   id: z.cuid2(),
   surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
   status: zSurveyInviteStatus,
   link: z.string().nullable(),
   externalReference: z.string().nullable(),
@@ -631,6 +787,7 @@ export const zResponseAnswerBase = z.object({
     "ranking",
     "contactInfo",
     "signature",
+    "formFields",
   ]),
   elementLabel: z.string(),
   durationSeconds: z.number().gte(0).lte(86400).optional(),
@@ -864,11 +1021,33 @@ export const zResponseAnswerComposite = z.strictObject({
 export type ResponseAnswerCompositeZodType = z.infer<typeof zResponseAnswerComposite>;
 
 /**
+ * Answer to a `formFields` element. Stored as an object keyed by form field id, so reordering or relabelling a field never moves an answer. `match` is `exact` or `unmatched`.
+ */
+export const zResponseAnswerFormFields = z.strictObject({
+  position: z.int().gte(1),
+  elementId: z.string(),
+  elementType: z.enum(["formFields"]),
+  elementLabel: z.string(),
+  durationSeconds: z.number().gte(0).lte(86400).optional(),
+  fields: z.array(
+    z.strictObject({
+      fieldId: z.string(),
+      fieldCode: z.string().nullable(),
+      fieldLabel: z.string(),
+      valueText: z.string(),
+      match: zResponseValueMatch,
+    })
+  ),
+});
+
+export type ResponseAnswerFormFieldsZodType = z.infer<typeof zResponseAnswerFormFields>;
+
+/**
  * One answer, carrying the element's id, its label, its type and its value. `elementType` selects the shape: switch on it rather than probing for which value field is present.
  *
  * Answers are a **typed array**, not a map keyed by element id, because a consumer holding only a response would otherwise see bare ids and have to fetch the survey and join to learn what was asked — a join that is easy to get wrong and that agent clients cannot make cheaply. The array also separates answers from hidden fields and variables, which the stored representation mixes into one flat map. Non-answer data lives in `embeddedData[]`.
  *
- * Several element types share a value shape and therefore a schema — the four numeric scales, the four choice styles, the two composites. All eighteen element types are covered.
+ * Several element types share a value shape and therefore a schema — the four numeric scales, the four choice styles, the two composites. All nineteen element types are covered.
  *
  * Only elements the respondent actually reached appear here. Data whose element has since been deleted appears in `unresolved[]` instead.
  *
@@ -884,6 +1063,7 @@ export const zResponseAnswer = z.union([
   zResponseAnswerBooking,
   zResponseAnswerMatrix,
   zResponseAnswerComposite,
+  zResponseAnswerFormFields,
 ]);
 
 export type ResponseAnswerZodType = z.infer<typeof zResponseAnswer>;
@@ -979,6 +1159,7 @@ export const zResponseBase = z.object({
   language: z.string().nullable(),
   outcome: z.enum(["lowQuality"]).nullable(),
   notShown: zResponseNotShown.nullable(),
+  distributionId: z.cuid2().nullable(),
   durationSeconds: z.number().gte(0).optional(),
   resolution: zResponseResolution,
   answers: z.array(zResponseAnswer),
@@ -1007,6 +1188,7 @@ export const zResponseListItem = z.strictObject({
   language: z.string().nullable(),
   outcome: z.enum(["lowQuality"]).nullable(),
   notShown: zResponseNotShown.nullable(),
+  distributionId: z.cuid2().nullable(),
   durationSeconds: z.number().gte(0).optional(),
   resolution: zResponseResolution,
   answers: z.array(zResponseAnswer),
@@ -1206,6 +1388,7 @@ export const zResponseResource = z.strictObject({
   language: z.string().nullable(),
   outcome: z.enum(["lowQuality"]).nullable(),
   notShown: zResponseNotShown.nullable(),
+  distributionId: z.cuid2().nullable(),
   durationSeconds: z.number().gte(0).optional(),
   resolution: zResponseResolution,
   answers: z.array(zResponseAnswer),
@@ -1331,13 +1514,6 @@ export const zPatchResponseRequest = z.strictObject({
 export type PatchResponseRequestZodType = z.infer<typeof zPatchResponseRequest>;
 
 /**
- * The kind of creative, which fixes its `content` and `styling` shape. A `feedbackButton` is a tab on an edge of the page that always opens its Destination; a `banner` is a bar across the top or bottom of the page with a message and an optional button. Fixed at creation: it can never change.
- */
-export const zCreativeType = z.enum(["feedbackButton", "banner"]);
-
-export type CreativeTypeZodType = z.infer<typeof zCreativeType>;
-
-/**
  * What the creative is doing now, derived in this order: `archived` when archived; `draft` and `closed` (status `completed`) when the author said so; `closed` when the schedule's `endAt` has passed; `paused` when the author paused it; `scheduled` before the schedule's `startAt`; `paused` when its Destination survey isn't active (not `inProgress`, or archived); otherwise `active`.
  *
  */
@@ -1363,11 +1539,11 @@ export const zCreativeStatus = z.enum(["draft", "inProgress", "paused", "complet
 export type CreativeStatusZodType = z.infer<typeof zCreativeStatus>;
 
 /**
- * Why `displayStatus` differs from what `status` alone would give: `surveyNotActive` on a `paused` creative whose Destination survey isn't active ("Paused with its survey": it comes back by itself when the survey is active again), `scheduleEnded` on a `closed` creative whose `endAt` has passed, `destinationMissing` on a `paused` creative that needs a Destination (a feedback button, or a banner with a button) and has none, and `actionMissing` on a `paused` creative that shows on an action and has none. Sites never show a creative paused for either of the last two until it gets what it lacks (see `warnings`). `null` otherwise. New values may be added.
+ * Why `displayStatus` differs from what `status` alone would give: `surveyNotActive` on a `paused` creative whose Destination survey isn't active ("Paused with its survey": it comes back by itself when the survey is active again; for a Pop-up, the survey it holds or its button opens), `popupNotActive` on a `paused` creative whose Destination Pop-up isn't `active` ("Paused with its Pop-up": it comes back by itself when the Pop-up is active again), `scheduleEnded` on a `closed` creative whose `endAt` has passed, `destinationMissing` on a `paused` creative that needs a Destination (a feedback button, a banner with a button, or a Pop-up with a button) and has none, or a Pop-up whose survey item has no survey, and `actionMissing` on a `paused` creative that shows on an action and has none. Sites never show a creative paused for either of the last two until it gets what it lacks (see `warnings`). `null` otherwise. New values may be added.
  *
  */
 export const zCreativeDisplayStatusReason = z
-  .enum(["surveyNotActive", "scheduleEnded", "destinationMissing", "actionMissing"])
+  .enum(["surveyNotActive", "popupNotActive", "scheduleEnded", "destinationMissing", "actionMissing"])
   .nullable();
 
 export type CreativeDisplayStatusReasonZodType = z.infer<typeof zCreativeDisplayStatusReason>;
@@ -1407,11 +1583,24 @@ export const zCreativeLinkDestination = z.strictObject({
 export type CreativeLinkDestinationZodType = z.infer<typeof zCreativeLinkDestination>;
 
 /**
- * What the creative opens when pressed, with the read-only `opensAs`. A write takes `CreativeDestinationInput`, which carries neither `opensAs` nor `surveyName`.
+ * The Pop-up the creative opens.
+ */
+export const zCreativePopupDestination = z.strictObject({
+  type: z.enum(["popup"]),
+  popupId: z.cuid2(),
+  popupName: z.string(),
+  popupDisplayStatus: zCreativeDisplayStatus,
+});
+
+export type CreativePopupDestinationZodType = z.infer<typeof zCreativePopupDestination>;
+
+/**
+ * What the creative opens when pressed, with the read-only `opensAs`, `surveyName`, `popupName` and `popupDisplayStatus`. A write takes `CreativeDestinationInput`, which carries none of them.
  */
 export const zCreativeDestination = z.discriminatedUnion("type", [
   zCreativeSurveyDestination.extend({ type: z.literal("survey") }),
   zCreativeLinkDestination.extend({ type: z.literal("link") }),
+  zCreativePopupDestination.extend({ type: z.literal("popup") }),
 ]);
 
 export type CreativeDestinationZodType = z.infer<typeof zCreativeDestination>;
@@ -1506,14 +1695,15 @@ export const zShowConditionGroup = z.strictObject({
 export type ShowConditionGroupZodType = z.infer<typeof zShowConditionGroup>;
 
 /**
- * When the creative shows. `showOn: pageView` shows it on every page view; `showOn: action` only when one of `triggers` fires, and publishing needs at least one. `triggers` must be empty with `pageView`. A creative never falls back to every page view. `conditions` (Show when) narrows either, and `displayPercentage` (Share of visitors) shows it to that share of visitors, each decided once and kept on every page; `null` means everyone.
+ * When the creative shows. `showOn: pageView` shows it on every page view; `showOn: action` only when one of `triggers` fires, and publishing needs at least one. `triggers` must be empty with `pageView`. A creative never falls back to every page view. `showOn: creative` is for a Pop-up only: it opens only when a feedback button or a banner opens it, with empty `triggers` and `delaySeconds` 0. `conditions` (Show when) narrows `pageView` and `action`, and `displayPercentage` (Share of visitors) shows it to that share of visitors, each decided once and kept on every page; `null` means everyone.
  *
  */
 export const zCreativeDistribution = z.strictObject({
-  showOn: z.enum(["pageView", "action"]),
+  showOn: z.enum(["pageView", "action", "creative"]),
   triggers: z.array(zCreativeTrigger).max(20),
   conditions: zShowConditionGroup.nullable(),
   displayPercentage: z.number().gte(0.01).lte(100).nullable(),
+  delaySeconds: z.int().gte(0).lte(3600).optional().default(0),
 });
 
 export type CreativeDistributionZodType = z.infer<typeof zCreativeDistribution>;
@@ -1529,7 +1719,7 @@ export const zCreativeSchedule = z.strictObject({
 export type CreativeScheduleZodType = z.infer<typeof zCreativeSchedule>;
 
 /**
- * Something about the creative that needs attention; the list marks such rows with a warning icon. `destinationMissing`: it needs a Destination (a feedback button, or a banner with a button) and has none, for example after its survey was unlinked. `destinationNotAllowed`: its survey can no longer be a Destination (it became Restricted, single-use or PIN-protected), so pressing it would fail. `actionMissing`: it shows on an action but has none, so it never shows. New codes may be added.
+ * Something about the creative that needs attention; the list marks such rows with a warning icon. `destinationMissing`: it needs a Destination (a feedback button, a banner with a button, or a Pop-up with a button) and has none, or a Pop-up's survey item has no survey, for example after its survey was unlinked. `destinationNotAllowed`: its survey (for a Pop-up, also the survey it holds) can no longer be a Destination (it became Restricted, single-use or PIN-protected), so it would fail. `actionMissing`: it shows on an action but has none, so it never shows. New codes may be added.
  *
  */
 export const zCreativeWarning = z.strictObject({
@@ -1842,6 +2032,209 @@ export const zBannerCreative = z.strictObject({
 export type BannerCreativeZodType = z.infer<typeof zBannerCreative>;
 
 /**
+ * No background of its own; the Pop-up's background shows through.
+ */
+export const zPopupSectionBackgroundNone = z.strictObject({
+  type: z.enum(["none"]),
+});
+
+export type PopupSectionBackgroundNoneZodType = z.infer<typeof zPopupSectionBackgroundNone>;
+
+/**
+ * A colour background, with an optional dark value.
+ */
+export const zPopupSectionBackgroundColor = z.strictObject({
+  type: z.enum(["color"]),
+  color: zCreativeColor,
+});
+
+export type PopupSectionBackgroundColorZodType = z.infer<typeof zPopupSectionBackgroundColor>;
+
+/**
+ * A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a `data:` URL answers **422**. The file is served with the type its extension names. As a further check, every write that adds a `url` the creative did not have before, a draft included, reads its first bytes. It answers **422** when the file is missing, over 5 MB, or not a PNG, JPEG, WebP or GIF image of that type, and **502** when storage can't be reached. Only a `url` the creative already has, written exactly the same, skips the check: the same file under another spelling (relative instead of absolute) is checked again.
+ */
+export const zPopupSectionBackgroundPhoto = z.strictObject({
+  type: z.enum(["photo"]),
+  url: z.string().min(1).max(2048),
+});
+
+export type PopupSectionBackgroundPhotoZodType = z.infer<typeof zPopupSectionBackgroundPhoto>;
+
+/**
+ * A Section's background: none, a colour or a photo.
+ */
+export const zPopupSectionBackground = z.discriminatedUnion("type", [
+  zPopupSectionBackgroundNone.extend({ type: z.literal("none") }),
+  zPopupSectionBackgroundColor.extend({ type: z.literal("color") }),
+  zPopupSectionBackgroundPhoto.extend({ type: z.literal("photo") }),
+]);
+
+export type PopupSectionBackgroundZodType = z.infer<typeof zPopupSectionBackground>;
+
+/**
+ * An image. `source: brandKitLogo` shows the logo of the Pop-up's brand kit and takes `url: null`; `source: upload` shows `url`, a file uploaded to this Formbricks instance for the creative's workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL). An external URL or a `data:` URL answers **422**. The file is served with the type its extension names. As a further check, every write that adds a `url` the creative did not have before, a draft included, reads its first bytes. It answers **422** when the file is missing, over 5 MB, or not a PNG, JPEG, WebP or GIF image of that type, and **502** when storage can't be reached. Only a `url` the creative already has, written exactly the same, skips the check: the same file under another spelling (relative instead of absolute) is checked again. Publishing needs a `url` for an upload.
+ */
+export const zPopupItemImage = z.strictObject({
+  id: z.string().min(1).max(64),
+  type: z.enum(["image"]),
+  source: z.enum(["brandKitLogo", "upload"]),
+  url: z.string().min(1).max(2048).nullable(),
+  width: z.enum(["small", "medium", "full"]),
+  alt: zCreativeText.nullable(),
+});
+
+export type PopupItemImageZodType = z.infer<typeof zPopupItemImage>;
+
+/**
+ * A headline, plain text on one line.
+ */
+export const zPopupItemHeadline = z.strictObject({
+  id: z.string().min(1).max(64),
+  type: z.enum(["headline"]),
+  text: zCreativeText,
+});
+
+export type PopupItemHeadlineZodType = z.infer<typeof zPopupItemHeadline>;
+
+/**
+ * Formatted text, as a banner's message: bold, italic, underline and links. At most 2 000 characters per language across all its runs (**422** otherwise).
+ */
+export const zPopupItemText = z.strictObject({
+  id: z.string().min(1).max(64),
+  type: z.enum(["text"]),
+  text: zCreativeRichText,
+});
+
+export type PopupItemTextZodType = z.infer<typeof zPopupItemText>;
+
+/**
+ * Where the survey the Pop-up holds runs, from its first card to its ending. The survey must be an Intercept survey (`type: app`) of the creative's workspace, visible to the whole workspace, and neither single-use nor PIN-protected (**422** otherwise). `null` while none is chosen; publishing needs one. A Pop-up with a survey item has no `destination`.
+ */
+export const zPopupItemSurvey = z.strictObject({
+  id: z.string().min(1).max(64),
+  type: z.enum(["survey"]),
+  surveyId: z.cuid2().nullable(),
+  surveyName: z.string().nullish(),
+});
+
+export type PopupItemSurveyZodType = z.infer<typeof zPopupItemSurvey>;
+
+/**
+ * A button that opens the creative's `destination`, a survey or a link. Publishing needs a default-language label and a `destination`.
+ */
+export const zPopupItemButton = z.strictObject({
+  id: z.string().min(1).max(64),
+  type: z.enum(["button"]),
+  label: zCreativeText,
+});
+
+export type PopupItemButtonZodType = z.infer<typeof zPopupItemButton>;
+
+/**
+ * One content item of a Section: an image, a headline, a text, the survey the Pop-up holds or its button. `id` is unique among the Pop-up's Sections and content items.
+ */
+export const zPopupItem = z.discriminatedUnion("type", [
+  zPopupItemImage.extend({ type: z.literal("image") }),
+  zPopupItemHeadline.extend({ type: z.literal("headline") }),
+  zPopupItemText.extend({ type: z.literal("text") }),
+  zPopupItemSurvey.extend({ type: z.literal("survey") }),
+  zPopupItemButton.extend({ type: z.literal("button") }),
+]);
+
+export type PopupItemZodType = z.infer<typeof zPopupItem>;
+
+/**
+ * A band of a Pop-up that holds its content items, one above the other. Sections stack and do not nest.
+ */
+export const zPopupSection = z.strictObject({
+  id: z.string().min(1).max(64),
+  background: zPopupSectionBackground,
+  contentPosition: z.enum(["left", "middle", "right"]),
+  contentBackground: zCreativeColor.nullable(),
+  items: z.array(zPopupItem).min(0).max(10),
+});
+
+export type PopupSectionZodType = z.infer<typeof zPopupSection>;
+
+/**
+ * What a Pop-up shows: Sections stacked one above the other, each holding content items. A Pop-up holds at most one `survey` item or at most one `button` item, never both (**422** otherwise). Publishing needs at least one content item and a default-language `headline` item or `accessibleName`.
+ */
+export const zPopupContent = z.strictObject({
+  accessibleName: zCreativeText.nullable(),
+  sections: z.array(zPopupSection).min(1).max(10),
+});
+
+export type PopupContentZodType = z.infer<typeof zPopupContent>;
+
+/**
+ * The Pop-up's custom styles. With `customStyles` off the frame follows its brand kit (the survey card's look); the values below are then kept but not applied. With it on, each value overrides the kit's; `null` keeps the kit's value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. The Pop-up's button always looks like the kit's survey button.
+ *
+ */
+export const zPopupTheme = z.strictObject({
+  customStyles: z.boolean(),
+  backgroundColor: zCreativeColor.nullable(),
+  textColor: zCreativeColor.nullable(),
+  borderColor: zCreativeColor.nullable(),
+  borderRadius: z.int().gte(0).lte(100).nullable(),
+  padding: zCreativePadding,
+  pageFont: z.boolean().nullish(),
+  customCss: zCustomCssInput.nullish(),
+});
+
+export type PopupThemeZodType = z.infer<typeof zPopupTheme>;
+
+/**
+ * A Pop-up's brand kit, size, backdrop and custom styles. The width, the backdrop and `closeOnClickOutside` apply whether or not custom styles are on.
+ */
+export const zPopupStyling = z.strictObject({
+  brandKitId: z.cuid2().optional(),
+  width: z.int().gte(320).lte(1200),
+  overlay: z.enum(["none", "light", "dark"]),
+  overlayColor: z
+    .string()
+    .regex(/^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$/)
+    .nullable(),
+  overlayOpacity: z.int().gte(10).lte(100).nullable(),
+  closeOnClickOutside: z.boolean(),
+  theme: zPopupTheme,
+});
+
+export type PopupStylingZodType = z.infer<typeof zPopupStyling>;
+
+/**
+ * A Pop-up.
+ */
+export const zPopupCreative = z.strictObject({
+  id: z.cuid2(),
+  workspaceId: z.cuid2(),
+  name: z.string(),
+  type: z.enum(["popup"]),
+  status: zCreativeStatus,
+  displayStatus: zCreativeDisplayStatus,
+  displayStatusReason: zCreativeDisplayStatusReason,
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+  publishedAt: z.iso.datetime({ offset: true }).nullable(),
+  archivedAt: z.iso.datetime({ offset: true }).nullable(),
+  creator: z
+    .strictObject({
+      name: z.string(),
+    })
+    .nullable(),
+  defaultLanguage: zLocaleCode,
+  languages: z.array(zCreativeLanguage),
+  autoSelectLanguage: z.boolean().nullable(),
+  destination: zCreativeDestination.nullable(),
+  distribution: zCreativeDistribution,
+  schedule: zCreativeSchedule,
+  warnings: z.array(zCreativeWarning),
+  content: zPopupContent,
+  styling: zPopupStyling,
+});
+
+export type PopupCreativeZodType = z.infer<typeof zPopupCreative>;
+
+/**
  * A creative: a page element the web SDK renders on the customer's site next to surveys, with its own content, look, display rules and schedule. `type` selects the `content` and `styling` shape: switch on it.
  *
  * The writable groups are `name`, `status`, `defaultLanguage` with `languages`, `autoSelectLanguage`, `content`, `styling`, `destination`, `distribution` and `schedule`; a `PATCH` replaces each group it sends as a whole. `displayStatus`, `displayStatusReason`, `warnings`, the timestamps, `creator` and `destination.opensAs` are read-only.
@@ -1850,6 +2243,7 @@ export type BannerCreativeZodType = z.infer<typeof zBannerCreative>;
 export const zCreativeResource = z.discriminatedUnion("type", [
   zFeedbackButtonCreative.extend({ type: z.literal("feedbackButton") }),
   zBannerCreative.extend({ type: z.literal("banner") }),
+  zPopupCreative.extend({ type: z.literal("popup") }),
 ]);
 
 export type CreativeResourceZodType = z.infer<typeof zCreativeResource>;
@@ -1900,11 +2294,22 @@ export const zCreativeLinkDestinationInput = z.strictObject({
 export type CreativeLinkDestinationInputZodType = z.infer<typeof zCreativeLinkDestinationInput>;
 
 /**
- * What the creative opens when pressed: a survey or a link. A creative opens exactly one Destination; many creatives may open the same survey.
+ * Open a Pop-up. Only a feedback button or a banner can open one; it must be a Pop-up of the creative's workspace, not archived and not the creative itself (**422** otherwise). A press always opens it, whatever its own show rules say.
+ */
+export const zCreativePopupDestinationInput = z.strictObject({
+  type: z.enum(["popup"]),
+  popupId: z.cuid2(),
+});
+
+export type CreativePopupDestinationInputZodType = z.infer<typeof zCreativePopupDestinationInput>;
+
+/**
+ * What the creative opens when pressed: a survey, a link or, for a feedback button or a banner, a Pop-up. A creative opens exactly one Destination; many creatives may open the same survey or Pop-up. A Pop-up's Destination is what its button opens: a survey or a link, never a Pop-up.
  */
 export const zCreativeDestinationInput = z.discriminatedUnion("type", [
   zCreativeSurveyDestinationInput.extend({ type: z.literal("survey") }),
   zCreativeLinkDestinationInput.extend({ type: z.literal("link") }),
+  zCreativePopupDestinationInput.extend({ type: z.literal("popup") }),
 ]);
 
 export type CreativeDestinationInputZodType = z.infer<typeof zCreativeDestinationInput>;
@@ -1980,11 +2385,36 @@ export const zCreateBannerCreativeRequest = z.strictObject({
 export type CreateBannerCreativeRequestZodType = z.infer<typeof zCreateBannerCreativeRequest>;
 
 /**
+ * Create a Pop-up.
+ */
+export const zCreatePopupCreativeRequest = z.strictObject({
+  workspaceId: z.cuid2(),
+  name: z.string().min(1).max(255),
+  type: z.enum(["popup"]),
+  status: z.enum(["draft", "inProgress", "paused", "completed"]).optional().default("draft"),
+  defaultLanguage: z
+    .string()
+    .regex(/^[a-z]{2}(?:-[A-Z][a-z]{3})?-[A-Z]{2}$/)
+    .optional()
+    .default("en-US"),
+  languages: z.array(zCreativeLanguageInput).max(50).optional(),
+  autoSelectLanguage: z.boolean().nullish().default(null),
+  destination: zCreativeDestinationInput.nullish(),
+  distribution: zCreativeDistribution.optional(),
+  schedule: zCreativeSchedule.optional(),
+  content: zPopupContent.optional(),
+  styling: zPopupStyling.optional(),
+});
+
+export type CreatePopupCreativeRequestZodType = z.infer<typeof zCreatePopupCreativeRequest>;
+
+/**
  * A new creative. `type` selects the `content` and `styling` shape and can never change afterwards. Unknown fields are rejected with **400**.
  */
 export const zCreateCreativeRequest = z.discriminatedUnion("type", [
   zCreateFeedbackButtonCreativeRequest.extend({ type: z.literal("feedbackButton") }),
   zCreateBannerCreativeRequest.extend({ type: z.literal("banner") }),
+  zCreatePopupCreativeRequest.extend({ type: z.literal("popup") }),
 ]);
 
 export type CreateCreativeRequestZodType = z.infer<typeof zCreateCreativeRequest>;
@@ -2021,8 +2451,8 @@ export const zPatchCreativeRequest = z.strictObject({
   defaultLanguage: zLocaleCode.optional(),
   languages: z.array(zCreativeLanguageInput).max(50).optional(),
   autoSelectLanguage: z.boolean().nullish(),
-  content: z.union([zFeedbackButtonContent, zBannerContent]).optional(),
-  styling: z.union([zFeedbackButtonStyling, zBannerStyling]).optional(),
+  content: z.union([zFeedbackButtonContent, zBannerContent, zPopupContent]).optional(),
+  styling: z.union([zFeedbackButtonStyling, zBannerStyling, zPopupStyling]).optional(),
   destination: zCreativeDestinationInput.nullish(),
   distribution: zCreativeDistribution.optional(),
   schedule: zCreativeSchedule.optional(),
@@ -2175,7 +2605,7 @@ export const zContactDirectoryTargetedSurvey = z.strictObject({
 export type ContactDirectoryTargetedSurveyZodType = z.infer<typeof zContactDirectoryTargetedSurvey>;
 
 /**
- * One linked workspace's surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can't read elsewhere (in a workspace you have no read access to, or a restricted survey you don't own) is never listed or named; it is only counted, in `hiddenCount`.
+ * One linked workspace's surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can't read elsewhere (in a workspace you have no read access to, or a restricted survey not shared with you) is never listed or named; it is only counted, in `hiddenCount`.
  */
 export const zContactDirectoryWorkspaceTargetedSurveys = z.strictObject({
   workspaceId: z.cuid2(),
@@ -2542,6 +2972,13 @@ export const zCursorQuery = z.string();
 export type CursorQueryZodType = z.infer<typeof zCursorQuery>;
 
 /**
+ * Distribution identifier. A distribution of another survey, and an id that does not exist, answer **403** like a survey the caller can't see.
+ */
+export const zDistributionIdPath = z.cuid2();
+
+export type DistributionIdPathZodType = z.infer<typeof zDistributionIdPath>;
+
+/**
  * Only records created at or after this instant (**inclusive**). Mutually exclusive with `filter[createdAt][gt]` — sending both is a **400**.
  */
 export const zCreatedAtGteQuery = z.iso.datetime({ offset: true });
@@ -2759,6 +3196,93 @@ export type GetFeedbackRecordTopicAssignmentsV3QueryZodType = z.infer<
   typeof zGetFeedbackRecordTopicAssignmentsV3Query
 >;
 
+export const zGetSurveyDistributionsV3Path = z.object({
+  surveyId: z.cuid2(),
+});
+
+export type GetSurveyDistributionsV3PathZodType = z.infer<typeof zGetSurveyDistributionsV3Path>;
+
+export const zGetSurveyDistributionsV3Query = z.object({
+  limit: z.int().gte(1).lte(250).optional().default(50),
+  cursor: z.string().optional(),
+  "filter[status][in]": z.array(zDistributionStatus).optional(),
+  "filter[type][in]": z.array(zDistributionType).optional(),
+  sortBy: z.enum(["createdAt", "-createdAt"]).optional().default("createdAt"),
+  includeTotalCount: z.boolean().optional().default(false),
+});
+
+export type GetSurveyDistributionsV3QueryZodType = z.infer<typeof zGetSurveyDistributionsV3Query>;
+
+export const zCreateSurveyDistributionV3Body = zCreateDistributionRequest;
+
+export type CreateSurveyDistributionV3BodyZodType = z.infer<typeof zCreateSurveyDistributionV3Body>;
+
+export const zCreateSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+});
+
+export type CreateSurveyDistributionV3PathZodType = z.infer<typeof zCreateSurveyDistributionV3Path>;
+
+export const zDeleteSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type DeleteSurveyDistributionV3PathZodType = z.infer<typeof zDeleteSurveyDistributionV3Path>;
+
+export const zGetSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type GetSurveyDistributionV3PathZodType = z.infer<typeof zGetSurveyDistributionV3Path>;
+
+export const zUpdateSurveyDistributionV3Body = zPatchDistributionRequest;
+
+export type UpdateSurveyDistributionV3BodyZodType = z.infer<typeof zUpdateSurveyDistributionV3Body>;
+
+export const zUpdateSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type UpdateSurveyDistributionV3PathZodType = z.infer<typeof zUpdateSurveyDistributionV3Path>;
+
+export const zPublishSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type PublishSurveyDistributionV3PathZodType = z.infer<typeof zPublishSurveyDistributionV3Path>;
+
+export const zPauseSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type PauseSurveyDistributionV3PathZodType = z.infer<typeof zPauseSurveyDistributionV3Path>;
+
+export const zResumeSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type ResumeSurveyDistributionV3PathZodType = z.infer<typeof zResumeSurveyDistributionV3Path>;
+
+export const zArchiveSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type ArchiveSurveyDistributionV3PathZodType = z.infer<typeof zArchiveSurveyDistributionV3Path>;
+
+export const zUnarchiveSurveyDistributionV3Path = z.object({
+  surveyId: z.cuid2(),
+  distributionId: z.cuid2(),
+});
+
+export type UnarchiveSurveyDistributionV3PathZodType = z.infer<typeof zUnarchiveSurveyDistributionV3Path>;
+
 export const zGetSurveyInvitesV3Path = z.object({
   surveyId: z.cuid2(),
 });
@@ -2770,6 +3294,7 @@ export const zGetSurveyInvitesV3Query = z.object({
   cursor: z.string().optional(),
   "filter[status][in]": z.array(zSurveyInviteStatus).optional(),
   "filter[externalReference][in]": z.array(z.string()).optional(),
+  distributionId: z.cuid2().optional(),
   contactId: z.cuid2().optional(),
   workflowId: z.cuid2().optional(),
   "filter[createdAt][gte]": z.iso.datetime({ offset: true }).optional(),
@@ -2919,6 +3444,7 @@ export const zGetCreativesV3Query = z.object({
   "filter[type][in]": z.array(zCreativeType).optional(),
   "filter[displayStatus][in]": z.array(zCreativeDisplayStatus).optional(),
   surveyId: z.cuid2().optional(),
+  popupId: z.cuid2().optional(),
   sortBy: z.enum(["updatedAt", "createdAt", "name"]).optional().default("updatedAt"),
 });
 

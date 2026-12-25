@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import { UNKNOWN_AUTH_PATH_LABEL, createAuthPathLabeller } from "./better-auth-path-label";
 
 // Mirrors the real registry's shape: literal endpoints plus the four routes better-auth@1.6.23
@@ -114,17 +115,10 @@ describe("createAuthPathLabeller — labelling rules", () => {
     // Regression guard for the super-linear `replace(/\/+$/, "")` this file used to trim with: the
     // greedy `\/+` was unanchored at the start, so on a slash run not followed by end-of-string the
     // engine retried from every offset — O(N^2) on a value taken straight from the request URL.
-    // At this size the old form took ~2.8s locally against ~0.004ms for the reverse scan, so the
-    // budget below is a >5x margin over the slowest plausible CI machine and nowhere near the
-    // regressed cost.
-    const pathological = `https://app.formbricks.com/api/auth/${"/".repeat(100_000)}x`;
+    const pathological = (slashes: number) => `https://app.formbricks.com/api/auth/${"/".repeat(slashes)}x`;
 
-    const startedAt = performance.now();
-    const result = label(pathological);
-    const elapsedMs = performance.now() - startedAt;
-
-    expect(result).toBe(UNKNOWN_AUTH_PATH_LABEL);
-    expect(elapsedMs).toBeLessThan(500);
+    expect(label(pathological(100_000))).toBe(UNKNOWN_AUTH_PATH_LABEL);
+    expect(costGrowth(pathological, label, 32_000)).toBeLessThan(LINEAR_COST_GROWTH);
   });
 
   test("trailing-slash trimming matches the regex it replaced, including the edge shapes", () => {

@@ -58,6 +58,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   // A system queue of cleanup work (Hub records, storage files) left by deletes; no user reads it.
   DeletionCleanup: "authentication_or_application",
   Display: "parent_derived_or_data_integrity",
+  // A survey's distributions are authorized through their survey, like survey invites.
+  Distribution: "parent_derived_or_data_integrity",
   EmbeddedData: "parent_derived_or_data_integrity",
   // A workspace's display names for its imported fields (ENG-7323); written behind the workspace's
   // read-write Dashboards check, read with the workspace's charts.
@@ -70,6 +72,7 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   FeedbackSource: "parent_derived_or_data_integrity",
   FeedbackSourceFieldMapping: "parent_derived_or_data_integrity",
   FeedbackSourceFormbricksMapping: "parent_derived_or_data_integrity",
+  FeedbackSourceSurveyScope: "parent_derived_or_data_integrity",
   // The instance-setup marker (ENG-7313): one system row, written by the first sign-up, read by nobody.
   InstanceSetup: "authentication_or_application",
   Integration: "workspace_inherited_resource",
@@ -122,6 +125,9 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   SurveyLanguage: "parent_derived_or_data_integrity",
   SurveyQuota: "parent_derived_or_data_integrity",
   SurveyTrigger: "parent_derived_or_data_integrity",
+  // Who a survey is shared with (ADR-0117), managed through the survey's `change_visibility`.
+  SurveyTeamCollaborator: "relationship_or_grant_source",
+  SurveyUserCollaborator: "relationship_or_grant_source",
   Tag: "workspace_inherited_resource",
   TaxonomyContextDelivery: "parent_derived_or_data_integrity",
   TaxonomyContextDeliveryCursor: "authentication_or_application",
@@ -168,6 +174,8 @@ export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   dashboard: "direct_authorization_resource",
   dashboardPage: "direct_authorization_resource",
   dashboardWidget: "parent_derived_or_data_integrity",
+  // Authorized through the distribution's survey, like its Prisma model above.
+  distribution: "parent_derived_or_data_integrity",
   // Every write to a shared Embedded Data field is authorized as `workspace.read` / `workspace.write`
   // against the workspace resolved from the row, so the audit target inherits from the workspace even
   // though the Prisma model also carries survey-owned rows.

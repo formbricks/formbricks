@@ -73,7 +73,9 @@ describe("team API client", () => {
   test("throws the server's reason, which the modal shows as it is", async () => {
     stubFetch(jsonResponse({ status: 409, detail: "Team name already exists", code: "conflict" }, 409));
 
-    const error = await createTeam({ organizationId: ORG_ID, body: { name: "Team" } }).catch((e) => e);
+    const error = await createTeam({ organizationId: ORG_ID, body: { name: "Team" } }).catch(
+      (e: unknown) => e
+    );
     expect(error).toBeInstanceOf(V3ApiError);
     expect(error).toMatchObject({ status: 409, detail: "Team name already exists" });
   });

@@ -39,7 +39,8 @@ const readRetryAfterMs = (headers: Record<string, string>): number | undefined =
 
 /**
  * Whether a try is worth repeating (ENG-7620 #3), and after how long: network errors, timeouts, 5xx and
- * 429 are; other 4xx never are. `null` means don't try again.
+ * 429 are; other 4xx never are. `null` means don't try again. `requestWithRetries` asks this only for a 429
+ * when the request carries user attributes (ENG-3728).
  */
 const retryWaitMs = (response: THttpResponse, retry: number): number | null => {
   const backoff = RETRY_WAITS_MS[retry] as number | undefined;
@@ -52,9 +53,15 @@ const retryWaitMs = (response: THttpResponse, retry: number): number | null => {
 };
 
 /** One call through the shell, repeated while `retryWaitMs` says so. SDK Core owns this rule, not the shell. */
-const requestWithRetries = async (request: Parameters<typeof httpRequest>[0]): Promise<THttpResponse> => {
+const requestWithRetries = async (
+  request: Parameters<typeof httpRequest>[0],
+  retryUnknownOutcome: boolean
+): Promise<THttpResponse> => {
   for (let retry = 0; ; retry += 1) {
     const response = await httpRequest(request);
+    // A lost response can leave an Identify write committed. A new request would resolve the
+    // public user ID again and could apply the old attributes to its new contact.
+    if (!retryUnknownOutcome && (!response.ok || response.status !== 429)) return response;
     const waitMs = retryWaitMs(response, retry);
     if (waitMs === null) return response;
     Logger.getInstance().debug(`Trying ${request.method} ${request.url} again in ${waitMs.toString()} ms`);
@@ -90,16 +97,20 @@ export const makeRequest = async <T>(
   endpoint: string,
   method: "GET" | "POST",
   data?: unknown,
-  isDebug = false
+  isDebug = false,
+  { retryUnknownOutcome = true }: { retryUnknownOutcome?: boolean } = {}
 ): Promise<Result<T, ApiErrorResponse>> => {
   const url = appUrl + endpoint;
   const body = data ? JSON.stringify(data) : undefined;
-  const response = await requestWithRetries({
-    method,
-    url: method === "GET" ? withCacheBypass(url, isDebug) : url,
-    headers: requestHeaders(body !== undefined),
-    ...(body !== undefined && { body }),
-  });
+  const response = await requestWithRetries(
+    {
+      method,
+      url: method === "GET" ? withCacheBypass(url, isDebug) : url,
+      headers: requestHeaders(body !== undefined),
+      ...(body !== undefined && { body }),
+    },
+    retryUnknownOutcome
+  );
 
   if (!response.ok) {
     return err({ ...NETWORK_ERROR, url });
@@ -162,7 +173,8 @@ export class ApiClient {
         userId: userUpdateInput.userId,
         attributes: userUpdateInput.attributes,
       },
-      this.isDebug
+      this.isDebug,
+      { retryUnknownOutcome: Object.keys(userUpdateInput.attributes ?? {}).length === 0 }
     );
   }
 

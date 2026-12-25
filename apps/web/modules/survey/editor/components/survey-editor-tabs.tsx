@@ -44,15 +44,15 @@ export const SurveyEditorTabs = ({
         icon: <SplitIcon className="size-5 rotate-90" />,
       },
       {
-        id: "styling",
-        label: t("common.styling"),
-        icon: <PaintbrushIcon className="size-5" />,
-      },
-      {
         id: "language",
         label: t("common.language"),
         icon: <Languages className="size-5" />,
         alert: hasLanguageErrors,
+      },
+      {
+        id: "styling",
+        label: t("common.styling"),
+        icon: <PaintbrushIcon className="size-5" />,
       },
       {
         id: "settings",

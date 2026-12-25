@@ -33,6 +33,8 @@ const baseSurvey = {
   singleUse: null,
   owner: { name: "Alice" },
   access: { via: "owner" as const, canManageVisibility: true },
+  collaborators: null,
+  collaboratorPermission: null,
 };
 
 function createQueryData(): { pages: TSurveyListPage[]; pageParams: (string | null)[] } {

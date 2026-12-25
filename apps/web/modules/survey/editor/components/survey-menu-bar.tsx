@@ -50,15 +50,8 @@ import {
 import { resolveSegmentToSave } from "@/modules/survey/editor/lib/temporary-segment";
 import { hasUnsavedSurveyChanges, isJustSavedBypassValid } from "@/modules/survey/editor/lib/unsaved-changes";
 import { TSurveyDraft } from "@/modules/survey/editor/types/survey";
-import { ActivateDialog } from "@/modules/survey/visibility/components/activate-dialog";
 import { CollaborateModal } from "@/modules/survey/visibility/components/collaborate-modal";
-import { useUpdateSurveyVisibility } from "@/modules/survey/visibility/hooks/use-update-survey-visibility";
-import {
-  type TActivationStep,
-  planActivation,
-  shouldAskWhoCanView,
-} from "@/modules/survey/visibility/lib/activate-flow";
-import { getRestrictedAuthor } from "@/modules/survey/visibility/lib/collaborate";
+import { shouldAskWhoCanView } from "@/modules/survey/visibility/lib/activate-flow";
 import { type TSurveyVisibilityUiGate, showVisibilityControls } from "@/modules/survey/visibility/lib/state";
 import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
@@ -69,6 +62,7 @@ import { Tooltip, TooltipProvider, TooltipRenderer, TooltipTrigger } from "@/mod
 import { saveSurvey, saveSurveyDraft } from "../lib/api-client";
 import { type TAutoSaveFailure } from "../lib/auto-save-badge";
 import { createAutoSaveInFlight } from "../lib/auto-save-in-flight";
+import { getPublishedSurveyPath } from "../lib/publish-path";
 import { createSaveAttemptOrder } from "../lib/save-attempt-order";
 import {
   type TSharedSegmentEdit,
@@ -144,8 +138,6 @@ interface SurveyMenuBarProps {
   persistedSurvey: TSurvey;
   /** Why this user can see the survey; `null` while the gate is off. */
   surveyAccess: TSurveyAccess | null;
-  /** The author's display name; `null` when the survey has no owner or the gate is off. */
-  ownerName: string | null;
   /**
    * Where the check of the survey's Custom CSS draft stands (ENG-3553). Saving and publishing are
    * blocked while it is `invalid`; the autosave sends the draft only once it is `valid` (or there is
@@ -222,7 +214,6 @@ export const SurveyMenuBar = ({
   onManualSave,
   persistedSurvey,
   surveyAccess,
-  ownerName,
   customCssValidationStatus = "empty",
   isOpenedByCreative,
   sharedSegmentEdit = null,
@@ -264,10 +255,7 @@ export const SurveyMenuBar = ({
 
   const [isActivateDialogOpen, setIsActivateDialogOpen] = useState(false);
   const [isCollaborateModalOpen, setIsCollaborateModalOpen] = useState(false);
-  const [isChangingVisibility, setIsChangingVisibility] = useState(false);
-  const updateSurveyVisibility = useUpdateSurveyVisibility();
   const canManageVisibility = showVisibilityControls(visibilityGate, surveyAccess);
-  const restrictedAuthor = getRestrictedAuthor(surveyAccess, ownerName);
 
   // Stable: the Collaborate modal runs it from an effect.
   const handleVisibilityNotEnabled = useCallback(() => {
@@ -350,7 +338,7 @@ export const SurveyMenuBar = ({
       if (hasUnsavedSurveyChanges(localSurvey, [survey, lastSavedSurveyRef.current])) {
         e.preventDefault();
         // oxlint-disable-next-line typescript/no-deprecated -- legacy Chromium shows no unload dialog without returnValue
-        return (e.returnValue = warningText);
+        e.returnValue = warningText;
       }
     };
 
@@ -460,7 +448,7 @@ export const SurveyMenuBar = ({
   // Interval-based auto-save for draft surveys (every 10 seconds)
   useEffect(() => {
     // Only set up interval for draft surveys
-    if (localSurvey.status !== "draft" || localSurvey.publishOn !== null) return;
+    if (localSurvey.status !== "draft" || localSurvey.publishOn !== null) return undefined;
 
     const runTick = async () => {
       // Skip if tab is not visible (no computation, no API calls for background tabs)
@@ -604,7 +592,7 @@ export const SurveyMenuBar = ({
     // The same comparison the server made, rendered with the editor's translated explanations; the server's
     // own sentence (English, with internal IDs) is the fallback when this one finds nothing.
     const violations = [
-      ...getPublishedLockViolations(survey, localSurvey, { unlockedOptionTexts }),
+      ...getPublishedLockViolations(persistedSurvey, localSurvey, { unlockedOptionTexts }),
       // ENG-3944: the order of a date question is locked by responses, not by the status.
       ...(responseCount > 0 ? getDateFormatLockViolations(survey, localSurvey) : []),
     ];
@@ -760,7 +748,13 @@ export const SurveyMenuBar = ({
 
       // Set flag to prevent beforeunload warning during navigation
       isSuccessfullySavedRef.current = true;
-      router.push(`${workspaceBasePath}/surveys/${localSurvey.id}/summary?success=true`);
+      router.push(
+        getPublishedSurveyPath({
+          workspaceId: workspace.id,
+          surveyId: localSurvey.id,
+          type: localSurvey.type,
+        })
+      );
     } catch (error) {
       isSurveyPublishingRef.current = false;
       setIsSurveyPublishing(false);
@@ -830,41 +824,6 @@ export const SurveyMenuBar = ({
       return;
     }
     if (isReadyToActivate()) setIsActivateDialogOpen(true);
-  };
-
-  const storeVisibilityForActivation = async (choice: TSurveyVisibility): Promise<TActivationStep> => {
-    setIsChangingVisibility(true);
-    try {
-      await updateSurveyVisibility.mutateAsync({ surveyId: localSurvey.id, visibility: choice });
-      onVisibilityChanged();
-      return planActivation(choice, { ok: true });
-    } catch (error) {
-      const step = planActivation(choice, { ok: false, error });
-      if (step.kind === "activate") {
-        // The grant is stored but not in effect yet: the survey stays restricted until it settles.
-        onVisibilityChanged();
-      } else {
-        toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
-      }
-      return step;
-    } finally {
-      setIsChangingVisibility(false);
-    }
-  };
-
-  const handleActivateConfirm = async (choice: TSurveyVisibility) => {
-    let step = planActivation(choice);
-    if (step.kind === "change_visibility") step = await storeVisibilityForActivation(step.visibility);
-
-    if (step.kind === "abort") {
-      if (step.hideControls) handleVisibilityNotEnabled();
-      return;
-    }
-    if (step.kind === "activate" && step.pending) {
-      toast.success(t("workspace.surveys.visibility.visibility_update_pending"));
-    }
-    setIsActivateDialogOpen(false);
-    await runActivation();
   };
 
   return (
@@ -1028,18 +987,20 @@ export const SurveyMenuBar = ({
             open={isCollaborateModalOpen}
             setOpen={setIsCollaborateModalOpen}
             surveyId={localSurvey.id}
-            workspaceName={workspace.name}
             onVisibilityChanged={onVisibilityChanged}
             onVisibilityNotEnabled={handleVisibilityNotEnabled}
           />
-          <ActivateDialog
+          <CollaborateModal
             open={isActivateDialogOpen}
             setOpen={setIsActivateDialogOpen}
-            workspaceName={workspace.name}
-            author={restrictedAuthor}
-            isScheduling={isPublishScheduled}
-            isSubmitting={isChangingVisibility || isSurveyPublishing}
-            onConfirm={(choice) => void handleActivateConfirm(choice)}
+            surveyId={localSurvey.id}
+            onVisibilityChanged={onVisibilityChanged}
+            onVisibilityNotEnabled={handleVisibilityNotEnabled}
+            activation={{
+              isScheduling: isPublishScheduled,
+              isActivating: isSurveyPublishing,
+              onActivate: runActivation,
+            }}
           />
         </>
       )}

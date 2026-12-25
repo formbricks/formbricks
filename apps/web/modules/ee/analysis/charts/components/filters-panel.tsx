@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { HUB_EMOTION_VALUES } from "@formbricks/types/feedback-source";
 import { FilterDateInput } from "@/modules/ee/analysis/charts/components/filter-date-input";
 import { FilterValueCombobox } from "@/modules/ee/analysis/charts/components/filter-value-combobox";
+import { TopicPairingHints } from "@/modules/ee/analysis/charts/components/topic-pairing-hint";
 import {
   BOOLEAN_DIMENSION_VALUES,
   getChartDimensionValueLabel,
@@ -11,17 +12,21 @@ import {
 import {
   CHART_FILTER_ROOT_ID,
   type TDatasetFilterFields,
+  collectValueRequiringFieldIds,
   createDefaultFilterRow,
   getAnswerOperatorOptions,
   getFilterFieldOptions,
   getFilterFieldType,
   getFilterOperatorLabel,
+  getFilterOperatorsForField,
   getLegacyBooleanFilterValueOption,
   getNpsSegmentOptions,
   getQuestionValueOptions,
+  isMultiValueTopicRule,
   toConditionGroup,
   toFilterRowUpdates,
 } from "@/modules/ee/analysis/charts/lib/filter-conditions";
+import { getTopicPairingHints } from "@/modules/ee/analysis/charts/lib/topic-fields";
 import { getAnswerBuilderQuestionId } from "@/modules/ee/analysis/lib/answer-filter";
 import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import {
@@ -44,7 +49,6 @@ import {
   EMOTIONS_DIMENSION_ID,
   VALUE_BAND_DIMENSION_ID,
   VALUE_BAND_VALUES,
-  getFilterOperatorsForType,
   getTranslatedFieldLabel,
   isSelectableValueDimension,
 } from "@/modules/ee/analysis/lib/schema-definition";
@@ -68,6 +72,8 @@ interface FiltersPanelProps {
   feedbackDirectoryId?: string | null;
   /** The dataset's embedded-data keys and answerable questions, offered as filter fields. */
   datasetFields?: TDatasetFilterFields;
+  /** The chart's measures, so a topic field that does not suit them is flagged (ENG-6990). */
+  selectedMeasures?: readonly string[];
 }
 
 const RANGE_OPERATORS = new Set(["gt", "gte", "lt", "lte"]);
@@ -95,6 +101,7 @@ export function FiltersPanel({
   workspaceId,
   feedbackDirectoryId,
   datasetFields = { embeddedFields: [], answerQuestions: [] },
+  selectedMeasures = [],
 }: Readonly<FiltersPanelProps>) {
   const { t } = useTranslation();
   const questions = datasetFields.questions ?? [];
@@ -129,6 +136,25 @@ export function FiltersPanel({
       label: getChartDimensionValueLabel(dimensionId, value, t) ?? value,
     })),
   });
+
+  const renderTopicValueInput = (
+    condition: TGenericCondition,
+    topicWorkspaceId: string,
+    topicDatasetId: string
+  ) => {
+    const value = condition.rightOperand?.value;
+    const pickedValues = Array.isArray(value) ? value.map(String) : [];
+    return (
+      <FilterValueCombobox
+        workspaceId={topicWorkspaceId}
+        feedbackDirectoryId={topicDatasetId}
+        dimension={condition.leftOperand.value}
+        multiple
+        values={pickedValues}
+        onChange={(values) => updateRow(condition.id, { values: values.length > 0 ? values : null })}
+      />
+    );
+  };
 
   const renderValueInput = (condition: TGenericCondition) => {
     const field = condition.leftOperand.value;
@@ -167,6 +193,13 @@ export function FiltersPanel({
 
     const fieldType = getFilterFieldType(field);
     const currentValue = String(condition.rightOperand?.value ?? "");
+
+    // Topics and subtopics: one or more of the dataset's current labels, so the rule keeps the records
+    // of any of them (ENG-6990).
+    if (isMultiValueTopicRule(field, operator) && workspaceId && feedbackDirectoryId) {
+      return renderTopicValueInput(condition, workspaceId, feedbackDirectoryId);
+    }
+
     const onValueChange = (value: string | null) =>
       updateRow(condition.id, { values: value ? [value] : null });
 
@@ -217,10 +250,9 @@ export function FiltersPanel({
     getOperatorOptions: (condition) =>
       getAnswerBuilderQuestionId(condition.leftOperand.value)
         ? getAnswerOperatorOptions(answerQuestionOf(condition.leftOperand.value), t)
-        : getFilterOperatorsForType(getFilterFieldType(condition.leftOperand.value)).map((operator) => ({
-            value: operator,
-            label: getFilterOperatorLabel(operator, t),
-          })),
+        : getFilterOperatorsForField(condition.leftOperand.value, datasetFields.topicFields).map(
+            (operator) => ({ value: operator, label: getFilterOperatorLabel(operator, t) })
+          ),
     getValueProps: (condition) => {
       const field = condition.leftOperand.value;
       if (field === EMOTIONS_DIMENSION_ID) {
@@ -296,6 +328,15 @@ export function FiltersPanel({
         callbacks={callbacks}
         lead="where"
       />
+      <div className="mt-2 space-y-2 empty:hidden">
+        <TopicPairingHints
+          context="filters"
+          hints={getTopicPairingHints(
+            selectedMeasures,
+            collectValueRequiringFieldIds(shownFilters, filterLogic)
+          )}
+        />
+      </div>
     </div>
   );
 }

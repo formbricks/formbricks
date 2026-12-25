@@ -109,11 +109,18 @@ test("an administrator manages business context, assignments and integration acc
     const input = dialog.getByLabel("Import JSON", { exact: true });
     await expect(input).toBeAttached();
     await input.setInputFiles({
+      name: "invalid.json",
+      mimeType: "application/json",
+      buffer: Buffer.from("{}"),
+    });
+    await expect(input).toHaveAccessibleDescription(/Choose a JSON file exported from Formbricks/);
+    await input.setInputFiles({
       name: "context.json",
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(content)),
     });
     await expandFirstSection(page);
+    await expect(input).toHaveAccessibleDescription("");
     await expect(dialog.getByLabel("Item 1 description", { exact: true })).toHaveValue("Customer sign-in 🚀");
     await saveGraph(page, "PATCH", () => dialog.getByRole("button", { name: "Save", exact: true }).click());
     await expect(dialog).toBeHidden();

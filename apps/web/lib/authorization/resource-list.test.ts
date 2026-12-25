@@ -15,6 +15,7 @@ import { recordAuthorizationDecision } from "./metrics";
 import {
   filterReadableDashboardPageIds,
   filterReadableSurveyIds,
+  filterWritableSurveyIds,
   lookupAuthorizedOrganizationIds,
   lookupAuthorizedWorkspaceIds,
   lookupAuthorizedWorkspaceIdsAmong,
@@ -34,6 +35,13 @@ vi.mock("./context", () => ({
 vi.mock("./metrics", () => ({ recordAuthorizationDecision: vi.fn() }));
 
 const lookupResources = vi.fn();
+
+const grantLookups = (held: string[], reached: string[]) =>
+  lookupResources.mockImplementation(({ subject }: { subject: { objectType: string } }) =>
+    Promise.resolve({
+      resourceIds: subject.objectType === "mcp_grant" ? reached : held,
+    })
+  );
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -136,6 +144,9 @@ describe("survey list graph confirmation", () => {
     await expect(filterReadableSurveyIds({ type: "user", id: "u1" }, ["old-survey"])).resolves.toEqual(
       new Set(["old-survey"])
     );
+    await expect(filterWritableSurveyIds({ type: "user", id: "u1" }, ["old-survey"])).resolves.toEqual(
+      new Set()
+    );
     expect(getAuthzedClient).not.toHaveBeenCalled();
   });
   test("uses visibility-aware permissions once projection is ready", async () => {
@@ -147,6 +158,11 @@ describe("survey list graph confirmation", () => {
       filterReadableSurveyIds({ type: "apiKey", id: "k1" }, ["shared", "private"])
     ).resolves.toEqual(new Set(["shared"]));
     expect(checkBulkPermissions).toHaveBeenCalledWith(expect.objectContaining({ permission: "read_v2" }));
+
+    await filterWritableSurveyIds({ type: "user", id: "u1" }, ["shared"]);
+    expect(checkBulkPermissions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ permission: "write_v2", resourceIds: ["shared"] })
+    );
   });
   test("fails closed when readiness cannot be determined", async () => {
     vi.mocked(isSurveyVisibilityReady).mockRejectedValue(new Error("database unavailable"));
@@ -195,9 +211,7 @@ describe("under an MCP grant that limits organization & workspace access (ENG-71
 
   test("lists only the workspaces the grant reaches, in two lookups", async () => {
     vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "user-1" });
-    lookupResources.mockImplementation(async ({ subject }: { subject: { objectType: string } }) => ({
-      resourceIds: subject.objectType === "mcp_grant" ? ["ws-2", "ws-3"] : ["ws-1", "ws-2"],
-    }));
+    grantLookups(["ws-1", "ws-2"], ["ws-2", "ws-3"]);
 
     await expect(lookupAuthorizedWorkspaceIds(user)).resolves.toEqual(["ws-2"]);
 
@@ -211,19 +225,21 @@ describe("under an MCP grant that limits organization & workspace access (ENG-71
 
   test("lists nothing on a schema without mcp_reach, rather than everything", async () => {
     vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "user-1" });
-    lookupResources.mockImplementation(async ({ subject }: { subject: { objectType: string } }) => {
+    lookupResources.mockImplementation(({ subject }: { subject: { objectType: string } }) => {
       if (subject.objectType === "mcp_grant") {
         const details = "relation/permission `mcp_reach` not found under definition `workspace`";
-        throw new AuthzedError({
-          attempts: 1,
-          cause: Object.assign(new Error(`9 FAILED_PRECONDITION: ${details}`), { code: 9, details }),
-          code: AUTHZED_ERROR_CODES.FAILED_PRECONDITION,
-          grpcStatus: 9,
-          operation: "lookup_resources",
-          retryable: false,
-        });
+        return Promise.reject(
+          new AuthzedError({
+            attempts: 1,
+            cause: Object.assign(new Error(`9 FAILED_PRECONDITION: ${details}`), { code: 9, details }),
+            code: AUTHZED_ERROR_CODES.FAILED_PRECONDITION,
+            grpcStatus: 9,
+            operation: "lookup_resources",
+            retryable: false,
+          })
+        );
       }
-      return { resourceIds: ["ws-1"] };
+      return Promise.resolve({ resourceIds: ["ws-1"] });
     });
 
     await expect(lookupAuthorizedWorkspaceIds(user)).resolves.toEqual([]);
@@ -240,10 +256,6 @@ describe("under an MCP grant that limits organization & workspace access (ENG-71
 
 describe("the workspaces among a set the actor holds (a contact directory's linked workspaces, ADR 0096)", () => {
   const user = { type: "user", id: "user-1" } as const;
-  const grantLookups = (held: string[], reached: string[]) =>
-    lookupResources.mockImplementation(async ({ subject }: { subject: { objectType: string } }) => ({
-      resourceIds: subject.objectType === "mcp_grant" ? reached : held,
-    }));
 
   test("keeps only the candidates the actor holds, in one lookup without a grant", async () => {
     lookupResources.mockResolvedValue({ resourceIds: ["ws-1", "ws-2", "ws-9"] });
@@ -313,9 +325,7 @@ describe("dashboard and page access (ADR-0060)", () => {
 
   test("keeps only the dashboards an MCP grant reaches", async () => {
     vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "viewer-1" });
-    lookupResources.mockImplementation(async ({ subject }: { subject: { objectType: string } }) => ({
-      resourceIds: subject.objectType === "mcp_grant" ? ["dash-2"] : ["dash-1", "dash-2"],
-    }));
+    grantLookups(["dash-1", "dash-2"], ["dash-2"]);
 
     await expect(lookupReadableDashboardIds(viewer)).resolves.toEqual(["dash-2"]);
     expect(lookupResources).toHaveBeenCalledWith(
@@ -325,9 +335,8 @@ describe("dashboard and page access (ADR-0060)", () => {
 
   test("checks page reads in batches no larger than one bulk request", async () => {
     const pageIds = Array.from({ length: AUTHZED_MAX_BULK_CHECK_ITEMS + 1 }, (_, index) => `page-${index}`);
-    const checkBulkPermissions = vi.fn(
-      async ({ resourceIds }: { resourceIds: ReadonlyArray<string> }) =>
-        new Set(resourceIds.filter((id) => id !== "page-0"))
+    const checkBulkPermissions = vi.fn(({ resourceIds }: { resourceIds: ReadonlyArray<string> }) =>
+      Promise.resolve(new Set(resourceIds.filter((id) => id !== "page-0")))
     );
     vi.mocked(getAuthzedClient).mockReturnValue({ checkBulkPermissions } as never);
 
@@ -349,8 +358,10 @@ describe("dashboard and page access (ADR-0060)", () => {
 
   test("keeps only the pages an MCP grant reaches", async () => {
     vi.mocked(getMcpGrantForActor).mockReturnValue({ id: "grant-1", userId: "viewer-1" });
-    const checkBulkPermissions = vi.fn(async ({ subject }: { subject: { objectType: string } }) =>
-      subject.objectType === "mcp_grant" ? new Set(["page-1"]) : new Set(["page-1", "page-2"])
+    const checkBulkPermissions = vi.fn(({ subject }: { subject: { objectType: string } }) =>
+      Promise.resolve(
+        subject.objectType === "mcp_grant" ? new Set(["page-1"]) : new Set(["page-1", "page-2"])
+      )
     );
     vi.mocked(getAuthzedClient).mockReturnValue({ checkBulkPermissions } as never);
 

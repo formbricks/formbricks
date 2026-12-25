@@ -41,3 +41,32 @@ export const resolveSurveyInviteContacts = async (
     return Object.hasOwn(byUserId, ref.userId) ? byUserId[ref.userId] : null;
   };
 };
+
+export type TSurveyInviteContactLabel = { id: string; email: string | null; userId: string | null };
+
+const LABEL_KEYS = ["email", "userId"];
+
+/**
+ * How the Invites list names each invite's contact: its email and user ID. Only a contact that has an
+ * invite on the survey is read, so a caller who may read the survey learns nothing of other contacts.
+ */
+export const getSurveyInviteContactLabels = async (
+  surveyId: string,
+  contactIds: readonly string[]
+): Promise<TSurveyInviteContactLabel[]> => {
+  const contacts = await prisma.contact.findMany({
+    where: { id: { in: [...new Set(contactIds)] }, surveyInvites: { some: { surveyId } } },
+    select: {
+      id: true,
+      attributes: {
+        where: { attributeKey: { key: { in: LABEL_KEYS } } },
+        select: { value: true, attributeKey: { select: { key: true } } },
+      },
+    },
+  });
+  return contacts.map((contact) => {
+    const valueOf = (key: string) =>
+      contact.attributes.find((attribute) => attribute.attributeKey.key === key)?.value ?? null;
+    return { id: contact.id, email: valueOf("email"), userId: valueOf("userId") };
+  });
+};

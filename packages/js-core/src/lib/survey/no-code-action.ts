@@ -6,7 +6,7 @@ import { evaluateNoCodeConfigClick, handleUrlFilters } from "@/lib/common/utils"
 import { reconcileCreatives } from "@/lib/creatives/creatives";
 import { trackNoCodeAction } from "@/lib/survey/action";
 import { setIsSurveyRunning } from "@/lib/survey/widget";
-import { type TConfig, type TWorkspaceStateActionClass } from "@/types/config";
+import { type TWorkspaceState, type TWorkspaceStateActionClass } from "@/types/config";
 import { type Result } from "@/types/error";
 
 // Factory for creating context-specific tracking handlers
@@ -148,21 +148,22 @@ const checkTimeOnPage = (actionClasses: TWorkspaceStateActionClass[]): void => {
 };
 
 /**
- * The workspace's action classes, or `null` while there is no config. The no-code listeners outlive it:
- * `resetConfig()` clears the config while they stay attached, and `get()` throws then, which out of a DOM
- * listener is an unhandled rejection on the host page (ENG-6775). With no config there is nothing to match.
+ * Listeners can outlive a config reset, and a failed first setup can leave only a status in storage.
+ * In either case there are no actions to match.
  */
 const getActionClasses = (): TWorkspaceStateActionClass[] | null => {
   const appConfig = Config.getInstance();
-  let config: TConfig;
+  let workspace: TWorkspaceState | undefined;
   try {
-    // `get()` throws only when there is no config.
-    config = appConfig.get();
-  } catch (error) {
-    Logger.getInstance().debug(`Skipping the no-code action check: ${String(error)}`);
+    workspace = appConfig.get().workspace;
+  } catch {
+    // `get()` throws only when there is no config. Handle both missing states below.
+  }
+  if (!workspace) {
+    Logger.getInstance().debug("Skipping the no-code action check: no workspace");
     return null;
   }
-  return config.workspace.data.actionClasses;
+  return workspace.data.actionClasses;
 };
 
 export const checkPageUrl = async (): Promise<Result<void, unknown>> => {

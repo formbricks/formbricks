@@ -4,22 +4,23 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
-import { AuthenticationError, DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { AuthenticationError, DatabaseError } from "@formbricks/types/errors";
 import { can } from "@/lib/authorization";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getBillingFallbackPath } from "@/lib/membership/navigation";
-import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
 import { getAccessFlags } from "@/lib/membership/utils";
-import { getMonthlyOrganizationResponseCount, getOrganization } from "@/lib/organization/service";
+import { mapOrganization, select as organizationSelect } from "@/lib/organization/organization-row";
+import { getMonthlyOrganizationResponseCount } from "@/lib/organization/service";
 import { getUser } from "@/lib/user/service";
 import { needsMonthlyResponseCount } from "@/lib/utils/billing";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { canUserNavigateWorkspace } from "@/lib/workspace/auth";
 import { getWorkspace } from "@/lib/workspace/service";
+import { selectWorkspace, toWorkspace } from "@/lib/workspace/workspace-row";
 import { getTranslate } from "@/lingodotdev/server";
 import { getSession } from "@/modules/auth/lib/session";
-import { workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import { getDashboardViewerWorkspaceState } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import { getAccessControlPermission } from "@/modules/ee/license-check/lib/utils";
@@ -53,25 +54,27 @@ export const getWorkspaceAuth = reactCache(
 );
 
 const resolveWorkspaceAuth = async (workspaceId: string): Promise<TWorkspaceAuth> => {
-  const [workspace, session] = await Promise.all([getWorkspace(workspaceId), getSession()]);
-
-  // A missing workspace and a workspace this user may not read both 404 (ENG-3974): the page must not
-  // reveal which ids exist, and an error boundary would misreport either as a backend failure.
-  if (!workspace) {
-    return notFound();
-  }
+  const session = await getSession();
 
   if (!session) {
+    // A missing workspace and a workspace this user may not read both 404 (ENG-3974): the page must not
+    // reveal which ids exist, and an error boundary would misreport either as a backend failure. A
+    // missing workspace 404s before the missing session is reported, as it always has.
+    if (!(await getWorkspace(workspaceId))) {
+      return notFound();
+    }
     throw new AuthenticationError(await translateOnError("common.not_authenticated"));
   }
 
-  const organization = await getOrganization(workspace.organizationId);
-
-  if (!organization) {
-    throw new ResourceNotFoundError(await translateOnError("common.organization"), null);
+  // The same request-cached read the workspace layout makes (ENG-7993): on a dashboard page the layout
+  // has already run it, so the workspace, organization and membership cost no further query here. It
+  // carries no access decision; every check below still runs.
+  const relationData = await getWorkspaceWithRelations(workspaceId, session.user.id);
+  if (!relationData) {
+    return notFound();
   }
 
-  const currentUserMembership = await getMembershipByUserIdOrganizationId(session.user.id, organization.id);
+  const { workspace, organization, membership: currentUserMembership } = relationData;
   if (!currentUserMembership) {
     return notFound();
   }
@@ -227,47 +230,21 @@ const resolveWorkspaceIdLayoutChecks = async (workspaceId: string) => {
 };
 
 /**
- * Fetches workspace with related data in a single optimized database query.
+ * Fetches the workspace, its organization and the user's membership in it in one query, memoized for the
+ * request. The workspace layout and getWorkspaceAuth both read through it, so a page under the layout
+ * loads these rows once (ENG-7993). The workspace and organization are shaped by the same select and
+ * mapper as `getWorkspace` and `getOrganization`, so either caller gets what those loaders return. It
+ * decides no access: each caller makes its own checks.
  */
 export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, userId: string) => {
   try {
     const data = await prisma.workspace.findUnique({
       where: { id: workspaceId },
       select: {
-        id: true,
-        createdAt: true,
-        updatedAt: true,
-        name: true,
-        organizationId: true,
-        languages: true,
-        recontactDays: true,
-        config: true,
-        placement: true,
-        clickOutsideClose: true,
-        overlay: true,
-        overlayColor: true,
-        overlayOpacity: true,
-        appSetupCompleted: true,
-        // The Workspace default kit's theme and logo (ADR-0067), where `TWorkspace` keeps them.
-        ...workspaceDefaultKitSelect,
-        customHeadScripts: true,
+        ...selectWorkspace,
         organization: {
           select: {
-            id: true,
-            createdAt: true,
-            updatedAt: true,
-            name: true,
-            billing: {
-              select: {
-                stripeCustomerId: true,
-                limits: true,
-                usageCycleAnchor: true,
-                stripe: true,
-              },
-            },
-            isAISmartToolsEnabled: true,
-            whitelabel: true,
-            displayTimeZone: true,
+            ...organizationSelect,
             linkSurveyBranding: true,
             inAppSurveyBranding: true,
             memberships: {
@@ -287,49 +264,14 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
 
     if (!data) return null;
 
-    if (!data.organization.billing) {
-      throw new ResourceNotFoundError("OrganizationBilling", data.organization.id);
-    }
-
     return {
-      workspace: {
-        id: data.id,
-        createdAt: data.createdAt,
-        updatedAt: data.updatedAt,
-        name: data.name,
-        organizationId: data.organizationId,
-        languages: data.languages,
-        recontactDays: data.recontactDays,
-        // Branding is the organization's setting; `TWorkspace` carries it for the survey surfaces.
-        linkSurveyBranding: data.organization.linkSurveyBranding,
-        inAppSurveyBranding: data.organization.inAppSurveyBranding,
-        config: data.config,
-        placement: data.placement,
-        clickOutsideClose: data.clickOutsideClose,
-        overlay: data.overlay,
-        overlayColor: data.overlayColor,
-        overlayOpacity: data.overlayOpacity,
-        defaultBrandKitId: data.defaultBrandKitId,
-        styling: data.defaultBrandKit.styling,
-        logo: data.defaultBrandKit.logo,
-        customHeadScripts: data.customHeadScripts,
-        appSetupCompleted: data.appSetupCompleted,
-      },
-      organization: {
-        id: data.organization.id,
-        createdAt: data.organization.createdAt,
-        updatedAt: data.organization.updatedAt,
-        name: data.organization.name,
-        billing: data.organization.billing,
-        isAISmartToolsEnabled: data.organization.isAISmartToolsEnabled,
-        whitelabel: data.organization.whitelabel,
-        displayTimeZone: data.organization.displayTimeZone,
-      },
-      membership: data.organization.memberships[0] || null,
+      workspace: toWorkspace(data),
+      organization: mapOrganization(data.organization),
+      membership: data.organization.memberships[0] ?? null,
     };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error getting workspace with relations");
+      logger.error({ err: loggableError(error) }, "Error getting workspace with relations");
       throw new DatabaseError(error.message);
     }
     throw error;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { zCreateCreativeRequest, zCreativeResource } from "@formbricks/api-v3-schemas";
+import { zCreateCreativeRequest } from "@formbricks/api-v3-schemas";
 import {
   type TCreativeEditorForm,
   buildCreativePatch,
@@ -7,6 +7,7 @@ import {
   stopsOpeningSurvey,
   toCreativeEditorForm,
 } from "./editor-form";
+import { banner, bannerContent, feedbackButton, parseEditable } from "./editor-form.fixtures";
 import {
   addCreativeLanguage,
   makeDefaultLanguage,
@@ -14,85 +15,6 @@ import {
   updateTranslation,
 } from "./languages-form";
 import type { TCreativeStylingForm } from "./styling-form";
-
-// Fixtures go through the contract's own schema, so they are resources a GET could return.
-const base = {
-  id: "clcreative00000000000001",
-  workspaceId: "clworkspace0000000000001",
-  name: "Site feedback",
-  status: "draft",
-  displayStatus: "draft",
-  displayStatusReason: null,
-  createdAt: "2026-10-16T08:00:00.000Z",
-  updatedAt: "2026-10-16T08:00:00.000Z",
-  publishedAt: null,
-  archivedAt: null,
-  creator: { name: "Dana" },
-  defaultLanguage: "en-US",
-  languages: [
-    { code: "en-US", default: true, enabled: true },
-    { code: "de-DE", default: false, enabled: true },
-  ],
-  autoSelectLanguage: true,
-  distribution: { showOn: "pageView", triggers: [], conditions: null, displayPercentage: null },
-  schedule: { startAt: null, endAt: null },
-  warnings: [],
-};
-
-const feedbackButton = zCreativeResource.parse({
-  ...base,
-  type: "feedbackButton",
-  content: { label: { "en-US": "Feedback", "de-DE": "Feedback geben" }, icon: "messageSquare" },
-  styling: {
-    position: { desktop: { edge: "right", offset: 50 }, phone: null },
-    theme: {
-      customStyles: false,
-      backgroundColor: null,
-      textColor: null,
-      borderColor: null,
-      borderRadius: null,
-      fontWeight: null,
-      fontSize: { desktop: null, phone: null },
-      paddingX: { desktop: null, phone: null },
-      paddingY: { desktop: null, phone: null },
-    },
-  },
-  destination: {
-    type: "survey",
-    surveyId: "clsurvey0000000000000001",
-    surveyName: "Site survey",
-    opensAs: "popup",
-  },
-});
-
-const banner = zCreativeResource.parse({
-  ...base,
-  name: "Maintenance",
-  type: "banner",
-  content: {
-    message: {
-      "en-US": [{ text: "Down tonight. " }, { text: "Details", href: "/maintenance", underline: true }],
-      "de-DE": [{ text: "Heute Nacht offline." }],
-    },
-    button: { label: { "en-US": "Learn more", "de-DE": "Mehr" } },
-    dismissible: true,
-    accessibleName: null,
-  },
-  styling: {
-    position: { desktop: { placement: "top", layout: "inPage" }, phone: null },
-    theme: {
-      customStyles: false,
-      backgroundColor: null,
-      textColor: null,
-      borderColor: null,
-      fontWeight: null,
-      fontSize: { desktop: null, phone: null },
-      paddingX: { desktop: null, phone: null },
-      paddingY: { desktop: null, phone: null },
-    },
-  },
-  destination: { type: "link", url: "https://example.com/status", opensAs: "newTab" },
-});
 
 describe("banner form", () => {
   test("reads the default-language message, button and accessible name, and sends them back unchanged", () => {
@@ -109,13 +31,13 @@ describe("banner form", () => {
     expect(buildCreativePatch(form, banner, "save")).toMatchObject({
       content: banner.content,
       destination: { type: "link", url: "https://example.com/status" },
-      styling: { position: banner.styling.position, theme: banner.styling.theme },
+      styling: banner.styling,
     });
   });
 
   test("turning the button off sends no button and no Destination, the chosen one kept in the form", () => {
     const form = toCreativeEditorForm(banner);
-    const withoutButton = { ...form, content: { ...form.content, hasButton: false } };
+    const withoutButton = { ...form, content: { ...bannerContent(form), hasButton: false } };
 
     expect(buildCreativePatch(withoutButton, banner, "save")).toMatchObject({
       content: { button: null },
@@ -126,8 +48,8 @@ describe("banner form", () => {
 
   test("an accessible name is sent per language only when written; blank falls back to the default", () => {
     const form = toCreativeEditorForm(banner);
-    const named = { ...form, content: { ...form.content, accessibleName: " Service notice " } };
-    const blank = { ...form, content: { ...form.content, accessibleName: "   " } };
+    const named = { ...form, content: { ...bannerContent(form), accessibleName: " Service notice " } };
+    const blank = { ...form, content: { ...bannerContent(form), accessibleName: "   " } };
 
     expect(buildCreativePatch(named, banner, "save").content).toMatchObject({
       accessibleName: { "en-US": "Service notice" },
@@ -139,7 +61,11 @@ describe("banner form", () => {
     const form = toCreativeEditorForm(banner);
     const edited = {
       ...form,
-      content: { ...form.content, message: [{ text: "Back at 04:00", bold: true }], buttonLabel: "Status" },
+      content: {
+        ...bannerContent(form),
+        message: [{ text: "Back at 04:00", bold: true }],
+        buttonLabel: "Status",
+      },
     };
 
     expect(buildCreativePatch(edited, banner, "save").content).toMatchObject({
@@ -172,7 +98,7 @@ describe("stopsOpeningSurvey", () => {
   });
 
   test("a creative that opens no survey has none to stop opening", () => {
-    const linkButton = zCreativeResource.parse({
+    const linkButton = parseEditable({
       ...feedbackButton,
       destination: { type: "link", url: "https://example.com/help", opensAs: "newTab" },
     });
@@ -384,7 +310,10 @@ describe("languages (ENG-4003)", () => {
       ...form,
       languages: updateTranslation(form.languages, "de-DE", { accessibleName: "Hinweis" }),
     };
-    const named = { ...translated, content: { ...translated.content, accessibleName: "Service notice" } };
+    const named = {
+      ...translated,
+      content: { ...bannerContent(translated), accessibleName: "Service notice" },
+    };
 
     expect(buildCreativePatch(translated, banner, "save").content).toMatchObject({ accessibleName: null });
     expect(buildCreativePatch(named, banner, "save").content).toMatchObject({
@@ -419,7 +348,7 @@ describe("settings form (Show on, Show when, Share of visitors)", () => {
     ],
   };
 
-  const onAction = zCreativeResource.parse({
+  const onAction = parseEditable({
     ...feedbackButton,
     distribution: {
       showOn: "action",
@@ -440,8 +369,11 @@ describe("settings form (Show on, Show when, Share of visitors)", () => {
       actionClassIds: ["clactionclass00000000001", "clactionclass00000000002"],
       conditions,
       displayPercentage: 25,
+      delaySeconds: 0,
     });
-    expect(buildCreativePatch(form, onAction, "save").distribution).toEqual(onAction.distribution);
+    // A Pop-up's delay is the API's default, 0, for every type this form edits: the form never sends it.
+    const { delaySeconds: _delaySeconds, ...stored } = onAction.distribution;
+    expect(buildCreativePatch(form, onAction, "save").distribution).toEqual(stored);
   });
 
   test("Every page view sends no actions, and the form keeps them for switching back", () => {

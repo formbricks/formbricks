@@ -12,6 +12,7 @@ import {
   WORKFLOW_API_OPERATIONS,
   ZCreateWorkflowInput,
   ZCursorPaginationMeta,
+  ZDuplicateWorkflowInput,
   ZPatchWorkflowBody,
   ZWorkflowListItem,
   ZWorkflowListPaginationMeta,
@@ -99,6 +100,25 @@ describe("operation coverage", () => {
     }
 
     expect(specOperationIds.sort()).toEqual(Object.keys(WORKFLOW_API_OPERATIONS).sort());
+  });
+});
+
+describe("workflow names", () => {
+  test.each([
+    ["CreateWorkflowRequest", ZCreateWorkflowInput.shape.name],
+    ["PatchWorkflowRequest", ZPatchWorkflowBody.shape.name],
+    ["DuplicateWorkflowRequest", ZDuplicateWorkflowInput.shape.name],
+  ] as const)("%s accepts the same names as the write schema", async (request, schema) => {
+    const { properties } = await loadYaml(`components/schemas/${request}.yml`);
+    const { name } = properties as { name: { minLength: number; maxLength: number; pattern: string } };
+    expect(name).toMatchObject({ minLength: 1, maxLength: 120 });
+    expect(name.pattern).toBeTypeOf("string");
+    const pattern = new RegExp(name.pattern);
+    for (const value of ["", "   ", "  A  ", "A B", "A\u0000B", "A".repeat(120), "A".repeat(121)]) {
+      const accepted =
+        value.length >= name.minLength && value.length <= name.maxLength && pattern.test(value);
+      expect(accepted, JSON.stringify(value)).toBe(schema.safeParse(value).success);
+    }
   });
 });
 

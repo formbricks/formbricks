@@ -16,6 +16,7 @@ import {
 } from "@/lib/oauth/integration-state";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { canUserWriteWorkspaceIntegrations } from "@/lib/workspace/auth";
 import { getSession } from "@/modules/auth/lib/session";
 
@@ -76,7 +77,10 @@ const captureGoogleSheetsConnectedEvent = async (userId: string, workspaceId: st
       { organizationId, workspaceId }
     );
   } catch (err) {
-    logger.error({ error: err }, "Failed to capture PostHog integration_connected event for googleSheets");
+    logger.error(
+      { error: loggableError(err) },
+      "Failed to capture PostHog integration_connected event for googleSheets"
+    );
   }
 };
 

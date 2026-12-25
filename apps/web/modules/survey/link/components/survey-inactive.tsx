@@ -9,12 +9,13 @@ import Image from "next/image";
 import Link from "next/link";
 import { TSurveyClosedMessage } from "@formbricks/types/surveys/types";
 import { getTranslate } from "@/lingodotdev/server";
+import type { TLinkPauseReason } from "@/modules/survey/lib/survey-link";
 import { Button } from "@/modules/ui/components/button";
 import footerLogo from "../lib/footerlogo.svg";
 
 export const SurveyInactive = async ({
   status,
-  isScheduled = false,
+  pauseReason = "paused",
   surveyClosedMessage,
   workspace,
 }: {
@@ -30,13 +31,28 @@ export const SurveyInactive = async ({
     | "link expired"
     | "invite link invalid"
     | "invite link revoked";
-  readonly isScheduled?: boolean;
+  /** Why a `paused` link is closed; the survey itself being paused by default. */
+  readonly pauseReason?: TLinkPauseReason;
   readonly surveyClosedMessage?: TSurveyClosedMessage | null;
   readonly workspace?: { linkSurveyBranding: boolean };
 }) => {
   const t = await getTranslate();
+  const paused = {
+    paused: { Icon: PauseCircleIcon, heading: t("s.paused_heading"), description: t("s.paused") },
+    scheduled: {
+      Icon: CalendarClockIcon,
+      heading: t("common.survey_scheduled"),
+      description: t("s.scheduled"),
+    },
+    draft: { Icon: CalendarClockIcon, heading: t("s.not_open_heading"), description: t("s.not_open") },
+    archived: {
+      Icon: Link2OffIcon,
+      heading: t("s.link_retired_heading"),
+      description: t("s.link_retired"),
+    },
+  }[pauseReason];
   const icons = {
-    paused: isScheduled ? <CalendarClockIcon className="size-20" /> : <PauseCircleIcon className="size-20" />,
+    paused: <paused.Icon className="size-20" />,
     completed: <CheckCircle2Icon className="size-20" />,
     "link invalid": <HelpCircleIcon className="size-20" />,
     "response submitted": <CheckCircle2Icon className="size-20" />,
@@ -46,7 +62,7 @@ export const SurveyInactive = async ({
   };
 
   const descriptions = {
-    paused: isScheduled ? t("s.scheduled") : t("s.paused"),
+    paused: paused.description,
     completed: t("s.completed"),
     "link invalid": t("s.link_invalid"),
     "response submitted": t("s.response_submitted"),
@@ -55,7 +71,7 @@ export const SurveyInactive = async ({
     "invite link revoked": t("s.invite_link_revoked"),
   };
   const headings = {
-    paused: isScheduled ? t("common.survey_scheduled") : t("s.paused_heading"),
+    paused: paused.heading,
     completed: t("s.completed_heading"),
     "link invalid": t("s.link_not_valid"),
     "response submitted": t("s.survey_already_answered_heading"),
@@ -78,7 +94,7 @@ export const SurveyInactive = async ({
     status !== "response submitted" &&
     status !== "invite link invalid" &&
     status !== "invite link revoked" &&
-    ((status !== "paused" && status !== "completed") || workspace?.linkSurveyBranding || !workspace) &&
+    ((status !== "paused" && status !== "completed") || !workspace || workspace.linkSurveyBranding) &&
     !(status === "completed" && surveyClosedMessage);
 
   return (

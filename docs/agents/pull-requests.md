@@ -25,9 +25,11 @@ For the `code-review` skill's Standards and Spec passes, start each reviewer in 
 the same pinned diff and its own brief and sources. Give it relevant review findings to verify, with
 their provenance. Collect both reports before sharing either reviewer's conclusions with the other.
 
-When changing workflow checks, validate against the PR merge result as well as the branch head. The
-lint workflow checks the event's merge snapshot before application linting; merge-group runs repeat
-the check against the queued integration commit.
+On a pull request, CI checks the PR's merge with its base branch, not the branch head: `github.sha`, the
+merge commit GitHub made when the run was triggered. So a check can fail on code only the base branch has;
+merge the base branch and run the check again to reproduce it. A rerun keeps the same merge commit, and a
+push to the base branch starts no new run, so a green PR can still fail in the merge queue, which checks the
+queued commit. `release/*` branches keep their own workflow copy, which still checks the branch head.
 
 ## Sonar
 
@@ -35,7 +37,7 @@ SonarCloud project `formbricks_formbricks`; its API is public, no token needed.
 
 - `scripts/sonar-pr-issues.sh <N>` prints both of the next two: the analysed commit and the open issues.
 - Open issues for PR `<N>`: `https://sonarcloud.io/api/issues/search?componentKeys=formbricks_formbricks&pullRequest=<N>&resolved=false&ps=100`.
-- Is the analysis current: compare the PR's `commit.sha` from `https://sonarcloud.io/api/project_pull_requests/list?project=formbricks_formbricks` with the branch head. The issue list shows the last analysed commit until a newer analysis lands.
+- Is the analysis current: compare the PR's `commit.sha` from `https://sonarcloud.io/api/project_pull_requests/list?project=formbricks_formbricks` with the branch head (the scan reads the merge commit, like the rest of CI, but files its analysis under the head). The issue list shows the last analysed commit until a newer analysis lands.
 - A PR's analysis trails the push by about 15 minutes and runs only in the PR workflow. A PR with merge conflicts gets no `pull_request` runs (no merge result), so Sonar and CI stay on an older commit until the conflict is resolved.
 - A passing quality gate allows open issues; read the list.
 - On a PR into `main` the required `SonarQube` check waits for the quality gate and fails with it. Fix the

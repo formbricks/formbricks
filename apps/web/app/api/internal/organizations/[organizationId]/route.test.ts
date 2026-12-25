@@ -6,7 +6,7 @@ import { ORGANIZATION_NAME_MAX, ORGANIZATION_TIME_ZONE_MAX } from "../schemas";
 import { DELETE, PATCH } from "./route";
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
   getOrganization: vi.fn(),
   updateOrganization: vi.fn(),
@@ -79,7 +79,7 @@ const remove = ({ id = ORG_ID, headers = SAME_ORIGIN_REQUEST_HEADERS } = {}) =>
 
 /** Grant exactly these actions, on that organization only. */
 const allowOn = (organizationId: string, ...actions: string[]) =>
-  mocks.can.mockImplementation((_actor: unknown, action: string, resource: { type: string; id: string }) =>
+  mocks.can.mockImplementation((_actor, action, resource) =>
     Promise.resolve(
       resource.type === "organization" && resource.id === organizationId && actions.includes(action)
     )

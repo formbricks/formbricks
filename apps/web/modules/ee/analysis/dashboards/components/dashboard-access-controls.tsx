@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { EyeIcon, InfoIcon, UsersIcon } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import {
@@ -12,14 +12,6 @@ import {
   getDashboardAccessOverview,
 } from "@/modules/ee/analysis/lib/api-client";
 import { Button } from "@/modules/ui/components/button";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/modules/ui/components/command";
 import {
   Dialog,
   DialogBody,
@@ -30,7 +22,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/modules/ui/components/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
+import { InputCombobox, type TComboboxGroupedOption } from "@/modules/ui/components/input-combo-box";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
@@ -47,36 +39,29 @@ const ROLE_ORDER = ["member", "dashboard_viewer"];
 
 const useRoleLabel = () => {
   const { t } = useTranslation();
-  return (role: string): string => {
-    switch (role) {
-      case "owner":
-        return t("workspace.settings.teams.owner");
-      case "manager":
-        return t("workspace.settings.teams.manager");
-      case "member":
-        return t("workspace.settings.teams.member");
-      case "dashboard_viewer":
-        return t("workspace.settings.teams.dashboard_viewer");
-      case "billing":
-        return t("workspace.settings.teams.billing");
-      default:
-        return role;
-    }
-  };
+  return useCallback(
+    (role: string): string => {
+      switch (role) {
+        case "owner":
+          return t("workspace.settings.teams.owner");
+        case "manager":
+          return t("workspace.settings.teams.manager");
+        case "member":
+          return t("workspace.settings.teams.member");
+        case "dashboard_viewer":
+          return t("workspace.settings.teams.dashboard_viewer");
+        case "billing":
+          return t("workspace.settings.teams.billing");
+        default:
+          return role;
+      }
+    },
+    [t]
+  );
 };
 
 const formatAttributes = (attributes: TViewAsMember["attributes"]): string =>
   attributes.map(({ label, values }) => `${label}: ${values.join(", ")}`).join(" · ");
-
-/**
- * The View as list's search: every word typed must appear in the member's name or email, as typed.
- * cmdk's default matches letters in order anywhere, so "Anna" also listed Ola and Lars.
- */
-export const matchesViewAsSearch = (_value: string, search: string, keywords: string[] = []): number => {
-  const haystack = keywords.join(" ").toLowerCase();
-  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-  return words.every((word) => haystack.includes(word)) ? 1 : 0;
-};
 
 /** The URL of this dashboard page viewed as `userId`, or as oneself again (`null`), with no filters. */
 const viewAsUrl = (userId: string | null): string => {
@@ -108,82 +93,67 @@ export const ViewAsButton = ({ dashboardId }: Readonly<{ dashboardId: string }>)
   const [open, setOpen] = useState(false);
   const overview = useAccessOverview(dashboardId, open);
 
-  const groups = useMemo(() => {
+  const groupedOptions = useMemo((): TComboboxGroupedOption[] => {
     const byRole = new Map<string, TDashboardAccessOverview["members"]>();
     for (const member of overview.data?.members ?? []) {
       byRole.set(member.role, [...(byRole.get(member.role) ?? []), member]);
     }
-    return [...byRole.entries()].sort(([a], [b]) => ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b));
-  }, [overview.data?.members]);
+    return [...byRole.entries()]
+      .sort(([a], [b]) => ROLE_ORDER.indexOf(a) - ROLE_ORDER.indexOf(b))
+      .map(([role, members]) => ({
+        label: roleLabel(role),
+        value: role,
+        options: members.map((member) => ({
+          label: member.name || member.email,
+          value: member.userId,
+          keywords: [member.email],
+          description: formatAttributes(member.attributes) || undefined,
+          // Nobody to view as: they cannot open this dashboard, so the row only says so.
+          disabled: !member.hasAccess,
+          meta: member.hasAccess
+            ? undefined
+            : { badge: t("workspace.analysis.dashboards.view_as_no_access_tag") },
+        })),
+      }));
+  }, [overview.data?.members, roleLabel, t]);
+
+  // "No members" is only for a lookup that found none, not for one that failed.
+  const getEmptyText = (): string | null => {
+    if (overview.data) return t("workspace.analysis.dashboards.view_as_no_members");
+    return overview.isError ? null : t("common.loading");
+  };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
+    <InputCombobox
+      id="dashboard-view-as"
+      trigger={
         <Button variant="secondary" size="sm">
           <EyeIcon className="size-4" />
           {t("workspace.analysis.dashboards.view_as")}
         </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
-        <Command filter={matchesViewAsSearch}>
-          <CommandInput placeholder={t("workspace.analysis.dashboards.view_as_search")} />
-          <CommandList>
-            {/* A failed lookup says so, with a retry; "No members" is only for a lookup that found none. */}
-            {overview.isError ? (
-              <div className="py-6 text-center text-sm text-slate-500">
-                {t("common.error_loading_data")}{" "}
-                <Button variant="link" size="sm" className="h-auto p-0" onClick={() => overview.refetch()}>
-                  {t("common.retry")}
-                </Button>
-              </div>
-            ) : (
-              <CommandEmpty>
-                {overview.isPending
-                  ? t("common.loading")
-                  : t("workspace.analysis.dashboards.view_as_no_members")}
-              </CommandEmpty>
-            )}
-            {groups.map(([role, members], index) => (
-              <CommandGroup
-                key={role}
-                // A role is a section, not a member to pick: small grey capitals, a rule above each but the first.
-                className={cn(index > 0 && "border-t border-slate-100")}
-                heading={
-                  <span className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
-                    {roleLabel(role)}
-                  </span>
-                }>
-                {members.map((member) => (
-                  <CommandItem
-                    key={member.userId}
-                    value={member.userId}
-                    keywords={[member.name, member.email]}
-                    // Nobody to view as: they cannot open this dashboard, so the row only says so.
-                    disabled={!member.hasAccess}
-                    onSelect={() => goViewAs(member.userId)}>
-                    <div className="flex w-full min-w-0 items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-sm text-slate-900">{member.name || member.email}</p>
-                        {member.attributes.length > 0 && (
-                          <p className="truncate text-xs text-slate-500">
-                            {formatAttributes(member.attributes)}
-                          </p>
-                        )}
-                      </div>
-                      {!member.hasAccess && (
-                        <span className="shrink-0 rounded-sm bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">
-                          {t("workspace.analysis.dashboards.view_as_no_access_tag")}
-                        </span>
-                      )}
-                    </div>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            ))}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+      }
+      groupedOptions={groupedOptions}
+      onChangeValue={(userId) => goViewAs(String(userId))}
+      onOpenChange={setOpen}
+      emptyDropdownText={getEmptyText()}
+      // Above the list: a failed refresh leaves the members loaded before in place.
+      notice={
+        overview.isError && (
+          <>
+            {t("common.error_loading_data")}{" "}
+            <Button
+              variant="link"
+              size="sm"
+              className="h-auto p-0 text-xs"
+              onClick={() => overview.refetch()}>
+              {t("common.retry")}
+            </Button>
+          </>
+        )
+      }
+      dropdownAlign="end"
+      dropdownClassName="w-80"
+    />
   );
 };
 
@@ -215,6 +185,7 @@ const usePermissionLabel = () => {
       case "manage":
         return t("workspace.settings.teams.manage");
     }
+    throw new Error("Unhandled dashboard permission", { cause: permission satisfies never });
   };
 };
 

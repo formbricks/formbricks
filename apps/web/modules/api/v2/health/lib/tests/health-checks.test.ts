@@ -240,21 +240,26 @@ describe("Health Checks", () => {
     });
 
     test("should run both checks in parallel", async () => {
-      const dbPromise = new Promise((resolve) => setTimeout(() => resolve([{ "?column?": 1 }]), 100));
-      const redisPromise = new Promise((resolve) => setTimeout(() => resolve(true), 100));
+      vi.useFakeTimers();
+      try {
+        const dbPromise = new Promise((resolve) => setTimeout(() => resolve([{ "?column?": 1 }]), 100));
+        vi.mocked(prisma.$queryRaw, { partial: true, deep: true }).mockReturnValue(dbPromise);
 
-      vi.mocked(prisma.$queryRaw, { partial: true, deep: true }).mockReturnValue(dbPromise);
+        const mockCacheService = createMockCacheService(true);
+        mockCacheService.isRedisAvailable.mockImplementation(
+          () => new Promise((resolve) => setTimeout(() => resolve(true), 100))
+        );
+        vi.mocked(getCacheService, { partial: true, deep: true }).mockResolvedValue(ok(mockCacheService));
 
-      const mockCacheService = createMockCacheService(true);
-      mockCacheService.isRedisAvailable.mockReturnValue(redisPromise);
-      vi.mocked(getCacheService, { partial: true, deep: true }).mockResolvedValue(ok(mockCacheService));
+        const settled = vi.fn();
+        void performHealthChecks().then(settled);
 
-      const startTime = Date.now();
-      await performHealthChecks();
-      const endTime = Date.now();
-
-      // Should complete in roughly 100ms (parallel) rather than 200ms (sequential)
-      expect(endTime - startTime).toBeLessThan(150);
+        // Each takes 100 ms from its call, so one after the other they would take 200 ms.
+        await vi.advanceTimersByTimeAsync(100);
+        expect(settled).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     test("should return error only on catastrophic failure (endpoint itself fails)", async () => {

@@ -29,7 +29,7 @@ vi.mock("./hub-cleanup", async (importOriginal) => ({
 /**
  * The drain against a real database (rows claimed with `SKIP LOCKED`, narrowed to given ids, a
  * lease-fenced finish, budgets releasing the rest, a storage failure keeping only the failed keys, the
- * Hub filter) is proven in `deletion-cleanup.integration.test.ts`. These pin how each kind of row is
+ * Hub filter) is proven in `deletion-cleanup.draining.integration.test.ts`. These pin how each kind of row is
  * judged and rescheduled.
  */
 

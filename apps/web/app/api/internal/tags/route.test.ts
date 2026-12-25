@@ -1,3 +1,4 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AuthorizationError, ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
@@ -8,10 +9,10 @@ import { POST } from "./route";
 import { TAG_NAME_MAX_LENGTH } from "./schemas";
 
 const mocks = vi.hoisted(() => ({
-  assertCan: vi.fn(),
+  assertCan: vi.fn<typeof import("@/lib/authorization").assertCan>(),
   getSession: vi.fn(),
   resolveWorkspace: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<TApplyRateLimitStub>(),
   queueAuditEvent: vi.fn(),
   createTag: vi.fn(),
 }));

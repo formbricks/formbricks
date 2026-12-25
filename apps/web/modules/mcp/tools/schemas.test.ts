@@ -7,6 +7,7 @@ import * as contactAttributeKeySchemas from "./contact-attribute-key-schemas";
 import * as contactDirectorySchemas from "./contact-directory-schemas";
 import * as contactSchemas from "./contact-schemas";
 import * as creativeSchemas from "./creative-schemas";
+import * as distributionSchemas from "./distribution-schemas";
 import * as inviteSchemas from "./invite-schemas";
 import * as knowledgeGraphSchemas from "./knowledge-graph-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
@@ -138,6 +139,7 @@ const allExports: [string, unknown][] = Object.entries({
   ...knowledgeGraphSchemas,
   ...memberAttributeSchemas,
   ...inviteSchemas,
+  ...distributionSchemas,
   ...brandKitSchemas,
   ...contactDirectorySchemas,
   ...contactSchemas,
@@ -147,17 +149,29 @@ const allExports: [string, unknown][] = Object.entries({
 
 const allSchemas = allExports.filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType);
 
+const popupTextMapPaths = (content: string): string[] => [
+  `${content}.accessibleName.anyOf|0`,
+  `${content}.sections[].items[].oneOf|0.alt.anyOf|0`,
+  `${content}.sections[].items[].oneOf|1.text`,
+  `${content}.sections[].items[].oneOf|2.text`,
+  `${content}.sections[].items[].oneOf|4.label`,
+];
+
 /**
  * The locale-keyed text maps of a creative's `content` (`CREATIVE_TEXTS`): `content` is `anyOf` the types'
  * shapes in that list's order, and a step that can be null is itself an `anyOf` whose first branch it is.
  */
-const creativeTextMapPaths = (content: string): string[] =>
-  Object.values(CREATIVE_TEXTS).flatMap((texts: readonly TCreativeTextSpec[], typeIndex) =>
+const creativeTextMapPaths = (content: string): string[] => [
+  ...Object.values(CREATIVE_TEXTS).flatMap((texts: readonly TCreativeTextSpec[], typeIndex) =>
     texts.map(({ path }) => {
       const steps = path.map(({ key, nullable }) => (nullable ? `${key}.anyOf|0` : key));
       return `${content}.anyOf|${typeIndex}.${steps.join(".")}`;
     })
-  );
+  ),
+  // A Pop-up's content, third in the union: its accessible name and each item type's text map, in the
+  // order of `PopupItem` (image alt, headline, text, survey has none, button label).
+  ...popupTextMapPaths(`${content}.anyOf|${Object.keys(CREATIVE_TEXTS).length}`),
+];
 
 /**
  * A workflow definition's builder `ui` metadata (`.catchall(z.unknown())`): the builder stores its own
@@ -241,6 +255,16 @@ const EXPECTED_FREE_FORM_PATHS: Record<string, string[]> = {
   // fields. The operation checks each against the survey, so a misspelled field is refused (422).
   ZMcpCreateSurveyInvitesInput: ["ZMcpCreateSurveyInvitesInput.invites[].embeddedData"],
   ZMcpUpdateSurveyInviteInput: ["ZMcpUpdateSurveyInviteInput.embeddedData"],
+  // A share card's title and description are keyed by the survey's language codes: the keys are data. The
+  // operation checks each against the survey's languages, so a misspelled code is refused (422).
+  ZMcpCreateSurveyDistributionInput: [
+    "ZMcpCreateSurveyDistributionInput.shareCard.title",
+    "ZMcpCreateSurveyDistributionInput.shareCard.description",
+  ],
+  ZMcpUpdateSurveyDistributionInput: [
+    "ZMcpUpdateSurveyDistributionInput.shareCard.title",
+    "ZMcpUpdateSurveyDistributionInput.shareCard.description",
+  ],
 };
 
 describe("MCP tool input schemas reject undeclared arguments (ENG-2256)", () => {

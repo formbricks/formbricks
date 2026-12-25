@@ -1,0 +1,21 @@
+type: object
+description: One team or person to share the survey with.
+required:
+  - type
+  - id
+  - permission
+properties:
+  type:
+    type: string
+    enum:
+      - team
+      - user
+  id:
+    type: string
+    format: cuid2
+    description:
+      The team's or user's identifier. It must have access to the survey's workspace and must not be the
+      survey's owner.
+  permission:
+    $ref: ./SurveyCollaboratorPermission.yml
+additionalProperties: false

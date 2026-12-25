@@ -1,13 +1,18 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { stripeClient } from "./stripe-client";
 
+/**
+ * Records one `response_created` meter event and says how it went: `skipped` when there is nothing to
+ * meter (self-hosted, or no Stripe customer), `failure` when Stripe refused or timed out (logged here).
+ */
 export const recordResponseCreatedMeterEvent = async (input: {
   stripeCustomerId: string | null | undefined;
   responseId: string;
   createdAt?: Date | string | null;
-}): Promise<void> => {
+}): Promise<"success" | "failure" | "skipped"> => {
   if (IS_FORMBRICKS_CLOUD && stripeClient && input.stripeCustomerId) {
     try {
       let createdAtSeconds: number | undefined;
@@ -27,13 +32,16 @@ export const recordResponseCreatedMeterEvent = async (input: {
           value: "1",
         },
       });
+      return "success";
     } catch (error) {
       logger.warn(
-        { error, stripeCustomerId: input.stripeCustomerId, responseId: input.responseId },
+        { err: loggableError(error), stripeCustomerId: input.stripeCustomerId, responseId: input.responseId },
         "Failed to record Stripe meter event for response_created"
       );
+      return "failure";
     }
   }
+  return "skipped";
 };
 
 // Metered like responses (ENG-1936): one meter event per created workflow run. Stripe aggregates
@@ -67,7 +75,11 @@ export const recordWorkflowRunCreatedMeterEvent = async (input: {
       });
     } catch (error) {
       logger.warn(
-        { error, stripeCustomerId: input.stripeCustomerId, workflowRunId: input.workflowRunId },
+        {
+          err: loggableError(error),
+          stripeCustomerId: input.stripeCustomerId,
+          workflowRunId: input.workflowRunId,
+        },
         "Failed to record Stripe meter event for workflow_run_created"
       );
     }

@@ -1,7 +1,7 @@
 name: PR Update
 
 # No `id-token: write` here: nothing in this gate uses OIDC (the Azure login that needed it left
-# e2e.yml in #6949), and a workflow-level grant reaches every job, most of which run PR-head code.
+# e2e.yml in #6949), and a workflow-level grant reaches every job, most of which run the PR's code.
 # No write scope either, for the same reason: `required` grants itself the ones it needs.
 permissions:
   contents: read
@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # No `secrets:` on test and lint: neither workflow declares one, and both run PR-head code — see
+  # No `secrets:` on test and lint: neither workflow declares one, and both run the PR's code — see
   # the note on api-v3-contract-tests below for why `inherit` is out.
   test:
     name: Run Unit Tests
@@ -59,15 +59,14 @@ jobs:
       pull-requests: read
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
-      # The commit the unit tests ran on (test.yml checks out the PR head through
-      # dangerous-git-checkout), so the lcov line numbers match the sources Sonar reads.
+      # No `ref`, like every checkout in this run: on a pull request, the merge commit the unit and
+      # integration tests ran on, so the lcov line numbers match the sources Sonar reads.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0 # Shallow clones should be disabled for a better relevancy of analysis
           persist-credentials: false
 
@@ -123,7 +122,7 @@ jobs:
       contents: read
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: Checkout Repository
@@ -139,7 +138,7 @@ jobs:
   api-v3-contract-tests:
     name: Run API v3 Contract Tests
     uses: ./.github/workflows/api-v3-contract-tests.yml
-    # Named rather than `inherit`: this job builds and runs PR-head code, and the licence is the only
+    # Named rather than `inherit`: this job builds and runs the PR's code, and the licence is the only
     # secret it declares. Inheriting would hand it every other repository and organisation secret too.
     secrets:
       DEVELOPMENT_LICENSE_KEY: ${{ secrets.DEVELOPMENT_LICENSE_KEY }}
@@ -164,12 +163,13 @@ jobs:
     # the superseded commit is only cosmetic, since the new commit carries its own.
     if: always()
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     # The job only turns the results above into its own conclusion, which Actions records itself.
     permissions:
       contents: read
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - name: fail if conditional jobs failed

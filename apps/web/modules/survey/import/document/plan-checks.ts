@@ -17,6 +17,7 @@ import type { TDocumentModel } from "./model";
 import {
   DOCUMENT_PLAN_FORM_FIELDS,
   DOCUMENT_PLAN_KINDS,
+  type TDocumentImportPlanEnvelope,
   type TDocumentPlanEntry,
   type TDocumentPlanFormField,
   type TDocumentPlanKind,
@@ -49,9 +50,25 @@ const CHOICE_KINDS: ReadonlySet<TDocumentPlanKind> = new Set([
   "ranking",
 ]);
 const LABEL_KINDS: ReadonlySet<TDocumentPlanKind> = new Set(["rating", "csat", "ces", "nps"]);
-/** The form kinds, whose options are the fields the file lists, each naming one of the kind's fields. */
-const isFormKind = (kind: TDocumentPlanKind): kind is keyof typeof DOCUMENT_PLAN_FORM_FIELDS =>
+/** The form kinds with fixed fields, whose options each name one of the kind's fields. */
+const isFixedFormKind = (kind: TDocumentPlanKind): kind is keyof typeof DOCUMENT_PLAN_FORM_FIELDS =>
   kind === "address" || kind === "contactInfo";
+/** The form kinds, whose options are the fields the file lists. */
+const isFormKind = (kind: TDocumentPlanKind): boolean => kind === "formFields" || isFixedFormKind(kind);
+
+/**
+ * The kind an entry is imported as. An address or contact form holds a question only when each option is
+ * a field of its own, named once; any other form is a Form fields element, whatever the model called it,
+ * so no field of the file is dropped or refused for having no place in the fixed ones.
+ */
+const settledKind = (kind: TDocumentPlanKind, entry: TDocumentPlanEntry): TDocumentPlanKind => {
+  if (!isFixedFormKind(kind) || entry.options.length === 0) return kind;
+  const own: ReadonlySet<string> = new Set(DOCUMENT_PLAN_FORM_FIELDS[kind]);
+  const fields = entry.options.map((option) => option.field);
+  const fits =
+    new Set(fields).size === fields.length && fields.every((field) => field !== null && own.has(field));
+  return fits ? kind : "formFields";
+};
 
 export type TDocumentPlanFailure =
   | TImportCallFailure
@@ -69,7 +86,6 @@ export type TDocumentPlanFailure =
   | "too_few_options"
   | "too_many_options"
   | "invalid_range"
-  | "invalid_field"
   | "silent_answer";
 
 /** A text the file holds, in each of its languages, as the cells hold it (whitespace collapsed). */
@@ -80,7 +96,7 @@ export interface TDocumentPlannedOption {
   code: string | null;
   isOther: boolean;
   text: TDocumentText;
-  /** The field an address or contact form's option is; `null` on any other kind. */
+  /** The field an address or contact form's option is, or what a Form fields' one takes; else `null`. */
   field: TDocumentPlanFormField | null;
 }
 
@@ -145,14 +161,41 @@ export const collapseWhitespace = (text: string): string => text.replaceAll(/\s+
  */
 export class DocumentPlanContext {
   private readonly lineIndex = new Map<string, number>();
-  private readonly cellLine = new Map<string, number>();
+  private readonly cellPositions = new Map<string, { line: number; column: string }>();
+  // A sheet is one grid (undefined), while each Word or Markdown table has its own key.
+  private readonly gridColumns = new Map<string | undefined, Set<string>>();
   languages: TDocumentLanguages | null = null;
   titleCell: string | null = null;
 
   constructor(readonly model: TDocumentModel) {
     model.lines.forEach((line, index) => {
       this.lineIndex.set(line.key, index);
-      for (const cell of line.cells) this.cellLine.set(cell.key, index);
+      // Blank cells are absent, so count distinct columns over the whole grid. Sheet keys
+      // are A1, B2, ... and table keys append the column (C1, C2, ...) to the row key.
+      const columns = this.gridColumns.get(line.table) ?? new Set<string>();
+      for (const cell of line.cells) {
+        const column = line.table ? cell.key.slice(line.key.length) : cell.key.replace(/\d+$/u, "");
+        this.cellPositions.set(cell.key, { line: index, column });
+        columns.add(column);
+      }
+      this.gridColumns.set(line.table, columns);
+    });
+  }
+
+  /** A paragraph or list with one text column (optionally beside an ID) has no translation column. */
+  isStandaloneQuestion(pieces: readonly TDocumentPlanPiece[], idCell: string | null): boolean {
+    const headline = this.cellPositions.get(pieces[0].cell);
+    if (!headline) return false;
+    const { table } = this.model.lines[headline.line];
+    const count = this.gridColumns.get(table)?.size;
+    const id = idCell === null ? undefined : this.cellPositions.get(idCell);
+    const besideId = id?.line === headline.line && id.column !== headline.column;
+    if (count !== 1 && !(count === 2 && besideId)) return false;
+
+    // Options and descriptions can continue down the text column without repeating the ID.
+    return pieces.every((piece) => {
+      const position = this.cellPositions.get(piece.cell);
+      return position?.column === headline.column && this.model.lines[position.line].table === table;
     });
   }
 
@@ -163,7 +206,7 @@ export class DocumentPlanContext {
 
   /** The position of the line a cell is on, or `undefined` for a key that is not a cell. */
   cellLineAt(key: string): number | undefined {
-    return this.cellLine.get(key);
+    return this.cellPositions.get(key)?.line;
   }
 
   /**
@@ -185,6 +228,11 @@ export class DocumentPlanContext {
     const primary = (code: string) => code.split(/[-_]/u)[0].toLowerCase();
     const sameLanguage = languages.codes.filter((code) => primary(code) === trimmed.toLowerCase());
     return sameLanguage.length === 1 ? sameLanguage[0] : null;
+  }
+
+  /** A source language may first appear in a later chunk without becoming a survey language. */
+  sourceCodeOf(raw: string): string | null {
+    return this.codeOf(raw) ?? normalizeImportLanguageCode(raw);
   }
 
   /** Settle the file's languages from the first usable answer. */
@@ -325,16 +373,6 @@ function checkShape(kind: TDocumentPlanKind, entry: TDocumentPlanEntry, fail: TF
   if (hasTooFewOptions(kind, entry)) fail("too_few_options");
   if (kind === "ranking" && entry.options.length > SURVEY_IMPORT_PLAN_MAX_RANKING_OPTIONS)
     fail("too_many_options");
-  if (isFormKind(kind)) {
-    // Each option a field of the form's own, named once: a field shows one label.
-    const allowed: ReadonlySet<string> = new Set(DOCUMENT_PLAN_FORM_FIELDS[kind]);
-    const fields = entry.options.map((option) => option.field);
-    if (
-      fields.some((field) => field === null || !allowed.has(field)) ||
-      new Set(fields).size !== fields.length
-    )
-      fail("invalid_field");
-  }
 
   if (kind === "rating" || kind === "csat" || kind === "ces") {
     // A scale whose points the file does not give is the editor's default five, which every one of
@@ -380,7 +418,7 @@ export function checkEntry(
   { retry }: { retry: boolean }
 ): TEntryResult {
   if (!ALLOWED_KINDS.has(entry.kind)) return { ok: false, reasons: ["type_not_allowed"] };
-  const kind = entry.kind as TDocumentPlanKind;
+  const kind = settledKind(entry.kind as TDocumentPlanKind, entry);
   const first = context.lineAt(entry.ref);
   if (first === undefined) return { ok: false, reasons: ["foreign_cell"] };
   const span = { first, last: first + SURVEY_IMPORT_DOCUMENT_MAX_ENTRY_LINES };
@@ -523,7 +561,7 @@ const recordSilentAnswer = (
 function judgeResponse(
   context: DocumentPlanContext,
   plan: TDocumentCheckedPlan,
-  envelope: { questions: unknown[]; skipped: unknown[] },
+  envelope: TDocumentImportPlanEnvelope,
   { refs, askedAgain }: Pick<TImportPlanResponse, "refs" | "askedAgain">,
   round: { retry: boolean },
   addFailure: (ref: string, reason: TDocumentPlanFailure) => void
@@ -539,6 +577,11 @@ function judgeResponse(
     recordSilentAnswer(plan, refs, { believed: round.retry || askedAgain === true }, addFailure);
   }
 
+  // Later chunks can name a language the first chunk never saw. It may identify a standalone
+  // question, but it cannot expand the survey's settled translation languages.
+  const declared = new Set(
+    [envelope.defaultLanguage, ...envelope.languages].map((raw) => context.sourceCodeOf(raw))
+  );
   // A line that is no entry's start — a header, a continuation, a comment — is not a failure: the AI
   // decides which lines are questions.
   for (const ref of new Set([...entries.keys(), ...skips.keys()])) {
@@ -546,9 +589,41 @@ function judgeResponse(
     const verdict = judgePlanRef(entries.get(ref) ?? [], skips.get(ref) ?? []);
     if (verdict.kind === "failed") addFailure(ref, verdict.reason);
     else if (verdict.kind === "skipped") plan.skipped.set(ref, verdict.reason);
-    else if (verdict.kind === "placed") judgeEntry(context, plan, ref, verdict.entry, round, addFailure);
+    else if (verdict.kind === "placed") {
+      normalizeStandaloneQuestionLanguage(context, verdict.entry, declared);
+      judgeEntry(context, plan, ref, verdict.entry, round, addFailure);
+    }
     // `missing` cannot happen here: every ref comes from an entry or a skip of this answer.
   }
+}
+
+/**
+ * A standalone question can switch languages without translating another question. Reassign its
+ * pieces together before checking them. In a multi-column grid a lone piece can be a translation column whose
+ * default text is missing, so the normal missing-headline check still applies there.
+ */
+function normalizeStandaloneQuestionLanguage(
+  context: DocumentPlanContext,
+  entry: TDocumentPlanEntry,
+  declared: ReadonlySet<string | null>
+) {
+  const { languages } = context;
+  if (!languages || entry.headline.length !== 1) return;
+  const headline = entry.headline[0];
+  const code = context.sourceCodeOf(headline.language);
+  if (!code || code === languages.defaultLanguage || !declared.has(code)) return;
+
+  const pieces = [
+    headline,
+    ...entry.subheader,
+    ...entry.lowerLabel,
+    ...entry.upperLabel,
+    ...entry.options.flatMap((option) => option.texts),
+    ...entry.columns.flatMap((column) => column.texts),
+  ];
+  if (!context.isStandaloneQuestion(pieces, entry.idCell)) return;
+  if (!pieces.every((piece) => context.sourceCodeOf(piece.language) === code)) return;
+  for (const piece of pieces) piece.language = languages.defaultLanguage;
 }
 
 /** Check one placed entry, keeping it or recording why it fails. */

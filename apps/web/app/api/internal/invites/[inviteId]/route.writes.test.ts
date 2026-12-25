@@ -1,3 +1,4 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
@@ -19,9 +20,9 @@ import { POST as SHARE_LINK } from "./share-links/route";
  */
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<TApplyRateLimitStub>(),
   getInvite: vi.fn(),
   getMembershipByUserIdOrganizationId: vi.fn(),
   getInviteAuditSnapshot: vi.fn(),
@@ -33,7 +34,7 @@ const mocks = vi.hoisted(() => ({
   sendInviteMemberEmail: vi.fn(),
   reserveInviteRateLimit: vi.fn(),
   settleInviteRateLimit: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   inviteDisabled: false,
 }));
 

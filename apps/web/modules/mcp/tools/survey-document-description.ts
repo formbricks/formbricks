@@ -1,4 +1,5 @@
 import { SURVEY_STRUCTURE_ID_RULE } from "@formbricks/types/common";
+import { FIELD_CODE_MAX_LENGTH } from "@formbricks/types/surveys/codes";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import {
   MAX_SERVER_FILLED_OPTIONS,
@@ -7,9 +8,11 @@ import {
 import {
   ZSurveyCesElement,
   ZSurveyCsatElement,
+  ZSurveyOpenTextElementInputType,
   ZSurveyRatingElement,
 } from "@formbricks/types/surveys/elements";
 import { EXPRESSION_FUNCTIONS } from "@formbricks/types/surveys/expressions";
+import { FORM_FIELDS_ELEMENT_TYPE, MAX_FORM_FIELDS } from "@formbricks/types/surveys/form-fields";
 import { APPLICABLE_RULES } from "@formbricks/types/surveys/validation-rules";
 import { V3_REQUEST_ARRAY_MAX_ITEMS } from "@/app/api/v3/lib/array-budget";
 import { V3_SURVEY_DOCUMENT_MAX_BYTES } from "@/app/api/v3/surveys/stored-size";
@@ -142,30 +145,44 @@ const SURVEY_LOGIC_DESCRIPTION = [
  */
 const SURVEY_ID_RULES_DESCRIPTION = [
   "every id is optional on create_survey and in an inserted block — the server generates the ids of blocks,",
-  "elements, options, matrix rows and columns, endings, rules, conditions, actions and validation rules you",
+  "elements, options, form fields, matrix rows and columns, endings, rules, conditions, actions and validation rules you",
   "leave out. Send an id only when something in the same call refers to it (a jump target, a condition operand,",
   "an `after` anchor, `optionsCopiedFrom`). On patch_survey and a block `update`, blocks, elements, options,",
-  "matrix rows and columns, endings and variables must keep their ids, since stored answers, response",
+  "form fields, matrix rows and columns, endings and variables must keep their ids, since stored answers, response",
   "endings, variable values, the record of which blocks a respondent saw and start-at links are keyed by them;",
   "rule, condition, action and validation-rule ids are still generated. Element ids allow letters, digits, `_`",
   "and `-` and may not be a reserved link parameter (`userId`, `source`, `suid`, ...) or an object-prototype",
-  "name; option and validation-rule ids are any",
+  "name; form field ids letters, digits, `_` and `-`; option and validation-rule ids are any",
   `string; block, ending, variable, rule, condition and action ids allow ${SURVEY_STRUCTURE_ID_RULE}.`,
 ].join(" ");
 
 /**
  * Which validation rule types each element type takes (ENG-7264 #3), read from `APPLICABLE_RULES` so the
- * list cannot drift from what the editor offers. Agents guessed names (`maxRanks`) without it.
+ * list cannot drift from what the editor offers. Without `formFields`, whose rules sit on each field. Agents guessed names (`maxRanks`) without it.
  */
 const SURVEY_VALIDATION_RULES_DESCRIPTION = [
   "Validation: an element may carry `validation: { logic: and|or, rules: [{ type, params, field? }] }`.",
   "Rule types by element type:",
   `${Object.entries(APPLICABLE_RULES)
-    .filter(([, rules]) => rules.length > 0)
+    .filter(([elementType, rules]) => rules.length > 0 && elementType !== FORM_FIELDS_ELEMENT_TYPE)
     .map(([elementType, rules]) => `${elementType}: ${rules.join(", ")}`)
     .join("; ")}.`,
   "Other element types take no validation rules. An `openText` rule should suit its `inputType` (the value rules",
   "for `number`), and an `address` or `contactInfo` rule names its sub-field in `field`.",
+].join(" ");
+
+/** The Form fields element, whose fields are answers of their own. The input types are the schema's. */
+const SURVEY_FORM_FIELDS_DESCRIPTION = [
+  "Form fields: a `formFields` element asks for several short text answers on one card, in",
+  `\`fields: [{ id?, label, placeholder?, required?, inputType?, longAnswer?, code?, validation? }]\` (1 to ${String(MAX_FORM_FIELDS)}),`,
+  `with \`inputType\` one of ${ZSurveyOpenTextElementInputType.options.join("|")} (\`text\` when omitted) and \`validation\` as on an`,
+  "`openText` of that input type. Use it for labelled answers such as Organization name and Website;",
+  "`contactInfo` and `address` have fixed fields. `required` is set per field, and the element's own is derived",
+  `from it. A field \`code\` (at most ${String(FIELD_CODE_MAX_LENGTH)} characters, \`<question code>_1\` when omitted) names the field in exports and`,
+  "webhooks, follows the question code rules and is locked with them. A condition reads one field with",
+  '`leftOperand: { "type": "element", "value": "<element id>", "meta": { "fieldId": "<field id>" } }` and the',
+  "operators of an `openText` of its input type; without `meta` it takes only `isSubmitted` and `isSkipped`. Recall one",
+  "field with `#recall:<element id>.<field id>/fallback:<text>#`.",
 ].join(" ");
 
 export const SURVEY_BLOCKS_DESCRIPTION = [
@@ -183,6 +200,8 @@ export const SURVEY_BLOCKS_DESCRIPTION = [
   "their question. Once the survey leaves draft (active, paused, completed or scheduled) question codes,",
   "answer codes, question types and option text in every language are locked, and an option that existed",
   "at launch cannot be deleted (`immutable_*` errors); new questions and options can still be added.",
+  "After publication, a new question's `q<number>` must exceed the highest saved number, even across",
+  "gaps and deletions. Omit `code` to let Formbricks assign the next available number.",
   'Translatable fields are keyed by locale code — `{ "en-US": "..." }` — and',
   "must carry every configured language; the internal `default` key is rejected. Each element type adds",
   `its own required fields: a \`rating\` needs \`scale\` (${RATING_SCALES.join("|")}) and \`range\``,
@@ -190,6 +209,7 @@ export const SURVEY_BLOCKS_DESCRIPTION = [
   `${CSAT_RANGE}; a \`ces\` needs \`scale\` (${CES_SCALES.join("|")}) and a \`range\` of`,
   `${CES_RANGES.join(" or ")}; a \`pictureSelection\` needs two or more choices. A missing or invalid`,
   "field is reported at its path, such as `blocks.0.elements.0.scale`, so fix the field it names.",
+  SURVEY_FORM_FIELDS_DESCRIPTION,
   "Show-if: a block or an element may carry an optional `showIf`, a condition group in the block `logic`",
   "format (`{ id, connector: and|or, conditions: [{ id, leftOperand: { type: element|variable|hiddenField|reserved,",
   "value }, operator, rightOperand? } or a nested group] }`), and is shown only when it matches; an empty group",

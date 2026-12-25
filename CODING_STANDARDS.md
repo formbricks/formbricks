@@ -76,12 +76,15 @@ These remain review checks until their enforcement handles the repository's exis
 - Follow React hooks rules, keep effects focused, and avoid unnecessary `useMemo`/`useCallback`.
 - Prefer type inference and shared types from `@formbricks/types`. `any` is a lint error everywhere
   (`typescript/no-explicit-any`); in tests, type mocks with `vi.mocked(fn)` (`{ partial: true }` for a
-  partial fixture) rather than casting.
+  partial fixture) rather than casting. In apps/web, `mockedPrisma(prisma)`
+  (`apps/web/lib/__mocks__/mocked-prisma.ts`) lets a mocked Prisma method return partial rows and included
+  relations, and a mocked `$transaction` run its callback on a stand-in client, without `as never`.
 - Keep components focused, avoid deep nesting, and ensure basic accessibility.
-- A file stays under 5,000 tokens (about 20 KB of source). Past that, split it along its responsibilities
-  instead of growing it. A change that pushes a file over the limit splits it in the same PR. Generated
-  files, locale files and lockfiles are exempt, and an existing file already over the limit is not a
-  reason to refactor it unless the change touches it.
+- A file stays under 40 KB, tests included. A change that pushes a file over the limit splits it along its
+  responsibilities in the same PR. Aim for under 20 KB in a new file, but going over that target is not a
+  finding. Generated files, locale files and lockfiles are exempt, and touching a file that is already over
+  the limit does not oblige you to split it. Smaller test files are not free: each one loads
+  our own modules again. In a large file, search first and read only the section you need.
 - Context providers should guard against missing provider usage and use cleanup patterns that snapshot refs inside `useEffect` to avoid React hooks warnings.
 - A control's enabled state comes from the permission the route checks, passed down from the server,
   not recomputed on the client. A control that looks editable and then fails on save is a finding.
@@ -271,10 +274,13 @@ are under "API Design", caps on what a caller sends under "Input Limits", and te
   it denies rather than treating the gap as a pass. Abuse limits stay closed when Redis is down
   ([ADR-0016](docs/adr/0016-abuse-limits-fail-closed.md)).
 - Log a caught error through `loggableError` (`apps/web/lib/utils/loggable-error.ts`): its name and frames,
-  never its message. A message can carry prompts, file text, OAuth codes or respondent answers, so a new
-  `logger.*({ error })` on a path that handles such content is a finding. The pre-commit hook fails a new
-  raw log inside a `catch` (`formbricks/loggable-error`); review still catches the ones it cannot see,
-  such as an error passed to a helper that logs it.
+  never its message. A message can carry prompts, file text, OAuth codes or respondent answers.
+  `pnpm lint` and CI reject raw logs inside a `catch` across the repo (`formbricks/loggable-error`).
+  The pre-commit hook checks every line of the staged files it lints. Test files and two applied
+  migrations listed in `packages/database/oxlint.config.ts` are exempt. Review still catches cases
+  the rule cannot see, such as an error passed to a helper that logs it.
+  The migration runner may append a fixed diagnostic from
+  `PrismaCliTlsConfigError.logHint` through `failureSummary`.
 
 ## Performance in Review
 
@@ -415,7 +421,7 @@ The PR's Coverage table names each row's level with one of six words, and the fi
 reviewer can check: `unit (red on main)` fails against the old code, so it proves the bug existed;
 `unit (mutation)` only fails if you break the fix, because the code under test is new; `unit (guard)` passes
 either way, protecting against a future regression; `integration` (a test against a real database or
-dependency: an `*.integration.test.ts`, or the cache and jobs packages' `cache-integration.test.ts` and
+dependency: an `*.integration.test.ts`, or the cache and jobs packages' `cache-integration*.test.ts` and
 `jobs-integration.test.ts`), `e2e` and `manual` say where the check ran. Every `unit`, `integration` and
 `e2e` row names the test or spec it rests on, in the row or in a `Rerun:` line that names it — a bare
 `pnpm test` names nothing. A `unit (red on main)` row is rerunnable from the `Rerun:` command, or names

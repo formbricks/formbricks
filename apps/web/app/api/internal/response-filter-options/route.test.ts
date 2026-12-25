@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AuthorizationError, DatabaseError } from "@formbricks/types/errors";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { GET } from "./route";
 
@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   getTagsByWorkspaceId: vi.fn(),
   getIsQuotasEnabled: vi.fn(),
   getQuotas: vi.fn(),
+  getSurveyDistributionOptions: vi.fn(),
   getOrganizationBilling: vi.fn(),
   applyRateLimit: vi.fn(),
   queueAuditEvent: vi.fn(),
@@ -27,6 +28,9 @@ vi.mock("@/lib/response/service", () => ({ getResponseFilteringValues: mocks.get
 vi.mock("@/lib/tag/service", () => ({ getTagsByWorkspaceId: mocks.getTagsByWorkspaceId }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsQuotasEnabled: mocks.getIsQuotasEnabled }));
 vi.mock("@/modules/ee/quotas/lib/quotas", () => ({ getQuotas: mocks.getQuotas }));
+vi.mock("@/modules/distributions/lib/response-distribution", () => ({
+  getSurveyDistributionOptions: mocks.getSurveyDistributionOptions,
+}));
 vi.mock("@/modules/survey/lib/survey", () => ({ getOrganizationBilling: mocks.getOrganizationBilling }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
@@ -65,9 +69,14 @@ const VALUES = {
   variableValues: { score: ["3"] },
 };
 
+const DISTRIBUTIONS = [
+  { id: "clsurveylink000000000000", name: "Survey link" },
+  { id: "clnewsletter000000000000", name: "Newsletter" },
+];
+
 const actor = { type: "user", id: USER_ID };
 const withoutRequestId = async (response: Response) => {
-  const { requestId: _requestId, ...rest } = await response.json();
+  const { requestId: _requestId, ...rest } = await readJson(response);
   return rest;
 };
 
@@ -96,6 +105,7 @@ beforeEach(() => {
   mocks.getTagsByWorkspaceId.mockResolvedValue([TAG]);
   mocks.getResponseFilteringValues.mockResolvedValue(VALUES);
   mocks.getQuotas.mockResolvedValue([QUOTA]);
+  mocks.getSurveyDistributionOptions.mockResolvedValue(DISTRIBUTIONS);
   mocks.applyRateLimit.mockResolvedValue(undefined);
 });
 
@@ -113,8 +123,10 @@ describe("GET /api/internal/response-filter-options", () => {
       reservedValues: VALUES.reservedValues,
       variableValues: VALUES.variableValues,
       quotas: [{ id: QUOTA.id, name: "Germany" }],
+      distributions: DISTRIBUTIONS,
     });
     expect(mocks.getTagsByWorkspaceId).toHaveBeenCalledWith(WORKSPACE_ID);
+    expect(mocks.getSurveyDistributionOptions).toHaveBeenCalledWith(SURVEY_ID);
     expect(mocks.getResponseFilteringValues).toHaveBeenCalledWith(SURVEY_ID);
     expect(mocks.getQuotas).toHaveBeenCalledWith(SURVEY_ID);
   });

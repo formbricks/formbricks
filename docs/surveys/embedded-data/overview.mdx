@@ -31,7 +31,7 @@ Every Embedded Data field has exactly one source, and the source decides who is 
 | Source       | Written by                                   | Called this in the editor | Types today                           |
 | ------------ | -------------------------------------------- | ------------------------- | ------------------------------------- |
 | **Ingested** | the outside world: URL params or the SDK     | **Passed in**             | `string`, `number`, `boolean`, `date` |
-| **Computed** | the survey itself, through logic actions      | **Calculated**            | `string`, `number`                    |
+| **Computed** | the survey itself, through logic actions      | **Calculated**            | `string`, `number`, `boolean`, `date` |
 | **Reserved** | Formbricks, automatically, on every response | not authored at all       | `string`, `number`, `boolean`, `date` |
 
 Ingested fields are the only ones anything outside the survey can write. Computed fields are set by logic while the respondent answers, and reserved fields are read-only auto-capture, so a URL param or an SDK call naming one of them is dropped and logged rather than stored.
@@ -106,9 +106,8 @@ The same contract runs in the browser when the survey is displayed, and again on
     response stores, what an export column shows, and what a filter compares against; a `date` field accepts `2026-08-06` and full ISO 8601
     datetimes, stores ISO 8601, and reads a datetime with no zone as UTC rather than as the respondent's
     local time. A value that cannot be coerced is stored verbatim and flagged, so a bad parameter never
-    blocks a response. A field left as `string` — every field declared in the survey editor — passes through
-    this step unchanged, since every scalar has a lossless text form; it does visible work on a shared field
-    that declares a narrower type.
+    blocks a response. A `string` field passes through this step unchanged, since every scalar has a
+    lossless text form.
   </Step>
 
   <Step title="Size limit">
