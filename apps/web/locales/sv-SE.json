@@ -6623,7 +6623,6 @@
         "link_reset": "Förhandsvisningslänken har återställts",
         "open": "Öppna förhandsvisning",
         "read_only": "Bara personer som kan redigera den här enkäten kan ändra förhandsvisningslänken.",
-        "read_only_label": "Om vem som kan ändra förhandsvisningslänken",
         "reset": "Återställ länk",
         "reset_body": "Alla som har den nuvarande länken får se ”Enkäten hittades inte.” Skicka den nya länken till granskarna.",
         "reset_description": "Den nuvarande länken slutar fungera direkt.",

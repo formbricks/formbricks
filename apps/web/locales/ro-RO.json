@@ -6623,7 +6623,6 @@
         "link_reset": "Linkul de previzualizare a fost resetat",
         "open": "Deschide previzualizarea",
         "read_only": "Doar persoanele care pot edita acest chestionar pot modifica linkul de previzualizare.",
-        "read_only_label": "Despre cine poate modifica linkul de previzualizare",
         "reset": "Resetează linkul",
         "reset_body": "Oricine accesează linkul actual va vedea mesajul „Chestionarul nu a fost găsit.” Trimite noul link persoanelor care verifică chestionarul.",
         "reset_description": "Linkul actual nu va mai funcționa imediat după resetare.",

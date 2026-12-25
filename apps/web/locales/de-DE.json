@@ -6623,7 +6623,6 @@
         "link_reset": "Vorschau-Link zurückgesetzt",
         "open": "Vorschau öffnen",
         "read_only": "Nur Personen, die diese Umfrage bearbeiten können, können den Vorschau-Link ändern.",
-        "read_only_label": "Informationen dazu, wer den Vorschau-Link ändern kann",
         "reset": "Link zurücksetzen",
         "reset_body": "Alle, die den aktuellen Link verwenden, sehen „Umfrage nicht gefunden.“ Schicke allen, die die Umfrage prüfen sollen, den neuen Link.",
         "reset_description": "Der aktuelle Link funktioniert danach sofort nicht mehr.",

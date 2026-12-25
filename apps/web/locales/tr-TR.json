@@ -6623,7 +6623,6 @@
         "link_reset": "Önizleme bağlantısı sıfırlandı",
         "open": "Önizlemeyi aç",
         "read_only": "Önizleme bağlantısını yalnızca bu anketi düzenleme yetkisi olan kişiler değiştirebilir.",
-        "read_only_label": "Önizleme bağlantısını kimlerin değiştirebileceği hakkında",
         "reset": "Bağlantıyı sıfırla",
         "reset_body": "Mevcut bağlantıyı kullanan herkes “Anket bulunamadı” mesajını görecek. Anketi inceleyecek kişilere yeni bağlantıyı gönder.",
         "reset_description": "Mevcut bağlantı hemen devre dışı kalır.",

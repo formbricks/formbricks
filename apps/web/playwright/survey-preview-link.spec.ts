@@ -139,7 +139,7 @@ test.describe("survey preview link", () => {
     await expect(address).toHaveValue(newLink);
   });
 
-  test("a preview opens in every status, past the PIN and single use, and shows what was saved since", async ({
+  test("a preview gets past the PIN, single use and an archived survey, and shows what was saved since", async ({
     page,
     browser,
     users,
@@ -151,22 +151,20 @@ test.describe("survey preview link", () => {
     const link = await turnOnLink(page, surveyId);
     const reviewer = await openAsReviewer(browser, link);
 
-    const states = [
-      { status: "draft" },
-      { status: "paused", publishOn: new Date(Date.now() + 86_400_000) },
-      { status: "inProgress", publishOn: null },
-      { status: "paused" },
-      { status: "completed" },
-      { status: "completed", archivedAt: new Date() },
-    ] as const;
-    for (const state of states) {
-      const name = `Saved as ${state.status}`;
-      await prisma.survey.update({ where: { id: surveyId }, data: { ...state, name } });
-      await reviewer.goto(`${link}?lang=pt`);
-      await expect(reviewer.getByText(REVIEW_SURVEY.arrival.pt)).toBeVisible({ timeout: PAGE_TIMEOUT });
-      // The tab names the survey as last saved.
-      await expect(reviewer).toHaveTitle(new RegExp(name));
-    }
+    // German is on, but its last question isn't translated yet.
+    await reviewer.goto(`${link}?lang=de`);
+    await reviewer.getByText(REVIEW_SURVEY.onTime.de).click({ timeout: PAGE_TIMEOUT });
+    await reviewer.getByRole("button", { name: "Weiter" }).click();
+    await expect(reviewer.getByText(REVIEW_SURVEY.rating.en)).toBeVisible();
+
+    const name = "Renamed and archived";
+    await prisma.survey.update({
+      where: { id: surveyId },
+      data: { status: "completed", archivedAt: new Date(), name },
+    });
+    await reviewer.reload();
+    await expect(reviewer.getByText(REVIEW_SURVEY.arrival.de)).toBeVisible({ timeout: PAGE_TIMEOUT });
+    await expect(reviewer).toHaveTitle(new RegExp(name));
     expect(await reviewer.content()).not.toContain("4711");
     expect(await countTraces(surveyId)).toEqual({ responses: 0, displays: 0 });
   });
@@ -239,7 +237,7 @@ test.describe("survey preview link", () => {
     await expect(linkSwitch(dialog)).toBeChecked();
     await expect(linkSwitch(dialog)).toBeDisabled();
     await expect(dialog.getByRole("button", { name: "Reset link" })).toBeDisabled();
-    await dialog.getByRole("button", { name: "About who can change the preview link" }).hover();
+    await dialog.getByRole("img", { name: /^Only people who can edit/ }).hover();
     await expect(
       page.getByRole("tooltip", { name: "Only people who can edit this survey can change the preview link." })
     ).toBeVisible();

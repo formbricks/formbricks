@@ -2,7 +2,7 @@
 
 import { MotionConfig } from "framer-motion";
 import { useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-fields";
@@ -13,6 +13,7 @@ import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
 import { useAppLocale } from "@/modules/survey/link/hooks/use-app-locale";
 import { getHiddenFieldsFromSearchParams } from "@/modules/survey/link/lib/hidden-fields";
 import { getWebAppLocale } from "@/modules/survey/link/lib/utils";
+import { getWidgetCloseDelay } from "@/modules/survey/link/survey-preview/lib/widget-close-delay";
 import type { TWorkspaceWidgetSettings } from "@/modules/survey/link/survey-preview/lib/widget-settings";
 import { MediaBackground } from "@/modules/ui/components/media-background";
 import { AppSurveyModal } from "@/modules/ui/components/preview-survey/components/app-survey-modal";
@@ -25,7 +26,6 @@ import {
   PREVIEW_BOUNDARY_CLASS_NAME,
   previewBoundaryProps,
 } from "@/modules/ui/components/preview-survey/lib/containment";
-import { restartsPreviewOnFinish } from "@/modules/ui/components/preview-survey/lib/test-values";
 import { PreviewAppearanceSwitch } from "@/modules/ui/components/styling-appearance/preview-appearance-switch";
 import { useIsMobile } from "@/modules/ui/hooks/use-mobile";
 import { SurveyPreviewBar } from "./survey-preview-bar";
@@ -62,8 +62,7 @@ export const AppSurveyPreview = ({
   const [isOpen, setIsOpen] = useState(true);
   const [currentLanguageCode, setCurrentLanguageCode] = useState(languageCode);
   const [run, setRun] = useState(0);
-  // The language a run starts in; the survey reports its own switches through `onLanguageChange`.
-  const [startLanguageCode, setStartLanguageCode] = useState(languageCode);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useAppLocale(getWebAppLocale(currentLanguageCode, survey));
 
@@ -73,15 +72,19 @@ export const AppSurveyPreview = ({
     [survey, searchParams]
   );
 
+  const cancelClose = () => clearTimeout(closeTimer.current);
+  useEffect(() => cancelClose, []);
+
   const restart = () => {
-    setStartLanguageCode(currentLanguageCode);
+    cancelClose();
     setRun((count) => count + 1);
     setIsOpen(true);
   };
   const close = () => setIsOpen(false);
 
   const changeMode = (nextMode: TPreviewMode) => {
-    setStartLanguageCode(currentLanguageCode);
+    // The survey starts over in the other frame.
+    cancelClose();
     setMode(nextMode);
   };
 
@@ -96,7 +99,7 @@ export const AppSurveyPreview = ({
       styling={styling}
       appearance={appearance}
       customCss={customCss}
-      languageCode={startLanguageCode}
+      languageCode={currentLanguageCode}
       onLanguageChange={setCurrentLanguageCode}
       hiddenFieldsRecord={hiddenFieldsRecord}
       appUrl={publicDomain}
@@ -104,8 +107,10 @@ export const AppSurveyPreview = ({
       onClose={close}
       onClickOutside={close}
       onFinished={() => {
-        // Without an ending there is nothing left to show, so the widget closes, as on a site.
-        if (restartsPreviewOnFinish(survey)) close();
+        const delay = getWidgetCloseDelay(survey);
+        if (delay === null) return;
+        cancelClose();
+        closeTimer.current = setTimeout(close, delay);
       }}
     />
   );

@@ -6623,7 +6623,6 @@
         "link_reset": "Voorbeeldlink opnieuw ingesteld",
         "open": "Voorbeeld openen",
         "read_only": "Alleen mensen die deze enquête kunnen bewerken, kunnen de voorbeeldlink wijzigen.",
-        "read_only_label": "Over wie de voorbeeldlink kan wijzigen",
         "reset": "Link opnieuw instellen",
         "reset_body": "Iedereen met de huidige link krijgt ‘Enquête niet gevonden’ te zien. Stuur de nieuwe link naar de beoordelaars.",
         "reset_description": "De huidige link werkt dan meteen niet meer.",

@@ -1,6 +1,6 @@
 "use client";
 
-import { CopyIcon, EyeIcon, RefreshCwIcon, SquareArrowOutUpRightIcon } from "lucide-react";
+import { CopyIcon, EyeIcon, LockIcon, RefreshCwIcon, SquareArrowOutUpRightIcon } from "lucide-react";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -25,10 +25,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
-import { InfoTooltip } from "@/modules/ui/components/info-tooltip";
 import { Input } from "@/modules/ui/components/input";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { getStatusBadge } from "@/modules/ui/components/survey-status-indicator";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface PreviewSurveyDialogProps {
   open: boolean;
@@ -95,15 +95,21 @@ export const PreviewSurveyDialog = ({
         </Button>
       </div>
       <p className="text-xs text-slate-500">{t("workspace.surveys.preview_link.who_can_open")}</p>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="-ml-3"
-        disabled={isReadOnly || isChanging}
-        onClick={() => setIsResetOpen(true)}>
-        <RefreshCwIcon />
-        {t("workspace.surveys.preview_link.reset")}
-      </Button>
+      <TooltipRenderer
+        shouldRender={isReadOnly}
+        tooltipContent={t("workspace.surveys.preview_link.read_only")}
+        triggerClass="inline-block"
+        focusableTrigger>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-3"
+          disabled={isReadOnly || isChanging}
+          onClick={() => setIsResetOpen(true)}>
+          {isReadOnly ? <LockIcon /> : <RefreshCwIcon />}
+          {t("workspace.surveys.preview_link.reset")}
+        </Button>
+      </TooltipRenderer>
     </div>
   );
 
@@ -125,9 +131,15 @@ export const PreviewSurveyDialog = ({
             {link && renderLinkPanel(link)}
           </AdvancedOptionToggle>
           {isReadOnly && (
-            <InfoTooltip className="mt-2.5" label={t("workspace.surveys.preview_link.read_only_label")}>
-              {t("workspace.surveys.preview_link.read_only")}
-            </InfoTooltip>
+            <TooltipRenderer
+              tooltipContent={t("workspace.surveys.preview_link.read_only")}
+              triggerClass="mt-3 rounded-sm"
+              focusableTrigger>
+              <LockIcon
+                className="size-4 text-slate-500"
+                aria-label={t("workspace.surveys.preview_link.read_only")}
+              />
+            </TooltipRenderer>
           )}
         </div>
       );
@@ -190,7 +202,6 @@ export const PreviewSurveyDialog = ({
         description={t("workspace.surveys.preview_link.reset_description")}
         body={t("workspace.surveys.preview_link.reset_body")}
         buttonText={t("workspace.surveys.preview_link.reset")}
-        buttonVariant="destructive"
         buttonLoading={resetLink.isPending}
         onConfirm={handleReset}
       />

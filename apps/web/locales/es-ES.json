@@ -6623,7 +6623,6 @@
         "link_reset": "Enlace de vista previa restablecido",
         "open": "Abrir vista previa",
         "read_only": "Solo quienes pueden editar esta encuesta pueden cambiar el enlace de vista previa.",
-        "read_only_label": "Información sobre quién puede cambiar el enlace de vista previa",
         "reset": "Restablecer enlace",
         "reset_body": "Quienes tengan el enlace actual verán «Encuesta no encontrada». Envía el nuevo enlace a quienes vayan a revisarla.",
         "reset_description": "El enlace actual dejará de funcionar de inmediato.",

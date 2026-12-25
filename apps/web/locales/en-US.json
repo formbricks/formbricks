@@ -6623,7 +6623,6 @@
         "link_reset": "Preview link reset",
         "open": "Open preview",
         "read_only": "Only people who can edit this survey can change the preview link.",
-        "read_only_label": "About who can change the preview link",
         "reset": "Reset link",
         "reset_body": "Anyone with the current link will see “Survey not found.” Send reviewers the new link.",
         "reset_description": "The current link stops working right away.",

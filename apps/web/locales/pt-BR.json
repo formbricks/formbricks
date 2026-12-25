@@ -6623,7 +6623,6 @@
         "link_reset": "Link da prévia redefinido",
         "open": "Abrir prévia",
         "read_only": "Só quem pode editar esta pesquisa pode alterar o link da prévia.",
-        "read_only_label": "Sobre quem pode alterar o link da prévia",
         "reset": "Redefinir link",
         "reset_body": "Quem acessar o link atual verá a mensagem “Pesquisa não encontrada”. Envie o novo link para quem vai revisar a pesquisa.",
         "reset_description": "O link atual para de funcionar imediatamente.",

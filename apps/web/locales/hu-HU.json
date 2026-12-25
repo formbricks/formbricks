@@ -6623,7 +6623,6 @@
         "link_reset": "Az előnézeti hivatkozás alaphelyzetbe állítva",
         "open": "Előnézet megnyitása",
         "read_only": "Az előnézeti hivatkozást kizárólag a kérdőív szerkesztésére jogosult személyek módosíthatják.",
-        "read_only_label": "Tájékoztatás az előnézeti hivatkozás módosítására jogosult személyekről",
         "reset": "Hivatkozás alaphelyzetbe állítása",
         "reset_body": "A jelenlegi hivatkozás birtokosai „A kérdőív nem található.” üzenetet fogják látni. Kérjük, küldje el az új hivatkozást a véleményezőknek.",
         "reset_description": "A jelenlegi hivatkozás azonnal érvényét veszti.",

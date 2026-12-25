@@ -128,6 +128,7 @@ describe("getCspRoute", () => {
     ["/auth/forgot-password", "app", "'self'"],
     ["/setup/intro", "app", "'self'"],
     ["/sso-recovery/confirm", "app", "'none'"],
+    ["/workspaces/ws1/surveys/s1/preview", "survey", "'self'"],
     ["/workspaces/ws1/surveys", "workspace", "'self'"],
     ["/s/survey1", "survey", "*"],
     ["/c/token", "survey", "*"],

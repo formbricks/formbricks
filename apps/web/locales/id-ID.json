@@ -6623,7 +6623,6 @@
         "link_reset": "Tautan pratinjau telah direset",
         "open": "Buka pratinjau",
         "read_only": "Hanya orang yang bisa mengedit survei ini yang bisa mengubah tautan pratinjau.",
-        "read_only_label": "Tentang siapa yang bisa mengubah tautan pratinjau",
         "reset": "Reset tautan",
         "reset_body": "Siapa pun yang membuka tautan saat ini akan melihat pesan “Survei tidak ditemukan.” Kirim tautan baru kepada peninjau.",
         "reset_description": "Tautan saat ini akan langsung berhenti berfungsi.",

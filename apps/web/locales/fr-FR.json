@@ -6623,7 +6623,6 @@
         "link_reset": "Lien d’aperçu réinitialisé",
         "open": "Ouvrir l’aperçu",
         "read_only": "Seules les personnes qui peuvent modifier ce questionnaire peuvent changer le lien d’aperçu.",
-        "read_only_label": "À propos des personnes autorisées à changer le lien d’aperçu",
         "reset": "Réinitialiser le lien",
         "reset_body": "Toute personne utilisant le lien actuel verra le message « Questionnaire introuvable ». Envoie le nouveau lien aux personnes chargées de la relecture.",
         "reset_description": "Le lien actuel cessera immédiatement de fonctionner.",

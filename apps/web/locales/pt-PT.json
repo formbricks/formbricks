@@ -6623,7 +6623,6 @@
         "link_reset": "Ligação de pré-visualização reposta",
         "open": "Abrir pré-visualização",
         "read_only": "Só quem pode editar este inquérito pode alterar a ligação de pré-visualização.",
-        "read_only_label": "Sobre quem pode alterar a ligação de pré-visualização",
         "reset": "Repor ligação",
         "reset_body": "Quem usar a ligação atual verá «Inquérito não encontrado». Envia a nova ligação às pessoas que vão rever o inquérito.",
         "reset_description": "A ligação atual deixa de funcionar imediatamente.",
