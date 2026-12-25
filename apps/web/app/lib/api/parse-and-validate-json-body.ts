@@ -27,6 +27,8 @@ type TParseAndValidateJsonBodyOptions<TSchema extends z.ZodType> = {
   buildInput?: (jsonInput: unknown) => unknown;
   malformedJsonMessage?: string;
   validationMessage?: string;
+  /** The largest body read, in bytes; `DEFAULT_REQUEST_BODY_LIMIT_BYTES` when left out. */
+  limitBytes?: number;
 };
 
 const DEFAULT_MALFORMED_JSON_MESSAGE = "Malformed JSON input, please check your request body";
@@ -41,13 +43,14 @@ export const parseAndValidateJsonBody = async <TSchema extends z.ZodType>({
   buildInput,
   malformedJsonMessage = DEFAULT_MALFORMED_JSON_MESSAGE,
   validationMessage = DEFAULT_VALIDATION_MESSAGE,
+  limitBytes,
 }: TParseAndValidateJsonBodyOptions<TSchema>): Promise<
   TParseAndValidateJsonBodyResult<z.output<TSchema>>
 > => {
   let jsonInput: unknown;
 
   try {
-    jsonInput = await parseJsonBodyWithLimit(request);
+    jsonInput = await parseJsonBodyWithLimit(request, limitBytes);
   } catch (error) {
     const details = { error: getErrorMessage(error) };
 

@@ -282,6 +282,74 @@ const v1ClientEndpoints = {
       ],
     },
   },
+  "/client/{workspaceId}/survey-continuations": {
+    post: {
+      security: [],
+      description:
+        "Hands the web SDK the earlier answers of the unfinished response a visitor's key continues, for a Website & App survey with Finish later switched on. The key comes from the `continueKey` in the answer of the save that created the response, and is sent in the body, never in the URL. `continuedResponse` is null for every reason not to continue: an unknown key, a finished response, or one whose time ran out.",
+      parameters: [
+        {
+          in: "path",
+          name: "workspaceId",
+          required: true,
+          schema: { type: "string" },
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
+        },
+      ],
+      requestBody: {
+        content: {
+          "application/json": {
+            schema: {
+              example: { surveyId: "survey123", key: "response123.secret" },
+              type: "object",
+              required: ["surveyId", "key"],
+              additionalProperties: false,
+              properties: {
+                surveyId: { type: "string" },
+                key: { type: "string", maxLength: 128 },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          content: {
+            "application/json": {
+              example: {
+                data: {
+                  continuedResponse: {
+                    id: "response123",
+                    data: { question123: "Earlier answer" },
+                    ttc: { question123: 1200 },
+                    language: "en-US",
+                  },
+                  embeddedData: { plan: "pro" },
+                },
+              },
+              schema: { type: "object" },
+            },
+          },
+          description: "OK",
+        },
+        "400": { description: "Bad Request - The body or the Workspace ID is malformed." },
+        "404": {
+          description:
+            "Not Found - No in-progress app survey with this ID in the Workspace, whatever the key.",
+        },
+        "413": { description: "Payload Too Large - The body is larger than 16 KB." },
+        "429": { description: "Too Many Requests" },
+      },
+      summary: "Continue Survey Response",
+      tags: ["Client API - Response"],
+      servers: [
+        {
+          url: "https://app.formbricks.com/api/v2",
+          description: "Formbricks Client",
+        },
+      ],
+    },
+  },
   "/client/{workspaceId}/user": {
     post: {
       security: [],

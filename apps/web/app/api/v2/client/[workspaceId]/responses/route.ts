@@ -33,6 +33,7 @@ import { getOpenedByCreativeMeta } from "@/modules/ee/creatives/lib/attribution"
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { createQuotaFullObject } from "@/modules/ee/quotas/lib/helpers";
 import { prepareLinkCreate } from "@/modules/finish-later/lib/link-saves";
+import { prepareWebsiteCreate } from "@/modules/finish-later/lib/website-saves";
 import { validateClientFileUploads } from "@/modules/storage/utils";
 import {
   checkSurveyInviteCreate,
@@ -470,10 +471,11 @@ export const POST = async (request: Request, context: Context): Promise<Response
       distributionCheck,
       input: responseInputData,
     });
+    const websiteCreate = prepareWebsiteCreate(survey, responseInputData);
     const createdResponse = await createResponseForRequest({
       request,
       survey,
-      responseInputData: { ...responseInputData, respondentSave: save },
+      responseInputData: { ...responseInputData, respondentSave: { ...save, ...websiteCreate.save } },
       country,
       location,
       ingestFlags: embedded.flags,
@@ -510,6 +512,7 @@ export const POST = async (request: Request, context: Context): Promise<Response
     const responseDataWithQuota = {
       id: responseData.id,
       ...quotaObj,
+      ...websiteCreate.getAnswerFields(createdResponse),
     };
 
     return giveKey(responses.successResponse(responseDataWithQuota, true), createdResponse);

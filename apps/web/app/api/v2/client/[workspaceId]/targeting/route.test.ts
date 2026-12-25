@@ -121,6 +121,24 @@ describe("GET /api/v2/client/[workspaceId]/targeting", () => {
     });
   });
 
+  test("sends the Finish later setting only while it is on (ADR 0119)", async () => {
+    const finishLaterById: Record<string, unknown> = {
+      "survey-000": { enabled: true, duration: "1w" },
+      "survey-001": { enabled: false, duration: "1w" },
+      "survey-002": null,
+    };
+    serveWorkspace(3, {
+      edit: (survey) => ({ ...survey, finishLater: finishLaterById[survey.id] }),
+    });
+
+    const body = (await (await callGet()).json()) as TBody;
+    const byId = Object.fromEntries(body.data.data.surveys.map((survey) => [survey.id, survey]));
+
+    expect(byId["survey-000"]).toHaveProperty("finishLater", { enabled: true, duration: "1w" });
+    expect(byId["survey-001"]).not.toHaveProperty("finishLater");
+    expect(byId["survey-002"]).not.toHaveProperty("finishLater");
+  });
+
   test("lists up to 250 live app surveys, newest first", async () => {
     serveWorkspace(260);
 
