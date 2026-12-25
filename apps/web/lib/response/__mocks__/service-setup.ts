@@ -94,6 +94,8 @@ type MockCurrentResponse = Prisma.ResponseGetPayload<{
     notShown: true;
     inviteId: true;
     distributionId: true;
+    lastAnsweredAt: true;
+    continueKeyHash: true;
   };
 }>;
 
@@ -120,6 +122,8 @@ export const createMockCurrentResponse = (
   contactId: null,
   ingestFlags: null,
   calBookings: null,
+  lastAnsweredAt: null,
+  continueKeyHash: null,
   notShown: null,
   inviteId: null,
   distributionId: null,

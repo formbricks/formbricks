@@ -21,8 +21,8 @@ export const getFinishLaterUpdateColumns = ({
   finished,
 }: {
   answeredAt: Date | undefined;
-  finished: boolean;
-}): Pick<Prisma.ResponseUpdateInput, "lastAnsweredAt" | "continueKeyHash"> => ({
+  finished: boolean | undefined;
+}): { lastAnsweredAt?: Date; continueKeyHash?: null } => ({
   ...(answeredAt && { lastAnsweredAt: answeredAt }),
   // A finished response can't be continued, also when a quota or a teammate finished it (ADR 0119).
   ...(finished && { continueKeyHash: null }),
