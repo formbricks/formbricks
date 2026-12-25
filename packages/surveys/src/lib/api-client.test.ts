@@ -11,7 +11,7 @@ describe("ApiClient", () => {
 
   beforeEach(() => {
     client = new ApiClient({ appUrl, workspaceId });
-    globalThis.fetch = vi.fn();
+    globalThis.fetch = vi.fn<typeof fetch>();
   });
 
   afterEach(() => {

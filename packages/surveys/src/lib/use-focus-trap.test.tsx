@@ -189,7 +189,7 @@ describe("useFocusTrap", () => {
   });
 
   test("calls the Escape handler when provided", async () => {
-    const handleEscapeKeyDown = vi.fn();
+    const handleEscapeKeyDown = vi.fn<() => void>();
 
     render(
       <FocusTrapFixture onEscapeKeyDown={handleEscapeKeyDown}>
@@ -207,8 +207,8 @@ describe("useFocusTrap", () => {
   });
 
   test("restores focus to the previously focused element on unmount", async () => {
-    const initialEscapeHandler = vi.fn();
-    const updatedEscapeHandler = vi.fn();
+    const initialEscapeHandler = vi.fn<() => void>();
+    const updatedEscapeHandler = vi.fn<() => void>();
     const { rerender } = render(
       <FocusTrapUnmountFixture showTrap={false} onEscapeKeyDown={initialEscapeHandler} />
     );
@@ -312,7 +312,7 @@ describe("useFocusTrap", () => {
 
   test("gives up instead of recursing when the page fights it for focus", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const onCompetingRedirect = vi.fn();
+    const onCompetingRedirect = vi.fn<() => void>();
 
     render(<CompetingFocusManagerFixture onCompetingRedirect={onCompetingRedirect} />);
 
@@ -340,7 +340,7 @@ describe("useFocusTrap", () => {
 
   test("stops the focus tug-of-war when the page fights back asynchronously", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const onCompetingRedirect = vi.fn();
+    const onCompetingRedirect = vi.fn<() => void>();
 
     render(<CompetingFocusManagerFixture onCompetingRedirect={onCompetingRedirect} reactAsynchronously />);
 

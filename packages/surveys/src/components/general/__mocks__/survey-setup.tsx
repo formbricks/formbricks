@@ -1,53 +1,15 @@
 import { vi } from "vitest";
-
-const apiClientMocks = vi.hoisted(() => ({
-  createDisplay: vi.fn(),
-  createResponse: vi.fn(),
-  updateResponse: vi.fn(),
-  getResponseIdByDisplayId: vi.fn(),
-}));
-
-const offlineStorageMocks = vi.hoisted(() => ({
-  addPendingResponse: vi.fn(),
-  countPendingResponses: vi.fn(),
-  getPendingResponses: vi.fn(),
-  removePendingResponse: vi.fn(),
-  clearSurveyProgress: vi.fn(),
-  getSurveyProgress: vi.fn(),
-  patchSurveyProgressSnapshot: vi.fn(),
-  saveSurveyProgress: vi.fn(),
-}));
-
-vi.mock("@/lib/api-client", () => ({
-  ApiClient: vi.fn(function ApiClient() {
-    return apiClientMocks;
-  }),
-}));
-
-vi.mock("@/lib/offline-storage", () => ({
-  addPendingResponse: offlineStorageMocks.addPendingResponse,
-  countPendingResponses: offlineStorageMocks.countPendingResponses,
-  countPendingResponsesStrict: offlineStorageMocks.countPendingResponses,
-  getPendingResponses: offlineStorageMocks.getPendingResponses,
-  getPendingResponsesStrict: offlineStorageMocks.getPendingResponses,
-  removePendingResponse: offlineStorageMocks.removePendingResponse,
-  removePendingResponseStrict: offlineStorageMocks.removePendingResponse,
-  clearSurveyProgress: offlineStorageMocks.clearSurveyProgress,
-  getSurveyProgress: offlineStorageMocks.getSurveyProgress,
-  patchSurveyProgressSnapshot: offlineStorageMocks.patchSurveyProgressSnapshot,
-  saveSurveyProgress: offlineStorageMocks.saveSurveyProgress,
-}));
-
-vi.mock("@/lib/use-online-status", () => ({
-  useOnlineStatus: () => true,
-}));
+import type { AutoCloseWrapper } from "@/components/wrappers/auto-close-wrapper";
+import type { StackedCardsContainer } from "@/components/wrappers/stacked-cards-container";
+import type { BlockConditional } from "../block-conditional";
+import { resetSurveyServices } from "./survey-services";
 
 vi.mock("@/lib/recall", () => ({
   parseRecallInformation: (element: unknown) => element,
 }));
 
 vi.mock("@/components/general/block-conditional", () => ({
-  BlockConditional: ({ block, onSubmit, onBack, isFirstBlock }: any) => (
+  BlockConditional: ({ block, onSubmit, onBack, isFirstBlock }: Parameters<typeof BlockConditional>[0]) => (
     <>
       <button
         data-testid={`submit-${block.id}`}
@@ -64,7 +26,7 @@ vi.mock("@/components/general/block-conditional", () => ({
       {/* The real card hides Back on the first block it is told about. */}
       <button
         data-testid={`back-${block.id}`}
-        data-first-block={String(!!isFirstBlock)}
+        data-first-block={String(isFirstBlock)}
         onClick={() => onBack()}>
         Back {block.id}
       </button>
@@ -79,14 +41,21 @@ vi.mock("@/components/wrappers/stacked-cards-container", () => {
   // makes that card inert (`pointerEvents: "none"`) and simple layouts do not mount it, so clicking
   // it here is a synthetic way to call the handlers from an off-block position, not a respondent
   // interaction.
-  const resolveBlockIndex = (survey: any, currentBlockId: string): number => {
+  const resolveBlockIndex = (
+    survey: Parameters<typeof StackedCardsContainer>[0]["survey"],
+    currentBlockId: string
+  ): number => {
     if (currentBlockId === "start") return -1;
-    const blockIndex = survey.blocks.findIndex((block: any) => block.id === currentBlockId);
+    const blockIndex = survey.blocks.findIndex((block) => block.id === currentBlockId);
     return blockIndex === -1 ? survey.blocks.length : blockIndex;
   };
 
   return {
-    StackedCardsContainer: ({ currentBlockId, getCardContent, survey }: any) => {
+    StackedCardsContainer: ({
+      currentBlockId,
+      getCardContent,
+      survey,
+    }: Parameters<typeof StackedCardsContainer>[0]) => {
       const blockIndex = resolveBlockIndex(survey, currentBlockId);
       return (
         <div data-testid="survey-root">
@@ -99,7 +68,7 @@ vi.mock("@/components/wrappers/stacked-cards-container", () => {
 });
 
 vi.mock("@/components/wrappers/auto-close-wrapper", () => ({
-  AutoCloseWrapper: ({ children }: any) => <>{children}</>,
+  AutoCloseWrapper: ({ children }: Parameters<typeof AutoCloseWrapper>[0]) => <>{children}</>,
 }));
 
 vi.mock("@/components/general/ending-card", () => ({
@@ -139,19 +108,6 @@ vi.mock("@/components/general/survey-close-button", () => ({
 }));
 
 export const resetSurveyMocks = () => {
-  vi.clearAllMocks();
-  offlineStorageMocks.addPendingResponse.mockResolvedValue(1);
-  offlineStorageMocks.countPendingResponses.mockResolvedValue(0);
-  offlineStorageMocks.getPendingResponses.mockResolvedValue([]);
-  offlineStorageMocks.removePendingResponse.mockResolvedValue(undefined);
-  offlineStorageMocks.clearSurveyProgress.mockResolvedValue(undefined);
-  offlineStorageMocks.patchSurveyProgressSnapshot.mockResolvedValue(undefined);
-  offlineStorageMocks.saveSurveyProgress.mockResolvedValue(undefined);
-  apiClientMocks.createDisplay.mockResolvedValue({ ok: true, data: { id: "display-created" } });
-  apiClientMocks.createResponse.mockResolvedValue({ ok: true, data: { id: "response-created" } });
-  apiClientMocks.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
-  apiClientMocks.getResponseIdByDisplayId.mockResolvedValue({ ok: true, data: { responseId: null } });
-  window.parent.postMessage = vi.fn();
+  resetSurveyServices();
+  vi.spyOn(window.parent, "postMessage").mockImplementation(() => {});
 };
-
-export { apiClientMocks, offlineStorageMocks };

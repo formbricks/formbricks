@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { type Mock, afterEach, describe, expect, test, vi } from "vitest";
+import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { buildSurvey, i18n, navButton, renderSurvey, screen } from "./__fixtures__/rendered-survey";
 
 /**
@@ -36,12 +37,12 @@ const favourite = {
   choices: [option("acme", "Acme"), option("globex", "Globex"), option("other", "Other")],
 };
 
-const lastAnswer = (onResponse: ReturnType<typeof vi.fn>) =>
+const lastAnswer = (onResponse: Mock<NonNullable<SurveyContainerProps["onResponse"]>>) =>
   onResponse.mock.calls.map(([response]) => response.data).reduce((all, data) => ({ ...all, ...data }), {});
 
 describe("Piped Other text in the survey renderer", () => {
   test("C2 offers the text typed into C1's Other, and picking it stores the text", async () => {
-    const onResponse = vi.fn();
+    const onResponse = vi.fn<NonNullable<SurveyContainerProps["onResponse"]>>();
     renderSurvey(buildSurvey({ elements: [brands, favourite] }), { onResponse });
 
     fireEvent.click(await screen.findByLabelText("Other"));
