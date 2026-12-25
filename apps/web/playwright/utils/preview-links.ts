@@ -114,18 +114,7 @@ export const seedReviewSurvey = async ({
   name?: string;
   type?: "link" | "app";
   status?: "draft" | "inProgress" | "paused" | "completed";
-  data?: Partial<
-    Pick<
-      SurveyUncheckedCreateInput,
-      | "pin"
-      | "singleUse"
-      | "archivedAt"
-      | "publishOn"
-      | "styling"
-      | "workspaceOverwrites"
-      | "isVerifyEmailEnabled"
-    >
-  >;
+  data?: Partial<Pick<SurveyUncheckedCreateInput, "pin" | "singleUse" | "isVerifyEmailEnabled">>;
 }): Promise<string> => {
   const { id } = await seedPublishedSurvey({
     workspaceId,
