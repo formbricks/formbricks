@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { buildSurvey, i18n, navButton, renderSurvey, screen } from "./__fixtures__/rendered-survey";
 
 afterEach(cleanup);
@@ -10,7 +11,7 @@ test.each([
   { type: "multipleChoiceMulti", expected: ["Brand A", "XYZ brand"] },
 ])("$type keeps every character typed into Other without a pause", async ({ type, expected }) => {
   const user = userEvent.setup({ delay: null });
-  const onResponse = vi.fn();
+  const onResponse = vi.fn<NonNullable<SurveyContainerProps["onResponse"]>>();
   const question = {
     id: "brands",
     type,

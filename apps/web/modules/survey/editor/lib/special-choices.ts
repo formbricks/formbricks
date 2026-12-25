@@ -3,7 +3,7 @@ import type { TShuffleOption } from "@formbricks/types/surveys/types";
 
 // "Other" and "None" are the special choices: they carry fixed ids and always sit after the regular
 // choices, in that order, so the renderer can keep them last when it shuffles.
-const isSpecialChoiceId = (id: string): boolean => id === "other" || id === "none";
+export const isSpecialChoiceId = (id: string): boolean => id === "other" || id === "none";
 
 export const hasSpecialChoice = (choices: TSurveyElementChoice[]): boolean =>
   choices.some((choice) => isSpecialChoiceId(choice.id));

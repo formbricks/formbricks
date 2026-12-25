@@ -10,7 +10,10 @@ import {
 } from "./offline-storage";
 import { serializeSurveyState } from "./response-payload";
 import { ResponseQueue, _syncLocks } from "./response-queue";
+import type { QueueConfig } from "./response-queue-state";
 import { SurveyState } from "./survey-state";
+
+type OnFinishedResponseAcknowledged = NonNullable<QueueConfig["onFinishedResponseAcknowledged"]>;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -36,7 +39,7 @@ const setupReplay = async (surveyId: string) => {
     retryAttempts: 1,
     persistOffline: true,
     surveyId,
-    onResponseCreated: vi.fn(),
+    onResponseCreated: vi.fn<NonNullable<QueueConfig["onResponseCreated"]>>(),
   };
   const live = new SurveyState(surveyId);
   live.updateDisplayId("new-display");
@@ -279,7 +282,7 @@ test.each([
     createdAt: 1,
   });
   vi.spyOn(ApiClient.prototype, "createResponse").mockResolvedValue(ok({ id: "response", quotaFull: false }));
-  const onResponseSendingFinished = vi.fn();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const queue = new ResponseQueue(
     {
       appUrl: "http://localhost",
@@ -312,7 +315,7 @@ test("a single-use link reopened for another user sends queued pages as the user
     .spyOn(ApiClient.prototype, "createResponse")
     .mockResolvedValue(ok({ id: "first-response", quotaFull: false }));
   const update = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
-  const onResponseSendingFinished = vi.fn();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const live = new SurveyState(surveyId, { singleUseId: "link", userId: "second" });
   const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
 
@@ -342,7 +345,7 @@ test("a finished response the server accepted is reported even if its queued cop
   vi.spyOn(IDBObjectStore.prototype, "delete").mockImplementationOnce(() => {
     throw new Error("Delete failed");
   });
-  const onResponseSendingFinished = vi.fn();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const config = { appUrl: "http://localhost", workspaceId: "ws1", retryAttempts: 1, persistOffline: true };
 
   const result = await new ResponseQueue(
@@ -367,7 +370,7 @@ test("a queued page updates the response its single-use link already has, whoeve
   });
   const create = vi.spyOn(ApiClient.prototype, "createResponse");
   const update = vi.spyOn(ApiClient.prototype, "updateResponse").mockResolvedValue(ok({ quotaFull: false }));
-  const onResponseSendingFinished = vi.fn();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const live = new SurveyState(surveyId, {
     singleUseId: "link",
     userId: "second",
@@ -604,7 +607,7 @@ test("a bootstrap create that already carries finished: true acknowledges the fi
       createdAt: page,
     });
   }
-  const onFinishedResponseAcknowledged = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -637,7 +640,7 @@ test("a finished entry that only a restored form's flag ties to the live display
   });
   const live = new SurveyState(surveyId);
   live.restoredFromProgress = true;
-  const onFinishedResponseAcknowledged = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -672,7 +675,7 @@ test("an ID created by an unattributable page stays unproven when its finishing 
   }
   const live = new SurveyState(surveyId);
   live.restoredFromProgress = true;
-  const onFinishedResponseAcknowledged = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -713,7 +716,7 @@ test("an ID created by an unattributable page stays unproven when its finishing 
   }
   const restored = new SurveyState(surveyId);
   restored.restoredFromProgress = true;
-  const onFinishedResponseAcknowledged = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -796,8 +799,8 @@ test("the live run's own finishing save never releases an ID an unattributable p
   });
   const live = new SurveyState(surveyId);
   live.restoredFromProgress = true;
-  const onFinishedResponseAcknowledged = vi.fn();
-  const onResponseSendingFinished = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -837,8 +840,8 @@ test("an unattributable page that already carries a response ID marks the live s
   });
   const live = new SurveyState(surveyId);
   live.restoredFromProgress = true;
-  const onFinishedResponseAcknowledged = vi.fn();
-  const onResponseSendingFinished = vi.fn();
+  const onFinishedResponseAcknowledged = vi.fn<OnFinishedResponseAcknowledged>();
+  const onResponseSendingFinished = vi.fn<NonNullable<QueueConfig["onResponseSendingFinished"]>>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",
@@ -873,7 +876,7 @@ test("a response created for an unattributable page is reported to onResponseCre
   });
   const live = new SurveyState(surveyId);
   live.restoredFromProgress = true;
-  const onResponseCreated = vi.fn();
+  const onResponseCreated = vi.fn<NonNullable<QueueConfig["onResponseCreated"]>>();
   const config = {
     appUrl: "http://localhost",
     workspaceId: "ws1",

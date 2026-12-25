@@ -157,7 +157,9 @@ export const buildSampleExport = (answers: TAnswerDisplay = "codes"): TAnalysisE
     counts: { included: responses.length, lowQualityLeftOut: 0 },
     // Two batches, so writers are shown to cope with more than one.
     rows: async function* () {
-      for await (const batch of Readable.from([built.slice(0, 2), built.slice(2)])) {
+      for await (const batch of Readable.from([built.slice(0, 2), built.slice(2)]) as AsyncIterable<
+        TAnalysisRow[]
+      >) {
         yield batch;
         rowCount += batch.length;
       }

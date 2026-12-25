@@ -1,5 +1,8 @@
 import { logger } from "@formbricks/logger";
-import { TIntegrationNotionInput } from "@formbricks/types/integration/notion";
+import type {
+  TIntegrationNotionCredential,
+  TIntegrationNotionInput,
+} from "@formbricks/types/integration/notion";
 import { responses } from "@/app/lib/api/response";
 import { withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import {
@@ -93,11 +96,10 @@ const readNotionIntegration = async (response: Response): Promise<TIntegrationNo
   const tokenData = (await response.json().catch((error: unknown) => {
     if (error instanceof SyntaxError) return null;
     throw error;
-  })) as TIntegrationNotionInput["config"]["key"] | null;
-  const accessToken: unknown = tokenData?.access_token;
-  if (!tokenData || typeof accessToken !== "string" || !accessToken.trim()) return null;
+  })) as TIntegrationNotionCredential | null;
+  if (typeof tokenData?.access_token !== "string" || !tokenData.access_token.trim()) return null;
 
-  tokenData.access_token = symmetricEncrypt(accessToken, ENCRYPTION_KEY);
+  tokenData.access_token = symmetricEncrypt(tokenData.access_token, ENCRYPTION_KEY);
   return { type: "notion", config: { key: tokenData, data: [] } };
 };
 

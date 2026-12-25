@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 
+type OnClose = NonNullable<SurveyContainerProps["onClose"]>;
+
 // What the survey tree sees: the portal container its dropdowns would mount in.
 const seen = vi.hoisted(() => ({
   portalContainer: undefined as HTMLElement | null | undefined,
-  onClose: undefined as (() => void) | undefined,
+  onClose: undefined as OnClose | undefined,
   customCssOwner: undefined as number | null | undefined,
   unmounts: 0,
 }));
@@ -20,7 +22,7 @@ vi.mock("@/components/general/render-survey", async () => {
   const { SurveyPortalContainerContext } = await import("@formbricks/survey-ui");
   const { CustomCssOwnerContext } = await import("@/lib/custom-css");
   return {
-    RenderSurvey: (props: { onClose?: () => void }) => {
+    RenderSurvey: (props: { onClose?: OnClose }) => {
       seen.portalContainer = useContext(SurveyPortalContainerContext as never);
       seen.customCssOwner = useContext(CustomCssOwnerContext);
       seen.onClose = props.onClose;
@@ -38,19 +40,27 @@ vi.mock("@/components/i18n/provider", () => ({
   I18nProvider: ({ children }: { children: unknown }) => children,
 }));
 vi.mock("@/lib/styles", () => ({
-  addStylesToDom: vi.fn(),
-  addCustomThemeToDom: vi.fn(),
-  setStyleNonce: vi.fn(),
+  addStylesToDom: vi.fn<typeof import("@/lib/styles").addStylesToDom>(),
+  addCustomThemeToDom: vi.fn<typeof addCustomThemeToDom>(),
+  setStyleNonce: vi.fn<typeof setStyleNonce>(),
   getStyleNonce: () => undefined,
 }));
 // The real module behind spies: the close tests below need the style element it really inserts.
 vi.mock("@/lib/custom-css", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/custom-css")>();
-  return { ...actual, applyCustomCss: vi.fn(actual.applyCustomCss), syncCustomCssNonce: vi.fn() };
+  return {
+    ...actual,
+    applyCustomCss: vi.fn<typeof applyCustomCss>(actual.applyCustomCss),
+    syncCustomCssNonce: vi.fn<typeof syncCustomCssNonce>(),
+  };
 });
-vi.mock("@/lib/i18n.config", () => ({ setLocaleBaseUrl: vi.fn() }));
+vi.mock("@/lib/i18n.config", () => ({
+  setLocaleBaseUrl: vi.fn<typeof import("@/lib/i18n.config").setLocaleBaseUrl>(),
+}));
 vi.mock("@/lib/i18n-utils", () => ({ getI18nLanguage: () => "en" }));
-vi.mock("@/lib/appearance", () => ({ setAppearance: vi.fn() }));
+vi.mock("@/lib/appearance", () => ({
+  setAppearance: vi.fn<typeof import("@/lib/appearance").setAppearance>(),
+}));
 
 const { renderSurvey, setNonce, unmountSurvey } = await import("./index");
 const { applyCustomCss, releaseCustomCss, syncCustomCssNonce } = await import("@/lib/custom-css");
@@ -148,7 +158,7 @@ describe("renderSurvey custom CSS", () => {
 
 describe("renderSurvey custom CSS teardown", () => {
   const getCustomStyle = () => document.getElementById("formbricks__custom-css");
-  const renderModal = (onClose: (() => void) | undefined, customCss: TRendererCustomCss = COMPILED) => {
+  const renderModal = (onClose: OnClose | undefined, customCss: TRendererCustomCss = COMPILED) => {
     renderSurvey({
       mode: "modal",
       languageCode: "default",
@@ -162,7 +172,7 @@ describe("renderSurvey custom CSS teardown", () => {
   };
 
   test("closing removes the CSS the survey applied, then tells the host", () => {
-    const hostOnClose = vi.fn(() => {
+    const hostOnClose = vi.fn<OnClose>(() => {
       // The host learns about the close only once the stylesheet is gone.
       expect(getCustomStyle()).toBeNull();
     });
@@ -176,8 +186,10 @@ describe("renderSurvey custom CSS teardown", () => {
   });
 
   test("a survey closing after a newer one rendered leaves the newer one's CSS in place", () => {
-    const closeOlder = renderModal(vi.fn());
-    const closeNewer = renderModal(vi.fn(), { survey: { light: "@layer fb-survey{#fbjs{color:green}}" } });
+    const closeOlder = renderModal(vi.fn<OnClose>());
+    const closeNewer = renderModal(vi.fn<OnClose>(), {
+      survey: { light: "@layer fb-survey{#fbjs{color:green}}" },
+    });
 
     expect(closeOlder).toBeTypeOf("function");
     closeOlder!();
@@ -188,9 +200,11 @@ describe("renderSurvey custom CSS teardown", () => {
   });
 
   test("each survey tree owns the generation of the render that mounted it, not a later one's", () => {
-    renderModal(vi.fn());
+    renderModal(vi.fn<OnClose>());
     const olderOwner = seen.customCssOwner;
-    renderModal(vi.fn(), { survey: { light: "@layer fb-survey{#fbjs{color:green}}" } });
+    renderModal(vi.fn<OnClose>(), {
+      survey: { light: "@layer fb-survey{#fbjs{color:green}}" },
+    });
     const newerOwner = seen.customCssOwner;
 
     // The container reads its owner from this context, so its own later re-renders (appearance,
@@ -222,7 +236,7 @@ describe("renderSurvey custom CSS teardown", () => {
   });
 
   test("exposes removeCustomCss for hosts that tear a survey down without closing it", () => {
-    renderModal(vi.fn());
+    renderModal(vi.fn<OnClose>());
     expect(getCustomStyle()).not.toBeNull();
 
     expect(window.formbricksSurveys?.removeCustomCss).toBeTypeOf("function");
@@ -235,7 +249,7 @@ describe("renderSurvey custom CSS teardown", () => {
 describe("renderSurvey inline onClose", () => {
   test("an inline app survey tells the host it closed (the editor preview reopens on it)", () => {
     document.body.innerHTML = '<div id="survey-container"></div>';
-    const hostOnClose = vi.fn();
+    const hostOnClose = vi.fn<OnClose>();
 
     renderInline({
       survey: { id: "survey-1", type: "app", languages: [] },
@@ -264,7 +278,7 @@ describe("renderSurvey inline onClose", () => {
   test("an inline link survey still gets no onClose", () => {
     document.body.innerHTML = '<div id="survey-container"></div>';
 
-    renderInline({ onClose: vi.fn() });
+    renderInline({ onClose: vi.fn<OnClose>() });
 
     expect(seen.onClose).toBeUndefined();
   });

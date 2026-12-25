@@ -1,6 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { type TFinishOnLoad, getFinishOnLoadToSend, prepareResponseCreate } from "./finish-on-load";
 
+type CreateOptions = Parameters<typeof prepareResponseCreate>[0];
+
 const screenOut: TFinishOnLoad = { variables: { score: 1 }, endingId: "screened_out" };
 const allHidden: TFinishOnLoad = {
   variables: {},
@@ -44,8 +46,10 @@ describe("getFinishOnLoadToSend", () => {
 
 describe("prepareResponseCreate", () => {
   test("with spam protection on, fetches a token and hands it to the queue before the create", async () => {
-    const setRecaptchaToken = vi.fn();
-    const getRecaptchaToken = vi.fn().mockResolvedValue("token-1");
+    const setRecaptchaToken = vi.fn<NonNullable<CreateOptions["setRecaptchaToken"]>>();
+    const getRecaptchaToken = vi
+      .fn<NonNullable<CreateOptions["getRecaptchaToken"]>>()
+      .mockResolvedValue("token-1");
 
     await expect(
       prepareResponseCreate({
@@ -59,12 +63,12 @@ describe("prepareResponseCreate", () => {
   });
 
   test("refuses the create when no token comes back", async () => {
-    const setRecaptchaToken = vi.fn();
+    const setRecaptchaToken = vi.fn<NonNullable<CreateOptions["setRecaptchaToken"]>>();
     await expect(
       prepareResponseCreate({
         isSpamProtectionEnabled: true,
         hasResponseId: false,
-        getRecaptchaToken: vi.fn().mockResolvedValue(null),
+        getRecaptchaToken: vi.fn<NonNullable<CreateOptions["getRecaptchaToken"]>>().mockResolvedValue(null),
         setRecaptchaToken,
       })
     ).resolves.toBe(false);
@@ -72,7 +76,7 @@ describe("prepareResponseCreate", () => {
   });
 
   test("needs no token without spam protection, or once the response exists", async () => {
-    const getRecaptchaToken = vi.fn();
+    const getRecaptchaToken = vi.fn<NonNullable<CreateOptions["getRecaptchaToken"]>>();
     await expect(
       prepareResponseCreate({ isSpamProtectionEnabled: false, hasResponseId: false, getRecaptchaToken })
     ).resolves.toBe(true);

@@ -89,8 +89,8 @@ describe("getSignatureUploadError", () => {
 
   test("a network failure, which is what an upload attempt rejects with offline, shows the upload-failed error", async () => {
     const offline = new TypeError("Failed to fetch");
-    const uploadPng = vi.fn<() => Promise<string>>().mockRejectedValue(offline);
-    const { exportPng } = setup();
+    const { exportPng, uploadPng } = setup();
+    uploadPng.mockRejectedValue(offline);
 
     const result = await resolveSignatureAnswer({
       draft: draftOf(drawn),
@@ -124,8 +124,8 @@ describe("upload timeout and empty responses", () => {
 
   test("a stalled upload fails with the upload-unavailable error instead of locking the card", async () => {
     vi.useFakeTimers();
-    const { exportPng } = setup();
-    const uploadPng = vi.fn(() => new Promise<string>(() => undefined));
+    const { exportPng, uploadPng } = setup();
+    uploadPng.mockImplementation(() => new Promise<string>(() => undefined));
     const pending = resolveSignatureAnswer({ draft: draftOf(drawn), savedUrl: "", exportPng, uploadPng });
 
     await vi.advanceTimersByTimeAsync(SIGNATURE_UPLOAD_TIMEOUT_MS - 1);

@@ -16,8 +16,8 @@ import i18n, {
 // The date question's locale loads beside the strings; its own behaviour is covered in
 // date-fns-locale-loader.test.ts, so here it only has to be asked for and answer.
 vi.mock("./date-fns-locale-loader", () => ({
-  loadDateFnsLocale: vi.fn(async () => undefined),
-  hasDateFnsLocaleSettled: vi.fn(() => true),
+  loadDateFnsLocale: vi.fn<typeof loadDateFnsLocale>(async () => undefined),
+  hasDateFnsLocaleSettled: vi.fn<typeof hasDateFnsLocaleSettled>(() => true),
 }));
 
 // Locks down the locale-to-bundle fallback contract (ENG-1067). Bundles are keyed by each language's
@@ -154,11 +154,11 @@ describe("shipped bundles", () => {
 describe("loadLanguage", () => {
   const appUrl = "https://app.formbricks.com";
   const baseUrl = `${appUrl}/js/locales`;
-  let fetchMock: ReturnType<typeof vi.fn>;
+  let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 
   beforeEach(() => {
     setLocaleBaseUrl(appUrl);
-    fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ common: { next: "x" } }) });
+    fetchMock = vi.fn<typeof fetch>(async () => Response.json({ common: { next: "x" } }));
     vi.stubGlobal("fetch", fetchMock);
   });
 
@@ -171,7 +171,10 @@ describe("loadLanguage", () => {
     }
   });
 
-  const requestedUrls = (): string[] => fetchMock.mock.calls.map((call) => String(call[0]));
+  const requestedUrls = (): string[] =>
+    fetchMock.mock.calls.map(([input]) =>
+      typeof input === "string" ? input : "url" in input ? input.url : input.href
+    );
 
   // A survey language is stored un-canonicalized and most region variants ship no file of their own —
   // `de-AT` is served by `de-DE.json`, `en-GB` by the bundled English. Fetching the requested tag would
@@ -210,7 +213,7 @@ describe("loadLanguage", () => {
   });
 
   test("a failed fetch leaves the survey renderable in English", async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 404 });
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
     await expect(loadLanguage("pl-PL")).resolves.toBeUndefined();
     expect(i18n.hasResourceBundle("pl-PL", "translation")).toBe(false);
 
@@ -226,7 +229,7 @@ describe("loadLanguage", () => {
   test.each(["zh-TW", "zh-HK", "zh-Hant-HK", "zh-Hant-MO", "zh-Hant"])(
     "%s renders the Traditional bundle it fetched, not English",
     async (requested) => {
-      fetchMock.mockResolvedValue({ ok: true, json: async () => ({ common: { required: "必填" } }) });
+      fetchMock.mockResolvedValue(Response.json({ common: { required: "必填" } }));
       await loadLanguage(requested);
       await i18n.changeLanguage(toI18nLanguage(requested));
       expect(i18n.t("common.required")).toBe("必填");

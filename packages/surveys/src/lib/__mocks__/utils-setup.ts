@@ -2,7 +2,7 @@ import { vi } from "vitest";
 import type { TJsWorkspaceStateSurvey } from "../../../../types/js";
 
 // Mock crypto.getRandomValues for deterministic shuffle tests
-export const mockGetRandomValues = vi.fn();
+export const mockGetRandomValues = vi.fn<Crypto["getRandomValues"]>();
 vi.stubGlobal("crypto", {
   ...(global.crypto || {}),
   getRandomValues: mockGetRandomValues,
@@ -32,7 +32,9 @@ export const baseMockSurvey: TJsWorkspaceStateSurvey = {
 } as unknown as TJsWorkspaceStateSurvey;
 
 export const setNextRandomNormalizedValue = (val: number) => {
-  mockGetRandomValues.mockImplementationOnce((typedArray: Uint32Array) => {
+  mockGetRandomValues.mockImplementationOnce((typedArray) => {
+    if (!(typedArray instanceof Uint32Array)) throw new TypeError("Expected a Uint32Array");
     typedArray[0] = Math.floor(val * 2 ** 32);
+    return typedArray;
   });
 };
