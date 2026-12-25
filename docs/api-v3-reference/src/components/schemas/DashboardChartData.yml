@@ -36,6 +36,8 @@ properties:
     $ref: ./ChartDataQuery.yml
   comparison:
     $ref: ./ChartComparison.yml
+  table:
+    $ref: ./ResponseTable.yml
   unfilterableFilters:
     type: array
     items:

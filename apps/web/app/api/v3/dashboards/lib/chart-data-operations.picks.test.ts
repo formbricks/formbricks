@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { getOrganizationReportingTimeZone, runV3ChartQuery } from "@/app/api/v3/charts/lib/data-operations";
+import { runV3ChartQuery } from "@/app/api/v3/charts/lib/data-operations";
+import { getOrganizationReportingTimeZone } from "@/app/api/v3/charts/lib/query-run";
 import {
   refuseUnlessFeedbackDatasetAccess,
   requireDashboardsAccess,
@@ -52,8 +53,11 @@ vi.mock("@/app/api/v3/lib/dashboards-access", () => ({
 }));
 vi.mock("@/app/api/v3/charts/lib/data-operations", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/data-operations")>()),
-  applyChartQueryRateLimit: vi.fn(() => Promise.resolve(null)),
   runV3ChartQuery: vi.fn(() => Promise.resolve(new Response("{}", { status: 200 }))),
+}));
+vi.mock("@/app/api/v3/charts/lib/query-run", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/query-run")>()),
+  applyChartQueryRateLimit: vi.fn(() => Promise.resolve(null)),
   getOrganizationReportingTimeZone: vi.fn(() => Promise.resolve("UTC")),
 }));
 vi.mock("@/modules/ee/analysis/dashboards/lib/dataset-fields", () => ({ getDatasetFieldMatcher: vi.fn() }));

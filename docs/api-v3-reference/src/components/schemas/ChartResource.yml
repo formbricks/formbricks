@@ -37,8 +37,9 @@ properties:
       - pie
       - big_number
       - matrix
+      - response_table
   query:
-    $ref: ./ChartQuery.yml
+    $ref: ./ChartQueryByType.yml
   config:
     $ref: ./ChartConfig.yml
   creator:

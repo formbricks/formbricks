@@ -66,9 +66,23 @@ export const ZV3ChartConfig = ZChartConfig.extend({
   suffix: z.string().max(32).optional(),
 }).strict();
 
+/** A Response table's cursor, as `table.nextCursor` gave it. */
+const ZV3ResponseTableCursor = z.string().min(1).max(512);
+
+/**
+ * The order and page of a Response table on the two data routes: a column of the table with a direction, in
+ * place of its saved order, and where to read on. The operation checks them (422), and refuses them for any
+ * other chart.
+ */
+export const responseTablePagingParams = {
+  sortColumn: z.string().min(1).max(64).optional(),
+  sortDirection: z.string().min(1).max(8).optional(),
+  cursor: ZV3ResponseTableCursor.optional(),
+};
+
 /**
  * `POST /api/v3/charts/preview`. `dateRange` is checked by the operation, like the query, so it is 422.
- * `config` takes what a create does; only `compareWith` changes the answer.
+ * `config` takes what a create does; only `compareWith` changes the answer. `cursor` reads on in a Response table.
  */
 export const ZV3ChartPreviewBody = z
   .object({
@@ -77,6 +91,7 @@ export const ZV3ChartPreviewBody = z
     query: ZV3ChartQueryInput,
     dateRange: z.unknown().optional(),
     config: ZV3ChartConfig.optional(),
+    cursor: ZV3ResponseTableCursor.optional(),
   })
   .strict();
 export type TV3ChartPreviewBody = z.infer<typeof ZV3ChartPreviewBody>;
@@ -142,6 +157,7 @@ export const ZV3ChartDataQuery = z
     dateRange: z.string().min(1).max(64).optional(),
     from: z.string().min(1).max(32).optional(),
     to: z.string().min(1).max(32).optional(),
+    ...responseTablePagingParams,
     timezone: fixedKey(
       "A time zone cannot be supplied: every date range is read in the organization's display time zone."
     ),

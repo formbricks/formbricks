@@ -1,0 +1,215 @@
+import "server-only";
+import type { TChartQuery, TCubeFilter } from "@formbricks/types/analysis";
+import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
+import { problemUnauthorized, successResponse } from "@/app/api/v3/lib/response";
+import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
+import { CubeQueryError, executeTenantScopedQuery } from "@/modules/ee/analysis/api/lib/cube-client";
+import type { TCubeQuerySource } from "@/modules/ee/analysis/api/lib/cube-config";
+import {
+  type TDashboardDateFilter,
+  applyDashboardDateFilter,
+} from "@/modules/ee/analysis/dashboards/lib/dashboard-date-filter";
+import type { TChartQueryIssue } from "@/modules/ee/analysis/lib/chart-query-validator";
+import { type TDatasetChartFields, createChartFieldLookup } from "@/modules/ee/analysis/lib/field-catalog";
+import {
+  RESPONSE_TABLE_PAGE_SIZE,
+  type TResponseTableColumn,
+  type TResponseTableQuery,
+  type TResponseTableSort,
+  getColumnCellType,
+  isSortableColumn,
+} from "@/modules/ee/analysis/lib/response-table/query";
+import {
+  type TResponseTablePage,
+  decodeResponseTableCursor,
+  encodeResponseTableCursor,
+  readResponseTablePage,
+} from "@/modules/ee/analysis/lib/response-table/read";
+import {
+  checkResponseTableSort,
+  toFilterOnlyChartQuery,
+  validateResponseTableQuery,
+} from "@/modules/ee/analysis/lib/response-table/validator";
+import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
+import type { TCubeViewerAccessClaim } from "@/modules/ee/dashboard-access/lib/viewer-access-claim";
+import type { TV3ChartOperationContext } from "./access";
+import { refuseChartQuery } from "./problems";
+import {
+  cubeFailure,
+  getOrganizationReportingTimeZone,
+  validatePicks,
+  withChartQuerySlot,
+} from "./query-run";
+import type { TV3ChartData, TV3ResponseTable } from "./resources";
+
+/**
+ * A Response table's read (ENG-8564, ADR-0119), the counterpart of the one Cube query every other chart runs
+ * (`runV3ChartQuery`, which has checked the caller and hands over here). Same order: validate the query, the
+ * date range and the picks, apply them, run. The two reads of a page hold one in-flight slot together.
+ */
+
+/** Which rows of a table a read asks for: another order than the saved one, and the page to start from. */
+export type TResponseTablePaging = { sort?: unknown; cursor?: string };
+
+/** The paging a data route's query asks for; the operation checks it (422). */
+export const responseTablePagingOf = (query: {
+  sortColumn?: string;
+  sortDirection?: string;
+  cursor?: string;
+}): TResponseTablePaging => ({
+  ...(query.sortColumn === undefined && query.sortDirection === undefined
+    ? {}
+    : { sort: { columnId: query.sortColumn, direction: query.sortDirection } }),
+  ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+});
+
+const toParamNames: Readonly<Record<string, string>> = {
+  "sort.columnId": "sortColumn",
+  "sort.direction": "sortDirection",
+};
+
+/** The dataset's embedded-data members to the key each reads. */
+const embeddedKeysOf = (dataset: TDatasetChartFields | undefined): ReadonlyMap<string, string> =>
+  new Map((dataset?.embeddedFields ?? []).map(({ name, key }) => [name, key]));
+
+const describeColumns = (
+  columns: readonly TResponseTableColumn[],
+  dataset: TDatasetChartFields | undefined
+): TV3ResponseTable["columns"] => {
+  const lookup = createChartFieldLookup(dataset);
+  return columns.map((column) => ({
+    id: column.id,
+    label:
+      column.label ?? (column.type === "field" ? (lookup(column.field)?.label ?? column.field) : column.id),
+    type: getColumnCellType(column),
+    sortable: isSortableColumn(column),
+  }));
+};
+
+/** The success body of a table read, or of one no response can match (`page` with no rows). */
+export const toResponseTableData = (
+  query: TResponseTableQuery,
+  { rows, rowIds, hasMore }: TResponseTablePage,
+  {
+    dataset,
+    offset,
+    timeZone,
+  }: { dataset: TDatasetChartFields | undefined; offset: number; timeZone: string }
+): TV3ChartData => ({
+  rows,
+  optionLabels: {},
+  fieldLabels: {},
+  memberLabels: {},
+  query,
+  table: {
+    columns: describeColumns(query.columns, dataset),
+    sort: query.sort ?? null,
+    rowIds,
+    nextCursor: hasMore ? encodeResponseTableCursor(offset + rows.length, query.sort) : null,
+    timeZone,
+  },
+});
+
+const checkPaging = (
+  paging: TResponseTablePaging,
+  query: TResponseTableQuery
+):
+  | { ok: true; sort: TResponseTableSort | undefined; offset: number }
+  | { ok: false; issues: TChartQueryIssue[] } => {
+  const requested =
+    paging.sort === undefined ? undefined : checkResponseTableSort(paging.sort, query.columns, "sort");
+  if (requested && !requested.ok) {
+    return {
+      ok: false,
+      issues: requested.issues.map((issue) => ({ ...issue, name: toParamNames[issue.name] ?? issue.name })),
+    };
+  }
+  const sort = requested?.sort ?? query.sort;
+  const offset = paging.cursor === undefined ? 0 : decodeResponseTableCursor(paging.cursor, sort);
+  if (offset === null) {
+    return {
+      ok: false,
+      issues: [
+        { name: "cursor", reason: "Not a cursor of this table in this order. Start from the first page." },
+      ],
+    };
+  }
+  return { ok: true, sort, offset };
+};
+
+export const runV3ResponseTable = async ({
+  access,
+  datasetId,
+  dataset,
+  query,
+  dateFilter,
+  source,
+  context,
+  extraFilters,
+  paging = {},
+  respond,
+  viewerAccess,
+}: {
+  access: V3WorkspaceContext;
+  datasetId: string;
+  dataset: TDatasetChartFields | undefined;
+  query: unknown;
+  dateFilter: TDashboardDateFilter | null;
+  source: TCubeQuerySource;
+  context: TV3ChartOperationContext;
+  extraFilters: readonly TCubeFilter[];
+  paging?: TResponseTablePaging;
+  respond: (data: TV3ChartData) => object;
+  viewerAccess?: { claim: TCubeViewerAccessClaim; embeddedKeys: readonly string[] };
+}): Promise<Response> => {
+  const validated = validateResponseTableQuery(query, { legacyDateRanges: true, dataset });
+  if (!validated.ok) return refuseChartQuery(validated.issues, context);
+
+  const picks = validatePicks(toFilterOnlyChartQuery(validated.query), extraFilters, dataset);
+  if (!picks.ok) return refuseChartQuery(picks.issues, context, "The filter picks are not valid");
+
+  const page = checkPaging(paging, validated.query);
+  if (!page.ok) return refuseChartQuery(page.issues, context, "The sort or the cursor is not valid");
+
+  const actor = getV3AuthorizationActor(context.authentication);
+  if (!actor) return problemUnauthorized(context.requestId, "Not authenticated", context.instance);
+
+  const { timeDimensions } = applyDashboardDateFilter(toFilterOnlyChartQuery(validated.query), dateFilter);
+  const filters = [...(validated.query.filters ?? []), ...picks.filters];
+  const runnable: TResponseTableQuery = {
+    columns: validated.query.columns,
+    ...(filters.length > 0 ? { filters } : {}),
+    ...(timeDimensions && timeDimensions.length > 0 ? { timeDimensions } : {}),
+    ...(page.sort ? { sort: page.sort } : {}),
+  };
+  const timeZone = await getOrganizationReportingTimeZone(access.organizationId);
+
+  // Both steps run through this one function, so both carry the viewer's access (ADR-0061).
+  const run = async (cubeQuery: TChartQuery): Promise<TChartDataRow[]> =>
+    executeTenantScopedQuery({
+      query: cubeQuery,
+      feedbackDirectoryId: datasetId,
+      workspaceId: access.workspaceId,
+      organizationId: access.organizationId,
+      actor,
+      source,
+      viewerAccess,
+    });
+
+  return withChartQuerySlot(context, async () => {
+    try {
+      const read = await readResponseTablePage({
+        query: runnable,
+        offset: page.offset,
+        limit: RESPONSE_TABLE_PAGE_SIZE,
+        embeddedKeys: embeddedKeysOf(dataset),
+        run,
+      });
+      const data = toResponseTableData(runnable, read, { dataset, offset: page.offset, timeZone });
+      return successResponse(respond(data), { requestId: context.requestId });
+    } catch (error) {
+      if (error instanceof CubeQueryError) return cubeFailure(error, context);
+      throw error;
+    }
+  });
+};

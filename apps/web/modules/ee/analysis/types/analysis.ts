@@ -10,7 +10,10 @@ import {
 import { ZId } from "@formbricks/types/common";
 import type { TV3ChartComparison } from "@/app/api/v3/charts/lib/resources";
 
-export const CHART_TYPE_IDS = ["area", "bar", "pie", "big_number", "matrix"] as const;
+/** The chart types whose query is a Cube query: the ones "Describe it" may generate. */
+export const CUBE_CHART_TYPE_IDS = ["area", "bar", "pie", "big_number", "matrix"] as const;
+/** A Response table's query is its own (ADR-0119), so check the type before reading a query as Cube's. */
+export const CHART_TYPE_IDS = [...CUBE_CHART_TYPE_IDS, "response_table"] as const;
 export const ZChartType = z.enum(CHART_TYPE_IDS);
 export type TChartType = z.infer<typeof ZChartType>;
 

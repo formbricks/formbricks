@@ -1,0 +1,9 @@
+in: query
+name: cursor
+schema:
+  type: string
+  minLength: 1
+  maxLength: 512
+description: >-
+  The next page of a Response table: the last read's `table.nextCursor`, with the same sort. 25 responses
+  a page. A cursor of another order, or any other chart type, answers 422.

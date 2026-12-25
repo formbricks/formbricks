@@ -63,23 +63,31 @@ export const dashboardNoSpace = ({
     instance
   );
 
+/** The chart types an instance offers only once its online upgrade has finished, by their name in a sentence. */
+const TYPES_AFTER_UPGRADE: Partial<Record<TChartType, string>> = {
+  // Reads data the 6.1 online upgrade migrates.
+  matrix: "Matrix charts",
+  // A type the pods still running the previous release cannot read back from the database.
+  response_table: "Response tables",
+};
+
 /**
- * Matrix charts read data the 6.1 online upgrade migrates, so none may be created or switched to until
- * it has finished. Checked per request: activation only moves forward, and a running pod sees it from
+ * No chart of a type that needs the online upgrade may be created or switched to until it has finished.
+ * Checked per request: activation only moves forward, and a running pod sees it from
  * the database without a redeploy.
  */
-export const refuseMatrixUntilUpgraded = async (
+export const refuseTypeUntilUpgraded = async (
   type: TChartType | undefined,
   { requestId, instance }: TV3ChartOperationContext
 ): Promise<Response | null> => {
-  if (type !== "matrix" || (await isNewReleaseWorkEnabled())) return null;
-  return problemUnprocessableContent(requestId, "Matrix charts are not available yet", {
+  const name = type && TYPES_AFTER_UPGRADE[type];
+  if (!name || (await isNewReleaseWorkEnabled())) return null;
+  return problemUnprocessableContent(requestId, `${name} are not available yet`, {
     instance,
     invalid_params: [
       {
         name: "type",
-        reason:
-          "Matrix charts become available once this instance finishes its online upgrade to 6.1. Use another chart type until then.",
+        reason: `${name} become available once this instance finishes its online upgrade. Use another chart type until then.`,
       },
     ],
   });

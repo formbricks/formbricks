@@ -4,13 +4,19 @@ import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import type { TV3ChartOperationContext } from "@/app/api/v3/charts/lib/access";
 import {
   DATA_ROUTE_DATE_RANGE_NAMES,
-  applyChartQueryRateLimit,
   emptyChartData,
-  getOrganizationReportingTimeZone,
   requestedDateRangeOf,
   runV3ChartQuery,
 } from "@/app/api/v3/charts/lib/data-operations";
+import {
+  applyChartQueryRateLimit,
+  getOrganizationReportingTimeZone,
+} from "@/app/api/v3/charts/lib/query-run";
 import type { TV3ChartData } from "@/app/api/v3/charts/lib/resources";
+import {
+  responseTablePagingOf,
+  toResponseTableData,
+} from "@/app/api/v3/charts/lib/response-table-operations";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import {
   type TDashboardsAccessContext,
@@ -37,6 +43,7 @@ import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dash
 import { getDatasetFieldMatcher } from "@/modules/ee/analysis/dashboards/lib/dataset-fields";
 import { chartExcludesTextAnswers } from "@/modules/ee/analysis/dashboards/lib/enrichment-filters";
 import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
+import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import { getViewerAccessClaimForDataset } from "@/modules/ee/dashboard-access/lib/viewer-data-access";
 import { getReadablePageIdsCached, refuseUnlessDashboardOpenable } from "./dashboard-read-access";
 import { refuseNonNumericComparisons } from "./numeric-filter-fields";
@@ -122,6 +129,9 @@ export const refuseUnlessDashboardDatasetReadable = async (
   );
   return decided instanceof Response ? decided : null;
 };
+
+/** The page of a Response table no response can be on. */
+const NO_RESPONSES = { rows: [], rowIds: [], hasMore: false };
 
 /** A chart that is not a widget on the dashboard: the same 404 whether it exists elsewhere or not at all. */
 const chartNotOnDashboard = (chartId: string, { requestId, instance }: TV3ChartOperationContext): Response =>
@@ -254,6 +264,7 @@ export async function getV3DashboardChartData({
       requestFilters,
       query.picks ?? {}
     );
+    const timeZone = await getOrganizationReportingTimeZone(access.organizationId);
     const { rules, unfilterable } = resolvePicksForDataset(
       dashboardFilters,
       picks,
@@ -268,7 +279,7 @@ export async function getV3DashboardChartData({
       ),
       {
         // A picked day is a whole day where the organization reports, as its charts' date ranges are.
-        timeZone: await getOrganizationReportingTimeZone(access.organizationId),
+        timeZone,
         // A chart that reads no text answer cannot be narrowed by Sentiment or Emotions: it says so.
         excludesTextAnswers: chartExcludesTextAnswers(chart.query),
         // Nor by a response topic that clashes with the one it is saved for: it says so too.
@@ -279,9 +290,10 @@ export async function getV3DashboardChartData({
     const respond = (data: TV3ChartData): TV3DashboardChartData => ({ ...data, unfilterableFilters });
 
     if (unfilterable.length > 0) {
-      return successResponse(respond(emptyChartData(chart.query as TChartQuery)), {
-        requestId: context.requestId,
-      });
+      const empty = isResponseTableQuery(chart.query)
+        ? toResponseTableData(chart.query, NO_RESPONSES, { dataset: undefined, offset: 0, timeZone })
+        : emptyChartData(chart.query as TChartQuery);
+      return successResponse(respond(empty), { requestId: context.requestId });
     }
 
     return await runV3ChartQuery({
@@ -296,6 +308,7 @@ export async function getV3DashboardChartData({
       extraFilters: rules,
       respond,
       context,
+      paging: responseTablePagingOf(query),
       viewerAccess:
         (await getViewerAccessClaimForDataset(getViewerAccessReader(access), chart.feedbackDirectoryId)) ??
         undefined,

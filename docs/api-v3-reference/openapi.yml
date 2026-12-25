@@ -8018,6 +8018,9 @@ paths:
         more than 10,000 buckets of its granularity answers 422 `limit_exceeded` on `dateRange`:
         request a shorter range, or use a chart with a coarser granularity.
 
+        A `response_table` chart answers one row per response, 25 a page, with its columns, order and next
+        cursor in `table`.
+
         Dashboards read their widgets' data through
         `GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data`, which also applies the
         dashboard's filter picks.
@@ -8047,6 +8050,9 @@ paths:
             type: string
             format: date
           description: Last day of a custom range (inclusive). Requires `from`.
+        - $ref: '#/components/parameters/ResponseTableSortColumnQuery'
+        - $ref: '#/components/parameters/ResponseTableSortDirectionQuery'
+        - $ref: '#/components/parameters/ResponseTableCursorQuery'
       responses:
         '200':
           description: The chart's rows
@@ -9009,6 +9015,9 @@ paths:
           (`MAX_DASHBOARD_FILTER_PICKS_CHARS`); past it the request answers 422 naming `picks` with
           `limit_exceeded`.
 
+        A `response_table` chart answers one row per response, 25 a page (`table`). The filters and the date
+        range choose which responses are listed; each row still shows all of its columns.
+
         A chart that is not a widget on the dashboard answers 404, whether it exists elsewhere or not.
         Needs read access to the dashboard's workspace and to the chart's Feedback Dataset. Counts
         against the chart-query budget (600 per minute, 20 at once, per user or API key), not the v3
@@ -9024,6 +9033,9 @@ paths:
         - $ref: '#/components/parameters/DashboardFilterRulesQuery'
         - $ref: '#/components/parameters/DashboardFilterPicksQuery'
         - $ref: '#/components/parameters/ViewAsQuery'
+        - $ref: '#/components/parameters/ResponseTableSortColumnQuery'
+        - $ref: '#/components/parameters/ResponseTableSortDirectionQuery'
+        - $ref: '#/components/parameters/ResponseTableCursorQuery'
       responses:
         '200':
           description: The chart's rows, narrowed by the dashboard date range and the picks
@@ -24891,6 +24903,140 @@ components:
           minimum: 0
           maximum: 10000
       additionalProperties: false
+    ResponseTableColumn:
+      description: One column of a Response table. Its `id` is unique within the table and keys the rows.
+      oneOf:
+        - type: object
+          title: Field column
+          required:
+            - id
+            - type
+            - field
+          properties:
+            id:
+              type: string
+              minLength: 1
+              maxLength: 64
+              pattern: ^[A-Za-z0-9][A-Za-z0-9_-]*$
+            type:
+              type: string
+              enum:
+                - field
+            field:
+              type: string
+              description: '`FeedbackRecords.collectedAt`, `FeedbackRecords.sentiment`, `FeedbackRecords.emotions`, `FeedbackRecords.topic`, or an embedded-data field from the field catalog. When a response has several sentiments, emotions or Topics, the cell lists each once.'
+              example: FeedbackRecords.collectedAt
+            label:
+              type: string
+              minLength: 1
+              maxLength: 255
+              description: The column's heading. Left out, the field's own label is shown.
+          additionalProperties: false
+        - type: object
+          title: Answer column
+          required:
+            - id
+            - type
+            - answerType
+            - questionIds
+            - label
+          properties:
+            id:
+              type: string
+              minLength: 1
+              maxLength: 64
+              pattern: ^[A-Za-z0-9][A-Za-z0-9_-]*$
+            type:
+              type: string
+              enum:
+                - answer
+            answerType:
+              type: string
+              description: The type every question of the column has.
+              enum:
+                - text
+                - nps
+                - csat
+                - ces
+                - rating
+                - date
+                - choice
+                - multi
+                - matrix
+                - ranking
+            questionIds:
+              type: array
+              minItems: 1
+              maxItems: 25
+              description: Ids from the field catalog's `responseTableQuestions`. Several questions of one type share a column, such as the NPS question of two surveys.
+              items:
+                type: string
+            label:
+              type: string
+              minLength: 1
+              maxLength: 255
+          additionalProperties: false
+    ResponseTableSort:
+      type: object
+      description: A column to order the responses by, across all pages. Only the time collected, answers that are numbers and embedded data can be sorted by; a response without a value comes last either way.
+      required:
+        - columnId
+        - direction
+      properties:
+        columnId:
+          type: string
+        direction:
+          type: string
+          enum:
+            - asc
+            - desc
+      additionalProperties: false
+    ResponseTableQuery:
+      type: object
+      description: |-
+        What a `response_table` chart shows: one row per response, with the columns named here (ADR 0119). It has its own shape because a chart query groups and counts, while a Response table lists responses. Filters and the date range choose the responses: a response is listed when one of its records matches, and its row then shows all of its columns, not only the matching cell.
+
+        Refused with **422** (`invalid_params` names each problem): more than 15 columns, a repeated column id, a field that is not a Response table column, a question the Feedback Dataset does not have or of another answer type than its column, more than 25 questions in all, a sort by a column that is not sortable, and every filter or date range a chart query would refuse.
+      required:
+        - columns
+      properties:
+        columns:
+          type: array
+          minItems: 1
+          maxItems: 15
+          items:
+            $ref: '#/components/schemas/ResponseTableColumn'
+        filters:
+          type: array
+          maxItems: 25
+          items:
+            $ref: '#/components/schemas/ChartQueryFilter'
+        timeDimensions:
+          type: array
+          maxItems: 2
+          description: The period the responses were collected in. A Response table has no granularity.
+          items:
+            type: object
+            required:
+              - dimension
+            properties:
+              dimension:
+                type: string
+                description: A field of kind `timeDimension`.
+                example: FeedbackRecords.collectedAt
+              dateRange:
+                $ref: '#/components/schemas/ChartDateRange'
+            additionalProperties: false
+        sort:
+          description: The order the table opens in. Left out, the newest response comes first.
+          allOf:
+            - $ref: '#/components/schemas/ResponseTableSort'
+      additionalProperties: false
+    ChartQueryByType:
+      description: A `response_table` chart takes a Response table query, every other type a chart query. A query of the other kind is refused with 422, so send a new one along when an update switches between them.
+      oneOf:
+        - $ref: '#/components/schemas/ChartQuery'
+        - $ref: '#/components/schemas/ResponseTableQuery'
     ChartConfig:
       type: object
       description: Display settings, kept apart from the chart query. Every key is optional; each applies to the chart types named in its description and is ignored by the others.
@@ -25016,8 +25162,9 @@ components:
             - pie
             - big_number
             - matrix
+            - response_table
         query:
-          $ref: '#/components/schemas/ChartQuery'
+          $ref: '#/components/schemas/ChartQueryByType'
         config:
           $ref: '#/components/schemas/ChartConfig'
         creator:
@@ -25082,9 +25229,10 @@ components:
             - pie
             - big_number
             - matrix
-          description: '`matrix` is refused with 422 while an instance''s online upgrade to 6.1 is unfinished.'
+            - response_table
+          description: '`matrix` and `response_table` are refused with 422 while an instance''s online upgrade is unfinished.'
         query:
-          $ref: '#/components/schemas/ChartQuery'
+          $ref: '#/components/schemas/ChartQueryByType'
         config:
           $ref: '#/components/schemas/ChartConfig'
       additionalProperties: false
@@ -25228,6 +25376,43 @@ components:
           description: The question as respondents read it, in the survey's default language.
           example: How was the delivery?
       additionalProperties: false
+    ResponseTableQuestion:
+      type: object
+      description: A question of the Feedback Dataset an answer column of a Response table may name.
+      required:
+        - id
+        - label
+        - answerType
+        - surveyNames
+      properties:
+        id:
+          type: string
+          description: The question's id, for the column's `questionIds`.
+          example: q_comment
+        label:
+          type: string
+          description: The question as respondents read it, in the survey's default language.
+          example: What could we do better?
+        answerType:
+          type: string
+          description: One column holds questions of one answer type.
+          enum:
+            - text
+            - nps
+            - csat
+            - ces
+            - rating
+            - date
+            - choice
+            - multi
+            - matrix
+            - ranking
+        surveyNames:
+          type: array
+          description: The surveys that ask it.
+          items:
+            type: string
+      additionalProperties: false
     ChartFieldCatalog:
       type: object
       description: 'The field catalog: the fields a chart query may use, and the named date ranges it may use on `FeedbackRecords.collectedAt` and other time dimensions. The chart query validator checks against this same list, so the catalog is the contract.'
@@ -25236,6 +25421,7 @@ components:
         - datePresets
         - answerQuestions
         - questions
+        - responseTableQuestions
         - topicsStatus
       properties:
         fields:
@@ -25262,6 +25448,11 @@ components:
           description: 'The questions of the Feedback Dataset a question filter may name: filter `FeedbackRecords.fieldId` with `equals` and a question''s `id` to keep that question''s records, however its text is later edited or translated. Multi-select, matrix and ranking questions are not listed: their records carry a per-option id. Empty for a dataset without surveys.'
           items:
             $ref: '#/components/schemas/ChartQuestion'
+        responseTableQuestions:
+          type: array
+          description: The questions of the Feedback Dataset an answer column of a Response table may name. Unlike `questions`, it lists multi-select, matrix and ranking questions too. Empty for a dataset without surveys.
+          items:
+            $ref: '#/components/schemas/ResponseTableQuestion'
         topicsStatus:
           type: string
           enum:
@@ -25294,9 +25485,10 @@ components:
             - pie
             - big_number
             - matrix
+            - response_table
           description: The chart type. A `big_number` shows one value, so its grouping is dropped.
         query:
-          $ref: '#/components/schemas/ChartQuery'
+          $ref: '#/components/schemas/ChartQueryByType'
         config:
           description: Display settings, as a create takes them. Only `compareWith` changes the answer.
           allOf:
@@ -25318,6 +25510,11 @@ components:
                   type: string
                   format: date
               additionalProperties: false
+        cursor:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: The next page of a `response_table`; refused with 422 for any other type.
       additionalProperties: false
     ChartDataRows:
       type: array
@@ -25351,7 +25548,7 @@ components:
         FeedbackRecords.ed_plan_64879f7d: Plan
     ChartDataQuery:
       type: object
-      description: 'The query as it ran: after the requested date range replaced the saved one, and after a `valueText` grouping on a single-choice question was rewritten to `valueId`. The row keys follow this query.'
+      description: 'The query as it ran: after the requested date range replaced the saved one, and after a `valueText` grouping on a single-choice question was rewritten to `valueId`. The row keys follow this query. For a Response table, the rows are keyed by its column ids.'
     ChartPeriod:
       type: object
       description: 'Both ends included: calendar days (`YYYY-MM-DD`) in the organization''s display time zone, or instants for a range with a time of day ("last 24 hours").'
@@ -25395,6 +25592,61 @@ components:
           description: The organization's display time zone, which both periods are cut in.
           example: Europe/Berlin
       additionalProperties: false
+    ResponseTable:
+      type: object
+      description: 'How to read a Response table''s `rows`: each row is one response, keyed by column id. Only on a `response_table` chart.'
+      required:
+        - columns
+        - sort
+        - rowIds
+        - nextCursor
+        - timeZone
+      properties:
+        columns:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - label
+              - type
+              - sortable
+            properties:
+              id:
+                type: string
+              label:
+                type: string
+              type:
+                type: string
+                description: '`time` is an ISO instant to show in `timeZone`, `date` an ISO calendar date, `number` a number, or text when a response has several answers in the column.'
+                enum:
+                  - time
+                  - date
+                  - number
+                  - text
+              sortable:
+                type: boolean
+            additionalProperties: false
+        sort:
+          description: The order the rows are in; `null` for the default, newest first.
+          oneOf:
+            - $ref: '#/components/schemas/ResponseTableSort'
+            - type: 'null'
+        rowIds:
+          type: array
+          description: The response each row is, in the order of `rows`.
+          items:
+            type: string
+        nextCursor:
+          type:
+            - string
+            - 'null'
+          description: Send as `cursor`, with the same sort, for the next 25 responses; `null` on the last page.
+        timeZone:
+          type: string
+          description: The organization's display time zone.
+          example: Europe/Berlin
+      additionalProperties: false
     ChartData:
       type: object
       description: 'What a chart query returns: one row per group, keyed by field name, the label maps to display stored ids with, and the query as it ran.'
@@ -25417,6 +25669,8 @@ components:
           $ref: '#/components/schemas/ChartDataQuery'
         comparison:
           $ref: '#/components/schemas/ChartComparison'
+        table:
+          $ref: '#/components/schemas/ResponseTable'
       additionalProperties: false
     ChartUpdateRequest:
       type: object
@@ -25435,8 +25689,9 @@ components:
             - pie
             - big_number
             - matrix
+            - response_table
         query:
-          $ref: '#/components/schemas/ChartQuery'
+          $ref: '#/components/schemas/ChartQueryByType'
         config:
           $ref: '#/components/schemas/ChartConfig'
       additionalProperties: false
@@ -26176,6 +26431,8 @@ components:
           $ref: '#/components/schemas/ChartDataQuery'
         comparison:
           $ref: '#/components/schemas/ChartComparison'
+        table:
+          $ref: '#/components/schemas/ResponseTable'
         unfilterableFilters:
           type: array
           items:
@@ -32334,6 +32591,31 @@ components:
         type: string
         format: cuid2
       description: Chart identifier.
+    ResponseTableSortColumnQuery:
+      in: query
+      name: sortColumn
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+      description: Order a Response table by this column id in place of its saved order. Needs `sortDirection`; changes nothing for anyone else. A column that is not `sortable`, or any other chart type, answers 422.
+    ResponseTableSortDirectionQuery:
+      in: query
+      name: sortDirection
+      schema:
+        type: string
+        enum:
+          - asc
+          - desc
+      description: The direction for `sortColumn`. Another value answers 422.
+    ResponseTableCursorQuery:
+      in: query
+      name: cursor
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+      description: 'The next page of a Response table: the last read''s `table.nextCursor`, with the same sort. 25 responses a page. A cursor of another order, or any other chart type, answers 422.'
     ViewAsQuery:
       in: query
       name: viewAs

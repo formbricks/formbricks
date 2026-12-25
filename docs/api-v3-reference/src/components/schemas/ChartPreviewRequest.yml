@@ -20,9 +20,10 @@ properties:
       - pie
       - big_number
       - matrix
+      - response_table
     description: The chart type. A `big_number` shows one value, so its grouping is dropped.
   query:
-    $ref: ./ChartQuery.yml
+    $ref: ./ChartQueryByType.yml
   config:
     description: Display settings, as a create takes them. Only `compareWith` changes the answer.
     allOf:
@@ -47,4 +48,9 @@ properties:
             type: string
             format: date
         additionalProperties: false
+  cursor:
+    type: string
+    minLength: 1
+    maxLength: 512
+    description: The next page of a `response_table`; refused with 422 for any other type.
 additionalProperties: false

@@ -4,6 +4,7 @@ enum ChartType {
   pie
   big_number
   matrix
+  response_table
 }
 
 /// A workspace's display name for an imported (embedded-data) key of its Feedback Datasets, shown in

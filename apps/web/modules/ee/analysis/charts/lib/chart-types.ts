@@ -1,5 +1,12 @@
 import type { TFunction } from "i18next";
-import { ActivityIcon, AreaChartIcon, BarChart3Icon, Grid3x3Icon, PieChartIcon } from "lucide-react";
+import {
+  ActivityIcon,
+  AreaChartIcon,
+  BarChart3Icon,
+  Grid3x3Icon,
+  PieChartIcon,
+  Table2Icon,
+} from "lucide-react";
 import type React from "react";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 
@@ -14,6 +21,7 @@ export const CHART_TYPE_ICONS: Record<
   pie: PieChartIcon,
   big_number: ActivityIcon,
   matrix: Grid3x3Icon,
+  response_table: Table2Icon,
 };
 
 export function getChartTypes(t: TFunction): readonly {

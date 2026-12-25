@@ -3,7 +3,7 @@
  * Derived from FEEDBACK_FIELDS to keep schema and prompt in sync.
  */
 import { DATE_RANGE_PRESETS } from "@/lib/date-ranges";
-import { CHART_TYPE_IDS } from "@/modules/ee/analysis/types/analysis";
+import { CUBE_CHART_TYPE_IDS } from "@/modules/ee/analysis/types/analysis";
 import { ANSWER_MEMBER, MAX_ANSWER_RULES, type TAnswerQuestion } from "./answer-filter";
 import { MAX_TOKEN_EMBEDDED_KEYS } from "./embedded-data-fields";
 import type { TDatasetChartFields } from "./field-catalog";
@@ -35,12 +35,12 @@ function formatDimension(d: FieldDefinition): string {
 }
 
 /**
- * Read off CHART_TYPE_IDS rather than spelled out, so the prompt cannot offer the model a type
- * ZChartType would reject — which is exactly how it kept offering `line` after that type merged
+ * Read off CUBE_CHART_TYPE_IDS rather than spelled out, so the prompt cannot offer the model a type
+ * `ZGeneratedChartType` would reject — which is exactly how it kept offering `line` after that type merged
  * into `area`.
  */
 function formatChartTypes(): string {
-  const ids = CHART_TYPE_IDS.map((id) => `\`${id}\``);
+  const ids = CUBE_CHART_TYPE_IDS.map((id) => `\`${id}\``);
   return `${ids.slice(0, -1).join(", ")}, or ${ids.at(-1)}`;
 }
 

@@ -43,8 +43,8 @@ vi.mock("@/app/api/v3/lib/operation-rate-limit", () => ({
   getV3RateLimitPrincipal: vi.fn(() => "clus000000000000000000001"),
   reserveV3OperationRateLimit: vi.fn(() => Promise.resolve({ settle: settleMock })),
 }));
-vi.mock("@/app/api/v3/charts/lib/data-operations", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/data-operations")>()),
+vi.mock("@/app/api/v3/charts/lib/query-run", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/query-run")>()),
   holdChartQuerySlot: vi.fn(async (_context: unknown, run: () => Promise<unknown>) => ({
     value: await run(),
   })),

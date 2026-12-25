@@ -27,6 +27,22 @@ export interface CubeDefinition {
 }
 
 /**
+ * Stands in for Cube's filter parameters: every filter is present, with its member's name as the value. A
+ * filter is handed a column to compare, or a function that writes the comparison.
+ */
+const FILTER_PARAMS = {
+  FeedbackRecords: new Proxy(
+    {},
+    {
+      get: (_, member) => ({
+        filter: (to: string | ((value: string) => string)) =>
+          typeof to === "string" ? `${to} = ${String(member)}` : to(String(member)),
+      }),
+    }
+  ),
+};
+
+/**
  * Runs a deployed Cube schema file for real and hands back the model it defines, with `${CUBE}`
  * resolved to the table alias `TBL`. Reading the evaluated model rather than the file text is what
  * keeps these assertions honest: a member added or renamed later cannot sidestep them.
@@ -42,6 +58,7 @@ export const evaluateCubeSchema = (path: string): CubeDefinition => {
   ) as { ANSWER_FILTER_ALIAS_COUNT: number };
   const sandbox: Record<string, unknown> = {
     CUBE: "TBL",
+    FILTER_PARAMS,
     COMPILE_CONTEXT: { securityContext: {} },
     require: () => cubeConfig,
     asyncModule: (define: () => unknown) => {
@@ -66,9 +83,9 @@ export const evaluateCubeSchema = (path: string): CubeDefinition => {
   if (!captured) throw new Error(`No cube() definition found in ${path}`);
   // A member built by a helper carries its SQL as a function of the table alias, as Cube accepts it.
   for (const measure of Object.values(captured.measures) as {
-    sql?: string | ((alias: string) => string);
+    sql?: string | ((alias: string, filterParams: unknown) => string);
   }[]) {
-    if (typeof measure.sql === "function") measure.sql = measure.sql("TBL");
+    if (typeof measure.sql === "function") measure.sql = measure.sql("TBL", FILTER_PARAMS);
   }
   return captured;
 };

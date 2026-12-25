@@ -107,14 +107,21 @@ export const ZMcpChartOutput = mcpToolOutput(ZV3ChartResource);
 export const ZMcpChartListOutput = mcpToolOutput(z.array(ZV3ChartResource), ZMcpCursorListMeta);
 
 export const ZMcpChartType = ZChartType.describe(
-  "Chart type: area, bar, pie, big_number or matrix. A big_number shows one value, so its grouping is dropped."
+  "Chart type: area, bar, pie, big_number, matrix or response_table. A big_number shows one value, so its grouping is dropped. A response_table lists responses and has a query of its own."
 );
 
 export const ZMcpChartQuery = z
   .record(z.string(), z.unknown())
   .describe(
-    "The chart query in Cube's query format: measures, dimensions, timeDimensions ({ dimension, granularity?, dateRange? }), filters ({ member, operator, values } or { and: [...] } / { or: [...] }), order, limit. Use only field names from list_chart_fields. No timezone: ranges are read in the organization's time zone. Grouped by time alone, a dateRange may span at most 10,000 buckets of its granularity (about 13 months by the hour); use a coarser granularity for longer ranges."
+    "The chart query in Cube's query format: measures, dimensions, timeDimensions ({ dimension, granularity?, dateRange? }), filters ({ member, operator, values } or { and: [...] } / { or: [...] }), order, limit. Use only field names from list_chart_fields. No timezone: ranges are read in the organization's time zone. Grouped by time alone, a dateRange may span at most 10,000 buckets of its granularity (about 13 months by the hour); use a coarser granularity for longer ranges. A response_table takes { columns, filters, timeDimensions, sort? } instead: up to 15 columns, each { id, type: 'field', field, label? } (collectedAt, sentiment, emotions, topic or an embedded-data field) or { id, type: 'answer', answerType, questionIds, label } with questions of one type from responseTableQuestions; sort is { columnId, direction } on collectedAt, a number answer or embedded data, newest first without it."
   );
+
+const ZMcpResponseTableCursor = z
+  .string()
+  .min(1)
+  .max(512)
+  .optional()
+  .describe("The next page of a response_table: the last result's table.nextCursor. 25 responses a page.");
 
 /**
  * A date range the read is for. It narrows the chart's own range on collectedAt, the way the dashboard
@@ -147,6 +154,7 @@ export const ZMcpPreviewChartInput = z
     query: ZMcpChartQuery,
     dateRange: ZMcpChartDateRange,
     config: ZMcpChartConfig.optional(),
+    cursor: ZMcpResponseTableCursor,
   })
   .strict();
 export type TMcpPreviewChartInput = z.infer<typeof ZMcpPreviewChartInput>;
@@ -235,6 +243,15 @@ export const ZMcpGetChartDataInput = z
     filters: ZMcpDashboardFilters.optional().describe(
       "Filters to apply, each a field, an operator and its values. Each narrows the chart; it never widens it. Needs dashboardId."
     ),
+    sort: z
+      .object({
+        columnId: z.string().min(1).max(64).describe("A column of the table marked sortable."),
+        direction: z.enum(["asc", "desc"]),
+      })
+      .strict()
+      .optional()
+      .describe("Order a response_table by this column in place of its saved order, for this read only."),
+    cursor: ZMcpResponseTableCursor,
   })
   .strict()
   .refine((input) => input.filters === undefined || input.dashboardId !== undefined, {

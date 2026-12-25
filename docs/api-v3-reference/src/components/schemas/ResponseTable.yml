@@ -1,0 +1,59 @@
+type: object
+description: >-
+  How to read a Response table's `rows`: each row is one response, keyed by column id. Only on a
+  `response_table` chart.
+required:
+  - columns
+  - sort
+  - rowIds
+  - nextCursor
+  - timeZone
+properties:
+  columns:
+    type: array
+    items:
+      type: object
+      required:
+        - id
+        - label
+        - type
+        - sortable
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        type:
+          type: string
+          description: >-
+            `time` is an ISO instant to show in `timeZone`, `date` an ISO calendar date, `number` a
+            number, or text when a response has several answers in the column.
+          enum:
+            - time
+            - date
+            - number
+            - text
+        sortable:
+          type: boolean
+      additionalProperties: false
+  sort:
+    description: The order the rows are in; `null` for the default, newest first.
+    oneOf:
+      - $ref: ./ResponseTableSort.yml
+      - type: "null"
+  rowIds:
+    type: array
+    description: The response each row is, in the order of `rows`.
+    items:
+      type: string
+  nextCursor:
+    type:
+      - string
+      - "null"
+    description: >-
+      Send as `cursor`, with the same sort, for the next 25 responses; `null` on the last page.
+  timeZone:
+    type: string
+    description: The organization's display time zone.
+    example: Europe/Berlin
+additionalProperties: false

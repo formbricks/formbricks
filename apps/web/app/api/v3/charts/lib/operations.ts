@@ -25,15 +25,21 @@ import {
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { capturePostHogEvent } from "@/lib/posthog";
-import { type TChartQueryIssue, validateChartQuery } from "@/modules/ee/analysis/lib/chart-query-validator";
+import {
+  type TChartQueryIssue,
+  type TLegacyDateRanges,
+  validateChartQuery,
+} from "@/modules/ee/analysis/lib/chart-query-validator";
 import type { TDatasetChartFields } from "@/modules/ee/analysis/lib/field-catalog";
+import { validateResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/validator";
+import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { type TV3ChartOperationContext, getSessionUserId, loadAuthorizedChart } from "./access";
 import { loadDatasetChartFields } from "./dataset-fields";
 import {
   chartNameTaken,
   refuseChartQuery,
-  refuseMatrixUntilUpgraded,
   refuseTopicsUnavailable,
+  refuseTypeUntilUpgraded,
 } from "./problems";
 import type { TV3ChartCreateBody, TV3ChartListQuery, TV3ChartUpdateBody } from "./schemas";
 import { serializeV3Chart } from "./serializers";
@@ -174,11 +180,11 @@ export async function createV3Chart({
     });
     const topicsUnavailable = refuseTopicsUnavailable(dataset, context);
     if (topicsUnavailable) return topicsUnavailable;
-    const validated = validateChartQuery(body.query, { dataset });
+    const validated = validateQueryForType(body.type, body.query, { dataset });
     if (!validated.ok) return refuseChartQuery(validated.issues, context);
 
-    const matrixRefused = await refuseMatrixUntilUpgraded(body.type, context);
-    if (matrixRefused) return matrixRefused;
+    const typeRefused = await refuseTypeUntilUpgraded(body.type, context);
+    if (typeRefused) return typeRefused;
 
     let row: TChartResourceRow;
     try {
@@ -219,6 +225,20 @@ export async function createV3Chart({
   }
 }
 
+/** A chart query against its type: a Response table's has a shape and a validator of its own (ADR-0119). */
+const validateQueryForType = (
+  type: TChartType,
+  query: unknown,
+  options: { legacyDateRanges?: TLegacyDateRanges; dataset: TDatasetChartFields | undefined }
+) =>
+  type === "response_table" ? validateResponseTableQuery(query, options) : validateChartQuery(query, options);
+
+const QUERY_NEEDED_FOR_TYPE: TChartQueryIssue = {
+  name: "type",
+  reason:
+    "A Response table's query names columns and other charts' name fields, so send the new query together with this type.",
+};
+
 /** The string date ranges a stored chart query holds, read defensively: it is a JSON column. */
 const storedDateRanges = (query: unknown): Set<string> => {
   const timeDimensions =
@@ -242,20 +262,23 @@ const storedDateRanges = (query: unknown): Set<string> => {
  */
 const chartUpdateOf = (
   body: TV3ChartUpdateBody,
-  storedQuery: unknown,
+  stored: { type: TChartType; query: unknown },
   dataset: TDatasetChartFields | undefined
 ): { ok: true; data: Partial<TChartWrite> } | { ok: false; issues: TChartQueryIssue[] } => {
   const data: Partial<TChartWrite> = {};
+  const type = body.type ?? stored.type;
   if (body.name !== undefined) data.name = body.name;
   if (body.type !== undefined) data.type = body.type;
   if (body.config !== undefined) data.config = body.config;
   if (body.query !== undefined) {
-    const validated = validateChartQuery(body.query, {
-      legacyDateRanges: storedDateRanges(storedQuery),
+    const validated = validateQueryForType(type, body.query, {
+      legacyDateRanges: storedDateRanges(stored.query),
       dataset,
     });
     if (!validated.ok) return { ok: false, issues: validated.issues };
     data.query = validated.query;
+  } else if ((type === "response_table") !== (stored.type === "response_table")) {
+    return { ok: false, issues: [QUERY_NEEDED_FOR_TYPE] };
   }
   return { ok: true, data };
 };
@@ -321,7 +344,7 @@ export async function updateV3Chart({
           );
     const topicsUnavailable = refuseTopicsUnavailable(dataset, context);
     if (topicsUnavailable) return topicsUnavailable;
-    const update = chartUpdateOf(body, loaded.row.query, dataset);
+    const update = chartUpdateOf(body, loaded.row, dataset);
     if (!update.ok) return refuseChartQuery(update.issues, context);
 
     if (Object.keys(update.data).length === 0) {
@@ -331,8 +354,8 @@ export async function updateV3Chart({
       });
     }
 
-    const matrixRefused = await refuseMatrixUntilUpgraded(body.type, context);
-    if (matrixRefused) return matrixRefused;
+    const typeRefused = await refuseTypeUntilUpgraded(body.type, context);
+    if (typeRefused) return typeRefused;
 
     let row: TChartResourceRow;
     try {

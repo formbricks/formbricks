@@ -296,10 +296,11 @@ const EMBEDDED_NORMALIZED_MEMBER_PREFIX = "edv_";
 /**
  * The text a Postgres numeric reads: an optional sign, digits with an optional point (or a point and
  * digits), an optional exponent of at most three digits, blanks around. Written without `?`, which Cube
- * rewrites in generated SQL.
+ * rewrites in generated SQL, and with a group around the end, since `$` before a quote is a replacement
+ * pattern to JavaScript's `replace`, which Cube splices SQL with.
  */
 const NUMERIC_TEXT_PATTERN =
-  "^\\s*[-+]{0,1}([0-9]+[.]{0,1}[0-9]*|[.][0-9]+)([eE][-+]{0,1}[0-9]{1,3}){0,1}\\s*$";
+  "^\\s*[-+]{0,1}([0-9]+[.]{0,1}[0-9]*|[.][0-9]+)([eE][-+]{0,1}[0-9]{1,3}){0,1}(\\s*$)";
 
 /**
  * SQL reading `textSql` as a number, NULL when it is not one, so a value like "n/a" never fails the query
@@ -308,6 +309,68 @@ const NUMERIC_TEXT_PATTERN =
 function toSafeNumericSql(textSql) {
   return `CASE WHEN ${textSql} ~ '${NUMERIC_TEXT_PATTERN}' THEN (${textSql})::numeric END`;
 }
+// Every code point JavaScript's `String.prototype.trim()` removes. A Dashboard Viewer's attribute value is
+// trimmed with it (apps/web `normalizeMemberAttributeValue`, and the claim's values in cube.js), so the
+// normalized twin below strips the same set, not only the ASCII spaces SQL `TRIM` removes: a value stored
+// with a non-breaking space (U+00A0) around it then still matches.
+const JS_TRIM_WHITESPACE_CODE_POINTS = [
+  0x0009, 0x000a, 0x000b, 0x000c, 0x000d, 0x0020, 0x00a0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004,
+  0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff,
+];
+// Built with chr() so the SQL holds no raw control characters, backslashes or `?`.
+const JS_TRIM_WHITESPACE_SQL = JS_TRIM_WHITESPACE_CODE_POINTS.map((codePoint) => `chr(${codePoint})`).join(
+  " || "
+);
+const trimLikeJavaScript = (sql) => `BTRIM(${sql}, ${JS_TRIM_WHITESPACE_SQL})`;
+
+/**
+ * The members a Response table (ENG-8564) orders its page of response ids by, every query grouped by
+ * `responseId`: when the response came in, its highest number answer to the questions named, or its value of
+ * one embedded-data key, as a number where it is one and as text. A response without the value comes last either
+ * way: its answer reads as past every other in the direction asked, and `sortEmbeddedMissing` is ordered by first.
+ *
+ * They are for Formbricks alone: the app's own field list refuses them in a chart, and they cannot be
+ * `shown: false`, since Cube refuses a query naming a hidden member outside its development mode.
+ *
+ * What to sort by reaches the SQL as a parameter, through `notEquals` filters on `sortQuestion` and `sortKey`:
+ * both are always NULL, so the filter itself keeps every record. The answer is read by a subquery, not from
+ * the group's own records, because the caller's filters may leave the score's record out ("Topic is Delivery"
+ * keeps the comment only), and it names the group through aggregates so that it runs once per response: run per
+ * record, it took seven seconds on 100,000 responses instead of one. Written with explicit parameters: Cube
+ * resolves a member's references by them.
+ */
+function getResponseSortMembers() {
+  // `CUBE` stays outside the callback: inside it, Cube renders the cube's name instead of its alias.
+  const embeddedValue = (CUBE, FILTER_PARAMS) =>
+    `(${CUBE}.metadata->'embedded_data'->>${FILTER_PARAMS.FeedbackRecords.sortKey.filter((key) => `(${key})::text`)})`;
+  const missing = (sql) => `CASE WHEN ${sql} IS NULL THEN 1 ELSE 0 END`;
+  const answerOr = (whenMissing) => (CUBE, FILTER_PARAMS) =>
+    `COALESCE((SELECT MAX(answer.value_number) FROM feedback_records answer WHERE answer.tenant_id = MAX(${CUBE}.tenant_id) AND answer.submission_id = MAX(${CUBE}.submission_id) AND ${FILTER_PARAMS.FeedbackRecords.sortQuestion.filter((...ids) => `answer.field_id IN (${ids.join(", ")})`)}), '${whenMissing}')`;
+  return {
+    measures: {
+      sortCollectedAt: { type: "max", sql: (CUBE) => `${CUBE}.collected_at` },
+      sortAnswerRising: { type: "number", sql: answerOr("Infinity") },
+      sortAnswerFalling: { type: "number", sql: answerOr("-Infinity") },
+      sortEmbeddedNumber: {
+        type: "max",
+        sql: (CUBE, FILTER_PARAMS) => toSafeNumericSql(embeddedValue(CUBE, FILTER_PARAMS)),
+      },
+      sortEmbeddedText: {
+        type: "max",
+        sql: (CUBE, FILTER_PARAMS) => `NULLIF(${embeddedValue(CUBE, FILTER_PARAMS)}, '')`,
+      },
+      sortEmbeddedMissing: {
+        type: "number",
+        sql: (sortEmbeddedText) => missing(sortEmbeddedText),
+      },
+    },
+    dimensions: {
+      sortQuestion: { type: "string", sql: () => "NULL::text" },
+      sortKey: { type: "string", sql: () => "NULL::text" },
+    },
+  };
+}
+
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 // C0 and C1 control characters (NUL included): never a key anyone means, and a title or log line breaker.
 // eslint-disable-next-line no-control-regex -- matching control characters is the point
@@ -794,6 +857,8 @@ for (const [name, value] of Object.entries({
   getViewerAccessFilter,
   toSafeSqlStringLiteral,
   toSafeNumericSql,
+  trimLikeJavaScript,
+  getResponseSortMembers,
   ANSWER_FILTER_ALIAS_COUNT,
   MAX_EMBEDDED_KEYS,
   MAX_EMBEDDED_KEYS_BYTES,

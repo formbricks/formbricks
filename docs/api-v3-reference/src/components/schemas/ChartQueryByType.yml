@@ -1,0 +1,6 @@
+description: >-
+  A `response_table` chart takes a Response table query, every other type a chart query. A query of the
+  other kind is refused with 422, so send a new one along when an update switches between them.
+oneOf:
+  - $ref: ./ChartQuery.yml
+  - $ref: ./ResponseTableQuery.yml

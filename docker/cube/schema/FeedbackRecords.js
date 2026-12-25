@@ -9,22 +9,10 @@ const {
   ANSWER_FILTER_ALIAS_COUNT,
   getEmbeddedContainmentSql,
   getEmbeddedDimensionSpecs,
+  getResponseSortMembers,
   toSafeNumericSql,
+  trimLikeJavaScript,
 } = require("/cube/conf/cube.js");
-
-// Every code point JavaScript's `String.prototype.trim()` removes. A Dashboard Viewer's attribute value is
-// trimmed with it (apps/web `normalizeMemberAttributeValue`, and the claim's values in cube.js), so the
-// normalized twin below strips the same set, not only the ASCII spaces SQL `TRIM` removes: a value stored
-// with a non-breaking space (U+00A0) around it then still matches.
-const JS_TRIM_WHITESPACE_CODE_POINTS = [
-  0x0009, 0x000a, 0x000b, 0x000c, 0x000d, 0x0020, 0x00a0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004,
-  0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff,
-];
-// Built with chr() so the SQL holds no raw control characters, backslashes or `?`.
-const JS_TRIM_WHITESPACE_SQL = JS_TRIM_WHITESPACE_CODE_POINTS.map((codePoint) => `chr(${codePoint})`).join(
-  " || "
-);
-const trimLikeJavaScript = (sql) => `BTRIM(${sql}, ${JS_TRIM_WHITESPACE_SQL})`;
 
 // The share of a score's answered questions whose value lies in `range`, 0-100 with two decimals (ENG-8561).
 // NULL, not 0, when nothing was answered.
@@ -36,6 +24,7 @@ const sharePercentSql = (CUBE, fieldType, range) => {
 
 asyncModule(async () => {
   const embeddedSpecs = getEmbeddedDimensionSpecs(COMPILE_CONTEXT);
+  const responseSort = getResponseSortMembers();
 
   const embeddedDimensions = {};
   for (const spec of embeddedSpecs) {
@@ -199,6 +188,8 @@ asyncModule(async () => {
     },
 
     measures: {
+      ...responseSort.measures,
+
       count: {
         type: `count`,
         description: `Total number of feedback records`,
@@ -476,6 +467,8 @@ asyncModule(async () => {
         sql: `id`,
         type: `string`,
         primaryKey: true,
+        // A Response table reads records by id, and Cube hides a primary key unless told otherwise.
+        public: true,
       },
 
       sourceType: {
@@ -860,6 +853,7 @@ asyncModule(async () => {
       },
 
       ...embeddedDimensions,
+      ...responseSort.dimensions,
     },
   });
 });
@@ -885,12 +879,16 @@ for (let index = 1; index <= ANSWER_FILTER_ALIAS_COUNT; index += 1) {
 // Feedback") are left out, so they read as no topic. RecordTopic joins a record to its own row;
 // ResponseTopic joins it to the rows of every answer in its response. Only the FeedbackRecords topic
 // dimensions read these members, and queryRewrite refuses a caller naming one (cube.js), since the
-// tenant filter is only added for FeedbackRecords.
+// tenant filter is only added for FeedbackRecords. A query for named records (a Response table's) hands
+// RecordTopic their ids: the view then works out those records' topics, not the whole dataset's.
 const TOPIC_VIEW_SQL = `SELECT tenant_id, feedback_record_id, submission_id, topic_label, subtopic_label FROM taxonomy_current_record_topics WHERE NOT is_outlier`;
 
 for (const name of [`RecordTopic`, `ResponseTopic`]) {
   cube(name, {
-    sql: TOPIC_VIEW_SQL,
+    sql:
+      name === `RecordTopic`
+        ? `${TOPIC_VIEW_SQL} AND ${FILTER_PARAMS.FeedbackRecords.id.filter(`feedback_record_id`)}`
+        : TOPIC_VIEW_SQL,
 
     dimensions: {
       feedbackRecordId: { sql: `feedback_record_id`, type: `string`, primaryKey: true, shown: false },

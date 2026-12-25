@@ -232,6 +232,69 @@ const checkQueries = async (composeJsonPath, baseUrl) => {
   pass("a query that references FeedbackRecords.tenantId is rejected");
 
   await checkChartFields(environment, baseUrl);
+  await checkResponseOrder(environment, baseUrl);
+};
+
+// The two queries a Response table is made of: its page of responses, ordered by `getResponseSortMembers`
+// (cube.js), then those responses' records.
+const checkResponseOrder = async (environment, baseUrl) => {
+  const claims = { edKeys: [FIELDS_KEY], answerKinds: FIELDS_ANSWER_KINDS };
+  const member = (name) => `FeedbackRecords.${name}`;
+  const expectOrder = async (label, { measures, order, filters }, expected) => {
+    const token = createToken(environment, FIELDS_TENANT, { userId: "smoke-user" }, claims);
+    const { status, body } = await load(baseUrl, token, {
+      dimensions: [member("responseId")],
+      measures: measures.map(member),
+      order: [...order.map(([name, direction]) => [member(name), direction]), [member("responseId"), "asc"]],
+      filters,
+    });
+    const actual = (body.data ?? []).map((row) => row[member("responseId")]);
+    const wanted = expected.map((index) => `${FIELDS_TENANT}-${index}`);
+    if (status !== 200 || JSON.stringify(actual) !== JSON.stringify(wanted)) {
+      fail(`${label} returned HTTP ${status} ${JSON.stringify(status === 200 ? actual : body)}`);
+    }
+  };
+  const byScore = { member: member("sortQuestion"), operator: "notEquals", values: ["q_nps"] };
+  const deliveryOnly = { member: member("fieldId"), operator: "equals", values: ["q_delivery"] };
+
+  // The filter keeps the delivery records, not the scores the responses are sorted by.
+  for (const [measure, direction, expected] of [
+    ["sortAnswerFalling", "desc", [2, 0, 1]],
+    ["sortAnswerRising", "asc", [1, 0, 2]],
+  ]) {
+    await expectOrder(
+      `sorting responses by a score, ${direction}`,
+      { measures: [measure], order: [[measure, direction]], filters: [byScore, deliveryOnly] },
+      expected
+    );
+  }
+  const embedded = ["sortEmbeddedMissing", "sortEmbeddedNumber", "sortEmbeddedText"];
+  await expectOrder(
+    "sorting responses by an embedded key",
+    {
+      measures: embedded,
+      order: [
+        [embedded[0], "asc"],
+        [embedded[1], "desc"],
+        [embedded[2], "desc"],
+      ],
+      filters: [{ member: member("sortKey"), operator: "notEquals", values: [FIELDS_KEY] }],
+    },
+    [1, 0, 2, 3]
+  );
+  pass("responses sort by a score their filter left out, and by an embedded key");
+
+  const token = createToken(environment, FIELDS_TENANT, { userId: "smoke-user" }, claims);
+  const { status, body } = await load(baseUrl, token, {
+    dimensions: ["id", "responseId", "fieldId", "fieldLabel", "valueText", "valueNumber", "valueDate"].map(
+      member
+    ),
+    filters: [{ member: member("responseId"), operator: "equals", values: [`${FIELDS_TENANT}-1`] }],
+  });
+  if (status !== 200 || body.data.length !== 3) {
+    fail(`reading a response's records returned HTTP ${status} ${JSON.stringify(body)}`);
+  }
+  pass("a response's records are read by its id");
 };
 
 const checkChartFields = async (environment, baseUrl) => {

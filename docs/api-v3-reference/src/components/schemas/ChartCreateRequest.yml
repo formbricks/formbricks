@@ -28,10 +28,12 @@ properties:
       - pie
       - big_number
       - matrix
+      - response_table
     description: >-
-      `matrix` is refused with 422 while an instance's online upgrade to 6.1 is unfinished.
+      `matrix` and `response_table` are refused with 422 while an instance's online upgrade is
+      unfinished.
   query:
-    $ref: ./ChartQuery.yml
+    $ref: ./ChartQueryByType.yml
   config:
     $ref: ./ChartConfig.yml
 additionalProperties: false

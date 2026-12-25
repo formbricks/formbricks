@@ -1,4 +1,6 @@
 import {
+  TABLE_QUERY,
+  VALID_QUERY,
   chartId,
   dataOf,
   datasetId,
@@ -193,6 +195,23 @@ describe("updateV3Chart", () => {
     expect(response.status).toBe(422);
     expect((await problemOf(response)).invalid_params?.map((param) => param.name)).toEqual(["type"]);
     expect(updateChartRow).not.toHaveBeenCalled();
+  });
+
+  test("switches to a Response table only with its new query, and back only with a chart query (ENG-8564)", async () => {
+    const alone = await update({ type: "response_table" });
+    expect(alone.status).toBe(422);
+    expect((await problemOf(alone)).invalid_params?.map((param) => param.name)).toEqual(["type"]);
+    expect((await update({ type: "response_table", query: { ...VALID_QUERY } })).status).toBe(422);
+    expect(updateChartRow).not.toHaveBeenCalled();
+
+    expect((await update({ type: "response_table", query: TABLE_QUERY })).status).toBe(200);
+    expect(updateChartRow).toHaveBeenCalledWith(chartId, { type: "response_table", query: TABLE_QUERY });
+
+    vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "response_table", query: TABLE_QUERY }));
+    expect((await update({ type: "bar" })).status).toBe(422);
+    // Its query is checked as a table's without the type being sent again.
+    expect((await update({ query: VALID_QUERY })).status).toBe(422);
+    expect((await update({ query: TABLE_QUERY })).status).toBe(200);
   });
 
   test("answers a chart that does not exist, or is not the caller's, with 403", async () => {

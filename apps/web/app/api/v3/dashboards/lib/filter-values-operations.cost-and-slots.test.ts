@@ -8,7 +8,7 @@ import {
   settleMock,
 } from "./__mocks__/filter-values-operations-setup";
 import { describe, expect, test, vi } from "vitest";
-import { holdChartQuerySlot } from "@/app/api/v3/charts/lib/data-operations";
+import { holdChartQuerySlot } from "@/app/api/v3/charts/lib/query-run";
 import {
   applyV3OperationRateLimit,
   getV3RateLimitPrincipal,

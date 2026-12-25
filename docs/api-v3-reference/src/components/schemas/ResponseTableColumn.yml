@@ -1,0 +1,77 @@
+description: One column of a Response table. Its `id` is unique within the table and keys the rows.
+oneOf:
+  - type: object
+    title: Field column
+    required:
+      - id
+      - type
+      - field
+    properties:
+      id:
+        type: string
+        minLength: 1
+        maxLength: 64
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_-]*$
+      type:
+        type: string
+        enum:
+          - field
+      field:
+        type: string
+        description: >-
+          `FeedbackRecords.collectedAt`, `FeedbackRecords.sentiment`, `FeedbackRecords.emotions`,
+          `FeedbackRecords.topic`, or an embedded-data field from the field catalog. When a response
+          has several sentiments, emotions or Topics, the cell lists each once.
+        example: FeedbackRecords.collectedAt
+      label:
+        type: string
+        minLength: 1
+        maxLength: 255
+        description: The column's heading. Left out, the field's own label is shown.
+    additionalProperties: false
+  - type: object
+    title: Answer column
+    required:
+      - id
+      - type
+      - answerType
+      - questionIds
+      - label
+    properties:
+      id:
+        type: string
+        minLength: 1
+        maxLength: 64
+        pattern: ^[A-Za-z0-9][A-Za-z0-9_-]*$
+      type:
+        type: string
+        enum:
+          - answer
+      answerType:
+        type: string
+        description: The type every question of the column has.
+        enum:
+          - text
+          - nps
+          - csat
+          - ces
+          - rating
+          - date
+          - choice
+          - multi
+          - matrix
+          - ranking
+      questionIds:
+        type: array
+        minItems: 1
+        maxItems: 25
+        description: >-
+          Ids from the field catalog's `responseTableQuestions`. Several questions of one type share a
+          column, such as the NPS question of two surveys.
+        items:
+          type: string
+      label:
+        type: string
+        minLength: 1
+        maxLength: 255
+    additionalProperties: false

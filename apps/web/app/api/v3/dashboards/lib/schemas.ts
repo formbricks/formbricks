@@ -4,7 +4,7 @@ import {
   ZDashboardTextContent,
   ZDashboardWidgetKind,
 } from "@formbricks/types/analysis";
-import { V3_NAME_MAX_LENGTH } from "@/app/api/v3/charts/lib/schemas";
+import { V3_NAME_MAX_LENGTH, responseTablePagingParams } from "@/app/api/v3/charts/lib/schemas";
 import { V3_LIST_DEFAULT_LIMIT, V3_LIST_MAX_LIMIT } from "@/app/api/v3/lib/cursor-pagination";
 import { zPostgresText } from "@/lib/utils/postgres-text";
 import { findPickIssues, splitPickParams } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-picks";
@@ -579,6 +579,7 @@ export const ZV3DashboardChartDataQuery = z.preprocess(
     .object({
       ...dashboardDateRange,
       ...viewAsParam,
+      ...responseTablePagingParams,
       rules: ZDashboardFilterRules.optional(),
       picks: ZDashboardFilterPicks.optional(),
     })

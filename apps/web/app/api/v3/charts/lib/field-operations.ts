@@ -36,8 +36,9 @@ import {
   getChartFieldCatalog,
 } from "@/modules/ee/analysis/lib/field-catalog";
 import type { TDatasetQuestion } from "@/modules/ee/analysis/lib/question-filter";
+import type { TResponseTableQuestion } from "@/modules/ee/analysis/lib/response-table/query";
 import { isSubtopicDimensionId, isTopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
-import { applyChartQueryRateLimit, withChartQuerySlot } from "./data-operations";
+import { applyChartQueryRateLimit, withChartQuerySlot } from "./query-run";
 import type { TV3ChartFieldCatalog } from "./resources";
 import type { TV3ChartFieldValuesQuery } from "./schemas";
 
@@ -51,6 +52,7 @@ const serializeCatalog = (
   fields: readonly TChartField[],
   answerQuestions: readonly TAnswerQuestion[],
   questions: readonly TDatasetQuestion[],
+  responseTableQuestions: readonly TResponseTableQuestion[],
   topicsStatus: TV3ChartFieldCatalog["topicsStatus"]
 ): TV3ChartFieldCatalog => ({
   fields: fields.map((field) => ({
@@ -69,6 +71,8 @@ const serializeCatalog = (
   })),
   // The questions a `FeedbackRecords.fieldId` filter may name, so it is picked by label and stored by id (ENG-7323).
   questions: questions.map(({ id, label }) => ({ id, label })),
+  // The questions a Response table's answer column may name, by answer type (ENG-8564).
+  responseTableQuestions: responseTableQuestions.map((question) => ({ ...question })),
   // So the builder tells "no topics yet" from "the topics could not be loaded" (ENG-6989).
   topicsStatus,
 });
@@ -79,7 +83,8 @@ const serializeCatalog = (
  * Answered per dataset: the caller has to be able to read the dataset it is about to write a query for,
  * and each dataset adds its embedded-data keys as `FeedbackRecords.ed_*` fields, labelled by the key
  * (ENG-6893), the questions an answer rule may name (`answerQuestions`, C14), the questions a question
- * filter may name (`questions`, ENG-7323), and, when it has an active taxonomy the organization may read,
+ * filter may name (`questions`, ENG-7323), the questions a Response table's columns may name
+ * (`responseTableQuestions`, ENG-8564), and, when it has an active taxonomy the organization may read,
  * the topic fields (ENG-6989). Returns a `Response` and never throws — the MCP server calls it directly, with no wrapper.
  */
 export async function getV3ChartFieldCatalog({
@@ -111,7 +116,7 @@ export async function getV3ChartFieldCatalog({
     const [dataset, questions] = await Promise.all([
       getDatasetChartFields(
         { datasetId, workspaceId: access.workspaceId, organizationId: access.organizationId, actor },
-        { withAnswerQuestions: true, withTopics: true }
+        { withAnswerQuestions: true, withResponseTableQuestions: true, withTopics: true }
       ),
       getDatasetQuestions(access.workspaceId, datasetId),
     ]);
@@ -120,6 +125,7 @@ export async function getV3ChartFieldCatalog({
         getChartFieldCatalog(dataset),
         dataset.answerQuestions ?? [],
         questions,
+        dataset.responseTableQuestions ?? [],
         dataset.topics?.status ?? "inactive"
       ),
       { requestId }

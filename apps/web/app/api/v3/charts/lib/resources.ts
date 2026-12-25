@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { ZChartConfig } from "@formbricks/types/analysis";
+import { RESPONSE_TABLE_ANSWER_TYPES } from "@/modules/ee/analysis/lib/response-table/query";
+import { ZChartType } from "@/modules/ee/analysis/types/analysis";
 
 /**
  * The public shapes the chart operations answer with, as Zod. The MCP tools advertise them as their
@@ -38,12 +40,26 @@ export const ZV3ChartAnswerQuestion = z
 /** A question a `FeedbackRecords.fieldId` filter may name (ENG-7323): the id to filter by, the label to show. */
 export const ZV3ChartQuestion = z.object({ id: z.string(), label: z.string() }).strict();
 
+/**
+ * A question a Response table's answer column may name (ENG-8564), with the surveys that ask it. The questions
+ * of one column all have the same `answerType`.
+ */
+export const ZV3ResponseTableQuestion = z
+  .object({
+    id: z.string(),
+    label: z.string(),
+    answerType: z.enum(RESPONSE_TABLE_ANSWER_TYPES),
+    surveyNames: z.array(z.string()),
+  })
+  .strict();
+
 export const ZV3ChartFieldCatalog = z
   .object({
     fields: z.array(ZV3ChartField),
     datePresets: z.array(z.string()),
     answerQuestions: z.array(ZV3ChartAnswerQuestion),
     questions: z.array(ZV3ChartQuestion),
+    responseTableQuestions: z.array(ZV3ResponseTableQuestion),
     /** Whether `fields` lists the dataset's topic fields, and why not (ENG-6989). */
     topicsStatus: z.enum(["active", "inactive", "unavailable", "forbidden"]),
   })
@@ -60,7 +76,7 @@ export const ZV3ChartResource = z
     workspaceId: z.string(),
     datasetId: z.string(),
     name: z.string(),
-    type: z.enum(["area", "bar", "pie", "big_number", "matrix"]),
+    type: ZChartType,
     query: z.record(z.string(), z.unknown()),
     config: z.record(z.string(), z.unknown()),
     creator: z.object({ name: z.string() }).strict().nullable(),
@@ -91,6 +107,35 @@ export const ZV3ChartComparison = z
   .strict();
 export type TV3ChartComparison = z.infer<typeof ZV3ChartComparison>;
 
+/**
+ * How to read a Response table's rows (ENG-8564): each row is keyed by column id, and is the response at the
+ * same place in `rowIds`. `nextCursor` reads the next page in the same order; null on the last one.
+ */
+export const ZV3ResponseTable = z
+  .object({
+    columns: z.array(
+      z
+        .object({
+          id: z.string(),
+          label: z.string(),
+          type: z.enum(["time", "date", "number", "text"]),
+          sortable: z.boolean(),
+        })
+        .strict()
+    ),
+    /** Null for the default order, newest first. */
+    sort: z
+      .object({ columnId: z.string(), direction: z.enum(["asc", "desc"]) })
+      .strict()
+      .nullable(),
+    rowIds: z.array(z.string()),
+    nextCursor: z.string().nullable(),
+    /** The organization's reporting time zone, which instants are shown in. */
+    timeZone: z.string(),
+  })
+  .strict();
+export type TV3ResponseTable = z.infer<typeof ZV3ResponseTable>;
+
 /** What a chart query returns: the rows a renderer draws, the label maps it reads them with, and the
  * query as it ran (after option grouping and the requested date range). */
 export const ZV3ChartData = z
@@ -102,6 +147,8 @@ export const ZV3ChartData = z
     query: z.record(z.string(), z.unknown()),
     /** Absent when the chart compares with nothing, or has no date range to move ("All time"). */
     comparison: ZV3ChartComparison.optional(),
+    /** Only on a Response table. */
+    table: ZV3ResponseTable.optional(),
   })
   .strict();
 

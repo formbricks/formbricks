@@ -21,6 +21,9 @@ get:
       (`MAX_DASHBOARD_FILTER_PICKS_CHARS`); past it the request answers 422 naming `picks` with
       `limit_exceeded`.
 
+    A `response_table` chart answers one row per response, 25 a page (`table`). The filters and the date
+    range choose which responses are listed; each row still shows all of its columns.
+
     A chart that is not a widget on the dashboard answers 404, whether it exists elsewhere or not.
     Needs read access to the dashboard's workspace and to the chart's Feedback Dataset. Counts
     against the chart-query budget (600 per minute, 20 at once, per user or API key), not the v3
@@ -36,6 +39,9 @@ get:
     - $ref: ../components/parameters/DashboardFilterRulesQuery.yml
     - $ref: ../components/parameters/DashboardFilterPicksQuery.yml
     - $ref: ../components/parameters/ViewAsQuery.yml
+    - $ref: ../components/parameters/ResponseTableSortColumnQuery.yml
+    - $ref: ../components/parameters/ResponseTableSortDirectionQuery.yml
+    - $ref: ../components/parameters/ResponseTableCursorQuery.yml
   responses:
     "200":
       description: The chart's rows, narrowed by the dashboard date range and the picks
