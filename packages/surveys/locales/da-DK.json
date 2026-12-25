@@ -104,6 +104,10 @@
       "message": "Dit svar kunne ikke indsendes og kan ikke forsøges igen. Kontakt venligst ejeren af undersøgelsen, hvis dette fortsætter.",
       "title": "Dit svar kunne ikke indsendes."
     },
+    "survey_closed": {
+      "message": "Spørgeundersøgelsen blev sat på pause, lukket eller gjort tilgængelig kun for inviterede, før alle svar var kommet ind, så de seneste svar blev ikke gemt. Kun ejeren af spørgeundersøgelsen kan åbne den igen.",
+      "title": "Denne spørgeundersøgelse modtager ikke længere svar."
+    },
     "value_must_contain": "Værdien skal indeholde {value}",
     "value_must_equal": "Værdien skal være lig med {value}",
     "value_must_not_contain": "Værdien må ikke indeholde {value}",

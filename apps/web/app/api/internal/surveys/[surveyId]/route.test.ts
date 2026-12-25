@@ -52,6 +52,7 @@ describe("PUT /api/internal/surveys/{surveyId}", () => {
       actor: { type: "user", id: USER_ID },
       customCssPrincipal: USER_ID,
       targetingActor: ACTOR_CONTEXT,
+      keepsSurveyLinkSettings: true,
     });
     expect(mocks.resolveSurveyActorContext).toHaveBeenCalledWith({ type: "user", id: USER_ID }, ORG_ID);
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
@@ -276,6 +277,7 @@ describe("PUT /api/internal/surveys/{surveyId}/draft", () => {
       actor: { type: "user", id: USER_ID },
       customCssPrincipal: USER_ID,
       targetingActor: ACTOR_CONTEXT,
+      keepsSurveyLinkSettings: true,
     });
     expect(mocks.updateSurvey).not.toHaveBeenCalled();
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(

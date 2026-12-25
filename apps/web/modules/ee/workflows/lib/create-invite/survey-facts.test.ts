@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import type { TSurveyInviteSurvey } from "@/modules/survey-invites/lib/service";
@@ -42,6 +43,7 @@ const survey = (id: string, over: Partial<TSurveyInviteSurvey> = {}): TSurveyInv
   archived: false,
   embeddedFields: [],
   elementIds: new Set(["q1"]),
+  surveyLinkId: null,
   ...over,
 });
 
@@ -55,6 +57,7 @@ beforeEach(() => {
   findNotWorkspaceVisibleSurveyIds.mockResolvedValue([]);
   getOrganizationIdFromWorkspaceId.mockResolvedValue("org_1");
   getIsContactsEnabled.mockResolvedValue(true);
+  prisma.distribution.findMany.mockResolvedValue([]);
 });
 
 describe("loadWorkflowCreateInviteChecks", () => {
@@ -67,9 +70,33 @@ describe("loadWorkflowCreateInviteChecks", () => {
     expect(getSurveyInviteSurvey).toHaveBeenCalledWith("s1", "ws_1");
     expect(getIsContactsEnabled).toHaveBeenCalledWith("org_1");
     expect(result).toEqual({
-      surveys: [{ surveyId: "s1", status: "ok", fields: [], questionIds: ["q1"] }],
+      surveys: [{ surveyId: "s1", status: "ok", fields: [], questionIds: ["q1"], links: [] }],
       isContactsEnabled: false,
     });
+  });
+
+  test("lists each survey's Links, read within the workspace, with their status", async () => {
+    surveysById(survey("s1"), survey("s2"));
+    prisma.distribution.findMany.mockResolvedValue([
+      { id: "link1", surveyId: "s1", status: "active" },
+      { id: "link2", surveyId: "s2", status: "archived" },
+      { id: "link3", surveyId: "s1", status: "paused" },
+    ] as never);
+
+    const result = await load(["s1", "s2"]);
+
+    expect(prisma.distribution.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { surveyId: { in: ["s1", "s2"] }, workspaceId: "ws_1", type: "link" },
+      })
+    );
+    expect(result.surveys.map((facts) => facts.links)).toEqual([
+      [
+        { id: "link1", status: "active" },
+        { id: "link3", status: "paused" },
+      ],
+      [{ id: "link2", status: "archived" }],
+    ]);
   });
 
   test("leaves out a survey that is missing from the workspace", async () => {

@@ -187,6 +187,9 @@ model Survey {
   /// Creatives whose Destination is this survey (ENG-3993).
   creatives Creative[]
 
+  /// The ways this link survey is shared, its Survey link among them.
+  distributions Distribution[]
+
   /// Background attachment ZIP exports of this survey (ENG-6862).
   attachmentExports AttachmentExport[]
 

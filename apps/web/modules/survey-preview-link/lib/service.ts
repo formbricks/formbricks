@@ -8,7 +8,7 @@ import { hashLinkToken, isLinkTokenShape, issueLinkToken, readLinkToken } from "
 import { getSurveyNotDeletingWhere } from "@/modules/survey/archive/lib/purge-eligibility";
 
 /**
- * A survey's preview link (ADR 0116): one row per survey, made the first time the link is turned on. No
+ * A survey's preview link (ADR 0117): one row per survey, made the first time the link is turned on. No
  * function here checks access; the caller authorizes the survey first.
  */
 

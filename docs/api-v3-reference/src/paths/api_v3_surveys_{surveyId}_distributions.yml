@@ -1,0 +1,238 @@
+get:
+  operationId: getSurveyDistributionsV3
+  summary: List distributions
+  description: >
+    Lists a link survey's distributions, oldest first, so the Survey link comes first. Each carries its
+    link and its numbers. Archived distributions are listed too; filter them out with
+    `filter[status][in]`. An app survey has none. Needs read on the workspace and on the survey.
+
+
+    **Pagination is keyset** on the creation time and `id`. The `cursor` is opaque and bound to the sort
+    order and the filters it was issued for; changing either answers **400**. `meta.nextCursor` being
+    `null` is the only end-of-collection signal. `includeTotalCount=true` adds the total in
+    `meta.totalCount`; it is off by default.
+  tags:
+    - V3 Distributions
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+    - in: query
+      name: limit
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 250
+        default: 50
+      description: Page size. A value above the maximum is rejected with **400**.
+    - $ref: ../components/parameters/CursorQuery.yml
+    - in: query
+      name: filter[status][in]
+      schema:
+        type: array
+        items:
+          $ref: ../components/schemas/DistributionStatus.yml
+      style: form
+      explode: true
+      description: Statuses to include. Repeat the parameter or use comma-separated values.
+    - in: query
+      name: filter[type][in]
+      schema:
+        type: array
+        items:
+          $ref: ../components/schemas/DistributionType.yml
+      style: form
+      explode: true
+      description: Types to include. Repeat the parameter or use comma-separated values.
+    - in: query
+      name: sortBy
+      schema:
+        type: string
+        enum:
+          - createdAt
+          - -createdAt
+        default: createdAt
+      description: "`createdAt` oldest first, `-createdAt` newest first. The `cursor` is bound to it."
+    - in: query
+      name: includeTotalCount
+      schema:
+        type: boolean
+        default: false
+      description: Adds the number of distributions matching the filters, across all pages, as `meta.totalCount`.
+  responses:
+    "200":
+      description: Distributions retrieved successfully
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+              - meta
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: ../components/schemas/Distribution.yml
+              meta:
+                $ref: ../components/schemas/CountedListMeta.yml
+          examples:
+            page:
+              summary: A survey with its Survey link only
+              value:
+                data:
+                  - id: cldi1234567890123456789012
+                    surveyId: clsv1234567890123456789012
+                    name: Survey link
+                    type: link
+                    status: active
+                    isSurveyLink: true
+                    link: https://app.formbricks.com/s/clsv1234567890123456789012
+                    access: anyone
+                    hasPin: false
+                    isVerifyEmailEnabled: false
+                    recaptcha:
+                      enabled: false
+                      threshold: 0.1
+                    shareCard: {}
+                    slug: null
+                    stats:
+                      opens: 120
+                      responses: 48
+                      completedResponses: 36
+                      completionRate: 30
+                      invites: 0
+                    createdAt: "2026-12-04T09:00:00.000Z"
+                    updatedAt: "2026-12-04T09:00:00.000Z"
+                meta:
+                  limit: 50
+                  nextCursor: null
+                  totalCount: null
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+post:
+  operationId: createSurveyDistributionV3
+  summary: Create a distribution
+  description: >
+    Adds a distribution to a link survey, as a `draft`: its link shows the survey as not open yet until
+    you publish it. The Survey link is made with the survey and can't be made here.
+
+
+    **Survey.** Only link surveys have distributions: an app survey answers **422**, an archived survey
+    **409** `survey_archived`. A survey holds at most **250** distributions, its Survey link included;
+    one more answers **422** with `limit_exceeded` on `surveyId`.
+
+
+    **Checks.** `access: invite_only` and `slug` are for a `link` distribution only (**422**). A slug
+    another survey or distribution uses answers **409** `distribution_slug_taken`; pretty URLs exist on
+    self-hosted instances only (**403** `pretty_urls_not_available`). Turning reCAPTCHA on needs spam
+    protection (**403** `spam_protection_not_enabled`). `shareCard` maps are keyed by the survey's
+    language codes and must hold the default language (**422**). Needs write on the workspace and edit
+    access to the survey.
+  tags:
+    - V3 Distributions
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/CreateDistributionRequest.yml
+        examples:
+          newsletter:
+            summary: A Link for a newsletter
+            value:
+              name: Newsletter
+              type: link
+  responses:
+    "201":
+      description: Distribution created
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/Distribution.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      description: >-
+        Conflict — the survey is archived (`survey_archived`), or the slug is taken
+        (`distribution_slug_taken`). Nothing was made.
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "413":
+      description: Payload Too Large — the request body exceeds the 2 MB limit.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

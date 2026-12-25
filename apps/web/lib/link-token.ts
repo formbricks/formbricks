@@ -5,7 +5,7 @@ import { hashSha256, symmetricDecrypt, symmetricEncrypt } from "@/lib/crypto";
 
 /**
  * The token in a link that names its target by nothing else: a survey invite's (ADR 0091) and a survey's
- * preview link (ADR 0116). It is stored the way the Webhook Secret URL stores its token (ADR 0057,
+ * preview link (ADR 0117). It is stored the way the Webhook Secret URL stores its token (ADR 0057,
  * `modules/ee/workflows/lib/webhook/token.ts`): a SHA-256 hash to find the target and a copy encrypted with
  * `ENCRYPTION_KEY` to return the same link again. A 131-bit random value needs no slow hash.
  *

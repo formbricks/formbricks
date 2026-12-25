@@ -17,7 +17,7 @@ import {
 import type { TV3UpdateSurveyPreviewLinkBody } from "./schemas";
 
 /**
- * The operations of `/api/v3/surveys/{surveyId}/preview-link` (ADR 0116). Each returns a `Response` for
+ * The operations of `/api/v3/surveys/{surveyId}/preview-link` (ADR 0117). Each returns a `Response` for
  * every outcome and never throws, so a caller without the route wrapper can use them too.
  *
  * Reading needs read on the survey and returns the address to every such caller while the link is on;

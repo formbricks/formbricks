@@ -23,7 +23,7 @@ import { GET as getRoute, PATCH as patchRoute } from "./route";
 
 /**
  * The preview link API against real Postgres and SpiceDB, called the way a client calls it (ENG-8495,
- * ADR 0116): who gets the address and who may change it, what off, on and reset do to it, and what is
+ * ADR 0117): who gets the address and who may change it, what off, on and reset do to it, and what is
  * stored.
  */
 

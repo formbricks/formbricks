@@ -16,6 +16,9 @@ const RAW_CONTROL_FILES: string[] = [
   // Rendered into survey emails (modules/email/components/preview-email-template.tsx), where Gmail needs a
   // table layout with inline styles, not the app's Tailwind-classed Table.
   "modules/analysis/components/RatingSmiley/index.tsx",
+  // A code editor: its text has to sit exactly on the line gutter, line marks and wrap mirror drawn around
+  // it, which `Textarea`'s own border, padding and focus ring would shift.
+  "modules/custom-css/components/css-code-field.tsx",
   // The Upload translations button opens a hidden file picker: no shared component is a button that opens
   // a file dialog (`FileInput` uploads to storage, `FileDropZone` is a drop target only).
   "modules/survey/multi-language-surveys/components/translations-workbook-actions.tsx",

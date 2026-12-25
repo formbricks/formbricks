@@ -1,5 +1,4 @@
 import { vi } from "vitest";
-import { getSurvey } from "@/lib/survey/service";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 
 vi.mock("@formbricks/database", () => ({
@@ -60,10 +59,6 @@ vi.mock("@/lib/utils/validate", () => ({
   validateInputs: vi.fn(),
 }));
 
-vi.mock("@/lib/survey/service", () => ({
-  getSurvey: vi.fn(),
-}));
-
 vi.mock("@/lib/response/delete-responses", () => ({
   deleteResponsesInTransaction: vi.fn(),
 }));
@@ -103,10 +98,6 @@ vi.mock("@/modules/ee/contacts/segments/lib/filter/prisma-query", () => ({
   segmentFilterToPrismaQuery: vi.fn(),
 }));
 
-vi.mock("@/modules/ee/contacts/lib/contact-survey-link", () => ({
-  buildContactSurveyLink: vi.fn(),
-}));
-
 vi.mock("@formbricks/logger", () => ({
   logger: {
     error: vi.fn(),
@@ -142,12 +133,4 @@ export const mockPrismaContact = {
       attributeKey: { key: "name", name: "Name" },
     },
   ],
-};
-
-export const resetContactsMocks = () => {
-  // Default: survey lives in the same workspace as the segment so the
-  // cross-tenant guard passes. Individual tests override as needed.
-  vi.mocked(getSurvey).mockResolvedValue({ workspaceId: mockWorkspaceId } as Awaited<
-    ReturnType<typeof getSurvey>
-  >);
 };

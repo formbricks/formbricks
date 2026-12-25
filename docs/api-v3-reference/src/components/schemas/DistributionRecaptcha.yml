@@ -1,0 +1,16 @@
+type: object
+description: >-
+  Spam protection with reCAPTCHA v3 on this distribution's link. Turning it on needs spam protection on
+  the organization's plan and reCAPTCHA keys on the instance (**403** `spam_protection_not_enabled`).
+required:
+  - enabled
+  - threshold
+properties:
+  enabled:
+    type: boolean
+  threshold:
+    type: number
+    minimum: 0.1
+    maximum: 0.9
+    description: Responses scoring below it are refused. In steps of 0.1 (**422** otherwise).
+additionalProperties: false

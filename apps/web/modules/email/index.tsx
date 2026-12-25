@@ -671,6 +671,11 @@ export const sendEmbedSurveyPreviewEmail = async ({
 // The respondent's request plus what the server reads from the survey and its kit. Never built from client
 // input: the endpoint behind the public verify-email screen sets both (ENG-4043).
 export type TVerifiedLinkSurveyEmailData = TLinkSurveyEmailData & {
+  /**
+   * The Link the email was asked on: the emailed link opens it, and the verified email holds only there.
+   * Without it, the Survey link.
+   */
+  link?: { distributionId: string; linkId: string };
   surveyName: string;
   /** The survey's kit email style (`getSurveyEmailStyle`): the verification email is a respondent email. */
   emailStyle: TResolvedEmailStyle;
@@ -688,11 +693,11 @@ export const sendLinkSurveyToVerifiedEmail = async (
   const surveyName = toEmailDisplayText(data.surveyName, "");
   const singleUseId = data.suId;
   const singleUseToken = data.suToken;
-  const token = createTokenForLinkSurvey(surveyId, email);
+  const token = createTokenForLinkSurvey(surveyId, email, data.link?.distributionId);
   const t = await getTranslate(data.locale);
   const surveyLink = buildVerifiedLinkSurveyUrl({
     publicDomain: getPublicDomain(),
-    surveyId,
+    linkId: data.link?.linkId ?? surveyId,
     token,
     singleUseId,
     singleUseToken,

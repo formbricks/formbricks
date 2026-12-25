@@ -1,0 +1,44 @@
+type: object
+description: >
+  A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet
+  until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email
+  verification, no reCAPTCHA, the survey's own share card, no pretty URL.
+required:
+  - name
+  - type
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 100
+    description: Shown in the app's list. Not blank; at most 100 characters.
+  type:
+    $ref: ./DistributionType.yml
+  access:
+    $ref: ./DistributionAccess.yml
+  pin:
+    type:
+      - string
+      - "null"
+    pattern: ^[0-9]{4}$
+    description: A four-digit PIN the link asks for, or `null` for none.
+  isVerifyEmailEnabled:
+    type: boolean
+  recaptcha:
+    anyOf:
+      - $ref: ./DistributionRecaptcha.yml
+      - type: "null"
+  shareCard:
+    $ref: ./DistributionShareCard.yml
+  slug:
+    type:
+      - string
+      - "null"
+    minLength: 1
+    maxLength: 100
+    pattern: ^[a-z0-9-]+$
+    description: >-
+      A pretty URL for a `link` distribution: lowercase letters, digits and hyphens, unique on the
+      instance (**409** `distribution_slug_taken`). Self-hosted instances only (**403**
+      `pretty_urls_not_available`).
+additionalProperties: false

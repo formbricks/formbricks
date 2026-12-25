@@ -194,6 +194,8 @@ const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   CreativeDailyStat_pkey: ["creativeId", "date", "deviceType"],
   CreativeLanguage_pkey: ["languageId", "creativeId"],
   DashboardPageTeam_pkey: ["pageId", "teamId"],
+  // Partial (`WHERE "isSurveyLink"`): `survey_link` names the predicate, not a column.
+  Distribution_surveyId_survey_link_key: ["surveyId"],
   FeedbackDirectoryWorkspace_pkey: ["feedbackDirectoryId", "workspaceId"],
   FeedbackSourceFieldMapping_workspaceId_feedbackSourceId_sourceF: [
     "workspaceId",
@@ -228,6 +230,7 @@ const UNIQUE_INDEX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   RetentionExemption_surveyId_entity_active_key: ["surveyId", "entity"],
   RetentionSurveyRestore_pkey: ["surveyId"],
   SurveyLanguage_pkey: ["languageId", "surveyId"],
+  SurveyPreviewLink_pkey: ["surveyId"],
   TagsOnResponses_pkey: ["responseId", "tagId"],
   TaxonomyContextDelivery_pkey: ["feedbackDirectoryId"],
   TeamDashboard_pkey: ["teamId", "dashboardId"],

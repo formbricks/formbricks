@@ -135,6 +135,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
       case TResponseErrorCodesEnum.InvalidDeviceError:
       case TResponseErrorCodesEnum.ResponseAlreadyCompleted:
       case TResponseErrorCodesEnum.ResponseSendingErrorPermanent:
+      case TResponseErrorCodesEnum.SurveyClosed:
         return (
           <>
             {renderErrorCloseRow()}

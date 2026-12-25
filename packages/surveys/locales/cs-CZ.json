@@ -104,6 +104,10 @@
       "message": "Vaši odpověď nebylo možné odeslat a nelze to opakovat. Pokud se to bude dál opakovat, kontaktujte prosím autora dotazníku.",
       "title": "Vaši odpověď nebylo možné odeslat."
     },
+    "survey_closed": {
+      "message": "Dotazník byl pozastaven, uzavřen nebo zpřístupněn jen na pozvání ještě před odesláním všech odpovědí, takže se poslední odpovědi neuložily. Znovu ho může otevřít jen jeho vlastník.",
+      "title": "Tento dotazník už nepřijímá odpovědi."
+    },
     "value_must_contain": "Hodnota musí obsahovat {value}",
     "value_must_equal": "Hodnota musí být rovna {value}",
     "value_must_not_contain": "Hodnota nesmí obsahovat {value}",

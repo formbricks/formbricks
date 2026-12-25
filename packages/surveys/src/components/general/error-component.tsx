@@ -7,7 +7,8 @@ interface ErrorComponentProps {
     | TResponseErrorCodesEnum.RecaptchaError
     | TResponseErrorCodesEnum.InvalidDeviceError
     | TResponseErrorCodesEnum.ResponseAlreadyCompleted
-    | TResponseErrorCodesEnum.ResponseSendingErrorPermanent;
+    | TResponseErrorCodesEnum.ResponseSendingErrorPermanent
+    | TResponseErrorCodesEnum.SurveyClosed;
   /** Drawn in a frame the caller owns (`embedded`): no panel of its own, so it does not show as a box. */
   readonly embedded?: boolean;
 }
@@ -30,6 +31,10 @@ export function ErrorComponent({ errorType, embedded = false }: ErrorComponentPr
     [TResponseErrorCodesEnum.ResponseSendingErrorPermanent]: {
       title: t("errors.response_sending_error_permanent.title"),
       message: t("errors.response_sending_error_permanent.message"),
+    },
+    [TResponseErrorCodesEnum.SurveyClosed]: {
+      title: t("errors.survey_closed.title"),
+      message: t("errors.survey_closed.message"),
     },
   };
 

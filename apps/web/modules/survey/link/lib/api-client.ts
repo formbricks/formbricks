@@ -22,6 +22,8 @@ export const isLinkSurveyGoneApiError = (error: unknown): boolean =>
 /** What the verify-email screen sends. */
 export type TLinkSurveyVerificationEmailRequest = {
   surveyId: string;
+  /** The Link the screen is on; without it, the Survey link. */
+  distributionId?: string;
   email: string;
   locale: TUserLocale;
   suId?: string;
@@ -112,6 +114,8 @@ export const openSurveyInvite = async (body: { token: string }): Promise<TSurvey
  */
 export const verifyLinkSurveyPin = async (body: {
   surveyId: string;
+  /** The Link the screen is on; without it, the Survey link. */
+  distributionId?: string;
   pin: string;
   suId?: string;
   suToken?: string;

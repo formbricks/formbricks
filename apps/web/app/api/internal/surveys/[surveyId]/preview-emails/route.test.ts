@@ -10,7 +10,8 @@ const mocks = vi.hoisted(() => ({
   getUser: vi.fn(),
   getSurvey: vi.fn(),
   getOrganizationIdFromSurveyId: vi.fn(),
-  getEmailTemplateHtml: vi.fn(),
+  getEmailEmbedHtml: vi.fn(),
+  getDistribution: vi.fn(),
   sendEmbedSurveyPreviewEmail: vi.fn(),
 }));
 
@@ -18,10 +19,10 @@ vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
 vi.mock("@/lib/user/service", () => ({ getUser: mocks.getUser }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: mocks.getSurvey }));
 vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromSurveyId: mocks.getOrganizationIdFromSurveyId }));
-vi.mock(
-  "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/emailTemplate",
-  () => ({ getEmailTemplateHtml: mocks.getEmailTemplateHtml })
-);
+vi.mock("@/modules/distributions/lib/email-embed-html", () => ({
+  getEmailEmbedHtml: mocks.getEmailEmbedHtml,
+}));
+vi.mock("@/modules/distributions/lib/service", () => ({ getDistribution: mocks.getDistribution }));
 vi.mock("@/modules/email", () => ({ sendEmbedSurveyPreviewEmail: mocks.sendEmbedSurveyPreviewEmail }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
@@ -37,11 +38,13 @@ const USER_ID = "cluser1111111111111111111";
 const ORG_ID = "clorg11111111111111111111";
 const SURVEY_ID = "clsurvey11111111111111111";
 const WORKSPACE_ID = "clwork1111111111111111111";
+const DISTRIBUTION_ID = "cldistribution00000000001";
+const CODE = '<a href="https://f.test/s/1?q=1&amp;skipPrefilled=true">Start</a>';
 const actor = { type: "user", id: USER_ID };
 
-const send = ({ headers = SAME_ORIGIN_REQUEST_HEADERS } = {}) =>
+const send = ({ headers = SAME_ORIGIN_REQUEST_HEADERS, query = "" } = {}) =>
   POST(
-    new NextRequest(`http://localhost/api/internal/surveys/${SURVEY_ID}/preview-emails`, {
+    new NextRequest(`http://localhost/api/internal/surveys/${SURVEY_ID}/preview-emails${query}`, {
       method: "POST",
       headers,
     }),
@@ -55,9 +58,11 @@ beforeEach(() => {
   mocks.getUser.mockResolvedValue({ id: USER_ID, email: "test@example.com", locale: "de-DE" });
   mocks.getOrganizationIdFromSurveyId.mockResolvedValue(ORG_ID);
   mocks.getSurvey.mockResolvedValue({ id: SURVEY_ID, workspaceId: WORKSPACE_ID });
-  mocks.getEmailTemplateHtml.mockResolvedValue(
-    '<a href="https://f.test/s/1?preview=true&amp;lang=de">Start</a><a href="https://f.test/s/1?preview=true">Go</a>'
-  );
+  mocks.getEmailEmbedHtml.mockResolvedValue({
+    html: '<a href="https://f.test/s/1?preview=true&amp;q=1&amp;skipPrefilled=true">Start</a>',
+    code: CODE,
+  });
+  mocks.getDistribution.mockResolvedValue({ id: DISTRIBUTION_ID, surveyId: SURVEY_ID, isSurveyLink: false });
   mocks.sendEmbedSurveyPreviewEmail.mockResolvedValue(true);
 });
 
@@ -68,16 +73,45 @@ describe("POST /api/internal/surveys/{surveyId}/preview-emails", () => {
     expect(response.status).toBe(202);
     expect((await response.json()).data).toEqual({ emailSent: true });
     expect(mocks.can).toHaveBeenCalledWith(actor, "survey.read", { type: "survey", id: SURVEY_ID });
-    expect(mocks.getEmailTemplateHtml).toHaveBeenCalledWith(SURVEY_ID, "de-DE");
+    expect(mocks.getEmailEmbedHtml).toHaveBeenCalledWith({
+      surveyId: SURVEY_ID,
+      locale: "de-DE",
+      linkId: SURVEY_ID,
+    });
+    // The email's links collect responses, as the pasted code does.
     expect(mocks.sendEmbedSurveyPreviewEmail).toHaveBeenCalledWith({
       to: "test@example.com",
-      innerHtml: '<a href="https://f.test/s/1?lang=de">Start</a><a href="https://f.test/s/1">Go</a>',
+      innerHtml: CODE,
       workspaceId: WORKSPACE_ID,
       locale: "de-DE",
       actorUserId: USER_ID,
       surveyId: SURVEY_ID,
       organizationId: ORG_ID,
     });
+  });
+
+  test("an Email embed's preview links to the embed's own link", async () => {
+    const response = await send({ query: `?distributionId=${DISTRIBUTION_ID}` });
+
+    expect(response.status).toBe(202);
+    expect(mocks.getDistribution).toHaveBeenCalledWith(SURVEY_ID, DISTRIBUTION_ID);
+    expect(mocks.getEmailEmbedHtml).toHaveBeenCalledWith({
+      surveyId: SURVEY_ID,
+      locale: "de-DE",
+      linkId: DISTRIBUTION_ID,
+    });
+    expect(mocks.sendEmbedSurveyPreviewEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "test@example.com", innerHtml: CODE })
+    );
+  });
+
+  test("answers 404 for a distribution that isn't the survey's, sending nothing", async () => {
+    mocks.getDistribution.mockResolvedValue(null);
+
+    const response = await send({ query: `?distributionId=${DISTRIBUTION_ID}` });
+
+    expect(response.status).toBe(404);
+    expect(mocks.sendEmbedSurveyPreviewEmail).not.toHaveBeenCalled();
   });
 
   test("says when no email went out, on an instance without SMTP", async () => {
