@@ -61,7 +61,7 @@ programming or UI concepts, and no implementation details.
 
 ## Survey runtime
 
-**Display** — One showing of a survey to a respondent, whether or not they answer it.
+**Display** — One showing of a survey to a respondent, whether or not they answer it. Showing it again so they can continue a response in progress doesn't add another.
 
 **Block** — One card of a survey holding one or more elements. Logic rules and a fallback hang off a block.
 
@@ -305,7 +305,15 @@ programming or UI concepts, and no implementation details.
 
 **Survey invite** — One entry to a link survey that is answered once: it has at most one response, and an unfinished response is continued when its link is opened again. It belongs to one Link distribution of its survey. The API, a Create survey invite step, the Link's invite list or a contact's page makes it, with a contact or without one, and making one sends nothing. An invite doesn't outlive its response: deleting the response deletes the invite, and only an invite without a response can be deleted by itself. Say "invite" wherever a survey or workflow is the context; code says `SurveyInvite`. _Avoid_: invitation, personal link, token, recipient (nothing is sent to anyone); anonymous invite (say "without a contact"); single-use, one-time or unique for "answered once"; resume or restore for "continue" (see Continue); a bare `Invite` in code (the organization invite).
 
-**Continue** — To go on with a survey invite's unfinished response when its link is opened again. Any browser that opens the link starts on the block where the response stopped, with the earlier answers shown. An invite can be continued only while its link still opens. _Avoid_: resume, restore, pick up; save and continue (the respondent does nothing to save); continue for progress a browser keeps for itself.
+**Finish later** — The setting "Allow respondents to finish later", which lets a respondent leave a survey and continue their response in progress later. Each distribution of a link survey has its own, on for a new one; a Website & App survey has one, off for a new one. Survey invites don't need it: they can always be continued. _Avoid_: save & resume, save and continue, resume, caching.
+
+**Response in progress** — An unfinished response that its respondent can still continue. Once that is no longer possible, it is kept as a partial response. _Avoid_: saved progress, resumable response, draft, open response.
+
+**Incomplete survey responses** — The Finish later setting for how long a response stays in progress, counted from the respondent's last answer. It doesn't apply to survey invites, which have an expiry of their own. _Avoid_: keep progress for, resume window; expiry (an invite's).
+
+**Continue** — To go on with a response in progress when its respondent comes back: the survey opens on the first page they never submitted, with the earlier answers shown. A survey invite continues in any browser that opens its link, while the link still opens; every other response only in the browser it was started in, while Finish later is on. _Avoid_: resume, restore, pick up; save and continue (the respondent does nothing to save).
+
+**Restart** — The respondent's control next to "Progress saved", which opens the survey empty on its first page once confirmed. The earlier answers stay as a partial response; on a survey invite, which has at most one response, they are deleted. _Avoid_: reset, start over, reset progress.
 
 **Invite link** — The survey link of one survey invite. It names its invite by a token alone, so the invite's contact and Embedded Data are never in the link. _Avoid_: personal link, unique link, individual link, magic link, token link.
 
