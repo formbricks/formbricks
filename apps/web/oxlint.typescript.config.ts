@@ -5,8 +5,8 @@ export const typescriptOverrides: OxlintOverride[] = [
   {
     /*
      * The type-aware half of typescript-eslint's recommendedTypeChecked runs here at "error"
-     * (the `next` tier). The rules below that are "off" still have a backlog, counted when they
-     * were turned on (ENG-7329); each is promoted when its count reaches zero.
+     * (the `next` tier). Rules with a backlog start at "off". Later overrides enable each rule
+     * for the files that have cleared its backlog (ENG-7329).
      */
     files: ["**/*.{ts,tsx,mts,cts}"],
     rules: {

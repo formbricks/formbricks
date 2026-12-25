@@ -21,7 +21,8 @@ const fixtures: Record<string, string> = {
   "typescript/no-implied-eval": 'export function f() {\n  setTimeout("alert(1)", 1);\n}\n',
   "typescript/no-redundant-type-constituents": "export type A = unknown | string;\n",
   "typescript/no-unnecessary-type-assertion": "export const f = (a: string) => a as string;\n",
-  "typescript/no-unsafe-member-access": "export const f = (input: string): unknown => JSON.parse(input).id;\n",
+  "typescript/no-unsafe-member-access":
+    "export const f = (input: string): unknown => JSON.parse(input).id;\n",
   "typescript/no-unsafe-unary-minus": "export const f = (a: string) => -(a as unknown as {});\n",
   "typescript/only-throw-error": 'export function f() {\n  throw "boom";\n}\n',
   "typescript/require-await": "export async function f() {\n  return 1;\n}\n",
