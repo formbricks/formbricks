@@ -5,6 +5,11 @@ import { Cell, Label, Legend, Pie, PieChart } from "recharts";
 import type { TChartQuery } from "@formbricks/types/analysis";
 import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-empty-state";
 import { PolishedChartTooltip } from "@/modules/ee/analysis/charts/components/polished-tooltip";
+import {
+  type TTopicPickField,
+  TopicPickLabel,
+  getTopicPickShapeProps,
+} from "@/modules/ee/analysis/charts/components/topic-pick";
 import { canStackSeries } from "@/modules/ee/analysis/charts/lib/chart-series";
 import {
   CHART_BRAND_DARK,
@@ -61,6 +66,22 @@ const createPieLabelRenderer = (
         dominantBaseline="central">
         {formatValue(value, payload)} ({formatPercentShare(percent, locale)})
       </text>
+    );
+  };
+
+// Curried like the slice labels: recharts calls the formatter once per entry, with the slice's value.
+const createPieLegendFormatter = (
+  formatDimensionValue: (value: unknown) => string,
+  categoryPick: TTopicPickField | undefined
+) =>
+  function PieLegendLabel(value: string) {
+    const label = formatDimensionValue(value);
+    if (!categoryPick) return label;
+    return (
+      // The key makes a new button per Topic: recharts reuses an entry for whichever one moves into its place.
+      <TopicPickLabel key={value} field={categoryPick} value={value} label={label}>
+        {label}
+      </TopicPickLabel>
     );
   };
 
@@ -134,6 +155,8 @@ interface PieChartViewProps {
   responseBaseKey?: string;
   formatValue: TValueFormatter;
   measureLabels: Record<string, string>;
+  /** The slices are Topics a click filters by. */
+  categoryPick?: TTopicPickField;
 }
 
 export const PieChartView = ({
@@ -149,6 +172,7 @@ export const PieChartView = ({
   responseBaseKey,
   formatValue,
   measureLabels,
+  categoryPick,
 }: Readonly<PieChartViewProps>) => {
   const { t, i18n } = useTranslation();
 
@@ -183,7 +207,7 @@ export const PieChartView = ({
   const pieResult = preparePieData(pieSource, pieDataKey, pieNameKey);
   // Every slice is zero: there is no whole to take a share of.
   if (!pieResult) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
   const { processedData, colors } = pieResult;
   const total = processedData.reduce((sum, row) => sum + (Number(row[pieDataKey]) || 0), 0);
@@ -208,7 +232,8 @@ export const PieChartView = ({
             // but returning `null` from the function is supported at runtime and is
             // how we hide the leader line for sub-2% slices.
             labelLine={renderPieLabelLine as never}
-            label={renderPieLabel}>
+            label={renderPieLabel}
+            {...getTopicPickShapeProps(categoryPick && ((row) => categoryPick.onPick(row[pieNameKey])))}>
             {processedData.map((row, index) => {
               const rowKey = row[pieNameKey] ?? `row-${index}`;
               const uniqueKey = `${pieNameKey}-${String(rowKey)}-${index}`;
@@ -237,7 +262,7 @@ export const PieChartView = ({
             verticalAlign="bottom"
             height={36}
             iconType="circle"
-            formatter={(value: string) => formatDimensionValue(value)}
+            formatter={createPieLegendFormatter(formatDimensionValue, categoryPick)}
             wrapperStyle={{ fontSize: 12 }}
           />
         </PieChart>

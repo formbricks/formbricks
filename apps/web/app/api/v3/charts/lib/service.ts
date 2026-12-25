@@ -5,6 +5,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import { getFeedbackDirectoryAssignmentAuthorizationScope } from "@/lib/authorization/resolvers";
 import { escapeLikePattern } from "@/lib/utils/like-pattern";
+import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { uniqueDashboards } from "./dashboard-refs";
 
 /**
@@ -114,9 +115,27 @@ export const createChartRow = (
     select: selectChartResource,
   });
 
-/** Update an authorized chart in place. Its workspace and Feedback Dataset never change. */
-export const updateChartRow = (chartId: string, data: Partial<TChartWrite>): Promise<TChartResourceRow> =>
-  prisma.chart.update({ where: { id: chartId }, data, select: selectChartResource });
+/** What a chart must still hold for an update to be right: what the update was checked against. */
+export type TChartUpdateCondition = { type: TChartType; query?: Prisma.InputJsonValue };
+
+/**
+ * Update an authorized chart in place, only while it still holds `onlyIf` when that is given. Its workspace
+ * and Feedback Dataset never change.
+ */
+export const updateChartRow = (
+  chartId: string,
+  data: Partial<TChartWrite>,
+  onlyIf?: TChartUpdateCondition
+): Promise<TChartResourceRow> =>
+  prisma.chart.update({
+    where: {
+      id: chartId,
+      ...(onlyIf && { type: onlyIf.type }),
+      ...(onlyIf?.query !== undefined && { query: { equals: onlyIf.query } }),
+    },
+    data,
+    select: selectChartResource,
+  });
 
 export type TChartDeleteResult =
   | { kind: "deleted" }

@@ -1,4 +1,6 @@
 import {
+  TABLE_QUERY,
+  VALID_QUERY,
   chartId,
   dataOf,
   datasetId,
@@ -144,10 +146,11 @@ describe("updateV3Chart", () => {
       requestId,
       instance
     );
-    expect(updateChartRow).toHaveBeenCalledWith(chartId, {
-      name: "Renamed",
-      config: { showLegend: false },
-    });
+    expect(updateChartRow).toHaveBeenCalledWith(
+      chartId,
+      { name: "Renamed", config: { showLegend: false } },
+      undefined
+    );
     const chart = await dataOf(response);
     expect(chart).toMatchObject({ name: "Renamed" });
     expect(auditLog).toMatchObject({
@@ -158,13 +161,21 @@ describe("updateV3Chart", () => {
     });
   });
 
+  test("writes a query only while the chart has the type it was checked for", async () => {
+    vi.mocked(updateChartRow).mockRejectedValueOnce(prismaError("P2025"));
+    const response = await update({ query: { measures: ["FeedbackRecords.count"] } });
+    expect(response.status).toBe(409);
+    expect((await problemOf(response)).detail).toContain("changed meanwhile");
+  });
+
   test("writes a validated query and a new type", async () => {
     await update({ type: "pie", query: { measures: ["FeedbackRecords.count"], limit: 10 } });
 
-    expect(updateChartRow).toHaveBeenCalledWith(chartId, {
-      type: "pie",
-      query: { measures: ["FeedbackRecords.count"], limit: 10 },
-    });
+    expect(updateChartRow).toHaveBeenCalledWith(
+      chartId,
+      { type: "pie", query: { measures: ["FeedbackRecords.count"], limit: 10 } },
+      { type: rowOf().type }
+    );
   });
 
   test("refuses an empty update with 400 naming the body", async () => {
@@ -193,6 +204,55 @@ describe("updateV3Chart", () => {
     expect(response.status).toBe(422);
     expect((await problemOf(response)).invalid_params?.map((param) => param.name)).toEqual(["type"]);
     expect(updateChartRow).not.toHaveBeenCalled();
+  });
+
+  test("switches to a Response table only with its new query, and back only with a chart query (ENG-8564)", async () => {
+    const alone = await update({ type: "response_table" });
+    expect(alone.status).toBe(422);
+    expect((await problemOf(alone)).invalid_params?.map((param) => param.name)).toEqual(["type"]);
+    expect((await update({ type: "response_table", query: { ...VALID_QUERY } })).status).toBe(422);
+    expect(updateChartRow).not.toHaveBeenCalled();
+
+    expect((await update({ type: "response_table", query: TABLE_QUERY })).status).toBe(200);
+    expect(updateChartRow).toHaveBeenCalledWith(
+      chartId,
+      { type: "response_table", query: TABLE_QUERY },
+      { type: rowOf().type }
+    );
+
+    vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "response_table", query: TABLE_QUERY }));
+    expect((await update({ type: "bar" })).status).toBe(422);
+    // Its query is checked as a table's without the type being sent again.
+    expect((await update({ query: VALID_QUERY })).status).toBe(422);
+    expect((await update({ query: TABLE_QUERY })).status).toBe(200);
+  });
+
+  test("switches to Key drivers with the stored query only when that is a score by topic (ENG-8565)", async () => {
+    const DRIVERS = { measures: ["FeedbackRecords.npsScore"], dimensions: ["FeedbackRecords.responseTopic"] };
+    const alone = await update({ type: "key_drivers" });
+    expect(alone.status).toBe(422);
+    expect((await problemOf(alone)).invalid_params?.map((param) => param.name)).toEqual(["type"]);
+    const refused = await update({ type: "key_drivers", query: { ...DRIVERS, limit: 5 } });
+    expect((await problemOf(refused)).invalid_params?.map((param) => param.name)).toEqual(["query.limit"]);
+    expect(updateChartRow).not.toHaveBeenCalled();
+
+    // Reads hold it to the same rules, so a limit left in the stored query would leave the chart unreadable.
+    vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "bar", query: { ...DRIVERS, limit: 5 } }));
+    expect((await update({ type: "key_drivers" })).status).toBe(422);
+    expect(updateChartRow).not.toHaveBeenCalled();
+
+    vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "bar", query: DRIVERS }));
+    expect((await update({ type: "key_drivers" })).status).toBe(200);
+    // Checked with the stored query, so it holds only for that one.
+    expect(updateChartRow).toHaveBeenCalledWith(
+      chartId,
+      { type: "key_drivers" },
+      { type: "bar", query: DRIVERS }
+    );
+    vi.mocked(getChartResourceRow).mockResolvedValue(rowOf({ type: "key_drivers", query: DRIVERS }));
+    expect((await update({ query: { ...VALID_QUERY } })).status).toBe(422);
+    // Its query is an ordinary chart query, so any chart but a Response table can show it.
+    expect((await update({ type: "bar" })).status).toBe(200);
   });
 
   test("answers a chart that does not exist, or is not the caller's, with 403", async () => {

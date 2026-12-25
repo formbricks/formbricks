@@ -19,4 +19,10 @@ properties:
     $ref: ./ChartDataMemberLabels.yml
   query:
     $ref: ./ChartDataQuery.yml
+  comparison:
+    $ref: ./ChartComparison.yml
+  table:
+    $ref: ./ResponseTable.yml
+  keyDrivers:
+    $ref: ./KeyDrivers.yml
 additionalProperties: false

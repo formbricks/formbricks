@@ -8,6 +8,7 @@ required:
   - datePresets
   - answerQuestions
   - questions
+  - responseTableQuestions
   - topicsStatus
 properties:
   fields:
@@ -42,6 +43,14 @@ properties:
       not listed: their records carry a per-option id. Empty for a dataset without surveys.
     items:
       $ref: ./ChartQuestion.yml
+  responseTableQuestions:
+    type: array
+    description: >-
+      The questions of the Feedback Dataset an answer column of a Response table may name. Unlike
+      `questions`, it lists multi-select, matrix and ranking questions too. Empty for a dataset without
+      surveys.
+    items:
+      $ref: ./ResponseTableQuestion.yml
   topicsStatus:
     type: string
     enum:

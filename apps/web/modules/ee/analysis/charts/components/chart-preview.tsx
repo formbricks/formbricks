@@ -9,7 +9,9 @@ import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-e
 import { ChartErrorBoundary } from "@/modules/ee/analysis/charts/components/chart-error-boundary";
 import { ChartRenderer } from "@/modules/ee/analysis/charts/components/chart-renderer";
 import { DataViewer } from "@/modules/ee/analysis/charts/components/data-viewer";
+import { ResponseTablePreview } from "@/modules/ee/analysis/charts/components/response-table-preview";
 import { isChartResultEmpty } from "@/modules/ee/analysis/charts/lib/chart-emptiness";
+import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import { AnalyticsResponse } from "@/modules/ee/analysis/types/analysis";
 import { LoadingSpinner } from "@/modules/ui/components/loading-spinner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/modules/ui/components/tabs";
@@ -25,7 +27,12 @@ interface ChartPreviewProps {
   typeControl?: ReactNode;
   /** Rendered as a strip under the chart, where its effect is visible without scrolling. */
   displaySettings?: ReactNode;
+  /** Where the data comes from, for the pages a Response table reads by itself. */
+  workspaceId: string;
+  feedbackDirectoryId: string;
   className?: string;
+  /** Off for a Response table: its rows are its data, so there is nothing to switch to. */
+  hasDataTab?: boolean;
 }
 
 /**
@@ -41,7 +48,10 @@ export function ChartPreview({
   emptyMessage,
   typeControl,
   displaySettings,
+  workspaceId,
+  feedbackDirectoryId,
   className,
+  hasDataTab = true,
 }: Readonly<ChartPreviewProps>) {
   const [activeTab, setActiveTab] = useState<"chart" | "data">("chart");
   const { t } = useTranslation();
@@ -49,8 +59,13 @@ export function ChartPreview({
   const data = chartData?.data ?? [];
   // A result with nothing in it, as every chart type judges it (see isChartResultEmpty) — not only
   // zero rows, since a measure-only query returns its one aggregate row even when nothing matched.
-  const isEmptyResult = !chartData || isChartResultEmpty(data, chartData.query);
-  const hasRenderableData = !isLoading && !error && !chartData?.error && !isEmptyResult;
+  const { table, query } = chartData ?? {};
+  const responseTable = table && isResponseTableQuery(query) ? { table, query } : null;
+  const isEmptyResult =
+    !chartData || (responseTable ? data.length === 0 : isChartResultEmpty(data, chartData.query));
+  // An empty Key drivers chart says why in its Chart tab, so the tabs stay usable.
+  const hasRenderableData =
+    !isLoading && !error && !chartData?.error && (!isEmptyResult || Boolean(chartData?.keyDrivers));
 
   const handleTabChange = (value: string) => {
     if (value === "chart" || value === "data") {
@@ -85,8 +100,20 @@ export function ChartPreview({
     }
 
     // The builder is where the settings change, so its empty state says to change them.
-    if (isEmptyResult) {
+    if (isEmptyResult && !chartData.keyDrivers) {
       return <ChartEmptyState message={t("workspace.analysis.charts.no_data_returned")} />;
+    }
+
+    // Its rows are its data, so there is no second view of them.
+    if (responseTable) {
+      return (
+        <ResponseTablePreview
+          workspaceId={workspaceId}
+          feedbackDirectoryId={feedbackDirectoryId}
+          rows={data}
+          {...responseTable}
+        />
+      );
     }
 
     return (
@@ -101,6 +128,8 @@ export function ChartPreview({
               fieldLabels={chartData.fieldLabels}
               memberLabels={chartData.memberLabels}
               config={config}
+              comparison={chartData.comparison}
+              keyDrivers={chartData.keyDrivers}
             />
           </ChartErrorBoundary>
         </TabsContent>
@@ -132,7 +161,7 @@ export function ChartPreview({
             query resolves moved everything beside it, and the header is the one row in this dialog
             that must not shift while the user is aiming at it.
           */}
-          <TabsList className="ml-auto shrink-0">
+          <TabsList className={cn("ml-auto shrink-0", !hasDataTab && "hidden")}>
             <TabsTrigger value="chart" disabled={!hasRenderableData} icon={<BarChart className="size-4" />}>
               {t("workspace.analysis.charts.chart")}
             </TabsTrigger>

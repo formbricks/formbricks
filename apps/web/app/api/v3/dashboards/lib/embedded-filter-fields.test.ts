@@ -30,6 +30,7 @@ const actor = { type: "user", userId: "clus000000000000000000001" } as never;
 
 const find = (canReadDataset: (datasetId: string) => Promise<boolean>) =>
   findUnknownEmbeddedFilterFields({
+    param: "filters",
     dashboardId: DASHBOARD_ID,
     filters: [embeddedFilter],
     access,
@@ -95,6 +96,7 @@ describe("findUnknownEmbeddedFilterFields: number comparisons", () => {
   const above: TDashboardFilter = { ...embeddedFilter, operator: "gt" };
   const check = (filters: TDashboardFilter[]) =>
     findUnknownEmbeddedFilterFields({
+      param: "filters",
       dashboardId: DASHBOARD_ID,
       filters,
       access,

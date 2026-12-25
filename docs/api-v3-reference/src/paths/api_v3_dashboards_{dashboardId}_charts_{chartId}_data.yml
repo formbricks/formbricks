@@ -21,6 +21,17 @@ get:
       (`MAX_DASHBOARD_FILTER_PICKS_CHARS`); past it the request answers 422 naming `picks` with
       `limit_exceeded`.
 
+    The values an Open filter is pinned with (`openFilters` of the dashboard) are not applied: they are where
+    the app starts each person, not a limit. Send them as `filter[<id>]` and `picks[<id>]` to read what
+    people see first. Locked filters (`filters`) always apply.
+
+    A `response_table` chart answers one row per response, 25 a page (`table`). The filters and the date
+    range choose which responses are listed; each row still shows all of its columns.
+
+    A `key_drivers` chart leaves out the request's own Topic, Subtopic, Response topic and Response subtopic
+    filters and names them in `keyDrivers.ignoredFilters`; `keyDrivers.pickedTopics` are the rows they pick.
+    The dashboard's locked filters and every other filter still apply.
+
     A chart that is not a widget on the dashboard answers 404, whether it exists elsewhere or not.
     Needs read access to the dashboard's workspace and to the chart's Feedback Dataset. Counts
     against the chart-query budget (600 per minute, 20 at once, per user or API key), not the v3
@@ -36,6 +47,9 @@ get:
     - $ref: ../components/parameters/DashboardFilterRulesQuery.yml
     - $ref: ../components/parameters/DashboardFilterPicksQuery.yml
     - $ref: ../components/parameters/ViewAsQuery.yml
+    - $ref: ../components/parameters/ResponseTableSortColumnQuery.yml
+    - $ref: ../components/parameters/ResponseTableSortDirectionQuery.yml
+    - $ref: ../components/parameters/ResponseTableCursorQuery.yml
   responses:
     "200":
       description: The chart's rows, narrowed by the dashboard date range and the picks

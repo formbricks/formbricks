@@ -11,6 +11,10 @@ import { findFormFieldByPath, getFormFieldLabel } from "@/lib/response/form-fiel
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import type { TAnswerKind, TAnswerOption, TAnswerQuestion } from "@/modules/ee/analysis/lib/answer-filter";
 import type { TDatasetQuestion } from "@/modules/ee/analysis/lib/question-filter";
+import type {
+  TResponseTableAnswerType,
+  TResponseTableQuestion,
+} from "@/modules/ee/analysis/lib/response-table/query";
 
 /**
  * The questions an answer filter may name in one Feedback Dataset (ENG-6637): the single- and
@@ -27,6 +31,7 @@ interface TMappingRef {
 
 interface TSurveyRef {
   id: string;
+  name: string;
   blocks: unknown;
 }
 
@@ -156,6 +161,70 @@ export const collectDatasetQuestions = (
   return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
 };
 
+/** The kind of answer each element type's records hold; one without an entry has no records to show. */
+const RESPONSE_TABLE_ANSWER_TYPE_OF: Partial<Record<TSurveyElementTypeEnum, TResponseTableAnswerType>> = {
+  [TSurveyElementTypeEnum.OpenText]: "text",
+  [TSurveyElementTypeEnum.NPS]: "nps",
+  [TSurveyElementTypeEnum.CSAT]: "csat",
+  [TSurveyElementTypeEnum.CES]: "ces",
+  [TSurveyElementTypeEnum.Rating]: "rating",
+  [TSurveyElementTypeEnum.Date]: "date",
+  [TSurveyElementTypeEnum.MultipleChoiceSingle]: "choice",
+  [TSurveyElementTypeEnum.PictureSelection]: "choice",
+  [TSurveyElementTypeEnum.MultipleChoiceMulti]: "multi",
+  [TSurveyElementTypeEnum.Matrix]: "matrix",
+  [TSurveyElementTypeEnum.Ranking]: "ranking",
+};
+
+const describeResponseTableQuestion = (
+  elements: TSurveyElement[],
+  elementId: string
+): Pick<TResponseTableQuestion, "answerType" | "label"> | null => {
+  const formField = findFormFieldByPath(elements, elementId);
+  if (formField) return { answerType: "text", label: getFormFieldLabel(formField.field) };
+  const element = elements.find((candidate) => candidate.id === elementId);
+  const answerType = element && RESPONSE_TABLE_ANSWER_TYPE_OF[element.type];
+  return answerType ? { answerType, label: textOf(element.headline, "Untitled") } : null;
+};
+
+/**
+ * The questions a Response table's answer column may name (ENG-8564): every mapped element or form field with
+ * records of its own, multi-select, matrix and ranking included, since the table reads their composed ids.
+ * One per id with every survey that asks it, sorted by label; where surveys disagree on its answer type the
+ * first one's wins, as for an answer rule. Pure, so it is tested without a database.
+ */
+export const collectResponseTableQuestions = (
+  mappings: readonly TMappingRef[],
+  surveys: readonly TSurveyRef[]
+): TResponseTableQuestion[] => {
+  const surveysById = new Map(surveys.map((survey) => [survey.id, survey]));
+  const byId = new Map<string, TResponseTableQuestion>();
+
+  for (const mapping of mappings) {
+    const survey = surveysById.get(mapping.surveyId);
+    if (!survey || !Array.isArray(survey.blocks)) continue;
+    const described = describeResponseTableQuestion(
+      getElementsFromBlocks(survey.blocks as TSurveyBlock[]),
+      mapping.elementId
+    );
+    if (!described) continue;
+    const existing = byId.get(mapping.elementId);
+    if (existing) {
+      if (!existing.surveyNames.includes(survey.name)) existing.surveyNames.push(survey.name);
+      continue;
+    }
+    byId.set(mapping.elementId, {
+      id: mapping.elementId,
+      answerType: described.answerType,
+      // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty custom label falls back to the question's own
+      label: mapping.customFieldLabel || described.label,
+      surveyNames: [survey.name],
+    });
+  }
+
+  return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
+};
+
 /**
  * How long one dataset's questions are reused. Every chart query with an answer rule reads them twice —
  * the validator and the Cube token — and a dashboard runs many such queries at once, so they are cached;
@@ -183,19 +252,23 @@ const loadMappedSurveys = async (
 
   const surveys = await prisma.survey.findMany({
     where: { id: { in: [...new Set(mappings.map((mapping) => mapping.surveyId))] }, workspaceId },
-    select: { id: true, blocks: true },
+    select: { id: true, name: true, blocks: true },
   });
 
   return { mappings, surveys };
 };
 
-/** Both question lists of one dataset, from one read of its mapped surveys. */
-type TDatasetSurveyQuestions = { answerQuestions: TAnswerQuestion[]; questions: TDatasetQuestion[] };
+/** The question lists of one dataset, from one read of its mapped surveys. */
+type TDatasetSurveyQuestions = {
+  answerQuestions: TAnswerQuestion[];
+  questions: TDatasetQuestion[];
+  responseTableQuestions: TResponseTableQuestion[];
+};
 
 /**
- * The answerable questions and the filterable questions of one Feedback Dataset, from this workspace's
+ * The answerable, the filterable and the Response table questions of one Feedback Dataset, from this workspace's
  * sources: two queries, cached per workspace and dataset for `ANSWER_QUESTIONS_CACHE_TTL_MS`. One cached
- * read feeds both lists, so the field catalog, which needs both, does not load the same surveys twice.
+ * read feeds every list, so the field catalog, which needs them all, does not load the same surveys twice.
  */
 const getDatasetSurveyQuestions = async (
   workspaceId: string,
@@ -207,9 +280,10 @@ const getDatasetSurveyQuestions = async (
       return {
         answerQuestions: collectAnswerQuestions(mappings, surveys),
         questions: collectDatasetQuestions(mappings, surveys),
+        responseTableQuestions: collectResponseTableQuestions(mappings, surveys),
       };
     },
-    createCacheKey.custom("analytics", feedbackDirectoryId, `survey-questions-${workspaceId}`),
+    createCacheKey.custom("analytics", feedbackDirectoryId, `survey-questions-v2-${workspaceId}`),
     ANSWER_QUESTIONS_CACHE_TTL_MS
   );
 
@@ -230,3 +304,10 @@ export const getDatasetQuestions = async (
   feedbackDirectoryId: string
 ): Promise<TDatasetQuestion[]> =>
   (await getDatasetSurveyQuestions(workspaceId, feedbackDirectoryId)).questions;
+
+/** The questions a Response table's answer column may name (see {@link collectResponseTableQuestions}). */
+export const getResponseTableQuestions = async (
+  workspaceId: string,
+  feedbackDirectoryId: string
+): Promise<TResponseTableQuestion[]> =>
+  (await getDatasetSurveyQuestions(workspaceId, feedbackDirectoryId)).responseTableQuestions;

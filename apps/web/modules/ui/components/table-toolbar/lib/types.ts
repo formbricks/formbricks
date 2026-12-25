@@ -182,4 +182,28 @@ export type TLockedFilters = {
   forYou?: readonly TLockedForYouFilter[];
 };
 
+/** One filter pinned for everyone whose values each person sets, on a property held to its one operator. */
+export type TOpenFilter = {
+  id: string;
+  property: TFilterProperty;
+  /** The operator, with the values this person applies; none of them is All. */
+  filter: TTableFilter & { operator: TRuleOperator };
+  /** What everyone starts from. */
+  defaultValues: readonly string[];
+};
+
+/**
+ * Filters pinned for everyone with values each person picks for themselves (GLOSSARY: Open filter), shown
+ * with a pin between the locked ones and a person's own. `onRemove` and `onMakeDefault`, which change the
+ * filter for everyone, are given to whoever may do that.
+ */
+export type TOpenFilters = {
+  filters: readonly TOpenFilter[];
+  /** What the pin means, shown on hover and focus. */
+  hint: string;
+  onChange: (id: string, values: string[]) => void;
+  onRemove?: (id: string) => void;
+  onMakeDefault?: (id: string, values: string[]) => void;
+};
+
 export type TLockedForYouFilter = { label: string; value: string; hint: string };

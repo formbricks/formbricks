@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DATE_RANGE_PRESETS } from "@/lib/date-ranges";
-import { CHART_TYPE_IDS } from "@/modules/ee/analysis/types/analysis";
+import { GENERATED_CHART_TYPE_IDS } from "@/modules/ee/analysis/types/analysis";
 import {
   MAX_PROMPT_ANSWER_QUESTIONS,
   MAX_PROMPT_EMBEDDED_FIELDS,
@@ -24,6 +24,11 @@ describe("AI schema context", () => {
       '"NPS value", "NPS average", or "NPS average rating" means `FeedbackRecords.npsAverage`',
     ],
     ["the CSAT score alias", '"CSAT score" means `FeedbackRecords.csatScore`'],
+    [
+      "the NPS share aliases, one phrase per measure",
+      '"% promoters" means `FeedbackRecords.npsPromoterPercent`, "% passives" means `FeedbackRecords.npsPassivePercent`, "% detractors" means `FeedbackRecords.npsDetractorPercent`',
+    ],
+    ["the CSAT share aliases", '"% satisfied" means `FeedbackRecords.csatSatisfiedPercent`'],
     [
       "the NPS answer count alias",
       '"how many NPS answers" or "NPS responses" means `FeedbackRecords.npsCount`',
@@ -83,12 +88,16 @@ describe("AI schema context", () => {
     const guideline = context.split("\n").find((line) => line.includes("most appropriate chart type"));
 
     expect(guideline).toBeDefined();
-    for (const id of CHART_TYPE_IDS) {
+    for (const id of GENERATED_CHART_TYPE_IDS) {
       expect(guideline).toContain(`\`${id}\``);
     }
+    // Its query is not a Cube query, so it is built by hand (ADR-0119).
+    expect(guideline).not.toContain("`response_table`");
+    // Its query holds to rules of its own, so it is built by hand too.
+    expect(guideline).not.toContain("`key_drivers`");
     // Only the ids are backticked, so this catches `line` being offered as a type again without
     // tripping on the prose that tells the model area covers a line rendering. Steering the model
-    // at `line` would produce a value ZChartType rejects inside generateObject — before
+    // at `line` would produce a value the output schema rejects inside generateObject — before
     // resolveChartType's legacy alias could rescue it.
     expect(guideline).not.toContain("`line`");
   });

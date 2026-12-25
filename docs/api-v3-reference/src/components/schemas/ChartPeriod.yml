@@ -1,0 +1,15 @@
+type: object
+description: >-
+  Both ends included: calendar days (`YYYY-MM-DD`) in the organization's display time zone, or instants for
+  a range with a time of day ("last 24 hours").
+required:
+  - from
+  - to
+properties:
+  from:
+    type: string
+    example: "2026-11-01"
+  to:
+    type: string
+    example: "2026-11-25"
+additionalProperties: false

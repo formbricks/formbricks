@@ -95,6 +95,13 @@ describe("chart-utils", () => {
       expect(getBandMeasureColor("FeedbackRecords.csatDissatisfiedCount")).toBe(
         CHART_VALUE_BAND_COLORS.negative
       );
+      expect(getBandMeasureColor("FeedbackRecords.npsPromoterPercent")).toBe(
+        CHART_VALUE_BAND_COLORS.positive
+      );
+      expect(getBandMeasureColor("FeedbackRecords.csatNeutralPercent")).toBe(CHART_VALUE_BAND_COLORS.neutral);
+      expect(getBandMeasureColor("FeedbackRecords.npsDetractorPercent")).toBe(
+        CHART_VALUE_BAND_COLORS.negative
+      );
       expect(getBandMeasureColor("FeedbackRecords.npsCount")).toBeUndefined();
       expect(getSemanticMeasureColor("FeedbackRecords.positiveCount")).toBe(CHART_SENTIMENT_COLORS.positive);
       expect(getSemanticMeasureColor("FeedbackRecords.detractorCount")).toBe(

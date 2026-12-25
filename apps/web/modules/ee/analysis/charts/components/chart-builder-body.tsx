@@ -2,15 +2,16 @@
 
 import { useTranslation } from "react-i18next";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
-import {
-  AdvancedChartBuilder,
-  type ChartQueryState,
-} from "@/modules/ee/analysis/charts/components/advanced-chart-builder";
+import { AdvancedChartBuilder } from "@/modules/ee/analysis/charts/components/advanced-chart-builder";
 import { ChartDisplaySettings } from "@/modules/ee/analysis/charts/components/chart-display-settings";
 import { ChartNameField } from "@/modules/ee/analysis/charts/components/chart-name-field";
 import { ChartPreview } from "@/modules/ee/analysis/charts/components/chart-preview";
 import { ChartTypeSwitch } from "@/modules/ee/analysis/charts/components/chart-type-switch";
-import { hasChartDisplaySettings } from "@/modules/ee/analysis/charts/lib/chart-display";
+import { KeyDriversBuilder } from "@/modules/ee/analysis/charts/components/key-drivers-builder";
+import { ResponseTableBuilder } from "@/modules/ee/analysis/charts/components/response-table-builder";
+import type { ChartQueryState } from "@/modules/ee/analysis/charts/hooks/use-chart-auto-run";
+import { hasChartDisplaySettings, supportsComparison } from "@/modules/ee/analysis/charts/lib/chart-display";
+import { getQueryShape } from "@/modules/ee/analysis/charts/lib/query-shape";
 import type { AnalyticsResponse, TChartType } from "@/modules/ee/analysis/types/analysis";
 
 interface ChartBuilderBodyProps {
@@ -28,6 +29,7 @@ interface ChartBuilderBodyProps {
   onChartTypeSelect: (type: TChartType) => void;
   onChartGenerated: (data: AnalyticsResponse) => void;
   onQueryStateChange: (state: ChartQueryState) => void;
+  onDraftChange: (query: TChartQuery | undefined) => void;
   queryState: ChartQueryState;
   isLoadingChart: boolean;
   chartLoadError: string | null;
@@ -55,6 +57,7 @@ export function ChartBuilderBody({
   onChartTypeSelect,
   onChartGenerated,
   onQueryStateChange,
+  onDraftChange,
   queryState,
   isLoadingChart,
   chartLoadError,
@@ -66,38 +69,58 @@ export function ChartBuilderBody({
   // spins instead of flashing "no data returned".
   const isAwaitingFirstRun = Boolean(chartData && !chartData.data && !chartData.error && !queryState.error);
 
+  const builderProps = {
+    workspaceId,
+    feedbackDirectoryId,
+    chartType,
+    initialQuery: chartData?.query ?? initialQuery,
+    runInitialQuery: isAwaitingFirstRun,
+    onChartGenerated,
+    onQueryStateChange,
+    onDraftChange,
+  };
+  const shape = getQueryShape(chartType);
+  const emptyMessages: Partial<Record<TChartType, string>> = {
+    matrix: t("workspace.analysis.charts.matrix_empty_prompt"),
+    response_table: t("workspace.analysis.charts.response_table_empty_prompt"),
+  };
+
   return (
     <div className="grid min-h-0 flex-1 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
       <div className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto px-1 pb-1 lg:pr-3">
         <ChartNameField formId={formId} value={chartName} onChange={onChartNameChange} onSubmit={onSave} />
 
-        {!renameOnly && (
+        {!renameOnly && shape === "responseTable" && <ResponseTableBuilder {...builderProps} />}
+        {!renameOnly && shape === "keyDrivers" && (
+          <KeyDriversBuilder {...builderProps} config={chartConfig} onConfigChange={onChartConfigChange} />
+        )}
+        {!renameOnly && shape === "cube" && (
           <AdvancedChartBuilder
-            workspaceId={workspaceId}
-            chartType={chartType}
-            initialQuery={chartData?.query ?? initialQuery}
-            runInitialQuery={isAwaitingFirstRun}
-            onChartGenerated={onChartGenerated}
-            onQueryStateChange={onQueryStateChange}
-            feedbackDirectoryId={feedbackDirectoryId}
+            {...builderProps}
+            compareWith={supportsComparison(chartType) ? chartConfig.compareWith : undefined}
           />
         )}
       </div>
 
       <ChartPreview
         className="min-h-0 min-w-0"
+        workspaceId={workspaceId}
+        feedbackDirectoryId={feedbackDirectoryId}
+        hasDataTab={shape !== "responseTable"}
         chartData={chartData}
         config={chartConfig}
         isLoading={isLoadingChart || queryState.isLoading || isAwaitingFirstRun}
         error={chartLoadError ?? queryState.error}
         emptyMessage={
-          chartType === "matrix"
-            ? t("workspace.analysis.charts.matrix_empty_prompt")
-            : t("workspace.analysis.charts.advanced_chart_builder_config_prompt")
+          emptyMessages[chartType] ?? t("workspace.analysis.charts.advanced_chart_builder_config_prompt")
         }
         typeControl={
           renameOnly ? undefined : (
-            <ChartTypeSwitch selectedChartType={chartType} onChartTypeSelect={onChartTypeSelect} />
+            <ChartTypeSwitch
+              selectedChartType={chartType}
+              onChartTypeSelect={onChartTypeSelect}
+              disabled={isLoadingChart}
+            />
           )
         }
         displaySettings={

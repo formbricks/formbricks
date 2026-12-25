@@ -4,6 +4,7 @@ import {
   MAX_ANSWER_QUESTION_MAPPINGS,
   collectAnswerQuestions,
   collectDatasetQuestions,
+  collectResponseTableQuestions,
   getAnswerQuestions,
 } from "./answer-questions";
 
@@ -31,7 +32,11 @@ const select = (
   headline: { default: headline },
   choices: choices.map((label) => choice(`opt_${label.toLowerCase()}`, label)),
 });
-const survey = (id: string, elements: unknown[]) => ({ id, blocks: [{ id: `b-${id}`, elements }] });
+const survey = (id: string, elements: unknown[]) => ({
+  id,
+  name: `Survey ${id}`,
+  blocks: [{ id: `b-${id}`, elements }],
+});
 const mapping = (surveyId: string, elementId: string, customFieldLabel: string | null = null) => ({
   surveyId,
   elementId,
@@ -138,7 +143,7 @@ describe("getAnswerQuestions (C7)", () => {
     await expect(getAnswerQuestions("workspace-1", "frd-1")).resolves.toEqual([]);
     expect(mockWithCache).toHaveBeenCalledWith(
       expect.any(Function),
-      "fb:analytics:frd-1:survey-questions-workspace-1",
+      "fb:analytics:frd-1:survey-questions-v2-workspace-1",
       ANSWER_QUESTIONS_CACHE_TTL_MS
     );
     expect(ANSWER_QUESTIONS_CACHE_TTL_MS).toBeLessThanOrEqual(5 * 60 * 1000);
@@ -160,7 +165,7 @@ describe("getAnswerQuestions (C7)", () => {
       })
     );
     expect(mockPrisma.survey.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ select: { id: true, blocks: true } })
+      expect.objectContaining({ select: { id: true, name: true, blocks: true } })
     );
   });
 
@@ -219,5 +224,52 @@ describe("collectDatasetQuestions (ENG-7323)", () => {
     expect(collectDatasetQuestions([mapping("s1", "q_text", "Comments")], surveys)).toEqual([
       { id: "q_text", label: "Comments" },
     ]);
+  });
+});
+
+describe("collectResponseTableQuestions (ENG-8564)", () => {
+  const element = (id: string, type: string, extra: object = {}) => ({
+    id,
+    type,
+    headline: { default: `About ${id}` },
+    ...extra,
+  });
+
+  test("offers every question with records, with the kind of answer it holds", () => {
+    const types = {
+      text: "openText",
+      nps: "nps",
+      csat: "csat",
+      ces: "ces",
+      rating: "rating",
+      date: "date",
+      choice: "multipleChoiceSingle",
+      multi: "multipleChoiceMulti",
+      matrix: "matrix",
+      ranking: "ranking",
+    };
+    const ids = Object.keys(types);
+    const elements = Object.entries(types).map(([id, type]) => element(id, type));
+    const questions = collectResponseTableQuestions(
+      [...ids, "consent", "gone"].map((id) => mapping("s1", id)),
+      [survey("s1", [...elements, element("consent", "consent")])]
+    );
+    expect(Object.fromEntries(questions.map(({ id, answerType }) => [id, answerType]))).toEqual(
+      Object.fromEntries(ids.map((id) => [id, id]))
+    );
+  });
+
+  test("lists a question several surveys share once, with each survey, under its custom label", () => {
+    const surveys = [survey("s1", [element("q", "nps")]), survey("s2", [element("q", "nps")])];
+    expect(
+      collectResponseTableQuestions([mapping("s1", "q", "Loyalty"), mapping("s2", "q")], surveys)
+    ).toEqual([{ id: "q", label: "Loyalty", answerType: "nps", surveyNames: ["Survey s1", "Survey s2"] }]);
+  });
+
+  test("offers a form field by its own path, as text", () => {
+    const form = element("form", "formFields", { fields: [{ id: "city", label: { default: "City" } }] });
+    expect(collectResponseTableQuestions([mapping("s1", "form.city")], [survey("s1", [form])])).toMatchObject(
+      [{ id: "form.city", label: "City", answerType: "text" }]
+    );
   });
 });

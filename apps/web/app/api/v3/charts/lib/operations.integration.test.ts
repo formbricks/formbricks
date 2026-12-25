@@ -1,5 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { createTestDashboard, createTestWidgetMany } from "@/integration/dashboard-rows";
 import {
   type TDashboardsFixture,
@@ -11,6 +12,7 @@ import {
 import { createV3Chart, getV3Chart, listV3Charts, updateV3Chart } from "./operations";
 import { type TV3ChartResource, ZV3ChartResource } from "./resources";
 import { ZV3ChartCreateBody, ZV3ChartListQuery, ZV3ChartUpdateBody } from "./schemas";
+import { updateChartRow } from "./service";
 
 /**
  * Chart operations against real PostgreSQL and SpiceDB, called the way the route and the MCP tools call
@@ -463,6 +465,23 @@ describe("PATCH /api/v3/charts/{chartId}", () => {
         })
       ).status
     ).toBe(422);
+  });
+
+  test("writes nothing once the chart has another type or query than the update was checked with", async () => {
+    const before = await prisma.chart.findUniqueOrThrow({ where: { id: charts.newer } });
+    const query = { measures: ["FeedbackRecords.npsScore"] };
+    const checkedFor = before.type === "pie" ? "bar" : "pie";
+    await expect(updateChartRow(charts.newer, { query }, { type: checkedFor })).rejects.toMatchObject({
+      code: "P2025",
+    });
+    expect(await prisma.chart.findUniqueOrThrow({ where: { id: charts.newer } })).toEqual(before);
+    await expect(
+      updateChartRow(charts.newer, { type: "area" }, { type: before.type, query })
+    ).rejects.toMatchObject({ code: "P2025" });
+    // The stored query as it was read still matches, whatever order its keys come in.
+    const stored = before.query as Prisma.InputJsonValue;
+    await updateChartRow(charts.newer, { query }, { type: before.type, query: stored });
+    expect((await prisma.chart.findUniqueOrThrow({ where: { id: charts.newer } })).query).toEqual(query);
   });
 
   test("refuses a datasetId in the body: a chart's Feedback Dataset is fixed", () => {

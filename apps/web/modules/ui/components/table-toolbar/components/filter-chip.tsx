@@ -1,6 +1,6 @@
 "use client";
 
-import { LockIcon, UserLockIcon, XIcon } from "lucide-react";
+import { LockIcon, PinIcon, UserLockIcon, XIcon } from "lucide-react";
 import { forwardRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
@@ -31,6 +31,11 @@ type TFilterChipProps = {
    * default): set by whoever edits the dashboard.
    */
   readonly lockedFor?: "everyone" | "you";
+  /**
+   * An Open filter's chip: pinned for everyone, with values each person picks. It shows a pin, explained on
+   * hover and focus, and its body opens the values. Only someone who may take it off gets `onRemove`.
+   */
+  readonly pinnedHint?: string;
 } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "value">;
 
 /** A chip's `×`: removes the filter, or unlocks a locked one. */
@@ -92,6 +97,20 @@ const LockedChipBody = ({
   );
 };
 
+/** A pinned chip's body: a pin, then the filter as a button that opens its values, explained by a tooltip. */
+const PinnedChipBody = forwardRef<
+  HTMLButtonElement,
+  Readonly<{ hint: string }> & React.ButtonHTMLAttributes<HTMLButtonElement>
+>(({ hint, children, ...buttonProps }, ref) => (
+  <TooltipRenderer tooltipContent={hint} align="start" triggerClass="flex h-full min-w-0">
+    <button ref={ref} type="button" {...buttonProps}>
+      <PinIcon className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+      {children}
+    </button>
+  </TooltipRenderer>
+));
+PinnedChipBody.displayName = "PinnedChipBody";
+
 /**
  * One active filter (ENG-3538): `Label:` then the values as a bold inner pill, then `×`. The body
  * reopens the filter; `×` removes only this one. Both are real buttons, so Tab reaches each.
@@ -107,6 +126,7 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
       size = "sm",
       lockedHint,
       lockedFor = "everyone",
+      pinnedHint,
       className,
       ...bodyProps
     },
@@ -137,8 +157,11 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
       label,
       value,
     };
+    // A locked or pinned chip explains itself in one tooltip, its clipped texts included.
+    const hint = lockedHint ?? pinnedHint;
+    const shownHint = (hoveredPart && partTooltips[hoveredPart]) ?? hint;
     const clippedTextHandlers = (part: "label" | "value") =>
-      lockedHint
+      hint
         ? {
             onPointerEnter: (event: React.PointerEvent<HTMLElement>) =>
               setHoveredPart(isElementCutOff(event.currentTarget) ? part : null),
@@ -153,7 +176,7 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
           {label}
         </span>
         {value &&
-          (lockedHint ? (
+          (hint ? (
             <span className={valueClass} {...clippedTextHandlers("value")}>
               {value}
             </span>
@@ -164,48 +187,52 @@ export const FilterChip = forwardRef<HTMLButtonElement, TFilterChipProps>(
           ))}
       </>
     );
+    const buttonProps = {
+      disabled,
+      "aria-label": t("common.table_toolbar.edit_filter", { filter: accessibleName }),
+      className: bodyClass,
+      ...bodyProps,
+    };
+    let content = (
+      <button ref={ref} type="button" title={value ? `${label} ${value}` : label} {...buttonProps}>
+        {body}
+      </button>
+    );
+    let removeLabel = t("common.table_toolbar.remove_filter", { filter: accessibleName });
+    if (lockedHint) {
+      removeLabel = t("common.table_toolbar.unlock_filter", { filter: accessibleName });
+      content = (
+        <LockedChipBody
+          hint={shownHint ?? lockedHint}
+          forYou={isLockedForYou}
+          className={bodyClass}
+          accessibleName={accessibleName}
+          onLockHover={(hovered) => setHoveredPart(hovered ? "lock" : null)}>
+          {body}
+        </LockedChipBody>
+      );
+    } else if (pinnedHint) {
+      removeLabel = t("common.table_toolbar.remove_filter_for_everyone", { filter: accessibleName });
+      content = (
+        <PinnedChipBody ref={ref} hint={shownHint ?? pinnedHint} {...buttonProps}>
+          {body}
+        </PinnedChipBody>
+      );
+    }
     return (
       <span
         onFocusCapture={() => setHoveredPart(null)}
         className={cn(
           "inline-flex max-w-full items-center rounded-md border border-slate-200 bg-white text-slate-700 transition-colors hover:border-slate-300",
-          lockedHint && "border-slate-300 bg-slate-50",
+          hint && "border-slate-300 bg-slate-50",
+          pinnedHint && "hover:border-slate-400",
           size === "sm" ? "h-7 text-xs" : "h-10 text-sm",
           disabled && "opacity-60",
           className
         )}>
-        {lockedHint ? (
-          <LockedChipBody
-            hint={(hoveredPart && partTooltips[hoveredPart]) ?? lockedHint}
-            forYou={isLockedForYou}
-            className={bodyClass}
-            accessibleName={accessibleName}
-            onLockHover={(hovered) => setHoveredPart(hovered ? "lock" : null)}>
-            {body}
-          </LockedChipBody>
-        ) : (
-          <button
-            ref={ref}
-            type="button"
-            disabled={disabled}
-            aria-label={t("common.table_toolbar.edit_filter", { filter: accessibleName })}
-            title={value ? `${label} ${value}` : label}
-            className={bodyClass}
-            {...bodyProps}>
-            {body}
-          </button>
-        )}
+        {content}
         {onRemove && (
-          <ChipRemoveButton
-            label={
-              removal === "unlock"
-                ? t("common.table_toolbar.unlock_filter", { filter: accessibleName })
-                : t("common.table_toolbar.remove_filter", { filter: accessibleName })
-            }
-            size={size}
-            disabled={disabled}
-            onRemove={onRemove}
-          />
+          <ChipRemoveButton label={removeLabel} size={size} disabled={disabled} onRemove={onRemove} />
         )}
       </span>
     );

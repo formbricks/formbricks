@@ -47,6 +47,22 @@ const ruleOperatorLabel = (filter: TTableFilter, t: TFunction): string => {
   return getOperatorLabel(filter.operator, t);
 };
 
+/** How an Open filter's chip reads: as any rule, or "Channel All" while it holds no value. */
+export const getOpenChipParts = (
+  filter: TTableFilter,
+  property: TFilterProperty,
+  t: TFunction,
+  locale: string
+): TChipParts => {
+  if (filter.values.length > 0) return getChipParts(filter, property, t, locale);
+  const value = t("common.all");
+  return {
+    label: property.label,
+    value,
+    accessibleName: t("common.table_toolbar.chip_accessible_name", { filter: `${property.label} ${value}` }),
+  };
+};
+
 /** How a filter chip reads. Quick filters read `Property: values`; rules read `Property operator value`. */
 export const getChipParts = (
   filter: TTableFilter,

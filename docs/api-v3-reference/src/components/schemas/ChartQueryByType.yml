@@ -1,0 +1,9 @@
+description: >-
+  A `response_table` chart takes a Response table query, every other type a chart query. A query of the
+  other kind is refused with 422, so send a new one along when an update switches between them. A
+  `key_drivers` chart takes a chart query with exactly one measure, `FeedbackRecords.npsScore` or
+  `FeedbackRecords.csatScore`, and one dimension, `FeedbackRecords.responseTopic` or
+  `FeedbackRecords.responseSubtopic`, without a granularity, order, limit or offset.
+oneOf:
+  - $ref: ./ChartQuery.yml
+  - $ref: ./ResponseTableQuery.yml

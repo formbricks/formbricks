@@ -2,6 +2,10 @@ import { z } from "zod";
 import { ZChartConfig } from "@formbricks/types/analysis";
 import { V3_LIST_DEFAULT_LIMIT, V3_LIST_MAX_LIMIT } from "@/app/api/v3/lib/cursor-pagination";
 import { FIELD_VALUE_SEARCH_MAX_LENGTH } from "@/modules/ee/analysis/lib/dimension-value-lookup";
+import {
+  MAX_RESPONSE_TABLE_COLUMN_ID_LENGTH,
+  MAX_RESPONSE_TABLE_CURSOR_LENGTH,
+} from "@/modules/ee/analysis/lib/response-table/query";
 import { ZChartType } from "@/modules/ee/analysis/types/analysis";
 
 /**
@@ -48,17 +52,6 @@ export const ZV3ChartIdParams = z.object({ chartId: z.cuid2() }).strict();
  */
 export const ZV3ChartQueryInput = z.record(z.string(), z.unknown());
 
-/** `POST /api/v3/charts/preview`. `dateRange` is checked by the operation, like the query, so it is 422. */
-export const ZV3ChartPreviewBody = z
-  .object({
-    ...datasetScope,
-    type: ZChartType,
-    query: ZV3ChartQueryInput,
-    dateRange: z.unknown().optional(),
-  })
-  .strict();
-export type TV3ChartPreviewBody = z.infer<typeof ZV3ChartPreviewBody>;
-
 /** A chart's name: unique within its workspace, trimmed, never empty. */
 export const ZV3ChartName = z.string().trim().min(1).max(V3_NAME_MAX_LENGTH);
 
@@ -76,6 +69,36 @@ export const ZV3ChartConfig = ZChartConfig.extend({
   prefix: z.string().max(32).optional(),
   suffix: z.string().max(32).optional(),
 }).strict();
+
+/** A Response table's cursor, as `table.nextCursor` gave it. */
+const ZV3ResponseTableCursor = z.string().min(1).max(MAX_RESPONSE_TABLE_CURSOR_LENGTH);
+
+/**
+ * The order and page of a Response table on the two data routes: a column of the table with a direction, in
+ * place of its saved order, and where to read on. The operation checks them (422), and refuses them for any
+ * other chart.
+ */
+export const responseTablePagingParams = {
+  sortColumn: z.string().min(1).max(MAX_RESPONSE_TABLE_COLUMN_ID_LENGTH).optional(),
+  sortDirection: z.string().min(1).max(8).optional(),
+  cursor: ZV3ResponseTableCursor.optional(),
+};
+
+/**
+ * `POST /api/v3/charts/preview`. `dateRange` is checked by the operation, like the query, so it is 422.
+ * `config` takes what a create does; only `compareWith` and `minimumAnswers` change the answer. `cursor` reads on in a Response table.
+ */
+export const ZV3ChartPreviewBody = z
+  .object({
+    ...datasetScope,
+    type: ZChartType,
+    query: ZV3ChartQueryInput,
+    dateRange: z.unknown().optional(),
+    config: ZV3ChartConfig.optional(),
+    cursor: ZV3ResponseTableCursor.optional(),
+  })
+  .strict();
+export type TV3ChartPreviewBody = z.infer<typeof ZV3ChartPreviewBody>;
 
 /** `POST /api/v3/charts`. The query is the validator's to judge (422), like a preview's. */
 export const ZV3ChartCreateBody = z
@@ -138,6 +161,7 @@ export const ZV3ChartDataQuery = z
     dateRange: z.string().min(1).max(64).optional(),
     from: z.string().min(1).max(32).optional(),
     to: z.string().min(1).max(32).optional(),
+    ...responseTablePagingParams,
     timezone: fixedKey(
       "A time zone cannot be supplied: every date range is read in the organization's display time zone."
     ),

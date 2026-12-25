@@ -9,6 +9,7 @@ import {
   isEmbeddedComparisonFilter,
   isListDashboardFilter,
   parseStoredDashboardFilters,
+  parseStoredOpenFilters,
   readStoredDashboardFilters,
 } from "./dashboard-filters";
 
@@ -150,6 +151,20 @@ describe("parseStoredDashboardFilters", () => {
     expect(parseStoredDashboardFilters([filter(1)])).toEqual([]);
     expect(parseStoredDashboardFilters({})).toEqual([]);
     expect(parseStoredDashboardFilters(null)).toEqual([]);
+  });
+});
+
+describe("parseStoredOpenFilters (ENG-8563)", () => {
+  const open = { ...filter(1), values: [] };
+
+  test("keeps a filter without a default, which a locked one cannot be", () => {
+    expect(parseStoredOpenFilters([open])).toEqual([open]);
+    expect(parseStoredDashboardFilters([open])).toEqual([]);
+  });
+
+  test("leaves out set and notSet, which have no value to pick, and anything unreadable", () => {
+    expect(parseStoredOpenFilters([{ ...open, operator: "set" }, { id: "x" }, open])).toEqual([open]);
+    expect(parseStoredOpenFilters(null)).toEqual([]);
   });
 });
 

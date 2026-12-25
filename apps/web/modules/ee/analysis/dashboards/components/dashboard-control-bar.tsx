@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ChartColumnIcon,
   CheckIcon,
+  DownloadIcon,
   ImageIcon,
   MinusIcon,
   PencilIcon,
@@ -40,6 +41,9 @@ interface DashboardControlBarProps {
   hasChanges: boolean;
   isReadOnly: boolean;
   onRefresh: () => void;
+  /** Downloads what the dashboard shows this person, as an Excel file. */
+  onDownload: () => void;
+  isDownloading: boolean;
   /** Opens the chart picker for the current page. */
   onAddChart: () => void;
   /** Drops a layout block on the current page, in its next free slot. */
@@ -63,6 +67,8 @@ export const DashboardControlBar = ({
   hasChanges,
   isReadOnly,
   onRefresh,
+  onDownload,
+  isDownloading,
   onAddChart,
   onAddBlock,
   editHotkey,
@@ -119,6 +125,14 @@ export const DashboardControlBar = ({
       tooltip: t("common.refresh"),
       onClick: onRefresh,
       isVisible: true,
+    },
+    {
+      icon: isDownloading ? null : DownloadIcon,
+      tooltip: t("workspace.analysis.dashboards.download_data"),
+      onClick: onDownload,
+      isVisible: true,
+      isLoading: isDownloading,
+      disabled: isDownloading,
     },
     {
       icon: PencilIcon,

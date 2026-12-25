@@ -9,25 +9,22 @@ const {
   ANSWER_FILTER_ALIAS_COUNT,
   getEmbeddedContainmentSql,
   getEmbeddedDimensionSpecs,
+  getResponseSortMembers,
   toSafeNumericSql,
+  trimLikeJavaScript,
 } = require("/cube/conf/cube.js");
 
-// Every code point JavaScript's `String.prototype.trim()` removes. A Dashboard Viewer's attribute value is
-// trimmed with it (apps/web `normalizeMemberAttributeValue`, and the claim's values in cube.js), so the
-// normalized twin below strips the same set, not only the ASCII spaces SQL `TRIM` removes: a value stored
-// with a non-breaking space (U+00A0) around it then still matches.
-const JS_TRIM_WHITESPACE_CODE_POINTS = [
-  0x0009, 0x000a, 0x000b, 0x000c, 0x000d, 0x0020, 0x00a0, 0x1680, 0x2000, 0x2001, 0x2002, 0x2003, 0x2004,
-  0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000, 0xfeff,
-];
-// Built with chr() so the SQL holds no raw control characters, backslashes or `?`.
-const JS_TRIM_WHITESPACE_SQL = JS_TRIM_WHITESPACE_CODE_POINTS.map((codePoint) => `chr(${codePoint})`).join(
-  " || "
-);
-const trimLikeJavaScript = (sql) => `BTRIM(${sql}, ${JS_TRIM_WHITESPACE_SQL})`;
+// The share of a score's answered questions whose value lies in `range`, 0-100 with two decimals (ENG-8561).
+// NULL, not 0, when nothing was answered.
+const sharePercentSql = (CUBE, fieldType, range) => {
+  const isType = `${CUBE}.field_type = '${fieldType}'`;
+  const inRange = range.map((bound) => `${CUBE}.value_number ${bound}`).join(" AND ");
+  return `ROUND(100.0 * COUNT(CASE WHEN ${isType} AND ${inRange} THEN 1 END) / NULLIF(COUNT(CASE WHEN ${isType} AND ${CUBE}.value_number IS NOT NULL THEN 1 END), 0), 2)`;
+};
 
 asyncModule(async () => {
   const embeddedSpecs = getEmbeddedDimensionSpecs(COMPILE_CONTEXT);
+  const responseSort = getResponseSortMembers();
 
   const embeddedDimensions = {};
   for (const spec of embeddedSpecs) {
@@ -191,6 +188,8 @@ asyncModule(async () => {
     },
 
     measures: {
+      ...responseSort.measures,
+
       count: {
         type: `count`,
         description: `Total number of feedback records`,
@@ -257,6 +256,25 @@ asyncModule(async () => {
         description: `Net Promoter Score: ((Promoters - Detractors) / Answered NPS responses) * 100. NULL when there are no answered NPS responses.`,
       },
 
+      // The shares of the three buckets above, over the same half-open ranges as the counts.
+      npsPromoterPercent: {
+        type: `number`,
+        sql: (CUBE) => sharePercentSql(CUBE, `nps`, [`>= 9`]),
+        description: `Share of answered NPS responses scoring 9–10. NULL when there are no answered NPS responses.`,
+      },
+
+      npsPassivePercent: {
+        type: `number`,
+        sql: (CUBE) => sharePercentSql(CUBE, `nps`, [`>= 7`, `< 9`]),
+        description: `Share of answered NPS responses scoring 7–8. NULL when there are no answered NPS responses.`,
+      },
+
+      npsDetractorPercent: {
+        type: `number`,
+        sql: (CUBE) => sharePercentSql(CUBE, `nps`, [`< 7`]),
+        description: `Share of answered NPS responses scoring 0–6. NULL when there are no answered NPS responses.`,
+      },
+
       npsAverage: {
         type: `avg`,
         sql: `${CUBE}.value_number`,
@@ -307,6 +325,24 @@ asyncModule(async () => {
           END
         `,
         description: `CSAT Score: % of answered CSAT responses scoring >= 4 (CSAT scale is 1-5). NULL when there are no answered CSAT responses.`,
+      },
+
+      csatSatisfiedPercent: {
+        type: `number`,
+        sql: (CUBE) => sharePercentSql(CUBE, `csat`, [`>= 4`]),
+        description: `Share of answered CSAT responses scoring 4–5. NULL when there are no answered CSAT responses.`,
+      },
+
+      csatNeutralPercent: {
+        type: `number`,
+        sql: (CUBE) => sharePercentSql(CUBE, `csat`, [`>= 3`, `< 4`]),
+        description: `Share of answered CSAT responses scoring 3. NULL when there are no answered CSAT responses.`,
+      },
+
+      csatDissatisfiedPercent: {
+        type: `number`,
+        sql: (CUBE) => sharePercentSql(CUBE, `csat`, [`< 3`]),
+        description: `Share of answered CSAT responses scoring 1–2. NULL when there are no answered CSAT responses.`,
       },
 
       csatAverage: {
@@ -431,6 +467,8 @@ asyncModule(async () => {
         sql: `id`,
         type: `string`,
         primaryKey: true,
+        // A Response table reads records by id, and Cube hides a primary key unless told otherwise.
+        public: true,
       },
 
       sourceType: {
@@ -815,6 +853,7 @@ asyncModule(async () => {
       },
 
       ...embeddedDimensions,
+      ...responseSort.dimensions,
     },
   });
 });
@@ -840,12 +879,17 @@ for (let index = 1; index <= ANSWER_FILTER_ALIAS_COUNT; index += 1) {
 // Feedback") are left out, so they read as no topic. RecordTopic joins a record to its own row;
 // ResponseTopic joins it to the rows of every answer in its response. Only the FeedbackRecords topic
 // dimensions read these members, and queryRewrite refuses a caller naming one (cube.js), since the
-// tenant filter is only added for FeedbackRecords.
+// tenant filter is only added for FeedbackRecords. A query for named records (a Response table's) hands
+// RecordTopic their ids: the view then works out those records' topics, not the whole dataset's.
+// The view is worked out once per query, for the query's own tenant: joined as it is, PostgreSQL may work it
+// out again for every record of a dataset it has no statistics for, which takes minutes for 40 responses.
 const TOPIC_VIEW_SQL = `SELECT tenant_id, feedback_record_id, submission_id, topic_label, subtopic_label FROM taxonomy_current_record_topics WHERE NOT is_outlier`;
 
 for (const name of [`RecordTopic`, `ResponseTopic`]) {
   cube(name, {
-    sql: TOPIC_VIEW_SQL,
+    sql: `WITH topics AS MATERIALIZED (${TOPIC_VIEW_SQL} AND ${FILTER_PARAMS.FeedbackRecords.tenantId.filter(`tenant_id`)}${
+      name === `RecordTopic` ? ` AND ${FILTER_PARAMS.FeedbackRecords.id.filter(`feedback_record_id`)}` : ``
+    }) SELECT * FROM topics`,
 
     dimensions: {
       feedbackRecordId: { sql: `feedback_record_id`, type: `string`, primaryKey: true, shown: false },

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   formatMeasureAxisTick,
   formatMeasureValue,
+  formatPercentTableCell,
   getMeasureFormat,
   getSharedMeasureFormatId,
 } from "./measure-format";
@@ -27,6 +28,22 @@ describe("formatMeasureValue", () => {
   test("CSAT score is a percent in the app locale", () => {
     expect(formatMeasureValue("FeedbackRecords.csatScore", 57.54, "en-US")).toBe("58%");
     expect(formatMeasureValue("FeedbackRecords.csatScore", 57.54, "de-DE")).toBe("58 %");
+  });
+
+  test.each([
+    "npsPromoterPercent",
+    "npsPassivePercent",
+    "npsDetractorPercent",
+    "csatSatisfiedPercent",
+    "csatNeutralPercent",
+    "csatDissatisfiedPercent",
+  ])("%s prints with a percent sign, and nothing for no answers", (measure) => {
+    const id = `FeedbackRecords.${measure}`;
+    expect(getMeasureFormat(id)).toBe("percent");
+    expect(formatMeasureValue(id, 61.54, "en-US")).toBe("62%");
+    expect(formatMeasureValue(id, 0, "en-US")).toBe("0%");
+    expect(formatMeasureValue(id, null, "en-US")).toBe("");
+    expect(formatMeasureAxisTick(id, 20, "en-US")).toBe("20%");
   });
 
   test("averages keep one decimal with the locale separator", () => {
@@ -84,5 +101,19 @@ describe("formatMeasureAxisTick", () => {
       formatMeasureAxisTick("FeedbackRecords.count", v, "en-US")
     );
     expect(ticks).toEqual(["1", "1.2", "1.4", "1.6", "1.8", "2"]);
+  });
+});
+
+describe("formatPercentTableCell", () => {
+  test("keeps the decimals and adds the sign", () => {
+    expect(formatPercentTableCell("FeedbackRecords.npsPromoterPercent", 72.58, "en-US")).toBe("72.58%");
+    expect(formatPercentTableCell("FeedbackRecords.csatScore", 75, "en-US")).toBe("75%");
+    expect(formatPercentTableCell("FeedbackRecords.csatNeutralPercent", 72.58, "de-DE")).toBe("72,58\u00a0%");
+    expect(formatPercentTableCell("FeedbackRecords.csatNeutralPercent", 0, "en-US")).toBe("0%");
+  });
+
+  test("leaves other measures and missing values to the caller", () => {
+    expect(formatPercentTableCell("FeedbackRecords.npsScore", 40, "en-US")).toBeUndefined();
+    expect(formatPercentTableCell("FeedbackRecords.npsPromoterPercent", null, "en-US")).toBeUndefined();
   });
 });

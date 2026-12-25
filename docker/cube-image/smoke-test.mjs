@@ -39,6 +39,9 @@ const FIELDS_SUBMISSIONS = [
   { nps: 10, delivery: "on_time", region: "North", features: [] },
   { nps: 6, delivery: null, region: "North", features: ["opt_b"] },
 ];
+// The one submission whose NPS answer is French while everything else is German: a Dashboard Viewer limited
+// to German may see the response but not its score, nor where the score would sort it.
+const HIDDEN_SCORE = 2;
 const FIELDS_KEY = "Area 'region' $1$";
 const FIELDS_ANSWER_KINDS = { q_delivery: "choice", q_feat: "multi", q_nps: "number" };
 // The answer-filter benchmark: a large tenant where every submission answers 25 single-select
@@ -128,21 +131,21 @@ const printSeedSql = () => {
     const submission = sqlString(`${FIELDS_TENANT}-${index}`);
     const metadata = sqlString(JSON.stringify({ embedded_data: { [FIELDS_KEY]: region } }));
     return [
-      `('formbricks', 'q_nps', NULL, 'nps', ${nps}, NULL, ${tenant}, ${submission}, ${metadata}::jsonb)`,
+      `('formbricks', 'q_nps', NULL, 'nps', ${nps}, NULL, ${tenant}, ${submission}, ${metadata}::jsonb, ${sqlString(index === HIDDEN_SCORE ? "fr" : "de")})`,
       ...(delivery
         ? [
-            `('formbricks', 'q_delivery', NULL, 'categorical', NULL, ${sqlString(delivery)}, ${tenant}, ${submission}, ${metadata}::jsonb)`,
+            `('formbricks', 'q_delivery', NULL, 'categorical', NULL, ${sqlString(delivery)}, ${tenant}, ${submission}, ${metadata}::jsonb, 'de')`,
           ]
         : []),
       ...features.map(
         (option) =>
-          `('formbricks', ${sqlString(`q_feat__${option}`)}, 'q_feat', 'categorical', NULL, ${sqlString(option)}, ${tenant}, ${submission}, ${metadata}::jsonb)`
+          `('formbricks', ${sqlString(`q_feat__${option}`)}, 'q_feat', 'categorical', NULL, ${sqlString(option)}, ${tenant}, ${submission}, ${metadata}::jsonb, 'de')`
       ),
     ];
   });
   console.log(
     "INSERT INTO feedback_records " +
-      "(source_type, field_id, field_group_id, field_type, value_number, value_id, tenant_id, submission_id, metadata) VALUES\n" +
+      "(source_type, field_id, field_group_id, field_type, value_number, value_id, tenant_id, submission_id, metadata, language) VALUES\n" +
       `${fieldRows.join(",\n")};`
   );
 };
@@ -232,6 +235,95 @@ const checkQueries = async (composeJsonPath, baseUrl) => {
   pass("a query that references FeedbackRecords.tenantId is rejected");
 
   await checkChartFields(environment, baseUrl);
+  await checkResponseOrder(environment, baseUrl);
+};
+
+// The two queries a Response table is made of: its page of responses, ordered by `getResponseSortMembers`
+// (cube.js), then those responses' records.
+const checkResponseOrder = async (environment, baseUrl) => {
+  const claims = { edKeys: [FIELDS_KEY], answerKinds: FIELDS_ANSWER_KINDS };
+  const member = (name) => `FeedbackRecords.${name}`;
+  const expectOrder = async (label, { measures, order, filters, viewerAccess }, expected) => {
+    const token = createToken(
+      environment,
+      FIELDS_TENANT,
+      { userId: "smoke-user" },
+      { ...claims, ...(viewerAccess ? { viewerAccess } : {}) }
+    );
+    const { status, body } = await load(baseUrl, token, {
+      dimensions: [member("responseId")],
+      measures: measures.map(member),
+      order: [...order.map(([name, direction]) => [member(name), direction]), [member("responseId"), "asc"]],
+      filters,
+    });
+    const actual = (body.data ?? []).map((row) => row[member("responseId")]);
+    const wanted = expected.map((index) => `${FIELDS_TENANT}-${index}`);
+    if (status !== 200 || JSON.stringify(actual) !== JSON.stringify(wanted)) {
+      fail(`${label} returned HTTP ${status} ${JSON.stringify(status === 200 ? actual : body)}`);
+    }
+  };
+  const byScore = { member: member("sortQuestion"), operator: "notEquals", values: ["q_nps"] };
+  const deliveryOnly = { member: member("fieldId"), operator: "equals", values: ["q_delivery"] };
+
+  // The filter keeps the delivery records, not the scores the responses are sorted by.
+  for (const [measure, direction, expected] of [
+    ["sortAnswerFalling", "desc", [2, 0, 1]],
+    ["sortAnswerRising", "asc", [1, 0, 2]],
+  ]) {
+    await expectOrder(
+      `sorting responses by a score, ${direction}`,
+      { measures: [measure], order: [[measure, direction]], filters: [byScore, deliveryOnly] },
+      expected
+    );
+  }
+  const german = { member: member("language"), values: [" DE "] };
+  const north = { member: embeddedMember(FIELDS_KEY), values: ["north"] };
+  for (const [label, join, conditions, expected] of [
+    ["a score out of the viewer's reach counts as missing", "all", [german], [0, 1, 2]],
+    ["an embedded condition keeps the scores it matches", "all", [north], [2, 0]],
+    ["either condition is enough", "any", [german, north], [2, 0, 1]],
+    ["a condition without a value matches nothing", "any", [{ ...german, values: [] }, north], [2, 0]],
+  ]) {
+    await expectOrder(
+      label,
+      {
+        measures: ["sortAnswerFalling"],
+        order: [["sortAnswerFalling", "desc"]],
+        filters: [byScore, deliveryOnly],
+        viewerAccess: { join, conditions },
+      },
+      expected
+    );
+  }
+  pass("a Dashboard Viewer's responses never sort by a score they may not read");
+
+  const embedded = ["sortEmbeddedMissing", "sortEmbeddedNumber", "sortEmbeddedText"];
+  await expectOrder(
+    "sorting responses by an embedded key",
+    {
+      measures: embedded,
+      order: [
+        [embedded[0], "asc"],
+        [embedded[1], "desc"],
+        [embedded[2], "desc"],
+      ],
+      filters: [{ member: member("sortKey"), operator: "notEquals", values: [FIELDS_KEY] }],
+    },
+    [1, 0, 2, 3]
+  );
+  pass("responses sort by a score their filter left out, and by an embedded key");
+
+  const token = createToken(environment, FIELDS_TENANT, { userId: "smoke-user" }, claims);
+  const { status, body } = await load(baseUrl, token, {
+    dimensions: ["id", "responseId", "fieldId", "fieldLabel", "valueText", "valueNumber", "valueDate"].map(
+      member
+    ),
+    filters: [{ member: member("responseId"), operator: "equals", values: [`${FIELDS_TENANT}-1`] }],
+  });
+  if (status !== 200 || body.data.length !== 3) {
+    fail(`reading a response's records returned HTTP ${status} ${JSON.stringify(body)}`);
+  }
+  pass("a response's records are read by its id");
 };
 
 const checkChartFields = async (environment, baseUrl) => {

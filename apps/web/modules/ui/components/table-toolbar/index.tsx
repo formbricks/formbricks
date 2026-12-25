@@ -10,12 +10,19 @@ import { FilterChipRow } from "./components/filter-chip-row";
 import { FilterMenu } from "./components/filter-menu";
 import { type TTableSettingsProps, TableSettingsPopover } from "./components/table-settings-popover";
 import { isSameSearch } from "./lib/search-sync";
-import type { TFilterProperty, TLockedFilters, TTableFilter } from "./lib/types";
+import type { TFilterProperty, TLockedFilters, TOpenFilters, TTableFilter } from "./lib/types";
 
 export type { TTableColumnSetting, TTableToggleSetting } from "./components/table-settings-popover";
 export { ListTable } from "./components/list-table";
 export { TableNoMatch } from "./components/table-no-match";
-export type { TFilterOption, TFilterProperty, TLockedFilters, TSortOption, TTableFilter } from "./lib/types";
+export type {
+  TFilterOption,
+  TFilterProperty,
+  TLockedFilters,
+  TOpenFilters,
+  TSortOption,
+  TTableFilter,
+} from "./lib/types";
 
 const SEARCH_DEBOUNCE_MS = 300;
 
@@ -84,6 +91,10 @@ export type TTableToolbarProps = {
     onOpen?: () => void;
     /** Filters set for everyone, shown locked before the person's own. */
     locked?: TLockedFilters;
+    /** Filters pinned for everyone whose values each person picks, shown between the two. */
+    openFilters?: TOpenFilters;
+    /** Clear all, where it does more than drop the person's own filters: put Open filters back too. */
+    onClearAll?: () => void;
     /**
      * Simple-first filtering: the Filter menu lists and searches every property, and a rule is added
      * and edited one at a time in a popover on its chip. Advanced filter stays for several rules at once.
@@ -180,7 +191,7 @@ export const TableToolbar = ({
 
   return (
     <div ref={rootRef} className={cn("flex flex-col gap-2", className)}>
-      <div className="flex min-h-8 items-center justify-between gap-3">
+      <div className="flex min-h-8 items-center justify-between gap-3 max-sm:flex-wrap">
         {selectionContent ? (
           <div className="flex min-w-0 items-center">{selectionContent}</div>
         ) : (
@@ -197,12 +208,13 @@ export const TableToolbar = ({
                 open={isFilterMenuOpen}
                 onOpenChange={setIsFilterMenuOpen}
                 locked={filter.locked}
+                openFilters={filter.openFilters}
               />
             )}
             {controls}
           </div>
         )}
-        <div className="flex shrink-0 items-center gap-3">
+        <div className="flex shrink-0 items-center gap-3 max-sm:shrink max-sm:flex-wrap">
           {countText && (
             <span
               className="text-sm whitespace-nowrap text-slate-500"
@@ -225,7 +237,9 @@ export const TableToolbar = ({
           simpleRules={simpleRules}
           draftProperty={draftProperty}
           onDraftClose={closeDraft}
+          onClearAll={filter.onClearAll ?? (() => onVisibleFiltersChange([]))}
           locked={filter.locked}
+          openFilters={filter.openFilters}
           disabled={isLoading}
         />
       )}

@@ -9,7 +9,8 @@ import { executeTenantScopedQuery } from "@/modules/ee/analysis/api/lib/cube-cli
 import { encodeFilterRule } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-rules";
 import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { getDatasetFieldMatcher } from "@/modules/ee/analysis/dashboards/lib/dataset-fields";
-import { authorizeDashboardRead, refuseUnlessDashboardDatasetReadable } from "../chart-data-operations";
+import { authorizeDashboardRead } from "../chart-data-operations";
+import { refuseUnlessDashboardDatasetReadable } from "../dashboard-read-access";
 import { listV3DashboardFilterValues } from "../filter-values-operations";
 import { ZV3DashboardFilterValuesQuery } from "../schemas";
 
@@ -27,6 +28,8 @@ vi.mock("../service", () => ({
   keepChartsOnPages: <TRow>(row: TRow) => row,
 }));
 vi.mock("../dashboard-read-access", () => ({
+  keepChartsOfReadableDatasets: vi.fn(<TRow>(row: TRow) => Promise.resolve(row)),
+  refuseUnlessDashboardDatasetReadable: vi.fn(),
   getReadablePageIdsCached: vi.fn((_access: unknown, _row: unknown, pageIds: string[]) =>
     Promise.resolve(new Set(pageIds))
   ),
@@ -36,15 +39,14 @@ vi.mock("@/modules/ee/dashboard-access/lib/viewer-data-access", () => ({
 }));
 vi.mock("../chart-data-operations", () => ({
   authorizeDashboardRead: vi.fn(),
-  refuseUnlessDashboardDatasetReadable: vi.fn(),
 }));
 vi.mock("@/app/api/v3/lib/operation-rate-limit", () => ({
   applyV3OperationRateLimit: vi.fn(() => Promise.resolve(null)),
   getV3RateLimitPrincipal: vi.fn(() => "clus000000000000000000001"),
   reserveV3OperationRateLimit: vi.fn(() => Promise.resolve({ settle: settleMock })),
 }));
-vi.mock("@/app/api/v3/charts/lib/data-operations", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/data-operations")>()),
+vi.mock("@/app/api/v3/charts/lib/query-run", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/query-run")>()),
   holdChartQuerySlot: vi.fn(async (_context: unknown, run: () => Promise<unknown>) => ({
     value: await run(),
   })),

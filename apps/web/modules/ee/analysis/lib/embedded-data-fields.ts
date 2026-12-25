@@ -110,16 +110,25 @@ const collectFilterMembers = (filters: unknown, into: Set<string>): void => {
   }
 };
 
+/** The fields a Response table's columns show (ADR-0119). */
+const collectColumnFields = (columns: unknown, into: Set<string>): void => {
+  if (!Array.isArray(columns)) return;
+  for (const column of columns) {
+    const field = (column as { field?: unknown } | null)?.field;
+    if (typeof field === "string") into.add(field);
+  }
+};
+
 /**
  * Every member a chart query names, wherever it names one: measures, dimensions, time dimensions,
- * filters (nested `and`/`or` included) and order. Filter values are never read, so a value that happens
+ * filters (nested `and`/`or` included) and order, and the fields of a Response table's columns. Filter values are never read, so a value that happens
  * to look like a member name is not mistaken for one. Read defensively: a stored query is JSON and could
  * hold anything.
  */
 export const collectQueryMemberNames = (query: unknown): Set<string> => {
   const members = new Set<string>();
   if (typeof query !== "object" || query === null) return members;
-  const { measures, dimensions, timeDimensions, filters, order } = query as Record<string, unknown>;
+  const { measures, dimensions, timeDimensions, filters, order, columns } = query as Record<string, unknown>;
   for (const list of [measures, dimensions]) {
     if (Array.isArray(list)) list.forEach((name) => typeof name === "string" && members.add(name));
   }
@@ -129,6 +138,7 @@ export const collectQueryMemberNames = (query: unknown): Set<string> => {
       if (typeof dimension === "string") members.add(dimension);
     }
   }
+  collectColumnFields(columns, members);
   collectFilterMembers(filters, members);
   if (Array.isArray(order)) {
     order.forEach((entry) => Array.isArray(entry) && typeof entry[0] === "string" && members.add(entry[0]));

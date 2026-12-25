@@ -183,6 +183,8 @@ paths:
     $ref: paths/api_v3_dashboards_{dashboardId}_charts_{chartId}_data.yml
   /api/v3/dashboards/{dashboardId}/filters/{filterId}/values:
     $ref: paths/api_v3_dashboards_{dashboardId}_filters_{filterId}_values.yml
+  /api/v3/dashboards/{dashboardId}/export:
+    $ref: paths/api_v3_dashboards_{dashboardId}_export.yml
   /api/v3/dashboards/{dashboardId}/filter-fields:
     $ref: paths/api_v3_dashboards_{dashboardId}_filter-fields.yml
   /api/v3/creatives:

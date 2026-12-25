@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { getOrganizationReportingTimeZone, runV3ChartQuery } from "@/app/api/v3/charts/lib/data-operations";
+import { runV3ChartQuery } from "@/app/api/v3/charts/lib/data-operations";
+import { getOrganizationReportingTimeZone } from "@/app/api/v3/charts/lib/query-run";
 import {
   refuseUnlessFeedbackDatasetAccess,
   requireDashboardsAccess,
@@ -38,7 +39,8 @@ vi.mock("./service", () => ({
   getDashboardChartsRow: vi.fn(),
   keepChartsOnPages: <TRow>(row: TRow) => row,
 }));
-vi.mock("./dashboard-read-access", () => ({
+vi.mock("./dashboard-read-access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./dashboard-read-access")>()),
   refuseUnlessDashboardOpenable: vi.fn(() => Promise.resolve(null)),
   getReadablePageIdsCached: vi.fn(() => Promise.resolve(new Set(["page"]))),
 }));
@@ -52,8 +54,14 @@ vi.mock("@/app/api/v3/lib/dashboards-access", () => ({
 }));
 vi.mock("@/app/api/v3/charts/lib/data-operations", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/data-operations")>()),
-  applyChartQueryRateLimit: vi.fn(() => Promise.resolve(null)),
   runV3ChartQuery: vi.fn(() => Promise.resolve(new Response("{}", { status: 200 }))),
+}));
+vi.mock("@/app/api/v3/charts/lib/dataset-fields", () => ({
+  loadDatasetChartFields: vi.fn(() => Promise.resolve(undefined)),
+}));
+vi.mock("@/app/api/v3/charts/lib/query-run", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/api/v3/charts/lib/query-run")>()),
+  applyChartQueryRateLimit: vi.fn(() => Promise.resolve(null)),
   getOrganizationReportingTimeZone: vi.fn(() => Promise.resolve("UTC")),
 }));
 vi.mock("@/modules/ee/analysis/dashboards/lib/dataset-fields", () => ({ getDatasetFieldMatcher: vi.fn() }));
@@ -188,6 +196,38 @@ describe("getV3DashboardChartData filters", () => {
   });
 });
 
+describe("a Response table no response can match", () => {
+  test("refuses a date range that is not valid with 422, as it does with rows", async () => {
+    vi.mocked(getDatasetFieldMatcher).mockResolvedValue(() => false);
+    vi.mocked(getDashboardChartsRow).mockResolvedValue({
+      id: "cldb000000000000000000001",
+      workspaceId: "clws000000000000000000001",
+      updatedAt: new Date(),
+      widgets: [
+        {
+          chart: {
+            id: chartId,
+            type: "response_table",
+            query: {
+              kind: "response_table",
+              columns: [{ type: "field", field: "FeedbackRecords.sourceName" }],
+            },
+            feedbackDirectoryId: "clds000000000000000000001",
+            updatedAt: new Date(),
+          },
+        },
+      ],
+    } as never);
+    const picked = { ...RULES, [`picks[${SCORE.id}]`]: "7" };
+
+    const response = await read({ ...picked, dateRange: "bogus" });
+    expect(response.status).toBe(422);
+    const body = (await response.json()) as { invalid_params: { name: string }[] };
+    expect(body.invalid_params[0].name).toBe("dateRange");
+    expect((await read({ ...picked, dateRange: "last 30 days" })).status).toBe(200);
+  });
+});
+
 describe("the dashboard's locked filters", () => {
   const row = (filters: unknown) => ({
     id: "cldb000000000000000000001",
@@ -268,6 +308,14 @@ describe("a pick on the response's topic (ENG-6989)", () => {
       ((await response.json()) as { data: { unfilterableFilters: unknown } }).data.unfilterableFilters
     ).toEqual([expect.objectContaining({ id: TOPIC.id })]);
     expect(runV3ChartQuery).not.toHaveBeenCalled();
+
+    // A sort or cursor is refused all the same, as it is where the chart runs.
+    const paged = await read({
+      [`filter[${TOPIC.id}]`]: encodeFilterRule(TOPIC),
+      [`picks[${TOPIC.id}]`]: "Login",
+      sortColumn: "nps",
+    });
+    expect(paged.status).toBe(422);
   });
 
   test("narrows the chart when its topic is the chart's own", async () => {
@@ -277,6 +325,67 @@ describe("a pick on the response's topic (ENG-6989)", () => {
     expect(vi.mocked(runV3ChartQuery).mock.calls[0][0].extraFilters).toEqual([
       { member: TOPIC.field, operator: "equals", values: ["Payments"] },
     ]);
+  });
+});
+
+describe("a person's Topic filter on Key drivers (ADR-0026, ENG-8565)", () => {
+  const field = "FeedbackRecords.responseTopic";
+  const TOPIC: TDashboardFilter = { id: "f4", field, operator: "equals", label: "Response topic" };
+  const CHANNEL: TDashboardFilter = {
+    id: "f5",
+    field: "FeedbackRecords.sourceName",
+    operator: "equals",
+    label: "Source",
+  };
+  const keyDrivers = (filters: unknown[] = []) =>
+    vi.mocked(getDashboardChartsRow).mockResolvedValue({
+      id: "cldb000000000000000000001",
+      workspaceId: "clws000000000000000000001",
+      updatedAt: new Date(),
+      filters,
+      widgets: [
+        {
+          chart: {
+            id: chartId,
+            type: "key_drivers",
+            query: { measures: ["FeedbackRecords.npsScore"], dimensions: [field] },
+            feedbackDirectoryId: "clds000000000000000000001",
+            updatedAt: new Date(),
+          },
+        },
+      ],
+    } as never);
+  const pickBoth = () =>
+    read({
+      [`filter[${TOPIC.id}]`]: encodeFilterRule(TOPIC),
+      [`picks[${TOPIC.id}]`]: "Billing",
+      [`filter[${CHANNEL.id}]`]: encodeFilterRule(CHANNEL),
+      [`picks[${CHANNEL.id}]`]: "Web",
+    });
+
+  test("is left out and handed on to highlight, while the other filters apply", async () => {
+    keyDrivers();
+    expect((await pickBoth()).status).toBe(200);
+
+    const [input] = vi.mocked(runV3ChartQuery).mock.calls[0];
+    expect(input.extraFilters).toEqual([{ member: CHANNEL.field, operator: "equals", values: ["Web"] }]);
+    expect(input.ignoredTopicFilters?.filters.map(({ id }) => id)).toEqual([TOPIC.id]);
+    expect(input.ignoredTopicFilters?.picks[TOPIC.id]).toEqual(["Billing"]);
+  });
+
+  test("goes unmentioned while nothing is picked in it", async () => {
+    keyDrivers();
+    await read({ [`filter[${TOPIC.id}]`]: encodeFilterRule(TOPIC) });
+    expect(vi.mocked(runV3ChartQuery).mock.calls[0][0].ignoredTopicFilters?.filters).toEqual([]);
+  });
+
+  test("still applies when an editor locked it", async () => {
+    keyDrivers([{ ...TOPIC, id: "clfi000000000000000000001", values: ["Payments"] }]);
+    expect((await read({})).status).toBe(200);
+
+    const [input] = vi.mocked(runV3ChartQuery).mock.calls[0];
+    expect(input.extraFilters).toEqual([{ member: field, operator: "equals", values: ["Payments"] }]);
+    expect(input.ignoredTopicFilters?.filters).toEqual([]);
   });
 });
 

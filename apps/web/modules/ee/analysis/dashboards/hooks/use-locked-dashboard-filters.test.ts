@@ -12,6 +12,7 @@ import {
   replaceDashboard,
 } from "@/modules/ee/analysis/lib/api-client";
 import type { TDashboardFilterState } from "../lib/dashboard-filter-state";
+import { useDashboardFiltersWrite } from "./use-dashboard-filters-write";
 import { useLockedDashboardFilters } from "./use-locked-dashboard-filters";
 
 vi.mock("react-i18next", () => {
@@ -33,6 +34,7 @@ const dashboard: TAppDashboard = {
   name: "Board",
   updatedAt: "2026-01-01T00:00:00.000Z",
   filters: [],
+  openFilters: [],
   pages: [],
   widgets: [],
 };
@@ -58,8 +60,7 @@ const setup = () => {
         fieldLabel: () => "Source",
         onPersonalFiltersChange,
         canEdit: true,
-        beginWrite,
-        endWrite,
+        write: useDashboardFiltersWrite({ dashboard, beginWrite, endWrite }),
       }),
     { wrapper }
   );
@@ -106,6 +107,32 @@ describe("useLockedDashboardFilters: locking the person's own filters", () => {
 
     expect(onPersonalFiltersChange).not.toHaveBeenCalled();
     expect(endWrite).toHaveBeenCalledTimes(1);
-    expect(toast.error).toHaveBeenCalledWith("workspace.analysis.dashboards.locked_filters_stale");
+    expect(toast.error).toHaveBeenCalledWith("workspace.analysis.dashboards.dashboard_filters_stale");
   });
+});
+
+test("undoing Unlock all keeps a filter locked meanwhile", async () => {
+  const locked = (id: string) => ({ ...ownFilter, id, label: "Source" });
+  const board = { ...dashboard, filters: [locked("a"), locked("b")] };
+  const save = vi.fn().mockResolvedValue(true);
+  const { result } = renderHook(() =>
+    useLockedDashboardFilters({
+      dashboard: board,
+      personalFilters: [],
+      fieldLabel: () => "Source",
+      onPersonalFiltersChange: vi.fn(),
+      canEdit: true,
+      write: { save, isSaving: false },
+    })
+  );
+
+  await act(() => result.current.unlockAllFilters());
+  const [, , undo] = save.mock.lastCall as [unknown, string, { onClick: () => void }];
+  act(() => undo.onClick());
+
+  const [restore] = save.mock.lastCall as [(current: Pick<TAppDashboard, "filters">) => unknown];
+  expect(restore({ filters: [locked("new")] })).toEqual({
+    filters: [locked("a"), locked("b"), locked("new")],
+  });
+  expect(restore({ filters: [locked("a")] })).toEqual({ filters: [locked("b"), locked("a")] });
 });

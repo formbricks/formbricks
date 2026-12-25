@@ -1,0 +1,36 @@
+type: object
+description: A question of the Feedback Dataset an answer column of a Response table may name.
+required:
+  - id
+  - label
+  - answerType
+  - surveyNames
+properties:
+  id:
+    type: string
+    description: The question's id, for the column's `questionIds`.
+    example: q_comment
+  label:
+    type: string
+    description: The question as respondents read it, in the survey's default language.
+    example: What could we do better?
+  answerType:
+    type: string
+    description: One column holds questions of one answer type.
+    enum:
+      - text
+      - nps
+      - csat
+      - ces
+      - rating
+      - date
+      - choice
+      - multi
+      - matrix
+      - ranking
+  surveyNames:
+    type: array
+    description: The surveys that ask it.
+    items:
+      type: string
+additionalProperties: false

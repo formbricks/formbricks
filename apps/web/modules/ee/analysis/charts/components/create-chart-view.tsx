@@ -3,15 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import {
-  type ChartQueryState,
-  IDLE_CHART_QUERY_STATE,
-} from "@/modules/ee/analysis/charts/components/advanced-chart-builder";
 import { ChartBuilderBody } from "@/modules/ee/analysis/charts/components/chart-builder-body";
 import { ChartDialogFooter } from "@/modules/ee/analysis/charts/components/chart-dialog-footer";
 import { ChartDialogLoadingView } from "@/modules/ee/analysis/charts/components/chart-dialog-loading-view";
 import { ChartLoadErrorDialog } from "@/modules/ee/analysis/charts/components/chart-load-error-dialog";
 import { NoFeedbackDirectoryAlert } from "@/modules/ee/analysis/charts/components/no-feedback-directory-alert";
+import {
+  type ChartQueryState,
+  IDLE_CHART_QUERY_STATE,
+} from "@/modules/ee/analysis/charts/hooks/use-chart-auto-run";
 import { useChartDialog } from "@/modules/ee/analysis/charts/hooks/use-chart-dialog";
 import { useChartDirtyState } from "@/modules/ee/analysis/charts/hooks/use-chart-dirty-state";
 import { DEFAULT_CHART_TYPE } from "@/modules/ee/analysis/charts/lib/chart-types";
@@ -74,6 +74,7 @@ export function CreateChartView({
     isSaving,
     selectedDirectoryId,
     handleClose,
+    handleDraftChange,
   } = useChartDialog({
     open,
     onOpenChange,
@@ -190,6 +191,7 @@ export function CreateChartView({
                 onChartTypeSelect={handleChartTypeChange}
                 onChartGenerated={handleChartGenerated}
                 onQueryStateChange={setQueryState}
+                onDraftChange={handleDraftChange}
                 queryState={queryState}
                 isLoadingChart={isLoadingChart}
                 chartLoadError={chartLoadError}

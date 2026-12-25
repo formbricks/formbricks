@@ -14,11 +14,12 @@ import {
   setDateQuickFilter,
   toggleQuickFilterValue,
 } from "../lib/filter-state";
-import { lockedFilterAsShown, quickFilterAsRule, ruleAsQuickFilter } from "../lib/simple-rule";
-import type { TFilterProperty, TLockedFilters, TTableFilter } from "../lib/types";
+import { isSameValues, lockedFilterAsShown, quickFilterAsRule, ruleAsQuickFilter } from "../lib/simple-rule";
+import type { TFilterProperty, TLockedFilters, TOpenFilters, TTableFilter } from "../lib/types";
 import { DateFilterEditor } from "./date-filter-editor";
 import { FilterChip } from "./filter-chip";
 import { FilterValueList } from "./filter-value-list";
+import { OpenFilterChip } from "./open-filter-chip";
 import { RuleFilterChip } from "./rule-filter-chip";
 
 /** One quick filter's chip, whose body reopens that filter's values in place. */
@@ -171,7 +172,9 @@ export const FilterChipRow = ({
   simpleRules,
   draftProperty,
   onDraftClose,
+  onClearAll,
   locked,
+  openFilters,
   disabled,
 }: Readonly<{
   properties: readonly TFilterProperty[];
@@ -183,7 +186,9 @@ export const FilterChipRow = ({
   simpleRules?: boolean;
   draftProperty?: TFilterProperty;
   onDraftClose?: () => void;
+  onClearAll: () => void;
   locked?: TLockedFilters;
+  openFilters?: TOpenFilters;
   disabled?: boolean;
 }>) => {
   const { t } = useTranslation();
@@ -191,7 +196,14 @@ export const FilterChipRow = ({
 
   const lockedFilters = locked?.filters ?? [];
   const lockedForYou = locked?.forYou ?? [];
-  if (filters.length === 0 && lockedFilters.length === 0 && lockedForYou.length === 0 && !draftProperty) {
+  const pinned = openFilters?.filters ?? [];
+  const sharedCount = lockedFilters.length + lockedForYou.length + pinned.length;
+  const hasOwn = filters.length > 0 || Boolean(draftProperty);
+  // Something to clear: a filter of their own, or an Open one that is not at its defaults.
+  const canClear =
+    filters.length > 0 ||
+    pinned.some(({ filter, defaultValues }) => !isSameValues(filter.values, defaultValues));
+  if (sharedCount === 0 && !hasOwn) {
     return null;
   }
 
@@ -235,9 +247,21 @@ export const FilterChipRow = ({
             </li>
           );
         })}
-        {lockedFilters.length + lockedForYou.length > 0 && (filters.length > 0 || draftProperty) && (
-          <li aria-hidden="true" className="mx-0.5 h-5 w-px bg-slate-300" />
-        )}
+        {openFilters?.filters.map((openFilter) => (
+          <li key={`open-${openFilter.id}`} className="max-w-full">
+            <OpenFilterChip
+              openFilter={openFilter}
+              hint={openFilters.hint}
+              disabled={disabled}
+              onChange={(values) => openFilters.onChange(openFilter.id, values)}
+              onRemove={openFilters.onRemove && (() => openFilters.onRemove?.(openFilter.id))}
+              onMakeDefault={
+                openFilters.onMakeDefault && ((values) => openFilters.onMakeDefault?.(openFilter.id, values))
+              }
+            />
+          </li>
+        ))}
+        {sharedCount > 0 && hasOwn && <li aria-hidden="true" className="mx-0.5 h-5 w-px bg-slate-300" />}
         {filters.map((filter, index) => {
           const property = propertyById.get(filter.property);
           if (!property) return null;
@@ -327,10 +351,10 @@ export const FilterChipRow = ({
           </button>
         </li>
       </ul>
-      {filters.length > 0 && (
+      {canClear && (
         <button
           type="button"
-          onClick={() => onFiltersChange([])}
+          onClick={onClearAll}
           disabled={disabled}
           className="h-7 shrink-0 rounded-md px-2 text-xs font-medium text-slate-800 hover:bg-white focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
           {t("common.clear_all")}

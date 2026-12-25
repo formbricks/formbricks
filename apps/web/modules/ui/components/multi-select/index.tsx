@@ -70,6 +70,8 @@ interface MultiSelectProps<T extends string, K extends TOption<T>["value"][]> {
   /** The input's id and label, for a field with a visible `<label>`. */
   inputId?: string;
   ariaLabelledBy?: string;
+  /** The input's accessible name. cmdk labels its input itself, over an `ariaLabelledBy`. */
+  label?: string;
   /** Shows the chips alone: no input, no remove buttons. */
   readOnly?: boolean;
   /**
@@ -96,6 +98,7 @@ export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
     maxSelected,
     inputId,
     ariaLabelledBy,
+    label,
     readOnly = false,
     emptyMessage,
   } = props;
@@ -331,18 +334,26 @@ export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
     const updatePosition = () => {
       if (!containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
+      // Inside a popover the list is placed relative to it, since a popover is moved by a transform.
+      const popover = containerRef.current
+        .closest("[data-radix-popper-content-wrapper]")
+        ?.getBoundingClientRect();
       setPosition({
-        top: rect.bottom,
-        left: rect.left,
+        top: rect.bottom - (popover?.top ?? 0),
+        left: rect.left - (popover?.left ?? 0),
         width: rect.width,
       });
     };
 
     updatePosition();
+    // The field grows when its chips wrap, and the list would then cover the input.
+    const sizeObserver = new ResizeObserver(updatePosition);
+    sizeObserver.observe(containerRef.current);
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", updatePosition, true);
 
     return () => {
+      sizeObserver.disconnect();
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", updatePosition, true);
     };
@@ -358,6 +369,7 @@ export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
 
   return (
     <Command
+      label={label}
       onKeyDown={handleKeyDown}
       // We filter options ourselves via `selectableOptions` (keyed off `inputValue`). cmdk's built-in
       // filter double-filters the already-pruned list and goes stale on backspace — options removed by

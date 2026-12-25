@@ -1,0 +1,27 @@
+type: object
+description: >-
+  A Big number's change against an earlier period, for a chart whose `config.compareWith` is set: what the
+  chart's first measure was over `earlierPeriod`, under the same filters and the same access as `rows`.
+  Left out for every other chart, and when there is no date range to move ("all time").
+required:
+  - compareWith
+  - earlierValue
+  - earlierPeriod
+  - currentPeriod
+  - timeZone
+properties:
+  compareWith:
+    type: string
+    enum: [previousPeriod, samePeriodLastYear]
+  earlierValue:
+    type: [number, "null"]
+    description: The measure's value over `earlierPeriod`; `null` when nothing was collected then.
+  earlierPeriod:
+    $ref: ./ChartPeriod.yml
+  currentPeriod:
+    $ref: ./ChartPeriod.yml
+  timeZone:
+    type: string
+    description: The organization's display time zone, which both periods are cut in.
+    example: Europe/Berlin
+additionalProperties: false

@@ -92,11 +92,14 @@ const CONTRACT_IDS = {
   CONTACT_DIRECTORY_UNLINK: "clctcontactdirunlink0001",
   DATASET: "clctdataset0000000000001",
   CHART_READ: "clctchartread00000000001",
+  OPEN_FILTER: "clctopenfilter0000000001",
   CHART_PATCH: "clctchartpatch0000000001",
   CHART_DELETE: "clctchartdelete000000001",
   CHART_DUPLICATE: "clctchartduplicate000001",
   CHART_WIDGET_ADD: "clctchartwidgetadd000001",
   CHART_REPOINT: "clctchartrepoint00000001",
+  CHART_RESPONSE_TABLE: "clctchartresptable000001",
+  CHART_KEY_DRIVERS: "clctchartkeydrivers00001",
   DASHBOARD_READ: "clctdashboardread0000001",
   DASHBOARD_RENAME: "clctdashboardrename00001",
   DASHBOARD_DELETE: "clctdashboarddelete00001",
@@ -106,6 +109,7 @@ const CONTRACT_IDS = {
   DASHBOARD_FILTER: "clctdashboardfilter00001",
   DASHBOARD_LOCKED_FILTER: "clctdashboardlocked00001",
   WIDGET_READ: "clctwidgetread0000000001",
+  WIDGET_KEY_DRIVERS: "clctwidgetkeydrivers0001",
   WIDGET_REPLACE: "clctwidgetreplace0000001",
   WIDGET_PATCH: "clctwidgetpatch000000001",
   WIDGET_DELETE: "clctwidgetdelete00000001",
@@ -848,19 +852,33 @@ async function seedDashboards(organizationId: string): Promise<void> {
     },
   });
 
+  const countBySource = {
+    type: "bar" as const,
+    query: { measures: ["FeedbackRecords.count"], dimensions: ["FeedbackRecords.sourceType"] },
+  };
+  // The two types whose data carries a part of its own: `table` (ENG-8564) and `keyDrivers` (ENG-8565).
+  const responseTable = {
+    type: "response_table" as const,
+    query: { columns: [{ id: "date", type: "field", field: "FeedbackRecords.collectedAt" }] } as object,
+  };
+  const keyDrivers = {
+    type: "key_drivers" as const,
+    query: { measures: ["FeedbackRecords.npsScore"], dimensions: ["FeedbackRecords.responseTopic"] },
+  };
   const charts = [
-    [CONTRACT_IDS.CHART_READ, "Contract fixture — chart read"],
-    [CONTRACT_IDS.CHART_PATCH, "Contract fixture — chart patch"],
-    [CONTRACT_IDS.CHART_DELETE, "Contract fixture — chart delete"],
-    [CONTRACT_IDS.CHART_DUPLICATE, "Contract fixture — chart duplicate"],
-    [CONTRACT_IDS.CHART_WIDGET_ADD, "Contract fixture — chart widget add"],
-    [CONTRACT_IDS.CHART_REPOINT, "Contract fixture — chart repoint"],
+    [CONTRACT_IDS.CHART_READ, "Contract fixture — chart read", countBySource],
+    [CONTRACT_IDS.CHART_PATCH, "Contract fixture — chart patch", countBySource],
+    [CONTRACT_IDS.CHART_DELETE, "Contract fixture — chart delete", countBySource],
+    [CONTRACT_IDS.CHART_DUPLICATE, "Contract fixture — chart duplicate", countBySource],
+    [CONTRACT_IDS.CHART_WIDGET_ADD, "Contract fixture — chart widget add", countBySource],
+    [CONTRACT_IDS.CHART_REPOINT, "Contract fixture — chart repoint", countBySource],
+    [CONTRACT_IDS.CHART_RESPONSE_TABLE, "Contract fixture — chart response table", responseTable],
+    [CONTRACT_IDS.CHART_KEY_DRIVERS, "Contract fixture — chart key drivers", keyDrivers],
   ] as const;
-  for (const [id, name] of charts) {
+  for (const [id, name, content] of charts) {
     const fields = {
       name,
-      type: "bar" as const,
-      query: { measures: ["FeedbackRecords.count"], dimensions: ["FeedbackRecords.sourceType"] },
+      ...content,
       config: {},
       workspaceId: SEED_IDS.WORKSPACE,
       feedbackDirectoryId: CONTRACT_IDS.DATASET,
@@ -875,7 +893,10 @@ async function seedDashboards(organizationId: string): Promise<void> {
       CONTRACT_IDS.DASHBOARD_READ,
       "Contract fixture — dashboard read",
       [CONTRACT_IDS.PAGE_READ],
-      [[CONTRACT_IDS.WIDGET_READ, CONTRACT_IDS.CHART_READ]],
+      [
+        [CONTRACT_IDS.WIDGET_READ, CONTRACT_IDS.CHART_READ],
+        [CONTRACT_IDS.WIDGET_KEY_DRIVERS, CONTRACT_IDS.CHART_KEY_DRIVERS],
+      ],
     ],
     [CONTRACT_IDS.DASHBOARD_RENAME, "Contract fixture — dashboard rename", [CONTRACT_IDS.PAGE_RENAME], []],
     [
@@ -1631,6 +1652,19 @@ async function main(): Promise<void> {
       },
       // Charts and dashboards (ENG-6596). Layouts are pinned to free grid cells: a generated one is as
       // likely to overlap a seeded widget, which only ever exercises the documented 422.
+      // A big number against an earlier period, so the 200 carries `comparison` (ENG-8562).
+      previewChartV3: {
+        body: {
+          type: "big_number",
+          query: { measures: ["FeedbackRecords.npsScore"] },
+          config: { compareWith: "previousPeriod" },
+          dateRange: "last 30 days",
+        },
+      },
+      getChartDataV3: { path: { chartId: CONTRACT_IDS.CHART_RESPONSE_TABLE } },
+      getDashboardChartDataV3: {
+        path: { dashboardId: CONTRACT_IDS.DASHBOARD_READ, chartId: CONTRACT_IDS.CHART_KEY_DRIVERS },
+      },
       updateChartV3: { path: { chartId: CONTRACT_IDS.CHART_PATCH } },
       deleteChartV3: { path: { chartId: CONTRACT_IDS.CHART_DELETE } },
       duplicateChartV3: {
@@ -1647,6 +1681,15 @@ async function main(): Promise<void> {
         body: {
           name: "Contract fixture — dashboard replaced",
           expectedUpdatedAt: CONTRACT_FIXTURE_UPDATED_AT.toISOString(),
+          openFilters: [
+            {
+              id: CONTRACT_IDS.OPEN_FILTER,
+              field: "FeedbackRecords.sourceName",
+              operator: "equals",
+              label: "Source",
+              values: [],
+            },
+          ],
           widgets: [{ widgetId: CONTRACT_IDS.WIDGET_REPLACE, layout: { x: 0, y: 0, w: 6, h: 4 }, order: 0 }],
         },
       },

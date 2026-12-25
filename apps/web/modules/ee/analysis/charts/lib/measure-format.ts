@@ -5,7 +5,8 @@ import { getFieldById } from "@/modules/ee/analysis/lib/schema-definition";
  * measure prints the same way on a tile, a bar label, a tooltip and an axis.
  *
  * - `integer`: NPS score, a whole number on −100…100 ("−18", never "−18.07").
- * - `percent`: CSAT score, stored as 0…100 and printed as a share ("58 %" in de-DE, "58%" in en-US).
+ * - `percent`: CSAT score and the NPS and CSAT shares, stored as 0…100 and printed as a share
+ *   ("58 %" in de-DE, "58%" in en-US).
  * - `decimal`: averages, one decimal ("3,5").
  * - `count`: record counts, whole numbers with the locale's thousands separator ("1,234").
  * - `default`: anything we know nothing about, e.g. a measure on an imported field — up to two
@@ -13,7 +14,15 @@ import { getFieldById } from "@/modules/ee/analysis/lib/schema-definition";
  */
 export type TMeasureFormat = "integer" | "percent" | "decimal" | "count" | "default";
 
-const PERCENT_SCORE_MEASURES = new Set(["FeedbackRecords.csatScore"]);
+const PERCENT_SCORE_MEASURES = new Set([
+  "FeedbackRecords.csatScore",
+  "FeedbackRecords.npsPromoterPercent",
+  "FeedbackRecords.npsPassivePercent",
+  "FeedbackRecords.npsDetractorPercent",
+  "FeedbackRecords.csatSatisfiedPercent",
+  "FeedbackRecords.csatNeutralPercent",
+  "FeedbackRecords.csatDissatisfiedPercent",
+]);
 const INTEGER_SCORE_MEASURES = new Set(["FeedbackRecords.npsScore"]);
 
 export const getMeasureFormat = (measureId: string | undefined): TMeasureFormat => {
@@ -34,13 +43,17 @@ const toFiniteNumber = (value: unknown): number | null => {
 };
 
 const formatterCache = new Map<string, Intl.NumberFormat>();
-const getFormatter = (locale: string | undefined, format: TMeasureFormat): Intl.NumberFormat => {
+const getFormatter = (
+  locale: string | undefined,
+  format: TMeasureFormat | "percentCell"
+): Intl.NumberFormat => {
   const cacheKey = `${locale ?? ""}|${format}`;
   let formatter = formatterCache.get(cacheKey);
   if (!formatter) {
-    const optionsByFormat: Record<TMeasureFormat, Intl.NumberFormatOptions> = {
+    const optionsByFormat: Record<typeof format, Intl.NumberFormatOptions> = {
       integer: { maximumFractionDigits: 0 },
       percent: { style: "percent", maximumFractionDigits: 0 },
+      percentCell: { style: "percent", maximumFractionDigits: 2 },
       decimal: { minimumFractionDigits: 1, maximumFractionDigits: 1 },
       count: { maximumFractionDigits: 0 },
       default: { maximumFractionDigits: 2 },
@@ -73,6 +86,20 @@ export const formatMeasureValue = (
   const format = getMeasureFormat(measureId);
   const formatter = getFormatter(locale, format);
   return formatter.format(format === "percent" ? num / 100 : num);
+};
+
+/**
+ * A percentage for a data table, with its sign and the decimals a table keeps ("72.58%"). Undefined for
+ * every other measure and for a missing value, so the caller's own cell format applies.
+ */
+export const formatPercentTableCell = (
+  measureId: string,
+  value: unknown,
+  locale: string | undefined
+): string | undefined => {
+  const num = toFiniteNumber(value);
+  if (num === null || getMeasureFormat(measureId) !== "percent") return undefined;
+  return getFormatter(locale, "percentCell").format(num / 100);
 };
 
 /**

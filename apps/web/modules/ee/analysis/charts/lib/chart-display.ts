@@ -1,4 +1,5 @@
-import type { TChartConfig } from "@formbricks/types/analysis";
+import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
+import { canCompare } from "@/modules/ee/analysis/lib/comparison-period";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 
 export type TBarOrientation = NonNullable<TChartConfig["barOrientation"]>;
@@ -28,16 +29,24 @@ export const supportsBarLayout = (chartType: TChartType | undefined): boolean =>
 export const supportsEmptyValues = (chartType: TChartType | undefined): boolean =>
   chartType === "bar" || chartType === "area" || chartType === "pie" || chartType === "matrix";
 
+/** Only a big number has the one value an earlier period can be set against (ENG-8562). */
+export const supportsComparison = (chartType: TChartType | undefined): boolean => chartType === "big_number";
+
+/** Only Key drivers leaves out a group with too few answers (ENG-8565). */
+const supportsMinimumAnswers = (chartType: TChartType | undefined): boolean => chartType === "key_drivers";
+
 /**
- * Whether a chart type has any display setting at all. The settings strip under the preview is only
- * rendered when it would hold something, so it never appears as an empty band.
+ * Whether a chart type has any display setting in the strip under the preview, which is only rendered when it
+ * would hold something, so it never appears as an empty band. The minimum of a Key drivers chart sits with its
+ * score and grouping instead.
  */
 export const hasChartDisplaySettings = (chartType: TChartType | undefined): boolean =>
   supportsBarOrientation(chartType) ||
   supportsPieDisplay(chartType) ||
   supportsAreaDisplay(chartType) ||
   supportsMatrixDisplay(chartType) ||
-  supportsEmptyValues(chartType);
+  supportsEmptyValues(chartType) ||
+  supportsComparison(chartType);
 
 /**
  * Big Number shows a single snapshot value and Pie shows composition at a point in time — bucketing
@@ -52,7 +61,7 @@ export const hasChartDisplaySettings = (chartType: TChartType | undefined): bool
  * (the filters panel only supports absolute dates).
  */
 export const supportsTimeGrouping = (chartType: TChartType | undefined): boolean =>
-  chartType !== "big_number" && chartType !== "pie" && chartType !== "matrix";
+  chartType === undefined || chartType === "area" || chartType === "bar";
 
 /**
  * Resolves the display settings a chart renders with. Charts saved before these settings
@@ -95,11 +104,13 @@ const keepIf = <K extends keyof TChartConfig>(
 /**
  * Config to persist for a chart type: settings that the type does not support are dropped
  * rather than saved as dead values, so switching a bar chart to a pie chart doesn't keep a
- * stale orientation around to surprise whoever switches it back.
+ * stale orientation around to surprise whoever switches it back. A comparison goes too when the query has
+ * no date range to compare: the builder shows it as off.
  */
 export const sanitizeChartDisplay = (
   config: TChartConfig | null | undefined,
-  chartType: TChartType | undefined
+  chartType: TChartType | undefined,
+  query: TChartQuery | undefined
 ): TChartConfig => {
   const {
     barOrientation,
@@ -111,6 +122,8 @@ export const sanitizeChartDisplay = (
     matrixTranspose: _matrixTranspose,
     stacked,
     showEmptyValues,
+    compareWith,
+    minimumAnswers,
     ...rest
   } = config ?? {};
 
@@ -122,5 +135,7 @@ export const sanitizeChartDisplay = (
     ...(supportsMatrixDisplay(chartType) ? pickMatrixDisplay(config ?? {}) : {}),
     ...keepIf(supportsBarLayout(chartType), "stacked", stacked),
     ...keepIf(supportsEmptyValues(chartType), "showEmptyValues", showEmptyValues),
+    ...keepIf(supportsComparison(chartType) && canCompare(query), "compareWith", compareWith),
+    ...keepIf(supportsMinimumAnswers(chartType), "minimumAnswers", minimumAnswers),
   };
 };

@@ -53,6 +53,9 @@ export type TChartQuery = z.infer<typeof ZChartQuery>;
 
 // ── Chart visualization config (stored as JSON in Chart.config) ─────────────
 
+/** The highest minimum number of answers a Key drivers chart may ask of a Topic. */
+export const MAX_KEY_DRIVERS_MINIMUM_ANSWERS = 10_000;
+
 export const ZChartConfig = z.object({
   /** Bar charts only: bars run up from the category axis ("vertical", default) or across it. */
   barOrientation: z.enum(["vertical", "horizontal"]).optional(),
@@ -68,6 +71,10 @@ export const ZChartConfig = z.object({
   matrixShowTotals: z.boolean().optional(),
   /** Matrix charts only: swap rows and columns on screen. The query is unchanged (default false). */
   matrixTranspose: z.boolean().optional(),
+  /** Big numbers only: the earlier period the value is compared with. Absent shows no comparison (ENG-8562). */
+  compareWith: z.enum(["previousPeriod", "samePeriodLastYear"]).optional(),
+  /** Key drivers only: how many answers to the score a Topic needs to be shown (default 30, ENG-8565). */
+  minimumAnswers: z.number().int().min(1).max(MAX_KEY_DRIVERS_MINIMUM_ANSWERS).optional(),
   colors: z.array(z.string()).optional(),
   xAxisLabel: z.string().optional(),
   yAxisLabel: z.string().optional(),

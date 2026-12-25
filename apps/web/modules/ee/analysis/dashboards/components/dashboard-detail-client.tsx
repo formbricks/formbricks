@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { CreateChartDialog } from "@/modules/ee/analysis/charts/components/create-chart-dialog";
+import { TopicPickProvider } from "@/modules/ee/analysis/charts/components/topic-pick";
 import { ListLoadError } from "@/modules/ee/analysis/components/list-load-error";
 import {
   AccessButton,
@@ -24,6 +25,7 @@ import { StaleDashboardDialog } from "@/modules/ee/analysis/dashboards/component
 import type { TDashboardDateFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-date-filter";
 import type { TDashboardFilterState } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-state";
 import { EDIT_HOTKEY } from "@/modules/ee/analysis/dashboards/lib/edit-hotkey";
+import type { TOpenFilterPicks } from "@/modules/ee/analysis/dashboards/lib/open-filter-picks";
 import type { TAppDashboard } from "@/modules/ee/analysis/lib/api-client";
 import { chartKeys, dashboardKeys } from "@/modules/ee/analysis/lib/query";
 import { GoBackButton } from "@/modules/ui/components/go-back-button";
@@ -32,12 +34,16 @@ import { DashboardViewAsContext } from "../hooks/dashboard-view-as";
 import { useBlockHeights } from "../hooks/use-block-heights";
 import { useDashboard } from "../hooks/use-dashboard";
 import { useDashboardEditor } from "../hooks/use-dashboard-editor";
+import { useDashboardFiltersWrite } from "../hooks/use-dashboard-filters-write";
 import { useDashboardToolbarFilters } from "../hooks/use-dashboard-toolbar-filters";
 import { useDashboardViewFilters } from "../hooks/use-dashboard-view-filters";
 import { useDashboardViewModeWrites } from "../hooks/use-dashboard-view-mode-writes";
 import { useDashboardViewerAccessMatch } from "../hooks/use-dashboard-viewer-access-match";
+import { useDownloadDashboard } from "../hooks/use-download-dashboard";
 import { useEditHotkey } from "../hooks/use-edit-hotkey";
 import { useLockedDashboardFilters } from "../hooks/use-locked-dashboard-filters";
+import { useOpenDashboardFilters } from "../hooks/use-open-dashboard-filters";
+import { useTopicPicker } from "../hooks/use-topic-picker";
 import { useViewWrites } from "../hooks/use-view-writes";
 
 interface DashboardDetailClientProps {
@@ -47,6 +53,8 @@ interface DashboardDetailClientProps {
   storedDateFilter: TDashboardDateFilter | null;
   /** The filters persisted in this dashboard's cookie; filters pinned in the URL win over them. */
   storedFilters: TDashboardFilterState[];
+  /** What this person changed in the Open filters, remembered and pinned the same way. */
+  storedOpenPicks: TOpenFilterPicks;
   directories: { id: string; name: string }[];
   isReadOnly: boolean;
   isAIAvailable: boolean;
@@ -125,6 +133,7 @@ function DashboardDetailView({
   dashboard,
   storedDateFilter,
   storedFilters,
+  storedOpenPicks,
   directories,
   isReadOnly,
   isAIAvailable,
@@ -140,6 +149,8 @@ function DashboardDetailView({
     dashboardId: dashboard.id,
     storedDateFilter,
     storedFilters,
+    storedOpenPicks,
+    openFilters: dashboard.openFilters,
     isViewingAs: viewAsMember !== null,
   });
 
@@ -198,18 +209,40 @@ function DashboardDetailView({
     dashboardId: dashboard.id,
     datasetIds,
     filters: viewFilters.filters,
+    personalFilters: viewFilters.personalFilters,
+    openFilters: dashboard.openFilters,
     dateRange: viewFilters.dateRange,
     onFiltersChange: viewFilters.handleFiltersChange,
   });
 
-  const lockedFilters = useLockedDashboardFilters({
+  const canEdit = !isReadOnly;
+  const filtersWrite = useDashboardFiltersWrite({
     dashboard,
-    personalFilters: viewFilters.filters,
-    fieldLabel: toolbar.fieldLabel,
-    onPersonalFiltersChange: viewFilters.handleFiltersChange,
-    canEdit: !isReadOnly,
     beginWrite: beginViewWrite,
     endWrite: endViewWrite,
+  });
+  const lockedFilters = useLockedDashboardFilters({
+    dashboard,
+    personalFilters: viewFilters.personalFilters,
+    fieldLabel: toolbar.fieldLabel,
+    onPersonalFiltersChange: viewFilters.handleFiltersChange,
+    canEdit,
+    write: filtersWrite,
+  });
+  const openFilters = useOpenDashboardFilters({
+    dashboard,
+    viewFilters,
+    properties: toolbar.allProperties,
+    fieldLabel: toolbar.fieldLabel,
+    canEdit,
+    write: filtersWrite,
+  });
+
+  const topicPicker = useTopicPicker(viewFilters, editor.isEditing);
+  const { download, isDownloading } = useDownloadDashboard({
+    dashboardId: dashboard.id,
+    dateRange: viewFilters.dateRange,
+    filters: viewFilters.filters,
   });
 
   // The filter bar acts on the dashboard's charts, on every page; the grid shows the selected page.
@@ -246,6 +279,8 @@ function DashboardDetailView({
               hasChanges={editor.hasChanges}
               isReadOnly={isReadOnly}
               onRefresh={refreshCharts}
+              onDownload={download}
+              isDownloading={isDownloading}
               onAddChart={() => setIsAddChartsOpen(true)}
               onAddBlock={editor.handleAddBlock}
               editHotkey={EDIT_HOTKEY}
@@ -285,34 +320,38 @@ function DashboardDetailView({
         <DashboardFilterToolbar
           toolbar={toolbar}
           lockedFilters={lockedFilters}
+          openFilters={openFilters}
+          onClearFilters={viewFilters.clearFilters}
           viewerAccess={dashboard.viewerAccess}
           dateFilter={viewFilters.dateFilter}
           onDateFilterChange={viewFilters.handleDateFilterChange}
         />
       )}
 
-      <DashboardGrid
-        dashboardId={dashboard.id}
-        pageWidgets={editor.pageWidgets}
-        neededRows={blockHeights.neededRows}
-        isEditing={editor.isEditing}
-        isSaving={editor.isSaving}
-        isReadOnly={isReadOnly}
-        isUnmatched={isUnmatched}
-        dateRange={viewFilters.dateRange}
-        filters={viewFilters.filters}
-        filterFieldLabel={toolbar.fieldLabel}
-        onInteractionEnd={editor.handleInteractionEnd}
-        onBlockContentChange={editor.handleBlockContentChange}
-        onImageUploadStart={editor.handleImageUploadStart}
-        onImageUploadEnd={editor.handleImageUploadEnd}
-        onRemoveWidget={editor.handleRemoveWidget}
-        onMeasure={blockHeights.handleMeasure}
-        onEditChart={setEditingChartId}
-        onDuplicateWidget={viewModeWrites.handleDuplicateWidget}
-        onRemoveWidgetFromMenu={viewModeWrites.handleRemoveWidgetFromMenu}
-        onEnterEditMode={editor.handleEnterEditMode}
-      />
+      <TopicPickProvider picker={topicPicker}>
+        <DashboardGrid
+          dashboardId={dashboard.id}
+          pageWidgets={editor.pageWidgets}
+          neededRows={blockHeights.neededRows}
+          isEditing={editor.isEditing}
+          isSaving={editor.isSaving}
+          isReadOnly={isReadOnly}
+          isUnmatched={isUnmatched}
+          dateRange={viewFilters.dateRange}
+          filters={viewFilters.filters}
+          filterFieldLabel={toolbar.fieldLabel}
+          onInteractionEnd={editor.handleInteractionEnd}
+          onBlockContentChange={editor.handleBlockContentChange}
+          onImageUploadStart={editor.handleImageUploadStart}
+          onImageUploadEnd={editor.handleImageUploadEnd}
+          onRemoveWidget={editor.handleRemoveWidget}
+          onMeasure={blockHeights.handleMeasure}
+          onEditChart={setEditingChartId}
+          onDuplicateWidget={viewModeWrites.handleDuplicateWidget}
+          onRemoveWidgetFromMenu={viewModeWrites.handleRemoveWidgetFromMenu}
+          onEnterEditMode={editor.handleEnterEditMode}
+        />
+      </TopicPickProvider>
       {!isReadOnly && (
         <CreateChartDialog
           open={editingChartId !== null}

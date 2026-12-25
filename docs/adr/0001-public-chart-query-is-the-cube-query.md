@@ -12,3 +12,4 @@ The Dashboard & Chart API (ENG-3928) exposes a chart's query in the same Cube.js
 
 - The query is tightened for public callers: members are checked against the field catalog, Cube options the app never uses are rejected, and filter depth, counts and `limit` are bounded.
 - Renaming or splitting the `FeedbackRecords` Cube model is now a breaking API change.
+- One chart type is an exception: a Response table has its own query shape ([ADR-0119](0119-a-response-table-has-its-own-query-shape.md)).

@@ -1,0 +1,54 @@
+type: object
+description: >-
+  How to read a Key drivers chart's `rows`. Each row is one topic or subtopic, keyed by the chart's
+  dimension, with `impact` (the score of all responses minus the score of the responses that don't mention
+  it, in points), its own score and its number of answers to that score. The strongest negative impact comes
+  first. Only on a `key_drivers` chart.
+required:
+  - minimumAnswers
+  - score
+  - answers
+  - mentionedByAll
+  - ignoredFilters
+  - pickedTopics
+properties:
+  minimumAnswers:
+    type: integer
+    description: Topics with fewer answers to the score are left out.
+  score:
+    type:
+      - number
+      - "null"
+    description: The score of all responses; `null` when none answered.
+  answers:
+    type: integer
+    description: How many answers that score is made of, with or without a comment.
+  mentionedByAll:
+    type: array
+    description: >-
+      Topics with enough answers that are left out because every response mentions them, so there is nothing
+      to compare them with: under a locked filter on one topic, that topic.
+    items:
+      type: string
+  ignoredFilters:
+    type: array
+    description: >-
+      The caller's own Topic, Subtopic, Response topic and Response subtopic filters. The chart leaves them
+      out, because it compares every topic; the dashboard's locked filters always apply.
+    items:
+      type: object
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+      additionalProperties: false
+  pickedTopics:
+    type: array
+    description: The topics among `rows` that those filters pick, to highlight.
+    items:
+      type: string
+additionalProperties: false

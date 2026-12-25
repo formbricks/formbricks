@@ -708,6 +708,7 @@ checksums:
     common/table_toolbar/locked_filter: cc1b2adeb79fae0e1b45aceb4da850f0
     common/table_toolbar/locked_filter_tooltip: 32a5d1f613d1096b10c458a0275539b2
     common/table_toolbar/locked_for_you_filter: e29b3795e224c16adad3ffb9ba5ff7f9
+    common/table_toolbar/make_picks_default: 4c1b558dd9ec521378e62dc659902c52
     common/table_toolbar/no_rows_match: 92a34935a19ebc5db86786160b3fc3f6
     common/table_toolbar/no_values: 6ff5ed41e5f1553e7ff0f772e5fd582a
     common/table_toolbar/no_values_match: e9645265e71e66984fa0b1fef2452da5
@@ -736,9 +737,11 @@ checksums:
     common/table_toolbar/owner: 9c0b3aeca046c3ebd3bdc352edc83e88
     common/table_toolbar/owner_me: e0cdc99c6c88fe486dbd78d9d366b788
     common/table_toolbar/owner_others: 39160224ce0e35eb4eb252c997edf4d8
+    common/table_toolbar/picks_are_default: 55d70db5d858a970876ccd748ac26f74
     common/table_toolbar/properties: d9d4b7cdfa9324272f895ed8687f607b
     common/table_toolbar/refine_search_for_more: 609f69a071fa940e0f0894eb19d0a405
     common/table_toolbar/remove_filter: 086d53e6da9f98509b240125588fe942
+    common/table_toolbar/remove_filter_for_everyone: 08d5e3f194d494bd54886b30167c4d69
     common/table_toolbar/reorder_column: 3cf041d5a9cc252f99c48fddb87d2fad
     common/table_toolbar/result_count: eeaaef6044758a554987b92d5d30283b
     common/table_toolbar/result_count_capped: 5c9eb1f333275e866da1de778af5f455
@@ -2067,10 +2070,22 @@ checksums:
     workspace/analysis/charts/chart_type_area: 5d5650c423a4066d5165f5620184bc69
     workspace/analysis/charts/chart_type_bar: 06c6871083f76c237d5881f91789885b
     workspace/analysis/charts/chart_type_big_number: c4cfaeb80bce1d845f93449d8d981af4
+    workspace/analysis/charts/chart_type_key_drivers: 23b8a9117b7423725458c3bb29ffe240
     workspace/analysis/charts/chart_type_matrix: ff18f26a7020ec89bef25eee6aa800f8
     workspace/analysis/charts/chart_type_not_supported: 0f1c7c7a3feabe6aa7ecd18bdd9b8277
     workspace/analysis/charts/chart_type_pie: f76d0aa04be86a2bc36e87908c503316
+    workspace/analysis/charts/chart_type_response_table: 2949a1537da32702ad445704d22879e7
     workspace/analysis/charts/chart_updated_successfully: a2c210523902c726aa1328bbeda0b357
+    workspace/analysis/charts/compare_with: ca7df7068d16829671787080a25a1b51
+    workspace/analysis/charts/compare_with_needs_date_range: bec90c00e0ef47a612e2901df90201d1
+    workspace/analysis/charts/compare_with_none: d163ad01ba50118a86047c8b73fbe922
+    workspace/analysis/charts/compare_with_previous_period: b53b793ab929e364ecc20d8b15c694e9
+    workspace/analysis/charts/compare_with_same_period_last_year: 18fcb8b573e3b100851eb46553ffccba
+    workspace/analysis/charts/comparison_no_earlier_data: b669ecda2cae9c6c2d95c9e2d8a89c6a
+    workspace/analysis/charts/comparison_period_value: d86fb917e6655564c78fa7cb81ae90aa
+    workspace/analysis/charts/comparison_points: 3da77d70a570b2d5e34a16fae4e864e9
+    workspace/analysis/charts/comparison_vs_previous_period: 4274bf0dba7e14dd295867db93c2d3a7
+    workspace/analysis/charts/comparison_vs_same_period_last_year: fe1d3ad15d370d3025a72082eea4a6b5
     workspace/analysis/charts/configure_type_label: 1fd60a98a0b5a7f54521e7671772e4a3
     workspace/analysis/charts/contains: 06dd606c0a8f81f9a03b414e9ae89440
     workspace/analysis/charts/create_chart: 636969b904e88bef5c93e859dd8a1656
@@ -2128,6 +2143,12 @@ checksums:
     workspace/analysis/charts/field: cfd632297d7809a3539e90c9cd4728d9
     workspace/analysis/charts/field_description_completed: c4d0a62abdc2ec375a6bfe15d81b0ce6
     workspace/analysis/charts/field_description_count: 2b6f5cbf709a37078e593b4d872b62e5
+    workspace/analysis/charts/field_description_csat_dissatisfied_percent: 840a60e30b95f7e3068c7e6e90685fb8
+    workspace/analysis/charts/field_description_csat_neutral_percent: 6108783ed1d6988c113b69f01b887741
+    workspace/analysis/charts/field_description_csat_satisfied_percent: 49ce1a6e2b9aaed330643050d6f1d386
+    workspace/analysis/charts/field_description_nps_detractor_percent: ba4bb9d6d0187ce18c0bfec1b71830b5
+    workspace/analysis/charts/field_description_nps_passive_percent: f199ddae170255d2adc132d0e2d0cb1d
+    workspace/analysis/charts/field_description_nps_promoter_percent: cffda043a752ed8525d42ccacc27dc46
     workspace/analysis/charts/field_description_response_subtopic: bf1db3f097a633a0dce66ffc31d4a68d
     workspace/analysis/charts/field_description_response_topic: da9d49d21bbf63f7f81c121787795b2a
     workspace/analysis/charts/field_description_subtopic: b71107915a848085cff20e9bca6c7c07
@@ -2149,8 +2170,11 @@ checksums:
     workspace/analysis/charts/field_label_csat_average: 342a07ae9ff87a75b60d8cdc50c9225a
     workspace/analysis/charts/field_label_csat_count: c7201bda7ab4cb4a1cccfceedadc9221
     workspace/analysis/charts/field_label_csat_dissatisfied_count: cffec80cb2546865fbc28fe6782464a5
+    workspace/analysis/charts/field_label_csat_dissatisfied_percent: 634cd3387789a4d1529170ab16f5d397
     workspace/analysis/charts/field_label_csat_neutral_count: 0b7da7e3cbb47d9801abb32389704c8c
+    workspace/analysis/charts/field_label_csat_neutral_percent: 1cd6489534276a978a26a9a12b191c1d
     workspace/analysis/charts/field_label_csat_satisfied_count: b5cdd879d5bf7e2edceb724045bd9e64
+    workspace/analysis/charts/field_label_csat_satisfied_percent: 59cb397d810918412cfa3eada449f9fe
     workspace/analysis/charts/field_label_csat_score: 23330014b021e5e677ffa37d314e6528
     workspace/analysis/charts/field_label_detractor_count: eea170636b3fb5ab038fc33f07f6941f
     workspace/analysis/charts/field_label_device: c009f849d689c745de9e38ad17644c7a
@@ -2169,6 +2193,9 @@ checksums:
     workspace/analysis/charts/field_label_neutral_count: b8ee4cd0e5f7a5f2c0a2d7242f4528a2
     workspace/analysis/charts/field_label_nps_average: 6620fa7368f625ebf68e72af30423683
     workspace/analysis/charts/field_label_nps_count: e05165cfda71885f5135714ccd7a5a0a
+    workspace/analysis/charts/field_label_nps_detractor_percent: d31cad907a7403a2757bd3cba2be63fe
+    workspace/analysis/charts/field_label_nps_passive_percent: 25743b267fbb39ae279dddc9cff2f53e
+    workspace/analysis/charts/field_label_nps_promoter_percent: 9f9821ca5183e5ea94317e394cebea74
     workspace/analysis/charts/field_label_nps_score: 2b0c5712d01ae74ca6171821d3910927
     workspace/analysis/charts/field_label_operating_system: 6c8e6f4070a5a8291ecc3fa8c5a5f966
     workspace/analysis/charts/field_label_page_url: be321bd63cf738d3fa413cb66b8106d0
@@ -2225,6 +2252,25 @@ checksums:
     workspace/analysis/charts/is_any_of: 692ceecb91b61066de37aa869014e7b6
     workspace/analysis/charts/is_not_set: 906801489132487ef457652af4835142
     workspace/analysis/charts/is_set: 9850468156356f95884bbaf56b6687aa
+    workspace/analysis/charts/key_drivers_by_subtopic: 4f6aeecbaa76e3facbc5f0a6a24ab828
+    workspace/analysis/charts/key_drivers_by_topic: 7f542b783cd528f00f4f485e35b48dc1
+    workspace/analysis/charts/key_drivers_empty_csat_subtopic: 8255bec80c38bc57fb1dec66034892f9
+    workspace/analysis/charts/key_drivers_empty_csat_topic: 656df27463d835ec2ba5df851f0159dc
+    workspace/analysis/charts/key_drivers_empty_nps_subtopic: 905e5e2521341f35703abd8ad6b5c58e
+    workspace/analysis/charts/key_drivers_empty_nps_topic: 5f74b0e6e951d03d07d6f216c5c91045
+    workspace/analysis/charts/key_drivers_footer_csat_subtopic: 0c76e4c3d2ca41e5cec5d6ae3ad4c8df
+    workspace/analysis/charts/key_drivers_footer_csat_topic: 7b84c2718070d996eb921a32fc559f3a
+    workspace/analysis/charts/key_drivers_footer_nps_subtopic: fc0b8a3cb384b34e216719a096d27cc7
+    workspace/analysis/charts/key_drivers_footer_nps_topic: 57f62f33ef681c354661f27c58e7207e
+    workspace/analysis/charts/key_drivers_impact: 9419c16af83da3c0cf7e536b058c235f
+    workspace/analysis/charts/key_drivers_mentioned_by_all: 838b5f7b579f89fa1dae8e6ada24a220
+    workspace/analysis/charts/key_drivers_minimum_csat_subtopic: 26672c74d83ef8c78e7dede1000f3669
+    workspace/analysis/charts/key_drivers_minimum_csat_topic: d29d8f10ef316ca7ea7c1bb77b4eda2c
+    workspace/analysis/charts/key_drivers_minimum_help_subtopic: 99ad4bbdedecdea4d7b193bf31e7d917
+    workspace/analysis/charts/key_drivers_minimum_help_topic: c036fe91375e49fe22c64fe6e5287834
+    workspace/analysis/charts/key_drivers_minimum_invalid: db31474dbc3f178f788ec39437a002d1
+    workspace/analysis/charts/key_drivers_minimum_nps_subtopic: 8de86b0e42f5d23ea2987b09bf32e01c
+    workspace/analysis/charts/key_drivers_minimum_nps_topic: c718129603732cff48484610f2786d1b
     workspace/analysis/charts/language_value_unspecified: 85dba018c7aea3e0590a113361f419c5
     workspace/analysis/charts/less_than: fb41255dd44bb6de78617b078610c91b
     workspace/analysis/charts/less_than_or_equal: da4a2816aadf788d33efcdcc3c61802e
@@ -2309,6 +2355,21 @@ checksums:
     workspace/analysis/charts/response_base_csat: 7758042a66ad795ba460b4136d666c76
     workspace/analysis/charts/response_base_nps: f79fde6e68c08cacaf148a63c05d54e3
     workspace/analysis/charts/response_base_rating: 5d90a3e1d6d203fe9cd0d759240906c0
+    workspace/analysis/charts/response_table_answers: 7589736dea1320be93d96dd3652250ee
+    workspace/analysis/charts/response_table_column_name: 931da599dcc72c3278b8e7df5fc5c493
+    workspace/analysis/charts/response_table_columns: 14896556dc1535d70198854757f704ec
+    workspace/analysis/charts/response_table_columns_help: a7f18adaf2ec78c1d01708dface311af
+    workspace/analysis/charts/response_table_columns_limit: 27364d35168e3fd4f38c318e5c60810e
+    workspace/analysis/charts/response_table_columns_placeholder: 3b1f2c00eb1ba98064287ce604696a85
+    workspace/analysis/charts/response_table_edit_column: e784cea5454ca96fd3bccfe6b5d07bdc
+    workspace/analysis/charts/response_table_empty_prompt: e11e582fc9bcdc73742d74b28ca3b1d8
+    workspace/analysis/charts/response_table_load_more_failed: 41570bde72fd9fc8ae0c82110faa6481
+    workspace/analysis/charts/response_table_move_left: d28e9036127dfcff2a867c41ed2b52bc
+    workspace/analysis/charts/response_table_move_right: 51cabc93b9fa02d01d6f281c7ca29e62
+    workspace/analysis/charts/response_table_no_matching_questions: 6dc786bde3377eba8437c79413907956
+    workspace/analysis/charts/response_table_questions_help: f2fa3c49000debd1af36f0813b70f3fa
+    workspace/analysis/charts/response_table_questions_placeholder: 1ff3771754cbe60b2fb4c11f44311727
+    workspace/analysis/charts/response_table_sort_failed: 5b1b5966a3d4513c8ba183724bb86021
     workspace/analysis/charts/save_and_add_to_dashboard: a76ed91c62dae10c5f8a9d48cbacd566
     workspace/analysis/charts/save_chart: 5ca3a2c850277cf4bcd24cc986fa0ea4
     workspace/analysis/charts/save_chart_dialog_title: 5ca3a2c850277cf4bcd24cc986fa0ea4
@@ -2381,6 +2442,8 @@ checksums:
     workspace/analysis/dashboards/create_new_chart: e03c0fdf4b861454c09707d66fb9bf4c
     workspace/analysis/dashboards/create_success: 1fa4dea7702ba03a8a3533295276ff1b
     workspace/analysis/dashboards/dashboard_delete_confirmation: 468a0fb0e24a985cc47a778b50b334ba
+    workspace/analysis/dashboards/dashboard_filters_failed: be7ff53d39bd95945aad05eb8f5bf5f0
+    workspace/analysis/dashboards/dashboard_filters_stale: f4aac3804107b26cf65234e3a536aaa0
     workspace/analysis/dashboards/dashboard_name: 003fa9ac7ce34df726469a4b2bbcd5fb
     workspace/analysis/dashboards/dashboard_name_placeholder: 02954eeb5671f1c00e3f69b47319916e
     workspace/analysis/dashboards/dashboard_name_required: 4a56c3ce1d73ad915815f5de4bcff566
@@ -2389,15 +2452,37 @@ checksums:
     workspace/analysis/dashboards/date_filter_all_time: 62258944e7c2e83f3ebf69074b2c2156
     workspace/analysis/dashboards/date_filter_choose: 9398706509cfa9fca27d4d7c15810091
     workspace/analysis/dashboards/date_filter_default: cfacb900e350367581782f4078264a96
+    workspace/analysis/dashboards/default_picks_saved: c8271ce1bb9a0c0a5cef67936899ea6d
     workspace/analysis/dashboards/delete_confirmation: 468a0fb0e24a985cc47a778b50b334ba
     workspace/analysis/dashboards/delete_failed: b108acc28b1f9abcb544a358a958b54b
     workspace/analysis/dashboards/delete_page: 873c4171b9e47c6e8b4ad9a0fd5712db
     workspace/analysis/dashboards/delete_page_confirmation: e43da04d7474d2e9bbd477d535c0360c
     workspace/analysis/dashboards/delete_page_title: c59549fc01494c710dc0346eb3b95170
     workspace/analysis/dashboards/delete_success: 9d161634daab9ea9d17fbfb413eeeffa
+    workspace/analysis/dashboards/download_data: f605547cf4e83f3a9380d47b89c158f6
+    workspace/analysis/dashboards/download_failed: c5a971b9c9560d9d6fc93465be833717
+    workspace/analysis/dashboards/download_started: 82d747ab6164f6cc135a3e2ad697188c
     workspace/analysis/dashboards/duplicate_failed: 6ebaf8ad373b156f88f1ed79a5efd441
     workspace/analysis/dashboards/duplicate_success: 37cbb14143776d4c215432673e32ebd9
     workspace/analysis/dashboards/empty_page_message: 527c21e6c76ddeecb10968e399919a20
+    workspace/analysis/dashboards/export_change: 1f9ca3fc28e932784fb96f97c9f95dc9
+    workspace/analysis/dashboards/export_date_range: e95269b81eed06fe7861fc9d7608c2cf
+    workspace/analysis/dashboards/export_dates: f6a322402c416357f332dc46900e6d30
+    workspace/analysis/dashboards/export_downloaded_on: d378c6400146cd6242d55584b387e6c5
+    workspace/analysis/dashboards/export_earlier_dates: bbfc4094cbf655d50b2f12dd0b343ae4
+    workspace/analysis/dashboards/export_earlier_value: 8f8fe23a6676bef0ff955881c3ed18b5
+    workspace/analysis/dashboards/export_filters: acf5accc113ff3c1992688058576732c
+    workspace/analysis/dashboards/export_first_responses: 48f879cccac73cc55754dc007a041bfd
+    workspace/analysis/dashboards/export_left_out_size: daa13feb9f5fc8f6ae283d6496081d7f
+    workspace/analysis/dashboards/export_left_out_time: 94d5108746eac61452386f73d38954b8
+    workspace/analysis/dashboards/export_page: e576cf3f22c97d87deb883c9f0761785
+    workspace/analysis/dashboards/export_set_by: 4fe8f1ae01986ff91e8c7730fb846a98
+    workspace/analysis/dashboards/export_set_by_access: fcc430785ae4a46a9f5062131b019842
+    workspace/analysis/dashboards/export_set_by_locked: f383a6483bb689f47edaa70e428be5b3
+    workspace/analysis/dashboards/export_set_by_pinned: 3d335224cd57f7292412e2a6b1ec2945
+    workspace/analysis/dashboards/export_set_by_you: db2a4a796b70cc1430d1b21f6ffb6dcb
+    workspace/analysis/dashboards/export_unnamed_chart: 6f4d9c56e45ceb8fc22d2f74454cd813
+    workspace/analysis/dashboards/export_viewed_as: c0b8e75d0a2965439c3fc285f3ceb427
     workspace/analysis/dashboards/failed_to_load_chart_data: ea980a6d12b1b1efed90d991dd0dd0fd
     workspace/analysis/dashboards/failed_to_load_dashboard: 6fb0efd73e55a235e75ece8c35aa2ebe
     workspace/analysis/dashboards/filter_embedded_field_label: ac7c5c7477fc982ec3a23dc3b8c43ea7
@@ -2410,6 +2495,7 @@ checksums:
     workspace/analysis/dashboards/filter_sentiment_score_placeholder: cf8ea5f21c3ef909c8c29e3168daec1f
     workspace/analysis/dashboards/filter_unlocked: 3510ab18e131a5d3f94928c03cc51478
     workspace/analysis/dashboards/filters_locked: e7a8766febbc1ae387b65f4fbcf4b68c
+    workspace/analysis/dashboards/filters_pinned: 7cf219ee448261d124791fa17a3d5411
     workspace/analysis/dashboards/filters_unlocked: 8ec8ffde28e093907aa0c75a2677034a
     workspace/analysis/dashboards/image_alt_text: 1ed1a17eea3b0823959177a689d2e563
     workspace/analysis/dashboards/image_fill: b7d55d58601edc42c2f2c32468ac6244
@@ -2422,12 +2508,12 @@ checksums:
     workspace/analysis/dashboards/image_size: 227fadeeff951e041ff42031a11a4626
     workspace/analysis/dashboards/image_types: 14e679ce09240867049727a6876c03e4
     workspace/analysis/dashboards/image_upload_failed: fdc2791957f698315e7807ef4897bdf9
+    workspace/analysis/dashboards/key_drivers_filter_highlighted: 209cdebfe4cc0226c3f159382a12b22c
+    workspace/analysis/dashboards/key_drivers_filter_not_applied: 95080a4f3f81471dd67f911afd4d74d6
     workspace/analysis/dashboards/lock_filters: 23c03896f31682272a68c2d6140b19fd
-    workspace/analysis/dashboards/lock_filters_tooltip: b53c856195ee607a516e655976977cfd
+    workspace/analysis/dashboards/lock_filters_tooltip: aef4c77e8e77b3faa70b4ad44fc9b5c9
     workspace/analysis/dashboards/locked_filter_hint: e5c57a9ffae20d0939ef8a292d00769e
     workspace/analysis/dashboards/locked_filter_hint_editor: 60417e28c8b2dd8ddebd46fadc13e342
-    workspace/analysis/dashboards/locked_filters_failed: 6998d2c03d1ed2147dbf2161600e5263
-    workspace/analysis/dashboards/locked_filters_stale: f4aac3804107b26cf65234e3a536aaa0
     workspace/analysis/dashboards/locked_for_you_hint: 981f6d36b77840e5eeb4585a79e97cca
     workspace/analysis/dashboards/locked_value_hint: ebca02f5592faeca321ff1652e6b987e
     workspace/analysis/dashboards/manage_access: ff9e851d8c998ea6e1e43aa32bdea36f
@@ -2443,6 +2529,9 @@ checksums:
     workspace/analysis/dashboards/no_dashboards_read_only_description: 8b92a744bb4aaedf31af2885f5db4fc5
     workspace/analysis/dashboards/no_data_message: b5dea9a384e97fe98d7f831bfc4cf184
     workspace/analysis/dashboards/no_data_message_read_only: c908f187d092b677983d1e5ec948e027
+    workspace/analysis/dashboards/open_filter_hint: e9bc347e65bd652125da909c90cb8601
+    workspace/analysis/dashboards/open_filter_removed: 9f2cb1d3911038ca08e4bb87ea12df70
+    workspace/analysis/dashboards/open_filter_restored: ad2cd4c298e7fbe318beece94c66c9e7
     workspace/analysis/dashboards/page: 6f2da0f76738dbfc35d203a825df1218
     workspace/analysis/dashboards/page_limit_reached: 5f1e76dfcde8b1780b0e500a95df8816
     workspace/analysis/dashboards/page_limits_info: 1a30119a81c7c64a6361ee48e055f655
@@ -2453,6 +2542,9 @@ checksums:
     workspace/analysis/dashboards/page_teams_none: 13e45fd483aad543cd4974cee7646798
     workspace/analysis/dashboards/page_visible_to: eaf733f5dfb2ab4b252fe3adde711e8c
     workspace/analysis/dashboards/pages: 75088c94fb3c374efd452624d4b74be8
+    workspace/analysis/dashboards/pin_filters: 39d6743be9679fd9e97c4e5a9115f7e8
+    workspace/analysis/dashboards/pin_filters_needs_values: 7984c874f5c44694bade9cd29b15d559
+    workspace/analysis/dashboards/pin_filters_tooltip: af7699cf317408398ab6c905b809576e
     workspace/analysis/dashboards/please_enter_name: b9211ed8a0882c0e0109beba48685d68
     workspace/analysis/dashboards/remove_block: dba2fe5fe9f83f8078c687f28cba4b52
     workspace/analysis/dashboards/remove_block_confirmation: db02db3b5c1561ece377ad507353a94f
@@ -2474,6 +2566,8 @@ checksums:
     workspace/analysis/dashboards/text_block_empty: 40897cc33fbf60c28ffa894d1d3f0527
     workspace/analysis/dashboards/text_block_headline: 0023cbe059bbadcc77312825cbbce5ac
     workspace/analysis/dashboards/text_block_headline_placeholder: 109c61d1d48d0bdabb427f23c4b97a9b
+    workspace/analysis/dashboards/topic_click_clears: 1cce573f13a0aee76f89e0336dde77fc
+    workspace/analysis/dashboards/topic_click_filters: 4fc215ca320c3dfb348a4fd3aa62b2ec
     workspace/analysis/dashboards/unlock_filters: d4f539b66bc13ca0991b4dea7370fe34
     workspace/analysis/dashboards/unlock_filters_confirm_body: d202bf95b6ad3ab17036e1328b3d7d8b
     workspace/analysis/dashboards/unlock_filters_confirm_title: 0d1c2ab4e3922fe3118da5e07dfd043e

@@ -29,6 +29,9 @@ beforeAll(async () => {
   };
   // Cube's compiler exposes each cube's name (CUBE, AnswerFilter1, …) as a global; stand them in as strings.
   const cubeNameGlobals: Record<string, string> = {};
+  // What Cube renders for a filter the query does not have; the topic cubes ask for two.
+  const noFilter = { filter: () => "TRUE" };
+  const filterParams = { FeedbackRecords: { id: noFilter, tenantId: noFilter } };
   let cubes: Record<string, TCubeDefinition> = {};
   for (let attempt = 0; ; attempt++) {
     cubes = {};
@@ -36,6 +39,7 @@ beforeAll(async () => {
     try {
       runInNewContext(schemaSource, {
         ...cubeNameGlobals,
+        FILTER_PARAMS: filterParams,
         require: (path: string) => {
           if (path !== "/cube/conf/cube.js") throw new Error(`unexpected require: ${path}`);
           return cubeConfig;

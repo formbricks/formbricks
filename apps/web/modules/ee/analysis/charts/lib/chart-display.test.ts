@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { MAX_KEY_DRIVERS_MINIMUM_ANSWERS, ZChartConfig } from "@formbricks/types/analysis";
 import {
   hasChartDisplaySettings,
   resolveChartDisplay,
@@ -50,24 +51,41 @@ describe("supportsBarOrientation", () => {
 
 describe("sanitizeChartDisplay", () => {
   test("keeps the orientation on a bar chart", () => {
-    expect(sanitizeChartDisplay({ barOrientation: "horizontal" }, "bar")).toEqual({
+    expect(sanitizeChartDisplay({ barOrientation: "horizontal" }, "bar", undefined)).toEqual({
       barOrientation: "horizontal",
     });
   });
 
   test("drops the orientation for chart types that cannot use it", () => {
-    expect(sanitizeChartDisplay({ barOrientation: "horizontal" }, "pie")).toEqual({});
+    expect(sanitizeChartDisplay({ barOrientation: "horizontal" }, "pie", undefined)).toEqual({});
   });
 
   test("preserves unrelated config fields", () => {
-    expect(sanitizeChartDisplay({ xAxisLabel: "Question", barOrientation: "horizontal" }, "area")).toEqual({
+    expect(
+      sanitizeChartDisplay({ xAxisLabel: "Question", barOrientation: "horizontal" }, "area", undefined)
+    ).toEqual({
       xAxisLabel: "Question",
     });
   });
 
   test("returns an empty config when nothing is set", () => {
-    expect(sanitizeChartDisplay(undefined, "bar")).toEqual({});
-    expect(sanitizeChartDisplay({}, "bar")).toEqual({});
+    expect(sanitizeChartDisplay(undefined, "bar", undefined)).toEqual({});
+    expect(sanitizeChartDisplay({}, "bar", undefined)).toEqual({});
+  });
+});
+
+describe("a Big number's comparison", () => {
+  const config = { compareWith: "previousPeriod" as const };
+  const query = (dateRange?: string) => ({
+    measures: ["FeedbackRecords.npsScore"],
+    timeDimensions: [{ dimension: "FeedbackRecords.collectedAt", ...(dateRange ? { dateRange } : {}) }],
+  });
+
+  test("is kept with a date range, and dropped once the range is removed", () => {
+    expect(sanitizeChartDisplay(config, "big_number", query("this month"))).toEqual(config);
+    expect(sanitizeChartDisplay(config, "big_number", query())).toEqual({});
+    expect(sanitizeChartDisplay(config, "big_number", undefined)).toEqual({});
+    expect(sanitizeChartDisplay(config, "bar", query("this month"))).toEqual({});
   });
 });
 
@@ -88,25 +106,29 @@ describe("pie display", () => {
   });
 
   test("keeps the setting for a pie and drops it for anything else", () => {
-    expect(sanitizeChartDisplay({ pieDisplay: "breakdown" }, "pie")).toEqual({
+    expect(sanitizeChartDisplay({ pieDisplay: "breakdown" }, "pie", undefined)).toEqual({
       pieDisplay: "breakdown",
     });
     // Switching a breakdown pie to a bar chart must not leave the setting behind to surprise
     // whoever switches it back.
-    expect(sanitizeChartDisplay({ pieDisplay: "breakdown" }, "bar")).toEqual({});
+    expect(sanitizeChartDisplay({ pieDisplay: "breakdown" }, "bar", undefined)).toEqual({});
   });
 
   test("each chart type keeps only its own setting", () => {
-    expect(sanitizeChartDisplay({ barOrientation: "horizontal", pieDisplay: "breakdown" }, "pie")).toEqual({
+    expect(
+      sanitizeChartDisplay({ barOrientation: "horizontal", pieDisplay: "breakdown" }, "pie", undefined)
+    ).toEqual({
       pieDisplay: "breakdown",
     });
-    expect(sanitizeChartDisplay({ barOrientation: "horizontal", pieDisplay: "breakdown" }, "bar")).toEqual({
+    expect(
+      sanitizeChartDisplay({ barOrientation: "horizontal", pieDisplay: "breakdown" }, "bar", undefined)
+    ).toEqual({
       barOrientation: "horizontal",
     });
   });
 
   test("preserves unrelated config either way", () => {
-    expect(sanitizeChartDisplay({ pieDisplay: "breakdown", showLegend: true }, "pie")).toEqual({
+    expect(sanitizeChartDisplay({ pieDisplay: "breakdown", showLegend: true }, "pie", undefined)).toEqual({
       pieDisplay: "breakdown",
       showLegend: true,
     });
@@ -132,21 +154,25 @@ describe("area display", () => {
   });
 
   test("keeps the setting for an area chart and drops it for anything else", () => {
-    expect(sanitizeChartDisplay({ areaDisplay: "line" }, "area")).toEqual({ areaDisplay: "line" });
-    expect(sanitizeChartDisplay({ areaDisplay: "line" }, "bar")).toEqual({});
+    expect(sanitizeChartDisplay({ areaDisplay: "line" }, "area", undefined)).toEqual({ areaDisplay: "line" });
+    expect(sanitizeChartDisplay({ areaDisplay: "line" }, "bar", undefined)).toEqual({});
   });
 
   test("each chart type keeps only its own setting", () => {
-    expect(sanitizeChartDisplay({ areaDisplay: "line", barOrientation: "horizontal" }, "area")).toEqual({
+    expect(
+      sanitizeChartDisplay({ areaDisplay: "line", barOrientation: "horizontal" }, "area", undefined)
+    ).toEqual({
       areaDisplay: "line",
     });
-    expect(sanitizeChartDisplay({ areaDisplay: "line", barOrientation: "horizontal" }, "bar")).toEqual({
+    expect(
+      sanitizeChartDisplay({ areaDisplay: "line", barOrientation: "horizontal" }, "bar", undefined)
+    ).toEqual({
       barOrientation: "horizontal",
     });
   });
 
   test("preserves unrelated config either way", () => {
-    expect(sanitizeChartDisplay({ areaDisplay: "line", showLegend: true }, "area")).toEqual({
+    expect(sanitizeChartDisplay({ areaDisplay: "line", showLegend: true }, "area", undefined)).toEqual({
       areaDisplay: "line",
       showLegend: true,
     });
@@ -157,6 +183,10 @@ describe("supportsTimeGrouping", () => {
   test("big number and pie are point-in-time snapshots, not trends", () => {
     expect(supportsTimeGrouping("big_number")).toBe(false);
     expect(supportsTimeGrouping("pie")).toBe(false);
+  });
+
+  test("a table has a row per response, which no time bucket groups", () => {
+    expect(supportsTimeGrouping("response_table")).toBe(false);
   });
 
   test("bar and area/line can show a trend over time", () => {
@@ -175,9 +205,24 @@ describe("hasChartDisplaySettings", () => {
     expect(hasChartDisplaySettings("pie")).toBe(true);
     // No "line" case: main folded line into area, toggled through areaDisplay.
     expect(hasChartDisplaySettings("area")).toBe(true);
-    expect(hasChartDisplaySettings("big_number")).toBe(false);
+    expect(hasChartDisplaySettings("big_number")).toBe(true);
     expect(hasChartDisplaySettings(undefined)).toBe(false);
   });
+});
+
+test("keeps the minimum of a Key drivers chart, and drops it for any other type (ENG-8565)", () => {
+  const config = { minimumAnswers: 50 };
+  expect(sanitizeChartDisplay(config, "key_drivers", undefined)).toEqual(config);
+  expect(sanitizeChartDisplay(config, "bar", undefined)).toEqual({});
+});
+
+test.each([
+  [0, false],
+  [1, true],
+  [MAX_KEY_DRIVERS_MINIMUM_ANSWERS, true],
+  [MAX_KEY_DRIVERS_MINIMUM_ANSWERS + 1, false],
+])("a Key drivers minimum of %s is accepted: %s", (minimumAnswers, isAccepted) => {
+  expect(ZChartConfig.safeParse({ minimumAnswers }).success).toBe(isAccepted);
 });
 
 describe("matrix display", () => {
@@ -194,7 +239,9 @@ describe("matrix display", () => {
   });
 
   test("keeps its settings, including an explicit false, and drops them for any other type", () => {
-    expect(sanitizeChartDisplay(matrixConfig, "matrix")).toEqual(matrixConfig);
-    expect(sanitizeChartDisplay({ ...matrixConfig, showGrid: true }, "bar")).toEqual({ showGrid: true });
+    expect(sanitizeChartDisplay(matrixConfig, "matrix", undefined)).toEqual(matrixConfig);
+    expect(sanitizeChartDisplay({ ...matrixConfig, showGrid: true }, "bar", undefined)).toEqual({
+      showGrid: true,
+    });
   });
 });

@@ -238,6 +238,22 @@ describe("schema-definition", () => {
         expect(scoreArms(model, "npsScore")).toContain(bucketPredicate(model, "npsCount"));
       });
 
+      // Each percentage divides one bucket by the answered records of its scale, and a group without an
+      // answer has no share at all rather than 0 (ENG-8561).
+      test.each([
+        ["npsPromoterPercent", "promoterCount", "npsCount"],
+        ["npsPassivePercent", "passiveCount", "npsCount"],
+        ["npsDetractorPercent", "detractorCount", "npsCount"],
+        ["csatSatisfiedPercent", "csatSatisfiedCount", "csatCount"],
+        ["csatNeutralPercent", "csatNeutralCount", "csatCount"],
+        ["csatDissatisfiedPercent", "csatDissatisfiedCount", "csatCount"],
+      ])("%s divides %s by %s", (percent, bucket, base) => {
+        const counted = (measure: string) => `COUNT(CASE WHEN ${bucketPredicate(model, measure)} THEN 1 END)`;
+        expect(model.measures[percent]?.sql).toBe(
+          `ROUND(100.0 * ${counted(bucket)} / NULLIF(${counted(base)}, 0), 2)`
+        );
+      });
+
       test("csatScore counts the same satisfied responses as the bucket measure", () => {
         expect(scoreArms(model, "csatScore")).toEqual(
           new Set([
@@ -265,6 +281,12 @@ describe("schema-definition", () => {
         "csatSatisfiedCount",
         "csatNeutralCount",
         "csatDissatisfiedCount",
+        "npsPromoterPercent",
+        "npsPassivePercent",
+        "npsDetractorPercent",
+        "csatSatisfiedPercent",
+        "csatNeutralPercent",
+        "csatDissatisfiedPercent",
       ])("%s describes the same bucket in the schema and the chart picker", (measure) => {
         const pickerDescription = FEEDBACK_FIELDS.measures.find(
           (m) => m.id === `FeedbackRecords.${measure}`

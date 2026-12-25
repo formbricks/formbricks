@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { PrismaClient } from "@formbricks/database/prisma";
+import { createPrismaPgAdapter } from "@formbricks/database/prisma-adapter";
+
 /**
  * Feedback records seeded straight into Formbricks Hub, for journeys that need chart data. CI starts
  * neither Hub nor Cube. Journeys check the services they use and skip without
@@ -86,4 +90,54 @@ export const deleteHubTenant = async (tenantId: string): Promise<void> => {
   });
   if (!response.ok) throw new Error("Hub refused synthetic tenant cleanup: " + response.status);
   await response.arrayBuffer();
+};
+
+/**
+ * Hub's own database, on the server this app's is on: the host in `HUB_DATABASE_URL` is the one Hub sees
+ * from inside Docker.
+ */
+const hubDatabase = (): PrismaClient => {
+  const url = new URL(process.env.DATABASE_URL ?? "");
+  url.pathname = process.env.HUB_DATABASE_URL ? new URL(process.env.HUB_DATABASE_URL).pathname : "/hub";
+  return new PrismaClient({ adapter: createPrismaPgAdapter(url.toString()).adapter });
+};
+
+/**
+ * Gives the open-text records of a Feedback Dataset their Topics without an AI model: writes the taxonomy
+ * run Hub would have written, as `docker/cube-image/smoke-test-topics.mjs` does. Each Topic is a branch
+ * without Subtopics. Goes with `deleteHubTopics`.
+ */
+export const createHubTopics = async (
+  tenantId: string,
+  submissionsByTopic: Readonly<Record<string, readonly string[]>>
+): Promise<void> => {
+  const hub = hubDatabase();
+  const run = randomUUID();
+  const root = randomUUID();
+  try {
+    await hub.$transaction(async (tx) => {
+      await tx.$executeRaw`INSERT INTO taxonomy_runs (id, tenant_id, scope_type, source_type, source_id, field_id, status) VALUES (${run}::uuid, ${tenantId}, 'directory', '', '', '', 'succeeded')`;
+      await tx.$executeRaw`INSERT INTO taxonomy_nodes (id, run_id, node_type, label, level) VALUES (${root}::uuid, ${run}::uuid, 'root', 'Feedback', 0)`;
+      for (const [key, [topic, submissions]] of Object.entries(submissionsByTopic).entries()) {
+        const cluster = randomUUID();
+        await tx.$executeRaw`INSERT INTO taxonomy_clusters (id, run_id, cluster_key, size, is_outlier, label) VALUES (${cluster}::uuid, ${run}::uuid, ${key}, ${submissions.length}, false, ${topic})`;
+        await tx.$executeRaw`INSERT INTO taxonomy_nodes (id, run_id, parent_id, cluster_id, node_type, label, level) VALUES (${randomUUID()}::uuid, ${run}::uuid, ${root}::uuid, ${cluster}::uuid, 'leaf', ${topic}, 1)`;
+        await tx.$executeRaw`INSERT INTO taxonomy_cluster_memberships (run_id, tenant_id, cluster_id, feedback_record_id) SELECT ${run}::uuid, tenant_id, ${cluster}::uuid, id FROM feedback_records WHERE tenant_id = ${tenantId} AND field_type = 'text' AND submission_id = ANY(${[...submissions]}::text[])`;
+      }
+      await tx.$executeRaw`INSERT INTO taxonomy_active_runs (tenant_id, scope_type, source_type, source_id, field_id, run_id) VALUES (${tenantId}, 'directory', '', '', '', ${run}::uuid)`;
+    });
+  } finally {
+    await hub.$disconnect();
+  }
+};
+
+/** Removes the runs `createHubTopics` wrote for a dataset, and with them its Topics. */
+export const deleteHubTopics = async (tenantId: string): Promise<void> => {
+  const hub = hubDatabase();
+  try {
+    await hub.$executeRaw`DELETE FROM taxonomy_active_runs WHERE tenant_id = ${tenantId}`;
+    await hub.$executeRaw`DELETE FROM taxonomy_runs WHERE tenant_id = ${tenantId}`;
+  } finally {
+    await hub.$disconnect();
+  }
 };

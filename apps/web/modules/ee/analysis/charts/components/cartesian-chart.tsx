@@ -32,6 +32,7 @@ import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
 import type { ChartConfig } from "@/modules/ui/components/chart";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip } from "@/modules/ui/components/chart";
 import { PolishedChartTooltip } from "./polished-tooltip";
+import { type TTopicPickField, type TTopicPickSeries, TopicPickLabel, TopicPickShape } from "./topic-pick";
 
 // slate-400: one step darker than the dashed grid, so zero stands out without competing with the series.
 const ZERO_LINE_COLOR = "#94a3b8";
@@ -62,6 +63,10 @@ export interface CartesianChartProps {
    * charts render values under a synthetic key (PIVOTED_VALUE_KEY) that carries no measure id, so
    * they resolve the fixed-scale axis from the original measure columns and pass it here (ENG-2226). */
   yAxisScale?: YAxisScale;
+  /** The categories are Topics a click filters by, so their axis labels are buttons. */
+  categoryPick?: TTopicPickField;
+  /** The series are Topics a click filters by, so their legend entries are buttons. */
+  seriesPick?: TTopicPickSeries;
   /** Response base column on each row; the tooltip prints it as "n = …" for the hovered point. */
   responseBaseKey?: string;
   /** True for point-scale charts (line/area) where the first/last categories sit on the plot
@@ -136,7 +141,18 @@ function XAxisTickLabel({
   y,
   width,
   textAlign,
-}: Readonly<{ label: string; x: number; y?: number; width: number; textAlign: string }>) {
+  value,
+  pick,
+}: Readonly<{
+  label: string;
+  x: number;
+  y?: number;
+  width: number;
+  textAlign: string;
+  value?: unknown;
+  pick?: TTopicPickField;
+}>) {
+  const shown = fitWrappedLabel(label, width, AXIS_LABEL_MAX_LINES);
   return (
     <foreignObject
       x={x}
@@ -147,13 +163,19 @@ function XAxisTickLabel({
       // in the axis band below the plot, so this doesn't intercept hover over the bars/points.
       style={{ overflow: "visible" }}>
       <div
-        title={label}
+        title={pick ? undefined : label}
         className={`text-muted-foreground line-clamp-3 ${textAlign} text-xs leading-tight`}
         // Inline, so the clamp tracks the shared line budget the box above is sized from. The class
         // alone would keep clamping at 3 if AXIS_LABEL_MAX_LINES were raised, leaving a taller box
         // with the same three lines in it.
         style={{ textWrap: "pretty", WebkitLineClamp: AXIS_LABEL_MAX_LINES }}>
-        {fitWrappedLabel(label, width, AXIS_LABEL_MAX_LINES)}
+        {pick ? (
+          <TopicPickLabel field={pick} value={value} label={label} className={textAlign}>
+            {shown}
+          </TopicPickLabel>
+        ) : (
+          shown
+        )}
       </div>
     </foreignObject>
   );
@@ -224,6 +246,7 @@ function WrappingXAxisTick({
   index,
   pointScale = false,
   timeAxisLabels,
+  pick,
 }: Readonly<{
   x?: number;
   y?: number;
@@ -234,6 +257,7 @@ function WrappingXAxisTick({
   index?: number;
   pointScale?: boolean;
   timeAxisLabels?: TTimeAxisLabels;
+  pick?: TTopicPickField;
 }>) {
   const tickX = x ?? 0;
   const timeAxis = timeAxisLabels && width && index != null ? timeAxisLabels(width) : undefined;
@@ -263,7 +287,17 @@ function WrappingXAxisTick({
     index,
     pointScale,
   });
-  return <XAxisTickLabel label={label} x={boxX} y={y} width={boxWidth} textAlign={textAlign} />;
+  return (
+    <XAxisTickLabel
+      label={label}
+      x={boxX}
+      y={y}
+      width={boxWidth}
+      textAlign={textAlign}
+      value={payload?.value}
+      pick={pick}
+    />
+  );
 }
 
 /** Category tick for a flipped (horizontal) chart. Same `foreignObject` wrapping trick as
@@ -287,11 +321,13 @@ function WrappingYAxisTick({
   axisWidth,
   height,
   visibleTicksCount,
+  pick,
 }: Readonly<{
   x?: number;
   y?: number;
   payload?: { value?: unknown };
   formatter: (value: unknown) => string;
+  pick?: TTopicPickField;
   /** Gutter the axis reserved, so the label box matches it instead of a fixed maximum. */
   axisWidth: number;
   height?: number;
@@ -320,11 +356,17 @@ function WrappingYAxisTick({
       height={boxHeight}
       style={{ overflow: "visible" }}>
       <div
-        title={label}
+        title={pick ? undefined : label}
         className="text-muted-foreground flex h-full items-center justify-end text-xs leading-tight"
         style={{ textWrap: "pretty" }}>
         <span className="line-clamp-3 text-right" style={{ WebkitLineClamp: lineClamp }}>
-          {shownLabel}
+          {pick ? (
+            <TopicPickLabel field={pick} value={payload?.value} label={label} className="text-right">
+              {shownLabel}
+            </TopicPickLabel>
+          ) : (
+            shownLabel
+          )}
         </span>
       </div>
     </foreignObject>
@@ -338,28 +380,38 @@ function RotatedXAxisTick({
   y,
   payload,
   formatter,
+  pick,
 }: Readonly<{
   x?: number;
   y?: number;
   payload?: { value?: unknown };
   formatter: (value: unknown) => string;
+  pick?: TTopicPickField;
 }>) {
   const label = formatter(payload?.value);
   if (!label) return null;
-  const shown = truncateRotatedLabel(label);
+  const text = (
+    <text
+      x={0}
+      y={0}
+      dy={8}
+      textAnchor="end"
+      transform={`rotate(${-ROTATED_LABEL_ANGLE})`}
+      className="fill-muted-foreground"
+      fontSize={12}>
+      {!pick && <title>{label}</title>}
+      {truncateRotatedLabel(label)}
+    </text>
+  );
   return (
     <g transform={`translate(${x ?? 0},${(y ?? 0) + X_AXIS_LABEL_TOP_OFFSET})`}>
-      <text
-        x={0}
-        y={0}
-        dy={8}
-        textAnchor="end"
-        transform={`rotate(${-ROTATED_LABEL_ANGLE})`}
-        className="fill-muted-foreground"
-        fontSize={12}>
-        <title>{label}</title>
-        {shown}
-      </text>
+      {pick ? (
+        <TopicPickShape field={pick} value={payload?.value} label={label}>
+          {text}
+        </TopicPickShape>
+      ) : (
+        text
+      )}
     </g>
   );
 }
@@ -372,16 +424,25 @@ function renderCategoryTick({
   formatter,
   pointScale,
   timeAxisLabels,
+  pick,
 }: {
   hasCategoryAxis: boolean;
   rotated: boolean;
   formatter: (value: unknown) => string;
   pointScale: boolean;
   timeAxisLabels?: TTimeAxisLabels;
+  pick?: TTopicPickField;
 }): ReactElement<SVGElement> | false {
   if (!hasCategoryAxis) return false;
-  if (rotated) return <RotatedXAxisTick formatter={formatter} />;
-  return <WrappingXAxisTick formatter={formatter} pointScale={pointScale} timeAxisLabels={timeAxisLabels} />;
+  if (rotated) return <RotatedXAxisTick formatter={formatter} pick={pick} />;
+  return (
+    <WrappingXAxisTick
+      formatter={formatter}
+      pointScale={pointScale}
+      timeAxisLabels={timeAxisLabels}
+      pick={pick}
+    />
+  );
 }
 
 /** What a chart's layout needs from the measured container: the size recharts is about to draw at
@@ -456,6 +517,8 @@ export function CartesianChart({
   valueLabelFormatter,
   seriesLabels,
   tooltipValueFormatter,
+  categoryPick,
+  seriesPick,
 }: Readonly<CartesianChartProps>) {
   const yScale = yAxisScale ?? computeYAxis(data, dataKeys, zeroBaseline);
   const tickFormatter = xAxisTickFormatter ?? formatXAxisTick;
@@ -584,6 +647,7 @@ export function CartesianChart({
                     formatter: tickFormatter,
                     pointScale,
                     timeAxisLabels,
+                    pick: categoryPick,
                   })}
                 />
               )}
@@ -597,7 +661,11 @@ export function CartesianChart({
                   interval={0}
                   tick={
                     hasCategoryAxis ? (
-                      <WrappingYAxisTick formatter={tickFormatter} axisWidth={categoryAxisWidth} />
+                      <WrappingYAxisTick
+                        formatter={tickFormatter}
+                        axisWidth={categoryAxisWidth}
+                        pick={categoryPick}
+                      />
                     ) : (
                       false
                     )
@@ -632,7 +700,23 @@ export function CartesianChart({
               />
               {showLegend && (
                 <ChartLegend
-                  content={<ChartLegendContent />}
+                  content={
+                    <ChartLegendContent
+                      // `legendHeight` reserves a row per line the entries wrap onto.
+                      className="flex-wrap gap-y-1"
+                      renderLabel={
+                        seriesPick &&
+                        ((key, label) => (
+                          <TopicPickLabel
+                            field={seriesPick.field}
+                            value={seriesPick.values[key]}
+                            label={label}>
+                            {label}
+                          </TopicPickLabel>
+                        ))
+                      }
+                    />
+                  }
                   verticalAlign="bottom"
                   height={legendHeight}
                   // Entries past the capped height scroll inside the legend instead of covering the plot.

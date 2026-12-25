@@ -1,30 +1,22 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
-import type { TChartQuery, TCubeFilter } from "@formbricks/types/analysis";
+import type { TChartConfig, TChartQuery, TCubeFilter } from "@formbricks/types/analysis";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import {
   refuseUnlessFeedbackDatasetAccess,
   requireDashboardsAccess,
 } from "@/app/api/v3/lib/dashboards-access";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
-import {
-  applyV3OperationRateLimit,
-  holdV3OperationSlot,
-  withV3OperationSlot,
-} from "@/app/api/v3/lib/operation-rate-limit";
-import {
-  type InvalidParam,
-  problemBadGateway,
-  problemUnauthorized,
-  successResponse,
-} from "@/app/api/v3/lib/response";
+import { type InvalidParam, problemUnauthorized, successResponse } from "@/app/api/v3/lib/response";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
-import { getReportingTimeZone } from "@/lib/date-ranges";
-import { getOrganization } from "@/lib/organization/service";
-import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { CubeQueryError } from "@/modules/ee/analysis/api/lib/cube-client";
 import type { TCubeQuerySource } from "@/modules/ee/analysis/api/lib/cube-config";
-import { prepareQueryForChartType } from "@/modules/ee/analysis/charts/lib/big-number";
+import { computeBigNumberValue, prepareQueryForChartType } from "@/modules/ee/analysis/charts/lib/big-number";
+import { supportsComparison } from "@/modules/ee/analysis/charts/lib/chart-display";
+import {
+  RECORD_COUNT_MEASURE_ID,
+  isChartResultEmpty,
+} from "@/modules/ee/analysis/charts/lib/chart-emptiness";
 import {
   COLLECTED_AT_DIMENSION,
   applyDashboardDateFilter,
@@ -36,58 +28,33 @@ import {
   parseRequestedDateRange,
   validateChartQuery,
 } from "@/modules/ee/analysis/lib/chart-query-validator";
+import { toEarlierPeriodQuery } from "@/modules/ee/analysis/lib/comparison-period";
 import { collectEmbeddedMemberNames } from "@/modules/ee/analysis/lib/embedded-data-fields";
 import type { TDatasetChartFields } from "@/modules/ee/analysis/lib/field-catalog";
+import { validateKeyDriversQuery } from "@/modules/ee/analysis/lib/key-drivers/validator";
 import { runChartQuery } from "@/modules/ee/analysis/lib/run-chart-query";
+import { getResponseBaseMeasureId } from "@/modules/ee/analysis/lib/schema-definition";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { type TV3ChartOperationContext, loadAuthorizedChart } from "./access";
 import { loadDatasetChartFields } from "./dataset-fields";
+import { type TIgnoredTopicFilters, readKeyDrivers } from "./key-drivers-operations";
 import { refuseChartQuery, refuseTopicsUnavailable } from "./problems";
-import type { TV3ChartData } from "./resources";
+import {
+  applyChartQueryRateLimit,
+  cubeFailure,
+  getOrganizationReportingTimeZone,
+  validatePicks,
+  withChartQuerySlot,
+  withExtraFilters,
+} from "./query-run";
+import type { TV3ChartComparison, TV3ChartData } from "./resources";
+import {
+  type TResponseTablePaging,
+  type TWholeResponseTable,
+  responseTablePagingOf,
+  runV3ResponseTable,
+} from "./response-table-operations";
 import type { TV3ChartDataQuery, TV3ChartPreviewBody } from "./schemas";
-
-/**
- * The chart query operations — preview, data and (in field-operations) field values. They share one
- * budget, 600 per minute per user or API key, instead of the v3 default: every dashboard widget fetches
- * its own data, so a dashboard load is one query per chart (ADR 0002). The budget is charged here rather
- * than by the route wrapper, so an MCP call spends from the same one.
- */
-export const applyChartQueryRateLimit = (context: TV3ChartOperationContext): Promise<Response | null> =>
-  applyV3OperationRateLimit({ config: rateLimitConfigs.api.v3ChartQueries, ...context });
-
-/** Run a Cube query holding one of the caller's in-flight chart query slots. */
-export const withChartQuerySlot = (
-  context: TV3ChartOperationContext,
-  query: () => Promise<Response>
-): Promise<Response> =>
-  withV3OperationSlot({ config: rateLimitConfigs.api.v3ChartQueriesInFlight, ...context }, query);
-
-/**
- * Run one Cube query of an operation that runs several, holding an in-flight chart query slot for that
- * query alone: `refused` when every slot is taken, else the query's `value`.
- */
-export const holdChartQuerySlot = <T>(
-  context: TV3ChartOperationContext,
-  query: () => Promise<T>
-): Promise<{ value: T } | { refused: Response }> =>
-  holdV3OperationSlot({ config: rateLimitConfigs.api.v3ChartQueriesInFlight, ...context }, query);
-
-/**
- * A chart query that could not run: Cube unreachable, rejected, or out of time. Cube's own error never
- * reaches the caller — it can name members or infrastructure — only whether it timed out.
- */
-const cubeFailure = (error: CubeQueryError, { requestId, instance }: TV3ChartOperationContext): Response =>
-  problemBadGateway(
-    requestId,
-    error.timedOut
-      ? "The chart query took too long and was stopped. Narrow the date range or the grouping and try again."
-      : "The chart query could not be run. Try again shortly.",
-    instance
-  );
-
-/** The zone an organization's calendar days are cut in, as Cube reads every date range of its charts. */
-export const getOrganizationReportingTimeZone = async (organizationId: string): Promise<string> =>
-  getReportingTimeZone((await getOrganization(organizationId))?.displayTimeZone);
 
 /** The answer for a chart whose filters let nothing through: no rows, and Cube is never asked. */
 export const emptyChartData = (query: TChartQuery): TV3ChartData => ({
@@ -114,31 +81,78 @@ export const getMemberLabels = (
   );
 };
 
-/** The query with `extraFilters` added to its filters, as far as an unvalidated query has any. */
-const withExtraFilters = (query: unknown, extraFilters: readonly TCubeFilter[]): unknown => {
-  if (typeof query !== "object" || query === null) return query;
-  const saved = (query as { filters?: unknown }).filters;
-  return { ...query, filters: [...(Array.isArray(saved) ? saved : []), ...extraFilters] };
+/**
+ * A Big number's value over the earlier period its config names, or undefined when it names none or the
+ * query has no date range to move. Runs under the caller's own access and filters: only the dates differ.
+ */
+const loadComparison = async (
+  run: Parameters<typeof runChartQuery>[0],
+  type: TChartType,
+  config: TChartConfig | undefined,
+  now: Date
+): Promise<TV3ChartComparison | undefined> => {
+  const [measure] = run.query.measures ?? [];
+  if (!supportsComparison(type) || !config?.compareWith || !measure) return undefined;
+  const timeZone = await getOrganizationReportingTimeZone(run.organizationId);
+  const earlier = toEarlierPeriodQuery(run.query, config.compareWith, { timeZone, now });
+  if (!earlier) return undefined;
+  // The record count and the measure's response base tell "nobody was a detractor" apart from "nobody was
+  // asked yet" (`isChartResultEmpty`).
+  const responseBase = getResponseBaseMeasureId([measure]);
+  const measures = [...new Set([measure, RECORD_COUNT_MEASURE_ID, ...(responseBase ? [responseBase] : [])])];
+  const { rows } = await runChartQuery({
+    ...run,
+    query: { ...earlier.query, measures },
+  });
+  return {
+    compareWith: config.compareWith,
+    earlierValue: isChartResultEmpty(rows, { measures: [measure] })
+      ? null
+      : computeBigNumberValue(rows, measure),
+    earlierPeriod: earlier.earlier,
+    currentPeriod: earlier.current,
+    timeZone,
+  };
 };
 
-/**
- * Validate a dashboard's picks as filters of the query they narrow: alone first, under the name `picks`, so
- * a problem is named as the caller's pick rather than as the saved chart's filter; then ANDed onto the
- * (already valid) saved filters, so the query that runs keeps to the same budgets as any other —
- * `MAX_FILTER_CONDITIONS` and `MAX_ANSWER_RULES` across the saved filters and the picks together.
- */
-const validatePicks = (
-  query: TChartQuery,
-  extraFilters: readonly TCubeFilter[],
-  dataset: TDatasetChartFields | undefined
-): { ok: true; filters: TCubeFilter[] } | { ok: false; issues: InvalidParam[] } => {
-  if (extraFilters.length === 0) return { ok: true, filters: [] };
-  const options = { path: "picks", timeBuckets: false, legacyDateRanges: true, dataset } as const;
-  const checked = validateChartQuery({ ...query, filters: extraFilters }, options);
-  if (!checked.ok) return { ok: false, issues: checked.issues };
-  const filters = checked.query.filters ?? [];
-  const combined = validateChartQuery(narrowWithFilters(query, filters), options);
-  return combined.ok ? { ok: true, filters } : { ok: false, issues: combined.issues };
+/** A chart's rows, the label maps to read them with, and what only its type answers with. */
+const readChart = async (
+  run: Parameters<typeof runChartQuery>[0],
+  type: TChartType,
+  config: TChartConfig | undefined,
+  ignoredTopicFilters: TIgnoredTopicFilters | undefined
+): Promise<Omit<TV3ChartData, "memberLabels">> => {
+  if (type === "key_drivers") {
+    const result = await readKeyDrivers(run, config, ignoredTopicFilters);
+    return { ...result, optionLabels: {}, fieldLabels: {}, query: run.query };
+  }
+  // One clock for both periods, or "last 24 hours" would be compared with hours it has moved past.
+  const now = new Date();
+  const { rows, optionLabels = {}, fieldLabels = {}, effectiveQuery } = await runChartQuery({ ...run, now });
+  // After the chart's own query, not beside it: both run in the one slot this read holds.
+  const comparison = await loadComparison(run, type, config, now);
+  return {
+    rows: rows as TV3ChartData["rows"],
+    optionLabels,
+    fieldLabels,
+    query: effectiveQuery,
+    ...(comparison ? { comparison } : {}),
+  };
+};
+
+const sortOrCursorIssue = (paging: TResponseTablePaging): InvalidParam => ({
+  name: paging.sort === undefined ? "cursor" : "sortColumn",
+  reason:
+    "Only a Response table is read page by page and in another order. Leave out the cursor and the sort.",
+});
+
+/** Why a chart other than a Response table refuses this paging, or nothing when there is none. */
+export const refuseSortAndCursor = (
+  paging: TResponseTablePaging | undefined,
+  context: TV3ChartOperationContext
+): Response | null => {
+  if (!paging || Object.keys(paging).length === 0) return null;
+  return refuseChartQuery([sortOrCursorIssue(paging)], context, "This chart has no pages or sort order");
 };
 
 /**
@@ -161,8 +175,12 @@ export async function runV3ChartQuery({
   dateRangeNames,
   extraFilters = [],
   checkTopics = false,
+  config,
   respond = (data) => data,
   viewerAccess,
+  paging,
+  wholeTable,
+  ignoredTopicFilters,
 }: {
   access: V3WorkspaceContext;
   datasetId: string;
@@ -179,9 +197,17 @@ export async function runV3ChartQuery({
    * and its filter values must be current labels (ENG-6989). A saved chart is read without the check.
    */
   checkTopics?: boolean;
+  /** The chart's display settings, read for those that change the answer: `compareWith`, `minimumAnswers`. */
+  config?: TChartConfig;
   respond?: (data: TV3ChartData) => object;
   /** Dashboard Viewer access (ADR-0061) the query runs under; only dashboard-bound reads pass it. */
   viewerAccess?: NonNullable<Parameters<typeof runChartQuery>[0]["viewerAccess"]>;
+  /** The order and page of a Response table; every other chart has neither. */
+  paging?: TResponseTablePaging;
+  /** Read a Response table in one go instead of a page of it. */
+  wholeTable?: TWholeResponseTable;
+  /** The caller's Topic filters a Key drivers chart was read without. */
+  ignoredTopicFilters?: TIgnoredTopicFilters;
 }): Promise<Response> {
   // Reads take the relative ranges older charts were saved with: a saved chart's, and a preview of one being
   // edited in the builder. Nothing is saved here; a write keeps such a range only if its chart already had it.
@@ -195,9 +221,31 @@ export async function runV3ChartQuery({
   );
   const topicsUnavailable = refuseTopicsUnavailable(dataset, context);
   if (topicsUnavailable) return topicsUnavailable;
-  const validated = validateChartQuery(query, { timeBuckets: false, legacyDateRanges: true, dataset });
+
   // The data route takes the range as query parameters; the preview takes it as one body field.
   const requested = parseRequestedDateRange(dateRange, dateRangeNames);
+  if (type === "response_table") {
+    if (!requested.ok) return refuseChartQuery(requested.issues, context, "The date range is not valid");
+    return runV3ResponseTable({
+      access,
+      datasetId,
+      dataset,
+      query,
+      dateFilter: requested.filter,
+      source,
+      context,
+      extraFilters,
+      paging,
+      whole: wholeTable,
+      respond,
+      viewerAccess,
+    });
+  }
+  const pagingRefused = refuseSortAndCursor(paging, context);
+  if (pagingRefused) return pagingRefused;
+
+  const validate = type === "key_drivers" ? validateKeyDriversQuery : validateChartQuery;
+  const validated = validate(query, { timeBuckets: false, legacyDateRanges: true, dataset });
   const invalidParams: InvalidParam[] = [
     ...(validated.ok ? [] : validated.issues),
     ...(requested.ok ? [] : requested.issues),
@@ -227,23 +275,21 @@ export async function runV3ChartQuery({
 
   return withChartQuerySlot(context, async () => {
     try {
-      const run = await runChartQuery({
-        query: runnable,
-        datasetId,
-        workspaceId: access.workspaceId,
-        organizationId: access.organizationId,
-        actor,
-        source,
-        viewerAccess,
-      });
-
-      const data: TV3ChartData = {
-        rows: run.rows as TV3ChartData["rows"],
-        optionLabels: run.optionLabels ?? {},
-        fieldLabels: run.fieldLabels ?? {},
-        memberLabels: getMemberLabels(run.effectiveQuery, dataset),
-        query: run.effectiveQuery,
-      };
+      const chart = await readChart(
+        {
+          query: runnable,
+          datasetId,
+          workspaceId: access.workspaceId,
+          organizationId: access.organizationId,
+          actor,
+          source,
+          viewerAccess,
+        },
+        type,
+        config,
+        ignoredTopicFilters
+      );
+      const data: TV3ChartData = { ...chart, memberLabels: getMemberLabels(chart.query, dataset) };
       return successResponse(respond(data), { requestId: context.requestId });
     } catch (error) {
       if (error instanceof CubeQueryError) return cubeFailure(error, context);
@@ -253,7 +299,8 @@ export async function runV3ChartQuery({
 }
 
 /**
- * `POST /api/v3/charts/preview` → 200 `{ data: { rows, optionLabels, fieldLabels, query } }`.
+ * `POST /api/v3/charts/preview` → 200 `{ data: { rows, optionLabels, fieldLabels, memberLabels, query } }`,
+ * with `comparison` for a compared Big number, `table` for a Response table, `keyDrivers` for Key drivers.
  *
  * Runs an unsaved chart, so an agent can check it shows what was meant before saving it. Saves nothing.
  */
@@ -292,6 +339,8 @@ export async function previewV3Chart({
       type: body.type,
       query: body.query,
       dateRange: body.dateRange,
+      config: body.config,
+      paging: body.cursor === undefined ? undefined : { cursor: body.cursor },
       source: "v3.charts.preview",
       context,
       checkTopics: true,
@@ -327,7 +376,8 @@ export const requestedDateRangeOf = (
 };
 
 /**
- * `GET /api/v3/charts/{chartId}/data` → 200 `{ data: { rows, optionLabels, fieldLabels, query } }`.
+ * `GET /api/v3/charts/{chartId}/data` → 200 `{ data: { rows, optionLabels, fieldLabels, memberLabels, query } }`,
+ * with `comparison` for a compared Big number, `table` for a Response table, `keyDrivers` for Key drivers.
  *
  * A requested date range replaces the chart's own on `collectedAt` — the dashboard date filter's rule
  * (ADR-0026) — so the numbers match what a person sees on a dashboard filtered the same way; no range
@@ -353,7 +403,9 @@ export async function getV3ChartData({
       datasetId: loaded.row.feedbackDirectoryId,
       type: loaded.row.type,
       query: loaded.row.query,
+      config: loaded.row.config as TChartConfig,
       dateRange: requestedDateRangeOf(query),
+      paging: responseTablePagingOf(query),
       source: "v3.charts.data",
       dateRangeNames: DATA_ROUTE_DATE_RANGE_NAMES,
       context,

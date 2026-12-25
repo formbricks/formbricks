@@ -5,12 +5,8 @@ import type { CacheKey as TCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import type { TChartQuery } from "@formbricks/types/analysis";
 import type { TV3ChartOperationContext } from "@/app/api/v3/charts/lib/access";
-import {
-  DATA_ROUTE_DATE_RANGE_NAMES,
-  getOrganizationReportingTimeZone,
-  holdChartQuerySlot,
-  requestedDateRangeOf,
-} from "@/app/api/v3/charts/lib/data-operations";
+import { DATA_ROUTE_DATE_RANGE_NAMES, requestedDateRangeOf } from "@/app/api/v3/charts/lib/data-operations";
+import { getOrganizationReportingTimeZone, holdChartQuerySlot } from "@/app/api/v3/charts/lib/query-run";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { getViewerAccessReader } from "@/app/api/v3/lib/dashboards-access";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
@@ -55,10 +51,16 @@ import {
 } from "@/modules/ee/analysis/dashboards/lib/filter-value-query";
 import { parseRequestedDateRange } from "@/modules/ee/analysis/lib/chart-query-validator";
 import { createRequestEmbeddedKeys } from "@/modules/ee/analysis/lib/request-embedded-keys";
+import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
+import { toFilterOnlyChartQuery } from "@/modules/ee/analysis/lib/response-table/validator";
 import { isLabelledValueDimension } from "@/modules/ee/analysis/lib/schema-definition";
 import { getViewerAccessClaimForDataset } from "@/modules/ee/dashboard-access/lib/viewer-data-access";
-import { authorizeDashboardRead, refuseUnlessDashboardDatasetReadable } from "./chart-data-operations";
-import { getReadablePageIdsCached } from "./dashboard-read-access";
+import { authorizeDashboardRead } from "./chart-data-operations";
+import {
+  getReadablePageIdsCached,
+  keepChartsOfReadableDatasets,
+  refuseUnlessDashboardDatasetReadable,
+} from "./dashboard-read-access";
 import { refuseNonNumericComparisons } from "./numeric-filter-fields";
 import type { TV3DashboardFilterValues } from "./resources";
 import type { TV3DashboardFilterValuesQuery } from "./schemas";
@@ -209,8 +211,8 @@ const resolveValueListRequest = async ({
   const { filters, filter, dateRange, requested } = checked;
   const ungrouped = refuseUngroupedFieldsForViewer(
     access,
-    [filter.field, ...filters.map(({ field }) => field)],
-    row.widgets,
+    filters,
+    await keepChartsOfReadableDatasets(row, access, context),
     context
   );
   if (ungrouped) return ungrouped;
@@ -224,8 +226,11 @@ const resolveValueListRequest = async ({
 
   const charts = row.widgets.map(({ chart }) => ({
     datasetId: chart.feedbackDirectoryId,
-    // As the dashboard shows it: a big number is one group, whatever it was saved with.
-    query: prepareQueryForChartType(chart.query as TChartQuery, resolveChartType(chart.type)),
+    // As the dashboard shows it: a big number is one group, whatever it was saved with. A Response table
+    // offers the values of the records its own filters let through.
+    query: isResponseTableQuery(chart.query)
+      ? toFilterOnlyChartQuery(chart.query)
+      : prepareQueryForChartType(chart.query as TChartQuery, resolveChartType(chart.type)),
   }));
   const datasetIds = [...new Set(charts.map((chart) => chart.datasetId))];
   const actor = getV3AuthorizationActor(context.authentication);

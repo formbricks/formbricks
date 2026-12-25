@@ -1,0 +1,8 @@
+in: query
+name: sortDirection
+schema:
+  type: string
+  enum:
+    - asc
+    - desc
+description: The direction for `sortColumn`. Another value answers 422.

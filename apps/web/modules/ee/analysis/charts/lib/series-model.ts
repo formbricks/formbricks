@@ -44,6 +44,8 @@ export interface TSeriesModel {
   dataKeys: string[];
   /** The measure behind each data key, for formatting its values. */
   seriesMeasure: Record<string, string>;
+  /** The group values behind each data key of a grouped chart, in the order of its groupings. */
+  seriesGroups: Record<string, string[]>;
   /** Legend/tooltip label and color per data key. */
   seriesConfig: Record<string, { label: string; color: string }>;
 }
@@ -102,6 +104,7 @@ const buildMeasureModel = ({
     rows,
     dataKeys: measureKeys,
     seriesMeasure: Object.fromEntries(measureKeys.map((key) => [key, key])),
+    seriesGroups: {},
     seriesConfig: Object.fromEntries(
       measureKeys.map((key, i) => [key, { label: measureLabels[key], color: colors[i] }])
     ),
@@ -147,6 +150,7 @@ const buildGroupedModel = ({
     rows,
     dataKeys: seriesKeys,
     seriesMeasure: Object.fromEntries(grouped.series.map((entry) => [entry.key, entry.measureKey])),
+    seriesGroups: Object.fromEntries(grouped.series.map((entry) => [entry.key, entry.groupValues])),
     seriesConfig: Object.fromEntries(
       grouped.series.map((entry, i) => [
         entry.key,

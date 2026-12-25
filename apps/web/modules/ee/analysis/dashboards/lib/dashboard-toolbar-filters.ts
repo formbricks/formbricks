@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { HUB_EMOTION_VALUES, HUB_SENTIMENT_VALUES } from "@formbricks/types/feedback-source";
+import type { TV3DashboardFilterFields } from "@/app/api/v3/dashboards/lib/resources";
 import {
   FILTER_FIELD_GROUP,
   type TTopicFilterField,
@@ -31,6 +32,7 @@ import {
   NO_VALUE_PICK,
   type TDashboardFilterOperator,
   type TLockedDashboardFilter,
+  type TOpenDashboardFilter,
   dashboardFilterTakesSeveralValues,
   dashboardFilterTakesValues,
   getDashboardFilterField,
@@ -222,6 +224,97 @@ export const toToolbarFilters = (filters: readonly TDashboardFilterState[]): TTa
     return [{ property: filter.field, operator, values }];
   });
 
+/**
+ * An Open filter as its chip holds it: its operator as a rule, with whatever values it applies, none being
+ * All. Every operator has a name here, so a filter that narrows the charts always shows.
+ */
+export const toOpenToolbarFilter = (
+  { field, operator }: Pick<TOpenDashboardFilter, "field" | "operator">,
+  values: readonly string[]
+): TTableFilter & { operator: TRuleOperator } => ({
+  property: field,
+  operator: toRuleOperator(field, operator) ?? RULE_OPERATOR[operator],
+  values: [...values],
+});
+
+/**
+ * The property an Open filter's chip picks its values from, held to the one operator the editor pinned.
+ * `properties` are those of every field the filters name; one that is not among them (its topics are gone)
+ * takes a typed value under the filter's own name.
+ */
+export const toOpenFilterProperty = (
+  filter: TOpenDashboardFilter,
+  properties: readonly TFilterProperty[]
+): TFilterProperty => ({
+  ...(properties.find((property) => property.id === filter.field) ?? {
+    id: filter.field,
+    label: filter.label,
+    valueType: "string" as const,
+  }),
+  ruleOperators: [toOpenToolbarFilter(filter, []).operator],
+});
+
+/** Whether an Open filter's values are ticked in a list: "is" and "is not", any other is typed. */
+const picksFromList = ({ operator }: Pick<TOpenDashboardFilter, "operator">): boolean =>
+  operator === "equals" || operator === "notEquals";
+
+/**
+ * The embedded-data keys only an Open filter offers this person: pinned, but not listed for them (a
+ * Dashboard Viewer is told of the keys the charts group by). Named by the filter's own label.
+ */
+export const pinnedOnlyFields = (
+  openFilters: readonly TOpenDashboardFilter[],
+  listed: readonly TEmbeddedChartField[]
+): (TEmbeddedChartField & Pick<TOpenDashboardFilter, "operator">)[] => {
+  const known = new Set(listed.map(({ name }) => name));
+  const byField = new Map<string, TOpenDashboardFilter>();
+  for (const filter of openFilters) {
+    if (!isEmbeddedMemberName(filter.field) || known.has(filter.field)) continue;
+    const first = byField.get(filter.field);
+    // A key pinned twice is listed with the filter whose values are picked from a list.
+    if (!first || (!picksFromList(first) && picksFromList(filter))) byField.set(filter.field, filter);
+  }
+  return [...byField.values()].map(({ field, label, operator }) => ({ name: field, key: label, operator }));
+};
+
+/** The fields a dashboard's filters can use, as `GET …/filter-fields` lists them. */
+export type TDashboardFilterFields = {
+  embeddedFields: TEmbeddedChartField[];
+  /** The embedded-data keys that are numbers on this dashboard, by member. */
+  numericFields: ReadonlySet<string>;
+  /** The topic fields, listed when a chart's dataset has an active taxonomy (ENG-6990). */
+  topicFields: TTopicFilterField[];
+};
+
+export const toFilterFields = (data: TV3DashboardFilterFields): TDashboardFilterFields => ({
+  // A label equal to the key carries no rename; keep it off so the key stays the fallback.
+  embeddedFields: data.fields.map(({ name, key, label }) => ({
+    name,
+    key,
+    ...(label && label !== key ? { label } : {}),
+  })),
+  numericFields: new Set(data.fields.flatMap(({ name, type }) => (type === "number" ? [name] : []))),
+  topicFields: data.topicFields.map(({ name }) => ({ name })),
+});
+
+/** The operators that compare an embedded-data key as a number. */
+const NUMBER_OPERATORS: readonly TDashboardFilterOperator[] = ["gt", "gte", "lt", "lte"];
+
+/** The fields the filter bar names: those anyone may filter by, and the keys only an Open filter offers. */
+export const withPinnedFields = (
+  { embeddedFields, numericFields, topicFields }: TDashboardFilterFields,
+  pinnedOnly: ReturnType<typeof pinnedOnlyFields>
+) => {
+  const namesWith = (operators: readonly TDashboardFilterOperator[]): string[] =>
+    pinnedOnly.filter(({ operator }) => operators.includes(operator)).map(({ name }) => name);
+  return {
+    embeddedFields: [...embeddedFields, ...pinnedOnly],
+    topicFields,
+    numericFields: new Set([...numericFields, ...namesWith(NUMBER_OPERATORS)]),
+    notEqualsFields: new Set(namesWith(["notEquals"])),
+  };
+};
+
 /** The toolbar's filters as the dashboard takes them. One with an operator it has no name for is left out. */
 export const fromToolbarFilters = (filters: readonly TTableFilter[]): TDashboardFilterState[] =>
   filters.flatMap((filter) => {
@@ -371,6 +464,7 @@ export const buildToolbarProperties = ({
   embeddedFields,
   topicFields = [],
   numericFields = new Set(),
+  notEqualsFields = new Set(),
   dashboardId,
   viewAs,
   filters,
@@ -385,6 +479,8 @@ export const buildToolbarProperties = ({
     topicFields?: readonly TTopicFilterField[];
     /** The embedded-data keys that are numbers on this dashboard, by member. */
     numericFields?: ReadonlySet<string>;
+    /** The keys whose values are listed for "is not", the one operator this person may name them with. */
+    notEqualsFields?: ReadonlySet<string>;
   }>): TFilterProperty[] => {
   const propertyScope: TPropertyScope = { t, dashboardId, viewAs, filters, dateRange };
   const properties = getFilterFieldOptions(t, {
@@ -410,6 +506,7 @@ export const buildToolbarProperties = ({
             dashboardId,
             viewAs,
             field,
+            ...(notEqualsFields.has(field) ? { operator: "notEquals" as const } : {}),
             otherFilters: otherFiltersOf(field, filters),
             dateRange,
           };

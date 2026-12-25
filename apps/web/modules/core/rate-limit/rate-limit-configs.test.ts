@@ -137,6 +137,7 @@ describe("rateLimitConfigs", () => {
         "v3SurveysFullList",
         "v3CustomCss",
         "v3ChartQueries",
+        "v3DashboardExport",
         "v3ChartQueriesInFlight",
         "v3SurveyInviteCreateCalls",
         "v3SurveyInvitesCreated",
@@ -182,6 +183,11 @@ describe("rateLimitConfigs", () => {
         interval: 60,
         allowedPerInterval: 600,
         namespace: "api:v3:charts:queries",
+      });
+      expect(rateLimitConfigs.api.v3DashboardExport).toEqual({
+        interval: 600,
+        allowedPerInterval: 20,
+        namespace: "api:v3:dashboards:export",
       });
       // 20 running at once; each slot's lease is twice the 60 s Cube query timeout.
       expect(rateLimitConfigs.api.v3ChartQueriesInFlight).toEqual({

@@ -49,6 +49,8 @@ describe("buildSeriesModel", () => {
       { label: "positive", color: CHART_SENTIMENT_COLORS.positive },
     ]);
     expect(new Set(Object.values(model.seriesMeasure))).toEqual(new Set([COUNT]));
+    // What a click on each series stands for, in the order the legend shows them.
+    expect(model.dataKeys.map((key) => model.seriesGroups[key])).toEqual([["negative"], ["positive"]]);
   });
 
   test("time axis keeps chronological order", () => {

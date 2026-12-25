@@ -47,6 +47,9 @@ export const instance = "/api/v3/charts";
 export const session = { user: { id: "user_1" } } as unknown as TV3Authentication;
 export const access = { workspaceId: internalWorkspaceId, organizationId };
 export const VALID_QUERY = { measures: ["FeedbackRecords.count"] };
+export const TABLE_QUERY = {
+  columns: [{ id: "when", type: "field" as const, field: "FeedbackRecords.collectedAt" }],
+};
 
 export const rowOf = (overrides: Partial<TChartResourceRow> = {}): TChartResourceRow => ({
   id: chartId,

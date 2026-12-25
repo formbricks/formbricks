@@ -38,6 +38,14 @@ export const refuseTopicsUnavailable = (
 export const chartNameTaken = ({ requestId, instance }: TV3ChartOperationContext): Response =>
   problemConflict(requestId, "A chart with this name already exists in this workspace.", instance);
 
+/** 409 for an update checked against a type the chart no longer has. */
+export const chartTypeChanged = ({ requestId, instance }: TV3ChartOperationContext): Response =>
+  problemConflict(
+    requestId,
+    "The chart's type or query was changed meanwhile. Read the chart again and retry.",
+    instance
+  );
+
 /** 409 for an add to a dashboard at the widget cap a whole-dashboard save carries. */
 export const dashboardFull = ({ requestId, instance }: { requestId: string; instance?: string }): Response =>
   problemConflict(
@@ -63,23 +71,32 @@ export const dashboardNoSpace = ({
     instance
   );
 
+/** The chart types an instance offers only once its online upgrade has finished, by their name in a sentence. */
+const TYPES_AFTER_UPGRADE: Partial<Record<TChartType, string>> = {
+  // Reads data the 6.1 online upgrade migrates.
+  matrix: "Matrix charts",
+  // Newer than the online upgrade, whose old pods would fail on a chart of a type they do not know.
+  response_table: "Response tables",
+  key_drivers: "Key drivers charts",
+};
+
 /**
- * Matrix charts read data the 6.1 online upgrade migrates, so none may be created or switched to until
- * it has finished. Checked per request: activation only moves forward, and a running pod sees it from
+ * No chart of a type that needs the online upgrade may be created or switched to until it has finished.
+ * Checked per request: activation only moves forward, and a running pod sees it from
  * the database without a redeploy.
  */
-export const refuseMatrixUntilUpgraded = async (
+export const refuseTypeUntilUpgraded = async (
   type: TChartType | undefined,
   { requestId, instance }: TV3ChartOperationContext
 ): Promise<Response | null> => {
-  if (type !== "matrix" || (await isNewReleaseWorkEnabled())) return null;
-  return problemUnprocessableContent(requestId, "Matrix charts are not available yet", {
+  const name = type && TYPES_AFTER_UPGRADE[type];
+  if (!name || (await isNewReleaseWorkEnabled())) return null;
+  return problemUnprocessableContent(requestId, `${name} are not available yet`, {
     instance,
     invalid_params: [
       {
         name: "type",
-        reason:
-          "Matrix charts become available once this instance finishes its online upgrade to 6.1. Use another chart type until then.",
+        reason: `${name} become available once this instance finishes its online upgrade. Use another chart type until then.`,
       },
     ],
   });

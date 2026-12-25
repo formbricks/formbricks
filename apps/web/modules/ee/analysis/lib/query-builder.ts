@@ -2,6 +2,7 @@
  * Query builder utility to construct Cube.js queries from chart builder state.
  */
 import { TChartQuery, TCubeFilter, TMemberFilter, TTimeDimension } from "@formbricks/types/analysis";
+import { parseLocalDay } from "@/lib/utils/datetime";
 import {
   ANSWER_IS_ANY_OF_OPERATOR,
   ANSWER_MEMBER,
@@ -16,6 +17,12 @@ import {
   getNpsSegmentValueKeys,
   isNpsSegment,
 } from "./question-filter";
+
+const CALENDAR_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A stored bound for the date picker: a calendar day stays that day in every time zone. */
+const toPickerDate = (value: string): Date =>
+  CALENDAR_DAY.test(value) ? parseLocalDay(value) : new Date(value);
 
 export interface FilterRow {
   id: string;
@@ -174,7 +181,7 @@ export function buildCubeQuery(config: ChartBuilderState): TChartQuery {
       const formatDate = (date: Date | string) => {
         // dateRange round-trips through JSON (saved chart → parseQueryToState), so the array
         // elements may already be ISO strings — coerce before formatting.
-        const d = date instanceof Date ? date : new Date(date);
+        const d = date instanceof Date ? date : toPickerDate(date);
         const year = d.getFullYear();
         const month = String(d.getMonth() + 1).padStart(2, "0");
         const day = String(d.getDate()).padStart(2, "0");
@@ -457,7 +464,7 @@ export function parseQueryToState(query: TChartQuery): Partial<ChartBuilderState
         config.dateRange = timeDim.dateRange;
       } else if (Array.isArray(timeDim.dateRange) && timeDim.dateRange.length === 2) {
         // Stored as [isoString, isoString]; lift back into Date objects for the date-picker UI.
-        config.dateRange = [new Date(timeDim.dateRange[0]), new Date(timeDim.dateRange[1])];
+        config.dateRange = [toPickerDate(timeDim.dateRange[0]), toPickerDate(timeDim.dateRange[1])];
       }
     }
     state.timeDimension = config;

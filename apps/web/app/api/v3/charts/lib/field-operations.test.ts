@@ -120,7 +120,7 @@ describe("getV3ChartFieldCatalog", () => {
     );
     expect(getDatasetChartFields).toHaveBeenCalledWith(
       { datasetId, workspaceId: internalWorkspaceId, organizationId, actor },
-      { withAnswerQuestions: true, withTopics: true }
+      { withAnswerQuestions: true, withResponseTableQuestions: true, withTopics: true }
     );
   });
 
@@ -176,6 +176,23 @@ describe("getV3ChartFieldCatalog", () => {
 
     expect(catalog.questions).toEqual([{ id: "q_nps", label: "Recommend us?" }]);
     expect(getDatasetQuestions).toHaveBeenCalledWith(internalWorkspaceId, datasetId);
+  });
+
+  test("lists the questions a Response table's columns may name, by answer type (ENG-8564)", async () => {
+    const question = {
+      id: "q_nps",
+      label: "Recommend us?",
+      answerType: "nps" as const,
+      surveyNames: ["A", "B"],
+    };
+    vi.mocked(getDatasetChartFields).mockResolvedValueOnce({
+      embeddedFields: [],
+      responseTableQuestions: [question],
+    });
+    const catalog = ZV3ChartFieldCatalog.parse(
+      ((await (await readCatalog()).json()) as { data: unknown }).data
+    );
+    expect(catalog.responseTableQuestions).toEqual([question]);
   });
 
   test("lists no answer questions for a dataset without any", async () => {

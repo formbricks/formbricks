@@ -10,6 +10,7 @@ import {
   ChartPieIcon,
   HashIcon,
   LineChartIcon,
+  LockIcon,
   PercentIcon,
   RectangleHorizontalIcon,
   SigmaIcon,
@@ -25,16 +26,21 @@ import {
   supportsAreaDisplay,
   supportsBarLayout,
   supportsBarOrientation,
+  supportsComparison,
   supportsEmptyValues,
   supportsMatrixDisplay,
   supportsPieDisplay,
 } from "@/modules/ee/analysis/charts/lib/chart-display";
 import { getChartGrouping, hasStackableSeries } from "@/modules/ee/analysis/charts/lib/chart-series";
 import { type TMatrixCellValue, resolveMatrixDisplay } from "@/modules/ee/analysis/charts/lib/matrix-pivot";
+import { type TCompareWith, canCompare } from "@/modules/ee/analysis/lib/comparison-period";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { ControlBar, type TControlBarItem } from "@/modules/ui/components/control-bar";
 import { Label } from "@/modules/ui/components/label";
 import { OptionsSwitch } from "@/modules/ui/components/options-switch";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+
+const NO_COMPARISON = "none";
 
 interface ChartDisplaySettingsProps {
   chartType: TChartType | undefined;
@@ -43,6 +49,49 @@ interface ChartDisplaySettingsProps {
   /** The chart's query, so settings that only apply to some groupings (bar layout, empty values)
    * are offered only when they would change something. */
   query?: TChartQuery;
+}
+
+/** What a Big number is compared with. Locked until the chart has a date range that can be moved. */
+function ComparisonSetting({
+  config,
+  onChange,
+  query,
+}: Readonly<{ config: TChartConfig; onChange: (config: TChartConfig) => void; query?: TChartQuery }>) {
+  const { t } = useTranslation();
+  const labelId = useId();
+  // Which zone the range is cut in decides its dates, not whether it has any.
+  const isAvailable = canCompare(query);
+  const setCompareWith = (value: string) => {
+    const { compareWith: _compareWith, ...rest } = config;
+    onChange(value === NO_COMPARISON ? rest : { ...rest, compareWith: value as TCompareWith });
+  };
+
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <Label id={labelId} className="flex shrink-0 items-center gap-1 text-xs text-slate-500">
+        {!isAvailable && <LockIcon className="size-3" aria-hidden="true" />}
+        {t("workspace.analysis.charts.compare_with")}
+      </Label>
+      <TooltipRenderer
+        shouldRender={!isAvailable}
+        focusableTrigger
+        tooltipContent={t("workspace.analysis.charts.compare_with_needs_date_range")}>
+        <OptionsSwitch
+          aria-labelledby={labelId}
+          options={[
+            { value: NO_COMPARISON, label: t("workspace.analysis.charts.compare_with_none") },
+            { value: "previousPeriod", label: t("workspace.analysis.charts.compare_with_previous_period") },
+            {
+              value: "samePeriodLastYear",
+              label: t("workspace.analysis.charts.compare_with_same_period_last_year"),
+            },
+          ].map((option) => ({ ...option, disabled: !isAvailable }))}
+          currentOption={isAvailable ? (config.compareWith ?? NO_COMPARISON) : NO_COMPARISON}
+          handleOptionChange={setCompareWith}
+        />
+      </TooltipRenderer>
+    </div>
+  );
 }
 
 /** What a matrix cell prints; its on/off settings live in the shared control bar. */
@@ -138,6 +187,7 @@ export function ChartDisplaySettings({
   const showPieDisplay = supportsPieDisplay(chartType);
   const showAreaDisplay = supportsAreaDisplay(chartType);
   const showMatrixDisplay = supportsMatrixDisplay(chartType);
+  const showComparison = supportsComparison(chartType);
   // Without a query (callers that predate it) both are offered whenever the type supports them.
   const showBarLayout = supportsBarLayout(chartType) && (!query || hasStackableSeries(query));
   const showEmptyValuesToggle =
@@ -169,12 +219,14 @@ export function ChartDisplaySettings({
     !showAreaDisplay &&
     !showMatrixDisplay &&
     !showBarLayout &&
-    !showEmptyValuesToggle
+    !showEmptyValuesToggle &&
+    !showComparison
   )
     return null;
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      {showComparison && <ComparisonSetting config={config} onChange={onChange} query={query} />}
       {showMatrixDisplay && <MatrixDisplaySettings config={config} onChange={onChange} />}
       {showAreaDisplay && (
         <div className="flex min-w-0 items-center gap-3">

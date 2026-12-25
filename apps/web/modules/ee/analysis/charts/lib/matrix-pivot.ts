@@ -101,8 +101,8 @@ export const getMatrixQuestionLabel = (query: TChartQuery | null | undefined): s
 // ── Pivot ─────────────────────────────────────────────────────────────────────
 
 export interface TMatrixCell {
-  /** The measure's value; 0 for a combination with no records. */
-  value: number;
+  /** The measure's value. With nothing measured, a count reads 0 and a score or average null. */
+  value: number | null;
   /** Share of the cell's row total (0–1), or null where a share is meaningless. */
   share: number | null;
 }
@@ -158,9 +158,10 @@ const toKey = (value: unknown): string | null => {
   return null;
 };
 
-const toNumber = (value: unknown): number => {
+const toNumber = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === "") return null;
   const num = Number(value);
-  return Number.isFinite(num) ? num : 0;
+  return Number.isFinite(num) ? num : null;
 };
 
 /**
@@ -184,7 +185,7 @@ const orderKeys = (
  *
  * Columns follow `columnOrder` (the survey's scale order), falling back to the largest column first.
  * Rows follow `rowOrder` (the survey's statement order), falling back to the largest row first.
- * Cells with no records are 0, never blank. Shares are always of the row — the first grouping — so
+ * Cells with no records are 0 for a count and null for a score or average, which nobody gave. Shares are always of the row — the first grouping — so
  * for a matrix question each statement's cells add up to 100%, whichever way the grid is displayed.
  */
 export const buildMatrixPivot = ({
@@ -210,12 +211,13 @@ export const buildMatrixPivot = ({
     if (r === null || c === null) continue;
     const value = toNumber(record[measureKey]);
     const rowValues = values.get(r) ?? new Map<string, number>();
+    values.set(r, rowValues);
+    columnKeys.add(c);
+    if (value === null) continue;
     // Two rows for the same pair only happen if Cube returns duplicates; add rather than overwrite
     // for a count, and keep the first reading for a ratio, which cannot be added.
     rowValues.set(c, isAdditive ? (rowValues.get(c) ?? 0) + value : (rowValues.get(c) ?? value));
-    values.set(r, rowValues);
     rowTotals.set(r, (rowTotals.get(r) ?? 0) + value);
-    columnKeys.add(c);
   }
 
   const columnWeights = new Map<string, number>();
@@ -246,7 +248,8 @@ export const buildMatrixPivot = ({
     const rowValues = values.get(r);
     const total = rowTotals.get(r) ?? 0;
     const cells = orderedColumns.map((c, index): TMatrixCell => {
-      const value = rowValues?.get(c) ?? 0;
+      const value = rowValues?.get(c) ?? (isAdditive ? 0 : null);
+      if (value === null) return { value, share: null };
       const share = isAdditive && total > 0 ? value / total : null;
       columnTotals[index] += value;
       maxValue = Math.max(maxValue, value);
@@ -329,6 +332,9 @@ export const toMatrixGrid = (pivot: TMatrixPivot, transpose: boolean): TMatrixGr
   };
 };
 
+/** Stands in for a value nobody gave, so it never reads as a measured 0. */
+export const NO_DATA_PLACEHOLDER = "–";
+
 /**
  * What a cell prints. A ratio measure has no share, so it always prints its value. `formatValue`
  * and `formatShare` carry the locale, which this module does not know.
@@ -339,6 +345,7 @@ export const formatMatrixCell = (
   formatValue: (value: number) => string,
   formatShare: (share: number) => string
 ): string => {
+  if (cell.value === null) return NO_DATA_PLACEHOLDER;
   if (cell.share === null) return formatValue(cell.value);
   if (cellValue === "count") return formatValue(cell.value);
   if (cellValue === "both") return `${formatShare(cell.share)} (${formatValue(cell.value)})`;
@@ -356,7 +363,7 @@ export const getMatrixColorStep = (
   cellValue: TMatrixCellValue
 ): number => {
   const useShare = cell.share !== null && cellValue !== "count";
-  const value = useShare ? (cell.share ?? 0) : cell.value;
+  const value = (useShare ? cell.share : cell.value) ?? 0;
   const max = useShare ? pivot.maxShare : pivot.maxValue;
   if (value <= 0 || max <= 0) return 0;
   const step = Math.ceil((value / max) * (MATRIX_COLOR_STEPS - 1));

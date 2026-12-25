@@ -27,6 +27,7 @@ import {
   ZV3DashboardName,
   ZV3DashboardPageName,
   ZV3WidgetLayoutInput,
+  refuseEmptyFiltersWrite,
   refuseEmptyWidgetUpdate,
   refuseInvalidDashboardFilters,
   refuseRepeatedWidgets,
@@ -38,10 +39,18 @@ import {
   MAX_DASHBOARD_FILTER_PICK_VALUES,
   MAX_DASHBOARD_FILTER_PICK_VALUE_LENGTH,
   NO_VALUE_PICK,
+  type TDashboardFilter,
   ZLockedDashboardFilter,
+  ZOpenDashboardFilter,
+  dashboardFilterTakesValues,
   lockedValuesProblem,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { LAYOUT_BLOCK_KINDS } from "@/modules/ee/analysis/dashboards/lib/widget-blocks";
+import {
+  MAX_RESPONSE_TABLE_COLUMN_ID_LENGTH,
+  MAX_RESPONSE_TABLE_CURSOR_LENGTH,
+  RESPONSE_TABLE_PAGE_SIZE,
+} from "@/modules/ee/analysis/lib/response-table/query";
 import { ZChartType } from "@/modules/ee/analysis/types/analysis";
 import { ZMcpRelativeChartDateRange } from "./chart-date-range";
 import { ZMcpCursorListMeta, mcpToolOutput } from "./output-schemas";
@@ -103,13 +112,22 @@ export const ZMcpChartOutput = mcpToolOutput(ZV3ChartResource);
 export const ZMcpChartListOutput = mcpToolOutput(z.array(ZV3ChartResource), ZMcpCursorListMeta);
 
 export const ZMcpChartType = ZChartType.describe(
-  "Chart type: area, bar, pie, big_number or matrix. A big_number shows one value, so its grouping is dropped."
+  "Chart type: area, bar, pie, big_number, matrix, response_table or key_drivers. A big_number shows one value, so its grouping is dropped. A response_table lists responses and has a query of its own. key_drivers shows how many points each topic moves NPS or CSAT."
 );
 
 export const ZMcpChartQuery = z
   .record(z.string(), z.unknown())
   .describe(
-    "The chart query in Cube's query format: measures, dimensions, timeDimensions ({ dimension, granularity?, dateRange? }), filters ({ member, operator, values } or { and: [...] } / { or: [...] }), order, limit. Use only field names from list_chart_fields. No timezone: ranges are read in the organization's time zone. Grouped by time alone, a dateRange may span at most 10,000 buckets of its granularity (about 13 months by the hour); use a coarser granularity for longer ranges."
+    "The chart query in Cube's query format: measures, dimensions, timeDimensions ({ dimension, granularity?, dateRange? }), filters ({ member, operator, values } or { and: [...] } / { or: [...] }), order, limit. Use only field names from list_chart_fields. No timezone: ranges are read in the organization's time zone. Grouped by time alone, a dateRange may span at most 10,000 buckets of its granularity (about 13 months by the hour); use a coarser granularity for longer ranges. A response_table takes { columns, filters, timeDimensions, sort? } instead: up to 15 columns, each { id, type: 'field', field, label? } (collectedAt, sentiment, emotions, topic or an embedded-data field) or { id, type: 'answer', answerType, questionIds, label } with questions of one type from responseTableQuestions; sort is { columnId, direction } on collectedAt, a number answer or embedded data, newest first without it. key_drivers takes exactly one measure, FeedbackRecords.npsScore or FeedbackRecords.csatScore, and one dimension, FeedbackRecords.responseTopic or FeedbackRecords.responseSubtopic, without granularity, order, limit or offset; config.minimumAnswers (default 30) leaves out topics with fewer answers to the score."
+  );
+
+const ZMcpResponseTableCursor = z
+  .string()
+  .min(1)
+  .max(MAX_RESPONSE_TABLE_CURSOR_LENGTH)
+  .optional()
+  .describe(
+    `The next page of a response_table: the last result's table.nextCursor. ${RESPONSE_TABLE_PAGE_SIZE} responses a page.`
   );
 
 /**
@@ -132,12 +150,18 @@ export const ZMcpChartDateRange = z
     "Narrows the chart's date range on FeedbackRecords.collectedAt to the days both cover; ranges that do not overlap give no rows. Also takes { last, unit } for a trailing window ending today, which may cover at most 365 days. Read in the organization's time zone."
   );
 
+const ZMcpChartConfig = ZV3ChartConfig.describe(
+  "Display settings, separate from the query: e.g. showLegend, stacked (bars, default true), showEmptyValues (default false), barOrientation (vertical|horizontal), pieDisplay (pie|breakdown), areaDisplay (filled|line), compareWith (big_number only: previousPeriod|samePeriodLastYear, needs a date range), minimumAnswers (key_drivers only: answers a Topic needs to show, default 30), colors, axis labels."
+);
+
 export const ZMcpPreviewChartInput = z
   .object({
     ...datasetScope,
     type: ZMcpChartType,
     query: ZMcpChartQuery,
     dateRange: ZMcpChartDateRange,
+    config: ZMcpChartConfig.optional(),
+    cursor: ZMcpResponseTableCursor,
   })
   .strict();
 export type TMcpPreviewChartInput = z.infer<typeof ZMcpPreviewChartInput>;
@@ -150,10 +174,6 @@ export const ZMcpChartDataOutput = mcpToolOutput(ZV3ChartData);
  */
 export const ZMcpGetChartDataOutput = mcpToolOutput(
   ZV3ChartData.extend({ unfilterableFilters: ZV3DashboardChartData.shape.unfilterableFilters.optional() })
-);
-
-const ZMcpChartConfig = ZV3ChartConfig.describe(
-  "Display settings, separate from the query: e.g. showLegend, stacked (bars, default true), showEmptyValues (default false), barOrientation (vertical|horizontal), pieDisplay (pie|breakdown), areaDisplay (filled|line), colors, axis labels."
 );
 
 export const ZMcpCreateChartInput = z
@@ -230,6 +250,19 @@ export const ZMcpGetChartDataInput = z
     filters: ZMcpDashboardFilters.optional().describe(
       "Filters to apply, each a field, an operator and its values. Each narrows the chart; it never widens it. Needs dashboardId."
     ),
+    sort: z
+      .object({
+        columnId: z
+          .string()
+          .min(1)
+          .max(MAX_RESPONSE_TABLE_COLUMN_ID_LENGTH)
+          .describe("A column of the table marked sortable."),
+        direction: z.enum(["asc", "desc"]),
+      })
+      .strict()
+      .optional()
+      .describe("Order a response_table by this column in place of its saved order, for this read only."),
+    cursor: ZMcpResponseTableCursor,
   })
   .strict()
   .refine((input) => input.filters === undefined || input.dashboardId !== undefined, {
@@ -515,12 +548,38 @@ const ZMcpLockedDashboardFilter = z
   .strict()
   .superRefine(refuseValuesNotSuitingOperator);
 
+/** One Open filter as a write sends it: a locked one's fields, its values the defaults and allowed empty. */
+const ZMcpOpenDashboardFilter = z
+  .object({
+    ...ZMcpLockedDashboardFilter.shape,
+    operator: ZOpenDashboardFilter.shape.operator.describe(
+      "How the field is compared with the values; readers cannot change it. set and notSet take no value to pick, so they can only be locked."
+    ),
+    values: ZOpenDashboardFilter.shape.values.describe(
+      "The defaults everyone starts from. Empty: the filter narrows nothing until a person picks."
+    ),
+  })
+  .strict()
+  .refine(({ operator }) => dashboardFilterTakesValues(operator), {
+    message: "set and notSet can only be locked: send the filter in filters.",
+    path: ["operator"],
+  });
+
 /** A placeholder id for a new filter, outside cuid2's alphabet so it never matches a sent one. */
 export const newDashboardFilterPlaceholderId = (index: number): string => `new:${index}`;
 
+const refuseInvalidSentFilters = (
+  filters: (Omit<TDashboardFilter, "id"> & { id?: string; values: string[] })[],
+  ctx: z.RefinementCtx
+): void =>
+  refuseInvalidDashboardFilters(
+    filters.map((filter, index) => ({ ...filter, id: filter.id ?? newDashboardFilterPlaceholderId(index) })),
+    ctx
+  );
+
 export const ZMcpSetDashboardFiltersInput = z
   .object({
-    dashboardId: ZId.describe("The dashboard whose locked filters to set."),
+    dashboardId: ZId.describe("The dashboard whose filters to set."),
     expectedUpdatedAt: z.iso
       .datetime({ offset: true })
       .describe(
@@ -529,20 +588,22 @@ export const ZMcpSetDashboardFiltersInput = z
     filters: z
       .array(ZMcpLockedDashboardFilter)
       .max(MAX_DASHBOARD_FILTERS)
-      .superRefine((filters, ctx) =>
-        refuseInvalidDashboardFilters(
-          filters.map((filter, index) => ({
-            ...filter,
-            id: filter.id ?? newDashboardFilterPlaceholderId(index),
-          })),
-          ctx
-        )
-      )
+      .superRefine(refuseInvalidSentFilters)
+      .optional()
       .describe(
-        `Every locked filter the dashboard should have, at most ${MAX_DASHBOARD_FILTERS}, replacing the saved ones: keep one by sending it back as get_dashboard read it, change one by sending it changed, remove one by leaving it out. An empty list removes them all. Every filter applies to every reader, ANDed together.`
+        `Every locked filter the dashboard should have, at most ${MAX_DASHBOARD_FILTERS}, replacing the saved ones: keep one by sending it back as get_dashboard read it, change one by sending it changed, remove one by leaving it out. An empty list removes them all. Every filter applies to every reader, ANDed together. Left out, the locked filters stay as they are.`
+      ),
+    openFilters: z
+      .array(ZMcpOpenDashboardFilter)
+      .max(MAX_DASHBOARD_FILTERS)
+      .superRefine(refuseInvalidSentFilters)
+      .optional()
+      .describe(
+        `Every Open filter the dashboard should have, at most ${MAX_DASHBOARD_FILTERS}, replacing the saved ones as filters does. An Open filter is offered to every reader with its values as defaults; each person changes the values for themselves. Reads here never apply it. Left out, the Open filters stay as they are.`
       ),
   })
-  .strict();
+  .strict()
+  .superRefine(refuseEmptyFiltersWrite);
 export type TMcpSetDashboardFiltersInput = z.infer<typeof ZMcpSetDashboardFiltersInput>;
 
 export const ZMcpDuplicateChartInput = z

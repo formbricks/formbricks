@@ -11,6 +11,11 @@ get:
     more than 10,000 buckets of its granularity answers 422 `limit_exceeded` on `dateRange`:
     request a shorter range, or use a chart with a coarser granularity.
 
+    A `response_table` chart answers one row per response, 25 a page, with its columns, order and next
+    cursor in `table`.
+
+    A `key_drivers` chart answers one row per topic with enough answers, and `keyDrivers`.
+
     Dashboards read their widgets' data through
     `GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data`, which also applies the
     dashboard's filter picks.
@@ -42,6 +47,9 @@ get:
         type: string
         format: date
       description: Last day of a custom range (inclusive). Requires `from`.
+    - $ref: ../components/parameters/ResponseTableSortColumnQuery.yml
+    - $ref: ../components/parameters/ResponseTableSortDirectionQuery.yml
+    - $ref: ../components/parameters/ResponseTableCursorQuery.yml
   responses:
     "200":
       description: The chart's rows

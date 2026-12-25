@@ -12,12 +12,17 @@ import {
   sendApiRequest,
 } from "@/modules/api/lib/internal-api-client";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
-import type { TLockedDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
+import type {
+  TLockedDashboardFilter,
+  TOpenDashboardFilter,
+} from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import type { AnalyticsResponse, TChartType, TDashboardWidget } from "@/modules/ee/analysis/types/analysis";
 import {
   type TAppChart,
   type TAppChartData,
   type TChartDateRangeInput,
+  type TResponseTablePageInput,
+  appendResponseTablePage,
   dateRangeSearchParams,
   toAppChart,
   toAppChartData,
@@ -36,6 +41,7 @@ export {
   type TAppDashboardChartData,
   VIEW_AS_PARAM,
   getDashboard,
+  fetchDashboardExport,
   getDashboardChartData,
   listDashboardFilterFields,
   listDashboardFilterValues,
@@ -104,6 +110,9 @@ export const previewChart = async ({
   type: TChartType;
   query: TChartQuery;
   dateRange?: TChartDateRangeInput;
+  config?: TChartConfig;
+  /** The next page of a Response table; its order is part of the query. */
+  cursor?: string;
   signal?: AbortSignal;
 }): Promise<TAppChartData> =>
   toAppChartData(
@@ -160,13 +169,15 @@ export const updateChart = async (chartId: string, update: Partial<TChartWriteIn
 export const getChartData = async ({
   chartId,
   dateRange,
+  sort,
+  cursor,
   signal,
-}: {
+}: TResponseTablePageInput & {
   chartId: string;
   dateRange?: TChartDateRangeInput;
   signal?: AbortSignal;
 }): Promise<TAppChartData> => {
-  const search = dateRangeSearchParams(dateRange).toString();
+  const search = appendResponseTablePage(dateRangeSearchParams(dateRange), { sort, cursor }).toString();
   const base = `${CHARTS_PATH}/${encodeURIComponent(chartId)}/data`;
   const path = search ? `${base}?${search}` : base;
   return toAppChartData(await getApiData<TV3ChartData>(path, { signal }));
@@ -293,6 +304,7 @@ export const replaceDashboard = async (
     name: string;
     expectedUpdatedAt: string;
     filters?: TLockedDashboardFilter[];
+    openFilters?: TOpenDashboardFilter[];
     pages?: TSavedPage[];
     widgets: TSavedWidget[];
   }

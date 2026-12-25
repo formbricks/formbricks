@@ -1,7 +1,9 @@
 import "server-only";
 import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
+import type { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
+import type { TChartQuery } from "@formbricks/types/analysis";
 import { InvalidInputError } from "@formbricks/types/errors";
 import {
   refuseUnlessFeedbackDatasetAccess,
@@ -25,23 +27,36 @@ import {
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { capturePostHogEvent } from "@/lib/posthog";
-import { type TChartQueryIssue, validateChartQuery } from "@/modules/ee/analysis/lib/chart-query-validator";
+import {
+  type TChartQueryIssue,
+  type TLegacyDateRanges,
+  validateChartQuery,
+} from "@/modules/ee/analysis/lib/chart-query-validator";
 import type { TDatasetChartFields } from "@/modules/ee/analysis/lib/field-catalog";
+import {
+  findKeyDriversIssues,
+  validateKeyDriversQuery,
+} from "@/modules/ee/analysis/lib/key-drivers/validator";
+import { validateResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/validator";
+import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { type TV3ChartOperationContext, getSessionUserId, loadAuthorizedChart } from "./access";
 import { loadDatasetChartFields } from "./dataset-fields";
 import {
   chartNameTaken,
+  chartTypeChanged,
   refuseChartQuery,
-  refuseMatrixUntilUpgraded,
   refuseTopicsUnavailable,
+  refuseTypeUntilUpgraded,
 } from "./problems";
 import type { TV3ChartCreateBody, TV3ChartListQuery, TV3ChartUpdateBody } from "./schemas";
 import { serializeV3Chart } from "./serializers";
 import {
   type TChartResourceRow,
+  type TChartUpdateCondition,
   type TChartWrite,
   createChartRow,
   deleteChartRow,
+  getChartResourceRow,
   isFeedbackDatasetGrantable,
   listChartResourceRows,
   updateChartRow,
@@ -174,11 +189,11 @@ export async function createV3Chart({
     });
     const topicsUnavailable = refuseTopicsUnavailable(dataset, context);
     if (topicsUnavailable) return topicsUnavailable;
-    const validated = validateChartQuery(body.query, { dataset });
+    const validated = validateQueryForType(body.type, body.query, { dataset });
     if (!validated.ok) return refuseChartQuery(validated.issues, context);
 
-    const matrixRefused = await refuseMatrixUntilUpgraded(body.type, context);
-    if (matrixRefused) return matrixRefused;
+    const typeRefused = await refuseTypeUntilUpgraded(body.type, context);
+    if (typeRefused) return typeRefused;
 
     let row: TChartResourceRow;
     try {
@@ -219,6 +234,33 @@ export async function createV3Chart({
   }
 }
 
+/** The chart types that ask more of a query, or, a Response table, another shape (ADR-0119). */
+const VALIDATORS: Partial<
+  Record<TChartType, typeof validateResponseTableQuery | typeof validateKeyDriversQuery>
+> = {
+  response_table: validateResponseTableQuery,
+  key_drivers: validateKeyDriversQuery,
+};
+
+/** A chart query against its type. */
+const validateQueryForType = (
+  type: TChartType,
+  query: unknown,
+  options: { legacyDateRanges?: TLegacyDateRanges; dataset: TDatasetChartFields | undefined }
+) => VALIDATORS[type]?.(query, options) ?? validateChartQuery(query, options);
+
+const QUERY_NEEDED_FOR_RESPONSE_TABLE: TChartQueryIssue = {
+  name: "type",
+  reason:
+    "A Response table's query names columns and other charts' name fields, so send the new query together with this type.",
+};
+
+const QUERY_NEEDED_FOR_KEY_DRIVERS: TChartQueryIssue = {
+  name: "type",
+  reason:
+    "Key drivers takes one NPS or CSAT score by Response topic or Response subtopic, without an order or a limit, which this chart's query is not, so send the new query together with this type.",
+};
+
 /** The string date ranges a stored chart query holds, read defensively: it is a JSON column. */
 const storedDateRanges = (query: unknown): Set<string> => {
   const timeDimensions =
@@ -242,20 +284,25 @@ const storedDateRanges = (query: unknown): Set<string> => {
  */
 const chartUpdateOf = (
   body: TV3ChartUpdateBody,
-  storedQuery: unknown,
+  stored: { type: TChartType; query: unknown },
   dataset: TDatasetChartFields | undefined
 ): { ok: true; data: Partial<TChartWrite> } | { ok: false; issues: TChartQueryIssue[] } => {
   const data: Partial<TChartWrite> = {};
+  const type = body.type ?? stored.type;
   if (body.name !== undefined) data.name = body.name;
   if (body.type !== undefined) data.type = body.type;
   if (body.config !== undefined) data.config = body.config;
   if (body.query !== undefined) {
-    const validated = validateChartQuery(body.query, {
-      legacyDateRanges: storedDateRanges(storedQuery),
+    const validated = validateQueryForType(type, body.query, {
+      legacyDateRanges: storedDateRanges(stored.query),
       dataset,
     });
     if (!validated.ok) return { ok: false, issues: validated.issues };
     data.query = validated.query;
+  } else if ((type === "response_table") !== (stored.type === "response_table")) {
+    return { ok: false, issues: [QUERY_NEEDED_FOR_RESPONSE_TABLE] };
+  } else if (type === "key_drivers" && findKeyDriversIssues(stored.query as TChartQuery).length > 0) {
+    return { ok: false, issues: [QUERY_NEEDED_FOR_KEY_DRIVERS] };
   }
   return { ok: true, data };
 };
@@ -284,6 +331,24 @@ const refuseChartDatasetWrite = async (
     requestId,
     instance
   );
+};
+
+/** Write a chart update, or say why it can't be: a name that is taken, another type or query by now, or no chart. */
+const writeChartUpdate = async (
+  chartId: string,
+  data: Partial<TChartWrite>,
+  onlyIf: TChartUpdateCondition | undefined,
+  context: TV3ChartOperationContext
+): Promise<TChartResourceRow | Response> => {
+  try {
+    return await updateChartRow(chartId, data, onlyIf);
+  } catch (error) {
+    if (isUniqueConstraintError(error)) return chartNameTaken(context);
+    if (!isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) throw error;
+    if (onlyIf && (await getChartResourceRow(chartId))) return chartTypeChanged(context);
+    // Deleted since it was loaded: the same 403 as a chart that never existed.
+    return problemForbidden(context.requestId, undefined, context.instance);
+  }
 };
 
 /**
@@ -321,7 +386,7 @@ export async function updateV3Chart({
           );
     const topicsUnavailable = refuseTopicsUnavailable(dataset, context);
     if (topicsUnavailable) return topicsUnavailable;
-    const update = chartUpdateOf(body, loaded.row.query, dataset);
+    const update = chartUpdateOf(body, loaded.row, dataset);
     if (!update.ok) return refuseChartQuery(update.issues, context);
 
     if (Object.keys(update.data).length === 0) {
@@ -331,20 +396,22 @@ export async function updateV3Chart({
       });
     }
 
-    const matrixRefused = await refuseMatrixUntilUpgraded(body.type, context);
-    if (matrixRefused) return matrixRefused;
+    const typeRefused = await refuseTypeUntilUpgraded(body.type, context);
+    if (typeRefused) return typeRefused;
 
-    let row: TChartResourceRow;
-    try {
-      row = await updateChartRow(chartId, update.data);
-    } catch (error) {
-      if (isUniqueConstraintError(error)) return chartNameTaken(context);
-      // Deleted since it was loaded: the same 403 as a chart that never existed.
-      if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
-        return problemForbidden(requestId, undefined, instance);
-      }
-      throw error;
-    }
+    const row = await writeChartUpdate(
+      chartId,
+      update.data,
+      changesWhatItReads
+        ? {
+            type: loaded.row.type,
+            // A new type without a query was checked with the stored one, so it holds only for that.
+            ...(body.query === undefined && { query: loaded.row.query as Prisma.InputJsonValue }),
+          }
+        : undefined,
+      context
+    );
+    if (row instanceof Response) return row;
 
     const chart = serializeV3Chart(row);
     if (auditLog) {

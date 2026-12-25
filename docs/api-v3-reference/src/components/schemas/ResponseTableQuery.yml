@@ -1,0 +1,47 @@
+type: object
+description: >-
+  What a `response_table` chart shows: one row per response, with the columns named here (ADR 0119).
+  It has its own shape because a chart query groups and counts, while a Response table lists
+  responses. Filters and the date range choose the responses: a response is listed when one of its
+  records matches, and its row then shows all of its columns, not only the matching cell.
+
+
+  Refused with **422** (`invalid_params` names each problem): more than 15 columns, a repeated column
+  id, a field that is not a Response table column, a question the Feedback Dataset does not have or of
+  another answer type than its column, more than 25 questions in one column, a sort by a column that is not
+  sortable, and every filter or date range a chart query would refuse.
+required:
+  - columns
+properties:
+  columns:
+    type: array
+    minItems: 1
+    maxItems: 15
+    items:
+      $ref: ./ResponseTableColumn.yml
+  filters:
+    type: array
+    maxItems: 25
+    items:
+      $ref: ./ChartQueryFilter.yml
+  timeDimensions:
+    type: array
+    maxItems: 2
+    description: The period the responses were collected in. A Response table has no granularity.
+    items:
+      type: object
+      required:
+        - dimension
+      properties:
+        dimension:
+          type: string
+          description: A field of kind `timeDimension`.
+          example: FeedbackRecords.collectedAt
+        dateRange:
+          $ref: ./ChartDateRange.yml
+      additionalProperties: false
+  sort:
+    description: The order the table opens in. Left out, the newest response comes first.
+    allOf:
+      - $ref: ./ResponseTableSort.yml
+additionalProperties: false

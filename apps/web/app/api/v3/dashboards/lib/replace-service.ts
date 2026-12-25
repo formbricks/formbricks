@@ -1,4 +1,5 @@
 import "server-only";
+import { createId } from "@paralleldrive/cuid2";
 import { prisma } from "@formbricks/database";
 import { retryOnTransactionConflict } from "@formbricks/database/errors";
 import type { Prisma } from "@formbricks/database/prisma";
@@ -7,7 +8,11 @@ import type {
   TDashboardWidgetKind,
   TWidgetLayout,
 } from "@formbricks/types/analysis";
-import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
+import {
+  type TDashboardFilter,
+  type TOpenDashboardFilter,
+  parseStoredOpenFilters,
+} from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { parseWidgetContent } from "@/modules/ee/analysis/dashboards/lib/widget-blocks";
 import { findOverlappingWidget } from "@/modules/ee/analysis/dashboards/lib/widget-placement";
 import { lockDashboard, nextDashboardUpdatedAt } from "./dashboard-lock";
@@ -60,6 +65,7 @@ export type TDashboardReplaceResult =
       previous: {
         name: string;
         filters?: unknown;
+        openFilters?: unknown;
         pages: { id: string; name: string; order: number; limited: boolean; teamIds: string[] }[];
         widgets: TPreviousWidget[];
       };
@@ -437,6 +443,7 @@ const selectStoredDashboard = {
   name: true,
   updatedAt: true,
   filters: true,
+  openFilters: true,
   pages: {
     orderBy: PAGE_READ_ORDER,
     select: {
@@ -487,6 +494,8 @@ type TReplaceInput = {
   name?: string;
   /** Kept as they are when omitted. */
   filters?: TDashboardFilter[];
+  /** Kept as they are when omitted. */
+  openFilters?: TOpenDashboardFilter[];
   /** Kept as they are when omitted. */
   pages?: TReplacePageInput[];
   /** Every widget is kept as it is when `widgets` is omitted. */
@@ -542,6 +551,19 @@ const planReplace = async (
 };
 
 /**
+ * An Open filter sent back under its saved id with another field or operator is a new filter, so it gets a
+ * new id: what people picked in the old one is remembered by its id, and would mean something else here.
+ */
+const renewChangedIds = (sent: TOpenDashboardFilter[], stored: unknown): TOpenDashboardFilter[] => {
+  const storedById = new Map(parseStoredOpenFilters(stored).map((filter) => [filter.id, filter]));
+  return sent.map((filter) => {
+    const saved = storedById.get(filter.id);
+    const isChanged = saved && (saved.field !== filter.field || saved.operator !== filter.operator);
+    return isChanged ? { ...filter, id: createId() } : filter;
+  });
+};
+
+/**
  * Replace a dashboard's name, filters, pages and its widgets' places in one transaction, provided it is
  * still the version the caller read (`expectedUpdatedAt`).
  *
@@ -552,7 +574,7 @@ const planReplace = async (
 export const replaceDashboardRow = (input: TReplaceInput): Promise<TDashboardReplaceResult> =>
   retryOnTransactionConflict(() =>
     prisma.$transaction(async (tx): Promise<TDashboardReplaceResult> => {
-      const { dashboardId, expectedUpdatedAt, name, filters, pages } = input;
+      const { dashboardId, expectedUpdatedAt, name, filters, openFilters, pages } = input;
       const locked = await lockDashboard(tx, dashboardId);
       if (!locked) return { kind: "gone" };
       const stored = await tx.dashboard.findUnique({
@@ -587,6 +609,9 @@ export const replaceDashboardRow = (input: TReplaceInput): Promise<TDashboardRep
         data: {
           ...(name === undefined ? {} : { name }),
           ...(filters === undefined ? {} : { filters: filters }),
+          ...(openFilters === undefined
+            ? {}
+            : { openFilters: renewChangedIds(openFilters, stored.openFilters) }),
           updatedAt: nextDashboardUpdatedAt(locked),
         },
         select: selectDashboardResource,
@@ -598,6 +623,7 @@ export const replaceDashboardRow = (input: TReplaceInput): Promise<TDashboardRep
         previous: {
           name: stored.name,
           filters: stored.filters,
+          openFilters: stored.openFilters,
           // As the API reads a page, so the audit's before and after compare field by field.
           pages: previousPages.map(({ teamIds, ...page }) => ({ ...page, ...toLimitFields(teamIds) })),
           widgets: stored.widgets.map(({ id, pageId, layout, order }) => ({ id, pageId, layout, order })),

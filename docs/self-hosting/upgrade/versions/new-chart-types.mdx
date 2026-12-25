@@ -1,0 +1,46 @@
+---
+title: "6.4: Key drivers and Response tables"
+description: "What a rolling upgrade to 6.4 shows for the two new chart types, and what to delete before you roll back."
+icon: "table-list"
+---
+
+**Applies to:** the upgrade to 6.4, if your license includes Dashboards.
+
+6.4 adds two chart types, **Key drivers** and **Response table**, plus Open filters, big number comparisons and an Excel
+download on [dashboards](/unify-feedback/dashboards-charts). There are no new environment variables. The migrations only
+add to the database.
+
+## Before
+
+Deploy the release's [Cube model files](/self-hosting/upgrade/configuration#download-the-cube-model-files) together with
+the app. One-click refreshes them; Helm ships them in the chart. With old files, charts that use the new NPS and CSAT
+percentages, Response tables and Key drivers fail to load. Other charts keep working.
+
+## During
+
+Servers of the previous version don't know the new chart types. While both versions run, a chart list or a dashboard that
+holds one can fail to load on an old server. It works again once the last old server is gone. To avoid it, create the first
+Key drivers chart or Response table after the upgrade is complete.
+
+## Before you roll back
+
+The previous version can't read Key drivers charts and Response tables, and lists that hold one fail to load.
+
+<Steps>
+  <Step title="Ask editors to stop changing charts">
+    6.4 accepts new ones until its last server is gone, so nobody should create, convert or duplicate a chart
+    until the rollback is done.
+  </Step>
+  <Step title="Remove these charts from their dashboards" />
+  <Step title="Delete them">Under **Analyze → Analysis → Charts**.</Step>
+  <Step title="Deploy the previous version" />
+</Steps>
+
+If a chart list still fails after the rollback, a chart was added in between. Deploy 6.4 again, delete it, and repeat the
+steps.
+
+Charts that use the new NPS and CSAT percentages can stay: they show an error in the previous version and work again after
+the next upgrade.
+
+Open filters and comparisons need no cleanup: the previous version ignores them, and they are back after the next upgrade.
+Only a big number that someone edits in the previous version loses its comparison.

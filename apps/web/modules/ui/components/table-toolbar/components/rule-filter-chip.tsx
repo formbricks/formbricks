@@ -19,6 +19,7 @@ import {
   draftFromRule,
   draftToRule,
   getPopoverValueControl,
+  isSameValues,
   switchDraftOperator,
 } from "../lib/simple-rule";
 import type { TFilterProperty, TRuleOperator, TTableFilter } from "../lib/types";
@@ -26,10 +27,7 @@ import { FilterChip } from "./filter-chip";
 import { RuleValueInput } from "./rule-value-input";
 
 const isSameRule = (a: TTableFilter, b: TTableFilter | undefined) =>
-  a.property === b?.property &&
-  a.operator === b.operator &&
-  a.values.length === b.values.length &&
-  a.values.every((value, index) => value === b.values[index]);
+  a.property === b?.property && a.operator === b.operator && isSameValues(a.values, b.values);
 
 /** The chip a draft shows while its popover is open: the property and operator, with what is picked so far. */
 const draftAsFilter = (property: TFilterProperty, draft: TRuleDraft): TTableFilter => ({

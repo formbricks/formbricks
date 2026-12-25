@@ -11,6 +11,7 @@ import {
   resetDataOperationsMocks,
 } from "./__mocks__/data-operations-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { z } from "zod";
 import {
   refuseUnlessFeedbackDatasetAccess,
   requireDashboardsAccess,
@@ -112,6 +113,158 @@ describe("chart queries within budget", () => {
         expect.objectContaining({ name: "query.timeDimensions[0].dateRange", code: "limit_exceeded" }),
       ]);
       expect(runChartQuery).not.toHaveBeenCalled();
+    });
+
+    describe("comparison of a big number with an earlier period (ENG-8562)", () => {
+      const NPS = "FeedbackRecords.npsScore";
+      const SENTIMENT = { member: "FeedbackRecords.sentiment", operator: "equals", values: ["positive"] };
+      const compare = (overrides: Record<string, unknown> = {}) =>
+        preview({
+          type: "big_number",
+          query: {
+            measures: [NPS],
+            filters: [SENTIMENT],
+            timeDimensions: [{ dimension: COLLECTED_AT, dateRange: ["2026-12-01", "2026-12-25"] }],
+          },
+          config: { compareWith: "samePeriodLastYear" },
+          ...overrides,
+        });
+      const comparisonOf = async (response: Response) =>
+        z.object({ data: ZV3ChartData }).parse(await response.json()).data.comparison;
+      const answerWith = (...rowsPerRun: Record<string, number | null>[]) => {
+        for (const row of rowsPerRun) {
+          vi.mocked(runChartQuery).mockResolvedValueOnce({ rows: [row], effectiveQuery: {} });
+        }
+      };
+
+      test("runs the same query over the earlier dates and returns its value with both periods", async () => {
+        answerWith({ [NPS]: 25 }, { [NPS]: 35, "FeedbackRecords.count": 90 });
+
+        expect(await comparisonOf(await compare())).toEqual({
+          compareWith: "samePeriodLastYear",
+          earlierValue: 35,
+          earlierPeriod: { from: "2025-12-01", to: "2025-12-25" },
+          currentPeriod: { from: "2026-12-01", to: "2026-12-25" },
+          timeZone: "UTC",
+        });
+        const [current, earlier] = vi.mocked(runChartQuery).mock.calls.map(([input]) => input);
+        expect(earlier).toEqual({
+          ...current,
+          now: undefined,
+          query: {
+            ...current.query,
+            measures: [NPS, "FeedbackRecords.count", "FeedbackRecords.npsCount"],
+            timeDimensions: [{ dimension: COLLECTED_AT, dateRange: ["2025-12-01", "2025-12-25"] }],
+          },
+        });
+        expect(earlier.query.filters).toEqual([SENTIMENT]);
+      });
+
+      test.each([
+        ["nothing was collected", { "FeedbackRecords.count": 0, "FeedbackRecords.npsCount": 0 }],
+        ["nobody answered the NPS question", { "FeedbackRecords.count": 12, "FeedbackRecords.npsCount": 0 }],
+      ])("has no earlier value, rather than 0, where %s", async (_case, counts) => {
+        const PROMOTERS = "FeedbackRecords.promoterCount";
+        answerWith({ [PROMOTERS]: 20 }, { [PROMOTERS]: 0, ...counts });
+        const response = await compare({
+          query: {
+            measures: [PROMOTERS],
+            timeDimensions: [{ dimension: COLLECTED_AT, dateRange: ["2026-12-01", "2026-12-25"] }],
+          },
+        });
+        expect((await comparisonOf(response))?.earlierValue).toBeNull();
+      });
+
+      test.each([
+        ["no compareWith", { config: {} }],
+        ["another chart type", { type: "bar" }],
+        ["no date range", { query: { measures: [NPS] } }],
+        ["all time asked for", { dateRange: "all-time" }],
+      ])("is left out, and Cube asked once, with %s", async (_case, overrides) => {
+        expect(await comparisonOf(await compare(overrides))).toBeUndefined();
+        expect(runChartQuery).toHaveBeenCalledTimes(1);
+      });
+
+      test("follows a requested date range", async () => {
+        const response = await compare({ dateRange: { from: "2026-12-10", to: "2026-12-14" } });
+        expect((await comparisonOf(response))?.earlierPeriod).toEqual({
+          from: "2025-12-10",
+          to: "2025-12-14",
+        });
+      });
+    });
+
+    describe("Key drivers (ENG-8565)", () => {
+      const TOPIC = "FeedbackRecords.responseTopic";
+      const SENTIMENT = { member: "FeedbackRecords.sentiment", operator: "equals", values: ["positive"] };
+      const counts = (answers: number, promoters: number, detractors: number) => ({
+        "FeedbackRecords.npsCount": answers,
+        "FeedbackRecords.promoterCount": promoters,
+        "FeedbackRecords.detractorCount": detractors,
+      });
+      const drivers = (overrides: Record<string, unknown> = {}) =>
+        preview({
+          type: "key_drivers",
+          query: {
+            measures: ["FeedbackRecords.npsScore"],
+            dimensions: [TOPIC],
+            filters: [SENTIMENT],
+            timeDimensions: [{ dimension: COLLECTED_AT, dateRange: "this year" }],
+          },
+          ...overrides,
+        });
+      const answer = () => {
+        vi.mocked(runChartQuery)
+          .mockResolvedValueOnce({ rows: [counts(100, 50, 30)], effectiveQuery: {} })
+          .mockResolvedValueOnce({
+            rows: [
+              { [TOPIC]: "Billing", ...counts(40, 10, 25) },
+              { [TOPIC]: "Loyalty", ...counts(29, 20, 1) },
+            ],
+            effectiveQuery: {},
+          });
+      };
+      const dataOf = async (response: Response) =>
+        z.object({ data: ZV3ChartData }).parse(await response.json()).data;
+
+      test("asks for every response and for each Topic under the same filters and range", async () => {
+        answer();
+        const data = await dataOf(await drivers());
+
+        const [totals, byTopic] = vi.mocked(runChartQuery).mock.calls.map(([input]) => input);
+        expect(totals.query.dimensions).toBeUndefined();
+        expect(totals.query.filters).toEqual([SENTIMENT]);
+        expect(byTopic).toEqual({ ...totals, query: { ...totals.query, dimensions: [TOPIC] } });
+
+        // All 100: 50 − 30 = 20. Without Billing 60: 40 − 5 = 58.33. Loyalty has 29 answers, one too few.
+        expect(data.rows.map((row) => row[TOPIC])).toEqual(["Billing"]);
+        expect(data.rows[0].impact).toBeCloseTo(-38.333, 2);
+        expect(data.keyDrivers).toEqual({
+          minimumAnswers: 30,
+          score: 20,
+          answers: 100,
+          mentionedByAll: [],
+          ignoredFilters: [],
+          pickedTopics: [],
+        });
+      });
+
+      test("takes the chart's own minimum", async () => {
+        answer();
+        const data = await dataOf(await drivers({ config: { minimumAnswers: 29 } }));
+        expect(data.rows.map((row) => row[TOPIC])).toEqual(["Billing", "Loyalty"]);
+      });
+
+      test("refuses a query that is no score by topic", async () => {
+        const response = await drivers({
+          query: { measures: ["FeedbackRecords.count"], dimensions: [TOPIC] },
+        });
+        expect(response.status).toBe(422);
+        expect((await problemOf(response)).invalid_params?.map(({ name }) => name)).toEqual([
+          "query.measures",
+        ]);
+        expect(runChartQuery).not.toHaveBeenCalled();
+      });
     });
 
     test("holds no slot for a query the validator refuses", async () => {
@@ -218,6 +371,7 @@ describe("chart queries within budget", () => {
         organizationId,
         actor: { type: "apiKey", id: "key_1" },
         source: "v3.charts.preview",
+        now: expect.any(Date),
       });
     });
 

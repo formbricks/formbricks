@@ -1,0 +1,16 @@
+type: object
+description: >-
+  A column to order the responses by, across all pages. Only the time collected, answers that are
+  numbers and embedded data can be sorted by; a response without a value comes last either way.
+required:
+  - columnId
+  - direction
+properties:
+  columnId:
+    type: string
+  direction:
+    type: string
+    enum:
+      - asc
+      - desc
+additionalProperties: false

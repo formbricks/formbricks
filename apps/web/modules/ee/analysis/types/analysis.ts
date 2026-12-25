@@ -8,8 +8,15 @@ import {
   ZChartQuery,
 } from "@formbricks/types/analysis";
 import { ZId } from "@formbricks/types/common";
+import type { TBuilderChartData } from "@/modules/ee/analysis/lib/chart-resources";
 
-export const CHART_TYPE_IDS = ["area", "bar", "pie", "big_number", "matrix"] as const;
+/** The chart types "Describe it" may generate. */
+export const GENERATED_CHART_TYPE_IDS = ["area", "bar", "pie", "big_number", "matrix"] as const;
+/**
+ * A Response table's query is its own (ADR-0119), so check the type before reading a query as Cube's. A Key
+ * drivers query is Cube's, held to one score by topic; "Describe it" generates neither yet.
+ */
+export const CHART_TYPE_IDS = [...GENERATED_CHART_TYPE_IDS, "response_table", "key_drivers"] as const;
 export const ZChartType = z.enum(CHART_TYPE_IDS);
 export type TChartType = z.infer<typeof ZChartType>;
 
@@ -122,10 +129,9 @@ export interface TChartLabelMaps {
   memberLabels?: Record<string, string>;
 }
 
-export interface AnalyticsResponse extends TChartLabelMaps {
+export interface AnalyticsResponse extends Partial<TBuilderChartData> {
   query: z.infer<typeof ZChartQuery>;
   chartType: TChartType;
-  data?: TChartDataRow[];
   error?: string;
   suggestedName?: string;
   /** Display settings to start from, e.g. a preset's line style. */

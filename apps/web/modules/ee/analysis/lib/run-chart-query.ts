@@ -38,6 +38,7 @@ export const runChartQuery = async ({
   actor,
   source,
   viewerAccess,
+  now,
 }: {
   query: TChartQuery;
   datasetId: string;
@@ -47,6 +48,8 @@ export const runChartQuery = async ({
   source: TCubeQuerySource;
   /** Dashboard Viewer access for this read (ADR-0061); absent for everyone else. */
   viewerAccess?: { claim: TCubeViewerAccessClaim; embeddedKeys: readonly string[] } | null;
+  /** The moment a relative date range counts from, for a caller that works out a range of its own beside it. */
+  now?: Date;
 }): Promise<TChartQueryRun> => {
   const grouping = await resolveOptionGrouping(query, workspaceId, datasetId);
   const { rewrittenQuery } = grouping;
@@ -59,6 +62,7 @@ export const runChartQuery = async ({
     actor,
     source,
     viewerAccess,
+    now,
   });
 
   const rows = dropEmptyMeasureRows(Array.isArray(data) ? data : [], rewrittenQuery);
