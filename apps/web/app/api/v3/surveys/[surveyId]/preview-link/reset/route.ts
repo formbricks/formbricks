@@ -1,6 +1,7 @@
 /**
- * POST /api/v3/surveys/{surveyId}/preview-link/reset: replace the preview link's address. Takes no body, and
- * a query parameter is a 400. A thin adapter over the operation.
+ * POST /api/v3/surveys/{surveyId}/preview-link/reset: replace the preview link's address. Takes no body (one
+ * sent is ignored, as on the other v3 actions), and a query parameter is a 400. A thin adapter over the
+ * operation.
  */
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
 import { ZV3EmptyQuery } from "@/app/api/v3/lib/schemas";
