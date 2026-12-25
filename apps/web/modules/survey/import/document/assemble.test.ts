@@ -84,6 +84,15 @@ describe("assembleDocumentDraft: texts", () => {
     expect(checkImportDraft(document)).toEqual([]);
   });
 
+  test("keeps a translation supplied only for a question's subheader", async () => {
+    const { document } = await assemble(
+      [entry("R1", { subheader: new Map([["de-DE", "Mehrere Antworten möglich"]]) })],
+      { languages: BILINGUAL }
+    );
+
+    expect(elementsOf(document)[0].subheader).toEqual({ "en-US": "", "de-DE": "Mehrere Antworten möglich" });
+  });
+
   test("keeps at most the languages a survey can hold", async () => {
     const codes = Array.from({ length: 52 }, (_, index) => `x${index}`);
     const headline = new Map(codes.map((code) => [code, `Question in ${code}`]));
@@ -304,13 +313,13 @@ describe("assembleDocumentDraft: elements", () => {
   });
 
   test("a form of more than 20 fields keeps the first 20 and names the rest in the report", async () => {
-    const { document, issues } = await assemble([
-      entry("R1", {
-        kind: "formFields",
-        label: "long",
-        options: Array.from({ length: 21 }, (_, index) => option(`Field ${String(index + 1)}`)),
-      }),
-    ]);
+    const options = Array.from({ length: 20 }, (_, index) => option(`Field ${String(index + 1)}`));
+    options.push(option("Field 21", { german: "Feld 21" }));
+    const { document, issues } = await assemble(
+      [entry("R1", { kind: "formFields", label: "long", options })],
+      { languages: BILINGUAL }
+    );
+    expect(document.languages.map(({ code }) => code)).toEqual(["en-US"]);
     const form = elementByCode(document, "long");
 
     expect(form?.type === "formFields" && form.fields).toHaveLength(20);

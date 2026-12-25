@@ -17,6 +17,7 @@ import type { TDocumentModel } from "./model";
 import {
   DOCUMENT_PLAN_FORM_FIELDS,
   DOCUMENT_PLAN_KINDS,
+  type TDocumentImportPlanEnvelope,
   type TDocumentPlanEntry,
   type TDocumentPlanFormField,
   type TDocumentPlanKind,
@@ -161,14 +162,23 @@ export const collapseWhitespace = (text: string): string => text.replaceAll(/\s+
 export class DocumentPlanContext {
   private readonly lineIndex = new Map<string, number>();
   private readonly cellLine = new Map<string, number>();
+  // A sheet is one grid (undefined), while each Word or Markdown table has its own key.
+  private readonly multiColumnGrids = new Set<string | undefined>();
   languages: TDocumentLanguages | null = null;
   titleCell: string | null = null;
 
   constructor(readonly model: TDocumentModel) {
     model.lines.forEach((line, index) => {
       this.lineIndex.set(line.key, index);
+      if (line.cells.length > 1) this.multiColumnGrids.add(line.table);
       for (const cell of line.cells) this.cellLine.set(cell.key, index);
     });
+  }
+
+  /** A paragraph or one-column list has no separate column for a translation. */
+  isStandaloneCell(key: string): boolean {
+    const index = this.cellLineAt(key);
+    return index !== undefined && !this.multiColumnGrids.has(this.model.lines[index].table);
   }
 
   /** The line's position in the document, or `undefined` for a key that is not a line. */
@@ -528,7 +538,7 @@ const recordSilentAnswer = (
 function judgeResponse(
   context: DocumentPlanContext,
   plan: TDocumentCheckedPlan,
-  envelope: { questions: unknown[]; skipped: unknown[] },
+  envelope: TDocumentImportPlanEnvelope,
   { refs, askedAgain }: Pick<TImportPlanResponse, "refs" | "askedAgain">,
   round: { retry: boolean },
   addFailure: (ref: string, reason: TDocumentPlanFailure) => void
@@ -544,6 +554,11 @@ function judgeResponse(
     recordSilentAnswer(plan, refs, { believed: round.retry || askedAgain === true }, addFailure);
   }
 
+  // Later chunks can name a language the first chunk never saw. It may identify a standalone
+  // question, but it cannot expand the survey's settled translation languages.
+  const declared = new Set(
+    [envelope.defaultLanguage, ...envelope.languages].map((raw) => normalizeImportLanguageCode(raw))
+  );
   // A line that is no entry's start — a header, a continuation, a comment — is not a failure: the AI
   // decides which lines are questions.
   for (const ref of new Set([...entries.keys(), ...skips.keys()])) {
@@ -551,22 +566,30 @@ function judgeResponse(
     const verdict = judgePlanRef(entries.get(ref) ?? [], skips.get(ref) ?? []);
     if (verdict.kind === "failed") addFailure(ref, verdict.reason);
     else if (verdict.kind === "skipped") plan.skipped.set(ref, verdict.reason);
-    else if (verdict.kind === "placed") judgeEntry(context, plan, ref, verdict.entry, round, addFailure);
+    else if (verdict.kind === "placed") {
+      normalizeStandaloneQuestionLanguage(context, verdict.entry, declared);
+      judgeEntry(context, plan, ref, verdict.entry, round, addFailure);
+    }
     // `missing` cannot happen here: every ref comes from an entry or a skip of this answer.
   }
 }
 
 /**
- * A standalone paragraph can switch languages without translating another question. Reassign its
- * pieces together before checking them. In a grid a lone piece can be a translation column whose
+ * A standalone question can switch languages without translating another question. Reassign its
+ * pieces together before checking them. In a multi-column grid a lone piece can be a translation column whose
  * default text is missing, so the normal missing-headline check still applies there.
  */
-function normalizeStandaloneQuestionLanguage(context: DocumentPlanContext, entry: TDocumentPlanEntry) {
-  const { model, languages } = context;
-  if (!languages || model.kind !== "docx" || entry.headline.length !== 1) return;
+function normalizeStandaloneQuestionLanguage(
+  context: DocumentPlanContext,
+  entry: TDocumentPlanEntry,
+  declared: ReadonlySet<string | null>
+) {
+  const { languages } = context;
+  if (!languages || entry.headline.length !== 1) return;
   const headline = entry.headline[0];
-  const code = context.codeOf(headline.language);
-  if (!code || code === languages.defaultLanguage) return;
+  const codeOf = (raw: string) => context.codeOf(raw) ?? normalizeImportLanguageCode(raw);
+  const code = codeOf(headline.language);
+  if (!code || code === languages.defaultLanguage || !declared.has(code)) return;
 
   const pieces = [
     headline,
@@ -576,10 +599,8 @@ function normalizeStandaloneQuestionLanguage(context: DocumentPlanContext, entry
     ...entry.options.flatMap((option) => option.texts),
     ...entry.columns.flatMap((column) => column.texts),
   ];
-  for (const piece of pieces) {
-    const line = context.cellLineAt(piece.cell);
-    if (line === undefined || model.lines[line].table || context.codeOf(piece.language) !== code) return;
-  }
+  if (!pieces.every((piece) => context.isStandaloneCell(piece.cell) && codeOf(piece.language) === code))
+    return;
   for (const piece of pieces) piece.language = languages.defaultLanguage;
 }
 
@@ -592,7 +613,6 @@ const judgeEntry = (
   round: { retry: boolean },
   addFailure: (ref: string, reason: TDocumentPlanFailure) => void
 ): void => {
-  normalizeStandaloneQuestionLanguage(context, entry);
   const result = checkEntry(context, entry, round);
   if (result.ok) plan.entries.set(ref, result.entry);
   else for (const reason of result.reasons) addFailure(ref, reason);

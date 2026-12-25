@@ -82,7 +82,10 @@ const isInputType = (field: string | null): field is TDocumentInputType =>
 /** The text keys of one entry, for sanitizing: `R5.headline`, `R5.o2`, … */
 const textKey = (ref: string, slot: string): string => `${ref}.${slot}`;
 
-/** Every text of the entries, keyed for `sanitizeImportTexts`. */
+const optionLimit = (entry: TDocumentPlannedEntry) =>
+  entry.kind === "formFields" ? MAX_FORM_FIELDS : SURVEY_IMPORT_MAX_OPTIONS_PER_QUESTION;
+
+/** Every text the draft can keep, keyed for `sanitizeImportTexts`. */
 function collectTexts(entries: readonly TDocumentPlannedEntry[]): Map<string, TSurveyImportText> {
   const texts = new Map<string, TSurveyImportText>();
   const add = (ref: string, slot: string, text: TDocumentText | null) => {
@@ -93,8 +96,12 @@ function collectTexts(entries: readonly TDocumentPlannedEntry[]): Map<string, TS
     add(entry.ref, "subheader", entry.subheader);
     add(entry.ref, "lower", entry.lowerLabel);
     add(entry.ref, "upper", entry.upperLabel);
-    entry.options.forEach((option, index) => add(entry.ref, `o${index}`, option.text));
-    entry.columns.forEach((column, index) => add(entry.ref, `c${index}`, column.text));
+    entry.options
+      .slice(0, optionLimit(entry))
+      .forEach((option, index) => add(entry.ref, `o${index}`, option.text));
+    entry.columns
+      .slice(0, optionLimit(entry))
+      .forEach((column, index) => add(entry.ref, `c${index}`, column.text));
   }
   return texts;
 }
@@ -202,7 +209,6 @@ class DocumentDraftBuilder {
     const { defaultLanguage, codes } = params.languages;
     const used = new Set([defaultLanguage]);
     for (const text of texts.byKey.values()) {
-      if (!text.get(defaultLanguage)) continue;
       for (const [code, value] of text) if (value) used.add(code);
     }
     this.languageCodes = codes.filter((code) => used.has(code)).slice(0, V3_SURVEY_MAX_LANGUAGES);
@@ -306,13 +312,9 @@ class DocumentDraftBuilder {
     return source && source.size > 0 ? this.localeText(ref, slot) : undefined;
   }
 
-  /** The first `max` options, the rest reported as left out. */
-  private cappedOptions(
-    entry: TDocumentPlannedEntry,
-    options: readonly TDocumentPlannedOption[],
-    max: number
-  ) {
-    const capped = options.slice(0, max);
+  /** The options the element can keep, the rest reported as left out. */
+  private cappedOptions(entry: TDocumentPlannedEntry, options: readonly TDocumentPlannedOption[]) {
+    const capped = options.slice(0, optionLimit(entry));
     if (options.length > capped.length) {
       const leftOut = options.slice(capped.length);
       this.issues.push({
@@ -336,7 +338,7 @@ class DocumentDraftBuilder {
     keepOther: boolean,
     takeCodes = true
   ): TDraftChoice[] {
-    const capped = this.cappedOptions(entry, options, SURVEY_IMPORT_MAX_OPTIONS_PER_QUESTION);
+    const capped = this.cappedOptions(entry, options);
     // Formbricks keeps the "Other" choice last, under its fixed id.
     const otherIndex = keepOther ? capped.findIndex((option) => option.isOther) : -1;
     const order = capped.map((_option, index) => index).filter((index) => index !== otherIndex);
@@ -472,7 +474,7 @@ class DocumentDraftBuilder {
         return {
           ...base,
           type: "formFields",
-          fields: this.cappedOptions(entry, entry.options, MAX_FORM_FIELDS).map(({ field }, index) => ({
+          fields: this.cappedOptions(entry, entry.options).map(({ field }, index) => ({
             id: createId(),
             label: this.localeText(entry.ref, `o${index}`),
             required: entry.required,

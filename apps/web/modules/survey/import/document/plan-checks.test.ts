@@ -4,6 +4,19 @@ import { buildGridModel } from "./model";
 import { DocumentPlanContext, checkDocumentPlanResponses, orderedEntries } from "./plan-checks";
 
 describe("checkDocumentPlanResponses", () => {
+  test("keeps a standalone question when only its own chunk declares its language", () => {
+    const context = new DocumentPlanContext(buildGridModel("csv", [["Your name?"], ["لماذا؟"]]));
+    const first = answer(["R1"], [entry("R1", { headline: [piece("en", "A1")] })]);
+    first.object.languages = ["en"];
+    const second = answer(["R2"], [entry("R2", { headline: [piece("ar", "A2")] })]);
+    second.object.languages = ["en", "ar"];
+
+    const plan = checkDocumentPlanResponses(context, [first, second], { retry: false });
+
+    expect(plan.entries.get("R2")?.headline).toEqual(new Map([["en-US", "لماذا؟"]]));
+    expect(context.languages?.codes).toEqual(["en-US"]);
+  });
+
   test("splits a compound cell into the pieces it quotes, in each language, as the cells hold them", () => {
     const { plan } = check([answer(["R2", "R3"], [compound])]);
 
