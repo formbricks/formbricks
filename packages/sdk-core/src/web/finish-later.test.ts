@@ -441,10 +441,10 @@ describe("a survey a creative opens", () => {
     expect(clicks(harness)).toHaveLength(1);
   });
 
-  test("inside a Pop-up it continues in its language, and its first save counts one Click", async () => {
+  const bilingualPopup = (isGermanOn: boolean) => {
     const languages = [
       { default: true, enabled: true, language: { code: "en-US" } },
-      { default: false, enabled: true, language: { code: "de-DE" } },
+      { default: false, enabled: isGermanOn, language: { code: "de-DE" } },
     ];
     const holder = popup({
       languages: languages.map(({ language, ...rest }) => ({
@@ -454,8 +454,22 @@ describe("a survey a creative opens", () => {
       languageMatch: { keys: { "en-us": "en-US", "de-de": "de-DE" }, bases: { en: "en-US", de: "de-DE" } },
       labels: { close: { "en-US": "Close", "de-DE": "Schließen" } },
     });
+    return { surveys: [survey("1w", { languages })], listed: { popups: [holder] } };
+  };
+
+  test("a Pop-up keeps the page's language when the survey no longer offers the response's", async () => {
     const saved = await leaveUnfinished();
-    const harness = await comeBack(saved, [survey("1w", { languages })], { listed: { popups: [holder] } });
+    const { surveys, listed } = bilingualPopup(false);
+    const harness = await comeBack(saved, surveys, { listed });
+    await harness.advance(50);
+
+    expect(webMessages(harness, "popup.show")[0].view.language).toBe("en-US");
+  });
+
+  test("inside a Pop-up it continues in its language, and its first save counts one Click", async () => {
+    const saved = await leaveUnfinished();
+    const { surveys, listed } = bilingualPopup(true);
+    const harness = await comeBack(saved, surveys, { listed });
     await harness.advance(50);
 
     const [show] = webMessages(harness, "popup.show");

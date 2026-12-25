@@ -1,3 +1,4 @@
+import { getContinuedLanguage } from "@formbricks/i18n-utils/survey-language-match";
 import { httpRequest } from "@/bridge/http";
 import type { TSurveyProps } from "@/bridge/types";
 import { Config } from "@/lib/common/config";
@@ -207,10 +208,12 @@ export const fetchWithEarlierAnswers = async (
   return survey;
 };
 
-/** The language the continued response was started in, which the renderer goes on in; else `undefined`. */
-export const getContinuedLanguage = (survey: TContinuedSurvey): string | undefined => {
+/** The language the renderer opens the survey in: the continued response's own, else `languageCode`. */
+export const getShownLanguage = (survey: TContinuedSurvey, languageCode: string): string => {
   const { language } = (survey[CONTINUATION]?.continuedResponse ?? {}) as { language?: unknown };
-  return typeof language === "string" ? language : undefined;
+  return typeof language === "string"
+    ? getContinuedLanguage(survey.languages, language, languageCode)
+    : languageCode;
 };
 
 const isEmbeddedValue = (value: unknown): boolean =>

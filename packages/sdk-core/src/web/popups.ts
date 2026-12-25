@@ -28,7 +28,7 @@ import type { TTargetingSurvey, TWorkspaceStateSurvey } from "@/types/config";
 import type { TDebugPopupEvent } from "@/types/debug";
 import { countClick, countImpressions } from "@/web/creative-events";
 import { isDismissed, rememberDismissed } from "@/web/dismissed-creatives";
-import { getContinuedLanguage } from "@/web/finish-later";
+import { getShownLanguage } from "@/web/finish-later";
 import { sendWebMessage } from "@/web/host";
 
 /**
@@ -193,7 +193,8 @@ const showPopup = (
     return;
   }
   // With a survey inside, the survey's language decides (the editor hides the Pop-up's own setting).
-  const shownLanguage = (heldSurvey && getContinuedLanguage(heldSurvey)) ?? languageCode;
+  const shownLanguage =
+    heldSurvey && languageCode ? getShownLanguage(heldSurvey, languageCode) : languageCode;
   const view = shownLanguage ? (inSurveyLanguage(ownView, shownLanguage) ?? ownView) : ownView;
 
   setIsSurveyRunning(true);
