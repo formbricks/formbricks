@@ -1,0 +1,46 @@
+name: Check formatting
+description: >
+  Runs `pnpm format:check` with Prettier's record of the files it has already checked, so that a run
+  formats only what changed since the push to `main` that saved the record. Needs the dependencies
+  installed: Prettier loads its plugins from node_modules.
+inputs:
+  save-cache:
+    description: >
+      "true" saves the record after the check. Only the push to `main` sets it (sonarqube.yml): a pull
+      request never writes a cache, as with the package builds.
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    # The record is keyed by each file's content and its resolved Prettier options. It does not notice a
+    # plugin upgrade or a Tailwind theme change (prettier-plugin-tailwindcss orders classes by the
+    # theme), so the key carries the lockfile, the shared configuration and the Tailwind entry points:
+    # a change to any of them starts a new record.
+    - name: Name the formatting cache
+      id: cache
+      shell: bash
+      env:
+        INPUTS_HASH: ${{ hashFiles('pnpm-lock.yaml', '.prettierrc.js', '.prettierignore', 'packages/config-prettier/*.js', 'packages/*/tailwind.config.*', 'apps/web/modules/ui/globals.css', 'packages/*/src/styles/global*.css') }}
+      run: echo "prefix=prettier-${RUNNER_OS}-${INPUTS_HASH}-" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the formatting cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules/.cache/prettier
+        key: ${{ steps.cache.outputs.prefix }}${{ github.sha }}
+        restore-keys: |
+          ${{ steps.cache.outputs.prefix }}
+
+    # `content`: the record is compared by file content. The default compares modification times, which
+    # a fresh checkout resets.
+    - name: Check formatting
+      shell: bash
+      run: pnpm format:check --cache --cache-strategy content
+
+    - name: Save the formatting cache
+      if: inputs.save-cache == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: node_modules/.cache/prettier
+        key: ${{ steps.cache.outputs.prefix }}${{ github.sha }}

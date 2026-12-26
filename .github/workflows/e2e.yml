@@ -188,6 +188,10 @@ jobs:
         env:
           # Set this in the process environment so Turbo hashes E2E_TESTING into the build cache key.
           E2E_TESTING: "1"
+          # The pull-request gate runs the web typecheck as its own required job (typecheck.yml), so this
+          # build does not repeat it: apps/web/scripts/skip-build-typecheck.mjs. A run started by hand has no
+          # such job beside it and keeps the build's own check. `github` is the caller's here.
+          CI_SKIP_BUILD_TYPECHECK: ${{ github.event_name != 'workflow_dispatch' && '1' || '' }}
         run: |
           set -euo pipefail
 
@@ -258,7 +262,11 @@ jobs:
           cd apps/web && pnpm vitest run modules/core/rate-limit/rate-limit-load.test.ts
         shell: bash
 
+      # The package reads REDIS_URL from the process, not from the root `.env`: without it here every
+      # test returned early and still counted as passed (8 tests in 10 ms).
       - name: Run Cache Integration Tests
+        env:
+          REDIS_URL: redis://localhost:6379
         run: |
           echo "Running cache integration tests with Redis/Valkey..."
           cd packages/cache && pnpm vitest run src/cache-integration
@@ -289,19 +297,16 @@ jobs:
         run: |
           echo "Starting app..."
           NODE_ENV=test pnpm start --filter=@formbricks/web | tee app.log 2>&1 &
-          sleep 10  # Optional: gives some buffer for the app to start
-          for attempt in {1..10}; do
-            if [ $(curl -o /dev/null -s -w "%{http_code}" http://localhost:3000/health) -eq 200 ]; then
-              echo "Application is ready."
-              break
+          # Poll every second for about as long as the fixed 10-second waits allowed (100 seconds).
+          for attempt in {1..110}; do
+            if [ "$(curl -o /dev/null -s -w "%{http_code}" http://localhost:3000/health)" = "200" ]; then
+              echo "Application is ready after ${attempt}s."
+              exit 0
             fi
-            if [ $attempt -eq 10 ]; then
-              echo "Application failed to start in time."
-              exit 1
-            fi
-            echo "Still waiting for the application to be ready..."
-            sleep 10
+            sleep 1
           done
+          echo "Application failed to start in time."
+          exit 1
 
       # Both variants use the same build. Start Next directly so Turbo does not drop runtime overrides.
       - name: Run isolated webhook receiver test app

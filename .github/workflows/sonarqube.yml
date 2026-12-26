@@ -26,6 +26,42 @@ jobs:
     with:
       coverage: true
 
+  # Saves Prettier's record of the files that are formatted, which the Formatting job of a pull request
+  # restores (lint.yml) so that it checks only what the pull request changed.
+  formatting-cache:
+    name: Save the formatting cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js (version from .nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --config.platform=linux --config.architecture=x64
+
+      # Starts from the previous push's record, so this formats only what the push changed.
+      - name: Check formatting and save the cache
+        uses: ./.github/actions/check-formatting
+        with:
+          save-cache: "true"
+
   sonarqube:
     name: SonarQube
     needs: [test, integration]

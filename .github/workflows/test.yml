@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
 
-# The suite runs once per pull request (ENG-7529). The packages and the web app's shards run in
+# The suite runs once per pull request (ENG-7529). The packages, the root scripts and the web app's shards run in
 # parallel; `Unit Tests` gates on all of them, so branch protection and `PR Check Summary` still see
 # one result whatever the shard count. With `coverage`, the packages upload their lcov reports and each
 # web shard a Vitest blob report; `Unit Tests (web coverage)` merges the shards, checks the coverage
@@ -44,10 +44,9 @@ jobs:
           cache-scope: packages
           restore-build-cache: ${{ !inputs.save-build-cache }}
 
-      # Every workspace but the web app, plus the root scripts' suite (`//#test:root`), which has no
-      # coverage variant and never fed Sonar.
+      # Every workspace but the web app. The root scripts' suite has a job of its own below.
       - name: Test
-        run: pnpm turbo run ${{ inputs.coverage && 'test:coverage' || 'test' }} test:root --filter='!@formbricks/web'
+        run: pnpm turbo run ${{ inputs.coverage && 'test:coverage' || 'test' }} --filter='!@formbricks/web'
 
       - name: Upload coverage
         if: inputs.coverage
@@ -64,6 +63,39 @@ jobs:
         with:
           path: .turbo/cache
           key: turbo-unit-${{ runner.os }}-packages-${{ github.sha }}
+
+  # The root scripts' suite (`//#test:root`: scripts/ and .github/), which has no coverage variant and
+  # never fed Sonar. Its tests spawn real processes (bash, git, openssl, oxlint) and took about 3.5 of
+  # the packages job's 5 minutes while they shared its four cores with every workspace's suite, where
+  # single tests ran into their timeouts (ENG-8014). Here they have the runner to themselves.
+  root-scripts:
+    name: Unit Tests (root scripts)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-unit-tests
+        with:
+          cache-scope: web
+
+      # `//#test:root` declares no builds of its own. Its lint tests run type-aware oxlint over real
+      # workspaces, which reads the published types of the packages the web app imports; in the
+      # packages job those were built by the other suites' tasks before the lint tests, which run last.
+      - name: Build the packages the web app imports
+        run: pnpm turbo run build --filter='@formbricks/web^...'
+
+      - name: Test
+        run: pnpm turbo run test:root
 
   web:
     name: Unit Tests (web ${{ matrix.shard }}/${{ strategy.job-total }})
@@ -178,7 +210,7 @@ jobs:
   # `needs` failed is skipped, and branch protection counts a skipped check as passing.
   unit-tests:
     name: Unit Tests
-    needs: [packages, web, web-coverage]
+    needs: [packages, root-scripts, web, web-coverage]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -190,12 +222,13 @@ jobs:
           egress-policy: audit
 
       # The coverage job must pass wherever coverage is collected; without `coverage` it is skipped.
-      - name: Fail unless the packages, every web shard and the coverage thresholds passed
+      - name: Fail unless the packages, the root scripts, every web shard and the coverage thresholds passed
         env:
           PACKAGES: ${{ needs.packages.result }}
+          ROOT_SCRIPTS: ${{ needs.root-scripts.result }}
           WEB: ${{ needs.web.result }}
           WEB_COVERAGE: ${{ needs.web-coverage.result }}
           EXPECTED_WEB_COVERAGE: ${{ inputs.coverage && 'success' || 'skipped' }}
         run: |
-          echo "packages: $PACKAGES, web shards: $WEB, web coverage: $WEB_COVERAGE (expected $EXPECTED_WEB_COVERAGE)"
-          [[ "$PACKAGES" == "success" && "$WEB" == "success" && "$WEB_COVERAGE" == "$EXPECTED_WEB_COVERAGE" ]]
+          echo "packages: $PACKAGES, root scripts: $ROOT_SCRIPTS, web shards: $WEB, web coverage: $WEB_COVERAGE (expected $EXPECTED_WEB_COVERAGE)"
+          [[ "$PACKAGES" == "success" && "$ROOT_SCRIPTS" == "success" && "$WEB" == "success" && "$WEB_COVERAGE" == "$EXPECTED_WEB_COVERAGE" ]]

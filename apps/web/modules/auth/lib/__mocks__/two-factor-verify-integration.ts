@@ -144,7 +144,9 @@ export const createLegacyUser = async (
   encryptionKey = ENCRYPTION_KEY,
   secret = generateTotpSecret()
 ) => {
-  const password = await hashSecret(PASSWORD);
+  // Cost 4, like `seedOwner`: these tests are about the second factor, and bcrypt at the default
+  // cost of 12 takes a few hundred milliseconds for this hash and again for every sign-in that checks it.
+  const password = await hashSecret(PASSWORD, 4);
   const user = await prisma.user.create({
     data: {
       email,

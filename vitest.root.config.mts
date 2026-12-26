@@ -19,9 +19,9 @@ const WORKSPACE_LINT_TESTS = ["scripts/*lint*.test.ts"];
 const exclude = [...configDefaults.exclude, FIXTURE_DIR_EXCLUDE];
 
 // Most of these tests spawn real processes (bash, git, openssl, oxlint). Alone one takes ~50 ms, but
-// CI's packages job runs this suite beside every workspace's tests, where the CPU contention made
-// single tests take 5-9 s against Vitest's 5 s default (ENG-8014). A test that sets its own timeout
-// keeps it.
+// `pnpm test` runs this suite beside every workspace's tests, where the CPU contention made single
+// tests take 5-9 s against Vitest's 5 s default (ENG-8014, seen in CI while its packages job did the
+// same; the suite has a job of its own there now, test.yml). A test that sets its own timeout keeps it.
 const SPAWNING_TEST_TIMEOUT_MS = 30_000;
 
 export default defineConfig({

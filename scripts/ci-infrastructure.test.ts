@@ -404,3 +404,42 @@ test("a push to main keeps its integration tests when the next one lands, and ot
     expect(group(workflow, event, ref, 1, number), event).toBe(group(workflow, event, ref, 2, number));
   }
 });
+
+// apps/web/scripts/skip-build-typecheck.mjs skips the build's typecheck when CI_SKIP_BUILD_TYPECHECK=1. That
+// is sound only where the same run typechecks in a required job of its own, which is pr.yml.
+test("only the PR gate's app builds skip the build's typecheck, and the gate requires the Typecheck job", () => {
+  const tracked = spawnSync(
+    "git",
+    ["grep", "-l", "CI_SKIP_BUILD_TYPECHECK", "--", ".github", "docker", "apps/web/Dockerfile"],
+    {
+      cwd: repository,
+      encoding: "utf8",
+    }
+  );
+  const skipping = tracked.stdout.split("\n").filter(Boolean).sort();
+  expect(skipping).toEqual([".github/workflows/api-v3-contract-tests.yml", ".github/workflows/e2e.yml"]);
+
+  const gate = yaml.load(readFileSync(join(repository, ".github/workflows/pr.yml"), "utf8")) as {
+    jobs: Record<string, { uses?: string; needs?: string[] }>;
+  };
+  const callers = (workflow: string) =>
+    Object.entries(gate.jobs)
+      .filter(([, job]) => job.uses === `./.github/workflows/${workflow}`)
+      .map(([id]) => id);
+  expect(callers("typecheck.yml")).toHaveLength(1);
+  expect(gate.jobs.required.needs).toEqual(expect.arrayContaining(callers("typecheck.yml")));
+  for (const path of skipping) {
+    const name = path.replace(".github/workflows/", "");
+    expect(callers(name), name).toHaveLength(1);
+    // No other workflow may call one: its run would have no Typecheck job beside the build.
+    const others = spawnSync("git", ["grep", "-l", `uses: ./.github/workflows/${name}`, "--", ".github"], {
+      cwd: repository,
+      encoding: "utf8",
+    });
+    expect(others.stdout.split("\n").filter(Boolean)).toEqual([".github/workflows/pr.yml"]);
+    // A run started by hand has no gate around it, so there the build keeps its own check.
+    expect(readFileSync(join(repository, path), "utf8")).toContain(
+      "CI_SKIP_BUILD_TYPECHECK: ${{ github.event_name != 'workflow_dispatch' && '1' || '' }}"
+    );
+  }
+});
