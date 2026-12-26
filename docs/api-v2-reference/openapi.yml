@@ -9376,6 +9376,8 @@ components:
                           type: boolean
                         maxSizeInMB:
                           type: number
+                        optimizePhotos:
+                          type: boolean
                         allowedFileExtensions:
                           type: array
                           items:

@@ -5812,6 +5812,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "設定後，此問卷的預設語言只能藉由停用多語言選項並刪除所有翻譯來變更。",
         "only_display_the_survey_to_a_subset_of_the_users": "僅向部分使用者顯示問卷",
         "only_people_who_match_your_targeting_can_be_surveyed": "只有符合您目標設定的人員才能被調查。",
+        "optimize_photos": "最佳化照片",
+        "optimize_photos_description": "照片會在上傳前調整大小，讓上傳速度更快。位置、拍攝時間和相機資訊可能會遭到移除，且不會保留原始照片。超大照片（超過 {maxMegapixels} 百萬像素或 {maxMegabytes} MB）則會以原樣上傳。",
         "option_hidden_toast": "已對所有受訪者隱藏此選項",
         "option_idx": "選項 {choiceIndex}",
         "option_order": "選項順序",

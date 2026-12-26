@@ -5812,6 +5812,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "När det är satt kan standardspråket för denna enkät endast ändras genom att inaktivera flerspråksalternativet och ta bort alla översättningar.",
         "only_display_the_survey_to_a_subset_of_the_users": "Visa endast enkäten för en delmängd av användarna",
         "only_people_who_match_your_targeting_can_be_surveyed": "Endast personer som matchar din målgruppsinriktning kan enkäteras.",
+        "optimize_photos": "Optimera foton",
+        "optimize_photos_description": "Foton skalas om innan de laddas upp, så att uppladdningen går snabbare. Plats, fotograferingstid och kamerauppgifter kan tas bort, och originalet sparas inte. Mycket stora foton (över {maxMegapixels} MP eller {maxMegabytes} MB) laddas upp som de är.",
         "option_hidden_toast": "Alternativet är dolt för alla respondenter",
         "option_idx": "Alternativ {choiceIndex}",
         "option_order": "Alternativens ordning",

@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "निम्न फाइलहरू पहिले नै अपलोड गरिएका छन्: {duplicateNames}। डुप्लिकेट फाइलहरू अनुमति छैन।",
       "file_size_exceeded": "निम्न फाइल(हरू) अधिकतम आकार {maxSizeInMB} MB भन्दा बढी भएकाले हटाइयो: {fileNames}",
-      "file_size_exceeded_alert": "फाइल {maxSizeInMB} MB भन्दा कम हुनुपर्छ",
       "invalid_file_name": "फाइलको नाममा अमान्य वर्णहरू छन्। कृपया फाइलको नाम परिवर्तन गरेर पुनः प्रयास गर्नुहोस्।",
       "no_valid_file_types_selected": "कुनै मान्य फाइल प्रकार चयन गरिएको छैन। कृपया मान्य फाइल प्रकार चयन गर्नुहोस्।",
       "only_one_file_can_be_uploaded_at_a_time": "एक पटकमा एउटा मात्र फाइल अपलोड गर्न सकिन्छ।",

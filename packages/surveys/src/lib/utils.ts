@@ -308,7 +308,15 @@ export const mimeTypes: Record<string, string> = {
 export const getMimeType = (extension: TAllowedFileExtension): string => mimeTypes[extension];
 
 /** A file name's last extension, lowercase, or null when it has none: the storage API's rule. */
-const getFileExtension = (fileName: string): string | null => {
+/**
+ * Whether an error is one the browser throws for a refused operation (a blocked worker, a file it can't
+ * read or copy, text that isn't base64). Checked by tag, not `instanceof`: the class can come from
+ * another realm, as in tests where happy-dom's `DOMException` isn't the one Node's `atob` throws.
+ */
+export const isDomException = (error: unknown): boolean =>
+  Object.prototype.toString.call(error) === "[object DOMException]";
+
+export const getFileExtension = (fileName: string): string | null => {
   const extension = fileName.split(".").pop()?.toLowerCase();
   if (!extension || extension === fileName.toLowerCase()) return null;
   return extension;

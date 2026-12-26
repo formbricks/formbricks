@@ -389,6 +389,8 @@ export const ZSurveyFileUploadElement = ZSurveyQuestionElementBase.extend({
   type: z.literal(TSurveyElementTypeEnum.FileUpload),
   allowMultipleFiles: z.boolean(),
   maxSizeInMB: z.number().optional(),
+  // ADR 0120: photo optimization is opt-in; a missing value means off.
+  optimizePhotos: z.boolean().optional(),
   allowedFileExtensions: z.array(ZAllowedFileExtension).optional(),
   validation: ZValidation.optional(),
 });

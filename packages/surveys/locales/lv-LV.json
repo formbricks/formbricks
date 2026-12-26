@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Šie faili jau ir augšupielādēti: {duplicateNames}. Dublētie faili nav atļauti.",
       "file_size_exceeded": "Šie faili pārsniedz maksimālo izmēru {maxSizeInMB} MB un tika noņemti: {fileNames}",
-      "file_size_exceeded_alert": "Faila izmēram jābūt mazākam par {maxSizeInMB} MB",
       "invalid_file_name": "Faila nosaukumā ir nederīgas rakstzīmes. Lūdzu, pārdēvē failu un mēģini vēlreiz.",
       "no_valid_file_types_selected": "Nav izvēlēts neviens derīgs faila tips. Lūdzu, izvēlies derīgu faila tipu.",
       "only_one_file_can_be_uploaded_at_a_time": "Vienlaikus var augšupielādēt tikai vienu failu.",

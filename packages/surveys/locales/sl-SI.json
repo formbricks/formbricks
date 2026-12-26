@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Naslednje datoteke so že naložene: {duplicateNames}. Podvojene datoteke niso dovoljene.",
       "file_size_exceeded": "Naslednje datoteke presegajo največjo velikost {maxSizeInMB} MB in so bile odstranjene: {fileNames}",
-      "file_size_exceeded_alert": "Datoteka mora biti manjša od {maxSizeInMB} MB",
       "invalid_file_name": "Ime datoteke vsebuje neveljavne znake. Preimenuj datoteko in poskusi znova.",
       "no_valid_file_types_selected": "Ni izbranih veljavnih vrst datotek. Izberi veljavno vrsto datoteke.",
       "only_one_file_can_be_uploaded_at_a_time": "Naenkrat lahko naloži samo eno datoteko.",

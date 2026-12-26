@@ -5812,6 +5812,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "Bir kez ayarlandıktan sonra, bu anketin varsayılan dili yalnızca çoklu dil seçeneği devre dışı bırakılıp tüm çeviriler silindikten sonra değiştirilebilir.",
         "only_display_the_survey_to_a_subset_of_the_users": "Anketi yalnızca kullanıcıların bir alt kümesine göster",
         "only_people_who_match_your_targeting_can_be_surveyed": "Yalnızca hedefleme kriterlerinize uyan kişiler anket alabilir.",
+        "optimize_photos": "Fotoğrafları optimize et",
+        "optimize_photos_description": "Fotoğraflar yüklenmeden önce yeniden boyutlandırılır, böylece daha hızlı yüklenir. Konum, çekim zamanı ve kamera bilgileri kaldırılabilir ve fotoğrafın orijinali saklanmaz. Çok büyük fotoğraflar ({maxMegapixels} MP veya {maxMegabytes} MB üzeri) olduğu gibi yüklenir.",
         "option_hidden_toast": "Seçenek tüm katılımcılardan gizlendi",
         "option_idx": "Seçenek {choiceIndex}",
         "option_order": "Seçenek sırası",

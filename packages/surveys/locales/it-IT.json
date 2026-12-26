@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "I seguenti file sono già caricati: {duplicateNames}. I file duplicati non sono consentiti.",
       "file_size_exceeded": "I seguenti file superano la dimensione massima di {maxSizeInMB} MB e sono stati rimossi: {fileNames}",
-      "file_size_exceeded_alert": "Il file deve essere inferiore a {maxSizeInMB} MB",
       "invalid_file_name": "Il nome del file contiene caratteri non validi. Rinomina il file e riprova.",
       "no_valid_file_types_selected": "Nessun tipo di file valido selezionato. Seleziona un tipo di file valido.",
       "only_one_file_can_be_uploaded_at_a_time": "È possibile caricare solo un file alla volta.",

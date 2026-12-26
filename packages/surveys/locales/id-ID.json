@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "File berikut sudah diunggah: {duplicateNames}. File duplikat tidak diizinkan.",
       "file_size_exceeded": "File berikut melebihi ukuran maksimum {maxSizeInMB} MB dan telah dihapus: {fileNames}",
-      "file_size_exceeded_alert": "Ukuran file harus kurang dari {maxSizeInMB} MB",
       "invalid_file_name": "Nama file mengandung karakter yang tidak valid. Harap ubah nama file dan coba lagi.",
       "no_valid_file_types_selected": "Tidak ada jenis file valid yang dipilih. Harap pilih jenis file yang valid.",
       "only_one_file_can_be_uploaded_at_a_time": "Hanya satu file yang dapat diunggah dalam satu waktu.",

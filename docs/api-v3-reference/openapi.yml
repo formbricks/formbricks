@@ -17134,6 +17134,9 @@ components:
               type: boolean
             maxSizeInMB:
               type: number
+            optimizePhotos:
+              type: boolean
+              description: Whether the respondent's browser shrinks photos before upload. Optimized photos keep no metadata (capture time, location, camera details) and the original is not kept. When optimization fails or saves nothing, the original photo uploads instead. Missing means off.
             allowedFileExtensions:
               type: array
               items:

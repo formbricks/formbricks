@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Следните файлове вече са качени: {duplicateNames}. Дублиращи се файлове не са позволени.",
       "file_size_exceeded": "Следните файлове надвишават максималния размер от {maxSizeInMB} MB и бяха премахнати: {fileNames}",
-      "file_size_exceeded_alert": "Файлът трябва да бъде по-малък от {maxSizeInMB} MB",
       "invalid_file_name": "Името на файла съдържа невалидни символи. Моля, преименувайте файла и опитайте отново.",
       "no_valid_file_types_selected": "Не са избрани валидни типове файлове. Моля, изберете валиден тип файл.",
       "only_one_file_can_be_uploaded_at_a_time": "Може да се качва само един файл наведнъж.",

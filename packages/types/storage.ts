@@ -65,6 +65,18 @@ export const IMAGE_FILE_EXTENSIONS = [
   "heic",
 ] as const satisfies readonly TAllowedFileExtension[];
 
+/*
+ * Photo optimization on File Upload questions (ENG-6863). Here, not in the survey bundle, so the editor
+ * text that names the limits and the tests read the same values the optimizer uses.
+ * The size profile (ENG-8295) is fixed in code: no editor or API setting.
+ */
+export const PHOTO_MAX_LONG_EDGE = 2560;
+// The limits (ENG-8304): past either, decoding can run a phone out of memory, so the original goes up.
+export const PHOTO_MAX_SOURCE_MB = 32;
+export const PHOTO_MAX_SOURCE_BYTES = PHOTO_MAX_SOURCE_MB * 1024 * 1024;
+export const PHOTO_MAX_MEGAPIXELS = 64;
+export const PHOTO_MAX_PIXELS = PHOTO_MAX_MEGAPIXELS * 1_000_000;
+
 export const mimeTypes: Record<TAllowedFileExtension, string> = {
   heic: "image/heic",
   png: "image/png",

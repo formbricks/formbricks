@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Następujące pliki zostały już przesłane: {duplicateNames}. Duplikaty plików nie są dozwolone.",
       "file_size_exceeded": "Następujące pliki przekraczają maksymalny rozmiar {maxSizeInMB} MB i zostały usunięte: {fileNames}",
-      "file_size_exceeded_alert": "Plik powinien być mniejszy niż {maxSizeInMB} MB",
       "invalid_file_name": "Nazwa pliku zawiera nieprawidłowe znaki. Zmień nazwę pliku i spróbuj ponownie.",
       "no_valid_file_types_selected": "Nie wybrano prawidłowych typów plików. Wybierz prawidłowy typ pliku.",
       "only_one_file_can_be_uploaded_at_a_time": "Można przesłać tylko jeden plik na raz.",

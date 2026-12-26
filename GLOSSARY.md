@@ -81,6 +81,10 @@ programming or UI concepts, and no implementation details.
 
 **Signed** — A Signature element is signed when the tab the respondent is on holds a real signature; a bare tap or a blank name doesn't count. Logic conditions read "is signed" / "is not signed".
 
+**Original photo** — A photo exactly as the respondent picked it for a File Upload question, before any photo optimization.
+
+**Photo optimization** — Shrinking a respondent's photo in their browser before it is uploaded. A File Upload question's own setting, which the editor shows as "Optimize photos": off unless the survey's author turns it on. Only the optimized copy is stored, without the original photo's metadata (capture time, location, camera details); when optimization fails or saves nothing, the original photo is uploaded instead. _Avoid_: compression, image processing.
+
 **Ending** — A card shown when the survey finishes. A response records the ending it finished on.
 
 **Block flow** — The decision of where a respondent goes after submitting a block: the block's logic rules (first jump wins), then the block's fallback, then the next block in order. A jump to a deleted block or ending is ignored. Going back does not follow block flow: it retraces the respondent's path.

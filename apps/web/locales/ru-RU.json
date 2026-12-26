@@ -5812,6 +5812,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "После установки язык по умолчанию для этого опроса можно изменить только, отключив опцию мультиязычности и удалив все переводы.",
         "only_display_the_survey_to_a_subset_of_the_users": "Показывать опрос только определённой группе пользователей",
         "only_people_who_match_your_targeting_can_be_surveyed": "Опрос доступен только пользователям, соответствующим вашей целевой аудитории.",
+        "optimize_photos": "Оптимизировать фотографии",
+        "optimize_photos_description": "Перед загрузкой размер фотографий уменьшается, чтобы они загружались быстрее. Данные о местоположении, времени съёмки и камере могут быть удалены, а оригинал не сохраняется. Очень большие фотографии (более {maxMegapixels} Мп или {maxMegabytes} МБ) загружаются без изменений.",
         "option_hidden_toast": "Вариант скрыт от всех респондентов",
         "option_idx": "Вариант {choiceIndex}",
         "option_order": "Порядок вариантов",

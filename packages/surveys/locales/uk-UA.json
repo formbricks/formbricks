@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Наступні файли вже завантажені: {duplicateNames}. Дублікати файлів заборонені.",
       "file_size_exceeded": "Наступні файли перевищують максимальний розмір {maxSizeInMB} МБ і були видалені: {fileNames}",
-      "file_size_exceeded_alert": "Файл має бути менше {maxSizeInMB} МБ",
       "invalid_file_name": "Ім'я файлу містить недопустимі символи. Будь ласка, перейменуй файл і спробуй ще раз.",
       "no_valid_file_types_selected": "Не вибрано жодного дійсного типу файлу. Будь ласка, вибери дійсний тип файлу.",
       "only_one_file_can_be_uploaded_at_a_time": "Одночасно можна завантажити лише один файл.",

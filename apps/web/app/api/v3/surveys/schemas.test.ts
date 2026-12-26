@@ -268,6 +268,36 @@ describe("ZV3CreateSurveyBody", () => {
     );
   });
 
+  // ADR 0120: copies and Formbricks files carry optimizePhotos; a missing value stays missing (off).
+  test("keeps optimizePhotos on a file upload element and leaves it unset when missing", () => {
+    const withElement = (element: Record<string, unknown>) => ({
+      ...validCreateBody,
+      blocks: [{ ...validCreateBody.blocks[0], elements: [element] }],
+    });
+    const fileUpload = {
+      id: "receipt",
+      type: "fileUpload",
+      headline: { "en-US": "Upload your receipt" },
+      required: false,
+      allowMultipleFiles: false,
+      maxSizeInMB: 5,
+    };
+
+    const on = ZV3CreateSurveyBody.parse(withElement({ ...fileUpload, optimizePhotos: true }));
+    expect(on.blocks[0].elements[0]).toMatchObject({ type: "fileUpload", optimizePhotos: true });
+
+    const missing = ZV3CreateSurveyBody.parse(withElement(fileUpload));
+    expect(missing.blocks[0].elements[0]).not.toHaveProperty("optimizePhotos");
+
+    const onText = ZV3CreateSurveyBody.safeParse(
+      withElement({ ...validCreateBody.blocks[0].elements[0], optimizePhotos: true })
+    );
+    expect(onText.success).toBe(false);
+    expect(onText.error?.issues.map((issue) => issue.path.join("."))).toContain(
+      "blocks.0.elements.0.optimizePhotos"
+    );
+  });
+
   test("rejects element fields that do not belong to the selected element type", () => {
     const result = ZV3CreateSurveyBody.safeParse({
       ...validCreateBody,

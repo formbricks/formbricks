@@ -5812,6 +5812,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "Setelah ditetapkan, bahasa default untuk survei ini hanya bisa diubah dengan menonaktifkan opsi multibahasa dan menghapus semua terjemahan.",
         "only_display_the_survey_to_a_subset_of_the_users": "Tampilkan survei hanya kepada sebagian pengguna",
         "only_people_who_match_your_targeting_can_be_surveyed": "Hanya orang yang sesuai dengan kriteria penargetanmu yang bisa disurvei.",
+        "optimize_photos": "Optimalkan foto",
+        "optimize_photos_description": "Ukuran foto diperkecil sebelum diunggah agar proses unggah lebih cepat. Informasi lokasi, waktu pengambilan, dan detail kamera mungkin dihapus, dan foto asli tidak disimpan. Foto yang sangat besar (lebih dari {maxMegapixels} MP atau {maxMegabytes} MB) diunggah apa adanya.",
         "option_hidden_toast": "Opsi disembunyikan dari semua responden",
         "option_idx": "Opsi {choiceIndex}",
         "option_order": "Urutan opsi",

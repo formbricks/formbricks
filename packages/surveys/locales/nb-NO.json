@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Følgende filer er allerede lastet opp: {duplicateNames}. Dupliserte filer er ikke tillatt.",
       "file_size_exceeded": "Følgende fil(er) overskrider maksimal størrelse på {maxSizeInMB} MB og ble fjernet: {fileNames}",
-      "file_size_exceeded_alert": "Filen må være mindre enn {maxSizeInMB} MB",
       "invalid_file_name": "Filnavnet inneholder ugyldige tegn. Vennligst gi filen et nytt navn og prøv igjen.",
       "no_valid_file_types_selected": "Ingen gyldige filtyper valgt. Vennligst velg en gyldig filtype.",
       "only_one_file_can_be_uploaded_at_a_time": "Bare én fil kan lastes opp om gangen.",

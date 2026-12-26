@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Následující soubory jsou již nahrané: {duplicateNames}. Duplicitní soubory nejsou povoleny.",
       "file_size_exceeded": "Následující soubory překračují maximální velikost {maxSizeInMB} MB a byly odebrány: {fileNames}",
-      "file_size_exceeded_alert": "Soubor musí být menší než {maxSizeInMB} MB",
       "invalid_file_name": "Název souboru obsahuje neplatné znaky. Přejmenuj prosím soubor a zkus to znovu.",
       "no_valid_file_types_selected": "Nevybrány žádné platné typy souborů. Vyber prosím platný typ souboru.",
       "only_one_file_can_be_uploaded_at_a_time": "Najednou lze nahrát pouze jeden soubor.",

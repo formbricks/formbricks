@@ -5812,6 +5812,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "Eenmaal ingesteld kan de standaardtaal voor deze enquête alleen worden gewijzigd door de meertalige optie uit te schakelen en alle vertalingen te verwijderen.",
         "only_display_the_survey_to_a_subset_of_the_users": "Geef de enquête alleen weer aan een subset van de gebruikers",
         "only_people_who_match_your_targeting_can_be_surveyed": "Alleen mensen die overeenkomen met uw targeting kunnen worden ondervraagd.",
+        "optimize_photos": "Foto's optimaliseren",
+        "optimize_photos_description": "Foto's worden vóór het uploaden verkleind, zodat ze sneller worden geüpload. Locatiegegevens, het opnametijdstip en cameragegevens kunnen worden verwijderd en het origineel wordt niet bewaard. Zeer grote foto's (groter dan {maxMegapixels} MP of {maxMegabytes} MB) worden ongewijzigd geüpload.",
         "option_hidden_toast": "Optie verborgen voor alle respondenten",
         "option_idx": "Optie {choiceIndex}",
         "option_order": "Volgorde van opties",

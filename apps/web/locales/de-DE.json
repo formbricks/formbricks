@@ -5812,6 +5812,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "Sobald festgelegt, kann die Standardsprache für diese Umfrage nur geändert werden, indem du die Mehrsprachigkeitsoption deaktivierst und alle Übersetzungen löschst.",
         "only_display_the_survey_to_a_subset_of_the_users": "Zeige die Umfrage nur einer Untergruppe der Nutzer an",
         "only_people_who_match_your_targeting_can_be_surveyed": "Nur Personen, die deinen Targeting-Kriterien entsprechen, können befragt werden.",
+        "optimize_photos": "Fotos optimieren",
+        "optimize_photos_description": "Fotos werden vor dem Hochladen verkleinert, damit sie schneller hochgeladen werden. Standort, Aufnahmezeit und Kameradetails werden möglicherweise entfernt. Das Original wird nicht aufbewahrt. Sehr große Fotos (über {maxMegapixels} MP oder {maxMegabytes} MB) werden unverändert hochgeladen.",
         "option_hidden_toast": "Option für alle Befragten ausgeblendet",
         "option_idx": "Option {choiceIndex}",
         "option_order": "Reihenfolge der Optionen",

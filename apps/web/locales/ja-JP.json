@@ -5812,6 +5812,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "一度設定すると、このアンケートのデフォルト言語は、多言語オプションを無効にしてすべての翻訳を削除することによってのみ変更できます。",
         "only_display_the_survey_to_a_subset_of_the_users": "ユーザーの一部にのみアンケートを表示する",
         "only_people_who_match_your_targeting_can_be_surveyed": "あなたのターゲティングに一致する人だけがアンケートに回答できます。",
+        "optimize_photos": "写真を最適化",
+        "optimize_photos_description": "アップロード前に写真のサイズを変更し、アップロードを速くします。位置情報、撮影日時、カメラ情報が削除される場合があり、元の写真は保存されません。サイズが非常に大きい写真（{maxMegapixels} MPまたは{maxMegabytes} MBを超えるもの）は、そのままアップロードされます。",
         "option_hidden_toast": "すべての回答者に対して選択肢を非表示にしました",
         "option_idx": "オプション {choiceIndex}",
         "option_order": "選択肢の順序",

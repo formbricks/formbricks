@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
+import { PHOTO_MAX_MEGAPIXELS, PHOTO_MAX_SOURCE_MB } from "@formbricks/types/storage";
 import type {
   TSurveyCesElement,
   TSurveyCsatElement,
@@ -168,6 +169,19 @@ export const FileUploadSettings = ({
           />
         </div>
       </AdvancedOptionToggle>
+
+      {/* ADR 0120: off unless the author turns it on; a missing value means off. */}
+      <AdvancedOptionToggle
+        isChecked={element.optimizePhotos === true}
+        onToggle={(checked: boolean) => updateElement(elementIdx, { optimizePhotos: checked })}
+        htmlId={`optimizePhotos-${element.id}`}
+        title={t("workspace.surveys.edit.optimize_photos")}
+        description={t("workspace.surveys.edit.optimize_photos_description", {
+          maxMegapixels: PHOTO_MAX_MEGAPIXELS,
+          maxMegabytes: PHOTO_MAX_SOURCE_MB,
+        })}
+        customContainerClass="p-0"
+      />
 
       {/* Files up to 1 GB, while they are for sale (ADR 0103). It renders only for "upsell". */}
       <FeatureUpsellInline

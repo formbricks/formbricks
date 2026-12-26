@@ -5812,6 +5812,8 @@
         "once_set_the_default_language_for_this_survey_can_only_be_changed_by_disabling_the_multi_language_option_and_deleting_all_translations": "Odată setată, limba implicită pentru acest sondaj poate fi schimbată doar dezactivând opțiunea multi-limbă și ștergând toate traducerile.",
         "only_display_the_survey_to_a_subset_of_the_users": "Afișați sondajul doar unui subset al utilizatorilor",
         "only_people_who_match_your_targeting_can_be_surveyed": "Numai persoanele care se potrivesc cu țintirea dvs. pot fi chestionate.",
+        "optimize_photos": "Optimizează fotografiile",
+        "optimize_photos_description": "Fotografiile sunt redimensionate înainte de încărcare, ca să se încarce mai repede. Locația, ora fotografierii și detaliile camerei pot fi eliminate, iar originalul nu este păstrat. Fotografiile foarte mari (peste {maxMegapixels} MP sau {maxMegabytes} MB) sunt încărcate fără modificări.",
         "option_hidden_toast": "Opțiunea a fost ascunsă pentru toți respondenții",
         "option_idx": "Opțiunea {choiceIndex}",
         "option_order": "Ordinea opțiunilor",
