@@ -44,6 +44,10 @@ function compareVersions(a, b) {
   return a.pre ? -1 : 1;
 }
 
+const FULL_VERSION = /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
+const PARTIAL_VERSION = /^v?\d+(\.\d+)?$/;
+const PADDABLE = new Set(["<", ">="]);
+
 const COMPARATORS = {
   "<": (c) => c < 0,
   "<=": (c) => c <= 0,
@@ -62,7 +66,12 @@ export function isInVulnerableRange(version, range) {
   if (!parsed || !range) return null;
   for (const part of range.split(",")) {
     const match = /^\s*(<=|>=|<|>|=)\s*(\S+)\s*$/.exec(part);
-    const bound = match && parseVersion(match[2]);
+    // A partial bound on `<` or `>=` is padded with zeros: `< 7.1` is `< 7.1.0`. On `<=`, `>` and `=` it
+    // means the whole major or minor in npm's reading: `<= 7` parsed as 7.0.0 would read 7.0.6 as clean,
+    // so it is unknown and the ticket holds. `7.x` is never padded.
+    const exact =
+      match && (FULL_VERSION.test(match[2]) || (PADDABLE.has(match[1]) && PARTIAL_VERSION.test(match[2])));
+    const bound = exact && parseVersion(match[2]);
     const order = bound ? compareVersions(parsed, bound) : null;
     if (order === null) return null;
     if (!COMPARATORS[match[1]](order)) return false;
