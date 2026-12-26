@@ -13,6 +13,6 @@ dependencies:
   version: 1.1.1
 - name: vllm-stack
   repository: https://vllm-project.github.io/production-stack
-  version: 0.1.11
-digest: sha256:c0b8fd1e1a2d421d2c7982a39b8a5a1d3652fd0a0b9db696db8c4d1b8380eace
-generated: "2026-12-10T10:40:10.356739Z"
+  version: 0.1.14
+digest: sha256:d371294c5a0632d754e95738c64c8ba8bb4c03159ab9f5c850464c9d6eb95f31
+generated: "2026-12-22T12:39:01.687450861Z"
