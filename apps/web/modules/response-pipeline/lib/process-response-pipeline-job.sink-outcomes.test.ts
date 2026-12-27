@@ -7,12 +7,12 @@ import {
   mockGetFinishedResponseCountBySurveyId,
   mockGetIntegrations,
   mockGetResponseCountBySurveyId,
+  mockGetResponseSnapshotForPipeline,
   mockHandleFeedbackSourcePipeline,
   mockHandleIntegrations,
   mockIsSurveyVisibilityReady,
   mockPrismaOrganizationFindFirst,
   mockPrismaResponseFindFirst,
-  mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
   mockPrismaSurveyUpdate,
   mockPrismaUserFindMany,
@@ -57,7 +57,7 @@ describe("processResponsePipelineJob", () => {
     mockEnqueueResponseCompletedWorkflowRuns.mockResolvedValue(undefined);
     mockSendTelemetryEvents.mockResolvedValue(undefined);
     mockPrismaSurveyUpdate.mockResolvedValue(undefined);
-    mockPrismaResponseFindUnique.mockResolvedValue({ outcome: null });
+    mockGetResponseSnapshotForPipeline.mockResolvedValue(baseData.response);
     mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
     mockHandleFeedbackSourcePipeline.mockResolvedValue(undefined);
     smtp.configured = true;

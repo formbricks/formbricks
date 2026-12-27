@@ -268,9 +268,10 @@ patch:
     rejected with **400** rather than ignored.
 
 
-    Every patch emits `responseUpdated` and runs the response pipeline, including Hub ingestion.
-    Transitioning `finished` to `true` additionally emits `responseFinished`; patching a response that
-    is already finished does not re-emit it.
+    Every patch emits `responseUpdated` and runs the response pipeline. Transitioning `finished` to
+    `true` additionally emits `responseFinished`; patching a response that is already finished does not
+    re-emit it. Its Feedback Records still follow the patch: they are updated to the new answers, and
+    those of a removed answer are deleted.
 
 
     `outcome` marks a response **Low quality** (`"lowQuality"`) or clears the mark (`null`). Nothing is

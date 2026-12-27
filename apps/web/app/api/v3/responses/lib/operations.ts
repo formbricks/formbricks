@@ -1146,6 +1146,9 @@ export async function planV3ResponsePatch({
  * (`ResponseValidationEffects.firesPipeline`), and re-emitting means a correction to a typo in a
  * finished response re-runs every webhook, integration and follow-up email the original submission
  * ran. Worth knowing when comparing against the older paths.
+ *
+ * Feedback Records are published on that same event, so a correction reaches the Hub another way:
+ * `updateScopedResponse` queues the Hub cleanup that rebuilds them.
  */
 export async function updateV3Response({
   responseId,

@@ -7,6 +7,7 @@ import {
   mockEnqueueResponseCompletedWorkflowRuns,
   mockEnqueueWebhookDeliveryJob,
   mockGetResponseCountBySurveyId,
+  mockGetResponseSnapshotForPipeline,
   mockHandleFeedbackSourcePipeline,
   mockHandleIntegrations,
   mockLoggerError,
@@ -28,23 +29,38 @@ import { processResponsePipelineJob } from "./process-response-pipeline-job";
 describe("processResponsePipelineJob", () => {
   beforeEach(resetProcessResponsePipelineJobMocks);
 
-  describe("Feedback Records and the response's current outcome (ENG-6785)", () => {
+  describe("Feedback Records and the response as it is now (ENG-6785)", () => {
     const finished = { ...baseData, event: "responseFinished" as const };
 
     test("publishes a finished response whose outcome is empty", async () => {
       await processResponsePipelineJob(finished, baseContext);
 
       expect(mockHandleFeedbackSourcePipeline).toHaveBeenCalledTimes(1);
-      expect(mockPrismaResponseFindUnique).toHaveBeenCalledWith({
-        where: { id: "response_123" },
-        select: { outcome: true },
-      });
+      expect(mockGetResponseSnapshotForPipeline).toHaveBeenCalledWith("response_123");
+    });
+
+    // The correction's own cleanup may run before this job: publishing the job's copy would undo it.
+    test("publishes the answers as they are now, not the job's copy of them", async () => {
+      const corrected = { ...finished.response, data: { answer: "corrected" } };
+      mockGetResponseSnapshotForPipeline.mockResolvedValue(corrected);
+
+      await processResponsePipelineJob(finished, baseContext);
+
+      expect(mockHandleFeedbackSourcePipeline.mock.calls[0]?.[0]).toEqual(corrected);
+    });
+
+    test("publishes nothing for a response deleted since", async () => {
+      mockGetResponseSnapshotForPipeline.mockResolvedValue(null);
+
+      await processResponsePipelineJob(finished, baseContext);
+
+      expect(mockHandleFeedbackSourcePipeline).not.toHaveBeenCalled();
     });
 
     // The job carries the copy taken when the response was a partial: marked Low quality afterwards, then
     // finished by the respondent, the copy still says "no outcome". The database is the truth.
     test("publishes nothing for a response marked Low quality after the job's copy was taken", async () => {
-      mockPrismaResponseFindUnique.mockResolvedValue({ outcome: "lowQuality" });
+      mockGetResponseSnapshotForPipeline.mockResolvedValue({ ...finished.response, outcome: "lowQuality" });
 
       await processResponsePipelineJob(finished, baseContext);
 
@@ -64,8 +80,8 @@ describe("processResponsePipelineJob", () => {
       expect(mockHandleFeedbackSourcePipeline).toHaveBeenCalledTimes(1);
     });
 
-    test("an unreadable outcome publishes nothing, logs, and does not fail the job", async () => {
-      mockPrismaResponseFindUnique.mockRejectedValue(new Error("db blip"));
+    test("an unreadable response publishes nothing, logs, and does not fail the job", async () => {
+      mockGetResponseSnapshotForPipeline.mockRejectedValue(new Error("db blip"));
 
       await expect(processResponsePipelineJob(finished, baseContext)).resolves.toBeUndefined();
 

@@ -19,6 +19,7 @@ import {
   responses,
   resultOf,
   run,
+  source,
   survey,
 } from "./__mocks__/hub-outcome-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -135,12 +136,19 @@ describe("reconcileResponseOutcomes", () => {
           results: inputs.map(() => hubError(409, "conflict")),
         })
       );
-      vi.mocked(listFeedbackRecords).mockResolvedValue(hubOk({ data: [{ id: "existing" }] }));
+      vi.mocked(listFeedbackRecords).mockImplementation(({ field_id: fieldIds }) =>
+        Promise.resolve(hubOk({ data: [hubRecord("existing", "r1", fieldIds?.[0])] }))
+      );
 
       const results = await run(outcomeRow("r1"));
 
-      expect(hubCalls()).toEqual(["create:2", "list", "list", "update:existing", "update:existing"]);
-      expect(vi.mocked(listFeedbackRecords).mock.calls.map(([params]) => params)).toEqual([
+      expect(hubCalls()).toEqual(["create:2", "list", "list", "update:existing", "update:existing", "list"]);
+      expect(
+        vi
+          .mocked(listFeedbackRecords)
+          .mock.calls.slice(0, 2)
+          .map(([params]) => params)
+      ).toEqual([
         { tenant_id: TENANT, submission_id: ["r1"], field_id: ["el-text"], limit: 1 },
         { tenant_id: TENANT, submission_id: ["r1"], field_id: ["el-nps"], limit: 1 },
       ]);
@@ -186,6 +194,59 @@ describe("reconcileResponseOutcomes", () => {
 
       expect(hubCalls()).toEqual([]);
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "done" });
+    });
+
+    test("deletes the record of an answer the response no longer has, and only that one", async () => {
+      addResponse("r1", { data: { "el-text": "still here" } });
+      listsNext([
+        hubRecord("h1", "r1"),
+        hubRecord("h2", "r1", "el-nps"),
+        hubRecord("h3", "r1", "el-unmapped"),
+      ]);
+
+      const results = await run(outcomeRow("r1"));
+
+      expect(hubCalls()).toEqual(["create:1", "list", "delete:h2"]);
+      expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "done" });
+    });
+
+    test("reads every page of a response's records before it deletes any", async () => {
+      addResponse("r1", { data: { "el-text": "still here" } });
+      vi.mocked(listFeedbackRecords).mockImplementation(({ cursor }) =>
+        Promise.resolve(
+          cursor
+            ? hubOk({ data: [hubRecord("h2", "r1", "el-nps")] })
+            : hubOk({ data: [hubRecord("h1", "r1")], next_cursor: "page-2" })
+        )
+      );
+
+      await run(outcomeRow("r1"));
+
+      expect(hubCalls()).toEqual(["create:1", "list", "list", "delete:h2"]);
+    });
+
+    test("two sources of one directory do not delete each other's records", async () => {
+      addResponse("r1");
+      const [text, nps] = source().formbricksMappings;
+      vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([
+        source({ id: "source-1", formbricksMappings: [text] }),
+        source({ id: "source-2", formbricksMappings: [nps] }),
+      ] as never);
+      listsNext([hubRecord("h1", "r1"), hubRecord("h2", "r1", "el-nps")]);
+
+      await run(outcomeRow("r1"));
+
+      expect(hubCalls()).toEqual(["create:1", "create:1", "list"]);
+    });
+
+    test("a stale record the Hub refuses to delete is a failure to retry", async () => {
+      addResponse("r1", { data: { "el-text": "still here" } });
+      listsNext([hubRecord("h2", "r1", "el-nps")]);
+      vi.mocked(deleteFeedbackRecord).mockResolvedValue(hubError(500));
+
+      const results = await run(outcomeRow("r1"));
+
+      expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "failed", error: "hubDelete:500" });
     });
   });
 });

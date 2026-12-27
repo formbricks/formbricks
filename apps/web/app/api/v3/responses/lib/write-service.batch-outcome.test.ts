@@ -14,6 +14,7 @@ import {
   txStub,
 } from "./__mocks__/write-service-setup";
 import { describe, expect, test, vi } from "vitest";
+import { lockQuotaResponseCompletion } from "@/modules/ee/quotas/lib/evaluation-service";
 import {
   INLINE_DRAIN_WAIT_MS,
   getSurveyForV3Write,
@@ -391,5 +392,81 @@ describe("updateScopedResponse — the Feedback Record cleanup on an outcome cha
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("updateScopedResponse — the Feedback Records of a corrected response", () => {
+  /** The stored row before the patch is `wasFinished`; what the update returns is `after`. */
+  const patchResponse = async (
+    patch: Parameters<typeof updateScopedResponse>[0]["patch"],
+    {
+      wasFinished,
+      after = {},
+    }: { wasFinished?: boolean; after?: { finished?: boolean; outcome?: "lowQuality" | null } } = {}
+  ) => {
+    // A finished response also completes its survey invite, with a raw statement.
+    const tx = txStub({ $executeRaw: vi.fn() });
+    tx.response.update.mockResolvedValue({
+      id: "clrs1",
+      finished: true,
+      outcome: null,
+      data: {},
+      variables: {},
+      language: null,
+      ...after,
+    });
+    vi.mocked(lockQuotaResponseCompletion).mockResolvedValueOnce(wasFinished);
+    mockEnqueueOutcomeCleanups.mockResolvedValue({ drainNowIds: ["cln-1"] });
+    runTx(tx);
+    await updateScopedResponse({
+      responseId: "clrs1",
+      workspaceId: survey.workspaceId,
+      survey,
+      patch,
+    });
+    return tx;
+  };
+
+  test.each([
+    ["answers", { data: { q1: "fixed" } }],
+    ["Embedded Data", { variables: { score: 3 } }],
+    ["the language", { language: "de" }],
+    ["the ending", { endingId: null }],
+  ])("correcting %s of a finished response queues the cleanup and drains it", async (_name, patch) => {
+    const tx = await patchResponse(patch);
+
+    expect(mockEnqueueOutcomeCleanups).toHaveBeenCalledTimes(1);
+    expect(mockEnqueueOutcomeCleanups).toHaveBeenCalledWith(tx, {
+      organizationId: "clorg",
+      workspaceId: survey.workspaceId,
+      changes: [{ id: "clrs1", surveyId: survey.id }],
+    });
+    expect(mockDrainCleanups).toHaveBeenCalledWith({ ids: ["cln-1"] });
+  });
+
+  test("a correction that repeats `finished: true` queues it too", async () => {
+    await patchResponse({ finished: true, data: { q1: "fixed" } }, { wasFinished: true });
+
+    expect(mockEnqueueOutcomeCleanups).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    [
+      "finishes the response, which `responseFinished` publishes",
+      { finished: true, data: {} },
+      { wasFinished: false },
+    ],
+    ["leaves the response unfinished", { data: {} }, { after: { finished: false } }],
+    [
+      "touches a Low quality response, which has no records",
+      { data: {} },
+      { after: { outcome: "lowQuality" as const } },
+    ],
+    ["changes only tags, which no record carries", { tagIds: [] }, {}],
+  ])("queues nothing for a patch that %s", async (_name, patch, state) => {
+    await patchResponse(patch, state);
+
+    expect(mockEnqueueOutcomeCleanups).not.toHaveBeenCalled();
+    expect(mockDrainCleanups).not.toHaveBeenCalled();
   });
 });

@@ -572,6 +572,22 @@ export type TV3UpdateResponsePersist = {
 };
 
 /**
+ * Whether the patch corrects a response that had already finished, in something its Feedback Records are
+ * built from (`tagIds` and `outcome` are not). No `responseFinished` follows a correction, and only that
+ * event publishes Feedback Records, so the cleanup brings them up to date. A patch that finishes the
+ * response is left to the event, and a Low quality response has no records until a restore rebuilds them.
+ */
+const correctsFeedbackRecords = (
+  patch: TV3UpdateResponsePersist["patch"],
+  wasFinished: boolean | undefined,
+  updated: { finished: boolean; outcome: TResponseOutcome | null }
+): boolean =>
+  updated.finished &&
+  wasFinished !== false &&
+  updated.outcome !== "lowQuality" &&
+  [patch.data, patch.variables, patch.language, patch.endingId].some((value) => value !== undefined);
+
+/**
  * Apply a patch to one response, scoped, in a single transaction.
  *
  * `tags` is replace-the-set rather than add: the contract defines it as the complete set, so the
@@ -647,7 +663,7 @@ export async function updateScopedResponse({
                 },
               }),
         },
-        select: v3QuotaEvaluationSelect,
+        select: { ...v3QuotaEvaluationSelect, outcome: true },
       });
 
       if (previous) {
@@ -677,7 +693,8 @@ export async function updateScopedResponse({
       // Spec 5.1: finishing an invite's response completes the invite, in this transaction.
       if (updated.finished || quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(tx, updated.id);
 
-      const { drainNowIds } = outcomeChanged
+      const recordsChanged = outcomeChanged || correctsFeedbackRecords(patch, wasFinished, updated);
+      const { drainNowIds } = recordsChanged
         ? await enqueueOutcomeCleanup(tx, workspaceId, [{ id: updated.id, surveyId: survey.id }])
         : { drainNowIds: [] };
 
@@ -731,8 +748,8 @@ export const INLINE_DRAIN_WAIT_MS = 5000;
 
 /**
  * The first attempt at the Hub cleanup, straight after commit. A Hub outage, or any failure here, only
- * delays it to the drain job with its backoff: the outcome is already committed, so it must never fail the
- * request that set it, nor hold it for long.
+ * delays it to the drain job with its backoff: the write is already committed, so it must never fail the
+ * request that made it, nor hold it for long.
  */
 const drainOutcomeCleanups = async (drainNowIds: string[], workspaceId: string): Promise<void> => {
   if (drainNowIds.length === 0) return;
@@ -740,7 +757,7 @@ const drainOutcomeCleanups = async (drainNowIds: string[], workspaceId: string):
   const drain = drainDeletionCleanups({ ids: drainNowIds }).catch((error: unknown) => {
     logger.error(
       { err: loggableError(error), workspaceId, responseCount: drainNowIds.length },
-      "Deferred the Feedback Record cleanup of an outcome change to the drain job"
+      "Deferred the Feedback Record cleanup of a response change to the drain job"
     );
   });
   try {

@@ -7,8 +7,9 @@ enum DeletionCleanupKind {
   storageFiles
   /// A deleted survey's whole upload folder, `{workspaceId}/private/surveys/{surveyId}/`.
   storageSurveyFolder
-  /// One live response whose Low quality outcome changed: its Hub records are removed or rebuilt to match
-  /// the response's outcome as the drain reads it (ENG-6785). The only kind whose response still exists.
+  /// One live response whose Low quality outcome changed, or whose answers were corrected after it finished:
+  /// its Hub records are removed or rebuilt to match the response as the drain reads it (ENG-6785). The only
+  /// kind whose response still exists.
   hubResponseOutcome
   /// Everything a deleted organisation's feedback directory holds on the Hub: one tenant, purged whole
   /// (ENG-7614). The only kind with no workspace or survey.

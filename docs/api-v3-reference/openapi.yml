@@ -5903,7 +5903,7 @@ paths:
 
         `PATCH` is the only update verb — there is no `PUT`. Within it, `data` is replaced wholesale rather than deep-merged, so send the complete answer map; `embeddedData` merges by field name. Unknown top-level keys are rejected with **400** rather than ignored.
 
-        Every patch emits `responseUpdated` and runs the response pipeline, including Hub ingestion. Transitioning `finished` to `true` additionally emits `responseFinished`; patching a response that is already finished does not re-emit it.
+        Every patch emits `responseUpdated` and runs the response pipeline. Transitioning `finished` to `true` additionally emits `responseFinished`; patching a response that is already finished does not re-emit it. Its Feedback Records still follow the patch: they are updated to the new answers, and those of a removed answer are deleted.
 
         `outcome` marks a response **Low quality** (`"lowQuality"`) or clears the mark (`null`). Nothing is deleted: the response keeps counting in summaries, counts, lists, webhooks and integrations, and the mark only changes the Analysis export default, the Outcome column and filter, and Feedback Records. A mark or a restore emits `responseUpdated` like any other patch.
       tags:

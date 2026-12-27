@@ -20,7 +20,7 @@ import { handleFeedbackSourcePipeline } from "@/lib/feedback-source/pipeline-han
 import { getIntegrations } from "@/lib/integration/service";
 import { isDatabasePoolExhaustionError } from "@/lib/jobs/pool-exhaustion";
 import { getQuestionCodes } from "@/lib/response/data-by-question-code";
-import { getResponseCountBySurveyId } from "@/lib/response/service";
+import { getResponseCountBySurveyId, getResponseSnapshotForPipeline } from "@/lib/response/service";
 import { isSurveyOutboundAllowed, surveyOutboundVisibilitySelect } from "@/lib/survey/visibility/outbound";
 import { sendTelemetryEvents } from "@/lib/telemetry/usage-update";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
@@ -754,10 +754,6 @@ const handleSurveyAutoCompleteSafely = async ({
   }
 };
 
-const isLowQuality = async (responseId: string): Promise<boolean> =>
-  (await prisma.response.findUnique({ where: { id: responseId }, select: { outcome: true } }))?.outcome ===
-  "lowQuality";
-
 /**
  * Waits for every sink, then rethrows the first one that threw. Sinks catch their own failures, so a
  * throw is unexpected and retries the job; waiting first keeps that retry from starting while another sink
@@ -817,13 +813,15 @@ const runOutboundResponseFinishedEffects = async ({
   const runFeedbackSource = async () => {
     try {
       // The job carries the response as it was when the event was queued. A partial marked Low quality and
-      // then finished by the respondent still says "no outcome" there, so the outcome is read now (ENG-6785).
-      // Failing to read it publishes nothing rather than risking a Low quality response's records; a restore,
-      // or the historical import, brings them back.
-      if (!(await isLowQuality(data.response.id))) {
+      // then finished by the respondent still says "no outcome" there (ENG-6785), and an answer corrected
+      // since would be put back to its old value in the Hub, so the response is read now. One deleted since
+      // publishes nothing. Failing to read it publishes nothing rather than risking a Low quality response's
+      // records; a restore, or the historical import, brings them back.
+      const current = await getResponseSnapshotForPipeline(data.response.id);
+      if (current && current.outcome !== "lowQuality") {
         await measurePipelineSink(
           "feedback_source",
-          () => handleFeedbackSourcePipeline(data.response, survey, workspaceId),
+          () => handleFeedbackSourcePipeline(current, survey, workspaceId),
           (outcome) => outcome
         );
       }

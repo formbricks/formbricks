@@ -47,6 +47,7 @@ const {
   mockHandleFeedbackSourcePipeline,
   mockPrismaOrganizationFindFirst,
   mockPrismaResponseFindFirst,
+  mockGetResponseSnapshotForPipeline,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
   mockPrismaSurveyUpdate,
@@ -75,6 +76,7 @@ const {
     mockHandleFeedbackSourcePipeline: vi.fn(),
     mockPrismaOrganizationFindFirst: vi.fn(),
     mockPrismaResponseFindFirst: vi.fn(),
+    mockGetResponseSnapshotForPipeline: vi.fn(),
     mockPrismaResponseFindUnique: vi.fn(),
     mockPrismaSurveyFindUnique: vi.fn(),
     mockPrismaSurveyUpdate: vi.fn(),
@@ -165,6 +167,7 @@ vi.mock("@/lib/integration/service", () => ({
 
 vi.mock("@/lib/response/service", () => ({
   getResponseCountBySurveyId: mockGetResponseCountBySurveyId,
+  getResponseSnapshotForPipeline: mockGetResponseSnapshotForPipeline,
 }));
 
 vi.mock("@/modules/survey/lib/response", () => ({
@@ -304,7 +307,8 @@ export const resetProcessResponsePipelineJobMocks = () => {
   mockEnqueueResponseCompletedWorkflowRuns.mockResolvedValue(undefined);
   mockSendTelemetryEvents.mockResolvedValue(undefined);
   mockPrismaSurveyUpdate.mockResolvedValue(undefined);
-  mockPrismaResponseFindUnique.mockResolvedValue({ outcome: null });
+  mockGetResponseSnapshotForPipeline.mockResolvedValue(baseData.response);
+  mockPrismaResponseFindUnique.mockResolvedValue(null);
   mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
   mockHandleFeedbackSourcePipeline.mockResolvedValue(undefined);
 };
@@ -324,6 +328,7 @@ export {
   mockLoggerWarn,
   mockPrismaOrganizationFindFirst,
   mockPrismaResponseFindFirst,
+  mockGetResponseSnapshotForPipeline,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
   mockPrismaSurveyUpdate,

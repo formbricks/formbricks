@@ -26,7 +26,9 @@ import { reconcileResponseOutcomes } from "./hub-outcome";
 const listsNext = (...pages: unknown[][]) => listPages.push(...pages);
 
 const setOutcome = (id: string, outcome: TRow["outcome"]) => {
-  (responses.get(id) as TRow).outcome = outcome;
+  const row = responses.get(id) as TRow;
+  row.outcome = outcome;
+  row.updatedAt = new Date(row.updatedAt.getTime() + 1);
 };
 
 describe("reconcileResponseOutcomes", () => {
@@ -46,7 +48,7 @@ describe("reconcileResponseOutcomes", () => {
 
       setOutcome("r1", null);
       await run(outcomeRow("r1")); // the restore's row (the mark's pending row was cancelled)
-      expect(hubCalls()).toEqual(["create:2"]);
+      expect(hubCalls()).toEqual(["create:2", "list"]);
       vi.clearAllMocks();
 
       setOutcome("r1", "lowQuality");
@@ -61,7 +63,7 @@ describe("reconcileResponseOutcomes", () => {
 
       await run(outcomeRow("r1"));
 
-      expect(hubCalls()).toEqual(["create:2"]);
+      expect(hubCalls()).toEqual(["create:2", "list"]);
     });
 
     test("a restore that lands while the records are being deleted ends with them rebuilt", async () => {
@@ -76,7 +78,7 @@ describe("reconcileResponseOutcomes", () => {
       const results = await run(outcomeRow("r1"));
 
       // Re-read after its Hub calls, the job saw the new outcome and rebuilt within the same run.
-      expect(hubCalls()).toEqual(["list", "delete:h1", "list", "create:2"]);
+      expect(hubCalls()).toEqual(["list", "delete:h1", "list", "create:2", "list"]);
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "done" });
     });
 
@@ -86,11 +88,26 @@ describe("reconcileResponseOutcomes", () => {
         setOutcome("r1", "lowQuality");
         return Promise.resolve({ results: inputs.map(() => hubOk({ id: "created" })) });
       });
-      listsNext([hubRecord("h1", "r1"), hubRecord("h2", "r1", "el-nps")]);
+      const held = [hubRecord("h1", "r1"), hubRecord("h2", "r1", "el-nps")];
+      listsNext(held, held);
 
       await run(outcomeRow("r1"));
 
-      expect(hubCalls()).toEqual(["create:2", "list", "delete:h1", "delete:h2", "list"]);
+      expect(hubCalls()).toEqual(["create:2", "list", "list", "delete:h1", "delete:h2", "list"]);
+    });
+
+    test("a correction that lands while older answers are being published ends with the corrected ones", async () => {
+      const row = addResponse("r1");
+      vi.mocked(createFeedbackRecordsBatch).mockImplementationOnce((inputs: unknown[]) => {
+        row.data = { "el-text": "corrected", "el-nps": 9 };
+        row.updatedAt = new Date(row.updatedAt.getTime() + 1);
+        return Promise.resolve({ results: inputs.map(() => hubOk({ id: "created" })) });
+      });
+
+      const results = await run(outcomeRow("r1"));
+
+      expect(createdRecords().at(-2)).toMatchObject({ field_id: "el-text", value_text: "corrected" });
+      expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "done" });
     });
 
     test("an outcome that keeps flipping is left to the next run, not looped on", async () => {
@@ -109,7 +126,7 @@ describe("reconcileResponseOutcomes", () => {
       const results = await run(outcomeRow("r1"));
 
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "again", delayMs: 0 });
-      expect(hubCalls().length).toBeLessThanOrEqual(3);
+      expect(hubCalls().length).toBeLessThanOrEqual(6);
     });
   });
 
