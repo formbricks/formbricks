@@ -18,7 +18,7 @@ type TPatchedFields = {
 
 /**
  * Whether the Hub cleanup has to bring the response's Feedback Records up to date after this patch: it left
- * the response finished and wrote something a record is built from (`tagIds` and `outcome` are not).
+ * the response finished (`updated.finished`, a full quota that ends the survey included) and wrote something a record is built from (`tagIds` and `outcome` are not).
  *
  * A patch that finishes the response counts too, although `responseFinished` follows it: the event adds and
  * updates records but never deletes one, and a response corrected while it was reopened can have records of an

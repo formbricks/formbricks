@@ -3,7 +3,7 @@ import { deleteFeedbackRecord, listFeedbackRecords } from "@/modules/hub/service
 import type { FeedbackRecordData } from "@/modules/hub/types";
 import { NO_CONFIG_ERROR } from "@/modules/hub/utils";
 import { HUB_CLEANUP_PAGE_SIZE } from "./constants";
-import { deleteHubRecords, isHubCallBudgetSpent } from "./hub-cleanup";
+import { deleteHubRecords, deleteStaleHubRecords, isHubCallBudgetSpent } from "./hub-cleanup";
 
 vi.mock("server-only", () => ({}));
 
@@ -162,5 +162,30 @@ describe("deleteHubRecords", () => {
     expect(listFeedbackRecords).toHaveBeenCalledTimes(1);
     expect(callBudget.remaining).toBe(HUB_CLEANUP_PAGE_SIZE);
     expect(isHubCallBudgetSpent(callBudget)).toBe(true);
+  });
+});
+
+describe("deleteStaleHubRecords", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(deleteFeedbackRecord).mockResolvedValue({ data: { deleted: true }, error: null });
+  });
+
+  test("stale records of several pages never cost more calls than the budget holds", async () => {
+    const records = Array.from({ length: HUB_CLEANUP_PAGE_SIZE + 2 }, (_, i) => record(`r${i}`));
+    vi.mocked(listFeedbackRecords)
+      .mockResolvedValueOnce({
+        data: { data: records.slice(0, HUB_CLEANUP_PAGE_SIZE), next_cursor: "page-2" },
+        error: null,
+      } as never)
+      .mockResolvedValueOnce(page(records.slice(HUB_CLEANUP_PAGE_SIZE)));
+    // Enough to list both pages and delete the first one's records, not the second's.
+    const left = budget(HUB_CLEANUP_PAGE_SIZE + 3);
+
+    await expect(
+      deleteStaleHubRecords({ tenantIds: ["dir-a"], surveyId }, () => true, left)
+    ).resolves.toEqual({ status: "budget" });
+    expect(deleteFeedbackRecord).toHaveBeenCalledTimes(HUB_CLEANUP_PAGE_SIZE);
+    expect(left.remaining).toBeGreaterThanOrEqual(0);
   });
 });

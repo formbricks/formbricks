@@ -11,7 +11,8 @@ import { measurePipelineSink } from "./sink-metrics";
  *
  * The copy is as old as the event: a partial marked Low quality and then finished by the respondent still
  * says "no outcome" there (ENG-6785), and an answer corrected since would be put back to its old value in the
- * Hub. A response deleted since publishes nothing, and one that can't be read throws, which publishes nothing
+ * Hub. A response deleted or reopened since publishes nothing (finishing it again sends its own event), and one
+ * that can't be read throws, which publishes nothing
  * either rather than risking a Low quality response's records; a restore, or the historical import, brings
  * them back.
  *
@@ -31,7 +32,7 @@ export const publishFeedbackRecords = async ({
   organizationId: string;
 }): Promise<void> => {
   const response = await getResponseSnapshotForPipeline(responseId);
-  if (!response || response.outcome === "lowQuality") return;
+  if (!response?.finished || response.outcome === "lowQuality") return;
 
   const outcome = await measurePipelineSink(
     "feedback_source",

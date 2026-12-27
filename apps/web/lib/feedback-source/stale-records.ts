@@ -40,10 +40,13 @@ export const createStaleRecordCheck = (
     mappings.filter((mapping) => mapping.surveyId === survey.id).map((mapping) => mapping.elementId)
   );
   const isFullyPublished = (elementId: string): boolean => {
-    const parts = published.filter(
-      (record) => record.field_id === elementId || record.field_group_id === elementId
+    // Distinct ids: two sources that map the same question publish each of its parts twice.
+    const parts = new Set(
+      published
+        .filter((record) => record.field_id === elementId || record.field_group_id === elementId)
+        .map((record) => record.field_id)
     );
-    return parts.length >= countAnswerParts(data[elementId]);
+    return parts.size >= countAnswerParts(data[elementId]);
   };
 
   return ({ field_id: fieldId, field_group_id: groupId }) => {

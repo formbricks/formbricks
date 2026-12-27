@@ -681,9 +681,12 @@ export async function updateScopedResponse({
         quotaContext,
       });
       // Spec 5.1: finishing an invite's response completes the invite, in this transaction.
-      if (updated.finished || quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(tx, updated.id);
+      const finished = updated.finished || quotaResult.shouldEndSurvey;
+      if (finished) await recordSurveyInviteCompletion(tx, updated.id);
 
-      const recordsChanged = outcomeChanged || (await needsFeedbackRecordCleanup(tx, patch, updated, survey));
+      const recordsChanged =
+        outcomeChanged ||
+        (await needsFeedbackRecordCleanup(tx, patch, { finished, outcome: updated.outcome }, survey));
       const { drainNowIds } = recordsChanged
         ? await enqueueOutcomeCleanup(tx, workspaceId, [{ id: updated.id, surveyId: survey.id }])
         : { drainNowIds: [] };

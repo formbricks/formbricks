@@ -80,8 +80,11 @@ describe("processResponsePipelineJob", () => {
       expect(mockEnqueueResponseOutcomeCleanups).not.toHaveBeenCalled();
     });
 
-    test("publishes nothing for a response deleted since", async () => {
-      mockGetResponseSnapshotForPipeline.mockResolvedValue(null);
+    test.each([
+      ["deleted", null],
+      ["reopened", { ...finished.response, finished: false }],
+    ])("publishes nothing for a response %s since", async (_name, current) => {
+      mockGetResponseSnapshotForPipeline.mockResolvedValue(current);
 
       await processResponsePipelineJob(finished, baseContext);
 

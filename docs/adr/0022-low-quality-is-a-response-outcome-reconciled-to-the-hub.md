@@ -11,4 +11,4 @@ A reviewer marks a response Low quality through one nullable `outcome` field on 
 
 - Low quality changes only the Analysis export default, the Outcome column and filter, and Feedback Records. Summary, counts, API lists, webhooks and integrations keep counting these responses and carry `outcome`.
 - New outcome values arrive as enum migrations on the same column.
-- The same job carries a v3 correction to a finished response to the Hub. v3 does not send `responseFinished` again for it, which would re-run webhooks, integrations, follow-ups and workflows, so the job rebuilds the records from the current answers and deletes those of an answer that is gone.
+- The same job carries a v3 correction to a finished response to the Hub. v3 does not send `responseFinished` again for it, which would re-run webhooks, integrations, follow-ups and workflows, so the job rebuilds the records from the current answers and deletes those of an answer that is gone, as long as the survey still has the question.

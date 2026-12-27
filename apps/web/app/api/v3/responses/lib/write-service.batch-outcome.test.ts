@@ -441,6 +441,14 @@ describe("updateScopedResponse — the Feedback Records of a corrected response"
     expect(mockDrainCleanups).toHaveBeenCalledWith({ ids: ["cln-1"] });
   });
 
+  test("queues the cleanup when the patch leaves a reopened response to a quota that ends the survey", async () => {
+    mockEvaluateQuotas.mockResolvedValueOnce({ shouldEndSurvey: true });
+
+    await patchResponse({ data: { q1: "fixed" } }, { after: { finished: false } });
+
+    expect(mockEnqueueOutcomeCleanups).toHaveBeenCalledTimes(1);
+  });
+
   test.each<[string, TPatch, Parameters<typeof patchResponse>[1]]>([
     ["leaves the response unfinished", { data: {} }, { after: { finished: false } }],
     ["touches a Low quality response", { data: {} }, { after: { outcome: "lowQuality" } }],

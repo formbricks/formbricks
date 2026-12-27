@@ -87,6 +87,13 @@ describe("createStaleRecordCheck", () => {
       record("matrix__speed", "matrix"),
     ],
     [
+      "a matrix with an unmatched row, although two sources publish the matched one",
+      ["matrix"],
+      { matrix: { Speed: "Good", Preis: "Bad" } },
+      [record("matrix__speed", "matrix"), record("matrix__speed", "matrix")],
+      record("matrix__price", "matrix"),
+    ],
+    [
       "a ranking with an item the survey no longer has",
       ["ranking"],
       { ranking: ["A", "Removed"] },
