@@ -36,6 +36,7 @@ import {
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
+import { metaAfterReplace, needsFeedbackRecordCleanup } from "./feedback-record-correction";
 import {
   type TOutcomeScope,
   type TV3OutcomeChange,
@@ -572,22 +573,6 @@ export type TV3UpdateResponsePersist = {
 };
 
 /**
- * Whether the patch corrects a response that had already finished, in something its Feedback Records are
- * built from (`tagIds` and `outcome` are not). No `responseFinished` follows a correction, and only that
- * event publishes Feedback Records, so the cleanup brings them up to date. A patch that finishes the
- * response is left to the event, and a Low quality response has no records until a restore rebuilds them.
- */
-const correctsFeedbackRecords = (
-  patch: TV3UpdateResponsePersist["patch"],
-  wasFinished: boolean | undefined,
-  updated: { finished: boolean; outcome: TResponseOutcome | null }
-): boolean =>
-  updated.finished &&
-  wasFinished !== false &&
-  updated.outcome !== "lowQuality" &&
-  [patch.data, patch.variables, patch.language, patch.endingId].some((value) => value !== undefined);
-
-/**
  * Apply a patch to one response, scoped, in a single transaction.
  *
  * `tags` is replace-the-set rather than add: the contract defines it as the complete set, so the
@@ -620,12 +605,16 @@ export async function updateScopedResponse({
       const wasFinished = await lockQuotaResponseCompletion(tx, survey.id, responseId, patch.finished);
       // `data` replaces the stored data, so the image of a signature this patch drops or swaps is read off
       // the row as it is inside this transaction, scoped like the update. Skipped without data.
-      const previous: { data: TResponseData; calBookings: TCalBookingsByQuestionId | null } | null =
+      const previous: {
+        data: TResponseData;
+        calBookings: TCalBookingsByQuestionId | null;
+        meta: TResponseMeta | null;
+      } | null =
         patch.data === undefined
           ? null
           : await tx.response.findFirst({
               where: { id: responseId, survey: { workspaceId } },
-              select: { data: true, calBookings: true },
+              select: { data: true, calBookings: true, meta: true },
             });
 
       // Read in the transaction that writes it, so the change the cleanup follows is the change made here.
@@ -642,6 +631,7 @@ export async function updateScopedResponse({
         where: { id: responseId, survey: { workspaceId } },
         data: {
           ...(prunedCalBookings && { calBookings: prunedCalBookings }),
+          ...metaAfterReplace(previous, patch.data),
           ...(patch.finished === undefined ? {} : { finished: patch.finished }),
           ...(patch.endingId === undefined ? {} : { endingId: patch.endingId }),
           ...(patch.language === undefined ? {} : { language: patch.language }),
@@ -693,7 +683,7 @@ export async function updateScopedResponse({
       // Spec 5.1: finishing an invite's response completes the invite, in this transaction.
       if (updated.finished || quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(tx, updated.id);
 
-      const recordsChanged = outcomeChanged || correctsFeedbackRecords(patch, wasFinished, updated);
+      const recordsChanged = outcomeChanged || (await needsFeedbackRecordCleanup(tx, patch, updated, survey));
       const { drainNowIds } = recordsChanged
         ? await enqueueOutcomeCleanup(tx, workspaceId, [{ id: updated.id, surveyId: survey.id }])
         : { drainNowIds: [] };

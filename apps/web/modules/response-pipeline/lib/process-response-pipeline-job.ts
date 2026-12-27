@@ -16,11 +16,10 @@ import { type TUserLocale, ZUserLocale } from "@formbricks/types/user";
 import { filterAuthorizedUserIds } from "@/lib/authorization/user-list";
 import { IS_SMTP_CONFIGURED, POSTHOG_KEY } from "@/lib/constants";
 import { selectSurveyEmbeddedDataLinks, withInlinedEmbeddedFields } from "@/lib/embedded-data/survey-fields";
-import { handleFeedbackSourcePipeline } from "@/lib/feedback-source/pipeline-handler";
 import { getIntegrations } from "@/lib/integration/service";
 import { isDatabasePoolExhaustionError } from "@/lib/jobs/pool-exhaustion";
 import { getQuestionCodes } from "@/lib/response/data-by-question-code";
-import { getResponseCountBySurveyId, getResponseSnapshotForPipeline } from "@/lib/response/service";
+import { getResponseCountBySurveyId } from "@/lib/response/service";
 import { isSurveyOutboundAllowed, surveyOutboundVisibilitySelect } from "@/lib/survey/visibility/outbound";
 import { sendTelemetryEvents } from "@/lib/telemetry/usage-update";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
@@ -40,6 +39,7 @@ import { getFinishedResponseCountBySurveyId } from "@/modules/survey/lib/respons
 import { handleIntegrations } from "./handle-integrations";
 import { recordSurveyOutboundSkipped } from "./outbound-visibility-metrics";
 import { processWebhookDeliveryJob } from "./process-webhook-delivery-job";
+import { publishFeedbackRecords } from "./publish-feedback-records";
 import { type TPipelineSinkResult, measurePipelineSink } from "./sink-metrics";
 
 const DEFAULT_NOTIFICATION_LOCALE: TUserLocale = "en-US";
@@ -812,19 +812,7 @@ const runOutboundResponseFinishedEffects = async ({
 
   const runFeedbackSource = async () => {
     try {
-      // The job carries the response as it was when the event was queued. A partial marked Low quality and
-      // then finished by the respondent still says "no outcome" there (ENG-6785), and an answer corrected
-      // since would be put back to its old value in the Hub, so the response is read now. One deleted since
-      // publishes nothing. Failing to read it publishes nothing rather than risking a Low quality response's
-      // records; a restore, or the historical import, brings them back.
-      const current = await getResponseSnapshotForPipeline(data.response.id);
-      if (current && current.outcome !== "lowQuality") {
-        await measurePipelineSink(
-          "feedback_source",
-          () => handleFeedbackSourcePipeline(current, survey, workspaceId),
-          (outcome) => outcome
-        );
-      }
+      await publishFeedbackRecords({ responseId: data.response.id, survey, workspaceId, organizationId });
     } catch (error) {
       logger.error(
         {

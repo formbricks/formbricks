@@ -91,10 +91,11 @@ describe("a corrected response and the Hub (real Postgres, in-memory Hub)", () =
       [...hub.values()].map((record) => [record.field_id, record.value_text ?? record.value_number])
     );
 
-  const patchData = async (data: TResponseData) => {
+  const patchResponse = async (patch: Parameters<typeof updateScopedResponse>[0]["patch"]) => {
     const survey = (await getSurveyForV3Write(surveyId))!;
-    return updateScopedResponse({ responseId, workspaceId, survey, patch: { data } });
+    return updateScopedResponse({ responseId, workspaceId, survey, patch });
   };
+  const patchData = (data: TResponseData) => patchResponse({ data });
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -163,7 +164,17 @@ describe("a corrected response and the Hub (real Postgres, in-memory Hub)", () =
       ],
     });
 
-    responseId = (await prisma.response.create({ data: { surveyId, finished: true, data: ORIGINAL } })).id;
+    // With the option ids a survey stores beside the answers, which win over the answers' text.
+    responseId = (
+      await prisma.response.create({
+        data: {
+          surveyId,
+          finished: true,
+          data: ORIGINAL,
+          meta: { choiceIds: { "el-multi": ["surveys", "analytics"] } },
+        },
+      })
+    ).id;
     // What `responseFinished` did when the response came in.
     const response = (await getResponseSnapshotForPipeline(responseId))!;
     await handleFeedbackSourcePipeline(response, (await getSurvey(surveyId))!, workspaceId);
@@ -185,6 +196,15 @@ describe("a corrected response and the Hub (real Postgres, in-memory Hub)", () =
       "el-multi__integrations": "Integrations",
     });
     expect(await prisma.deletionCleanup.count()).toBe(0);
+  });
+
+  test("an answer corrected while the response was reopened follows once it is finished again", async () => {
+    await patchResponse({ finished: false, data: { "el-text": "Original" } });
+    expect(hubValues()).toMatchObject({ "el-text": "Orignal", "el-nps": 3 });
+
+    await patchResponse({ finished: true });
+
+    expect(hubValues()).toEqual({ "el-text": "Original" });
   });
 
   test("a Hub outage does not fail the correction; the drain job delivers the latest one", async () => {

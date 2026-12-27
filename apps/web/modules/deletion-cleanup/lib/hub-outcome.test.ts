@@ -211,7 +211,7 @@ describe("reconcileResponseOutcomes", () => {
     });
 
     test("reads every page of a response's records before it deletes any", async () => {
-      addResponse("r1", { data: { "el-text": "still here" } });
+      addResponse("r1", { data: {} });
       vi.mocked(listFeedbackRecords).mockImplementation(({ cursor }) =>
         Promise.resolve(
           cursor
@@ -222,7 +222,7 @@ describe("reconcileResponseOutcomes", () => {
 
       await run(outcomeRow("r1"));
 
-      expect(hubCalls()).toEqual(["create:1", "list", "list", "delete:h2"]);
+      expect(hubCalls()).toEqual(["list", "list", "delete:h1", "delete:h2"]);
     });
 
     test("two sources of one directory do not delete each other's records", async () => {
@@ -237,6 +237,22 @@ describe("reconcileResponseOutcomes", () => {
       await run(outcomeRow("r1"));
 
       expect(hubCalls()).toEqual(["create:1", "create:1", "list"]);
+    });
+
+    test("a record the Hub refuses does not hold back another directory, and its own directory loses nothing", async () => {
+      addResponse("r1", { data: { "el-text": "still here" } });
+      vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([
+        source({ id: "source-1", feedbackDirectoryId: "dir-refusing" }),
+        source({ id: "source-2" }),
+      ] as never);
+      vi.mocked(createFeedbackRecordsBatch).mockResolvedValueOnce({ results: [hubError(400)] });
+      listsNext([hubRecord("h2", "r1", "el-nps")]);
+
+      const results = await run(outcomeRow("r1"));
+
+      expect(hubCalls()).toEqual(["create:1", "create:1", "list", "delete:h2"]);
+      expect(vi.mocked(listFeedbackRecords).mock.calls[0]?.[0].tenant_id).toBe(TENANT);
+      expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "failed", error: "hubReconcile:400" });
     });
 
     test("a stale record the Hub refuses to delete is a failure to retry", async () => {

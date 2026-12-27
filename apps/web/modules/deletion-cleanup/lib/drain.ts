@@ -110,8 +110,8 @@ const fromHubResult = (result: THubCleanupResult): TCleanupOutcome => {
 };
 
 /**
- * The `hubResponseOutcome` rows of a claim, reconciled together: they share their reads of the responses, the
- * surveys and the Hub listings, which a row-by-row pass would repeat per response. A row left out of the result
+ * The `hubResponseOutcome` rows of a claim, reconciled together: they share their reads of the responses and
+ * the surveys, and the removals their Hub listings, which a row-by-row pass would repeat per response. A row left out of the result
  * (an exhausted budget) is due again at once.
  */
 const reconcileOutcomeRows = async (

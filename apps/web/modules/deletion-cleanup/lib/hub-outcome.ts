@@ -1,12 +1,18 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
-import type { TFeedbackSourceFormbricksMapping } from "@formbricks/types/feedback-source";
+import type {
+  TFeedbackSourceFormbricksMapping,
+  TFeedbackSourceWithMappings,
+} from "@formbricks/types/feedback-source";
 import type { TResponse } from "@formbricks/types/responses";
 import { reconcileFeedbackRecords } from "@/lib/feedback-source/reconcile";
 import { getFeedbackSourcesBySurveyId } from "@/lib/feedback-source/service";
 import { createStaleRecordCheck } from "@/lib/feedback-source/stale-records";
-import { transformResponseToFeedbackRecords } from "@/lib/feedback-source/transform";
+import {
+  type TFeedbackRecordSurvey,
+  transformResponseToFeedbackRecords,
+} from "@/lib/feedback-source/transform";
 import { mapResponsePrismaToResponse, responseSelection } from "@/lib/response/service";
 import { getSurvey } from "@/lib/survey/service";
 import { isSurveyOutboundAllowed } from "@/lib/survey/visibility/outbound";
@@ -112,6 +118,9 @@ const isNotConfigured = (failures: { error: { status?: number; message?: string 
     ({ error }) => error.status === NO_CONFIG_ERROR.status && error.message === NO_CONFIG_ERROR.message
   );
 
+/** What a record the Hub already has costs on top of its refused create: a lookup and an update. */
+const HUB_CALLS_PER_RECONCILED_RECORD = 2;
+
 /** Creates or corrects one source's records; a result only when the run has to stop there. */
 const publishRecords = async (
   records: FeedbackRecordCreateParams[],
@@ -124,7 +133,8 @@ const publishRecords = async (
 
   // Reconciling, not blind-creating: a record that is still there (a corrected answer, or a cleanup that
   // had not run) is corrected in place instead of failing as a duplicate.
-  const { failures } = await reconcileFeedbackRecords(records, tenantId);
+  const { failures, reconciled } = await reconcileFeedbackRecords(records, tenantId);
+  budget.remaining -= reconciled * HUB_CALLS_PER_RECONCILED_RECORD;
   if (failures.length === 0) return null;
   return {
     status: "failed",
@@ -133,12 +143,45 @@ const publishRecords = async (
 };
 
 /** Everything the survey's sources publish to one Hub tenant for a response. */
-type TTenantRecords = { mappings: TFeedbackSourceFormbricksMapping[]; records: FeedbackRecordCreateParams[] };
+type TTenantRecords = {
+  /** Whether every source's records landed: nothing is deleted from the tenant unless they did. */
+  complete: boolean;
+  mappings: TFeedbackSourceFormbricksMapping[];
+  records: FeedbackRecordCreateParams[];
+};
+
+/**
+ * `null` for a response that cannot be transformed: it would fail the same way on every retry, and the live
+ * pipeline and the historical import skip it too.
+ */
+const transformOrNull = (
+  response: TResponse,
+  survey: TFeedbackRecordSurvey,
+  source: TFeedbackSourceWithMappings
+): FeedbackRecordCreateParams[] | null => {
+  try {
+    return transformResponseToFeedbackRecords(
+      response,
+      survey,
+      source.formbricksMappings,
+      source.feedbackDirectoryId
+    );
+  } catch (error) {
+    logger.error(
+      { err: loggableError(error), responseId: response.id, surveyId: survey.id },
+      "Outcome cleanup: transform failed"
+    );
+    return null;
+  }
+};
 
 /**
  * Bringing the records of a restored or corrected response up to date, by the rule the live pipeline
  * follows: only a finished response, of a survey that is outbound-allowed, for each active feedback source.
  * Records of an answer the response no longer has are deleted, once the current ones are in place.
+ *
+ * A failure is returned for the row to be retried, but only after the other sources had their turn: a
+ * record the Hub keeps refusing must not hold them back.
  */
 const rebuildRecords = async (
   response: TResponse,
@@ -149,38 +192,33 @@ const rebuildRecords = async (
   const survey = await lookups.survey(response.surveyId);
   if (!survey || !isSurveyOutboundAllowed(survey)) return DONE;
 
-  const sources = await lookups.sources(survey.id);
-  try {
-    const tenants = new Map<string, TTenantRecords>();
-    for (const { feedbackDirectoryId: tenantId, formbricksMappings: mappings } of sources) {
-      const records = transformResponseToFeedbackRecords(response, survey, mappings, tenantId);
-      const stopped = await publishRecords(records, tenantId, budget);
-      if (stopped) return stopped;
-      const tenant = tenants.get(tenantId) ?? { mappings: [], records: [] };
-      tenants.set(tenantId, {
-        mappings: [...tenant.mappings, ...mappings],
-        records: [...tenant.records, ...records],
-      });
-    }
-
-    for (const [tenantId, { mappings, records }] of tenants) {
-      const removed = await deleteStaleHubRecords(
-        { tenantIds: [tenantId], surveyId: survey.id, responseIds: [response.id] },
-        createStaleRecordCheck(survey, mappings, records),
-        budget
-      );
-      if (removed.status === "budget") return AGAIN_AT_ONCE;
-      if (removed.status === "failed") return removed;
-    }
-  } catch (error) {
-    // A response that cannot be transformed would fail the same way on every retry; the live pipeline
-    // and the historical import skip it too.
-    logger.error(
-      { err: loggableError(error), responseId: response.id, surveyId: survey.id },
-      "Outcome cleanup: transform failed"
-    );
+  let failed: TOutcomeCleanupResult | null = null;
+  const tenants = new Map<string, TTenantRecords>();
+  for (const source of await lookups.sources(survey.id)) {
+    const tenantId = source.feedbackDirectoryId;
+    const records = transformOrNull(response, survey, source);
+    const stopped = await publishRecords(records ?? [], tenantId, budget);
+    if (stopped?.status === "again") return stopped;
+    failed ??= stopped;
+    const tenant = tenants.get(tenantId) ?? { complete: true, mappings: [], records: [] };
+    tenants.set(tenantId, {
+      complete: tenant.complete && records !== null && stopped === null,
+      mappings: [...tenant.mappings, ...source.formbricksMappings],
+      records: [...tenant.records, ...(records ?? [])],
+    });
   }
-  return DONE;
+
+  for (const [tenantId, { complete, mappings, records }] of tenants) {
+    if (!complete) continue;
+    const removed = await deleteStaleHubRecords(
+      { tenantIds: [tenantId], surveyId: survey.id, responseIds: [response.id] },
+      createStaleRecordCheck(survey, response.data, mappings, records),
+      budget
+    );
+    if (removed.status === "budget") return AGAIN_AT_ONCE;
+    if (removed.status === "failed") failed ??= removed;
+  }
+  return failed ?? DONE;
 };
 
 /** One pass over the rows against each response as it is right now. */
@@ -233,7 +271,8 @@ const readVersions = async (ids: string[]): Promise<Map<string, TVersion>> => {
  *
  * Work is bounded by the batch, not multiplied by it: one read of all the responses, one survey and source
  * lookup per survey, one Hub cleanup per survey for the removals. A rebuild is one create per record, which
- * is the same cost as the live pipeline paying it, and one listing per Hub tenant to find stale records.
+ * is the same cost as the live pipeline paying it, a lookup and an update for each record the Hub already
+ * has, and one listing per Hub tenant to find stale records.
  *
  * A change that lands while the Hub is being written to is caught by a second read of the response afterwards
  * and acted on within the same run, so the final state does not depend on which of two overlapping drains
@@ -256,7 +295,8 @@ export const reconcileResponseOutcomes = async (
       const pass = passes.get(row.id) as TPass;
       const now = current.get(responseIdOf(row));
       const moved = pass.actedOn !== "gone" && now !== undefined && !isSameVersion(now, pass.actedOn);
-      if (moved && pass.result.status !== "failed") changed.push(row);
+      // A failed pass is repeated as well: it may have written some of the older answers before it failed.
+      if (moved) changed.push(row);
       else results.set(row.id, pass.result);
     }
     pending = changed;

@@ -5,6 +5,7 @@ import {
   finalAttemptContext,
   mockCaptureSurveyResponsePostHogEvent,
   mockEnqueueResponseCompletedWorkflowRuns,
+  mockEnqueueResponseOutcomeCleanups,
   mockEnqueueWebhookDeliveryJob,
   mockGetResponseCountBySurveyId,
   mockGetResponseSnapshotForPipeline,
@@ -47,6 +48,36 @@ describe("processResponsePipelineJob", () => {
       await processResponsePipelineJob(finished, baseContext);
 
       expect(mockHandleFeedbackSourcePipeline.mock.calls[0]?.[0]).toEqual(corrected);
+    });
+
+    // The correction's cleanup may have synced it before this job's older answers reached the Hub.
+    test("a response changed while its records were being published is left to the Hub cleanup", async () => {
+      mockHandleFeedbackSourcePipeline.mockResolvedValue("success");
+      mockPrismaResponseFindUnique.mockResolvedValue({ updatedAt: new Date("2026-04-08T10:00:01.000Z") });
+
+      await processResponsePipelineJob(finished, baseContext);
+
+      expect(mockEnqueueResponseOutcomeCleanups).toHaveBeenCalledExactlyOnceWith("tx", {
+        organizationId: "org_123",
+        workspaceId: "workspace_123",
+        changes: [{ id: "response_123", surveyId: "survey_123" }],
+      });
+      expect(mockHandleFeedbackSourcePipeline.mock.invocationCallOrder[0]).toBeLessThan(
+        mockPrismaResponseFindUnique.mock.invocationCallOrder[0]
+      );
+    });
+
+    test.each([
+      ["did not change", "success", finished.response.updatedAt],
+      ["has no source that takes it", "skipped", new Date("2026-04-08T10:00:01.000Z")],
+    ])("queues no cleanup for a response that %s", async (_name, outcome, updatedAt) => {
+      mockHandleFeedbackSourcePipeline.mockResolvedValue(outcome);
+      mockPrismaResponseFindUnique.mockResolvedValue({ updatedAt });
+
+      await processResponsePipelineJob(finished, baseContext);
+
+      expect(mockHandleFeedbackSourcePipeline).toHaveBeenCalledTimes(1);
+      expect(mockEnqueueResponseOutcomeCleanups).not.toHaveBeenCalled();
     });
 
     test("publishes nothing for a response deleted since", async () => {

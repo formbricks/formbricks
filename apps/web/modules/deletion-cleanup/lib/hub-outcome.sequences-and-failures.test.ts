@@ -110,6 +110,21 @@ describe("reconcileResponseOutcomes", () => {
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "done" });
     });
 
+    // The correction's own drain may be done by then, and this run's row was cancelled by it: no retry comes.
+    test("a run that fails after a correction landed publishes the corrected answers itself", async () => {
+      const row = addResponse("r1");
+      vi.mocked(createFeedbackRecordsBatch).mockImplementationOnce((inputs: unknown[]) => {
+        row.data = { "el-text": "corrected", "el-nps": 9 };
+        row.updatedAt = new Date(row.updatedAt.getTime() + 1);
+        return Promise.resolve({ results: inputs.map((_, i) => (i ? hubError(503) : hubOk({ id: "c" }))) });
+      });
+
+      const results = await run(outcomeRow("r1"));
+
+      expect(createdRecords().at(-2)).toMatchObject({ field_id: "el-text", value_text: "corrected" });
+      expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "done" });
+    });
+
     test("an outcome that keeps flipping is left to the next run, not looped on", async () => {
       addResponse("r1", { outcome: "lowQuality" });
       // The reviewer is faster than every pass: each Hub call flips the outcome.

@@ -111,10 +111,11 @@ export type TReconcileOptions = {
   /**
    * When the records being reconciled were read from Postgres.
    *
-   * Uncoordinated writers reach this module: the live pipeline and the outcome cleanup (which read the
-   * response just before they write) and the historical import (which can hold a page of responses for a long time). If Hub's copy was
-   * updated *after* this snapshot was taken, the other writer has fresher data and this PATCH would
-   * revert it — the exact stale-value defect ENG-2058 exists to fix, just from the other direction.
+   * Uncoordinated writers reach this module. The live pipeline and the outcome cleanup read the response
+   * just before they write and check it again afterwards; the historical import can hold a page of
+   * responses for a long time. If Hub's copy was updated *after* this snapshot was taken, the other
+   * writer has fresher data and this PATCH would revert it — the exact stale-value defect ENG-2058
+   * exists to fix, just from the other direction.
    * Pass it from any caller whose data can age; omit it to always write.
    *
    * Compares our clock against Hub's `updated_at`, so it assumes roughly synced clocks. The window

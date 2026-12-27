@@ -136,6 +136,8 @@ export const txStub = (over: Record<string, unknown> = {}) => ({
   // The survey's Survey link; none here, as for an app survey.
   distribution: { findFirst: vi.fn().mockResolvedValue(null) },
   tag: { findMany: vi.fn().mockResolvedValue([]) },
+  // The survey is mapped by a feedback source.
+  feedbackSourceFormbricksMapping: { findFirst: vi.fn().mockResolvedValue({ id: "clmp1" }) },
   workspace: { findUniqueOrThrow: vi.fn().mockResolvedValue({ organizationId: "clorg" }) },
   response: {
     findFirst: vi.fn().mockResolvedValue(null),

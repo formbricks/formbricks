@@ -47,6 +47,7 @@ const {
   mockHandleFeedbackSourcePipeline,
   mockPrismaOrganizationFindFirst,
   mockPrismaResponseFindFirst,
+  mockEnqueueResponseOutcomeCleanups,
   mockGetResponseSnapshotForPipeline,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
@@ -76,6 +77,7 @@ const {
     mockHandleFeedbackSourcePipeline: vi.fn(),
     mockPrismaOrganizationFindFirst: vi.fn(),
     mockPrismaResponseFindFirst: vi.fn(),
+    mockEnqueueResponseOutcomeCleanups: vi.fn(),
     mockGetResponseSnapshotForPipeline: vi.fn(),
     mockPrismaResponseFindUnique: vi.fn(),
     mockPrismaSurveyFindUnique: vi.fn(),
@@ -92,6 +94,7 @@ const {
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $transaction: (run: (tx: string) => unknown) => run("tx"),
     organization: {
       findFirst: mockPrismaOrganizationFindFirst,
     },
@@ -159,6 +162,10 @@ vi.mock("@/lib/telemetry/usage-update", () => ({
 
 vi.mock("@/lib/feedback-source/pipeline-handler", () => ({
   handleFeedbackSourcePipeline: mockHandleFeedbackSourcePipeline,
+}));
+
+vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
+  enqueueResponseOutcomeCleanups: mockEnqueueResponseOutcomeCleanups,
 }));
 
 vi.mock("@/lib/integration/service", () => ({
@@ -328,6 +335,7 @@ export {
   mockLoggerWarn,
   mockPrismaOrganizationFindFirst,
   mockPrismaResponseFindFirst,
+  mockEnqueueResponseOutcomeCleanups,
   mockGetResponseSnapshotForPipeline,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,

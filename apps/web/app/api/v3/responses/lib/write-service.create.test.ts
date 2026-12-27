@@ -232,7 +232,7 @@ describe("updateScopedResponse — replaced Signature images (ENG-6810)", () => 
     // Read scoped by workspace, never by id alone.
     expect(tx.response.findFirst).toHaveBeenCalledWith({
       where: { id: "clrs1", survey: { workspaceId: survey.workspaceId } },
-      select: { data: true, calBookings: true },
+      select: { data: true, calBookings: true, meta: true },
     });
     expect(mockEnqueueReplacedSignatures).toHaveBeenCalledExactlyOnceWith(
       tx,
