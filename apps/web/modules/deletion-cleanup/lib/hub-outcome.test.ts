@@ -257,15 +257,39 @@ describe("reconcileResponseOutcomes", () => {
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "failed", error: "hubReconcile:400" });
     });
 
-    // Every run sends all records again: with the delete last, each would stop at the same point before it.
-    test("a run without the budget to send the current records still deletes the stale one", async () => {
+    // The next run starts over, so stopping between the two steps would stop every run at the same point.
+    test("a run whose call budget is gone after the deletes still sends the current records", async () => {
       addResponse("r1", { data: { "el-text": "still here" } });
       listsNext([hubRecord("h2", "r1", "el-nps")]);
 
       const results = await reconcileResponseOutcomes([outcomeRow("r1")], budget(102));
 
-      expect(hubCalls()).toEqual(["list", "delete:h2"]);
+      expect(hubCalls()).toEqual(["list", "delete:h2", "create:1"]);
+      expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "done" });
+    });
+
+    test("a listing that takes the whole run still sends the current records, and the deletes come next run", async () => {
+      addResponse("r1", { data: { "el-text": "still here" } });
+      const spent = budget();
+      vi.mocked(listFeedbackRecords).mockImplementationOnce(() => {
+        spent.deadline = Date.now() - 1;
+        return Promise.resolve(hubOk({ data: [hubRecord("h2", "r1", "el-nps")] }));
+      });
+
+      const results = await reconcileResponseOutcomes([outcomeRow("r1")], spent);
+
+      expect(hubCalls()).toEqual(["list", "create:1"]);
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "again", delayMs: 0 });
+    });
+
+    test("a failed listing does not keep the current records from being sent", async () => {
+      addResponse("r1");
+      vi.mocked(listFeedbackRecords).mockResolvedValueOnce(hubError(503));
+
+      const results = await run(outcomeRow("r1"));
+
+      expect(hubCalls()).toEqual(["list", "create:2"]);
+      expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "failed", error: "hubList:503" });
     });
 
     test("a stale record the Hub refuses to delete is a failure to retry", async () => {
