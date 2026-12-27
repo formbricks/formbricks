@@ -200,7 +200,8 @@ export type TResponseOutcomeCleanupInput = {
  * one that rolls back queues nothing. Whatever is still pending for these responses is cancelled first: a
  * restore must not be undone by the older row of the mark before it, and a fresh row reads the same response
  * anyway. A row a drain already holds is not waited for: that drain re-reads the response after its Hub
- * writes (`reconcileResponseOutcomes`), so it corrects itself.
+ * writes (`reconcileResponseOutcomes`), so it corrects itself, and
+ * puts its row back when it runs out of budget or fails first (`requeueReplacedOutcomeRow`).
  *
  * Returns the ids to drain straight after commit. A Hub outage then only delays the cleanup, with the drain's
  * backoff: it never reaches the request that made the change.

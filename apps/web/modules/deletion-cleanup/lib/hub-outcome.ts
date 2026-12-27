@@ -196,9 +196,9 @@ const collectTenantRecords = (
  * Bringing the records of a restored or corrected response up to date, by the rule the live pipeline
  * follows: only a finished response, of a survey that is outbound-allowed, for each active feedback source.
  *
- * Records of an answer the response no longer has are deleted, and all current ones sent. A run that started
- * a response does both whatever the budget says by then: the next run starts over, so stopping between the
- * two would leave a response that needs more than one run's budget at the same point every time.
+ * Records of an answer the response no longer has are deleted, and all current ones sent. The budget is
+ * checked before a response is started, never within one: the next run starts over, so stopping halfway would
+ * leave a response that needs more than one run's budget at the same point every time.
  *
  * A failure is returned for the row to be retried, but only after the other tenants had their turn: a
  * record the Hub keeps refusing must not hold them back.
@@ -214,7 +214,6 @@ const rebuildRecords = async (
 
   const tenants = collectTenantRecords(response, survey, await lookups.sources(survey.id));
   let failed: TOutcomeCleanupResult | null = null;
-  let unfinished = false;
   for (const [tenantId, { complete, mappings, records }] of tenants) {
     if (!complete) continue;
     const removed = await deleteStaleHubRecords(
@@ -222,15 +221,14 @@ const rebuildRecords = async (
       createStaleRecordCheck(survey, response.data, mappings, records),
       budget
     );
-    if (removed.status === "budget") unfinished = true;
-    if (removed.status === "failed") failed ??= removed;
+    if (removed) failed ??= { status: "failed", error: removed.error };
   }
   for (const [tenantId, { records }] of tenants) {
     // Awaited on its own line: inside `??=` an earlier failure would skip the call.
     const refused = await publishRecords(records, tenantId, budget);
     failed ??= refused;
   }
-  return failed ?? (unfinished ? AGAIN_AT_ONCE : DONE);
+  return failed ?? DONE;
 };
 
 /** One pass over the rows against each response as it is right now. */

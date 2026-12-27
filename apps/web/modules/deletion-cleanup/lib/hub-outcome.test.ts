@@ -257,7 +257,7 @@ describe("reconcileResponseOutcomes", () => {
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "failed", error: "hubReconcile:400" });
     });
 
-    // The next run starts over, so stopping between the two steps would stop every run at the same point.
+    // The next run starts over, so stopping within a response would stop every run at the same point.
     test("a run whose call budget is gone after the deletes still sends the current records", async () => {
       addResponse("r1", { data: { "el-text": "still here" } });
       listsNext([hubRecord("h2", "r1", "el-nps")]);
@@ -268,7 +268,7 @@ describe("reconcileResponseOutcomes", () => {
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "done" });
     });
 
-    test("a listing that takes the whole run still sends the current records, and the deletes come next run", async () => {
+    test("a listing that takes the whole run is still followed by the deletes and the current records", async () => {
       addResponse("r1", { data: { "el-text": "still here" } });
       const spent = budget();
       vi.mocked(listFeedbackRecords).mockImplementationOnce(() => {
@@ -278,8 +278,8 @@ describe("reconcileResponseOutcomes", () => {
 
       const results = await reconcileResponseOutcomes([outcomeRow("r1")], spent);
 
-      expect(hubCalls()).toEqual(["list", "create:1"]);
-      expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "again", delayMs: 0 });
+      expect(hubCalls()).toEqual(["list", "delete:h2", "create:1"]);
+      expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "done" });
     });
 
     test("a failed listing does not keep the current records from being sent", async () => {

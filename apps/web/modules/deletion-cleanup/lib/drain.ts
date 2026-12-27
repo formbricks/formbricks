@@ -200,6 +200,32 @@ const processCleanup = async (row: TClaimedCleanup, hubBudget: THubCallBudget): 
 /** The row as this drain claimed it: matches nothing once another drain has claimed it since. */
 const leased = (row: TClaimedCleanup) => ({ id: row.id, nextAttemptAt: row.leaseUntil });
 
+/**
+ * A newer change of the same response deletes the `hubResponseOutcome` row of an older one, held or not
+ * (`enqueueResponseOutcomeCleanups`), and may have finished its own cleanup already. A drain that still held
+ * the older row and could not finish may have written the older answers after it, so its row goes back in,
+ * due at once. Under its own id: when the row still exists, held by a newer claim, nothing is inserted.
+ */
+const requeueReplacedOutcomeRow = async (row: TClaimedCleanup, now: Date): Promise<void> => {
+  if (row.kind !== "hubResponseOutcome") return;
+  const { id, organizationId, workspaceId, surveyId, tenantIds, responseIds } = row;
+  await prisma.deletionCleanup.createMany({
+    data: [
+      {
+        id,
+        kind: "hubResponseOutcome",
+        organizationId,
+        workspaceId,
+        surveyId,
+        tenantIds,
+        responseIds,
+        nextAttemptAt: now,
+      },
+    ],
+    skipDuplicates: true,
+  });
+};
+
 const finishCleanup = async (row: TClaimedCleanup, outcome: TCleanupOutcome, now: Date): Promise<void> => {
   let written: { count: number };
   if (outcome.status === "done") {
@@ -241,6 +267,7 @@ const finishCleanup = async (row: TClaimedCleanup, outcome: TCleanupOutcome, now
   // The lease ran out mid-row and another drain claimed the row: its outcome stands, and this one's work
   // (idempotent deletes) is simply repeated by it.
   if (written.count === 0) {
+    if (outcome.status !== "done") await requeueReplacedOutcomeRow(row, now);
     logger.warn(
       { cleanupId: row.id, kind: row.kind },
       "Deletion cleanup lease lost; left to the newer claim"

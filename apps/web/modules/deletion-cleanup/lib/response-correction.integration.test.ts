@@ -207,6 +207,32 @@ describe("a corrected response and the Hub (real Postgres, in-memory Hub)", () =
     expect(hubValues()).toEqual({ "el-text": "Original" });
   });
 
+  // The later correction deletes the older drain's row and finishes first; the older drain then overwrites it
+  // and fails, so only the row it puts back can repair the Hub.
+  test("an older drain that fails after overwriting a later correction leaves a row that repairs it", async () => {
+    const update = vi.mocked(updateFeedbackRecord).getMockImplementation()!;
+    vi.mocked(updateFeedbackRecord).mockImplementation(async (id, params) => {
+      if (params.value_text !== "First") return update(id, params);
+      await patchData({ ...ORIGINAL, "el-text": "Second" });
+      hubDown = true;
+      return update(id, params);
+    });
+
+    await patchData({ ...ORIGINAL, "el-text": "First" });
+
+    expect(hubValues()["el-text"]).toBe("First");
+    const rows = await prisma.deletionCleanup.findMany();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ kind: "hubResponseOutcome", responseIds: [responseId] });
+
+    hubDown = false;
+    await prisma.deletionCleanup.updateMany({ data: { nextAttemptAt: new Date() } });
+    await drainDeletionCleanups();
+
+    expect(hubValues()["el-text"]).toBe("Second");
+    expect(await prisma.deletionCleanup.count()).toBe(0);
+  });
+
   test("a Hub outage does not fail the correction; the drain job delivers the latest one", async () => {
     hubDown = true;
 

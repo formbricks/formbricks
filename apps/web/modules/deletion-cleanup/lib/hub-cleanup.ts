@@ -140,62 +140,33 @@ export const deleteHubRecords = async (
   return count > 0 ? { status: "deleted", count } : { status: "clean" };
 };
 
-export type TStaleHubRecordsResult =
-  | { status: "done" }
-  | { status: "budget" }
-  | { status: "failed"; error: string };
-
-type TStoppedEarly = Exclude<TStaleHubRecordsResult, { status: "done" }>;
-
 /**
- * The target's stale records in one tenant. Reads the pages to the end before anything is deleted, as the
- * deletes would move the pages under the cursor.
+ * Delete only those of the target's records that `isStale` picks, in every given tenant, and leave the rest.
+ * Returns why it stopped, or `null` once done. Reads a tenant's pages to the end before its first delete, as
+ * the deletes would move the pages under the cursor.
+ *
+ * Spends the budget without stopping for it, so it is for a target of bounded size: one response. Stopping
+ * here would keep nothing, and the next run would list the same pages up to the same point again.
  */
-const listStaleRecords = async (
-  target: THubCleanupTarget,
-  tenantId: string,
-  isStale: (record: FeedbackRecordData) => boolean,
-  budget: THubCallBudget
-): Promise<{ stale: FeedbackRecordData[] } | TStoppedEarly> => {
-  const stale: FeedbackRecordData[] = [];
-  let cursor: string | undefined;
-  do {
-    if (isHubCallBudgetSpent(budget)) return { status: "budget" };
-    budget.remaining -= 1;
-    const page = await listTenantPage(target, tenantId, cursor);
-    if ("error" in page) return { status: "failed", error: page.error };
-    stale.push(...page.records.filter(isStale));
-    cursor = page.nextCursor;
-  } while (cursor);
-  return { stale };
-};
-
-/** Delete the records a page at a time, so the budget is checked before each one; a result only when it stops early. */
-const deleteInPages = async (
-  records: readonly FeedbackRecordData[],
-  budget: THubCallBudget
-): Promise<TStoppedEarly | null> => {
-  for (let i = 0; i < records.length; i += HUB_CLEANUP_PAGE_SIZE) {
-    if (isHubCallBudgetSpent(budget)) return { status: "budget" };
-    const page = records.slice(i, i + HUB_CLEANUP_PAGE_SIZE);
-    budget.remaining -= page.length;
-    const { error } = await deletePage(page);
-    if (error) return { status: "failed", error };
-  }
-  return null;
-};
-
-/** Delete only those of the target's records that `isStale` picks, in every given tenant, and leave the rest. */
 export const deleteStaleHubRecords = async (
   target: THubCleanupTarget,
   isStale: (record: FeedbackRecordData) => boolean,
   budget: THubCallBudget
-): Promise<TStaleHubRecordsResult> => {
+): Promise<{ error: string } | null> => {
   for (const tenantId of target.tenantIds) {
-    const listed = await listStaleRecords(target, tenantId, isStale, budget);
-    if ("status" in listed) return listed;
-    const stopped = await deleteInPages(listed.stale, budget);
-    if (stopped) return stopped;
+    const stale: FeedbackRecordData[] = [];
+    let cursor: string | undefined;
+    do {
+      budget.remaining -= 1;
+      const page = await listTenantPage(target, tenantId, cursor);
+      if ("error" in page) return page;
+      stale.push(...page.records.filter(isStale));
+      cursor = page.nextCursor;
+    } while (cursor);
+
+    budget.remaining -= stale.length;
+    const { error } = await deletePage(stale);
+    if (error) return { error };
   }
-  return { status: "done" };
+  return null;
 };
