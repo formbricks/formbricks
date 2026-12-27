@@ -48,7 +48,7 @@ describe("reconcileResponseOutcomes", () => {
 
       setOutcome("r1", null);
       await run(outcomeRow("r1")); // the restore's row (the mark's pending row was cancelled)
-      expect(hubCalls()).toEqual(["create:2", "list"]);
+      expect(hubCalls()).toEqual(["list", "create:2"]);
       vi.clearAllMocks();
 
       setOutcome("r1", "lowQuality");
@@ -63,7 +63,7 @@ describe("reconcileResponseOutcomes", () => {
 
       await run(outcomeRow("r1"));
 
-      expect(hubCalls()).toEqual(["create:2", "list"]);
+      expect(hubCalls()).toEqual(["list", "create:2"]);
     });
 
     test("a restore that lands while the records are being deleted ends with them rebuilt", async () => {
@@ -78,7 +78,7 @@ describe("reconcileResponseOutcomes", () => {
       const results = await run(outcomeRow("r1"));
 
       // Re-read after its Hub calls, the job saw the new outcome and rebuilt within the same run.
-      expect(hubCalls()).toEqual(["list", "delete:h1", "list", "create:2", "list"]);
+      expect(hubCalls()).toEqual(["list", "delete:h1", "list", "list", "create:2"]);
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "done" });
     });
 
@@ -93,7 +93,7 @@ describe("reconcileResponseOutcomes", () => {
 
       await run(outcomeRow("r1"));
 
-      expect(hubCalls()).toEqual(["create:2", "list", "list", "delete:h1", "delete:h2", "list"]);
+      expect(hubCalls()).toEqual(["list", "create:2", "list", "delete:h1", "delete:h2", "list"]);
     });
 
     test("a correction that lands while older answers are being published ends with the corrected ones", async () => {

@@ -271,7 +271,8 @@ patch:
     Every patch emits `responseUpdated` and runs the response pipeline. Transitioning `finished` to
     `true` additionally emits `responseFinished`; patching a response that is already finished does not
     re-emit it. Its Feedback Records still follow the patch: they are updated to the new answers, and
-    those of a removed answer are deleted as long as the survey still has the question.
+    those of a removed answer are deleted as long as the survey still has the question. That happens
+    right after the patch, or later while the Hub is unavailable.
 
 
     `outcome` marks a response **Low quality** (`"lowQuality"`) or clears the mark (`null`). Nothing is

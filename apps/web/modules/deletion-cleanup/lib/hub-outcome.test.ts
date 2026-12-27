@@ -3,6 +3,7 @@ import {
   TENANT,
   type TRow,
   addResponse,
+  budget,
   createFeedbackRecordsBatch,
   createdRecords,
   deleteFeedbackRecord,
@@ -24,6 +25,7 @@ import {
 } from "./__mocks__/hub-outcome-setup";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { CLEANUP_SETTLE_MS } from "./constants";
+import { reconcileResponseOutcomes } from "./hub-outcome";
 
 const { logger } = await import("@formbricks/logger");
 
@@ -129,7 +131,7 @@ describe("reconcileResponseOutcomes", () => {
       expect(resultOf(restored, outcomeRow("r1"))).toEqual({ status: "done" });
     });
 
-    test("a record that is still there (a cleanup that had not run) is corrected in place, in order: create, look up, update", async () => {
+    test("a record that is still there (a cleanup that had not run) is corrected in place, in order: list, create, look up, update", async () => {
       addResponse("r1");
       vi.mocked(createFeedbackRecordsBatch).mockImplementation((inputs: unknown[]) =>
         Promise.resolve({
@@ -142,11 +144,11 @@ describe("reconcileResponseOutcomes", () => {
 
       const results = await run(outcomeRow("r1"));
 
-      expect(hubCalls()).toEqual(["create:2", "list", "list", "update:existing", "update:existing", "list"]);
+      expect(hubCalls()).toEqual(["list", "create:2", "list", "list", "update:existing", "update:existing"]);
       expect(
         vi
           .mocked(listFeedbackRecords)
-          .mock.calls.slice(0, 2)
+          .mock.calls.slice(1)
           .map(([params]) => params)
       ).toEqual([
         { tenant_id: TENANT, submission_id: ["r1"], field_id: ["el-text"], limit: 1 },
@@ -167,7 +169,7 @@ describe("reconcileResponseOutcomes", () => {
 
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "failed", error: "hubReconcile:409" });
       // Nothing was looked up or patched as if the record existed.
-      expect(hubCalls()).toEqual(["create:2"]);
+      expect(hubCalls()).toEqual(["list", "create:2"]);
       expect(logger.error).not.toHaveBeenCalled();
     });
 
@@ -206,7 +208,7 @@ describe("reconcileResponseOutcomes", () => {
 
       const results = await run(outcomeRow("r1"));
 
-      expect(hubCalls()).toEqual(["create:1", "list", "delete:h2"]);
+      expect(hubCalls()).toEqual(["list", "delete:h2", "create:1"]);
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "done" });
     });
 
@@ -236,23 +238,34 @@ describe("reconcileResponseOutcomes", () => {
 
       await run(outcomeRow("r1"));
 
-      expect(hubCalls()).toEqual(["create:1", "create:1", "list"]);
+      expect(hubCalls()).toEqual(["list", "create:2"]);
     });
 
-    test("a record the Hub refuses does not hold back another directory, and its own directory loses nothing", async () => {
+    test("a record the Hub refuses does not hold back another directory", async () => {
       addResponse("r1", { data: { "el-text": "still here" } });
       vi.mocked(getFeedbackSourcesBySurveyId).mockResolvedValue([
         source({ id: "source-1", feedbackDirectoryId: "dir-refusing" }),
         source({ id: "source-2" }),
       ] as never);
       vi.mocked(createFeedbackRecordsBatch).mockResolvedValueOnce({ results: [hubError(400)] });
-      listsNext([hubRecord("h2", "r1", "el-nps")]);
+      listsNext([], [hubRecord("h2", "r1", "el-nps")]);
 
       const results = await run(outcomeRow("r1"));
 
-      expect(hubCalls()).toEqual(["create:1", "create:1", "list", "delete:h2"]);
-      expect(vi.mocked(listFeedbackRecords).mock.calls[0]?.[0].tenant_id).toBe(TENANT);
+      expect(hubCalls()).toEqual(["list", "list", "delete:h2", "create:1", "create:1"]);
+      expect(createdRecords().map((record) => record.tenant_id)).toEqual(["dir-refusing", TENANT]);
       expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "failed", error: "hubReconcile:400" });
+    });
+
+    // Every run sends all records again: with the delete last, each would stop at the same point before it.
+    test("a run without the budget to send the current records still deletes the stale one", async () => {
+      addResponse("r1", { data: { "el-text": "still here" } });
+      listsNext([hubRecord("h2", "r1", "el-nps")]);
+
+      const results = await reconcileResponseOutcomes([outcomeRow("r1")], budget(102));
+
+      expect(hubCalls()).toEqual(["list", "delete:h2"]);
+      expect(resultOf(results, outcomeRow("r1"))).toEqual({ status: "again", delayMs: 0 });
     });
 
     test("a stale record the Hub refuses to delete is a failure to retry", async () => {

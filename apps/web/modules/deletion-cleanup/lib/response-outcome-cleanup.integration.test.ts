@@ -283,8 +283,9 @@ describe("response outcome and the Hub (real Postgres, mocked Hub client)", () =
     expect(rest).toEqual([]);
     expect(row).toMatchObject({ attempts: 1, lastError: "hubReconcile:409", responseIds: [r1] });
     expect(row.nextAttemptAt.getTime()).toBeGreaterThan(NOW_ISH());
-    // A duplicate would have been looked up and patched; this is a refusal to wait out.
-    expect(listFeedbackRecords).not.toHaveBeenCalled();
+    // Listed once for stale records. A duplicate would have been looked up and patched too; this is a
+    // refusal to wait out.
+    expect(listFeedbackRecords).toHaveBeenCalledTimes(1);
     expect(updateFeedbackRecord).not.toHaveBeenCalled();
     expect(logged).not.toHaveBeenCalled();
     logged.mockRestore();

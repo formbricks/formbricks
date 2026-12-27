@@ -121,7 +121,7 @@ const isNotConfigured = (failures: { error: { status?: number; message?: string 
 /** What a record the Hub already has costs on top of its refused create: a lookup and an update. */
 const HUB_CALLS_PER_RECONCILED_RECORD = 2;
 
-/** Creates or corrects one source's records; a result only when the run has to stop there. */
+/** Creates or corrects a tenant's records; a result only when the run has to stop there. */
 const publishRecords = async (
   records: FeedbackRecordCreateParams[],
   tenantId: string,
@@ -142,9 +142,9 @@ const publishRecords = async (
   };
 };
 
-/** Everything the survey's sources publish to one Hub tenant for a response. */
+/** What the survey's sources publish to one Hub tenant for a response. */
 type TTenantRecords = {
-  /** Whether every source's records landed: nothing is deleted from the tenant unless they did. */
+  /** Whether every source's records are known: nothing is deleted from the tenant unless they are. */
   complete: boolean;
   mappings: TFeedbackSourceFormbricksMapping[];
   records: FeedbackRecordCreateParams[];
@@ -175,12 +175,33 @@ const transformOrNull = (
   }
 };
 
+const collectTenantRecords = (
+  response: TResponse,
+  survey: TFeedbackRecordSurvey,
+  sources: TFeedbackSourceWithMappings[]
+): Map<string, TTenantRecords> => {
+  const tenants = new Map<string, TTenantRecords>();
+  for (const source of sources) {
+    const records = transformOrNull(response, survey, source);
+    const tenant = tenants.get(source.feedbackDirectoryId) ?? { complete: true, mappings: [], records: [] };
+    tenants.set(source.feedbackDirectoryId, {
+      complete: tenant.complete && records !== null,
+      mappings: [...tenant.mappings, ...source.formbricksMappings],
+      records: [...tenant.records, ...(records ?? [])],
+    });
+  }
+  return tenants;
+};
+
 /**
  * Bringing the records of a restored or corrected response up to date, by the rule the live pipeline
  * follows: only a finished response, of a survey that is outbound-allowed, for each active feedback source.
- * Records of an answer the response no longer has are deleted, once the current ones are in place.
  *
- * A failure is returned for the row to be retried, but only after the other sources had their turn: a
+ * Records of an answer the response no longer has are deleted before the current ones are sent. Every run
+ * sends all of them again, so with the deletes last, a response whose records use up the run's budget would
+ * be retried forever without reaching them.
+ *
+ * A failure is returned for the row to be retried, but only after the other tenants had their turn: a
  * record the Hub keeps refusing must not hold them back.
  */
 const rebuildRecords = async (
@@ -192,22 +213,8 @@ const rebuildRecords = async (
   const survey = await lookups.survey(response.surveyId);
   if (!survey || !isSurveyOutboundAllowed(survey)) return DONE;
 
+  const tenants = collectTenantRecords(response, survey, await lookups.sources(survey.id));
   let failed: TOutcomeCleanupResult | null = null;
-  const tenants = new Map<string, TTenantRecords>();
-  for (const source of await lookups.sources(survey.id)) {
-    const tenantId = source.feedbackDirectoryId;
-    const records = transformOrNull(response, survey, source);
-    const stopped = await publishRecords(records ?? [], tenantId, budget);
-    if (stopped?.status === "again") return stopped;
-    failed ??= stopped;
-    const tenant = tenants.get(tenantId) ?? { complete: true, mappings: [], records: [] };
-    tenants.set(tenantId, {
-      complete: tenant.complete && records !== null && stopped === null,
-      mappings: [...tenant.mappings, ...source.formbricksMappings],
-      records: [...tenant.records, ...(records ?? [])],
-    });
-  }
-
   for (const [tenantId, { complete, mappings, records }] of tenants) {
     if (!complete) continue;
     const removed = await deleteStaleHubRecords(
@@ -217,6 +224,11 @@ const rebuildRecords = async (
     );
     if (removed.status === "budget") return AGAIN_AT_ONCE;
     if (removed.status === "failed") failed ??= removed;
+  }
+  for (const [tenantId, { records }] of tenants) {
+    const stopped = await publishRecords(records, tenantId, budget);
+    if (stopped?.status === "again") return stopped;
+    failed ??= stopped;
   }
   return failed ?? DONE;
 };
