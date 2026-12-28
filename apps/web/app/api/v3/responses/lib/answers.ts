@@ -1,6 +1,7 @@
+import type { Prisma } from "@formbricks/database/prisma";
 import { type TCalBookingsByQuestionId, sanitizeCalBooking } from "@formbricks/types/cal-booking";
 import { listReadableFields } from "@formbricks/types/embedded-data-resolver";
-import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
+import type { TResponseTtc } from "@formbricks/types/responses";
 import { MAX_RESPONSE_TTC } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
@@ -672,7 +673,7 @@ export const publishedDataValue = (plan: TV3AnswerPlan, key: string, raw: unknow
 const serializeStoredValue = (
   plan: TV3AnswerPlan,
   key: string,
-  raw: TResponseData[string] | null,
+  raw: unknown,
   ttc: TResponseTtc | undefined,
   calBookings?: TCalBookingsByQuestionId | null
 ): { answer: TV3ResponseAnswer } | { unresolved: TV3ResponseUnresolvedEntry } | undefined => {
@@ -767,7 +768,7 @@ const serializeStoredValue = (
  */
 export const serializeAnswers = (
   plan: TV3AnswerPlan,
-  data: TResponseData,
+  data: Prisma.JsonObject,
   ttc: TResponseTtc | undefined,
   calBookings?: TCalBookingsByQuestionId | null
 ): { answers: TV3ResponseAnswer[]; unresolved: TV3ResponseUnresolvedEntry[] } => {

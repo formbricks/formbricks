@@ -525,15 +525,16 @@ export async function createScopedResponse(input: TV3CreateResponsePersist): Pro
         select: v3QuotaEvaluationSelect,
       });
 
+      const quotaResponse = toQuotaEvaluationRow(created);
       await evaluateResponseQuotas({
         surveyId: survey.id,
         responseId: created.id,
-        data: created.data,
-        variables: created.variables,
+        data: quotaResponse.data,
+        variables: quotaResponse.variables,
         language: language ?? "default",
         responseFinished: created.finished,
         // The row as persisted, so `reserved` quota operands resolve (ENG-1840).
-        response: toQuotaEvaluationRow(created),
+        response: quotaResponse,
         tx,
         quotaContext,
       });
@@ -662,15 +663,16 @@ export async function updateScopedResponse({
       // Evaluated on every patch, not only on one that finishes the response. For a quota with
       // `countPartialSubmissions: false` the link row is written only once the response is finished,
       // so a create-only evaluation silently under-counts every response that finishes later.
+      const quotaResponse = toQuotaEvaluationRow(updated);
       const quotaResult = await evaluateResponseQuotas({
         surveyId: survey.id,
         responseId: updated.id,
-        data: updated.data,
-        variables: updated.variables,
+        data: quotaResponse.data,
+        variables: quotaResponse.variables,
         language: updated.language ?? "default",
         wasFinished,
         responseFinished: updated.finished,
-        response: toQuotaEvaluationRow(updated),
+        response: quotaResponse,
         tx,
         quotaContext,
       });

@@ -36,11 +36,7 @@ export const enqueueDeletedResponseCleanups = async (
   });
   if (!survey) return { drainNowIds: [], surveyExists: false };
 
-  const fileUrls = collectResponseFileUrls(
-    data,
-    getSurveyUploadElementIds({ blocks: survey.blocks, questions: survey.questions }),
-    surveyId
-  );
+  const fileUrls = collectResponseFileUrls(data, getSurveyUploadElementIds(survey), surveyId);
   const { drainNowIds } = await enqueueResponsesDeletionCleanups(tx, {
     organizationId: survey.workspace.organizationId,
     workspaceId: survey.workspaceId,
@@ -91,12 +87,7 @@ export const deleteResponsesInTransaction = async (
     where: { id: { in: [...new Set(rows.map((row) => row.surveyId))] } },
     select: { id: true, blocks: true, questions: true },
   });
-  const uploadElementIds = new Map(
-    surveys.map((survey) => [
-      survey.id,
-      getSurveyUploadElementIds({ blocks: survey.blocks, questions: survey.questions }),
-    ])
-  );
+  const uploadElementIds = new Map(surveys.map((survey) => [survey.id, getSurveyUploadElementIds(survey)]));
   const bySurvey = new Map<string, TDeletedSurveyResponses>();
   for (const row of rows) {
     const survey = bySurvey.get(row.surveyId) ?? { surveyId: row.surveyId, responseIds: [], fileUrls: [] };

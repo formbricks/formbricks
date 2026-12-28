@@ -665,7 +665,7 @@ export const getResponseMeta = (
 
 export const getResponseHiddenFields = (
   survey: TSurvey,
-  responses: Pick<TResponse, "contactAttributes" | "data" | "meta">[]
+  responses: { data: Record<string, unknown> }[]
 ): TResponseHiddenFieldsFilter => {
   const hiddenFields: { [key: string]: Set<string> } = {};
 
