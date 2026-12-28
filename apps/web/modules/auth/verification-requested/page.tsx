@@ -4,10 +4,10 @@
    function has returned its element tree, so only an error boundary can catch it) holds for client
    components and does not apply here. Scoped to the file because ESLint cannot tell a server
    component from a client one (ENG-2366). */
-import Link from "next/link";
 import { logger } from "@formbricks/logger";
 import { ZUserEmail } from "@formbricks/types/user";
 import { IS_SMTP_CONFIGURED, WEBAPP_URL } from "@/lib/constants";
+import { NEXT_BASE_PATH } from "@/lib/env-client";
 import { getEmailFromEmailToken } from "@/lib/jwt";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getTranslate } from "@/lingodotdev/server";
@@ -96,9 +96,10 @@ export const VerificationRequestedPage = async ({
             */}
             <p className="mt-4 text-center text-xs text-slate-500">
               {t("auth.signup.have_an_account")}{" "}
-              <Link href={loginHref} className="font-semibold text-slate-600 underline">
+              {/* Not a <Link>: someone signed in by now is sent on into the app, which would keep this page's policy. */}
+              <a href={`${NEXT_BASE_PATH}${loginHref}`} className="font-semibold text-slate-600 underline">
                 {t("auth.signup.log_in")}
-              </Link>
+              </a>
             </p>
           </>
         </FormWrapper>

@@ -18,6 +18,7 @@ import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useIsSurveyLinkPaused } from "@/modules/distributions/hooks/use-distributions";
 import { getDistributionsPath } from "@/modules/distributions/lib/paths";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
+import { getSurveyEditorPath, useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
 import { getBrandKitCopyNotice } from "@/modules/survey/list/lib/brand-kit-notice";
@@ -50,6 +51,7 @@ export const SurveyAnalysisCTA = ({
 }: Readonly<SurveyAnalysisCTAProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
+  const openSurveyEditor = useOpenSurveyEditor();
   const [loading, setLoading] = useState(false);
   const [isAppSurveyDialogOpen, setIsAppSurveyDialogOpen] = useState(false);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
@@ -91,7 +93,14 @@ export const SurveyAnalysisCTA = ({
       if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
       const distributionNotice = getDistributionCopyNotice(copy, t);
       if (distributionNotice) toast(distributionNotice, { duration: 8000 });
-      router.push(`/workspaces/${workspace?.id}/surveys/${copy.id}/edit`);
+      if (customCssNotice || brandKitNotice || distributionNotice) {
+        // A new page would drop the notice before anyone can read it.
+        router.push(getSurveyEditorPath({ workspaceId: workspace.id, surveyId: copy.id }));
+      } else {
+        openSurveyEditor({ workspaceId: workspace.id, surveyId: copy.id });
+        // The dialog stays busy while the new page loads, so nobody duplicates twice.
+        return;
+      }
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
     }
@@ -250,7 +259,7 @@ export const SurveyAnalysisCTA = ({
         if (responseCount > 0) {
           setIsCautionDialogOpen(true);
         } else {
-          router.push(`/workspaces/${workspace?.id}/surveys/${survey.id}/edit`);
+          openSurveyEditor({ workspaceId: workspace.id, surveyId: survey.id });
         }
       },
       // Archived surveys are read-only; editing is blocked server-side, so hide the entry point too.
@@ -291,7 +300,7 @@ export const SurveyAnalysisCTA = ({
           isLoading={loading}
           primaryButtonAction={() => {
             setIsCautionDialogOpen(false);
-            router.push(`/workspaces/${workspace?.id}/surveys/${survey.id}/edit`);
+            openSurveyEditor({ workspaceId: workspace.id, surveyId: survey.id });
           }}
           primaryButtonText={t("common.edit")}
           secondaryButtonAction={() => duplicateSurveyAndRoute(survey.id)}

@@ -92,7 +92,7 @@ export type TSurveyRowState = {
   /** The viewer can't change this survey: read-only in the workspace, or a Read collaborator. */
   isReadOnly: boolean;
   /** Where clicking the row goes; null when the row is not clickable. */
-  href: string | null;
+  destination: { type: "editor" } | { type: "summary"; href: string } | null;
 };
 
 /** Everything a survey row decides from the survey and the viewer, kept in one place for every cell. */
@@ -121,12 +121,12 @@ export const getSurveyRowState = ({
   // A read-only draft, or an archived draft (which has no summary), is not clickable. Archived surveys
   // are read-only, so they always open the summary, never the editor.
   const isNotClickable = survey.status === "draft" && (isReadOnly || isArchived);
-  let href: string | null = null;
+  let destination: TSurveyRowState["destination"] = null;
   if (!isNotClickable) {
-    href =
-      survey.status === "draft" && !isArchived
-        ? `${workspaceBasePath}/surveys/${survey.id}/edit`
-        : `${workspaceBasePath}/surveys/${survey.id}/summary`;
+    destination =
+      survey.status === "draft"
+        ? { type: "editor" }
+        : { type: "summary", href: `${workspaceBasePath}/surveys/${survey.id}/summary` };
   }
 
   return {
@@ -134,6 +134,6 @@ export const getSurveyRowState = ({
     isAuthorGone,
     canMakeVisible,
     isReadOnly,
-    href,
+    destination,
   };
 };
