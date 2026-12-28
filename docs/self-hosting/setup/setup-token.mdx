@@ -1,0 +1,139 @@
+---
+title: "Setup token"
+description: "Find the token that lets you create the first administrator of a new Formbricks instance."
+icon: "key"
+---
+
+A new Formbricks instance has no accounts, so its setup page is open to everyone who can reach it. The setup
+token makes sure that only you can create the first administrator: Formbricks generates it when it starts, prints
+it to its logs, and asks for it on the setup page. Instances that already have an account never ask for it.
+
+## Find the token
+
+Every start prints the token until the first administrator exists:
+
+```text
+Formbricks has no administrator yet. Create the first one at:
+https://surveys.example.com/setup/intro
+The page asks for this setup token:
+setup_token=<64 characters>
+```
+
+<Tabs>
+  <Tab title="Docker Compose">
+    Run this in the directory with your `docker-compose.yml`:
+
+    ```bash
+    docker compose logs formbricks | grep setup_token
+    ```
+
+  </Tab>
+  <Tab title="One-click">
+    Run this next to the script:
+
+    ```bash
+    ./formbricks.sh logs formbricks | grep setup_token
+    ```
+
+  </Tab>
+  <Tab title="Kubernetes">
+    Replace the namespace with yours, and the Deployment name if you set `nameOverride`:
+
+    ```bash
+    kubectl logs deployment/formbricks -n formbricks | grep setup_token
+    ```
+
+    All replicas print the same token.
+
+  </Tab>
+  <Tab title="Other">
+    Read the standard output of the Formbricks container:
+
+    ```bash
+    docker logs <container> 2>&1 | grep setup_token
+    ```
+
+  </Tab>
+</Tabs>
+
+Enter the value after `setup_token=`, then create the administrator. You have 10 minutes to finish; after that, enter
+the token again. It has no expiry of its own, and Formbricks deletes it once the administrator exists.
+
+<Note>
+  Keep email sign-in on for setup, and set `EMAIL_AUTH_DISABLED=1` only once single sign-on works. Single sign-on needs
+  an active Enterprise license, and Formbricks can only check the license once the instance has an organization, so a
+  new instance usually offers email sign-up alone.
+</Note>
+
+<Warning>
+  Until setup is done, everyone who can read the container's logs can create the administrator. If you ship logs to
+  a shared system, finish setup before you give others access, or set the token yourself.
+</Warning>
+
+## Set the token yourself
+
+Set `SETUP_TOKEN` (16 to 512 characters) before the first start to choose the token, for example for an automated
+install. Formbricks then uses your value and never prints it.
+
+```bash
+echo "SETUP_TOKEN=$(openssl rand -hex 32)" >> .env
+```
+
+On Kubernetes, render it from a Secret in the release's namespace, created before `helm install`:
+
+```bash
+kubectl create namespace formbricks
+kubectl create secret generic formbricks-secrets -n formbricks \
+  --from-literal=setup-token="$(openssl rand -hex 32)"
+```
+
+```yaml
+deployment:
+  env:
+    SETUP_TOKEN:
+      valueFrom:
+        secretKeyRef:
+          name: formbricks-secrets
+          key: setup-token
+```
+
+A token that starts or ends with whitespace, or contains a line break, fails startup. `--from-literal` stores it
+without a trailing newline.
+
+A script can create the administrator without the setup page by sending the token as `setupToken` with the sign-up.
+Export `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `SETUP_TOKEN` first; [jq](https://jqlang.org) reads them from the
+environment and escapes them:
+
+```bash
+jq -n '{name: "Admin", email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD, setupToken: env.SETUP_TOKEN}' |
+  curl -fsS -X POST "$WEBAPP_URL/api/internal/signups" \
+    -H "Content-Type: application/json" -H "Origin: $WEBAPP_URL" -d @-
+```
+
+This is the endpoint the setup page uses. It is not part of the public API, so check it when you upgrade.
+
+## Troubleshooting
+
+- **The logs have no token.** Check that the database migrations finished: Formbricks retries in the background and
+  prints the token once the database is ready. If the logs were rotated, restart Formbricks to print it again. If
+  `SETUP_TOKEN` is set, use that value.
+- **The token is refused.** Use the newest one in the logs. Changing `ENCRYPTION_KEY` before setup is done replaces
+  the token at the next start.
+- **Too many attempts.** An address gets 30 attempts per hour. Without a trusted proxy in front, visitors can share
+  one address, so someone else can use them up. Limit who can reach the instance until setup is done, and see
+  [how to configure the proxy](/self-hosting/setup/docker#client-ip-addresses).
+- **The setup page is gone.** The instance already has an administrator. If it wasn't you, treat the instance as
+  compromised.
+
+## Start over
+
+Once the first account exists, the instance never accepts a new first administrator again, even if every account is
+later deleted. Deleting users in the database leaves the authorization data in SpiceDB behind and doesn't reopen
+setup. To start over, start from empty data:
+
+- **Docker:** run `docker compose down -v`, then `docker compose up -d`, both with the same `-f` files you start with. This
+  deletes every bundled volume and all its data, including the AI model cache. Empty any external database, such as
+  SpiceDB or `HUB_DATABASE_URL`, and external file storage yourself.
+- **Kubernetes:** redeploy against an empty Formbricks database and an empty SpiceDB datastore. Bundled PostgreSQL
+  keeps its data across `helm uninstall`, so also delete the release's PVCs (see
+  [Uninstalling the deployment](/self-hosting/setup/kubernetes#6-uninstalling-the-deployment)).

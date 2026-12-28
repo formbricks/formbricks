@@ -150,7 +150,8 @@ Runtime settings: [docker-compose.yml](docker-compose.yml).
 ## Explanation 28
 
 ```yaml
-# Optional: require this token to create the first administrator on a fresh instance (min. 16 characters)
+# Optional: choose the token that creating the first administrator requires (min. 16 characters). When unset,
+# Formbricks generates one: docker compose logs formbricks | grep setup_token
 # SETUP_TOKEN:
 ```
 

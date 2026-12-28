@@ -9,8 +9,10 @@ import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import Turnstile, { type BoundTurnstileObject, useTurnstile } from "react-turnstile";
-import { SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE } from "@formbricks/types/errors";
-import { SETUP_TOKEN_MAX_LENGTH } from "@formbricks/types/instance";
+import {
+  SETUP_TOKEN_INVALID_ERROR_CODE,
+  SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE,
+} from "@formbricks/types/errors";
 import { TUserLocale } from "@formbricks/types/user";
 import { getV3ApiErrorMessage, getV3ApiErrorReason } from "@/modules/api/lib/v3-client";
 import { buildAttributionQuerySuffix } from "@/modules/auth/lib/attribution";
@@ -51,8 +53,6 @@ interface SignupFormProps {
   isTurnstileConfigured: boolean;
   turnstileSiteKey?: string;
   isFormbricksCloud: boolean;
-  /** The instance requires `SETUP_TOKEN` to create the first administrator (ENG-7313). */
-  isSetupTokenRequired?: boolean;
 }
 
 export const SignupForm = ({
@@ -74,7 +74,6 @@ export const SignupForm = ({
   isTurnstileConfigured,
   turnstileSiteKey,
   isFormbricksCloud,
-  isSetupTokenRequired = false,
 }: Readonly<SignupFormProps>) => {
   const [showLogin, setShowLogin] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -115,7 +114,6 @@ export const SignupForm = ({
       name: "",
       email: emailFromSearchParams ?? "",
       password: "",
-      setupToken: "",
     },
     resolver: zodResolver(ZSignupInput),
   });
@@ -126,15 +124,12 @@ export const SignupForm = ({
    */
   const surfaceSignupError = (error: unknown) => {
     const errorMessage = getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"));
-    const placement = getSignupErrorPlacement(getV3ApiErrorReason(error, errorMessage), t, errorMessage);
-    // The setup-token field is on the page only when the instance asked for it as the page rendered;
-    // if that changed since, an error under a missing field would show nothing.
+    const errorCode = getV3ApiErrorReason(error, errorMessage);
+    const placement = getSignupErrorPlacement(errorCode, t, errorMessage);
     if (!("field" in placement)) {
       toast.error(placement.toast);
-      return;
-    }
-    if (placement.field === "setupToken" && !isSetupTokenRequired) {
-      toast.error(placement.message);
+      // The setup proof ran out while the form was open (ENG-7531): the page renders the token step again.
+      if (errorCode === SETUP_TOKEN_INVALID_ERROR_CODE) router.refresh();
       return;
     }
     form.setError(placement.field, { type: "manual", message: placement.message });
@@ -162,7 +157,6 @@ export const SignupForm = ({
           password: data.password,
           userLocale,
           inviteToken: inviteToken ?? "",
-          setupToken: isSetupTokenRequired ? data.setupToken : undefined,
           turnstileToken,
           subscribeToSecurityUpdates,
           subscribeToProductUpdates,
@@ -279,31 +273,6 @@ export const SignupForm = ({
                       </FormItem>
                     )}
                   />
-                  {isSetupTokenRequired && (
-                    <FormField
-                      control={form.control}
-                      name="setupToken"
-                      render={({ field }) => (
-                        <FormItem className="w-full text-left">
-                          <FormLabel>{t("setup.signup.setup_token")}</FormLabel>
-                          <FormControl>
-                            <PasswordInput
-                              data-testid="signup-setup-token"
-                              name="setupToken"
-                              value={field.value ?? ""}
-                              onBlur={field.onBlur}
-                              onChange={(e) => field.onChange(e.target.value)}
-                              autoComplete="off"
-                              maxLength={SETUP_TOKEN_MAX_LENGTH}
-                              required
-                              className="bg-white"
-                            />
-                          </FormControl>
-                          <FormError role="alert" />
-                        </FormItem>
-                      )}
-                    />
-                  )}
                 </div>
                 <PasswordChecks password={form.watch("password")} />
               </div>
@@ -381,9 +350,7 @@ export const SignupForm = ({
                       nameInputRef.current?.focus();
                     }
               }
-              disabled={
-                showLogin && (!form.formState.isValid || (isSetupTokenRequired && !form.watch("setupToken")))
-              }
+              disabled={showLogin && !form.formState.isValid}
               className="h-11 w-full justify-center sm:h-10"
               loading={showLogin && form.formState.isSubmitting}>
               {t("auth.continue_with_email")}
