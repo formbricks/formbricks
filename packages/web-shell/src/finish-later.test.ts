@@ -130,6 +130,25 @@ describe.each(["1w", "browserClose"])("two tabs of one site, kept for %s", (dura
   });
 });
 
+test.each([true, false])(
+  "a logout in one tab keeps the other tab's first save from storing a key (localStorage takes writes: %s)",
+  async (canWrite) => {
+    const first = await loadPage("browserClose");
+    vi.resetModules();
+    const second = await loadPage("browserClose");
+    if (!canWrite) {
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new DOMException("full", "QuotaExceededError");
+      });
+    }
+
+    await second.formbricks.logout();
+
+    await expect(keep(first.renderer)).resolves.toBe(false);
+    expect(document.cookie).not.toContain(KEY);
+  }
+);
+
 describe("Progress saved and Restart", () => {
   test("not offered for a survey without Finish later", async () => {
     const { renderer } = await loadPage(null);

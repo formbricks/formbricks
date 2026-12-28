@@ -117,7 +117,7 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * entry per survey, written the same way in localStorage and in a session cookie. Measure on Linux: macOS
  * gzips this file ~70 B smaller.
  *
- * Raised to 40,400 by the two-tab fixes of Finish later (40,264 B gz, same margin, to the next 100): a save that
+ * Raised to 40,400 by the two-tab fixes of Finish later (40,279 B gz, same margin, to the next 100): a save that
  * returns late, or a Restart, leaves the key of a newer response another tab started, and a logout in another
  * tab keeps this one from storing a key again (~170 B).
  */
