@@ -32,7 +32,7 @@ describe("encodeNdjsonLine", () => {
     const parsed = body
       .split("\n")
       .filter((line) => line.length > 0)
-      .map((line) => JSON.parse(line));
+      .map((line) => JSON.parse(line) as (typeof events)[number]);
 
     expect(parsed).toEqual(events);
   });

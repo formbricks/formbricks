@@ -130,9 +130,10 @@ describe("recall utility functions", () => {
       }
     });
 
-    test("other dotted ids are not paths, so survey recall reads them as before", () => {
-      expect(extractIds("#recall:q1.x/fallback:a#")).toEqual(["q1"]);
-      expect(extractCompleteRecallIds("#recall:q1.x/fallback:a#")).toEqual([]);
+    test("one dot names a form field, so the token is read whole; more dots are no path", () => {
+      expect(extractIds("#recall:q1.x/fallback:a#")).toEqual(["q1.x"]);
+      expect(extractCompleteRecallIds("#recall:q1.x/fallback:a#")).toEqual(["q1.x"]);
+      expect(extractCompleteRecallIds("#recall:q1.x.y/fallback:a#")).toEqual([]);
       expect(extractIds("#recall:payload/fallback:a#")).toEqual(["payload"]);
     });
 

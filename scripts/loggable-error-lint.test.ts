@@ -6,9 +6,7 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
 
 /*
  * `formbricks/loggable-error` (ENG-7688): a caught error reaches a logger only as `loggableError(error)`,
- * since its message can carry prompts, file text, OAuth codes or respondent answers. The rule has a
- * backlog, so it rides the staged-lines mechanism: on in the pre-commit run (OXLINT_SONAR_PARITY set),
- * absent from the whole-repo lint.
+ * since its message can carry prompts, file text, OAuth codes or respondent answers.
  */
 
 const RULE = "formbricks/loggable-error";
@@ -86,20 +84,15 @@ const allowed: Record<string, string> = {
 
 // One workspace per tier family: library (packages/types) and next (apps/web).
 const workspaces = ["packages/types", "apps/web"];
-const staged = new Map<string, Record<string, FixtureDiagnostic[]>>();
 const wholeRepo = new Map<string, Record<string, FixtureDiagnostic[]>>();
 
-const hits = (results: Map<string, Record<string, FixtureDiagnostic[]>>, workspace: string, file: string) =>
-  results.get(workspace)![file].filter((diagnostic) => diagnostic.ruleId === RULE);
+const hits = (workspace: string, file: string) =>
+  wholeRepo.get(workspace)![file].filter((diagnostic) => diagnostic.ruleId === RULE);
 
-describe(RULE, () => {
+describe(`${RULE} in the whole-repo lint`, () => {
   beforeAll(() => {
     const files = { ...flagged, ...allowed, "logged.test.ts": inCatch("logger.error(error);") };
     for (const workspace of workspaces) {
-      staged.set(
-        workspace,
-        lintFixtures(`${root}${workspace}`, files, { env: { OXLINT_SONAR_PARITY: "error" } })
-      );
       wholeRepo.set(
         workspace,
         lintFixtures(`${root}${workspace}`, files, { env: { OXLINT_SONAR_PARITY: "off" } })
@@ -108,45 +101,31 @@ describe(RULE, () => {
   }, 120_000);
 
   test.each(workspaces.flatMap((workspace) => Object.keys(flagged).map((file) => [workspace, file])))(
-    "%s: the pre-commit run reports %s",
+    "%s: reports %s as an error",
     (workspace, file) => {
-      expect(hits(staged, workspace, file)).toEqual([
+      expect(hits(workspace, file)).toEqual([
         expect.objectContaining({ severity: "error", message: expect.stringContaining("loggableError") }),
       ]);
     }
   );
 
-  // The hook keeps a staged-lines finding only when its span overlaps a staged line. Reporting the whole
-  // call, from its first line, fails a staged `logger.error({` around an unchanged `error,` line too.
   test.each(workspaces)("%s: reports the whole logger call, from its first line", (workspace) => {
-    // Lines 7-12 hold the call, the caught value sits on line 9: either being staged fails the commit.
-    expect(hits(staged, workspace, "multi-line.ts")).toEqual([
-      expect.objectContaining({ line: 7, endLine: 12 }),
-    ]);
+    expect(hits(workspace, "multi-line.ts")).toEqual([expect.objectContaining({ line: 7, endLine: 12 })]);
   });
 
   test.each(workspaces.flatMap((workspace) => Object.keys(allowed).map((file) => [workspace, file])))(
     "%s: allows %s",
     (workspace, file) => {
-      expect(hits(staged, workspace, file)).toEqual([]);
+      expect(hits(workspace, file)).toEqual([]);
     }
   );
 
-  test.each(workspaces)("%s: test files are exempt, as for every staged-lines rule", (workspace) => {
-    expect(hits(staged, workspace, "logged.test.ts")).toEqual([]);
-  });
-
-  // The backlog (372 calls in 199 files when the rule landed) stays out of `pnpm lint` until it is fixed.
-  test.each(workspaces)("%s: the whole-repo lint leaves the rule out", (workspace) => {
-    for (const file of Object.keys(flagged)) {
-      expect(hits(wholeRepo, workspace, file)).toEqual([]);
-    }
+  test.each(workspaces)("%s: test files are exempt", (workspace) => {
+    expect(hits(workspace, "logged.test.ts")).toEqual([]);
   });
 });
 
-// The pre-commit runner, end to end: a new raw log fails the commit and is labelled as this repo's rule,
-// not a SonarCloud one, while loggableError(error) passes. One run of the runner covers both files: it
-// lints type-aware, which takes several seconds on a CI runner.
+// One type-aware run covers both files to keep the pre-commit check fast.
 describe(`${RULE} in the pre-commit runner`, () => {
   const fixture = "packages/types/loggable-error-fixture.ts";
   const clean = "packages/types/loggable-error-clean-fixture.ts";
@@ -171,10 +150,9 @@ describe(`${RULE} in the pre-commit runner`, () => {
   const ruleLines = (file: string) =>
     output.split("\n").filter((text) => text.startsWith(file) && text.includes(RULE));
 
-  test("fails on a new raw log, labelled as new code", () => {
+  test("reports a raw log as an unconditional error", () => {
     expect(result.status).toBe(1);
-    expect(ruleLines(fixture)).toEqual([expect.stringContaining("error (new code)")]);
-    expect(ruleLines(fixture)[0]).not.toContain("SonarCloud");
+    expect(ruleLines(fixture)).toEqual([expect.stringContaining("  error  ")]);
   });
 
   test("passes loggableError(error)", () => {

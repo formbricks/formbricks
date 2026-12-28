@@ -110,7 +110,7 @@ describe("useSegmentToEdit (ENG-7539)", () => {
     const { result } = renderOpened(wrapper);
 
     expect(result.current.segment).toBeNull();
-    await act(async () => answer(json({ data: resource })));
+    act(() => answer(json({ data: resource })));
     await waitFor(() => expect(result.current.segment).toMatchObject({ title: "Renamed" }));
   });
 

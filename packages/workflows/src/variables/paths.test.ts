@@ -44,8 +44,22 @@ describe("parseWorkflowVariablePath", () => {
     expect(parseWorkflowVariablePath("payload.a b")).toMatchObject({ ok: false });
   });
 
-  test("a response path names exactly one question", () => {
-    expect(parseWorkflowVariablePath("response.q1.sub")).toMatchObject({ ok: false });
+  test("a response path names one question, or one field of a form", () => {
+    expect(parseWorkflowVariablePath("response.q1.name")).toMatchObject({
+      ok: true,
+      segments: ["q1", "name"],
+    });
+    expect(parseWorkflowVariablePath("response.q1.name.first")).toMatchObject({ ok: false });
+  });
+
+  test("a form field reads its own text, and a field left empty is missing", () => {
+    const run = { steps: {}, response: { data: { form: { name: "Ada" }, tags: ["a"] } } };
+    expect(resolveWorkflowVariable(run, "response.form.name")).toEqual({ found: true, value: "Ada" });
+    expect(resolveWorkflowVariable(run, "response.form.email")).toEqual({
+      found: false,
+      reason: "missing",
+    });
+    expect(resolveWorkflowVariable(run, "response.tags.0")).toEqual({ found: false, reason: "list" });
   });
 
   test("a step path reads only the step's status or its body", () => {

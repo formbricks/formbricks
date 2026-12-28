@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import type { TResolvedEmailStyle } from "@formbricks/email";
 import { ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
 import { PRE_LOGIN_BODY_LIMIT_BYTES } from "@/app/api/internal/lib/limits";
@@ -17,6 +18,7 @@ import {
   getSurveyWithMetadata,
 } from "@/modules/survey/link/lib/data";
 import { recordSingleUseLinkValidation } from "@/modules/survey/link/lib/single-use-link-metrics";
+import { SURVEY_LINK_ID, surveyLinkOf } from "@/modules/survey/link/lib/test-utils";
 import { POST } from "./route";
 
 // The single-use gate runs for real, on real HMAC tokens and real AES-256-GCM ciphertexts: with a mocked
@@ -56,6 +58,8 @@ vi.mock("@/modules/auth/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: vi.fn() }));
 vi.mock("server-only", () => ({}));
+// The link entry decision finds the Survey link the trigger keeps for the mocked survey (see below).
+vi.mock("@formbricks/database", () => ({ prisma: { distribution: { findMany: vi.fn() } } }));
 
 const surveyId = "clsurvey00000000000000000";
 
@@ -159,6 +163,15 @@ beforeEach(() => {
   vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve(null));
   vi.mocked(sendLinkSurveyToVerifiedEmail).mockResolvedValue(true);
   mockSurvey();
+  // Each survey has its Survey link, with the survey's link settings, as the trigger keeps it. Read through
+  // the loader's implementation, not the mock, so the loader's calls stay the route's own.
+  vi.mocked(prisma.distribution.findMany).mockImplementation((async () => {
+    const survey = await vi
+      .mocked(getSurveyWithMetadata)
+      .getMockImplementation()?.(surveyId)
+      .catch(() => null);
+    return survey ? [surveyLinkOf(survey)] : [];
+  }) as never);
 });
 
 describe("POST /api/internal/link-survey-verification-emails — rate limiting", () => {
@@ -364,6 +377,43 @@ describe("POST /api/internal/link-survey-verification-emails — what a caller c
     expect(emailData).toMatchObject({ surveyName: "Stored survey name", emailStyle });
     expect(emailData).not.toHaveProperty("logoUrl");
     expect(emailData).not.toHaveProperty("hideLogo");
+  });
+});
+
+describe("POST /api/internal/link-survey-verification-emails — the Link the screen is on", () => {
+  const NEWSLETTER_ID = "newsletterlink00000000001";
+  const newsletter = (overrides: Record<string, unknown> = {}) =>
+    vi.mocked(prisma.distribution.findMany).mockResolvedValue([
+      {
+        ...surveyLinkOf({ id: surveyId }),
+        id: NEWSLETTER_ID,
+        isSurveyLink: false,
+        isVerifyEmailEnabled: true,
+        ...overrides,
+      },
+    ] as never);
+
+  test("the emailed link opens that Link, and the verified email names it", async () => {
+    newsletter();
+
+    expect((await post({ ...emailInput(), distributionId: NEWSLETTER_ID })).status).toBe(204);
+
+    const [emailData] = vi.mocked(sendLinkSurveyToVerifiedEmail).mock.calls[0];
+    expect(emailData).toMatchObject({ link: { distributionId: NEWSLETTER_ID, linkId: NEWSLETTER_ID } });
+  });
+
+  test("the Survey link's emailed link keeps the survey's address", async () => {
+    await sendEmail();
+
+    const [emailData] = vi.mocked(sendLinkSurveyToVerifiedEmail).mock.calls[0];
+    expect(emailData).toMatchObject({ link: { distributionId: SURVEY_LINK_ID, linkId: surveyId } });
+  });
+
+  test("a Link without email verification sends nothing", async () => {
+    newsletter({ isVerifyEmailEnabled: false });
+
+    expect((await post({ ...emailInput(), distributionId: NEWSLETTER_ID })).status).toBe(422);
+    expect(sendLinkSurveyToVerifiedEmail).not.toHaveBeenCalled();
   });
 });
 

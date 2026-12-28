@@ -36,9 +36,12 @@ const defaultWords = (
   t: TFunction
 ): string => (value?.default ? toDisplayText(value.default, survey, isRichText, t) : "");
 
-type TOptionLists = Record<"choices" | "rows" | "columns", { id: string; label?: TI18nString }[] | undefined>;
+type TOptionLists = Record<
+  "choices" | "rows" | "columns" | "fields",
+  { id: string; label?: TI18nString }[] | undefined
+>;
 
-/** An option, row or column's own words in the default language, when the field is one. */
+/** An option, row, column or form field's own words in the default language, when the field is one. */
 const optionWords = (text: Pick<TSurveyText, "owner" | "field">, survey: TSurvey, t: TFunction): string => {
   if (text.owner.kind !== "element") return "";
   const lists = text.owner.element as unknown as TOptionLists;
@@ -50,6 +53,8 @@ const optionWords = (text: Pick<TSurveyText, "owner" | "field">, survey: TSurvey
     option = lists.rows?.find(({ id }) => id === field.rowId);
   } else if (field.kind === "matrixColumn") {
     option = lists.columns?.find(({ id }) => id === field.columnId);
+  } else if (field.kind === "formField" && field.property === "label") {
+    option = lists.fields?.find(({ id }) => id === field.fieldId);
   }
   return defaultWords(option?.label, survey, false, t);
 };

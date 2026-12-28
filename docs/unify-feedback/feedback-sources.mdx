@@ -53,8 +53,9 @@ see suggestions if you can edit sources in the workspace.
   />
 </Frame>
 
-- **Import responses** connects the survey in one click. It selects every supported question, imports the completed
-  responses you already have, and keeps syncing new ones.
+- **Import responses** connects the survey in one click. It selects every supported question except
+  [Form fields](/surveys/question-type/form-fields), imports the completed responses you already have, and keeps
+  syncing new ones.
 - **Select questions for import** opens the source dialog with the survey filled in. Use it to pick only some questions,
   or to choose whether partial responses are included.
 - **×** hides the suggestion. This is saved in your browser only, and you can still connect the survey through **Add
@@ -75,6 +76,8 @@ For Formbricks Surveys, we handle the mapping internally - each question type is
 - CES → `ces`
 - Free text → `text`
 - Date → `date`
+- Form fields → `text`, one record per field. Form fields often hold names and emails, so they start unselected and are
+  only sent if you select them.
 
 Contact info, address, file upload, signature, consent, Cal.com and call-to-action questions cannot be sent to a dataset. The `number` and `boolean` field types are available for CSV and API records.
 

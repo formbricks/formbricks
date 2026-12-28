@@ -14,12 +14,17 @@ import { QUERY_RETRY } from "@/modules/api/lib/query-client";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { fetchSurveyBrandKit, fetchWorkspaceBrandKits } from "@/modules/brand-kits/lib/api-client";
 import { brandKitKeys } from "@/modules/brand-kits/lib/query";
+import { distributionKeys, listDistributions } from "@/modules/distributions/lib/api-client";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
 import {
   getBrandKitCopyNotice,
   getCopyTargetBrandKitNotices,
 } from "@/modules/survey/list/lib/brand-kit-notice";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
+import {
+  getCopySourceDistributionNotice,
+  getDistributionCopyNotice,
+} from "@/modules/survey/list/lib/distribution-notice";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import {
@@ -105,6 +110,16 @@ export const CopySurveyModal = ({
     t
   );
 
+  // ENG-8355: say before the copy that only the Survey link comes along. The Survey link is listed first,
+  // so two rows, archived ones included, tell whether there is another. A failed read shows no notice.
+  const sourceDistributionsQuery = useQuery({
+    queryKey: [...distributionKeys.lists(surveyId), { firstTwo: true }],
+    queryFn: ({ signal }) => listDistributions({ surveyId, showArchived: true, limit: 2, signal }),
+    enabled: open,
+    ...QUERY_RETRY,
+  });
+  const distributionNotice = getCopySourceDistributionNotice(sourceDistributionsQuery.data?.data, t);
+
   useEffect(() => {
     if (!workspacesQuery.error) return;
     logger.error({ err: loggableError(workspacesQuery.error) });
@@ -168,6 +183,12 @@ export const CopySurveyModal = ({
       if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
     });
 
+    // The same for every target, so said once.
+    const distributionCopyNotice = settled
+      .map((outcome) => (outcome.status === "fulfilled" ? getDistributionCopyNotice(outcome.value, t) : null))
+      .find(Boolean);
+    if (distributionCopyNotice) toast(distributionCopyNotice, { duration: 8000 });
+
     errorsIndexes.forEach((index, idx) => {
       const targetWorkspaceId = data.workspaceIds[index];
       const workspaceName = workspaces.find((w) => w.id === targetWorkspaceId)?.name ?? targetWorkspaceId;
@@ -216,6 +237,11 @@ export const CopySurveyModal = ({
               />
             )}
           />
+          {distributionNotice && (
+            <Alert variant="info">
+              <AlertDescription>{distributionNotice}</AlertDescription>
+            </Alert>
+          )}
           {brandKitNotices.length > 0 && (
             <Alert variant="info">
               <AlertDescription className="wrap-anywhere">

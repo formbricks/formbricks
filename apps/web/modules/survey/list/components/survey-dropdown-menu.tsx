@@ -25,6 +25,7 @@ import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/works
 import { cn } from "@/lib/cn";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { useIsSurveyLinkPaused } from "@/modules/distributions/hooks/use-distributions";
 import { SurveyStatusChangeDialog } from "@/modules/ee/creatives/components/survey-side/survey-status-change-dialog";
 import {
   useSurveyLinkedCreatives,
@@ -41,11 +42,13 @@ import {
   getSurveyStatusActions,
   getSurveyStatusToast,
 } from "@/modules/survey/lib/status-change";
+import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { CopySurveyModal } from "@/modules/survey/list/components/copy-survey-modal";
 import { RenameSurveyModal } from "@/modules/survey/list/components/rename-survey-modal";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
 import { getBrandKitCopyNotice } from "@/modules/survey/list/lib/brand-kit-notice";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
+import { getDistributionCopyNotice } from "@/modules/survey/list/lib/distribution-notice";
 import { surveyKeys } from "@/modules/survey/list/lib/query";
 import { shouldWarnBeforeEditing } from "@/modules/survey/list/lib/utils";
 import { TSurveyListItem } from "@/modules/survey/list/types/survey-overview";
@@ -66,11 +69,14 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { LinkedItemsAlert } from "@/modules/ui/components/linked-items-alert";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface SurveyDropDownMenuProps {
   survey: TSurveyListItem;
   publicDomain: string;
-  isSurveyCreationDeletionDisabled?: boolean;
+  /** The viewer can't add surveys to this workspace, so nothing here copies one. */
+  isSurveyCreationDisabled: boolean;
+  /** The viewer can't change this survey. */
   isReadOnly: boolean;
   deleteSurvey: (surveyId: string) => Promise<void>;
   updateSurveyStatus: (surveyId: string, status: TSurveyStatus) => Promise<void>;
@@ -79,7 +85,6 @@ interface SurveyDropDownMenuProps {
   renameSurvey: (surveyId: string, name: string) => Promise<void>;
   /** ENG-3395: the restricted-surveys gate; Collaborate also needs the right to change visibility. */
   surveyVisibilityGate: TSurveyVisibilityUiGate;
-  workspaceName: string;
   listQueryKey: ReturnType<typeof surveyKeys.list>;
   onVisibilityNotEnabled: () => void;
   /**
@@ -93,7 +98,7 @@ interface SurveyDropDownMenuProps {
 export const SurveyDropDownMenu = ({
   survey,
   publicDomain,
-  isSurveyCreationDeletionDisabled,
+  isSurveyCreationDisabled,
   isReadOnly,
   deleteSurvey,
   updateSurveyStatus,
@@ -101,7 +106,6 @@ export const SurveyDropDownMenu = ({
   restoreSurvey,
   renameSurvey,
   surveyVisibilityGate,
-  workspaceName,
   listQueryKey,
   onVisibilityNotEnabled,
   onDeleteBlocked,
@@ -124,11 +128,22 @@ export const SurveyDropDownMenu = ({
 
   const editHref = `/workspaces/${workspace?.id}/surveys/${survey.id}/edit`;
 
-  const surveyLink = useMemo(() => `${publicDomain}/s/${survey.id}`, [publicDomain, survey.id]);
-  const isSingleUseEnabled = survey.singleUse?.enabled ?? false;
+  const surveyLink = useMemo(() => getSurveyLinkUrl(publicDomain, survey.id), [publicDomain, survey.id]);
   const isArchived = survey.archivedAt !== null;
-  const canManageSurvey = !isSurveyCreationDeletionDisabled;
+  const canManageSurvey = !isReadOnly;
+  const canCopySurvey = !isSurveyCreationDisabled;
   const canPreviewOrCopyLink = !isArchived && survey.type === "link" && survey.status !== "draft";
+  // Asked only once the menu opens, so a page of surveys doesn't send a request for each.
+  const isSurveyLinkPaused = useIsSurveyLinkPaused(survey.id, {
+    enabled: isDropDownOpen && canPreviewOrCopyLink,
+  });
+  // As in the survey's header: invite-only or paused, the bare address opens nothing.
+  let surveyLinkUnavailableReason: string | undefined;
+  if (survey.singleUse?.enabled) {
+    surveyLinkUnavailableReason = t("workspace.surveys.summary.survey_link_invite_only");
+  } else if (isSurveyLinkPaused) {
+    surveyLinkUnavailableReason = t("workspace.surveys.summary.survey_link_paused");
+  }
   // The status changes the summary's status button offers, for writers on a survey that isn't archived.
   const statusActions = isArchived || isReadOnly ? [] : getSurveyStatusActions(survey.status);
   const isInProgress = survey.status === "inProgress";
@@ -215,10 +230,8 @@ export const SurveyDropDownMenu = ({
     }
   };
 
-  const handleCopyLink = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleCopyLink = async () => {
     try {
-      e.preventDefault();
-      setIsDropDownOpen(false);
       await navigator.clipboard.writeText(surveyLink);
       toast.success(t("common.copied_to_clipboard"));
     } catch (error) {
@@ -255,6 +268,8 @@ export const SurveyDropDownMenu = ({
       if (customCssNotice) toast.error(customCssNotice, { duration: 8000 });
       const brandKitNotice = getBrandKitCopyNotice(copy, t);
       if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
+      const distributionNotice = getDistributionCopyNotice(copy, t);
+      if (distributionNotice) toast(distributionNotice, { duration: 8000 });
       await queryClient.invalidateQueries({ queryKey: surveyKeys.lists() });
     } catch (error) {
       logger.error({ err: loggableError(error) });
@@ -354,25 +369,20 @@ export const SurveyDropDownMenu = ({
               </DropdownMenuItem>
             )}
             {canPreviewOrCopyLink && (
-              <DropdownMenuItem>
-                <button
-                  type="button"
-                  className={cn(
-                    "flex w-full items-center",
-                    isSingleUseEnabled && "cursor-not-allowed opacity-50"
-                  )}
-                  disabled={isSingleUseEnabled}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    setIsDropDownOpen(false);
+              <TooltipRenderer
+                shouldRender={surveyLinkUnavailableReason !== undefined}
+                tooltipContent={surveyLinkUnavailableReason}>
+                <DropdownMenuItem
+                  disabled={surveyLinkUnavailableReason !== undefined}
+                  icon={<EyeIcon className="size-4" />}
+                  onSelect={() => {
                     const previewUrl = new URL(surveyLink);
                     previewUrl.searchParams.set("preview", "true");
                     globalThis.window.open(previewUrl.toString(), "_blank", "noopener,noreferrer");
                   }}>
-                  <EyeIcon className="mr-2 size-4" />
                   {t("common.preview")}
-                </button>
-              </DropdownMenuItem>
+                </DropdownMenuItem>
+              </TooltipRenderer>
             )}
             {canCollaborate && (
               <DropdownMenuItem
@@ -386,7 +396,7 @@ export const SurveyDropDownMenu = ({
                 {t("common.collaborate")}
               </DropdownMenuItem>
             )}
-            {!isArchived && canManageSurvey && (
+            {!isArchived && canCopySurvey && (
               <DropdownMenuItem>
                 <button
                   type="button"
@@ -419,7 +429,7 @@ export const SurveyDropDownMenu = ({
                 </DropdownMenuItem>
               );
             })}
-            {!isArchived && canManageSurvey && workspace?.organizationId && (
+            {!isArchived && canCopySurvey && workspace?.organizationId && (
               <DropdownMenuItem
                 data-testid="copy-to-workspace"
                 onSelect={(e) => {
@@ -432,20 +442,17 @@ export const SurveyDropDownMenu = ({
               </DropdownMenuItem>
             )}
             {canPreviewOrCopyLink && (
-              <DropdownMenuItem>
-                <button
-                  type="button"
+              <TooltipRenderer
+                shouldRender={surveyLinkUnavailableReason !== undefined}
+                tooltipContent={surveyLinkUnavailableReason}>
+                <DropdownMenuItem
                   data-testid="copy-link"
-                  className={cn(
-                    "flex w-full items-center",
-                    isSingleUseEnabled && "cursor-not-allowed opacity-50"
-                  )}
-                  disabled={isSingleUseEnabled}
-                  onClick={handleCopyLink}>
-                  <LinkIcon className="mr-2 size-4" />
+                  disabled={surveyLinkUnavailableReason !== undefined}
+                  icon={<LinkIcon className="size-4" />}
+                  onSelect={() => void handleCopyLink()}>
                   {t("common.copy_link")}
-                </button>
-              </DropdownMenuItem>
+                </DropdownMenuItem>
+              </TooltipRenderer>
             )}
             {!isArchived && exportMenu}
             {!isArchived && canManageSurvey && (
@@ -535,13 +542,12 @@ export const SurveyDropDownMenu = ({
           open={isCollaborateModalOpen}
           setOpen={setIsCollaborateModalOpen}
           surveyId={survey.id}
-          workspaceName={workspaceName}
           listQueryKey={listQueryKey}
           onVisibilityNotEnabled={onVisibilityNotEnabled}
         />
       )}
 
-      {canManageSurvey && workspace?.id && workspace.organizationId && (
+      {canCopySurvey && workspace?.id && workspace.organizationId && (
         <CopySurveyModal
           open={isCopyModalOpen}
           setOpen={setIsCopyModalOpen}

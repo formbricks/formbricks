@@ -38,17 +38,17 @@ export const EditorMenuBar = ({
   const { className: nameClassName, ...inputProps } = nameInputProps;
   return (
     <div className="border-b border-slate-200 bg-white px-5 py-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-3">
-      <div className="flex h-full min-w-0 flex-wrap items-center gap-2 whitespace-nowrap">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 whitespace-nowrap">
         {back &&
           ("href" in back ? (
-            <Button size="sm" variant="secondary" className="h-full" asChild>
+            <Button size="sm" variant="secondary" asChild>
               <Link href={back.href}>
                 <ArrowLeftIcon />
                 {t("common.back")}
               </Link>
             </Button>
           ) : (
-            <Button size="sm" variant="secondary" className="h-full" onClick={back.onClick}>
+            <Button size="sm" variant="secondary" onClick={back.onClick}>
               <ArrowLeftIcon />
               {t("common.back")}
             </Button>

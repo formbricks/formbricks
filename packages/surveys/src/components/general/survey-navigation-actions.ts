@@ -2,7 +2,7 @@ import type { Dispatch, StateUpdater } from "preact/hooks";
 import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
-import { getNotShownElementIds } from "@formbricks/types/surveys/not-shown";
+import { getNotShownElementIds } from "@formbricks/types/surveys/not-shown-record";
 import { dropAnswers } from "@formbricks/types/surveys/show-if";
 import { advanceFromBlock } from "@/lib/block-flow";
 import { raiseLowQualityFlag } from "@/lib/low-quality-flag";
@@ -12,7 +12,7 @@ import {
   buildNotShownRecord,
   mergeSubmittedAnswers,
 } from "@/lib/not-shown-record";
-import { saveSurveyProgress } from "@/lib/offline-storage";
+import { type SerializedSurveyState, saveSurveyProgress } from "@/lib/offline-storage";
 import { type TPreselectionState, recordSubmit, undoSubmit } from "@/lib/preselection-state";
 import { useResponseProvenance } from "@/lib/response-provenance";
 import { ResponseQueue } from "@/lib/response-queue";
@@ -28,6 +28,22 @@ import type { useSurveyRecallValues } from "./survey-recall-values";
 import type { useSurveyResponseActions } from "./survey-response-actions";
 import type { MutableRef } from "./survey-runtime-types";
 import type { useSurveyStartState } from "./survey-start-state";
+
+/** What saved progress keeps of the state, including a response ID's unproven owner (ENG-6864). */
+export const getProgressSnapshot = (
+  surveyState: SurveyState | null | undefined,
+  surveyId: string
+): SerializedSurveyState => ({
+  responseId: surveyState?.responseId ?? null,
+  displayId: surveyState?.displayId ?? null,
+  surveyId,
+  singleUseId: surveyState?.singleUseId ?? null,
+  userId: surveyState?.userId ?? null,
+  contactId: surveyState?.contactId ?? null,
+  responseAcc: surveyState?.responseAcc ?? { finished: false, data: {}, ttc: {}, variables: {} },
+  ...(surveyState?.responseOwnerUnproven ? { ownerUnproven: true } : {}),
+  ownerTracked: true,
+});
 
 type TCreateSurveyNavigationActionsInputs = Readonly<{
   readonly survey: SurveyContainerProps["survey"];
@@ -256,15 +272,7 @@ export function createSurveyNavigationActions(inputs: TCreateSurveyNavigationAct
         preselections: preselectionRef.current,
         selectedLanguage,
         webSurveyMeta: getWebSurveyMeta(),
-        surveyStateSnapshot: {
-          responseId: surveyState?.responseId ?? null,
-          displayId: surveyState?.displayId ?? null,
-          surveyId: survey.id,
-          singleUseId: surveyState?.singleUseId ?? null,
-          userId: surveyState?.userId ?? null,
-          contactId: surveyState?.contactId ?? null,
-          responseAcc: surveyState?.responseAcc ?? { finished: false, data: {}, ttc: {}, variables: {} },
-        },
+        surveyStateSnapshot: getProgressSnapshot(surveyState, survey.id),
         updatedAt: Date.now(),
       });
     }

@@ -1,5 +1,5 @@
-import { type MockRedisClient, createMockRedisClient } from "./__mocks__/service-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { type MockRedisClient, createMockRedisClient, mockOrigin } from "./__mocks__/service-setup";
+import { beforeEach, describe, expect, test } from "vitest";
 import { CacheService, MAX_COALESCED_FILLS } from "./service";
 import type { RedisClient } from "./types/client";
 import type { CacheKey } from "./types/keys";
@@ -34,7 +34,7 @@ describe("CacheService", () => {
     test("runs the origin once for a burst of misses on one key and gives every caller the value", async () => {
       const key = "test:burst" as CacheKey;
       const origin = deferred<{ data: string }>();
-      const fn = vi.fn(() => origin.promise);
+      const fn = mockOrigin(origin.promise);
       mockRedis.get.mockResolvedValue(null);
 
       const calls = Array.from({ length: BURST }, () => cacheService.withCache(fn, key, 60000));
@@ -68,7 +68,7 @@ describe("CacheService", () => {
 
     test("does not coalesce different keys", async () => {
       mockRedis.get.mockResolvedValue(null);
-      const fn = vi.fn().mockResolvedValue({ data: "fresh" });
+      const fn = mockOrigin({ data: "fresh" });
 
       await Promise.all([
         cacheService.withCache(fn, "test:tenant-a" as CacheKey, 60000),
@@ -81,8 +81,8 @@ describe("CacheService", () => {
     test("shares the fill's failure with joining callers instead of sending them to the origin", async () => {
       const key = "test:failing" as CacheKey;
       const leader = deferred<{ data: string }>();
-      const leaderFn = vi.fn(() => leader.promise);
-      const joinerFn = vi.fn().mockResolvedValue({ data: "joiner's own" });
+      const leaderFn = mockOrigin(leader.promise);
+      const joinerFn = mockOrigin({ data: "joiner's own" });
       mockRedis.get.mockResolvedValue(null);
 
       const leaderCall = cacheService.withCache(leaderFn, key, 60000);
@@ -101,7 +101,7 @@ describe("CacheService", () => {
     test("lets a joining caller compute its own value when the fill's value cannot be copied", async () => {
       const key = "test:uncopyable" as CacheKey;
       const leader = deferred<{ count: bigint }>();
-      const joinerFn = vi.fn().mockResolvedValue({ count: 1 });
+      const joinerFn = mockOrigin({ count: 1 });
       mockRedis.get.mockResolvedValue(null);
 
       const leaderCall = cacheService.withCache(() => leader.promise, key, 60000);
@@ -118,7 +118,7 @@ describe("CacheService", () => {
       const otherReplica = new CacheService(mockRedis as unknown as RedisClient);
       const key = "test:two-replicas" as CacheKey;
       const origin = deferred<{ data: string }>();
-      const fn = vi.fn(() => origin.promise);
+      const fn = mockOrigin(origin.promise);
       mockRedis.get.mockResolvedValue(null);
 
       const calls = Array.from({ length: BURST }, (_, index) =>
@@ -133,7 +133,7 @@ describe("CacheService", () => {
 
     test("forgets a finished fill, so a later miss runs the origin again", async () => {
       const key = "test:sequential" as CacheKey;
-      const fn = vi.fn().mockResolvedValue({ data: "fresh" });
+      const fn = mockOrigin({ data: "fresh" });
       mockRedis.get.mockResolvedValue(null);
 
       await cacheService.withCache(fn, key, 60000);
@@ -144,7 +144,7 @@ describe("CacheService", () => {
 
     test("forgets a failed fill, so a later miss runs the origin again", async () => {
       const key = "test:failed-then-retried" as CacheKey;
-      const fn = vi.fn().mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({ data: "fresh" });
+      const fn = mockOrigin({ data: "fresh" }).mockRejectedValueOnce(new Error("boom"));
       mockRedis.get.mockResolvedValue(null);
 
       await expect(cacheService.withCache(fn, key, 60000)).rejects.toThrow("boom");
@@ -155,7 +155,7 @@ describe("CacheService", () => {
     test("coalesces when the cache read fails, and still returns the fresh value", async () => {
       const key = "test:redis-get-failing" as CacheKey;
       const origin = deferred<{ data: string }>();
-      const fn = vi.fn(() => origin.promise);
+      const fn = mockOrigin(origin.promise);
       mockRedis.get.mockRejectedValue(new Error("Redis connection failed"));
 
       const calls = Array.from({ length: BURST }, () => cacheService.withCache(fn, key, 60000));
@@ -169,7 +169,7 @@ describe("CacheService", () => {
     test("runs the origin once for a burst of nullable misses and gives every caller the null", async () => {
       const key = "test:nullable-burst" as CacheKey;
       const origin = deferred<{ id: string } | null>();
-      const fn = vi.fn(() => origin.promise);
+      const fn = mockOrigin(origin.promise);
       mockRedis.get.mockResolvedValue(null);
 
       const calls = Array.from({ length: BURST }, () => cacheService.withCacheNullable(fn, key, 60000));
@@ -184,7 +184,7 @@ describe("CacheService", () => {
     test("does not join a withCache fill to a withCacheNullable fill of the same key", async () => {
       const key = "test:both-wire-formats" as CacheKey;
       const plain = deferred<{ data: string }>();
-      const nullableFn = vi.fn().mockResolvedValue(null);
+      const nullableFn = mockOrigin(null);
       mockRedis.get.mockResolvedValue(null);
 
       const plainCall = cacheService.withCache(() => plain.promise, key, 60000);
@@ -205,7 +205,7 @@ describe("CacheService", () => {
       );
       await settle();
 
-      const fn = vi.fn().mockResolvedValue({ data: "fresh" });
+      const fn = mockOrigin({ data: "fresh" });
       await Promise.all([
         cacheService.withCache(fn, "test:over-the-cap" as CacheKey, 60000),
         cacheService.withCache(fn, "test:over-the-cap" as CacheKey, 60000),
@@ -218,7 +218,7 @@ describe("CacheService", () => {
 
     test("does not coalesce when the cache is bypassed", async () => {
       mockRedis.isReady = false;
-      const fn = vi.fn().mockResolvedValue({ data: "fresh" });
+      const fn = mockOrigin({ data: "fresh" });
 
       await Promise.all([
         cacheService.withCache(fn, "test:bypassed" as CacheKey, 60000),

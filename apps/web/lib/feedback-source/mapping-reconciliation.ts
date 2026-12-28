@@ -81,15 +81,15 @@ const classifyStoredMappings = (
   return { removed, unmappable, retyped };
 };
 
-/** Supported elements of this survey that no stored row covers yet. */
+/** Supported elements of this survey that no stored row covers yet, without those mapped only when picked. */
 const collectUnmappedElements = (
   surveyMappings: TMappingElementId[],
-  supportedHubFieldTypes: TSurveyElementIndex["supportedHubFieldTypes"]
+  { supportedHubFieldTypes, pickedOnly }: TSurveyElementIndex
 ): TMappingHubFieldType[] => {
   const mappedElementIds = new Set(surveyMappings.map((mapping) => mapping.elementId));
 
   return [...supportedHubFieldTypes]
-    .filter(([elementId]) => !mappedElementIds.has(elementId))
+    .filter(([elementId]) => !mappedElementIds.has(elementId) && !pickedOnly.has(elementId))
     .map(([elementId, hubFieldType]) => ({ elementId, hubFieldType }));
 };
 
@@ -168,10 +168,7 @@ export const reconcileMappingsAgainstSurvey = (
   const elementIndex = indexSurveyElements(blocks);
 
   const classified = classifyStoredMappings(surveyMappings, elementIndex);
-  const toCreate =
-    elementScope === "all"
-      ? collectUnmappedElements(surveyMappings, elementIndex.supportedHubFieldTypes)
-      : [];
+  const toCreate = elementScope === "all" ? collectUnmappedElements(surveyMappings, elementIndex) : [];
 
   return {
     toCreate,

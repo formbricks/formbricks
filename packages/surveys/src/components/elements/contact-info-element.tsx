@@ -73,21 +73,18 @@ export function ContactInfoElement({
     {
       id: "firstName",
       label: getLocalizedValue(element.firstName.placeholder, languageCode),
-      placeholder: getLocalizedValue(element.firstName.placeholder, languageCode),
       required: element.firstName.required,
       show: element.firstName.show,
     },
     {
       id: "lastName",
       label: getLocalizedValue(element.lastName.placeholder, languageCode),
-      placeholder: getLocalizedValue(element.lastName.placeholder, languageCode),
       required: element.lastName.required,
       show: element.lastName.show,
     },
     {
       id: "email",
       label: getLocalizedValue(element.email.placeholder, languageCode),
-      placeholder: getLocalizedValue(element.email.placeholder, languageCode),
       required: element.email.required,
       show: element.email.show,
       type: "email",
@@ -95,7 +92,6 @@ export function ContactInfoElement({
     {
       id: "phone",
       label: getLocalizedValue(element.phone.placeholder, languageCode),
-      placeholder: getLocalizedValue(element.phone.placeholder, languageCode),
       required: element.phone.required,
       show: element.phone.show,
       type: "tel",
@@ -103,7 +99,6 @@ export function ContactInfoElement({
     {
       id: "company",
       label: getLocalizedValue(element.company.placeholder, languageCode),
-      placeholder: getLocalizedValue(element.company.placeholder, languageCode),
       required: element.company.required,
       show: element.company.show,
     },

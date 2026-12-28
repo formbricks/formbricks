@@ -104,6 +104,10 @@
       "message": "Twoja odpowiedź nie mogła zostać wysłana i nie można ponowić próby. Skontaktuj się z właścicielem ankiety, jeśli to się powtarza.",
       "title": "Twoja odpowiedź nie mogła zostać wysłana."
     },
+    "survey_closed": {
+      "message": "Ankieta została wstrzymana, zamknięta lub udostępniona tylko zaproszonym osobom, zanim zebrano wszystkie odpowiedzi, więc ostatnie odpowiedzi nie zostały zapisane. Tylko właściciel ankiety może ją ponownie otworzyć.",
+      "title": "Ta ankieta nie przyjmuje już odpowiedzi."
+    },
     "value_must_contain": "Wartość musi zawierać {value}",
     "value_must_equal": "Wartość musi być równa {value}",
     "value_must_not_contain": "Wartość nie może zawierać {value}",

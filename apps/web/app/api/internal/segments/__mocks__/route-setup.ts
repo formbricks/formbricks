@@ -1,17 +1,20 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import { NextRequest } from "next/server";
 import { beforeEach, vi } from "vitest";
 import { POST as resetSurveySegment } from "@/app/api/internal/surveys/[surveyId]/segment/resets/route";
 import { PUT as attachSurveySegment } from "@/app/api/internal/surveys/[surveyId]/segment/route";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { buildWritableSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { POST as copySegment } from "../[segmentId]/copies/route";
 import { DELETE, PATCH } from "../[segmentId]/route";
 import { POST } from "../route";
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<TApplyRateLimitStub>(),
   queueAuditEvent: vi.fn(),
   capturePostHogEvent: vi.fn(),
   getIsContactsEnabled: vi.fn(),
@@ -142,7 +145,14 @@ const DATE = new Date("2026-10-01T10:00:00.000Z");
 export const HIDDEN_FILTERS_MESSAGE = "Segment filters reference a survey you don't have access to";
 
 export const visibleWhere = { OR: [{ visibility: "workspace" }, { ownerId: USER_ID }] };
-export const memberActor = { enforced: true, isOrganizationAdmin: false, kind: "user", userId: USER_ID };
+export const memberActor: TSurveyActorContext = {
+  enforced: true,
+  isOrganizationAdmin: false,
+  kind: "user",
+  userId: USER_ID,
+};
+/** What a connected survey is looked up with: seeing it is not enough, the caller must be able to edit it. */
+export const writableWhere = buildWritableSurveyWhere(memberActor);
 
 /** A filter tree the shared schema takes: one attribute filter. */
 export const FILTERS = [

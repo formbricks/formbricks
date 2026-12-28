@@ -73,6 +73,33 @@ describe("reconcileMappingsAgainstSurvey", () => {
     }
   );
 
+  describe("form fields", () => {
+    const text = { id: "el-text", type: "openText" };
+    const form = (...ids: string[]) => ({
+      id: "form",
+      type: "formFields",
+      fields: ids.map((id) => ({ id })),
+    });
+
+    test("an `all` source does not start sending a form that was added", () => {
+      const result = reconcileMappingsAgainstSurvey(
+        [mapping("el-text", "text")],
+        buildBlocks([text, form("company"), { id: "el-nps", type: "nps" }]),
+        SURVEY_ID,
+        "all"
+      );
+      expect(result.toCreate.map(({ elementId }) => elementId)).toEqual(["el-nps"]);
+    });
+
+    test("a picked field stays until it is deleted from the form", () => {
+      const mapped = [mapping("el-text", "text"), mapping("form.company", "text")];
+      const reconcile = (...ids: string[]) =>
+        reconcileMappingsAgainstSurvey(mapped, buildBlocks([text, form(...ids)]), SURVEY_ID, "all");
+      expect(reconcile("company", "seats")).toEqual({ toCreate: [], toDelete: [], toUpdate: [] });
+      expect(reconcile("seats").toDelete).toEqual(["form.company"]);
+    });
+  });
+
   // The elementScope gate. A newly added question is indistinguishable from one the operator
   // deliberately excluded, so the answer comes from what they selected when the source was saved.
   describe("elementScope gate on newly added questions", () => {

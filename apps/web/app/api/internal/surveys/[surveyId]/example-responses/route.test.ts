@@ -1,3 +1,4 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
@@ -14,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   can: vi.fn(),
   getSession: vi.fn(),
   queueAuditEvent: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<TApplyRateLimitStub>(),
   getSurvey: vi.fn(),
   getOrganizationIdFromSurveyId: vi.fn(),
   getWorkspaceIdFromSurveyId: vi.fn(),

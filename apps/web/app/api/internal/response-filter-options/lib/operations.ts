@@ -6,6 +6,7 @@ import { successResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getResponseFilteringValues } from "@/lib/response/service";
 import { getTagsByWorkspaceId } from "@/lib/tag/service";
+import { getSurveyDistributionOptions } from "@/modules/distributions/lib/response-distribution";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
 import { getOrganizationBilling } from "@/modules/survey/lib/survey";
@@ -41,10 +42,11 @@ export async function getResponseFilterOptionsOperation({
     if (!organizationBilling) throw new ResourceNotFoundError("Organization", scope.organizationId);
 
     const isQuotasAllowed = await getIsQuotasEnabled(scope.organizationId);
-    const [tags, values, quotas] = await Promise.all([
+    const [tags, values, quotas, distributions] = await Promise.all([
       getTagsByWorkspaceId(scope.workspaceId),
       getResponseFilteringValues(surveyId),
       isQuotasAllowed ? getQuotas(surveyId) : [],
+      getSurveyDistributionOptions(surveyId),
     ]);
 
     return successResponse(
@@ -55,6 +57,7 @@ export async function getResponseFilterOptionsOperation({
         reservedValues: values.reservedValues,
         variableValues: values.variableValues,
         quotas,
+        distributions,
       }),
       { requestId, cache: "private, no-store" }
     );

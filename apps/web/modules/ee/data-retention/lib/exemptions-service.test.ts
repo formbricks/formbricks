@@ -77,7 +77,19 @@ describe("exemption reads", () => {
     expect(text).toContain('OR "s"."ownerId" = ?');
     expect(text).toContain('(e."created_at", e."id") < (?, ?)');
     expect(text).toContain('ORDER BY e."created_at" DESC, e."id" DESC LIMIT ?');
-    expect(values).toEqual([ORG_ID, NOW, "clwsp1", "clwsp2", USER_ID, new Date(cursor.value), cursor.id, 11]);
+    expect(values).toEqual([
+      ORG_ID,
+      NOW,
+      "clwsp1",
+      "clwsp2",
+      // The survey's owner, a collaborator by name, and a collaborator through a team.
+      USER_ID,
+      USER_ID,
+      USER_ID,
+      new Date(cursor.value),
+      cursor.id,
+      11,
+    ]);
   });
 
   test("finds one exemption of the organisation with no survey filter for owners and managers", async () => {

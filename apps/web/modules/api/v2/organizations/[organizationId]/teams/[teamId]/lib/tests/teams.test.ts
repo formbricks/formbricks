@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -36,10 +36,8 @@ describe("Teams Lib", () => {
     test("returns the team when found", async () => {
       vi.mocked(prisma.team.findUnique, { partial: true }).mockResolvedValueOnce(mockTeam);
       const result = await getTeam("org456", "team123");
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual(mockTeam);
-      }
+      assert.isTrue(result.ok);
+      expect(result.data).toEqual(mockTeam);
       expect(prisma.team.findUnique).toHaveBeenCalledWith({
         where: { id: "team123", organizationId: "org456" },
       });
@@ -48,22 +46,18 @@ describe("Teams Lib", () => {
     test("returns a not_found error when team is missing", async () => {
       vi.mocked(prisma.team.findUnique).mockResolvedValueOnce(null);
       const result = await getTeam("org456", "team123");
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          type: "not_found",
-          details: [{ field: "team", issue: "not found" }],
-        });
-      }
+      assert.isFalse(result.ok);
+      expect(result.error).toEqual({
+        type: "not_found",
+        details: [{ field: "team", issue: "not found" }],
+      });
     });
 
     test("returns an internal_server_error when prisma throws", async () => {
       vi.mocked(prisma.team.findUnique).mockRejectedValueOnce(new Error("DB error"));
       const result = await getTeam("org456", "team123");
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toHaveProperty("type", "internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error).toHaveProperty("type", "internal_server_error");
     });
   });
 
@@ -75,11 +69,9 @@ describe("Teams Lib", () => {
         where: { id: "team123", organizationId: "org456" },
         include: { workspaceTeams: { select: { workspaceId: true } } },
       });
-      expect(result.ok).toBe(true);
+      assert.isTrue(result.ok);
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({ teamIds: ["team123"] });
-      if (result.ok) {
-        expect(result.data).toEqual(mockTeam);
-      }
+      expect(result.data).toEqual(mockTeam);
     });
 
     test("returns not_found error on known prisma error", async () => {
@@ -91,22 +83,18 @@ describe("Teams Lib", () => {
         })
       );
       const result = await deleteTeam("org456", "team123");
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          type: "not_found",
-          details: [{ field: "team", issue: "not found" }],
-        });
-      }
+      assert.isFalse(result.ok);
+      expect(result.error).toEqual({
+        type: "not_found",
+        details: [{ field: "team", issue: "not found" }],
+      });
     });
 
     test("returns internal_server_error on exception", async () => {
       vi.mocked(prisma.team.delete).mockRejectedValueOnce(new Error("Delete failed"));
       const result = await deleteTeam("org456", "team123");
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("internal_server_error");
     });
   });
 
@@ -122,11 +110,9 @@ describe("Teams Lib", () => {
         data: updateInput,
         include: { workspaceTeams: { select: { workspaceId: true } } },
       });
-      expect(result.ok).toBe(true);
+      assert.isTrue(result.ok);
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({ teamIds: ["team123"] });
-      if (result.ok) {
-        expect(result.data).toEqual(updatedTeam);
-      }
+      expect(result.data).toEqual(updatedTeam);
     });
 
     test("returns not_found error when update fails due to missing team", async () => {
@@ -138,22 +124,18 @@ describe("Teams Lib", () => {
         })
       );
       const result = await updateTeam("org456", "team123", updateInput);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          type: "not_found",
-          details: [{ field: "team", issue: "not found" }],
-        });
-      }
+      assert.isFalse(result.ok);
+      expect(result.error).toEqual({
+        type: "not_found",
+        details: [{ field: "team", issue: "not found" }],
+      });
     });
 
     test("returns internal_server_error on generic exception", async () => {
       vi.mocked(prisma.team.update).mockRejectedValueOnce(new Error("Update failed"));
       const result = await updateTeam("org456", "team123", updateInput);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("internal_server_error");
     });
   });
 });

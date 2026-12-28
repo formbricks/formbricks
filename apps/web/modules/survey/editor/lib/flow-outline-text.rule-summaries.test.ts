@@ -262,3 +262,43 @@ describe("describeBlockCounts (ENG-6969 T15)", () => {
     expect(describeBlockCounts({ elementCount: 1, ruleCount: 0 }, count)).toBe("count_questions:1");
   });
 });
+
+describe("a condition on one field of a form", () => {
+  const formSurvey = {
+    ...surveyFlowFixture,
+    blocks: [
+      {
+        id: "block",
+        name: "Block 1",
+        elements: [
+          {
+            id: "form",
+            type: "formFields",
+            code: "q1",
+            headline: { default: "Your account" },
+            required: false,
+            fields: [{ id: "name", inputType: "text", required: false, label: { default: "Full name" } }],
+          },
+        ],
+      },
+    ],
+  } as unknown as typeof surveyFlowFixture;
+
+  const conditions = (fieldId: string): TConditionGroup => ({
+    id: "group",
+    connector: "and",
+    conditions: [
+      {
+        id: "condition",
+        leftOperand: { type: "element", value: "form", meta: { fieldId } },
+        operator: "contains",
+        rightOperand: { type: "static", value: "Ada" },
+      },
+    ],
+  });
+
+  test("names the question and the field, and a deleted field by its id", () => {
+    expect(describeConditionGroup(conditions("name"), formSurvey, t)).toBe("“q1” Full name contains “Ada”");
+    expect(describeConditionGroup(conditions("gone"), formSurvey, t)).toContain("“q1” gone");
+  });
+});

@@ -40,6 +40,8 @@ function createQueryData(): { pages: TSurveyListPage[]; pageParams: (string | nu
             singleUse: null,
             visibility: "workspace",
             owner: { name: "Test User" },
+            collaborators: null,
+            collaboratorPermission: null,
             access: { via: "workspace", canManageVisibility: false },
           },
         ],

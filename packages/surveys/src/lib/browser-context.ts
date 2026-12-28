@@ -1,9 +1,9 @@
 import {
   type TResponseCoordinates,
-  type TResponseUpdate,
   normalizeCoordinates,
   normalizeCountryCode,
-} from "@formbricks/types/responses";
+} from "@formbricks/types/response-location";
+import type { TResponseUpdate } from "@formbricks/types/responses";
 import type { TVisitSnapshot } from "@formbricks/types/show-conditions";
 import { type TVisitUtm, UTM_PARAMS, VISIT_URLS_SEPARATOR, readUtmParams } from "@formbricks/types/visit";
 
@@ -61,6 +61,13 @@ const readCount = (read: () => number | null | undefined): number | undefined =>
     return undefined;
   }
 };
+
+/**
+ * The page's `source` link parameter, read on its own for the display of a distribution's link: a Social
+ * post's network, so its opens split by network like its responses (`meta.source`).
+ */
+export const readSourceParam = (): string | undefined =>
+  readString(() => new URL(window.location.href).searchParams.get("source"));
 
 /** Drops the keys that resolved to `undefined` so they are absent from the JSON, not present-and-null. */
 const compact = (meta: Record<string, string | number | undefined>): TWebSurveyMeta =>

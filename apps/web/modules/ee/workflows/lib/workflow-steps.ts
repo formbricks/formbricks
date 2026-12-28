@@ -126,6 +126,7 @@ export const createDefaultWorkflowStep = (
         actionType: WORKFLOW_ACTIONS.CREATE_INVITE,
         config: {
           surveyId: "",
+          distributionId: "",
           embeddedData: [],
           contact: null,
           onContactNotFound: "reject",

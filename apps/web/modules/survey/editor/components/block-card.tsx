@@ -16,6 +16,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { TI18nString } from "@formbricks/types/i18n";
+import type { TSurveyQuota } from "@formbricks/types/quota";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
@@ -40,6 +41,7 @@ import { DateElementForm } from "@/modules/survey/editor/components/date-element
 import { EditorCardMenu } from "@/modules/survey/editor/components/editor-card-menu";
 import { useEditorIssues } from "@/modules/survey/editor/components/editor-issues-context";
 import { FileUploadElementForm } from "@/modules/survey/editor/components/file-upload-element-form";
+import { FormFieldsElementForm } from "@/modules/survey/editor/components/form-fields-element-form";
 import { MatrixElementForm } from "@/modules/survey/editor/components/matrix-element-form";
 import { MultipleChoiceElementForm } from "@/modules/survey/editor/components/multiple-choice-element-form";
 import { NPSElementForm } from "@/modules/survey/editor/components/nps-element-form";
@@ -75,6 +77,8 @@ interface BlockCardProps {
   /** The survey as last saved. The published lock is read from it, not from the working copy. */
   persistedSurvey: TSurvey;
   responseCount: number;
+  /** The survey's quotas: a form field one of them tests cannot be deleted. */
+  quotas: TSurveyQuota[];
   workspace: TWorkspaceWithoutCustomCss;
   block: TSurveyBlock;
   blockIdx: number;
@@ -133,6 +137,7 @@ const BlockCardComponent = ({
   localSurvey,
   persistedSurvey,
   responseCount,
+  quotas,
   workspace,
   block,
   blockIdx,
@@ -265,6 +270,7 @@ const BlockCardComponent = ({
     locale,
     isStorageConfigured,
     isExternalUrlsAllowed,
+    quotas,
     lock: getElementLock(persistedSurvey, element.id, unlockedOptionTexts),
     // The Hide quick action on options, rows and columns (ENG-6949). Read only by the forms with options.
     onSetOptionHidden: ((listKey, optionId, hidden) =>
@@ -276,6 +282,7 @@ const BlockCardComponent = ({
   // Element form components mapped by type
   const elementFormMap = {
     [TSurveyElementTypeEnum.OpenText]: OpenElementForm,
+    [TSurveyElementTypeEnum.FormFields]: FormFieldsElementForm,
     [TSurveyElementTypeEnum.MultipleChoiceSingle]: MultipleChoiceElementForm,
     [TSurveyElementTypeEnum.MultipleChoiceMulti]: MultipleChoiceElementForm,
     [TSurveyElementTypeEnum.NPS]: NPSElementForm,
@@ -605,6 +612,7 @@ const BlockCardComponent = ({
                                   moveElementToBlock={moveElementToBlock}
                                   cardType="element"
                                   isCxMode={isCxMode}
+                                  quotas={quotas}
                                 />
                               </div>
                             </div>

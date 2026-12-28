@@ -132,8 +132,10 @@ export const ZResponse = z.object({
   // that surfaces coercion failures in the UI.
   // `notShown` (ENG-6936) is left out for the same reason: v1/v2 payloads stay as they were, and the
   // global omit keeps it off every read without a `select`. `calBookings` likewise, and `inviteId`
-  // (ADR 0079 keeps the invite out of v1 and v2).
-}) satisfies z.ZodType<Omit<Response, "ingestFlags" | "notShown" | "calBookings" | "inviteId">>;
+  // (ADR 0079 keeps the invite out of v1 and v2), and `distributionId` (ADR 0113).
+}) satisfies z.ZodType<
+  Omit<Response, "ingestFlags" | "notShown" | "calBookings" | "inviteId" | "distributionId">
+>;
 
 ZResponse.meta({
   id: "response",

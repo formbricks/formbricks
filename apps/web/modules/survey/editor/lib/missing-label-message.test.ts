@@ -183,6 +183,11 @@ describe("describeMissingLabelIssue", () => {
     [["imageAltText"], "workspace.surveys.edit.image_alt_text"],
     [["rows", 0], `common.row_n ${JSON.stringify({ n: 1 })}`],
     [["columns", 1], `common.column_n ${JSON.stringify({ n: 2 })}`],
+    [["fields", 1, "label"], `common.form_field_n ${JSON.stringify({ n: 2 })}`],
+    [
+      ["fields", 1, "placeholder"],
+      `common.field_placeholder ${JSON.stringify({ field: `common.form_field_n ${JSON.stringify({ n: 2 })}` })}`,
+    ],
     [
       ["addressline1"],
       `workspace.surveys.edit.missing_label.subfield_label ${JSON.stringify({ field: "workspace.surveys.edit.address_line_1" })}`,

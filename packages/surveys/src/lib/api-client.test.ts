@@ -140,6 +140,22 @@ describe("ApiClient", () => {
       expect(sentJsonBody(init)).toMatchObject({ finished: false, markLowQuality: true });
     });
 
+    test("sends the distribution with the update (ADR 0113)", async () => {
+      vi.mocked(globalThis.fetch).mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ ok: true, data: {} }),
+      } as unknown as Response);
+
+      await client.updateResponse({
+        responseId: "resp123",
+        finished: false,
+        distributionId: "link0000000000000000001",
+      });
+
+      const [, init] = vi.mocked(globalThis.fetch).mock.calls[0];
+      expect(sentJsonBody(init)).toMatchObject({ distributionId: "link0000000000000000001" });
+    });
+
     test("sends the whole not-shown record with the update (ENG-6936)", async () => {
       vi.mocked(globalThis.fetch).mockResolvedValueOnce({
         ok: true,
@@ -251,6 +267,7 @@ describe("ApiClient", () => {
           surveyId: "survey123",
           elementId: "element123",
           pinAuthToken: "pin-token",
+          distributionId: "link0000000000000000001",
           singleUseId: "su-1",
           url: "https://example.com/s/survey123?suId=su-1",
         }
@@ -259,6 +276,7 @@ describe("ApiClient", () => {
       const requestInit = vi.mocked(globalThis.fetch).mock.calls[0][1] as RequestInit;
       expect(JSON.parse(requestInit.body as string)).toMatchObject({
         pinAuthToken: "pin-token",
+        distributionId: "link0000000000000000001",
         singleUseId: "su-1",
         url: "https://example.com/s/survey123?suId=su-1",
       });

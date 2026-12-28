@@ -5,7 +5,7 @@ export type TSurveyVisibilityImpact = Readonly<{ memberCount: number; responseCo
 
 /**
  * The numbers the confirmation dialogues show (contract §3): the people other than the owner and the
- * organization's owners and managers who can see the survey through the workspace — who would lose
+ * organization's owners and managers and its collaborators who can see the survey through the workspace — who would lose
  * access by restricting it, or gain it by sharing it — and the survey's responses.
  *
  * Membership through a team only counts for a non-billing member of the organization, mirroring the
@@ -22,6 +22,26 @@ export const getSurveyVisibilityImpact = async (
         teamUsers: { some: { team: { workspaceTeams: { some: { workspaceId: survey.workspaceId } } } } },
         isActive: true,
         memberships: { some: { organizationId, role: "member" } },
+        // A collaborator keeps access either way (ADR-0117).
+        NOT: {
+          OR: [
+            { surveyCollaborations: { some: { surveyId: survey.id } } },
+            {
+              teamUsers: {
+                some: {
+                  team: {
+                    workspaceTeams: {
+                      some: {
+                        workspaceId: survey.workspaceId,
+                        surveyCollaborators: { some: { surveyId: survey.id } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          ],
+        },
       },
     }),
     prisma.response.count({ where: { surveyId: survey.id } }),

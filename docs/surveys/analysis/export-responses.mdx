@@ -105,7 +105,7 @@ As a guide, with **Text only** or **Code only**:
 | 100 | about 10,000 |
 | 300 | about 3,300 |
 
-With **Text and code**, halve those numbers. The columns are one per question, one per option of a multi-select, one per matrix row, and the response columns such as timestamp, tags and metadata.
+With **Text and code**, halve those numbers. The columns are one per question, one per option of a multi-select, one per matrix row, one per form field, and the response columns such as timestamp, tags and metadata.
 
 When a selection is over the limit, the **Excel** option is greyed out, the modal says "Excel is off for this export: the file would hold N cells, more than the 1,000,000 an Excel file can", and the export button stays off. A button switches the format for you. If your settings produce a zip, it reads **Export as a zip of CSV files**, which we recommend. Otherwise it reads **Export as CSV**. CSV and zip exports have no size limit. You can also narrow the filter until the selection fits.
 
@@ -116,7 +116,7 @@ When a selection is over the limit, the **Excel** option is greyed out, the moda
 ### What the columns hold
 
 - The first columns are `response_id`, `language` and `outcome`. The other response columns follow if you included them.
-- Each question has a column named by its question code. A matrix has one column per row, named `<code>_<row code>`.
+- Each question has a column named by its question code. A matrix has one column per row, named `<code>_<row code>`. A [Form fields](/surveys/question-type/form-fields) question has one column per field, named by its field code, such as `q5_1`.
 - A **single-select** or **picture selection** question has one cell with the answer code. If the question has an **Other** option, the text typed into it goes to `<code>_text`.
 - A **multi-select** question has one column per option, named `<code>_<answer code>`. A cell is `1` when the option was chosen, `0` when the question was answered without it, and blank when the question was not answered or not shown, or when [show if](/surveys/general-features/show-if#show-if-on-options) did not offer the option to the respondent. A multi-select picture selection follows the same rule. Responses from before Formbricks 6.2 don't record what was not shown and keep `0`. Options added after the survey was published also get `0` for earlier responses that answered the question.
 - With **Split multi-select into 1/0 columns** unticked, a multi-select question is one column named by its question code. The cell lists the chosen answer codes in option order, separated by `; `, for example `1; 4`. In the text data it lists the answers as given, and an Other answer as its text. Its Other text keeps its own `<code>_<answer code>_text` column.

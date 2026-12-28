@@ -1,27 +1,28 @@
 "use client";
 
-import { BellRing, Eye, ListRestart, RefreshCcwIcon, SquarePenIcon } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { BellRing, Eye, LinkIcon, ListRestart, RefreshCcwIcon, SquarePenIcon } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { TSegment } from "@formbricks/types/segment";
-import { TUser } from "@formbricks/types/user";
 import { useWorkspaceContext } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { useResponseFilter } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/response-filter-context";
 import { SuccessMessage } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/SuccessMessage";
-import { ShareSurveyModal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/share-survey-modal";
+import { AppSurveyDialog } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/app-survey/app-survey-dialog";
 import { SurveyStatusAction } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/SurveyStatusAction";
 import { useSurvey } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/context/survey-context";
 import { getAIUnavailableMessage } from "@/lib/ai/availability";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
-import type { TFeatureAccess } from "@/modules/entitlements/lib/feature-access-types";
+import { useIsSurveyLinkPaused } from "@/modules/distributions/hooks/use-distributions";
+import { getDistributionsPath } from "@/modules/distributions/lib/paths";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
-import { useSingleUseId } from "@/modules/survey/hooks/useSingleUseId";
+import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
 import { getBrandKitCopyNotice } from "@/modules/survey/list/lib/brand-kit-notice";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
+import { getDistributionCopyNotice } from "@/modules/survey/list/lib/distribution-notice";
 import { AiGlyph, AiStatusLine } from "@/modules/ui/components/ai";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
@@ -32,44 +33,25 @@ import { generateExampleResponses, resetSurvey } from "../lib/api-client";
 interface SurveyAnalysisCTAProps {
   isReadOnly: boolean;
   canManage: boolean;
-  user: TUser;
   publicDomain: string;
   responseCount: number;
-  segments: TSegment[];
-  contactsAccess: TFeatureAccess;
-  isOwnerOrManager: boolean;
-  isFormbricksCloud: boolean;
-  isStorageConfigured: boolean;
   aiUnavailableReason: TAIUnavailableReason | null;
-}
-
-interface ModalState {
-  start: boolean;
-  share: boolean;
+  /** The Distributions tab, which is where the Distribute button leads, so it hides there. */
+  isOnDistributionsTab?: boolean;
 }
 
 export const SurveyAnalysisCTA = ({
   isReadOnly,
   canManage,
-  user,
   publicDomain,
   responseCount,
-  segments,
-  contactsAccess,
-  isOwnerOrManager,
-  isFormbricksCloud,
-  isStorageConfigured,
   aiUnavailableReason,
+  isOnDistributionsTab = false,
 }: Readonly<SurveyAnalysisCTAProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
-  const [modalState, setModalState] = useState<ModalState>({
-    start: searchParams.get("share") === "true",
-    share: false,
-  });
+  const [isAppSurveyDialogOpen, setIsAppSurveyDialogOpen] = useState(false);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -77,37 +59,26 @@ export const SurveyAnalysisCTA = ({
 
   const { workspace } = useWorkspaceContext();
   const { survey } = useSurvey();
-  const { refreshSingleUseId } = useSingleUseId(survey, isReadOnly);
   const { refreshAnalysisData } = useResponseFilter();
+  // The Survey link keeps the survey's ID (ADR 0114). While it takes only invites (a survey that had
+  // single-use links on) or is paused, its bare address opens nothing, so it is neither previewed nor
+  // copied here.
+  const surveyLinkUrl = getSurveyLinkUrl(publicDomain, survey.id);
+  const isSurveyLinkPaused = useIsSurveyLinkPaused(survey.id, {
+    enabled: survey.type === "link" && !survey.archivedAt,
+  });
+  let surveyLinkUnavailableReason: string | undefined;
+  if (survey.singleUse?.enabled) {
+    surveyLinkUnavailableReason = t("workspace.surveys.summary.survey_link_invite_only");
+  } else if (isSurveyLinkPaused) {
+    surveyLinkUnavailableReason = t("workspace.surveys.summary.survey_link_paused");
+  }
 
   const appSetupCompleted = survey.type === "app" && workspace.appSetupCompleted;
 
   // The generation is a long request tied to the tab, so a reload mid-run throws away the result the
   // user is waiting on and cannot cheaply ask for again.
   useBeforeUnloadPrompt(() => isGeneratingExamples);
-
-  // `?share=true` opens the start view (the publish flow adds it). Synced during render when it flips.
-  const shareParam = searchParams.get("share") === "true";
-  const [syncedShareParam, setSyncedShareParam] = useState(shareParam);
-  if (shareParam !== syncedShareParam) {
-    setSyncedShareParam(shareParam);
-    setModalState((prev) => ({ ...prev, start: shareParam }));
-  }
-
-  const handleShareModalToggle = (open: boolean) => {
-    const params = new URLSearchParams(globalThis.location.search);
-    const currentShareParam = params.get("share") === "true";
-
-    if (open && !currentShareParam) {
-      params.set("share", "true");
-      router.push(`${pathname}?${params.toString()}`);
-    } else if (!open && currentShareParam) {
-      params.delete("share");
-      router.push(`${pathname}?${params.toString()}`);
-    }
-
-    setModalState((prev) => ({ ...prev, start: open }));
-  };
 
   const duplicateSurveyAndRoute = async (surveyId: string) => {
     setLoading(true);
@@ -118,6 +89,8 @@ export const SurveyAnalysisCTA = ({
       if (customCssNotice) toast.error(customCssNotice, { duration: 8000 });
       const brandKitNotice = getBrandKitCopyNotice(copy, t);
       if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
+      const distributionNotice = getDistributionCopyNotice(copy, t);
+      if (distributionNotice) toast(distributionNotice, { duration: 8000 });
       router.push(`/workspaces/${workspace?.id}/surveys/${copy.id}/edit`);
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
@@ -126,21 +99,13 @@ export const SurveyAnalysisCTA = ({
     setLoading(false);
   };
 
-  const getPreviewUrl = async () => {
-    const surveyUrl = new URL(`${publicDomain}/s/${survey.id}`);
-
-    if (survey.singleUse?.enabled) {
-      const singleUseLinkParams = await refreshSingleUseId();
-      if (singleUseLinkParams) {
-        surveyUrl.searchParams.set("suId", singleUseLinkParams.suId);
-        if (singleUseLinkParams.suToken) {
-          surveyUrl.searchParams.set("suToken", singleUseLinkParams.suToken);
-        }
-      }
+  const handleCopySurveyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(surveyLinkUrl);
+      toast.success(t("common.copied_to_clipboard"));
+    } catch {
+      toast.error(t("common.something_went_wrong_please_try_again"));
     }
-
-    surveyUrl.searchParams.set("preview", "true");
-    return surveyUrl.toString();
   };
 
   const [isCautionDialogOpen, setIsCautionDialogOpen] = useState(false);
@@ -245,12 +210,21 @@ export const SurveyAnalysisCTA = ({
       isVisible: !isReadOnly && !survey.archivedAt,
     },
     {
+      icon: LinkIcon,
+      tooltip: t("common.copy_link"),
+      onClick: handleCopySurveyLink,
+      disabledReason: surveyLinkUnavailableReason,
+      isVisible: survey.type === "link" && !survey.archivedAt && survey.status !== "draft",
+    },
+    {
       icon: Eye,
       tooltip: t("common.preview"),
-      onClick: async () => {
-        const previewUrl = await getPreviewUrl();
-        window.open(previewUrl, "_blank", "noopener,noreferrer");
+      onClick: () => {
+        const previewUrl = new URL(surveyLinkUrl);
+        previewUrl.searchParams.set("preview", "true");
+        window.open(previewUrl.toString(), "_blank", "noopener,noreferrer");
       },
+      disabledReason: surveyLinkUnavailableReason,
       isVisible: survey.type === "link" && !survey.archivedAt,
     },
     {
@@ -291,37 +265,22 @@ export const SurveyAnalysisCTA = ({
       )}
 
       <IconBar actions={iconActions} />
-      {!survey.archivedAt && (
-        <Button
-          onClick={() => {
-            setModalState((prev) => ({ ...prev, share: true }));
-          }}>
-          {t("workspace.surveys.summary.share_survey")}
+      {/* A link survey is distributed from its Distributions tab; an app survey, which has none, shows how
+          it reaches people. */}
+      {!survey.archivedAt && survey.type === "link" && !isOnDistributionsTab && (
+        <Button asChild>
+          <Link href={getDistributionsPath(workspace?.id ?? "", survey.id)}>
+            {t("workspace.surveys.summary.share_survey")}
+          </Link>
         </Button>
       )}
-
-      {user && !survey.archivedAt && (
-        <ShareSurveyModal
-          survey={survey}
-          publicDomain={publicDomain}
-          open={modalState.start || modalState.share}
-          setOpen={(open) => {
-            if (!open) {
-              handleShareModalToggle(false);
-              setModalState((prev) => ({ ...prev, share: false }));
-            }
-          }}
-          user={user}
-          modalView={modalState.start ? "start" : "share"}
-          segments={segments}
-          contactsAccess={contactsAccess}
-          isOwnerOrManager={isOwnerOrManager}
-          isFormbricksCloud={isFormbricksCloud}
-          isReadOnly={isReadOnly}
-          canManage={canManage}
-          isStorageConfigured={isStorageConfigured}
-          workspaceCustomScripts={workspace.customHeadScripts}
-        />
+      {!survey.archivedAt && survey.type !== "link" && (
+        <>
+          <Button onClick={() => setIsAppSurveyDialogOpen(true)}>
+            {t("workspace.surveys.summary.share_survey")}
+          </Button>
+          <AppSurveyDialog open={isAppSurveyDialogOpen} setOpen={setIsAppSurveyDialogOpen} />
+        </>
       )}
       <SuccessMessage />
 

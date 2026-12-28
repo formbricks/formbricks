@@ -23,11 +23,16 @@ import { DEFAULT_POOL_ACQUIRE_TIMEOUT_MS, MAX_TIMER_MS, createPrismaPgAdapter } 
  * `Response.inviteId` (the survey invite whose link created the response, ADR 0094) is kept out of every
  * response payload until the reads that publish it are built (ADR 0079): v1 and v2 reads return every
  * column of a response, so without this they would grow a field on the day the column exists.
+ *
+ * `Response.distributionId` and `Display.distributionId` (the distribution a response or display came
+ * through, ADR 0113) stay out of v1 and v2 payloads for the same reason; v3 and the UI select them. So does
+ * `Display.source` (a Social post's network), which only the distribution numbers read.
  */
 export const PRISMA_GLOBAL_OMIT = {
   // Internal allocation history, selected explicitly by the survey editor and save paths.
   survey: { highestQuestionNumber: true },
-  response: { ingestFlags: true, notShown: true, calBookings: true, inviteId: true },
+  response: { ingestFlags: true, notShown: true, calBookings: true, inviteId: true, distributionId: true },
+  display: { distributionId: true, source: true },
 } as const;
 
 /**

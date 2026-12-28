@@ -10,9 +10,7 @@
     "type": "git",
     "url": "https://github.com/formbricks/formbricks"
   },
-  "sideEffects": [
-    "./src/lib/zod-jitless.ts"
-  ],
+  "sideEffects": false,
   "source": "./src/index.ts",
   "main": "./dist/index.umd.cjs",
   "module": "./dist/index.js",

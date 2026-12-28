@@ -11,8 +11,8 @@ import { createId as createCuid } from "@paralleldrive/cuid2";
  *
  * - `new`: everything, for content that is new by construction — a created survey, an inserted block.
  * - `existing`: only ids nothing stored is keyed by — logic rules, condition groups, conditions,
- *   actions and validation rules. On PATCH and on a block `update`, a block, element, option, matrix
- *   row or column, ending or variable without its id is far more likely a dropped id than a new item,
+ *   actions and validation rules. On PATCH and on a block `update`, a block, element, option, form
+ *   field, matrix row or column, ending or variable without its id is far more likely a dropped id than a new item,
  *   and stored data is keyed by those ids: answers, response endings and variable values, and for
  *   blocks the not-shown record, the shown/not-shown response filters and start-at links. Minting one
  *   would silently orphan that data where the caller meant an edit, so those stay required and keep
@@ -61,6 +61,17 @@ const fillLogicRule = (rule: TRecord, createId: TCreateId): TRecord => {
   };
 };
 
+const fillValidationRuleIds = (record: TRecord, createId: TCreateId): TRecord =>
+  isRecord(record.validation) && Array.isArray(record.validation.rules)
+    ? {
+        ...record,
+        validation: {
+          ...record.validation,
+          rules: mapRecords(record.validation.rules, (rule) => withId(rule, createId)),
+        },
+      }
+    : record;
+
 const OPTION_LIST_KEYS = ["choices", "rows", "columns"] as const;
 
 const fillElement = (element: TRecord, reach: TV3SurveyIdReach, createId: TCreateId): TRecord => {
@@ -81,17 +92,17 @@ const fillElement = (element: TRecord, reach: TV3SurveyIdReach, createId: TCreat
     }
   }
 
-  if (isRecord(filled.validation) && Array.isArray(filled.validation.rules)) {
+  // Form fields: a field's id keys its answers, like an option's; its own rules are only structure.
+  if (Array.isArray(filled.fields)) {
     filled = {
       ...filled,
-      validation: {
-        ...filled.validation,
-        rules: mapRecords(filled.validation.rules, (rule) => withId(rule, createId)),
-      },
+      fields: mapRecords(filled.fields, (field) =>
+        fillValidationRuleIds(reach === "new" ? withId(field, createId) : field, createId)
+      ),
     };
   }
 
-  return filled;
+  return fillValidationRuleIds(filled, createId);
 };
 
 /** One block: its own id (`new` only), its elements (and their options and rules), its logic and show-if. */

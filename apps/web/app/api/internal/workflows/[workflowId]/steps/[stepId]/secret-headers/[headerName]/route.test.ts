@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   applyRateLimit: vi.fn(),
   requireV3WorkspaceAccess: vi.fn(),
   getIsWorkflowsEnabled: vi.fn(),
-  workflowFindUnique: vi.fn(),
+  workflowFindUnique: vi.fn<() => Promise<ReturnType<typeof workflowRow> | null>>(),
   workflowUpdateMany: vi.fn(),
   workflowFindFirst: vi.fn(),
   versionFindFirst: vi.fn(),
@@ -208,7 +208,7 @@ beforeEach(() => {
   mocks.workflowFindUnique.mockResolvedValue(workflowRow());
   // The latest version of whatever row the test set up.
   mocks.versionFindFirst.mockImplementation(async () => {
-    const row = (await mocks.workflowFindUnique()) as { versions?: { definition: unknown }[] } | null;
+    const row = await mocks.workflowFindUnique();
     return row?.versions?.[0] ?? null;
   });
   mocks.workflowUpdateMany.mockResolvedValue({ count: 1 });

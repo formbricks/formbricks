@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Readable } from "node:stream";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import * as xlsx from "xlsx";
 import { readZip } from "./__fixtures__/read-zip";
 import { XLSX_LIMITS, XlsxLimitError, createXlsxWorkbook, streamXlsxSheet } from "./xlsx-writer";
@@ -242,7 +242,16 @@ describe("streamXlsxSheet", () => {
       }
     }
     const archive = streamXlsxSheet({ sheetName: "S", header: ["n"], batches: many() });
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    // Filling the buffers takes longer under load. Wait for two equal counts after reading starts.
+    let previous = 0;
+    await vi.waitUntil(
+      () => {
+        const settled = pulled.length > 0 && pulled.length === previous;
+        previous = pulled.length;
+        return settled;
+      },
+      { interval: 200, timeout: 3000 }
+    );
     const held = pulled.length;
     // Read ahead stops at the stream buffers (a few MB here), well short of the 400 batches (16 MB)...
     expect(held).toBeLessThan(150);

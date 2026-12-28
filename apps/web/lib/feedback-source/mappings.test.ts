@@ -75,6 +75,38 @@ describe("resolveFormbricksMappingsInput", () => {
     });
   });
 
+  describe("form fields", () => {
+    const form = { id: "form", type: "formFields", fields: [{ id: "company" }, { id: "seats" }] };
+    const withElements = (elements: object[]) =>
+      findSurveys.mockResolvedValue([{ id: SURVEY_ID, blocks: [{ elements }] }]);
+    const resolve = (elementIds: string[]) =>
+      resolveFormbricksMappingsInput([{ surveyId: SURVEY_ID, elementIds }], WORKSPACE_ID);
+
+    test("a picked field maps as text under its form field path", async () => {
+      withElements([{ id: "el-text", type: "openText" }, form]);
+      expect(await resolve(["form.company"])).toMatchObject({
+        mappings: [{ surveyId: SURVEY_ID, elementId: "form.company", hubFieldType: "text" }],
+        elementScope: "specific",
+      });
+    });
+
+    test("every other question picked is `all`, with or without the form fields", async () => {
+      withElements([{ id: "el-text", type: "openText" }, form]);
+      expect(await resolve(["el-text"])).toMatchObject({ elementScope: "all" });
+      expect(await resolve(["el-text", "form.company"])).toMatchObject({ elementScope: "all" });
+    });
+
+    test("a survey with only form fields is `specific`, even with all of them picked", async () => {
+      withElements([form]);
+      expect(await resolve(["form.company", "form.seats"])).toMatchObject({ elementScope: "specific" });
+    });
+
+    test("a whole form cannot be mapped", async () => {
+      withElements([form]);
+      await expect(resolve(["form"])).rejects.toThrow(InvalidInputError);
+    });
+  });
+
   // The scope is what later tells reconciliation whether a question added to one of these surveys
   // should be mapped automatically. Deriving it here — the one moment the full candidate set is
   // known — is the whole reason it is stored rather than inferred at reconcile time.

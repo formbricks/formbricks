@@ -66,6 +66,7 @@ describe("isRoleOnlyAccess", () => {
   test.each([
     [{ via: "organizationRole" }, true],
     [{ via: "owner" }, false],
+    [{ via: "collaborator" }, false],
     [{ via: "workspace" }, false],
     [undefined, false],
     [null, false],

@@ -287,6 +287,24 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
       expect(verifiedEmail).toBe(mockUser.email);
     });
 
+    describe("a verified email names the Link it was verified on", () => {
+      const surveyId = "test-survey-id";
+      const newsletter = { id: "newsletter-link-id", isSurveyLink: false };
+      const surveyLink = { id: "survey-link-id", isSurveyLink: true };
+
+      test("it holds on the Link it was verified on, and not on another Link of the survey", () => {
+        const token = createTokenForLinkSurvey(surveyId, mockUser.email, newsletter.id);
+        expect(verifyTokenForLinkSurvey(token, surveyId, newsletter)).toBe(mockUser.email);
+        expect(verifyTokenForLinkSurvey(token, surveyId, surveyLink)).toBeNull();
+      });
+
+      test("a token made before distributions holds only on the Survey link", () => {
+        const token = createTokenForLinkSurvey(surveyId, mockUser.email);
+        expect(verifyTokenForLinkSurvey(token, surveyId, surveyLink)).toBe(mockUser.email);
+        expect(verifyTokenForLinkSurvey(token, surveyId, newsletter)).toBeNull();
+      });
+    });
+
     // Regression: every token in this module is signed with the same auth secret, so a token minted for a
     // different flow must not pass as a verified email. `createEmailToken` is reachable through an
     // unauthenticated server action for any registered address, so accepting it here bypassed the

@@ -89,10 +89,15 @@ test.describe("App CSP", () => {
     const cspConsoleMessages = await collectCspViolations(page);
     await user.login();
 
-    await test.step("the survey summary and its distribute dialog", async () => {
-      await page.goto(`/workspaces/${user.workspaceId}/surveys/${survey.id}/summary`);
-      await page.getByRole("button", { name: "Distribute" }).click();
-      await page.getByRole("button", { name: "Email embed" }).click();
+    const addDistribution = async (type: "Email embed" | "Website embed") => {
+      await page.goto(`/workspaces/${user.workspaceId}/surveys/${survey.id}/distributions`);
+      await page.getByRole("button", { name: "New distribution" }).click();
+      await page.getByRole("menuitem", { name: type }).click();
+      await expect(page).toHaveURL(/\/distributions\/[^/]+\/edit$/);
+    };
+
+    await test.step("an Email embed's preview", async () => {
+      await addDistribution("Email embed");
 
       // A srcDoc frame inherits the page's policy, so its <style> needs the nonce too.
       const previewFrame = page.frameLocator('[data-testid="email-preview-frame"]');
@@ -108,7 +113,8 @@ test.describe("App CSP", () => {
           window[key] = { dsn: "https://fixture@sentry.invalid/1" };
         }
       }, SENTRY_CLIENT_RUNTIME_CONFIG_KEY);
-      await page.getByRole("button", { name: "Website embed" }).click();
+      await addDistribution("Website embed");
+      // Still a draft: its own link is closed, but the editor's preview shows the survey.
       const preview = page.frameLocator('iframe[title="Preview"]');
       const question = preview.getByText(EMBED_SURVEY_PREVIEW_HEADLINE);
       await expect(question).toBeVisible();

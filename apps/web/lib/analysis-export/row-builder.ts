@@ -19,6 +19,7 @@ import { EXPORT_COLUMN_NAMES } from "@formbricks/types/surveys/codes";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { fillMissingCodes } from "@formbricks/types/surveys/fill-missing-codes";
+import { listFormFieldAnswers } from "@formbricks/types/surveys/form-fields";
 import { matrixRowKeysOf } from "@formbricks/types/surveys/localized-label";
 import {
   type TResponseNotShown,
@@ -28,6 +29,7 @@ import {
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLanguageCode } from "@/lib/i18n/utils";
+import { getFormFieldColumnName, getFormFieldLabel } from "@/lib/response/form-fields";
 import { getReservedExportEntries } from "@/lib/response/utils";
 import { getFormattedDateTimeString } from "@/lib/utils/datetime";
 import { replaceHeadlineRecall } from "@/lib/utils/recall";
@@ -559,6 +561,28 @@ const planMatrix = (
   };
 };
 
+/** One column per form field, named by its field code and read like an open text answer of its input type. */
+const planFormFields = (element: TElementOf<"formFields">, env: TQuestionEnv): TQuestionPlan => {
+  const plans = element.fields.map((field, index) => {
+    const name = getFormFieldColumnName(element, index);
+    const isNumber = field.inputType === "number";
+    return {
+      column: env.baseColumn(name, isNumber ? "number" : "text", {
+        formField: { id: field.id, label: getFormFieldLabel(field) },
+      }),
+      fill: isNumber ? fillNumberAnswer({ ...env, code: name }) : textFiller,
+    };
+  });
+  return {
+    columns: plans.map(({ column }) => column),
+    fill: (ctx, answer, put) => {
+      listFormFieldAnswers(element, answer).forEach(({ value }, index) => {
+        plans[index].fill(ctx, value, (_offset, code, label) => put(index, code, label));
+      });
+    },
+  };
+};
+
 const planScale = (
   element: TElementOf<"nps" | "rating" | "csat" | "ces">,
   env: TQuestionEnv
@@ -594,6 +618,8 @@ const planQuestion = (element: TSurveyElement, env: TQuestionEnv): TQuestionPlan
       return planPictureSelection(element, env);
     case TSurveyElementTypeEnum.Matrix:
       return planMatrix(element, env);
+    case TSurveyElementTypeEnum.FormFields:
+      return planFormFields(element, env);
     case TSurveyElementTypeEnum.NPS:
     case TSurveyElementTypeEnum.Rating:
     case TSurveyElementTypeEnum.CSAT:

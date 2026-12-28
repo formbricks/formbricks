@@ -273,7 +273,7 @@ const normalizeBoolean = (scalar: TIngestableScalar): "true" | "false" | undefin
  *   and inventing one would make the value answer questions it was never asked — and it keeps
  *   normalization exactly idempotent, so the server re-running the contract cannot rewrite what the
  *   renderer already normalized. It is also what rejects a date that does not exist: `2026-02-30`
- *   fails `z.iso.date()` and is flagged rather than rolled forward to March 2nd.
+ *   fails the ISO date rule and is flagged rather than rolled forward to March 2nd.
  * - **A datetime with no zone is read as UTC, never as the local zone of whoever ran the contract.**
  *   `new Date("2026-08-06T10:30:00")` is local time per ES2015, so parsing it that way would ingest
  *   the same param as two different instants depending on the browser's zone — and then have the

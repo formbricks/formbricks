@@ -316,7 +316,7 @@ describe("survey visibility", () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ data: result }, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(updateSurveyVisibility("survey_1", "restricted")).resolves.toEqual(result);
+    await expect(updateSurveyVisibility("survey_1", { visibility: "restricted" })).resolves.toEqual(result);
     expect(fetchMock).toHaveBeenCalledWith("/api/v3/surveys/survey_1/visibility", {
       method: "POST",
       cache: "no-store",
@@ -327,8 +327,12 @@ describe("survey visibility", () => {
 
   test.each([
     [getSurveyVisibility, 403, "visibility_not_enabled"],
-    [(id: string) => updateSurveyVisibility(id, "restricted"), 409, "visibility_blocked_by_connections"],
-    [(id: string) => updateSurveyVisibility(id, "workspace"), 503, "projection_pending"],
+    [
+      (id: string) => updateSurveyVisibility(id, { visibility: "restricted" }),
+      409,
+      "visibility_blocked_by_connections",
+    ],
+    [(id: string) => updateSurveyVisibility(id, { visibility: "workspace" }), 503, "projection_pending"],
   ])("maps a %#th problem response to V3ApiError", async (call, status, code) => {
     vi.stubGlobal(
       "fetch",

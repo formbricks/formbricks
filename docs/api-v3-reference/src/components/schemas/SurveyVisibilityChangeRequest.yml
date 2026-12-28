@@ -4,4 +4,24 @@ required:
 properties:
   visibility:
     $ref: ./SurveyVisibility.yml
+  collaborators:
+    type: array
+    maxItems: 100
+    items:
+      $ref: ./SurveyCollaboratorInput.yml
+    description:
+      The complete list of teams and people the survey is shared with. It replaces the stored list; `[]`
+      removes everyone, and leaving it out keeps the list as it is. At most 100, a team counting as one (**422**
+      `survey_collaborator_limit_reached`). An entry listed twice is a **400**. Collaborators are stored
+      whatever the visibility and take effect while the survey is `restricted`.
+  expectedVersion:
+    type: integer
+    minimum: 0
+    description:
+      The `version` the caller read from `GET …/visibility`. Required with `collaborators`, optional without.
+      When the survey has another version by now, nothing is saved and the answer is **409**
+      `survey_visibility_changed`.
+dependentRequired:
+  collaborators:
+    - expectedVersion
 additionalProperties: false

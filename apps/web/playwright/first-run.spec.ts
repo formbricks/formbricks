@@ -25,7 +25,7 @@ import { waitForEmailLink } from "./utils/mailbox";
  */
 
 const ONBOARDING_SURVEY_URL = /\/organizations\/[^/]+\/workspaces\/new\/survey/;
-const SUMMARY_URL = /\/workspaces\/[^/]+\/surveys\/([^/]+)\/summary(\?.*)?$/;
+const DISTRIBUTIONS_URL = /\/workspaces\/[^/]+\/surveys\/([^/]+)\/distributions(\?.*)?$/;
 // The single open text element "Start from scratch" creates (see `OPEN_TEXT_PRESET_HEADLINE` in seed.ts).
 const FIRST_QUESTION = "What would you like to know?";
 
@@ -107,11 +107,11 @@ test.describe("First run", () => {
     });
 
     const surveyId = await test.step("create the first survey from scratch and publish it", async () => {
-      // `cx` is the onboarding editor: "Save & close" publishes and returns to the summary.
+      // `cx` is the onboarding editor: "Save & close" publishes and opens the survey's Distributions tab.
       await createSurveyFromScratch(page, { mode: "cx" });
       await activateSurvey(page, { via: "saveAndClose" });
-      await page.waitForURL(SUMMARY_URL);
-      return SUMMARY_URL.exec(new URL(page.url()).pathname)?.[1] ?? "";
+      await page.waitForURL(DISTRIBUTIONS_URL);
+      return DISTRIBUTIONS_URL.exec(new URL(page.url()).pathname)?.[1] ?? "";
     });
     expect(surveyId).not.toBe("");
 
@@ -131,7 +131,7 @@ test.describe("First run", () => {
     });
 
     await test.step("the response shows in the summary", async () => {
-      await page.reload();
+      await page.goto(page.url().replace(/\/distributions(\?.*)?$/, "/summary"));
       await expect(page.getByText("1 response", { exact: true }).first()).toBeVisible();
       await expect(page.getByText(answer).first()).toBeVisible();
     });

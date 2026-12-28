@@ -6,7 +6,12 @@ import {
 import { type TI18nString } from "@formbricks/types/i18n";
 import { TResponseData, TResponseDataValue, TResponseVariables } from "@formbricks/types/responses";
 import { formatFieldNameToTitleCase } from "@formbricks/types/safe-identifier";
-import { TSurveyElement } from "@formbricks/types/surveys/elements";
+import {
+  TSurveyElement,
+  TSurveyElementTypeEnum,
+  type TSurveyFormField,
+} from "@formbricks/types/surveys/elements";
+import { getAnswerByFormFieldPath, parseFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLocalizedValue } from "@/lib/i18n/utils";
@@ -23,12 +28,12 @@ export interface fallbacks {
 }
 
 /**
- * A recall id: a survey element / Embedded Data id, or a workflow Variable path (ADR 0045) —
- * `payload.…`, `steps.…`, `response.…` or `schedule.…`, dot-separated. Only those four prefixes take
- * dots, so a survey token reads exactly as before. Mirrors `WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE` in
+ * A recall id: a survey element / Embedded Data id, a form field path (`<element id>.<field id>`, ADR
+ * 0112), or a workflow Variable path (ADR 0045) — `payload.…`, `steps.…`, `response.…` or `schedule.…`,
+ * dot-separated. Only those four prefixes take more than one dot. Mirrors `WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE` in
  * `@formbricks/workflows`, kept local so survey bundles don't pull in the workflows package.
  */
-const RECALL_ID_SOURCE = String.raw`(?:payload|steps|response|schedule)(?:\.[A-Za-z0-9_-]+)+|[A-Za-z0-9_-]+`;
+const RECALL_ID_SOURCE = String.raw`(?:payload|steps|response|schedule)(?:\.[A-Za-z0-9_-]+)+|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?`;
 
 /**
  * The source of a complete `#recall:<id>/fallback:<x>#` token, the one shape every complete-token match
@@ -133,6 +138,16 @@ const findEmbeddedField = (
 ): TLinkedEmbeddedField | undefined =>
   embeddedFields.find(({ field, link }) => link.storageKey === storageKey && field.source === source);
 
+/** The form field a recall id names by its path, or undefined when it names none of these elements'. */
+const findFormField = (elements: TSurveyElement[], recallItemId: string): TSurveyFormField | undefined => {
+  const path = parseFormFieldPath(recallItemId);
+  if (!path) return undefined;
+  const element = elements.find(({ id }) => id === path.elementId);
+  return element?.type === TSurveyElementTypeEnum.FormFields
+    ? element.fields.find(({ id }) => id === path.fieldId)
+    : undefined;
+};
+
 /**
  * Takes the already-resolved element list and field list rather than a survey, so callers that label
  * several tokens — a headline with nested recalls, a whole text — flatten the blocks and resolve the
@@ -158,6 +173,9 @@ const resolveRecallItemLabel = (
     // Strip HTML tags to prevent raw HTML from showing in nested recalls
     return headline ? getTextContent(headline) : headline;
   }
+
+  const formField = findFormField(elements, recallItemId);
+  if (formField) return getTextContent(getLocalizedValue(formField.label, languageCode));
 
   const computedField = findEmbeddedField(embeddedFields, recallItemId, "computed");
   if (computedField) return computedField.field.name;
@@ -268,7 +286,9 @@ export const getRecallItems = (
   const recallItems: TSurveyRecallItem[] = [];
   ids.forEach((recallItemId) => {
     const isHiddenField = findEmbeddedField(embeddedFields, recallItemId, "ingested");
-    const isSurveyQuestion = elements.some((question) => question.id === recallItemId);
+    const isSurveyQuestion =
+      elements.some((question) => question.id === recallItemId) ||
+      findFormField(elements, recallItemId) !== undefined;
     const isVariable = findEmbeddedField(embeddedFields, recallItemId, "computed");
 
     const recallItemLabel = resolveRecallItemLabel(
@@ -456,7 +476,8 @@ const getRecalledValue = (
   if (responseData && Object.keys(responseData).includes(recallItemId)) {
     return formatRecalledAnswer(responseData[recallItemId], dateFormats?.[recallItemId], locale);
   }
-  return undefined;
+  // Then one field of a form's answer, as typed: a form field has no date type to format by.
+  return responseData ? getAnswerByFormFieldPath(responseData, recallItemId) : undefined;
 };
 
 /** The recall pass behind `parseRecallInfo`; `truncated` says the budget cut a value. */

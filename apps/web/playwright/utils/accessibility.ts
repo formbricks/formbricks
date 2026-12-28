@@ -226,14 +226,15 @@ const attachArabicLanguage = async (surveyId: string, workspaceId: string): Prom
 
   // Fields on an element that hold a single i18n string.
   const I18N_FIELDS = ["headline", "subheader", "placeholder", "lowerLabel", "upperLabel", "buttonLabel"];
-  // Fields on an element that hold arrays of `{ label: i18n }` entries.
-  const I18N_LIST_FIELDS = ["choices", "rows", "columns"];
+  // Fields on an element that hold arrays of `{ label: i18n, placeholder?: i18n }` entries.
+  const I18N_LIST_FIELDS = ["choices", "rows", "columns", "fields"];
 
   const localizeList = (list: unknown[]): unknown[] =>
     list.map((item) => {
       if (!item || typeof item !== "object") return item;
       const entry = { ...(item as Record<string, unknown>) };
       if (entry.label) entry.label = localize(entry.label);
+      if (entry.placeholder) entry.placeholder = localize(entry.placeholder);
       return entry;
     });
 

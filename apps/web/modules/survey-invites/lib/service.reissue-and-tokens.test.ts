@@ -22,6 +22,7 @@ const insertedRows = () =>
     embeddedData: unknown;
     expiresAt: Date | null;
     externalReference: string | null;
+    distributionId: string;
   }[];
 
 describe("planSurveyInvites: a reference that already has an invite", () => {
@@ -48,6 +49,7 @@ describe("planSurveyInvites: a reference that already has an invite", () => {
 
     expect(result).toEqual({
       ok: true,
+      distributionId: "link1",
       rows: [
         {
           index: 0,
@@ -108,6 +110,7 @@ describe("createSurveyInvites", () => {
       ],
     });
     expect(insertedRows().every((row) => row.workspaceId === "workspace1")).toBe(true);
+    expect(insertedRows().every((row) => row.distributionId === "link1")).toBe(true);
   });
 
   test("a returned invite never carries its token hash", async () => {
@@ -161,6 +164,25 @@ describe("createSurveyInvites", () => {
     expect(tx.surveyInvite.findMany.mock.calls[0][0].where).toEqual({
       surveyId: "survey1",
       externalReference: { in: ["order-1"] },
+    });
+  });
+
+  test("a row another call inserted first on another Link is refused, and nothing is made", async () => {
+    insertEchoing(["order-1"]);
+    tx.surveyInvite.findMany.mockResolvedValue([
+      record({ id: "inviteTheirs", externalReference: "order-1", distributionId: "link2" }),
+    ]);
+
+    const result = await createSurveyInvites(
+      input([{ externalReference: "order-1" }, { externalReference: "order-2" }])
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      reason: "invalid_rows",
+      issues: [
+        expect.objectContaining({ name: "invites[0].externalReference", code: "duplicate_identifier" }),
+      ],
     });
   });
 

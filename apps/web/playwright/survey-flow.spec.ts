@@ -654,6 +654,9 @@ test.describe("Answering a survey", () => {
     const pictureChoiceIds = (
       questions.find((question) => question.type === "pictureSelection")!.choices as { id: string }[]
     ).map((choice) => choice.id);
+    const formFieldId = (
+      questions.find((question) => question.type === "formFields")!.fields as { id: string }[]
+    )[0].id;
 
     let cardIndex = 0;
     /** The card on screen, after checking it is the one expected, and a way to leave it. */
@@ -702,6 +705,11 @@ test.describe("Answering a survey", () => {
       card = await nextCard("matrix");
       await checkMatrixRadio(page, "The product is easy to use Agree");
       await checkMatrixRadio(page, "Support is responsive Neutral");
+      await submit(card);
+
+      card = await nextCard("formFields");
+      await card.getByLabel("Organization name").fill("Acme");
+      // The email is left empty: only the filled field is stored.
       await submit(card);
 
       card = await nextCard("date");
@@ -764,6 +772,7 @@ test.describe("Answering a survey", () => {
             [idOf("rating")]: 4,
             [idOf("ranking")]: ["Support", "Speed", "Price"],
             [idOf("matrix")]: { "The product is easy to use": "Agree", "Support is responsive": "Neutral" },
+            [idOf("formFields")]: { [formFieldId]: "Acme" },
             [idOf("date")]: localIsoDate(new Date()),
             [idOf("fileUpload")]: [expect.stringContaining("file.doc")],
             [idOf("pictureSelection")]: [pictureChoiceIds[1]],
@@ -794,6 +803,7 @@ test.describe("Answering a survey", () => {
       await expect(summaryOf("multipleChoiceSingle")).toContainText("Pro");
       await expect(summaryOf("multipleChoiceMulti")).toContainText("Integrations");
       await expect(summaryOf("ranking")).toContainText("Price");
+      await expect(summaryOf("formFields")).toContainText("Acme");
       await expect(summaryOf("address")).toContainText("Main Street 1");
       await expect(summaryOf("contactInfo")).toContainText("Jane");
     });

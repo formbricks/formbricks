@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   verifyUserPassword: vi.fn(),
   getIsTwoFactorAuthEnabled: vi.fn(),
   applyRateLimit: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   enableTwoFactor: vi.fn(),
   verifyTOTP: vi.fn(),
   verifyBackupCode: vi.fn(),

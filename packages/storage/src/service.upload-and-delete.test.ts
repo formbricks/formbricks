@@ -1,8 +1,10 @@
 import {
   listingPages,
+  mockCreateS3Client,
   mockDeleteObjectsCommand,
   mockLogger,
   mockPaginateListObjectsV2,
+  mockS3Client,
   mockUpload,
 } from "./__mocks__/service-setup";
 import { DeleteObjectCommand } from "@aws-sdk/client-s3";
@@ -34,7 +36,7 @@ describe("service.ts", () => {
 
     test("uploads the stream as a multipart upload with the object metadata", async () => {
       vi.doMock("./constants", () => ({ ...mockConstants }));
-      mockUpload.done.mockResolvedValueOnce({});
+      mockUpload.done.mockResolvedValueOnce({ $metadata: {} });
 
       const { uploadFileStream, UPLOAD_PART_SIZE_BYTES } = await import("./service");
       const body = await makeBody();
@@ -53,7 +55,7 @@ describe("service.ts", () => {
         ContentDisposition: 'attachment; filename="e.zip"',
         CacheControl: "no-store",
       });
-      expect(mockUpload.instances[0].options).toMatchObject({
+      expect(mockUpload.instances[0]).toMatchObject({
         partSize: UPLOAD_PART_SIZE_BYTES,
         leavePartsOnError: false,
       });
@@ -134,11 +136,6 @@ describe("service.ts", () => {
         ...mockConstants,
         S3_BUCKET_NAME: undefined,
       }));
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => ({
-          send: vi.fn(),
-        })),
-      }));
 
       const { deleteFile } = await import("./service");
 
@@ -152,13 +149,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      const mockS3Client = {
-        send: vi.fn().mockResolvedValueOnce({}),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({});
 
       const { deleteFile } = await import("./service");
 
@@ -179,13 +170,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      const mockS3Client = {
-        send: vi.fn().mockResolvedValueOnce({}),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({});
 
       const { deleteFile } = await import("./service");
 
@@ -204,13 +189,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      const mockS3Client = {
-        send: vi.fn().mockResolvedValueOnce({}),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({});
 
       const { deleteFile } = await import("./service");
 
@@ -223,9 +202,7 @@ describe("service.ts", () => {
 
     test("should return error if s3Client is null", async () => {
       vi.doMock("./constants", () => mockConstants);
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => undefined),
-      }));
+      mockCreateS3Client.mockReturnValueOnce(undefined);
 
       const { deleteFile } = await import("./service");
 
@@ -237,13 +214,7 @@ describe("service.ts", () => {
     test("should handle s3Client.send throwing an error", async () => {
       vi.doMock("./constants", () => mockConstants);
 
-      const mockS3Client = {
-        send: vi.fn().mockRejectedValueOnce(new Error("AWS Error")),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockRejectedValueOnce(new Error("AWS Error"));
 
       const { deleteFile } = await import("./service");
 
@@ -259,11 +230,6 @@ describe("service.ts", () => {
         ...mockConstants,
         S3_BUCKET_NAME: undefined,
       }));
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => ({
-          send: vi.fn(),
-        })),
-      }));
 
       const { deleteFilesByPrefix } = await import("./service");
 
@@ -274,9 +240,7 @@ describe("service.ts", () => {
 
     test("should return error if s3Client is null", async () => {
       vi.doMock("./constants", () => mockConstants);
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => undefined),
-      }));
+      mockCreateS3Client.mockReturnValueOnce(undefined);
 
       const { deleteFilesByPrefix } = await import("./service");
 
@@ -290,16 +254,10 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      const mockS3Client = {
-        send: vi.fn().mockResolvedValueOnce({
-          Deleted: [{ Key: "uploads/ok-1.txt" }, { Key: "uploads/ok-2.txt" }],
-          Errors: [{ Key: "uploads/fail.txt", Code: "AccessDenied", Message: "Denied" }],
-        }),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({
+        Deleted: [{ Key: "uploads/ok-1.txt" }, { Key: "uploads/ok-2.txt" }],
+        Errors: [{ Key: "uploads/fail.txt", Code: "AccessDenied", Message: "Denied" }],
+      });
 
       const mockPaginator = listingPages({
         Contents: [{ Key: "uploads/ok-1.txt" }, { Key: "uploads/ok-2.txt" }, { Key: "uploads/fail.txt" }],
@@ -325,8 +283,7 @@ describe("service.ts", () => {
 
     test("keeps the files named in `keep` and deletes the rest of the prefix", async () => {
       vi.doMock("./constants", () => ({ ...mockConstants }));
-      const mockS3Client = { send: vi.fn().mockResolvedValue({}) };
-      vi.doMock("./client", () => ({ createS3Client: vi.fn(() => mockS3Client) }));
+      mockS3Client.send.mockResolvedValue({});
       const mockPaginator = listingPages(
         { Contents: [{ Key: "ws/public/logo.png" }, { Key: "ws/public/other.png" }] },
         { Contents: [{ Key: "ws/private/answer.pdf" }] }
@@ -345,8 +302,6 @@ describe("service.ts", () => {
 
     test("deletes nothing when every file under the prefix is kept", async () => {
       vi.doMock("./constants", () => ({ ...mockConstants }));
-      const mockS3Client = { send: vi.fn() };
-      vi.doMock("./client", () => ({ createS3Client: vi.fn(() => mockS3Client) }));
       const mockPaginator = listingPages({ Contents: [{ Key: "ws/public/logo.png" }] });
       mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
 
@@ -362,13 +317,7 @@ describe("service.ts", () => {
         ...mockConstants,
       }));
 
-      const mockS3Client = {
-        send: vi.fn().mockResolvedValueOnce({}), // DeleteObjectsCommand response
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
-      }));
+      mockS3Client.send.mockResolvedValueOnce({});
 
       // Mock paginator to return pages with files
       const mockPaginator = listingPages({
@@ -412,14 +361,6 @@ describe("service.ts", () => {
     test("should handle empty result list (no files found)", async () => {
       vi.doMock("./constants", () => ({
         ...mockConstants,
-      }));
-
-      const mockS3Client = {
-        send: vi.fn(),
-      };
-
-      vi.doMock("./client", () => ({
-        createS3Client: vi.fn(() => mockS3Client),
       }));
 
       // Mock paginator to return empty pages

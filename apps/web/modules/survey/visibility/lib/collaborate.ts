@@ -11,19 +11,27 @@ export const getDisplayedVisibility = (
   state: Readonly<{ visibility: TSurveyVisibility; pending: TSurveyVisibility | null }>
 ): TSurveyVisibility => (isEffectivelyRestricted(state) ? "restricted" : "workspace");
 
-/** Save is offered only for a different value the server would accept right now. */
+/** Save is offered for a different value the server would accept right now, or for another list. */
 export const canSaveVisibility = ({
   current,
   selected,
   allowedTargets,
+  hasCollaboratorChanges,
 }: Readonly<{
-  current: TSurveyVisibility;
+  current: TSurveyVisibility | null;
   selected: TSurveyVisibility | null;
   allowedTargets: readonly TSurveyVisibility[];
-}>): boolean => selected !== null && selected !== current && allowedTargets.includes(selected);
+  hasCollaboratorChanges: boolean;
+}>): boolean => {
+  if (selected === null) return false;
+  return selected === current ? hasCollaboratorChanges : allowedTargets.includes(selected);
+};
 
 /** Visible → Restricted always confirms; Restricted → Visible never does. */
-export const needsRestrictConfirmation = (target: TSurveyVisibility): boolean => target === "restricted";
+export const needsRestrictConfirmation = (
+  current: TSurveyVisibility | null,
+  target: TSurveyVisibility
+): boolean => current === "workspace" && target === "restricted";
 
 /**
  * How a dialog reacts to a failed change:
@@ -31,9 +39,17 @@ export const needsRestrictConfirmation = (target: TSurveyVisibility): boolean =>
  * - `pending`: the change is stored and finishes on its own; report it as saved.
  * - `hide_controls`: the feature is off for this organization; close and hide the controls.
  * - `refetch_blockers`: a connection appeared meanwhile; reload the list of blockers.
+ * - `reload`: someone else changed it meanwhile; load the current state, dropping this change.
+ * - `drop_refused`: a collaborator lost their access to the workspace; take them off the list.
  * - `show_error`: anything else; toast the problem and stay open.
  */
-export type TVisibilityErrorReaction = "pending" | "hide_controls" | "refetch_blockers" | "show_error";
+export type TVisibilityErrorReaction =
+  | "pending"
+  | "hide_controls"
+  | "refetch_blockers"
+  | "reload"
+  | "drop_refused"
+  | "show_error";
 
 export const getVisibilityErrorReaction = (error: unknown): TVisibilityErrorReaction => {
   switch (classifyVisibilityError(error)) {
@@ -43,25 +59,25 @@ export const getVisibilityErrorReaction = (error: unknown): TVisibilityErrorReac
       return "hide_controls";
     case "blocked":
       return "refetch_blockers";
+    case "changed":
+      return "reload";
+    case "refused":
+      return "drop_refused";
     default:
       return "show_error";
   }
 };
 
 /**
- * Who the Restricted copy names as the person who keeps access: "You" only when the viewer is known to
- * be the author (`via: "owner"`). On a workspace-visible survey everyone reads `via: "workspace"`, so the
- * author is named instead; with no author left the copy names only the organization's owners and managers.
+ * Who the Restricted copy names as the person who keeps access: "You" when the viewer is the author, the
+ * author's name otherwise. With no author left the copy names only the organization's owners and managers.
  */
 export type TRestrictedAuthor = Readonly<
   { kind: "you" } | { kind: "named"; name: string } | { kind: "unknown" }
 >;
 
-export const getRestrictedAuthor = (
-  access: Readonly<{ via: string }> | null,
-  ownerName: string | null
-): TRestrictedAuthor => {
-  if (access?.via === "owner") return { kind: "you" };
+export const getRestrictedAuthor = (isViewer: boolean, ownerName: string | null): TRestrictedAuthor => {
+  if (isViewer) return { kind: "you" };
   if (ownerName) return { kind: "named", name: ownerName };
   return { kind: "unknown" };
 };

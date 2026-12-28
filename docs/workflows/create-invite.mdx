@@ -22,11 +22,12 @@ sends its link to the customer.
 
 ## Configure the step
 
-Only **Survey** is required.
+Only **Survey** and **Link** are required.
 
 | Setting                   | What it takes                                                                                             |
 | ------------------------- | --------------------------------------------------------------------------------------------------------- |
 | **Survey**                | A link survey of the workspace, picked from the list. It can't come from a Variable.                      |
+| **Link**                  | The survey's Link the invite belongs to, picked from the list. The invite's opens and responses count under it. A draft or paused Link takes invites; an archived one doesn't. |
 | **Embedded Data**         | One row per field of the survey an invite can set. Each value is text, Variables, or both, at most 2 KB. A row left empty is left off the invite. Locked fields and fields the survey calculates aren't listed. |
 | **Contact**               | **No contact**, or a **Contact ID**, email or **User ID**, as text or a Variable. Shown only with the Contacts licence. |
 | **Create invite even when contact isn't found** | Off by default: when no contact matches, the step fails and the run stops. On: the invite is made without a contact, and **Is contact found** is false. |
@@ -126,6 +127,7 @@ read access, and cleared with the run's content.
 **Enable** is refused, naming the step and the setting, when:
 
 - the survey is missing, isn't a link survey, is archived, or isn't visible to the whole workspace;
+- no Link is picked, or the Link is archived or no longer one of the survey's Links;
 - an Embedded Data row names a field that the survey doesn't declare, that is locked, reserved, or calculated by the
   survey;
 - a **Prefill answer** names a question the survey doesn't have;
@@ -135,8 +137,11 @@ read access, and cleared with the run's content.
 - a [fixed email](/workflows/send-email#why-the-message-is-fixed) sends the step's link and one of its link parameters
   uses another step's output.
 
-A draft, paused or completed survey doesn't stop enabling. Make sure it is published and open while the workflow
-makes invites.
+A draft, paused or completed survey, or a draft or paused Link, doesn't stop enabling. Make sure both are published
+and open while the workflow makes invites.
+
+A step saved before Links existed has none. Its runs keep making invites on the survey's Survey link until you pick
+a Link and enable the workflow again.
 
 ## What fails a run
 
@@ -147,6 +152,7 @@ run. The error names the field or the Variable, never the value.
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | A field was removed from the survey or locked after enabling                       | The step fails. The value is not dropped.                    |
 | The survey was archived, is no longer a link survey, or was restricted             | The step fails.                                              |
+| The Link was archived or deleted                                                    | The step fails.                                              |
 | The contact isn't found, also when its value fills in empty                        | With the switch off, the step fails. With it on, the invite is made without a contact and **Is contact found** is false. |
 | The Contacts licence lapsed after enabling                                         | The step fails and makes no invite. The switch doesn't cover this. |
 | The external reference fills in empty, longer than 255 characters, or with control characters or spaces at either end | The step fails.                                |

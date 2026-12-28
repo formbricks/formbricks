@@ -162,6 +162,7 @@ describe("checkSurveyValidity", () => {
       expect(result?.status).toBe(403);
       expect(responses.forbiddenResponse).toHaveBeenCalledWith("Survey is not accepting submissions", true, {
         surveyId: mockSurvey.id,
+        code: "survey_closed",
       });
     }
   );

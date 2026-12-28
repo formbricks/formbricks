@@ -218,6 +218,7 @@ describe("resource type classification", () => {
       "survey",
       "team",
       "workspace",
+      "workspace_team",
     ]);
   });
 

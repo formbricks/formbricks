@@ -1,10 +1,10 @@
 "use client";
 
-import { TrashIcon } from "lucide-react";
+import { SendIcon, TrashIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { TResponse } from "@formbricks/types/responses";
+import { TResponse, TResponseWithQuotas } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUser, TUserLocale } from "@formbricks/types/user";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
@@ -24,7 +24,7 @@ import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 interface SingleResponseCardHeaderProps {
   readonly canResponseBeDeleted: boolean;
   readonly pageType: "people" | "response";
-  readonly response: TResponse;
+  readonly response: TResponse & Pick<TResponseWithQuotas, "distribution">;
   readonly survey: TSurvey;
   readonly user?: TUser;
   readonly isReadOnly: boolean;
@@ -116,6 +116,15 @@ export const SingleResponseCardHeader = ({
 
         <div className="flex items-center gap-x-2 text-sm">
           {pageType !== "response" && <OutcomeBadge outcome={response.outcome} />}
+          {response.distribution && (
+            <span className="flex min-w-0 items-center gap-x-1 text-slate-500">
+              <SendIcon className="size-4 shrink-0" aria-hidden="true" />
+              <span className="sr-only">{t("common.distribution")}:</span>
+              <span className="max-w-48 truncate" title={response.distribution.name}>
+                {response.distribution.name}
+              </span>
+            </span>
+          )}
           <time className="text-slate-500" dateTime={response.createdAt.toISOString()}>
             {timeSince(response.createdAt.toISOString(), locale)}
           </time>

@@ -46,6 +46,8 @@ const getSelectItemIcon = (type: EmailSendToOption["type"], elementIconMap: TEle
       return <div className="size-4">{elementIconMap[TSurveyElementTypeEnum.OpenText]}</div>;
     case "contactInfoElement":
       return <div className="size-4">{elementIconMap[TSurveyElementTypeEnum.ContactInfo]}</div>;
+    case "formFieldElement":
+      return <div className="size-4">{elementIconMap[TSurveyElementTypeEnum.FormFields]}</div>;
   }
   throw new Error("Unhandled email recipient type", { cause: type satisfies never });
 };
@@ -110,7 +112,7 @@ export const WorkflowEmailRecipientField = ({
   const groups = [
     {
       label: t("common.questions"),
-      options: optionsOfType("verifiedEmail", "openTextElement", "contactInfoElement"),
+      options: optionsOfType("verifiedEmail", "openTextElement", "contactInfoElement", "formFieldElement"),
     },
     { label: t("common.embedded_data"), options: optionsOfType("hiddenField") },
     { label: t("common.members"), options: optionsOfType("user") },

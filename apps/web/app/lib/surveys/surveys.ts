@@ -14,7 +14,8 @@ import {
   TSurveyContactAttributes,
   TSurveyMetaFieldFilter,
 } from "@formbricks/types/responses";
-import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { TSurveyElementTypeEnum, type TSurveyFormField } from "@formbricks/types/surveys/elements";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { TTag } from "@formbricks/types/tags";
@@ -30,6 +31,7 @@ import {
   OptionsType,
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/response-filter-options";
 import { getLocalizedValue } from "@/lib/i18n/utils";
+import { getFormFieldLabel } from "@/lib/response/form-fields";
 import { getReservedFilterEntries } from "@/lib/response/utils";
 import { recallToHeadline } from "@/lib/utils/recall";
 import { getReservedFieldLabel } from "@/modules/embedded-data/lib/field-display";
@@ -139,6 +141,9 @@ const NUMBER_FIELD_OPERATORS = [
 const DATE_FIELD_OPERATORS = ["Equals", "Not equals", "Is before", "Is after", ...NO_VALUE_FILTER_OPERATORS];
 const BOOLEAN_FIELD_OPERATORS = ["Equals", "Not equals", ...NO_VALUE_FILTER_OPERATORS];
 
+/** A number stored as text. */
+const TEXT_NUMBER_OPERATORS = ["Equals", "Not equals", ...NO_VALUE_FILTER_OPERATORS];
+
 const getTypedFieldOperators = (dataType: TEmbeddedDataType): string[] => {
   switch (dataType) {
     case "number":
@@ -151,6 +156,13 @@ const getTypedFieldOperators = (dataType: TEmbeddedDataType): string[] => {
       return TEXT_FIELD_OPERATORS;
   }
 };
+
+/**
+ * A form field's operators, by its input type. Its answer is stored as the text the respondent typed, so a
+ * number field takes the operators that read the same on text; "Is greater than" would rank "10" below "9".
+ */
+const getFormFieldOperators = (inputType: TSurveyFormField["inputType"]): string[] =>
+  inputType === "number" ? TEXT_NUMBER_OPERATORS : TEXT_FIELD_OPERATORS;
 
 // Operator label → criteria op for the typed field groups. "Is before"/"Is after" reuse the
 // comparison ops: jsonb compares same-format ISO strings lexicographically, i.e. chronologically.
@@ -333,11 +345,30 @@ export const generateElementAndFilterOptions = ({
   const elements = getElementsFromBlocks(survey.blocks);
 
   elements.forEach((q) => {
-    if (Object.keys(conditionOptions).includes(q.type)) {
+    const headline = getTextContent(
+      getLocalizedValue(recallToHeadline(q.headline, survey, false, "default"), "default")
+    );
+    if (q.type === TSurveyElementTypeEnum.FormFields) {
+      // A form filters per field: one entry for each, keyed by the form field path.
+      for (const field of q.fields) {
+        const id = toFormFieldPath(q.id, field.id);
+        elementsOptions.push({
+          label: `${headline} · ${getFormFieldLabel(field)}`,
+          elementType: q.type,
+          type: OptionsType.ELEMENTS,
+          id,
+        });
+        elementFilterOptions.push({
+          type: q.type,
+          filterOptions: getFormFieldOperators(field.inputType),
+          filterComboBoxOptions: [],
+          fieldDataType: "string",
+          id,
+        });
+      }
+    } else if (Object.keys(conditionOptions).includes(q.type)) {
       elementsOptions.push({
-        label: getTextContent(
-          getLocalizedValue(recallToHeadline(q.headline, survey, false, "default"), "default")
-        ),
+        label: headline,
         elementType: q.type,
         type: OptionsType.ELEMENTS,
         id: q.id,
@@ -652,6 +683,28 @@ const processMatrixFilter = (
   }
 };
 
+/**
+ * One typed row on a `data` key. Presence maps onto the data group's own vocabulary: submitted (key
+ * present) / skipped (absent or empty), matching isSet's treatment of "" as not set.
+ */
+const processTypedDataFilter = (
+  filterType: FilterValue["filterType"],
+  key: string,
+  dataType: TEmbeddedDataType,
+  filters: TResponseFilterCriteria
+) => {
+  const condition = buildTypedFieldCondition(filterType, dataType);
+  if (!condition) return;
+  filters.data ??= {};
+  if (condition.op === "isSet") {
+    filters.data[key] = { op: "submitted" };
+  } else if (condition.op === "isNotSet") {
+    filters.data[key] = { op: "skipped" };
+  } else {
+    filters.data[key] = condition;
+  }
+};
+
 // Helper function to process element filters
 const processElementFilters = (
   elements: FilterValue[],
@@ -701,6 +754,10 @@ const processElementFilters = (
       case TSurveyElementTypeEnum.Matrix:
         processMatrixFilter(filterType, elementId, filters);
         break;
+      case TSurveyElementTypeEnum.FormFields:
+        // `elementId` is the form field path here.
+        processTypedDataFilter(filterType, elementId, "string", filters);
+        break;
     }
     const current = filters.data?.[elementId];
     if (previous && current && current !== previous && current.op !== "matrix") {
@@ -740,6 +797,20 @@ const processEqualsNotEqualsFilter = (
     } else if (filterType.filterValue === "Not equals") {
       filters.others[label ?? ""] = { op: "notEquals", value: filterType.filterComboBoxValue as string };
     }
+  }
+};
+
+// A Distribution row → the `distribution` criteria field, by distribution id (ENG-8347).
+const processDistributionFilter = (
+  filterType: FilterValue["filterType"],
+  filters: TResponseFilterCriteria
+) => {
+  const value = filterType.filterComboBoxValue;
+  if (filterType.filterValue === "Is any of" && Array.isArray(value) && value.length > 0) {
+    filters.distribution = { op: "in", value: [...value] };
+  } else if (typeof value === "string" && value) {
+    if (filterType.filterValue === "Equals") filters.distribution = { op: "equals", value };
+    if (filterType.filterValue === "Not equals") filters.distribution = { op: "notEquals", value };
   }
 };
 
@@ -787,9 +858,7 @@ const processVariableFilters = (
   });
 };
 
-// Ingested-field filter rows → the `data` group under the storageKey. Presence maps onto the data
-// group's own vocabulary: submitted (key present) / skipped (absent or empty), matching isSet's
-// treatment of "" as not set.
+// Ingested-field filter rows → the `data` group under the storageKey.
 const processIngestedFilters = (
   hiddenFields: FilterValue[],
   survey: TSurvey,
@@ -805,16 +874,7 @@ const processIngestedFilters = (
     const field = fieldsByKey.get(elementType.id ?? "");
     if (!field) return;
 
-    const condition = buildTypedFieldCondition(filterType, field.field.dataType);
-    if (!condition) return;
-    filters.data ??= {};
-    if (condition.op === "isSet") {
-      filters.data[field.link.storageKey] = { op: "submitted" };
-    } else if (condition.op === "isNotSet") {
-      filters.data[field.link.storageKey] = { op: "skipped" };
-    } else {
-      filters.data[field.link.storageKey] = condition;
-    }
+    processTypedDataFilter(filterType, field.link.storageKey, field.field.dataType, filters);
   });
 };
 
@@ -949,10 +1009,13 @@ export const getFormattedFilters = (
     });
   }
 
-  // for others
-  if (others.length) {
+  // for others; a distribution has its own field, since `others` maps a key straight onto a column
+  const isDistribution = (row: FilterValue) => row.elementType.id === "distribution";
+  others.filter(isDistribution).forEach(({ filterType }) => processDistributionFilter(filterType, filters));
+  const otherRows = others.filter((row) => !isDistribution(row));
+  if (otherRows.length) {
     filters.others ??= {};
-    others.forEach(({ filterType, elementType }) => {
+    otherRows.forEach(({ filterType, elementType }) => {
       processEqualsNotEqualsFilter(filterType, elementType.label, filters, "others");
     });
   }

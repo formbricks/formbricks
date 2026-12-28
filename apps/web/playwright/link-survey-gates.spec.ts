@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { createUserWithApiKey } from "./utils/api-key";
 import { waitForAuthzedOutbox } from "./utils/authzed";
+import { requireLicensedFeature } from "./utils/helper";
 import {
   CARD_TIMEOUT,
   DB_TIMEOUT,
@@ -27,13 +28,16 @@ import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } fr
  * stored. So each test seeds its survey, meets the gate as an anonymous respondent, and reads the result
  * back out of the database.
  *
+ * Links made before Distributions (ENG-8343) open their survey through its Survey link: the plain link and a
+ * single-use link above, and a pretty URL and a personal link (`/c/<token>`), minted through the management
+ * API the way they always were. Which link a request opens is decided in `link-entry.integration.test.ts`.
+ *
  * The gate screens are also translated chrome, in the language the link asked for: the last test opens the
  * PIN and verify-email screens with `?lang=de` and reads them in German, loaded from the link-survey locale
  * subset rather than the whole web-app locale (ENG-8008).
  *
  * Not covered: getting past the verify-email gate, which needs the emailed link (the mail catcher arrives
- * with ENG-7524); personal links (`/c/<token>`), which need contacts; quotas and spam protection, licensed
- * features with their own gates.
+ * with ENG-7524); quotas and spam protection, licensed features with their own gates.
  */
 
 /**
@@ -251,6 +255,61 @@ test.describe("Link survey gates", () => {
         })
       ).toBe(403);
       expect(await countResponses(surveyId)).toBe(1);
+    });
+  });
+
+  test("a pretty URL and a personal link made before Distributions open the survey", async ({
+    page,
+    users,
+  }) => {
+    const { user, workspaceId, organizationId, apiKey } = await createUserWithApiKey(users);
+    const question = openTextQuestion("What brought you here?");
+    const slug = `e2e-${Date.now().toString(36)}`;
+    const { id: surveyId } = await seedPublishedSurvey({
+      workspaceId,
+      userId: user.id,
+      elements: [question] as unknown as TLegacyQuestions,
+      data: { slug },
+    });
+    await waitForAuthzedOutbox([surveyId]);
+
+    await test.step("a pretty URL opens the survey at its own link", async () => {
+      await page.goto(`/p/${slug}?lang=default`);
+      await expect(page).toHaveURL(new RegExp(`/s/${surveyId}\\?lang=default$`));
+      await answer(page, question, "A pretty-URL answer");
+      await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
+    });
+
+    await test.step("a personal link opens the survey", async () => {
+      // Personal links need Contacts, an Enterprise feature.
+      await user.login();
+      await page.goto(`/organizations/${organizationId}/settings/contact-directories`, {
+        waitUntil: "domcontentloaded",
+      });
+      await requireLicensedFeature(page, page.getByRole("button", { name: "Create directory" }), "Contacts");
+
+      const { contactDirectoryId } = await prisma.workspace.findUniqueOrThrow({
+        where: { id: workspaceId },
+        select: { contactDirectoryId: true },
+      });
+      const contact = await prisma.contact.create({
+        data: { workspaceId, directoryId: contactDirectoryId },
+        select: { id: true },
+      });
+      const minted = await page.request.get(
+        `/api/v2/management/surveys/${surveyId}/contact-links/contacts/${contact.id}`,
+        { headers: { "x-api-key": apiKey } }
+      );
+      expect(minted.status(), await minted.text()).toBe(200);
+      const { surveyUrl } = ((await minted.json()) as { data: { surveyUrl: string } }).data;
+      const url = new URL(surveyUrl);
+
+      // The pretty-URL answer above is remembered in this browser; the personal link is a new respondent.
+      await page.evaluate(() => window.localStorage.clear());
+      await page.goto(`${url.pathname}${url.search}`);
+      await answer(page, question, "A personal answer");
+      await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
+      await expect.poll(() => prisma.response.count({ where: { surveyId, contactId: contact.id } })).toBe(1);
     });
   });
 

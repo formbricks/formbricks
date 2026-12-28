@@ -23,7 +23,7 @@ import type { TColumnLabel } from "@/modules/ui/components/table-toolbar/lib/col
 import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 import { useViewerTimeZone } from "@/modules/ui/hooks/use-viewer-time-zone";
 import { SurveyDropDownMenu } from "./survey-dropdown-menu";
-import { MakeVisibleStrip, SurveyNameCell, getSurveyRowState } from "./survey-row";
+import { MakeVisibleStrip, SurveyNameCell, type TSurveyRowState, getSurveyRowState } from "./survey-row";
 
 /** The columns the gear lists, in their default order. Name is locked; the row menu is not listed. */
 export const getSurveyColumnLabels = (t: TFunction): TColumnLabel[] => [
@@ -61,7 +61,6 @@ type TSurveysTableProps = {
   columnSizing: ReturnType<typeof useTableColumnState>["columnSizing"];
   sizingOptions: ReturnType<typeof useTableColumnState>["sizingOptions"];
   workspaceBasePath: string;
-  workspaceName: string;
   publicDomain: string;
   isReadOnly: boolean;
   locale: TUserLocale;
@@ -77,7 +76,7 @@ type TSurveysTableProps = {
   onDeleteBlocked: (blockers: TSurveyVisibilityBlocker[]) => void;
 };
 
-type TSurveyColumnContext = Pick<TSurveysTableProps, "workspaceName" | "locale"> & {
+type TSurveyColumnContext = Pick<TSurveysTableProps, "locale"> & {
   t: TFunction;
   timeSince: ReturnType<typeof useTimeSince>;
   timeZone: string;
@@ -85,7 +84,8 @@ type TSurveyColumnContext = Pick<TSurveysTableProps, "workspaceName" | "locale">
 };
 
 /** What every row's menu shares; the row adds its survey. */
-type TSurveyRowMenuProps = Omit<ComponentProps<typeof SurveyDropDownMenu>, "survey">;
+type TSurveyRowMenuProps = Omit<ComponentProps<typeof SurveyDropDownMenu>, "isReadOnly" | "survey"> &
+  Readonly<{ rowStates: ReadonlyMap<string, TSurveyRowState> }>;
 
 const SurveyRowMenuContext = createContext<TSurveyRowMenuProps | null>(null);
 
@@ -98,9 +98,11 @@ const SurveyRowMenuContext = createContext<TSurveyRowMenuProps | null>(null);
 const SurveyActionsCell = ({ row }: CellContext<TSurveyListItem, unknown>) => {
   const menuProps = useContext(SurveyRowMenuContext);
   if (!menuProps) throw new Error("SurveyActionsCell renders inside SurveysTable");
+  const { rowStates, ...rowMenuProps } = menuProps;
+  const isReadOnly = rowStates.get(row.id)?.isReadOnly ?? true;
   return (
     <div className="flex w-full justify-end">
-      <SurveyDropDownMenu survey={row.original} {...menuProps} />
+      <SurveyDropDownMenu survey={row.original} isReadOnly={isReadOnly} {...rowMenuProps} />
     </div>
   );
 };
@@ -109,7 +111,6 @@ const SurveyActionsCell = ({ row }: CellContext<TSurveyListItem, unknown>) => {
 const getSurveyColumns = ({
   t,
   rowStates,
-  workspaceName,
   locale,
   timeSince,
   timeZone,
@@ -125,8 +126,8 @@ const getSurveyColumns = ({
         <SurveyNameCell
           name={row.original.name}
           marker={state?.visibilityMarker ?? null}
-          workspaceName={workspaceName}
-          author={getRestrictedAuthor(row.original.access, row.original.owner?.name ?? null)}
+          author={getRestrictedAuthor(row.original.access?.via === "owner", row.original.owner?.name ?? null)}
+          collaborators={row.original.collaborators}
         />
       );
       // The name is the row's link, so the row opens with a keyboard and in a new tab too.
@@ -211,7 +212,6 @@ export const SurveysTable = ({
   columnSizing,
   sizingOptions,
   workspaceBasePath,
-  workspaceName,
   publicDomain,
   isReadOnly,
   locale,
@@ -236,29 +236,33 @@ export const SurveysTable = ({
       new Map(
         surveys.map((survey) => [
           survey.id,
-          getSurveyRowState({ survey, isReadOnly, surveyVisibilityGate, workspaceBasePath }),
+          getSurveyRowState({
+            survey,
+            isWorkspaceReadOnly: isReadOnly,
+            surveyVisibilityGate,
+            workspaceBasePath,
+          }),
         ])
       ),
     [surveys, isReadOnly, surveyVisibilityGate, workspaceBasePath]
   );
 
   const columns = useMemo(
-    () => getSurveyColumns({ t, rowStates, workspaceName, locale, timeSince, timeZone }),
-    [t, rowStates, workspaceName, locale, timeSince, timeZone]
+    () => getSurveyColumns({ t, rowStates, locale, timeSince, timeZone }),
+    [t, rowStates, locale, timeSince, timeZone]
   );
 
   const rowMenuProps = useMemo<TSurveyRowMenuProps>(
     () => ({
       publicDomain,
-      isSurveyCreationDeletionDisabled: isReadOnly,
-      isReadOnly,
+      isSurveyCreationDisabled: isReadOnly,
+      rowStates,
       deleteSurvey,
       updateSurveyStatus,
       archiveSurvey,
       restoreSurvey,
       renameSurvey,
       surveyVisibilityGate,
-      workspaceName,
       listQueryKey,
       onVisibilityNotEnabled,
       onDeleteBlocked,
@@ -266,13 +270,13 @@ export const SurveysTable = ({
     [
       publicDomain,
       isReadOnly,
+      rowStates,
       deleteSurvey,
       updateSurveyStatus,
       archiveSurvey,
       restoreSurvey,
       renameSurvey,
       surveyVisibilityGate,
-      workspaceName,
       listQueryKey,
       onVisibilityNotEnabled,
       onDeleteBlocked,
@@ -307,7 +311,6 @@ export const SurveysTable = ({
           rowStates.get(row.original.id)?.canMakeVisible ? (
             <MakeVisibleStrip
               surveyId={row.original.id}
-              workspaceName={workspaceName}
               updateSurveyVisibility={updateSurveyVisibility}
               onVisibilityNotEnabled={onVisibilityNotEnabled}
             />

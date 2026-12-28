@@ -1,0 +1,51 @@
+post:
+  operationId: archiveSurveyDistributionV3
+  summary: Archive a distribution
+  description: >-
+    Moves an `active` or `paused` distribution to `archived`: its link stops like a paused one, and its responses keep their distribution. A draft can't be archived (delete it instead), and the Survey link never is (**409** `survey_link_not_removable`). Archiving an archived distribution again changes nothing. Takes no body. Needs write on the workspace and edit access to the survey.
+  tags:
+    - V3 Distributions
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+    - $ref: ../components/parameters/DistributionIdPath.yml
+  responses:
+    "200":
+      description: The distribution after the move
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/Distribution.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      $ref: ../components/responses/V3InvalidDistributionState.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

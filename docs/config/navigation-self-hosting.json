@@ -64,7 +64,9 @@
                 "self-hosting/upgrade/versions/envoy-valkey",
                 "self-hosting/upgrade/versions/setup-token",
                 "self-hosting/upgrade/versions/embeddings-image",
-                "self-hosting/upgrade/versions/mcp-client-metadata"
+                "self-hosting/upgrade/versions/distributions",
+                "self-hosting/upgrade/versions/mcp-client-metadata",
+                "self-hosting/upgrade/versions/survey-collaborators"
               ]
             },
             {

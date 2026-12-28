@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { TConditionGroup } from "./logic";
-import { evaluateConditionGroup } from "./logic-evaluation";
+import { evaluateConditionGroup, evaluateUnansweredCondition } from "./logic-evaluation";
 
 const condition = (id: string) => ({
   id,
@@ -26,5 +26,23 @@ describe("evaluateConditionGroup", () => {
 
     expect(evaluateConditionGroup(group("or"), isYes)).toBe(true);
     expect(evaluateConditionGroup(group("and"), isYes)).toBe(false);
+  });
+});
+
+describe("evaluateUnansweredCondition on a form field", () => {
+  const onField = (operator: "isSkipped" | "equals") => ({
+    id: "c",
+    leftOperand: { type: "element" as const, value: "form", meta: { fieldId: "name" } },
+    operator,
+  });
+  const isPassed = () => true;
+
+  test("a field left empty reads as unanswered although the form was filled in", () => {
+    expect(evaluateUnansweredCondition(onField("isSkipped"), { form: { site: "x" } }, isPassed)).toBe(true);
+    expect(evaluateUnansweredCondition(onField("equals"), { form: { site: "x" } }, isPassed)).toBe(false);
+  });
+
+  test("a filled field is left to the comparison", () => {
+    expect(evaluateUnansweredCondition(onField("equals"), { form: { name: "x" } }, isPassed)).toBeUndefined();
   });
 });

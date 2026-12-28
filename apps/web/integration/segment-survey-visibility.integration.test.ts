@@ -8,7 +8,7 @@ import {
 import { resetDb } from "@/integration/reset-db";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { buildContactInteractionData } from "@/modules/ee/contacts/api/v1/client/[workspaceId]/user/lib/segments";
-import { generatePersonalLinks } from "@/modules/ee/contacts/lib/contacts";
+import { getSegmentContactsForWorkspace } from "@/modules/ee/contacts/lib/contacts";
 import { SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE } from "@/modules/ee/contacts/lib/personal-link-errors";
 import { segmentFilterToPrismaQuery } from "@/modules/ee/contacts/segments/lib/filter/prisma-query";
 import { tryEvaluateSurveyInteractionSegmentInMemory } from "@/modules/ee/contacts/segments/lib/filter/survey-interaction";
@@ -276,7 +276,7 @@ describe("segment survey visibility against real Postgres (ENG-6870)", () => {
     expect(await segmentFiltersReadHiddenSurvey(outer, workspaceId, member())).toBe(true);
   });
 
-  test("personal links: a member is refused a segment naming the restricted survey, an owner is not", async () => {
+  test("segment invites: a member is refused a segment naming the restricted survey, an owner is not", async () => {
     const segment = await prisma.segment.create({
       data: {
         title: "completed R",
@@ -286,10 +286,10 @@ describe("segment survey visibility against real Postgres (ENG-6870)", () => {
       },
     });
 
-    await expect(generatePersonalLinks(surveys.D, segment.id, member())).rejects.toThrow(
+    await expect(getSegmentContactsForWorkspace(segment.id, workspaceId, member())).rejects.toThrow(
       SEGMENT_SURVEY_FILTERS_NOT_VISIBLE_ERROR_CODE
     );
-    const links = await generatePersonalLinks(surveys.D, segment.id, owner());
-    expect(links?.map((link) => link?.contactId)).toEqual([contacts.c1]);
+    const segmentContacts = await getSegmentContactsForWorkspace(segment.id, workspaceId, owner());
+    expect(segmentContacts?.map((contact) => contact.contactId)).toEqual([contacts.c1]);
   });
 });

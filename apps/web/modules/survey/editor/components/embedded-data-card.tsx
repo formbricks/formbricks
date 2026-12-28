@@ -15,10 +15,7 @@ import { EmbeddedFieldModal } from "@/modules/survey/editor/components/embedded-
 import { PromoteEmbeddedFieldDialog } from "@/modules/survey/editor/components/promote-embedded-field-dialog";
 import { describeQuestionCodeClash } from "@/modules/survey/editor/lib/code-messages";
 import { embeddedFieldKey, embeddedFieldWarnings } from "@/modules/survey/editor/lib/embedded-field-guards";
-import {
-  type TEmbeddedFieldBlocker,
-  findEmbeddedFieldRemovalBlocker,
-} from "@/modules/survey/editor/lib/embedded-field-removal";
+import { findEmbeddedFieldRemovalBlocker } from "@/modules/survey/editor/lib/embedded-field-removal";
 import {
   type TLinkableSharedField,
   cloneSharedFieldToLocal,
@@ -29,6 +26,7 @@ import {
   toSharedEntry,
   upsertEmbeddedField,
 } from "@/modules/survey/editor/lib/embedded-fields";
+import { describeFieldBlocker } from "@/modules/survey/editor/lib/field-blocker-message";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { findBrowserFieldUse } from "@/modules/survey/lib/field-use";
 import { Button } from "@/modules/ui/components/button";
@@ -115,48 +113,10 @@ export const EmbeddedDataCard = ({
     }));
   };
 
-  /**
-   * Why a field cannot be removed, as a sentence. The branch is decided in `.ts`; the copy lives here
-   * because `t()` calls have to be literal for the translation scanner to resolve them.
-   */
-  const describeBlocker = (blocker: TEmbeddedFieldBlocker, name: string): string => {
-    switch (blocker.reason) {
-      case "logic":
-        return t("workspace.surveys.edit.embedded_field_used_in_logic", {
-          name,
-          questionIndex: blocker.elementIndex + 1,
-        });
-      case "startLogic":
-        return t("workspace.surveys.edit.embedded_field_used_in_start_logic", { name });
-      case "showIf":
-        return t("workspace.surveys.edit.embedded_field_used_in_show_if", {
-          name,
-          questionIndex: blocker.elementIndex + 1,
-        });
-      case "recallWelcome":
-        return t("workspace.surveys.edit.embedded_field_used_in_recall_welcome", { name });
-      case "recallEnding":
-        return t("workspace.surveys.edit.embedded_field_used_in_recall_ending", { name });
-      case "recall":
-        return t("workspace.surveys.edit.embedded_field_used_in_recall", {
-          name,
-          questionIndex: blocker.elementIndex + 1,
-        });
-      case "quota":
-        return t("workspace.surveys.edit.embedded_field_used_in_quota", {
-          name,
-          quotaName: blocker.quotaName,
-        });
-      case "followUp":
-        return t("workspace.surveys.edit.embedded_field_used_in_follow_up", { name });
-    }
-    throw new Error("Unhandled embedded field blocker", { cause: blocker satisfies never });
-  };
-
   const requestRemove = (entry: TLinkedEmbeddedField) => {
     const blocker = findEmbeddedFieldRemovalBlocker(localSurvey, quotas, entry);
     if (blocker) {
-      toast.error(describeBlocker(blocker, entry.field.name));
+      toast.error(describeFieldBlocker(blocker, entry.field.name, t));
       return;
     }
 

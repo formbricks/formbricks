@@ -34,12 +34,15 @@ interface ElementTextInputProps {
   readonly errorId: string;
   readonly issueFieldAttribute: string;
   readonly label: string;
+  readonly ariaLabel?: string;
   readonly labelClassName?: string;
   readonly placeholder?: string;
   readonly maxLength?: number;
   readonly onBlur?: React.FocusEventHandler<HTMLInputElement>;
   readonly onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   readonly className?: string;
+  /** Shows the error under the input, so the input keeps its place in a row with others. */
+  readonly isErrorBelow?: boolean;
   readonly disabled: boolean;
 }
 
@@ -62,15 +65,24 @@ export const ElementTextInput = ({
   errorId,
   issueFieldAttribute,
   label,
+  ariaLabel,
   labelClassName,
   placeholder,
   maxLength,
   onBlur,
   onKeyDown,
   className,
+  isErrorBelow = false,
   disabled,
 }: ElementTextInputProps) => {
   const { t } = useTranslation();
+  const error = (
+    <FieldError
+      id={errorId}
+      message={fieldIssue?.message}
+      className={isErrorBelow ? "*:mt-1 *:mb-0" : undefined}
+    />
+  );
   const isTranslationIncomplete = useMemo(
     () => isValueIncomplete(inputId, isInvalid, surveyLanguageCodes, value),
     [value, inputId, isInvalid, surveyLanguageCodes]
@@ -126,7 +138,7 @@ export const ElementTextInput = ({
           <Label htmlFor={id}>{label}</Label>
         </div>
       )}
-      <FieldError id={errorId} message={fieldIssue?.message} />
+      {!isErrorBelow && error}
       <RecallWrapper
         localSurvey={localSurvey}
         elementId={elementId}
@@ -168,7 +180,7 @@ export const ElementTextInput = ({
                     id={id}
                     name={id}
                     placeholder={placeholder ?? getPlaceHolderById(id, t)}
-                    aria-label={label}
+                    aria-label={ariaLabel ?? label}
                     maxLength={maxLength}
                     ref={inputRef}
                     onBlur={onBlur}
@@ -193,6 +205,7 @@ export const ElementTextInput = ({
           );
         }}
       />
+      {isErrorBelow && error}
     </div>
   );
 };
