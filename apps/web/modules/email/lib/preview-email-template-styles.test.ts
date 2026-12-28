@@ -45,8 +45,7 @@ describe("prepareEmailRichText", () => {
     }
   });
 
-  // DOMPurify on jsdom leaves `<` and `>` unescaped inside attribute values. Editing the sanitized
-  // string by tag boundaries would end a tag inside the value and turn the rest into live markup.
+  // Styling must never turn markup inside an attribute value into live elements.
   test.each([
     ["a paragraph's class", '<p class="a><img src=x onerror=alert(1)>">t</p>'],
     ["a paragraph's dir", '<p dir="x><form action=https://evil.example><input name=password>">t</p>'],
@@ -125,7 +124,11 @@ describe("prepareEmailRichText", () => {
   test("leaves later DOMPurify calls elsewhere in the app without the email's hooks", () => {
     prepareEmailRichText("<p>email</p>");
 
-    expect(DOMPurify.sanitize('<p title="1 < 2">app</p>')).toBe('<p title="1 < 2">app</p>');
+    const html = DOMPurify.sanitize('<p title="1 < 2">app</p>');
+    const paragraph = new DOMParser().parseFromString(html, "text/html").querySelector("p");
+    expect(paragraph?.title).toBe("1 < 2");
+    expect(paragraph?.getAttribute("style")).toBeNull();
+    expect(paragraph?.textContent).toBe("app");
   });
 
   test("keeps encoded markup as text", () => {
