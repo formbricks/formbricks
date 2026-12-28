@@ -117,6 +117,13 @@ describe("executeTenantScopedQuery", () => {
     }
   });
 
+  test("reads in UTC for a caller that asks for instants, whatever the organization's zone", async () => {
+    mockGetOrganization.mockResolvedValue({ displayTimeZone: "Europe/Berlin" });
+    const { executeTenantScopedQuery } = await import("./cube-client");
+    await executeTenantScopedQuery({ ...scopedInput, timeZone: "UTC" });
+    expect(mockLoad).toHaveBeenCalledWith({ ...scopedInput.query, timezone: "UTC" }, expect.anything());
+  });
+
   test("reports a failed time zone lookup as a failed query instead of querying in the wrong zone", async () => {
     mockGetOrganization.mockRejectedValue(new Error("db down"));
     const { executeTenantScopedQuery } = await import("./cube-client");

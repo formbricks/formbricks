@@ -77,6 +77,11 @@ type TScopedCubeQueryInput = {
   viewerAccess?: { claim: TCubeViewerAccessClaim; embeddedKeys: readonly string[] } | null;
   /** The moment a relative date range counts from; the time of the read when left out. */
   now?: Date;
+  /**
+   * Cube writes a time as the wall clock of the query's zone, without naming it. A query that reads times as
+   * instants asks for UTC; left out, it is the organization's reporting zone, which date ranges need.
+   */
+  timeZone?: "UTC";
 };
 
 /**
@@ -292,7 +297,7 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
   let timeZone: string;
   try {
     const organization = await getOrganization(input.organizationId);
-    timeZone = getReportingTimeZone(organization?.displayTimeZone);
+    timeZone = input.timeZone ?? getReportingTimeZone(organization?.displayTimeZone);
   } catch (error) {
     queueCubeQueryAuditEvent({ error, input, requestMetadata, requestId, status: "failure" });
     logger.error(loggableError(error), "Cube query time zone lookup failed");

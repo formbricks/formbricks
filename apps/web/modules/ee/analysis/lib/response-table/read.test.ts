@@ -209,7 +209,9 @@ describe("readResponseTablePage", () => {
     const page = await readResponseTablePage({ query, offset: 4, limit: 2, embeddedKeys, run });
 
     expect(page).toEqual({ rows: [{ nps: 1 }, { nps: 2 }], rowIds: ["r0", "r1"], hasMore: true });
-    const [[ids], [records]] = run.mock.calls as [[TChartQuery], [TChartQuery]];
+    const [[ids, idsZone], [records, recordsZone]] = run.mock.calls as [TChartQuery, string?][];
+    // The date range is cut in the organization's zone; the records' times are read as instants.
+    expect([idsZone, recordsZone]).toEqual([undefined, "UTC"]);
     expect(ids).toMatchObject({ limit: 3, offset: 4, filters: query.filters });
     // The table's own filters are not repeated: a matching response shows its whole row.
     expect(records.filters).toEqual([{ member: M("responseId"), operator: "equals", values: ["r0", "r1"] }]);

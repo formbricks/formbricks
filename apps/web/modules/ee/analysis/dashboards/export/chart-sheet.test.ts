@@ -67,23 +67,23 @@ describe("buildChartSheet", () => {
     expect(sheet.rows[1][0]).toBeTruthy();
   });
 
-  test("a date answer keeps its day and an instant is read as UTC, whatever zone the server is in", () => {
+  test("a date answer keeps its stored day and a time reads as in the organization's zone, wherever the server is", () => {
     const [day, instant] = ["FeedbackRecords.valueDate", "FeedbackRecords.collectedAt"];
     try {
       for (const zone of ["UTC", "Asia/Tokyo", "America/Los_Angeles"]) {
         vi.stubEnv("TZ", zone);
         const sheet = sheetOf({
           query: { measures: ["FeedbackRecords.count"], dimensions: [day, instant] },
-          // As Cube writes them: without a zone.
+          // As Cube writes 2026-11-01T00:00Z and 2026-11-03T12:28Z for an organization in New York.
           rows: [
             {
-              [day]: "2026-03-05T00:00:00.000",
-              [instant]: "2026-12-02T02:30:00.000",
+              [day]: "2026-10-31T20:00:00.000",
+              [instant]: "2026-11-03T07:28:00.000",
               "FeedbackRecords.count": "1",
             },
           ],
         });
-        expect(sheet.rows[0].slice(0, 2).map(plain)).toEqual(["Mar 5, 2026", "Dec 1, 2026, 9:30 PM"]);
+        expect(sheet.rows[0].slice(0, 2).map(plain)).toEqual(["Nov 1, 2026", "Nov 3, 2026, 7:28 AM"]);
       }
     } finally {
       vi.unstubAllEnvs();

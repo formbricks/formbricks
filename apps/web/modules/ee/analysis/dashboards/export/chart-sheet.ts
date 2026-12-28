@@ -1,5 +1,6 @@
 import type { TChartQuery } from "@formbricks/types/analysis";
 import type { TXlsxCell } from "@/lib/analysis-export/xlsx-writer";
+import { getInstantOfWallClock } from "@/lib/date-ranges";
 import { formatDateTimeForDisplay, formatStoredDateValue } from "@/lib/utils/datetime";
 import { computeBigNumberValue } from "@/modules/ee/analysis/charts/lib/big-number";
 import { isChartResultEmpty } from "@/modules/ee/analysis/charts/lib/chart-emptiness";
@@ -16,7 +17,6 @@ import { formatTimeBucket, getTimeGranularityFromKey } from "@/modules/ee/analys
 import { COLLECTED_AT_DIMENSION } from "@/modules/ee/analysis/dashboards/lib/dashboard-date-filter";
 import { formatFilterLabels } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-editing";
 import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
-import { toIsoInstant } from "@/modules/ee/analysis/lib/iso-instant";
 import {
   DRIVER_SCORES,
   IMPACT_COLUMN,
@@ -82,13 +82,19 @@ const dimensionCell = (
   if (value === null || value === undefined || value === "") return t("workspace.analysis.charts.no_value");
   const type = getFieldById(key)?.type;
   if (type === "number") return toExactNumberCell(value);
-  // A date answer is a calendar day: no zone may move it.
+  // Cube writes a time as the wall clock of the organization's zone. A date answer is a day stored as UTC
+  // midnight, so its day is read back from there; any other time is written as that clock shows it.
   if (key === "FeedbackRecords.valueDate") {
-    return formatStoredDateValue(String(value).slice(0, 10), locale) ?? String(value);
+    const day = getInstantOfWallClock(String(value), timeZone)?.toISOString().slice(0, 10);
+    return (day && formatStoredDateValue(day, locale)) ?? String(value);
   }
-  const time = type === "time" ? new Date(toIsoInstant(String(value))) : null;
-  if (time && !Number.isNaN(time.getTime())) {
-    return formatDateTimeForDisplay(time, locale, { dateStyle: "medium", timeStyle: "short", timeZone });
+  const wallClock = type === "time" ? new Date(`${String(value)}Z`) : null;
+  if (wallClock && !Number.isNaN(wallClock.getTime())) {
+    return formatDateTimeForDisplay(wallClock, locale, {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "UTC",
+    });
   }
   return String(value);
 };

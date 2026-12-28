@@ -266,7 +266,7 @@ export const runV3ResponseTable = async ({
   const timeZone = await getOrganizationReportingTimeZone(access.organizationId);
 
   // Both steps run through this one function, so both carry the viewer's access (ADR-0061).
-  const run = async (cubeQuery: TChartQuery): Promise<TChartDataRow[]> =>
+  const run = async (cubeQuery: TChartQuery, readIn?: "UTC"): Promise<TChartDataRow[]> =>
     executeTenantScopedQuery({
       query: cubeQuery,
       feedbackDirectoryId: datasetId,
@@ -275,10 +275,11 @@ export const runV3ResponseTable = async ({
       actor,
       source,
       viewerAccess,
+      ...(readIn ? { timeZone: readIn } : {}),
     });
 
   const holdSlot = whole?.holdSlot ?? holdPageSlot;
-  const runOne: typeof run = (cubeQuery) => holdSlot(context, () => run(cubeQuery));
+  const runOne: typeof run = (cubeQuery, readIn) => holdSlot(context, () => run(cubeQuery, readIn));
 
   try {
     const table = await readResponseTablePage({

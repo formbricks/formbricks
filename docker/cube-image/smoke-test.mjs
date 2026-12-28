@@ -347,6 +347,25 @@ const checkResponseOrder = async (environment, baseUrl) => {
     fail(`reading a response's records returned HTTP ${status} ${JSON.stringify(body)}`);
   }
   pass("a response's records are read by its id");
+
+  // Which zone a time is written in decides how the app reads it (`TScopedCubeQueryInput.timeZone`).
+  const collectedIn = async (timezone) => {
+    const answer = await load(baseUrl, token, {
+      dimensions: [member("id"), member("collectedAt")],
+      filters: [{ member: member("responseId"), operator: "equals", values: [`${FIELDS_TENANT}-1`] }],
+      order: [[member("id"), "asc"]],
+      limit: 1,
+      timezone,
+    });
+    return answer.body.data?.[0]?.[member("collectedAt")];
+  };
+  const [utc, tokyo] = [await collectedIn("UTC"), await collectedIn("Asia/Tokyo")];
+  if (Date.parse(`${tokyo}Z`) - Date.parse(`${utc}Z`) !== 9 * 60 * 60 * 1000) {
+    fail(
+      `a time is not the wall clock of the query's zone, without naming it: ${utc} in UTC, ${tokyo} in Tokyo`
+    );
+  }
+  pass("a time is written as the wall clock of the query's zone");
 };
 
 const checkChartFields = async (environment, baseUrl) => {

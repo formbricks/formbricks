@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import type { TChartQuery } from "@formbricks/types/analysis";
-import { toIsoInstant } from "@/modules/ee/analysis/lib/iso-instant";
 import { EMOTIONS_DIMENSION_ID } from "@/modules/ee/analysis/lib/schema-definition";
 import { TOPIC_DIMENSION_ID } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
@@ -44,7 +43,8 @@ const VALUE_DATE = "FeedbackRecords.valueDate";
 
 type TCell = string | number | null;
 export type TResponseTableRow = Record<string, TCell>;
-type TRunQuery = (query: TChartQuery) => Promise<TChartDataRow[]>;
+/** Runs one query, in the organization's reporting zone unless told otherwise. */
+type TRunQuery = (query: TChartQuery, timeZone?: "UTC") => Promise<TChartDataRow[]>;
 
 type TOrder = [string, "asc" | "desc"][];
 type TSortPlan = { measures: string[]; order: TOrder; param?: { member: string; values: string[] } };
@@ -158,13 +158,16 @@ const buildRecordsQuery = (
   limit: MAX_ROWS_PER_READ,
 });
 
-/** Every record of `responseIds`; a read that fills Cube's limit is split, down to one response. */
+/**
+ * Every record of `responseIds`; a read that fills Cube's limit is split, down to one response. Read in UTC, so
+ * that a time is its instant and a date answer its own day, whatever the organization's zone.
+ */
 const readRecords = async (
   columns: readonly TResponseTableColumn[],
   responseIds: readonly string[],
   run: TRunQuery
 ): Promise<TChartDataRow[]> => {
-  const records = await run(buildRecordsQuery(columns, responseIds));
+  const records = await run(buildRecordsQuery(columns, responseIds), "UTC");
   if (records.length < MAX_ROWS_PER_READ || responseIds.length === 1) return records;
   const middle = Math.ceil(responseIds.length / 2);
   return [
@@ -254,6 +257,9 @@ const answerCell = (
       return answers.map((record) => answerValue(record, answerType));
     })
   );
+
+/** The records are read in UTC, which Cube's times do not say. */
+const toIsoInstant = (value: string): string => `${value}Z`;
 
 const fieldCell = (field: string, records: readonly TChartDataRow[]): TCell => {
   const values = records.map((record) => textOf(record[field]));

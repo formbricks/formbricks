@@ -130,6 +130,11 @@ describe("a Response table's data (ENG-8564)", () => {
     }
   });
 
+  test("cuts the date range in the organization's zone and reads the records in UTC", async () => {
+    await run();
+    expect(cubeCalls().map(({ timeZone }) => timeZone)).toEqual([undefined, "UTC"]);
+  });
+
   test("holds an in-flight slot for each query, and answers 429 when one is not to be had", async () => {
     vi.mocked(acquireInFlightSlot).mockClear();
     vi.mocked(releaseInFlightSlot).mockClear();
