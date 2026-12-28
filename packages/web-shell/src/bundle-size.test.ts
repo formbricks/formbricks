@@ -113,10 +113,11 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * 100): skipping its display rules while this browser can continue it, keeping it away once closed, and
  * Restart (~800 B).
  *
- * Lowered to 40,000 by the Finish later review fixes (39,924 B gz, same margin, to the next 100): the key has one
- * entry per survey, written the same way in localStorage and in a session cookie (~120 B less).
+ * Kept there by the Finish later review fixes (40,004 B gz on CI, same margin, to the next 100): the key has one
+ * entry per survey, written the same way in localStorage and in a session cookie. Measure on Linux: macOS
+ * gzips this file ~70 B smaller.
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 40_000;
+const WEB_SHELL_MAX_GZIP_BYTES = 40_100;
 
 /**
  * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0110): 4,444 B gz when it moved out of the shell,
