@@ -21,7 +21,7 @@ export const isAppSurveyOpenForResponses = (
 ): boolean => survey.type === "app" && survey.status === "inProgress" && !survey.archivedAt;
 
 /**
- * Whether a response is in progress (ADR 0120): the one place this is decided, and never stored. `finishLater`
+ * Whether a response is in progress (ADR 0125): the one place this is decided, and never stored. `finishLater`
  * is the setting as it is now, of the distribution or, for a Website & App survey, of the survey. `isOpen` says
  * whether the survey and its distribution take answers now. A survey invite's response follows the invite's
  * own rules instead (`decideSurveyInviteAccess` with the intent `open`).

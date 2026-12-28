@@ -8,7 +8,7 @@ export type TFinishLaterDuration = (typeof FINISH_LATER_DURATIONS)[number];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** `browserClose` has an end too: some browsers restore their last session with its cookies (ADR 0120). */
+/** `browserClose` has an end too: some browsers restore their last session with its cookies (ADR 0125). */
 export const FINISH_LATER_DURATION_MS: Record<TFinishLaterDuration, number> = {
   browserClose: DAY_MS,
   "24h": DAY_MS,

@@ -6,7 +6,7 @@ import { resetDb } from "@/integration/reset-db";
 import { type TInviteFixture, seedInvite, seedInviteSurvey } from "@/integration/survey-invite-fixture";
 import { hasResponseInProgress } from "./responses-in-progress";
 
-/** Which responses the delete warning counts as in progress (ADR 0120), against real Postgres. */
+/** Which responses the delete warning counts as in progress (ADR 0125), against real Postgres. */
 
 const MINUTE = 60 * 1000;
 const DAY = 24 * 60 * MINUTE;

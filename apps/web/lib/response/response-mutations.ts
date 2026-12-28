@@ -71,7 +71,7 @@ type TStoredResponseForUpdate = Pick<TResponse, "surveyId" | "data" | "variables
  * corrected on a later block stops being flagged.
  *
  * `answeredAt` is passed by the respondent's own save and by nothing else: Finish later counts its time from
- * it (ADR 0120), so a teammate's edit must not move it.
+ * it (ADR 0125), so a teammate's edit must not move it.
  */
 
 export const updateResponse = async (

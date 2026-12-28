@@ -133,7 +133,7 @@ export const ZResponse = z.object({
   // `notShown` (ENG-6936) is left out for the same reason: v1/v2 payloads stay as they were, and the
   // global omit keeps it off every read without a `select`. `calBookings` likewise, and `inviteId`
   // (ADR 0079 keeps the invite out of v1 and v2), and `distributionId` (ADR 0113). `continueKeyHash` and
-  // `lastAnsweredAt` are private to the server (ADR 0120, 0124).
+  // `lastAnsweredAt` are private to the server (ADR 0124, 0125).
 }) satisfies z.ZodType<
   Omit<
     Response,

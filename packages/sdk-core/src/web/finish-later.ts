@@ -19,7 +19,7 @@ import { type Result, err, ok } from "@/types/error";
 import { sendWebMessage } from "@/web/host";
 
 /**
- * Finish later on a website (ADR 0120, 0121, 0124). The browser keeps the key of the response in progress on each
+ * Finish later on a website (ADR 0121, 0124, 0125). The browser keeps the key of the response in progress on each
  * survey in an entry of its own, which the web shell writes: in localStorage, or in a session cookie on the
  * customer's site for "When the browser closes". When the survey shows again, the key fetches the earlier
  * answers. The key goes nowhere else: never into a URL, an event or a log line.

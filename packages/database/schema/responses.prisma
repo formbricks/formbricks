@@ -79,7 +79,7 @@ model Response {
   /// after a Restart and once anyone finishes the response, also when it is reopened later. Private: omitted
   /// from reads without a `select` (PRISMA_GLOBAL_OMIT) and never in an API, webhook, export or log.
   continueKeyHash   String?
-  /// When the respondent last answered (ADR 0120). Written by the respondent's own saves and nothing else, so
+  /// When the respondent last answered (ADR 0125). Written by the respondent's own saves and nothing else, so
   /// a teammate's edit leaves it alone. Private like `continueKeyHash`.
   lastAnsweredAt    DateTime?
 

@@ -28,7 +28,7 @@ import { DEFAULT_POOL_ACQUIRE_TIMEOUT_MS, MAX_TIMER_MS, createPrismaPgAdapter } 
  * through, ADR 0113) stay out of v1 and v2 payloads for the same reason; v3 and the UI select them. So does
  * `Display.source` (a Social post's network), which only the distribution numbers read.
  *
- * `Response.continueKeyHash` and `Response.lastAnsweredAt` (Finish later, ADR 0120, 0124) never leave the
+ * `Response.continueKeyHash` and `Response.lastAnsweredAt` (Finish later, ADR 0124, 0125) never leave the
  * server at all: only `apps/web/modules/finish-later` reads them.
  */
 export const PRISMA_GLOBAL_OMIT = {

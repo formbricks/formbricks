@@ -24,7 +24,7 @@ import { createLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 import { POST as postContinue } from "./route";
 
 /**
- * Finishing a survey link later in the same browser (ADR 0120, 0124) against real Postgres: which save gives
+ * Finishing a survey link later in the same browser (ADR 0124, 0125) against real Postgres: which save gives
  * the browser a key, which key gets the earlier answers back, and how the time runs. `TBrowser` keeps
  * cookies as a browser on the survey's own page does; only the pipeline is stubbed.
  */

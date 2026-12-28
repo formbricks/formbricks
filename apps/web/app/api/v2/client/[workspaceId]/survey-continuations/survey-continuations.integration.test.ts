@@ -17,7 +17,7 @@ import { POST as postRestart } from "../survey-restarts/route";
 import { OPTIONS, POST } from "./route";
 
 /**
- * Finishing a Website & App survey later in the same browser (ADR 0120, 0124) against real Postgres: which
+ * Finishing a Website & App survey later in the same browser (ADR 0124, 0125) against real Postgres: which
  * save gives the web script a key, and which key gets the earlier answers back. Only the pipeline is stubbed.
  */
 
