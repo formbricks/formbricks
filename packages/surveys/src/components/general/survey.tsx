@@ -239,6 +239,7 @@ export function Survey({
     cardVisit,
   });
   const { acknowledgedResponseId, acknowledgeResponse } = useSurveyResponseAcknowledgement({ surveyState });
+  const [hasUnsentAnswers, setHasUnsentAnswers] = useState(false);
   const responseQueue = useMemo(() => {
     if (appUrl && workspaceId && surveyState) {
       return new ResponseQueue(
@@ -294,6 +295,7 @@ export function Survey({
             }
           },
           onResponseSaved: (save) => void onResponseSaved?.(save),
+          onUnsentChange: setHasUnsentAnswers,
         },
         surveyState
       );
@@ -674,6 +676,7 @@ export function Survey({
     fullSizeCards,
     restart: isProgressSaved && onRestart && !isPreviewMode ? restart : undefined,
     isRestarting,
+    hasUnsentAnswers,
     isSpamProtectionEnabled,
     dir,
     setDir,

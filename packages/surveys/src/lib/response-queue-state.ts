@@ -29,6 +29,8 @@ export interface QueueConfig {
     details: { ownerUnproven: boolean; displayId: string | null }
   ) => void;
   onResponseSaved?: (save: TSurveyResponseSave) => void;
+  /** Whether answers wait to be stored: true with each one added, false once the last of them is stored. */
+  onUnsentChange?: (hasUnsent: boolean) => void;
   onResponseSendingFailed?: (responseUpdate: TResponseUpdate, errorCode?: TResponseErrorCodesEnum) => void;
   onResponseSendingFinished?: () => void;
   /**

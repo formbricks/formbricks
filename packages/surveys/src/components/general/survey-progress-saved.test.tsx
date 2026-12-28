@@ -143,6 +143,20 @@ describe("the second click", () => {
     expect(screen.getByRole("button", RESTART)).toBeTruthy();
     expect(onRestart).not.toHaveBeenCalled();
   });
+
+  test("Confirm restarts in Safari, where a press takes the focus off a button", async () => {
+    const onRestart = open();
+    await answerFirstPage();
+
+    fireEvent.click(screen.getByRole("button", RESTART));
+    const confirm = screen.getByRole("button", CONFIRM);
+    await act(() => {
+      if (fireEvent.mouseDown(confirm)) confirm.blur();
+    });
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(onRestart).toHaveBeenCalled());
+  });
 });
 
 describe("restarting", () => {
@@ -282,6 +296,56 @@ describe("restarting", () => {
     await restart();
     await firstPage();
     expect(onRestart).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("while an answer is still being sent", () => {
+  const thirdPageSurvey = buildSurvey({ elements: [...elements, openText("q3", "Anything else?")] });
+  // Hidden by its class: the words keep their space, so Restart doesn't move.
+  const isNoteShown = () => !screen.getByText(NOTE).classList.contains("invisible");
+  const holdSave = () => {
+    type TSaved = Awaited<ReturnType<ApiClient["updateResponse"]>>;
+    let finish = (_: TSaved) => {};
+    updateResponse.mockReturnValueOnce(new Promise<TSaved>((resolve) => (finish = resolve)));
+    return () => finish({ ok: true, data: { quotaFull: false } });
+  };
+  const openSecondPage = async () => {
+    open({ survey: thirdPageSurvey });
+    fireEvent.click(await firstPage());
+    await screen.findByText(NOTE);
+    await waitFor(() => expect(isNoteShown()).toBe(true));
+  };
+
+  test("the note is hidden until that answer is stored, and Restart stays", async () => {
+    await openSecondPage();
+    const finishSave = holdSave();
+
+    fireEvent.click(navButton("common.next"));
+    await secondPage();
+    expect(isNoteShown()).toBe(false);
+    expect(screen.getByRole("button", RESTART)).toBeTruthy();
+
+    finishSave();
+    await waitFor(() => expect(isNoteShown()).toBe(true));
+  });
+
+  test("the note waits for the last of several answers", async () => {
+    await openSecondPage();
+    const finishFirst = holdSave();
+    const finishSecond = holdSave();
+
+    fireEvent.click(navButton("common.next"));
+    await secondPage();
+    fireEvent.click(screen.getByRole("button", { name: "common.back" }));
+    fireEvent.click(await firstPage());
+    await secondPage();
+
+    finishFirst();
+    await waitFor(() => expect(updateResponse).toHaveBeenCalledTimes(2));
+    expect(isNoteShown()).toBe(false);
+
+    finishSecond();
+    await waitFor(() => expect(isNoteShown()).toBe(true));
   });
 });
 

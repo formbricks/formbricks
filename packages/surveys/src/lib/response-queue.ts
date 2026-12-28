@@ -197,6 +197,7 @@ export class ResponseQueue {
     }
     // add response to queue
     this.queue.push(responseUpdate);
+    this.config.onUnsentChange?.(true);
 
     // persist to IndexedDB if offline persistence is enabled,
     // then start processing only after the DB write completes
@@ -415,6 +416,7 @@ export class ResponseQueue {
       }
 
       removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
+      this.reportIfAllSent();
     } catch (error) {
       this.logOfflinePersistenceError("Failed to sync persisted responses from IndexedDB", error);
       return { success: false, syncedCount };
@@ -557,6 +559,7 @@ export class ResponseQueue {
     }
 
     this.isRequestInProgress = false;
+    this.reportIfAllSent();
 
     if (quotaFullResponse) {
       // A full endSurvey quota finishes the response on the server, whatever this page sent.
@@ -565,6 +568,10 @@ export class ResponseQueue {
     }
 
     this.processQueueInBackground("Failed to process next queued response");
+  }
+
+  private reportIfAllSent() {
+    if (this.queue.length === 0) this.config.onUnsentChange?.(false);
   }
 
   private acknowledgeFinishedResponse() {
