@@ -45,7 +45,7 @@ interface SurveyRendererProps {
   distribution?: Pick<TLinkEntryDistribution, "id" | "isSurveyLink">;
   /** The `/s/` distribution's Finish later setting; a page without one asks for no key. */
   isFinishLaterOn?: boolean;
-  /** Whether `/s/` found this browser's key for the distribution (ADR 0119). */
+  /** Whether `/s/` found this browser's key for the distribution (ADR 0124). */
   mayContinue?: boolean;
   searchParams: TLinkSurveySearchParams;
   singleUseId?: string;

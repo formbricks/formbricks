@@ -12,7 +12,7 @@ import type { TDebugFetchError } from "@/types/debug";
 import { type Result, err, ok } from "@/types/error";
 
 /**
- * What Finish later (ADR 0119-0123) does alike on websites and in mobile apps. Where the key is kept, and how it
+ * What Finish later (ADR 0120-0124) does alike on websites and in mobile apps. Where the key is kept, and how it
  * gets there, is each build's own: `web/finish-later.ts` and `mobile/finish-later.ts`. The key goes nowhere
  * else: never into a URL, an event or a log line.
  */

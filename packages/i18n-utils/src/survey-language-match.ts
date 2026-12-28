@@ -282,7 +282,7 @@ export const resolveSurveyLanguage = ({
 };
 
 /**
- * The language an unfinished response is continued in (ADR 0119): the one it was started in, because choice
+ * The language an unfinished response is continued in (ADR 0124): the one it was started in, because choice
  * answers are stored as that language's labels, even when the link names another. The response stores a canonical
  * code (`de-DE`) also when the survey still holds the legacy one (`de`). A language the survey no longer offers
  * keeps `fallback`, the page's own.

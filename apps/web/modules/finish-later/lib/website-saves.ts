@@ -15,7 +15,7 @@ type TWebsiteCreate = {
 };
 
 /**
- * Finish later on the create of a Website & App survey (ADR 0119). The page is another website, so the key
+ * Finish later on the create of a Website & App survey (ADR 0124). The page is another website, so the key
  * goes back in the answer instead of a cookie, and only to a script that asked for it: the old script never
  * does. A mobile app sends the secret it was given before the survey opened. As on a link, no later save can
  * give one.

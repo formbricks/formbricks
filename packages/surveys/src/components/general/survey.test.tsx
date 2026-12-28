@@ -560,7 +560,7 @@ describe("Survey continuing an unfinished response", () => {
       />
     );
 
-  test("a new click in the same email saves its answer at once, and only that save names it (ADR 0119)", async () => {
+  test("a new click in the same email saves its answer at once, and only that save names it (ADR 0124)", async () => {
     renderContinued({ linkAnswers: "q1=2", applyLinkAnswers: true });
 
     await waitFor(() => {

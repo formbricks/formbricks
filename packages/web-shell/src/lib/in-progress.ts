@@ -1,5 +1,5 @@
 /**
- * The browser's side of Finish later (ADR 0119): one entry per survey that holds the key of its response in
+ * The browser's side of Finish later (ADR 0124): one entry per survey that holds the key of its response in
  * progress, in a session cookie on the customer's own site for "When the browser closes" and in localStorage for
  * every other time. SDK Core owns the values and ends them, since some browsers restore their last session with
  * its cookies.

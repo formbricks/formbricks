@@ -41,7 +41,7 @@ type TUseSurveyStartStateInputs = Readonly<{
   readonly action: SurveyContainerProps["action"];
   readonly visit: SurveyContainerProps["visit"];
   readonly continuedResponse: SurveyContainerProps["continuedResponse"];
-  /** A new click's answers, which replace the continued response's (ADR 0119). */
+  /** A new click's answers, which replace the continued response's (ADR 0124). */
   readonly replacingAnswers: SurveyContainerProps["prefillResponseData"];
   readonly isWebEnvironment: Exclude<SurveyContainerProps["isWebEnvironment"], undefined>;
   readonly offlineSupport: Exclude<SurveyContainerProps["offlineSupport"], undefined>;

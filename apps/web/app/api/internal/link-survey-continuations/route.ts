@@ -5,7 +5,7 @@ import { ZLinkSurveyContinuationBody } from "./schemas";
 
 /**
  * `POST /api/internal/link-survey-continuations`: a survey link's one call for the earlier answers of the
- * response this browser has in progress (ADR 0119). Unauthenticated: called from the public link-survey page,
+ * response this browser has in progress (ADR 0124). Unauthenticated: called from the public link-survey page,
  * which the survey domain (`PUBLIC_URL`) serves, so the domain router allows this path there
  * (`app/middleware/route-config.ts`). A POST although it reads, because the wrapper refuses other origins only
  * on one. No rate limit, as `/s/` has none: the key's length is the protection.

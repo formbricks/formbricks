@@ -82,7 +82,7 @@ export type TWebToCore =
   /** The visitor restarts the survey (ADR 0122). Answered with `survey.restarted`. */
   | { type: "survey.restart"; id: string }
   /**
-   * The server stored a save of this show's response (Finish later, ADR 0119): the one that created it may
+   * The server stored a save of this show's response (Finish later, ADR 0124): the one that created it may
    * bring the browser's key. Answered with `survey.keyKept`.
    */
   | {

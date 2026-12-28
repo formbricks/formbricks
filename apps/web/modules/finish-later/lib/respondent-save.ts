@@ -7,7 +7,7 @@ import type { TResponseWithQuotaFull } from "@formbricks/types/quota";
  */
 export type TRespondentSave = {
   answeredAt: Date;
-  /** Set when the save gives the browser a key (ADR 0119). */
+  /** Set when the save gives the browser a key (ADR 0124). */
   continueKeyHash?: string;
 };
 
@@ -33,6 +33,6 @@ export const getFinishLaterUpdateColumns = ({
   finished: boolean | undefined;
 }): { lastAnsweredAt?: Date; continueKeyHash?: null } => ({
   ...(answeredAt && { lastAnsweredAt: answeredAt }),
-  // A finished response can't be continued, also when a quota or a teammate finished it (ADR 0119).
+  // A finished response can't be continued, also when a quota or a teammate finished it (ADR 0124).
   ...(finished && { continueKeyHash: null }),
 });

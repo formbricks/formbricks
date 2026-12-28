@@ -51,7 +51,7 @@ export class SurveyState {
   inviteToken: string | null;
   /** The distribution whose link the survey runs on (ADR 0113); sent with every save. */
   distributionId: string | null;
-  /** The create asks for a key that lets this browser continue the response later (ADR 0119). */
+  /** The create asks for a key that lets this browser continue the response later (ADR 0124). */
   requestContinueKey: boolean;
   /** In a mobile app: the secret of that key, which SDK Core already has (ADR 0123). */
   continueSecret?: string;

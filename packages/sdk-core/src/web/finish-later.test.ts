@@ -25,7 +25,7 @@ import { feedbackButton, popup, sentEvents } from "@/web/tests/popup-fixtures";
 import { PAGE, webMessages } from "@/web/tests/web-harness";
 
 /*
- * Finish later on a website (ENG-8577, ADR 0119-0121): the browser keeps the key of the response in progress
+ * Finish later on a website (ENG-8577, ADR 0120, 0121, 0124): the browser keeps the key of the response in progress
  * and continues it when the survey shows again. The fake shell reports each stored save
  * (`survey.responseSaved`), as the renderer does.
  */

@@ -26,7 +26,7 @@ const restartOrThrow = async <T>(restart: () => Promise<T>): Promise<T> => {
 };
 
 /**
- * When the survey may say "Progress saved", and what Restart does (ADR 0119, 0122). An invite's link always
+ * When the survey may say "Progress saved", and what Restart does (ADR 0122, 0124). An invite's link always
  * gets back to its response. A survey link does only when the browser kept the key, which the server is
  * asked after the first save, since scripts can't read the cookie; a browser that blocks it never sees the line.
  */

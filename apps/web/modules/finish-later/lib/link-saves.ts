@@ -18,7 +18,7 @@ import {
 import { type TRespondentSave, isFinishedByCreate } from "./respondent-save";
 
 /**
- * Finish later on the two public response calls of a survey link (ADR 0119). Those calls answer every origin,
+ * Finish later on the two public response calls of a survey link (ADR 0124). Those calls answer every origin,
  * so the cookie is set only for a page of our own origin; the save itself is never refused for it.
  */
 

@@ -116,7 +116,7 @@ export const openSurveyInvite = async (body: { token: string }): Promise<TSurvey
 };
 
 /**
- * The earlier answers of the response this browser has in progress on a survey link (ADR 0119), if any. The
+ * The earlier answers of the response this browser has in progress on a survey link (ADR 0124), if any. The
  * browser's key travels in its cookie. A link that can't be answered right now is a 404.
  */
 export const continueLinkSurvey = (
@@ -127,7 +127,7 @@ export const continueLinkSurvey = (
     body,
   });
 
-/** Whether this browser kept the key of the response its first save created, so it can continue it (ADR 0119). */
+/** Whether this browser kept the key of the response its first save created, so it can continue it (ADR 0124). */
 export const checkLinkSurveyContinuation = (
   body: TLinkSurveyContinuationCheckBody
 ): Promise<TLinkSurveyContinuationCheckResource> =>

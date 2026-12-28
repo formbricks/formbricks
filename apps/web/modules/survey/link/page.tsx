@@ -111,7 +111,7 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
 
   const isFinishLaterOn = readFinishLater(distribution.finishLater)?.enabled === true;
   // Only a key's presence, so a visitor without one costs nothing more. The key itself is checked by the call
-  // the page then makes, after the PIN and the email check (ADR 0119).
+  // the page then makes, after the PIN and the email check (ADR 0124).
   const mayContinue =
     isFinishLaterOn &&
     !isPreview &&

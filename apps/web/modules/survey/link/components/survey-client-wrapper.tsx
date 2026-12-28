@@ -62,17 +62,17 @@ export interface SurveyClientWrapperProps {
    */
   readonly inviteEmbeddedData?: TResponseHiddenFieldValue;
   /**
-   * On a survey link continued in the same browser (ADR 0119), the Embedded Data its response started with.
+   * On a survey link continued in the same browser (ADR 0124), the Embedded Data its response started with.
    * It replaces the link's own parameters, which are then ignored.
    */
   readonly continuedEmbeddedData?: TResponseHiddenFieldValue;
   /**
-   * An unfinished response's earlier answers, from the call that opened it (ADR 0090, 0119). The survey opens
+   * An unfinished response's earlier answers, from the call that opened it (ADR 0090, 0124). The survey opens
    * where they stop, in the response's language, and ignores the link's `startAt`, and its prefill unless
    * `applyLinkAnswers`.
    */
   readonly continuedResponse?: TSurveyContinuedResponse;
-  /** The link is a new click in the same email, so its answers replace the earlier ones (ADR 0119). */
+  /** The link is a new click in the same email, so its answers replace the earlier ones (ADR 0124). */
   readonly applyLinkAnswers?: boolean;
   /** Compiled workspace + survey custom CSS, resolved server-side (ENG-3552). Never the source. */
   readonly customCss?: TRendererCustomCss;
@@ -83,7 +83,7 @@ export interface SurveyClientWrapperProps {
    * server checks it on each and refuses them once it isn't open.
    */
   readonly distributionId?: string;
-  /** The distribution's Finish later setting. While it is off the survey asks for no key (ADR 0119). */
+  /** The distribution's Finish later setting. While it is off the survey asks for no key (ADR 0124). */
   readonly isFinishLaterOn?: boolean;
   /** The app's release version, which the survey renderer is loaded under. */
   readonly rendererVersion?: string;
@@ -143,7 +143,7 @@ export const SurveyClientWrapper = ({
   // An invite link ignores offline support (spec 5.1): the offline store is per survey and browser, so two
   // invites would share it, and its queue would keep the token where scripts can read it.
   const offlineSupport = !inviteToken && searchParams.get("offlineSupport") === "true";
-  // Finish later is for a distribution's own link (ADR 0119): an invite and a single-use link continue without
+  // Finish later is for a distribution's own link (ADR 0124): an invite and a single-use link continue without
   // it, and offline support keeps its own copy in the browser.
   const requestContinueKey =
     isFinishLaterOn &&

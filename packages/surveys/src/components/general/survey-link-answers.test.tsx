@@ -4,7 +4,7 @@ import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys"
 import { ENDING_HEADLINE, buildSurvey, i18n, renderSurvey, screen } from "./__fixtures__/rendered-survey";
 
 /**
- * An email embed's link on a survey this browser already started (ADR 0119), through the real survey tree:
+ * An email embed's link on a survey this browser already started (ADR 0124), through the real survey tree:
  * what a new click does to the page the survey opens on. The replay is `lib/continue-response.test.ts`.
  */
 

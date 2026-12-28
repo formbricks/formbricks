@@ -143,7 +143,7 @@ export const getPrefillValue = (
 
 /**
  * The parameters of the link that answer a question, as the link spells them and in one order, or undefined when
- * none does. It tells a new click in an email embed from a reload of the same link (ADR 0119). Spelled as in the
+ * none does. It tells a new click in an email embed from a reload of the same link (ADR 0124). Spelled as in the
  * link, so an option the creator renames doesn't make a reload look like a new click.
  */
 export const getLinkAnswers = (

@@ -5,7 +5,7 @@ import { type TFakeRenderer, createFakeRenderer, lastRender, openPage, settle } 
 import { CHECKOUT, workspaceWith } from "./__mocks__/shell-setup";
 
 /*
- * Finish later on the web shell (ENG-8577, ENG-8578, ADR 0119): the browser parts of keeping a response's key, with the
+ * Finish later on the web shell (ENG-8577, ENG-8578, ADR 0124): the browser parts of keeping a response's key, with the
  * real SDK Core web build deciding. Its rules are tested in SDK Core (`web/finish-later.test.ts`).
  */
 

@@ -20,7 +20,7 @@ type ContinuableSurveyProps = Readonly<
 >;
 
 /**
- * A survey link, continued where this browser left it (ADR 0119). Without a key it renders the survey at once
+ * A survey link, continued where this browser left it (ADR 0124). Without a key it renders the survey at once
  * and makes no extra request.
  */
 export const ContinuableSurvey = ({ mayContinue, ...props }: ContinuableSurveyProps) =>

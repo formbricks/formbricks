@@ -71,7 +71,7 @@ export type TTargetingSurvey = Omit<TTargetingSurveyRow, "segment" | "displayPer
   displayPercentage: number | null;
   segment: { id: string; hasFilters: boolean } | null;
   interactionRefresh?: { onDisplay: boolean; onResponse: boolean; onFinished: boolean };
-  /** Only while it is on (ADR 0119). The mobile SDKs and older scripts ignore it. */
+  /** Only while it is on (ADR 0124). The mobile SDKs and older scripts ignore it. */
   finishLater?: TFinishLater;
 };
 

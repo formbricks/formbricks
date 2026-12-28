@@ -252,7 +252,9 @@ describe("when the key goes", () => {
     await harness.advance(HOUR_MS);
     report(harness, "closed");
 
-    await harness.advance(30 * 24 * HOUR_MS - HOUR_MS);
+    // Jumped, not advanced: running a month of refreshes takes seconds.
+    vi.setSystemTime(Date.now() + 30 * 24 * HOUR_MS - 2 * HOUR_MS);
+    await harness.advance(HOUR_MS);
     expect(keyOf(savedOf(harness))).toBe(KEY);
     await harness.advance(2 * HOUR_MS);
     expect(keyOf(savedOf(harness))).toBeUndefined();

@@ -322,7 +322,7 @@ describe("an answer that no longer fits its question counts as not given", () =>
   });
 });
 
-/** An email embed's new click (ADR 0119): `linkAnswers` are the answers its link brings. */
+/** An email embed's new click (ADR 0124): `linkAnswers` are the answers its link brings. */
 describe("answers from a new click in the same email", () => {
   test("replace the earlier ones and keep the others, and only what a passed page submits is to be saved", () => {
     const result = replay(

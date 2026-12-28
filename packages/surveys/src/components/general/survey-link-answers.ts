@@ -26,7 +26,7 @@ type TUseSurveyLinkAnswersInputs = Readonly<{
 }>;
 
 /**
- * Saves the answers of a new click in an email embed as the survey opens (ADR 0119): the replay passed their
+ * Saves the answers of a new click in an email embed as the survey opens (ADR 0124): the replay passed their
  * pages, so no page submits them, and the respondent may leave at once. A first click is saved then too.
  */
 export const useSurveyLinkAnswers = ({

@@ -411,7 +411,7 @@ describe("ResponseQueue", () => {
     );
   });
 
-  test("the create asks for a continue key only when the page can keep one, and no update does (ADR 0119)", async () => {
+  test("the create asks for a continue key only when the page can keep one, and no update does (ADR 0124)", async () => {
     apiMock.createResponse.mockResolvedValue(createdResponse);
     await queue.sendResponse(responseUpdate);
     expect(apiMock.createResponse).toHaveBeenLastCalledWith(
@@ -449,7 +449,7 @@ describe("ResponseQueue", () => {
     }
   });
 
-  describe("telling the host about a save (ADR 0119)", () => {
+  describe("telling the host about a save (ADR 0124)", () => {
     const onResponseSaved = vi.fn<NonNullable<QueueConfig["onResponseSaved"]>>();
     const partial = { ...responseUpdate, finished: false };
 

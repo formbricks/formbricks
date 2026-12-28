@@ -19,7 +19,7 @@ import { type Result, err, ok } from "@/types/error";
 import { sendWebMessage } from "@/web/host";
 
 /**
- * Finish later on a website (ADR 0119-0121). The browser keeps the key of the response in progress on each
+ * Finish later on a website (ADR 0120, 0121, 0124). The browser keeps the key of the response in progress on each
  * survey in an entry of its own, which the web shell writes: in localStorage, or in a session cookie on the
  * customer's site for "When the browser closes". When the survey shows again, the key fetches the earlier
  * answers. The key goes nowhere else: never into a URL, an event or a log line.
@@ -128,7 +128,7 @@ const CONTINUATION = Symbol("continuation");
 type TContinuedSurvey = TWorkspaceStateSurvey & { [CONTINUATION]?: TContinuation & { key: string } };
 
 /**
- * Fetches the earlier answers beside the survey (ADR 0119). When either fails, the survey is skipped until its
+ * Fetches the earlier answers beside the survey (ADR 0124). When either fails, the survey is skipped until its
  * next trigger: an empty one would start a second response beside the first.
  */
 export const fetchWithEarlierAnswers = async (

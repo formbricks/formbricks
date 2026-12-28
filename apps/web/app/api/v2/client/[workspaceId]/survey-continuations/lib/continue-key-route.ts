@@ -10,7 +10,7 @@ import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { SURVEY_CONTINUATION_BODY_LIMIT_BYTES } from "@/modules/finish-later/lib/limits";
 
 /**
- * A call with the key a browser or app holds for a survey (ADR 0119). Always a POST with the key
+ * A call with the key a browser or app holds for a survey (ADR 0124). Always a POST with the key
  * in the body, never in a URL or an access log. `run` answers null when the survey itself can't be served.
  */
 export const createContinueKeyRoute = <TBody extends { surveyId: string }>(

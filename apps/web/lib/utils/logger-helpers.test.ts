@@ -15,7 +15,7 @@ describe("redactPII", () => {
       label: "CI",
     });
   });
-  test("redacts Finish later's key and hash (ADR 0119)", () => {
+  test("redacts Finish later's key and hash (ADR 0124)", () => {
     expect(redactPII({ surveyId: "s1", continueKey: "r1.secret", continueKeyHash: "abc" })).toEqual({
       surveyId: "s1",
       continueKey: "********",

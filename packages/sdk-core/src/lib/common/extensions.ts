@@ -39,7 +39,7 @@ export interface TExtensions {
   onActionTracked?: (actionName: string) => void;
   /**
    * The full survey's fetch, before it shows: adds the earlier answers of the response this browser or app
-   * has in progress (Finish later, ADR 0119), and an error there skips the survey like a failed fetch.
+   * has in progress (Finish later, ADR 0124), and an error there skips the survey like a failed fetch.
    */
   onSurveyFetch?: (
     surveyId: string,

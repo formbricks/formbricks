@@ -157,7 +157,7 @@ describe("LinkSurveyPage preview of a draft distribution", () => {
   });
 });
 
-// ADR 0119: only a browser that holds a key for this link makes the extra call for its earlier answers.
+// ADR 0124: only a browser that holds a key for this link makes the extra call for its earlier answers.
 describe("LinkSurveyPage with an unfinished response in this browser", () => {
   const distributionId = "distribution0000000000001";
   const open = async ({

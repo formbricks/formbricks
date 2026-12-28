@@ -10,7 +10,7 @@ import { INVITE_FIXTURE_QUESTIONS as Q, seedInviteSurvey } from "@/integration/s
 import { POST as postRestart } from "./route";
 
 /**
- * "Progress saved" and Restart on a survey link (ADR 0119, 0122) against real Postgres: when the server
+ * "Progress saved" and Restart on a survey link (ADR 0122, 0124) against real Postgres: when the server
  * confirms that a browser kept the key, and what is left of the key and the response after Restart.
  */
 

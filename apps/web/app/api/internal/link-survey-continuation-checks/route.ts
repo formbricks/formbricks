@@ -5,7 +5,7 @@ import { ZLinkSurveyContinuationCheckBody } from "./schemas";
 
 /**
  * `POST /api/internal/link-survey-continuation-checks`: a survey link's one call after its first save, before
- * the survey says "Progress saved" (ADR 0119). Scripts can't read the key's cookie, so only the server can tell
+ * the survey says "Progress saved" (ADR 0124). Scripts can't read the key's cookie, so only the server can tell
  * whether the browser kept it. Unauthenticated, and without a rate limit, like `link-survey-continuations`.
  */
 export const POST = withV3ApiWrapper({

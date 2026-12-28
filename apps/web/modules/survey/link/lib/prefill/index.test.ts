@@ -469,7 +469,7 @@ describe("prefill by answer code", () => {
     expect(prefill("nocodes=Yes")).toEqual({ q5id: "Yes" });
   });
 
-  // What tells a new click in an email embed from a reload of the same link (ADR 0119).
+  // What tells a new click in an email embed from a reload of the same link (ADR 0124).
   describe("getLinkAnswers", () => {
     const linkAnswers = (query: string, languageId = "default") =>
       getLinkAnswers(survey, new URLSearchParams(query), languageId);

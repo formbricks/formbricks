@@ -27,7 +27,7 @@ export const ZResponseInputV2 = ZResponseInput.omit({ userId: true }).extend({
   inviteToken: ZSurveyInviteToken.nullish(),
   // The distribution whose link the survey runs on (ADR 0113); see `ZResponseDistributionId`.
   distributionId: ZResponseDistributionId,
-  // Finish later (ADR 0119); see each schema.
+  // Finish later (ADR 0124); see each schema.
   requestContinueKey: ZResponseRequestContinueKey,
   continueSecret: ZResponseContinueSecret,
   linkAnswers: ZResponseLinkAnswers,

@@ -179,7 +179,7 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
   onResponseCreated?: (responseId?: string) => void | Promise<void>;
   /**
    * Fires on every save the server stored, for a host that keeps this browser's key (Finish later, ADR
-   * 0119). Never in preview mode. The promise says whether the browser holds the key for this response now;
+   * 0124). Never in preview mode. The promise says whether the browser holds the key for this response now;
    * a host that keeps none returns nothing.
    */
   onResponseSaved?: (save: TSurveyResponseSave) => void | Promise<boolean>;
@@ -248,7 +248,7 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
    */
   distributionId?: string;
   /**
-   * The page can keep the key that lets this browser continue the response later (Finish later, ADR 0119), so
+   * The page can keep the key that lets this browser continue the response later (Finish later, ADR 0124), so
    * the create asks for one. The server decides whether it gives one.
    */
   requestContinueKey?: boolean;
@@ -262,7 +262,7 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
   restartHiddenFieldsRecord?: TResponseHiddenFieldValue;
   /**
    * The answers the link itself brought, as it spells them, on a link with `skipPrefilled` that can be continued
-   * (ADR 0119). The save that stores one of them sends it, and so does the first save after a Restart, which
+   * (ADR 0124). The save that stores one of them sends it, and so does the first save after a Restart, which
    * applies none of them. The server remembers its fingerprint.
    */
   linkAnswers?: string;
@@ -270,7 +270,7 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
   applyLinkAnswers?: boolean;
   /**
    * An unfinished response to continue (ADR 0090): the earlier answers of a survey invite, or of the response
-   * this browser has in progress (ADR 0119). The survey opens on the first block that was never submitted, and
+   * this browser has in progress (ADR 0124). The survey opens on the first block that was never submitted, and
    * creates no Display (ADR 0121). `startAtQuestionId` is then ignored, and so are `prefillResponseData` and
    * `skipPrefilled` unless `applyLinkAnswers` is set. One without answers opens like a new survey.
    */

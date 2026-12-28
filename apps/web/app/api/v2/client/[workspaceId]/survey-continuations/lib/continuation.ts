@@ -22,7 +22,7 @@ export type TSurveyContinuation = {
 const NOTHING_TO_CONTINUE: TSurveyContinuation = { continuedResponse: null, embeddedData: {} };
 
 /**
- * The earlier answers a website visitor's or app user's key continues (ADR 0119). Every reason not to continue
+ * The earlier answers a website visitor's or app user's key continues (ADR 0124). Every reason not to continue
  * gets the same answer. Null only when the survey itself takes no answers now, whatever the key: the browser keeps its
  * key then, because the survey can open again.
  */

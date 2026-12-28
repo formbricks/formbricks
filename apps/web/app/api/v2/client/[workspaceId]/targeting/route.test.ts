@@ -121,7 +121,7 @@ describe("GET /api/v2/client/[workspaceId]/targeting", () => {
     });
   });
 
-  test("sends the Finish later setting only while it is on (ADR 0119)", async () => {
+  test("sends the Finish later setting only while it is on (ADR 0124)", async () => {
     const finishLaterById: Record<string, unknown> = {
       "survey-000": { enabled: true, duration: "1w" },
       "survey-001": { enabled: false, duration: "1w" },

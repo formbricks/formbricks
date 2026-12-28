@@ -60,7 +60,7 @@ const finishers: Record<string, TFinish> = {
 };
 
 describe.each(Object.entries(finishers))("the %s Management API", (_version, finish) => {
-  // ADR 0119: a browser's key must not work again when a finished response is reopened later.
+  // ADR 0124: a browser's key must not work again when a finished response is reopened later.
   test("an update that finishes a response ends its continue key, and no other update does", async () => {
     const fixture = await seedInviteSurvey();
     const { id } = await prisma.response.create({

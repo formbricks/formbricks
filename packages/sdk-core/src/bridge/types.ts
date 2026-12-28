@@ -100,7 +100,7 @@ export interface TSurveyProps {
   isSpamProtectionEnabled?: boolean;
   /** `true` for a survey a creative's press opened: it takes the focus, overlay or not. */
   autoFocus?: boolean;
-  /** The browser can keep a key to continue the response with (ADR 0119), so the create asks for one. */
+  /** The browser can keep a key to continue the response with (ADR 0124), so the create asks for one. */
   requestContinueKey?: boolean;
   /** The earlier answers of the response the survey continues, as the server sent them. */
   continuedResponse?: unknown;

@@ -28,7 +28,7 @@ import {
 import { openSeededSurveyInEditor } from "./utils/seeded-editor";
 
 /**
- * Finishing a survey later in the same browser (ADR 0119). Which key continues which response, and until when,
+ * Finishing a survey later in the same browser (ADR 0124). Which key continues which response, and until when,
  * is `link-survey-continuations.integration.test.ts` and `survey-continuations.integration.test.ts`; only a
  * browser proves that the key is kept, also inside another website, and that the survey then opens where the
  * respondent stopped.

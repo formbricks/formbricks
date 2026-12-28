@@ -42,7 +42,7 @@ export interface TContinueResponseInput {
   survey: TJsWorkspaceStateSurvey;
   continued: Pick<TSurveyContinuedResponse, "data" | "ttc">;
   /**
-   * The answers a new click in an email embed brings (ADR 0119), which replace the earlier ones. The link page
+   * The answers a new click in an email embed brings (ADR 0124), which replace the earlier ones. The link page
    * checked them against the survey, as it does for a first click.
    */
   linkAnswers?: TResponseData;

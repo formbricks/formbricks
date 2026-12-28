@@ -6,7 +6,7 @@ import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getInProgressEnd, readFinishLater } from "./in-progress";
 
 /**
- * The cookie that keeps a survey link's continue key in the browser (ADR 0119): one per distribution, never
+ * The cookie that keeps a survey link's continue key in the browser (ADR 0124): one per distribution, never
  * readable by scripts, and ending together with the response's time. Its value is the key,
  * `<response ID>.<secret>`, and then, on an email embed's link, `.<fingerprint>` of the answers that link brought.
  */

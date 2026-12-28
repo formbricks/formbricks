@@ -530,7 +530,7 @@ describe("Response ID on endings", () => {
     expect(await screen.findByText("Your ID: from-the-url")).toBeTruthy();
   });
 
-  describe("with Finish later (ADR 0119)", () => {
+  describe("with Finish later (ADR 0124)", () => {
     const earlier = { id: "response-earlier", data: { how: "great" }, ttc: { how: 5 }, language: null };
     const canRestart = (
       onRestart: SurveyContainerProps["onRestart"],

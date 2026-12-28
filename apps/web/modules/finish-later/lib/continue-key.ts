@@ -5,7 +5,7 @@ import { CONTINUE_SECRET_LENGTH } from "@formbricks/types/responses";
 import { constantTimeEqual, hashSha256 } from "@/lib/crypto";
 
 /**
- * The key that lets one browser read a response's earlier answers (ADR 0119): `<response ID>.<secret>`. The ID
+ * The key that lets one browser read a response's earlier answers (ADR 0124): `<response ID>.<secret>`. The ID
  * finds the row, so the hash needs no index on a very large table; it proves nothing. The secret is 256 random
  * bits, stored only as its SHA-256 hash. Never log a key, and never put it in a URL.
  */
