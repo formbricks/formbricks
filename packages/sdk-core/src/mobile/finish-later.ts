@@ -93,6 +93,9 @@ const extendSurveyProps = (props: TSurveyProps, survey: TOpeningSurvey): TSurvey
   const opensWith = survey[OPENS_WITH];
   if (!opensWith) return props;
   const { secret, continuation } = opensWith;
+  // The SDKs don't report the answers given from here on, so the key's age counts from this opening.
+  const held = continuation && getHeld(survey.id);
+  if (held) write(survey.id, { ...held, savedAt: Date.now() });
   return {
     ...props,
     continueSecret: secret,

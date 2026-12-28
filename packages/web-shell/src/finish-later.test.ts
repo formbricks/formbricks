@@ -79,7 +79,9 @@ describe("keeping the key of a response in progress", () => {
     await page.formbricks.logout();
 
     expect(document.cookie).toBe("cart=full");
-    expect(Object.keys(localStorage).sort()).toEqual(["cart", "formbricks-js"]);
+    // Of its own only the time of the logout stays.
+    expect(Object.keys(localStorage).sort()).toEqual(["cart", "formbricks-in-progress-", "formbricks-js"]);
+    expect(localStorage.getItem("formbricks-in-progress-")).toMatch(/^\d+$/);
   });
 
   test("a browser that stores nothing says so, and the survey goes on", async () => {

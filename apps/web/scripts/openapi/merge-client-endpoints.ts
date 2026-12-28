@@ -297,16 +297,18 @@ const v1ClientEndpoints = {
         },
       ],
       requestBody: {
+        required: true,
         content: {
           "application/json": {
             schema: {
               example: { surveyId: "survey123", key: "response123.secret" },
               type: "object",
               required: ["surveyId"],
+              anyOf: [{ required: ["key"] }, { required: ["requestSecret"] }],
               additionalProperties: false,
               properties: {
                 surveyId: { type: "string" },
-                key: { type: "string", maxLength: 128 },
+                key: { type: "string", minLength: 1, maxLength: 128 },
                 requestSecret: { type: "boolean", enum: [true] },
               },
             },
@@ -366,6 +368,7 @@ const v1ClientEndpoints = {
         },
       ],
       requestBody: {
+        required: true,
         content: {
           "application/json": {
             schema: {
@@ -375,7 +378,7 @@ const v1ClientEndpoints = {
               additionalProperties: false,
               properties: {
                 surveyId: { type: "string" },
-                key: { type: "string", maxLength: 128 },
+                key: { type: "string", minLength: 1, maxLength: 128 },
               },
             },
           },

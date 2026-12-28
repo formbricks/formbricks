@@ -186,8 +186,7 @@ export const SurveyClientWrapper = ({
     ? getContinuedLanguage(survey.languages, continuedResponse.language, languageCode)
     : languageCode;
   const prefillValue = getPrefillValue(survey, searchParams, prefillLanguage);
-  const linkAnswers =
-    skipPrefilled && requestContinueKey ? getLinkAnswers(survey, searchParams, languageCode) : undefined;
+  const linkAnswers = skipPrefilled && requestContinueKey ? getLinkAnswers(survey, searchParams) : undefined;
   const [autoFocus, setAutoFocus] = useState(false);
 
   // Enable autofocus only when not in iframe

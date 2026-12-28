@@ -301,6 +301,7 @@ paths:
             type: string
           description: The ID of the Workspace. Deprecated alias `environmentId`.
       requestBody:
+        required: true
         content:
           application/json:
             schema:
@@ -310,12 +311,18 @@ paths:
               type: object
               required:
                 - surveyId
+              anyOf:
+                - required:
+                    - key
+                - required:
+                    - requestSecret
               additionalProperties: false
               properties:
                 surveyId:
                   type: string
                 key:
                   type: string
+                  minLength: 1
                   maxLength: 128
                 requestSecret:
                   type: boolean
@@ -369,6 +376,7 @@ paths:
             type: string
           description: The ID of the Workspace. Deprecated alias `environmentId`.
       requestBody:
+        required: true
         content:
           application/json:
             schema:
@@ -385,6 +393,7 @@ paths:
                   type: string
                 key:
                   type: string
+                  minLength: 1
                   maxLength: 128
       responses:
         "200":

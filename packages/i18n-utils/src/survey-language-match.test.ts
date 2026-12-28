@@ -359,6 +359,12 @@ describe("getContinuedLanguage", () => {
     expect(getContinuedLanguage(languages, "de-DE", "default")).toBe("de");
   });
 
+  test("a language switched off keeps the page's, also when the survey has another region of it", () => {
+    const withRegion = withDefault(language("fr-FR", { enabled: false }), language("fr-CA"));
+    expect(getContinuedLanguage(withRegion, "fr-FR", "default")).toBe("default");
+    expect(getContinuedLanguage(withRegion, "fr-CA", "default")).toBe("fr-CA");
+  });
+
   test("the survey's default language is the renderer's default", () => {
     expect(getContinuedLanguage(languages, "it-IT", "de")).toBe(DEFAULT_SURVEY_LANGUAGE_KEY);
     expect(getContinuedLanguage([], "de-DE", "de")).toBe(DEFAULT_SURVEY_LANGUAGE_KEY);

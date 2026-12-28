@@ -260,6 +260,21 @@ describe("when the key goes", () => {
     expect(keyOf(savedOf(harness))).toBeUndefined();
   });
 
+  test("continuing counts as a sign of life, also when the app ends without a close", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const saved = await answerAndClose(await startApp([survey("1m")]));
+    vi.setSystemTime(Date.now() + 29 * 24 * HOUR_MS);
+    const continued = await startApp([survey("1m")], { saved, reply: answer(EARLIER) });
+    await track(continued);
+    const savedOnReturn = savedOf(continued);
+
+    vi.setSystemTime(Date.now() + 3 * 24 * HOUR_MS);
+    const later = await startApp([survey("1m")], { saved: savedOnReturn, reply: answer(EARLIER) });
+    await track(later);
+
+    expect(lastProps(later)).toMatchObject({ continuedResponse: EARLIER.continuedResponse });
+  });
+
   test("it stays while its survey is off the list", async () => {
     const saved = await answerAndClose(await startApp([survey()]));
     const harness = await startApp([survey("1w", { id: "survey-2" })], { saved });

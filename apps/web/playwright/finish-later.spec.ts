@@ -362,9 +362,11 @@ test.describe("Finish a survey link later", () => {
   }, testInfo) => {
     const { surveyId, questions } = await seedSurvey(users);
     const [first, second] = questions;
-    const surveyUrl = new URL(`/s/${surveyId}?embed=true`, testInfo.project.use.baseURL).href;
-    // Over plain HTTP the cookie is SameSite=Lax, which the browser refuses inside another website.
-    const site = await serveFramingPage(surveyUrl);
+    const surveyUrl = new URL(`/s/${surveyId}?embed=true`, testInfo.project.use.baseURL);
+    // Over plain HTTP the cookie is SameSite=Lax, which the browser refuses inside another website. The framing
+    // page is on 127.0.0.1, and another port alone would be the same website.
+    if (surveyUrl.hostname === "127.0.0.1") surveyUrl.hostname = "localhost";
+    const site = await serveFramingPage(surveyUrl.href);
     try {
       for (const visits of [1, 2]) {
         await page.goto(site.origin);

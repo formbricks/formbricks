@@ -370,6 +370,29 @@ describe("a host that keeps the browser's key", () => {
     await waitFor(() => expect(screen.queryByText(NOTE)).toBeNull());
   });
 
+  test("an answer about a save from before a Restart does not bring the line back", async () => {
+    let answerFirstSave = (_: boolean) => {};
+    const onResponseSaved = vi.fn<NonNullable<SurveyContainerProps["onResponseSaved"]>>(
+      () => new Promise<boolean>((resolve) => (answerFirstSave = resolve))
+    );
+    open({ onResponseSaved });
+    await answerFirstPage();
+    await waitFor(() => expect(onResponseSaved).toHaveBeenCalled());
+    await restart();
+    await firstPage();
+
+    await act(async () => answerFirstSave(true));
+    type TCreated = Awaited<ReturnType<ApiClient["createResponse"]>>;
+    let finishCreate = (_: TCreated) => {};
+    createResponse.mockReturnValueOnce(new Promise<TCreated>((resolve) => (finishCreate = resolve)));
+    await answerFirstPage();
+
+    expect(screen.queryByText(NOTE)).toBeNull();
+    // A save left hanging would hold back the next test's.
+    finishCreate({ ok: true, data: { id: "resp-2", quotaFull: false } });
+    await waitFor(() => expect(onResponseSaved).toHaveBeenCalledTimes(2));
+  });
+
   test("after a Restart the line is back only once the next answer is saved", async () => {
     openKeeping(true);
     await answerFirstPage();

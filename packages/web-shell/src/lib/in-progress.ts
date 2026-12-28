@@ -45,8 +45,13 @@ export const writeInProgress = (surveyId: string, value: string | null, isSessio
   });
 };
 
+/**
+ * On logout. The entry without a survey ID keeps the time, so a save another tab has under way doesn't bring a
+ * key back.
+ */
 export const clearInProgress = (): void => {
   for (const surveyId of Object.keys(readInProgress())) writeInProgress(surveyId, null, false);
+  writeInProgress("", String(Date.now()), false);
 };
 
 /** Whether the browser really stored the key: blocked or full storage fails without telling SDK Core. */

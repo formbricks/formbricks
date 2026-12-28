@@ -44,9 +44,7 @@ const ContinuedSurvey = ({
   const verifyToken = searchParams.get("verify") ?? undefined;
   // Only a link that skips its prefilled answers, as an email embed's does, can replace an earlier one.
   const linkAnswers =
-    searchParams.get("skipPrefilled") === "true"
-      ? getLinkAnswers(props.survey, searchParams, props.languageCode)
-      : undefined;
+    searchParams.get("skipPrefilled") === "true" ? getLinkAnswers(props.survey, searchParams) : undefined;
   const [outcome, setOutcome] = useState<TOpenOutcome<TLinkSurveyContinuationResource>>();
   // One call per page, also under StrictMode.
   const requested = useRef(false);

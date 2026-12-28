@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { SurveyContainerProps, TSurveyContinuedResponse } from "@formbricks/types/formbricks-surveys";
 import type { TResponseHiddenFieldValue } from "@formbricks/types/responses";
 import {
@@ -41,10 +41,12 @@ export const useFinishLater = ({
   "isProgressSaved" | "onResponseCreated" | "onRestart"
 > => {
   const [isProgressSaved, setIsProgressSaved] = useState(Boolean(continuedResponse));
+  const responseIdRef = useRef(continuedResponse?.id);
 
   // Stable, because the survey rebuilds its queue when this callback changes.
   const onResponseCreated = useCallback(
     async (responseId?: string) => {
+      responseIdRef.current = responseId;
       if (inviteToken) {
         setIsProgressSaved(true);
       } else if (requestContinueKey && distributionId && responseId) {
@@ -66,7 +68,8 @@ export const useFinishLater = ({
   }
   if (requestContinueKey && distributionId) {
     const onRestart = async () => {
-      await restartOrThrow(() => restartLinkSurvey({ distributionId }));
+      const responseId = responseIdRef.current;
+      if (responseId) await restartOrThrow(() => restartLinkSurvey({ distributionId, responseId }));
       setIsProgressSaved(false);
       return { hiddenFieldsRecord };
     };

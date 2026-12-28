@@ -480,6 +480,16 @@ describe("ResponseQueue", () => {
       expect(onResponseSaved).toHaveBeenCalledTimes(3);
     });
 
+    test("reports the end when the create carried it from an earlier page", async () => {
+      apiMock.createResponse.mockResolvedValue(createdResponse);
+      surveyState.shouldCreateResponseFromState = true;
+      surveyState.responseAcc = responseUpdate;
+
+      await queue.sendResponse(partial);
+
+      expect(onResponseSaved).toHaveBeenCalledWith(expect.objectContaining({ finished: true }));
+    });
+
     test("reports the end when a quota ends the survey", async () => {
       const quota = { id: "q1", action: "endSurvey", endingCardId: "e1" } as const;
       apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid", quotaFull: true, quota } });

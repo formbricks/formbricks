@@ -11,7 +11,12 @@ import {
   showCachedCreatives,
 } from "@/web/creatives";
 import { forgetDismissedId } from "@/web/dismissed-creatives";
-import { fetchWithEarlierAnswers, forgetInProgress, reconcileInProgress } from "@/web/finish-later";
+import {
+  fetchWithEarlierAnswers,
+  forgetInProgress,
+  reconcileInProgress,
+  startShow,
+} from "@/web/finish-later";
 import { sendClickActions } from "@/web/no-code";
 import { closePopup, forgetPopupTurns, sendPopupSurveyShow } from "@/web/popups";
 import { getUnfinishedState } from "@/web/show-unfinished";
@@ -51,7 +56,10 @@ export const webExtensions: TExtensions = {
     forgetInProgress();
   },
   // A Pop-up's survey shows inside it (`popup.show`), not in the website survey card.
-  sendSurveyShow: sendPopupSurveyShow,
+  sendSurveyShow: (id, props) => {
+    startShow(id);
+    return sendPopupSurveyShow(id, props);
+  },
   // A survey a creative's press opened is not held to its show conditions: the click wins.
   passesShowConditions: (survey, action, stage) =>
     (stage === "beforeShow" && isOpenedByCreative(survey.id)) ||

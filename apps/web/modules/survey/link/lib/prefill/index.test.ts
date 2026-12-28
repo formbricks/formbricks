@@ -471,8 +471,7 @@ describe("prefill by answer code", () => {
 
   // What tells a new click in an email embed from a reload of the same link (ADR 0124).
   describe("getLinkAnswers", () => {
-    const linkAnswers = (query: string, languageId = "default") =>
-      getLinkAnswers(survey, new URLSearchParams(query), languageId);
+    const linkAnswers = (query: string) => getLinkAnswers(survey, new URLSearchParams(query));
 
     test("holds only the parameters that answer a question, in any order", () => {
       const answers = linkAnswers("skipPrefilled=true&hello=2&swap=1&utm_source=mail&lang=de");
@@ -481,8 +480,13 @@ describe("prefill by answer code", () => {
       expect(linkAnswers("hello=1&swap=1")).not.toBe(answers);
     });
 
-    test("a link without a valid answer brings none", () => {
-      expect(linkAnswers("hello=3&unknown=1&skipPrefilled=true")).toBeUndefined();
+    test("a link that names no question, or gives it no value, brings none", () => {
+      expect(linkAnswers("hello=&unknown=1&skipPrefilled=true")).toBeUndefined();
+    });
+
+    test("keeps a value no option has: one renamed since, or a label in another language", () => {
+      expect(prefill("hello=Ja")).toBeUndefined();
+      expect(linkAnswers("hello=Ja&swap=1")).toBe("hello=Ja&swap=1");
     });
 
     test("stays within what the server takes", () => {

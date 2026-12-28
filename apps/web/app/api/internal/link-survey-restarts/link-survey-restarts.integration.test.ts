@@ -69,8 +69,11 @@ const setup = async () => {
     expect(response.status).toBe(200);
     return ((await response.json()) as { data: { canContinue: boolean } }).data.canContinue;
   };
-  const restart = (cookie?: string, link = distributionId, site?: Record<string, string>) =>
-    call(postRestart, "link-survey-restarts", { distributionId: link }, cookie, site);
+  const restart = (
+    responseId: string,
+    cookie?: string,
+    { link = distributionId, site }: { link?: string; site?: Record<string, string> } = {}
+  ) => call(postRestart, "link-survey-restarts", { distributionId: link, responseId }, cookie, site);
   const comeBack = async (cookie: string) => {
     const response = await call(
       postContinue,
@@ -136,7 +139,7 @@ describe("Restart", () => {
     const before = await stored(id);
     expect(await storedKeyHash(id)).not.toBeNull();
 
-    const response = await restart(cookie);
+    const response = await restart(id, cookie);
 
     expect(response.status).toBe(204);
     expect(response.headers.getSetCookie()).toEqual([
@@ -158,17 +161,29 @@ describe("Restart", () => {
     const { id, cookie } = await answer("q=4");
     expect(cookie.split("=")[1].split(".")).toHaveLength(3);
 
-    expect((await restart(cookie)).status).toBe(204);
+    expect((await restart(id, cookie)).status).toBe(204);
 
     expect(await storedKeyHash(id)).toBeNull();
     expect(await comeBack(cookie)).toBeNull();
   });
 
+  test("a tab that shows an earlier response leaves the newer one, whose key the browser holds now", async () => {
+    const { answer, restart, comeBack } = await setup();
+    const earlier = await answer();
+    const newer = await answer();
+
+    const response = await restart(earlier.id, newer.cookie);
+
+    expect(response.status).toBe(204);
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect((await comeBack(newer.cookie))?.id).toBe(newer.id);
+  });
+
   test("another website can't restart with a visitor's cookie", async () => {
-    const { answer, restart, comeBack, distributionId } = await setup();
+    const { answer, restart, comeBack } = await setup();
     const { id, cookie } = await answer();
 
-    const response = await restart(cookie, distributionId, CROSS_SITE);
+    const response = await restart(id, cookie, { site: CROSS_SITE });
 
     expect(response.status).toBe(403);
     expect(response.headers.getSetCookie()).toEqual([]);
@@ -181,11 +196,11 @@ describe("Restart", () => {
     const otherLink = await seedDistribution(fixture);
     const [name, key] = cookie.split("=");
 
-    expect((await restart()).status).toBe(204);
-    expect((await restart(`${name}=garbage`)).status).toBe(204);
-    expect((await restart(`${cookie.slice(0, -1)}${cookie.endsWith("A") ? "B" : "A"}`)).status).toBe(204);
+    expect((await restart(id)).status).toBe(204);
+    expect((await restart(id, `${name}=garbage`)).status).toBe(204);
+    expect((await restart(id, `${cookie.slice(0, -1)}${cookie.endsWith("A") ? "B" : "A"}`)).status).toBe(204);
     const nameOnOtherLink = name.replace(/\.[^.]+$/, `.${otherLink}`);
-    expect((await restart(`${nameOnOtherLink}=${key}`, otherLink)).status).toBe(204);
+    expect((await restart(id, `${nameOnOtherLink}=${key}`, { link: otherLink })).status).toBe(204);
 
     expect((await comeBack(cookie))?.id).toBe(id);
   });

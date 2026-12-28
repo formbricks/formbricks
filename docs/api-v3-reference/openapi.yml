@@ -18507,7 +18507,7 @@ components:
             - type: 'null'
           default: null
           description: |
-            Whether a website visitor can continue an unfinished survey. `null` means off, which is how every survey starts. While a response is in progress, the survey can show again despite `displayOption` and `recontactDays`. Needs the new website script; mobile SDKs ignore it.
+            Whether a website visitor or app user can continue an unfinished survey. `null` means off, which is how every survey starts. While a response is in progress, the survey can show again despite `displayOption` and `recontactDays`. On websites it needs the new website script. In mobile apps, `browserClose` counts as off.
         triggers:
           type: array
           default: []

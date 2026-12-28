@@ -38,6 +38,25 @@ export const receiveInProgress = (values: Record<string, unknown>): void => {
   entries = new Map(Object.entries(values).map(([surveyId, value]) => [surveyId, String(value)]));
 };
 
+/** The entry without a survey ID: when a visitor last logged out in this browser, in any tab. */
+const LAST_LOGOUT = "";
+
+/** What a show needs later. Another tab can put a newer response's key in the entry meanwhile. */
+interface TShow {
+  /** The key of the response on screen. */
+  key?: string;
+  lastLogout?: string;
+  /** This page's, which a continued response's own replace until a Restart. */
+  hiddenFieldsRecord?: TSurveyProps["hiddenFieldsRecord"];
+}
+const shows = new Map<string, TShow>();
+/** The show whose props were just built. It gets its ID as it goes to the shell, right after. */
+let openingShow: TShow = {};
+
+export const startShow = (showId: string): void => {
+  shows.set(showId, openingShow);
+};
+
 interface THeld {
   key: string;
   savedAt: number;
@@ -82,7 +101,7 @@ const keep = (surveyId: string, key: string, savedAt: number): string | null => 
 };
 
 /** What a stored save leaves in the browser: the key it keeps for that response, or `null`. */
-const recordSave = (surveyId: string, message: Record<string, unknown>): string | null => {
+const recordSave = (surveyId: string, show: TShow, message: Record<string, unknown>): string | null => {
   const heldKey = getHeld(surveyId)?.key;
   // A key starts with its response's ID. A late save of an earlier response must not touch a newer one's key.
   const ownKey = heldKey?.startsWith(`${String(message.responseId)}.`) ? heldKey : undefined;
@@ -90,15 +109,24 @@ const recordSave = (surveyId: string, message: Record<string, unknown>): string 
     if (ownKey) drop(surveyId);
     return null;
   }
-  const key = typeof message.continueKey === "string" ? message.continueKey : ownKey;
-  return key ? keep(surveyId, key, Date.now()) : null;
+  let key = ownKey;
+  if (typeof message.continueKey === "string") {
+    const validKey = getValid(surveyId)?.key;
+    // Another response got here first, or the visitor logged out since the survey opened.
+    if ((validKey && validKey !== show.key) || entries.get(LAST_LOGOUT) !== show.lastLogout) return null;
+    key = message.continueKey;
+    show.key = key;
+  }
+  if (!key) return null;
+  return keep(surveyId, key, Date.now());
 };
 
 /** `survey.responseSaved`, for an open show or one that just closed. Always answered. */
 export const handleResponseSaved = (showId: string, message: Record<string, unknown>): void => {
   // None after a logout or user switch, which forgets the shows.
   const surveyId = getShowSurveyId(showId);
-  const key = surveyId ? recordSave(surveyId, message) : null;
+  const show = shows.get(showId);
+  const key = surveyId && show ? recordSave(surveyId, show, message) : null;
   sendWebMessage({ type: "survey.keyKept", id: showId, key });
 };
 
@@ -111,7 +139,7 @@ export const reconcileInProgress = (): void => {
   if (!Config.getInstance().peek()?.targeting) return;
   const openIds = getOpenSurveyIds();
   for (const surveyId of entries.keys()) {
-    if (openIds.includes(surveyId)) continue;
+    if (surveyId === LAST_LOGOUT || openIds.includes(surveyId)) continue;
     const held = getHeld(surveyId);
     if (!held || isOver(held)) drop(surveyId);
     else if (findListed(surveyId)) keep(surveyId, held.key, held.savedAt);
@@ -157,20 +185,22 @@ export const getShownLanguage = (survey: TContinuedSurvey, languageCode: string)
     : languageCode;
 };
 
-/** This page's hidden fields of each survey shown, which a continued response's own replace until a Restart. */
-const pageHiddenFields = new Map<string, TSurveyProps["hiddenFieldsRecord"]>();
-
 /** The renderer props of Finish later: whether to ask for a key, and what the survey continues. */
 export const getFinishLaterProps = (
   survey: TContinuedSurvey,
   hiddenFieldsRecord: TSurveyProps["hiddenFieldsRecord"]
 ): Partial<TSurveyProps> => {
   const continuation = survey[CONTINUATION];
-  pageHiddenFields.set(survey.id, hiddenFieldsRecord);
+  // Not when the response was finished, or the visitor logged out, since the fetch.
+  const isContinued = continuation && getHeld(survey.id)?.key === continuation.key;
+  openingShow = {
+    key: isContinued ? continuation.key : undefined,
+    lastLogout: entries.get(LAST_LOGOUT),
+    hiddenFieldsRecord,
+  };
   return {
     ...(isFinishLaterOn(survey.id) && { requestContinueKey: true }),
-    // Not when the response was finished, or the visitor logged out, since the fetch.
-    ...(continuation && getHeld(survey.id)?.key === continuation.key && getContinuedProps(continuation)),
+    ...(isContinued && getContinuedProps(continuation)),
   };
 };
 
@@ -195,18 +225,23 @@ const endKey = async (surveyId: string, key: string, retries = 1): Promise<boole
 
 /**
  * `survey.restart` (ADR 0122): the response stays as a partial one, and the next answer creates a new one.
- * Always answered. The key stays when the server could not end it, so the visitor can try again.
+ * Always answered. The key stays when the server could not end it, so the visitor can try again. A newer response
+ * another tab started stays too.
  */
 export const handleRestart = async (showId: string): Promise<void> => {
   const surveyId = getShowSurveyId(showId);
-  const key = surveyId && getHeld(surveyId)?.key;
-  const isRestarted = !!surveyId && (!key || (await endKey(surveyId, key)));
-  if (isRestarted && key && getHeld(surveyId)?.key === key) drop(surveyId);
+  const show = shows.get(showId);
+  const key = show?.key;
+  const isRestarted = !!surveyId && !!show && (!key || (await endKey(surveyId, key)));
+  if (isRestarted) {
+    show.key = undefined;
+    if (key && getHeld(surveyId)?.key === key) drop(surveyId);
+  }
   sendWebMessage({
     type: "survey.restarted",
     id: showId,
     isRestarted,
-    ...(isRestarted && { hiddenFieldsRecord: pageHiddenFields.get(surveyId) }),
+    ...(isRestarted && { hiddenFieldsRecord: show.hiddenFieldsRecord }),
   });
 };
 

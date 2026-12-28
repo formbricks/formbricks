@@ -606,6 +606,7 @@ export class ResponseQueue {
       let response;
       let { responseId } = state;
       let continueKey: string | undefined;
+      let { finished } = responseUpdate;
       if (responseId !== null) {
         response = await this.api.updateResponse({
           ...responseUpdate,
@@ -644,6 +645,8 @@ export class ResponseQueue {
           return err(response.error);
         }
 
+        // A bootstrap create sends the accumulated `finished`, which can be true while this update's is false.
+        finished = createPayload.finished;
         continueKey = response.data.continueKey;
         responseId = response.data.id;
         state.updateResponseId(responseId);
@@ -656,13 +659,10 @@ export class ResponseQueue {
             displayId: state.displayId,
           });
           this.config.setSurveyState?.(state);
-          // A bootstrap create sends the accumulated `finished`, which can be true while this
-          // update's own flag is false: the server has then accepted the finished write.
-          if (acknowledgeFinished && createPayload.finished) this.acknowledgeFinishedResponse();
+          if (acknowledgeFinished && finished) this.acknowledgeFinishedResponse();
         }
       }
 
-      const { finished } = responseUpdate;
       this.reportSave(state, { responseId, finished, continueKey }, response.data);
 
       // Check for quota-full response

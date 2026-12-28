@@ -154,6 +154,40 @@ describe("when another tab changed the entry", () => {
     expect(webMessages(harness, "survey.keyKept").at(-1)).toMatchObject({ key: null });
   });
 
+  test("the key of its newer response stays when this tab's first save returns late", async () => {
+    const harness = await loadPage([survey()]);
+    await track(harness);
+    const newer = entry("1w", Date.now(), "response-2.other");
+    tellEntries(harness, { "survey-1": newer });
+
+    save(harness, { continueKey: KEY });
+
+    expect(writes(harness)).toEqual([]);
+    expect(webMessages(harness, "survey.keyKept").at(-1)).toMatchObject({ key: null });
+  });
+
+  test("a logout there keeps this tab's first save from bringing a key back; the next show gets one", async () => {
+    const harness = await loadPage([survey()]);
+    await track(harness);
+    tellEntries(harness, { "": "1799999999999" });
+
+    save(harness, { continueKey: KEY });
+    expect(writes(harness)).toEqual([]);
+    expect(webMessages(harness, "survey.keyKept").at(-1)).toMatchObject({ key: null });
+
+    harness.receive({ type: "survey.closed", id: harness.showIdOf("survey-1") });
+    await track(harness);
+    const id = harness.messages("survey.show").at(-1)?.id;
+    harness.receive({
+      type: "survey.responseSaved",
+      id,
+      responseId: RESPONSE_ID,
+      continueKey: KEY,
+      finished: false,
+    });
+    expect(writes(harness)).toEqual([["survey-1", entry("1w"), false]]);
+  });
+
   test("the key of its newer response stays when this tab's one is finished", async () => {
     const harness = await loadPage([survey()], await leaveUnfinished());
     await track(harness);
@@ -328,6 +362,18 @@ describe("Restart", () => {
 
     save(harness, { responseId: "response-2", continueKey: "response-2.other" });
     expect(held(harness)["survey-1"]).toContain("response-2.other");
+  });
+
+  test("a newer response another tab started keeps its key", async () => {
+    const harness = await continued(ENDED);
+    const newer = entry("1w", Date.now(), "response-2.other");
+    harness.receive({ type: "inProgress.entries", entries: { "survey-1": newer } });
+
+    expect(await restart(harness)).toMatchObject([{ isRestarted: true }]);
+
+    const bodies = harness.requests(isRestartRequest).map(({ body }) => JSON.parse(body ?? "") as unknown);
+    expect(bodies).toEqual([{ surveyId: "survey-1", key: KEY }]);
+    expect(writes(harness)).not.toContainEqual(["survey-1", null, false]);
   });
 
   test("removes the session cookie", async () => {

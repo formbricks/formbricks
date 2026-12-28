@@ -75,6 +75,17 @@ describe("Restart", () => {
     });
 
     expect(page.current.isProgressSaved).toBe(false);
+    expect(restartLinkSurvey).toHaveBeenCalledWith({ distributionId: "link-1", responseId: "response-1" });
+  });
+
+  test("a link names the response this page created last", async () => {
+    vi.mocked(checkLinkSurveyContinuation).mockResolvedValue({ canContinue: true });
+    const page = open({ ...LINK, continuedResponse: EMPTIED });
+    await act(async () => page.current.onResponseCreated?.("response-2"));
+    await act(async () => {
+      await page.current.onRestart?.();
+    });
+    expect(restartLinkSurvey).toHaveBeenCalledWith({ distributionId: "link-1", responseId: "response-2" });
   });
 
   test("an invite goes on in its emptied response", async () => {

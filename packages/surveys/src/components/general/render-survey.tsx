@@ -54,10 +54,13 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
   // A host that keeps the browser's key (Finish later) says after each save whether it did. Until then, and
   // for every other host, `isProgressSaved` counts. Stable, since the survey's response queue is keyed on it.
   const [isKeyKept, setIsKeyKept] = useState<boolean>();
+  // An answer about a save from before a Restart says nothing about the new response.
+  const restartCountRef = useRef(0);
   const handleResponseSaved = useCallback(
     async (save: TSurveyResponseSave) => {
+      const restartCount = restartCountRef.current;
       const isKept = (await onResponseSaved?.(save)) ?? false;
-      setIsKeyKept(isKept);
+      if (restartCount === restartCountRef.current) setIsKeyKept(isKept);
       return isKept;
     },
     [onResponseSaved]
@@ -71,6 +74,7 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
   );
   const restart = async () => {
     const result = (await onRestart?.()) ?? {};
+    restartCountRef.current += 1;
     // The key is gone: the line returns once the next answer is saved.
     if (onResponseSaved) setIsKeyKept(false);
     setRestarted(({ count }) => ({ ...result, count: count + 1, languageCode: activeLanguageCode }));

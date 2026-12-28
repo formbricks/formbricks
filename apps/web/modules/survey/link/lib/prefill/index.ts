@@ -141,18 +141,22 @@ export const getPrefillValue = (
   return Object.keys(prefillData).length > 0 ? prefillData : undefined;
 };
 
+const isQuestionParam = (elements: TSurveyElement[], name: string): boolean => {
+  if (FORBIDDEN_IDS.includes(name)) return false;
+  if (elements.some(({ id }) => id === name)) return true;
+  if (LINK_SURVEY_SYSTEM_PARAM_KEYS.has(name)) return false;
+  return Boolean(findElementByIdOrCode(elements, name) ?? findFormFieldByPathOrCode(elements, name));
+};
+
 /**
- * The parameters of the link that answer a question, as the link spells them and in one order, or undefined when
- * none does. It tells a new click in an email embed from a reload of the same link (ADR 0124). Spelled as in the
- * link, so an option the creator renames doesn't make a reload look like a new click.
+ * The parameters of the link that name a question, as the link spells them and in one order, or undefined when
+ * none does. It tells a new click in an email embed from a reload of the same link (ADR 0124). Whether a value
+ * fits its question is not checked: that depends on the page's language and on options the creator can rename.
  */
-export const getLinkAnswers = (
-  survey: TSurvey,
-  searchParams: URLSearchParams,
-  languageId: string
-): string | undefined => {
+export const getLinkAnswers = (survey: TSurvey, searchParams: URLSearchParams): string | undefined => {
+  const elements = getElementsFromBlocks(survey.blocks);
   const answers = new URLSearchParams(
-    [...searchParams].filter((param) => getPrefillValue(survey, new URLSearchParams([param]), languageId))
+    [...searchParams].filter(([name, value]) => value.trim() !== "" && isQuestionParam(elements, name))
   );
   answers.sort();
   return answers.toString().slice(0, RESPONSE_LINK_ANSWERS_MAX_LENGTH) || undefined;
