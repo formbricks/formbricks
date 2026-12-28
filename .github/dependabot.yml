@@ -104,6 +104,13 @@ updates:
     schedule:
       interval: daily
     open-pull-requests-limit: 15
+    # Bitnami PostgreSQL 18.x mounts the whole app Secret on the database pod (auth.usePasswordFiles), and
+    # Bitnami publishes no public source or changelog past 17.1.2. Leaving 16.x is a chart decision, not a
+    # routine bump (formbricks#10848), so majors are held back here.
+    ignore:
+      - dependency-name: postgresql
+        update-types:
+          - version-update:semver-major
     labels:
       - dependencies
     commit-message:
