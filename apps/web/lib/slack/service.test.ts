@@ -135,24 +135,28 @@ describe("writeDataToSlack", () => {
     vi.restoreAllMocks();
   });
 
-  test("escapes Slack control characters in the survey name, question and answer", async () => {
+  test("escapes Slack control characters and disables automatic parsing in every text block", async () => {
     slackAnswers({ ok: true });
 
     await writeDataToSlack(
       credentials,
       "C1",
-      ["<!channel> & <https://example.com|label>"],
+      ["@channel @here <!channel> & <https://example.com|label>"],
       ["Why <A & B>?"],
       "Survey <A & B>"
     );
 
     expect(postedMessage().blocks).toEqual([
-      { type: "section", text: { type: "mrkdwn", text: "Survey &lt;A &amp; B&gt;\n" } },
+      { type: "section", text: { type: "mrkdwn", verbatim: true, text: "Survey &lt;A &amp; B&gt;\n" } },
       { type: "divider" },
-      { type: "section", text: { type: "mrkdwn", text: "*Why &lt;A &amp; B&gt;?*" } },
+      { type: "section", text: { type: "mrkdwn", verbatim: true, text: "*Why &lt;A &amp; B&gt;?*" } },
       {
         type: "section",
-        text: { type: "mrkdwn", text: "&lt;!channel&gt; &amp; &lt;https://example.com|label&gt;\n" },
+        text: {
+          type: "mrkdwn",
+          verbatim: true,
+          text: "@channel @here &lt;!channel&gt; &amp; &lt;https://example.com|label&gt;\n",
+        },
       },
     ]);
   });

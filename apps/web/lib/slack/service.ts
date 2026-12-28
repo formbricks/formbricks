@@ -130,6 +130,12 @@ const formatSlackText = (text: string, limit: number): string => {
   return escaped;
 };
 
+const slackSection = (text: string) => ({
+  type: "section",
+  // Escaping covers explicit markup. Verbatim also disables automatic mentions such as @here.
+  text: { type: "mrkdwn", verbatim: true, text },
+});
+
 export const writeDataToSlack = async (
   credentials: TIntegrationSlackCredential,
   channelId: string,
@@ -139,33 +145,14 @@ export const writeDataToSlack = async (
 ) => {
   try {
     const blockResponse = [
-      {
-        type: "section",
-        text: {
-          type: "mrkdwn",
-          text: `${formatSlackText(String(surveyName), SLACK_SECTION_TEXT_LIMIT - 1)}\n`,
-        },
-      },
-      {
-        type: "divider",
-      },
+      slackSection(`${formatSlackText(String(surveyName), SLACK_SECTION_TEXT_LIMIT - 1)}\n`),
+      { type: "divider" },
     ];
     for (let i = 0; i < responses.length; i++) {
-      const questionSection = {
-        type: "section",
-        text: {
-          type: "mrkdwn",
-          text: `*${formatSlackText(elements[i], SLACK_SECTION_TEXT_LIMIT - 2)}*`,
-        },
-      };
-      const responseSection = {
-        type: "section",
-        text: {
-          type: "mrkdwn",
-          text: `${formatSlackText(responses[i], SLACK_MESSAGE_LIMIT)}\n`,
-        },
-      };
-      blockResponse.push(questionSection, responseSection);
+      blockResponse.push(
+        slackSection(`*${formatSlackText(elements[i], SLACK_SECTION_TEXT_LIMIT - 2)}*`),
+        slackSection(`${formatSlackText(responses[i], SLACK_MESSAGE_LIMIT)}\n`)
+      );
     }
 
     const response = await fetch("https://slack.com/api/chat.postMessage", {
