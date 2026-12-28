@@ -1,12 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormProvider, SubmitHandler, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { NEXT_BASE_PATH } from "@/lib/env-client";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { requestPasswordReset } from "@/modules/auth/lib/pre-login-api-client";
 import { Button } from "@/modules/ui/components/button";
@@ -77,7 +77,7 @@ export const ForgotPasswordForm = () => {
           </Button>
           <div className="mt-3 text-center">
             <Button variant="ghost" className="h-11 w-full justify-center sm:h-9" asChild>
-              <Link href="/auth/login">{t("auth.forgot-password.back_to_login")}</Link>
+              <a href={`${NEXT_BASE_PATH}/auth/login`}>{t("auth.forgot-password.back_to_login")}</a>
             </Button>
           </div>
         </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -12,6 +11,7 @@ import Turnstile, { type BoundTurnstileObject, useTurnstile } from "react-turnst
 import { SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE } from "@formbricks/types/errors";
 import { SETUP_TOKEN_MAX_LENGTH } from "@formbricks/types/instance";
 import { TUserLocale } from "@formbricks/types/user";
+import { NEXT_BASE_PATH } from "@/lib/env-client";
 import { getV3ApiErrorMessage, getV3ApiErrorReason } from "@/modules/api/lib/v3-client";
 import { buildAttributionQuerySuffix } from "@/modules/auth/lib/attribution";
 import { createSignup } from "@/modules/auth/lib/pre-login-api-client";
@@ -408,11 +408,12 @@ export const SignupForm = ({
       <div className="mt-9 text-center text-xs">
         <span className="leading-5 text-slate-500">{t("auth.signup.have_an_account")}</span>
         <br />
-        <Link
-          href={loginHref}
+        {/* Not a <Link>: someone signed in by now is sent on into the app, which would keep this page's policy. */}
+        <a
+          href={`${NEXT_BASE_PATH}${loginHref}`}
           className="inline-flex min-h-6 items-center justify-center rounded-sm py-1 font-semibold text-slate-600 underline hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:outline-hidden">
           {t("auth.signup.log_in")}
-        </Link>
+        </a>
       </div>
     </div>
   );
