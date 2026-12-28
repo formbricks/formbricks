@@ -22,6 +22,7 @@ import { registerFeedbackRecordTools } from "./tools/feedback-records";
 import { registerSurveyInviteTools } from "./tools/invites";
 import { registerKnowledgeGraphTools } from "./tools/knowledge-graphs";
 import { registerMemberAttributeTools } from "./tools/member-attributes";
+import { registerSurveyPreviewLinkTools } from "./tools/preview-link";
 import { registerResponseTools } from "./tools/responses";
 import { registerSegmentTools } from "./tools/segments";
 import { registerSurveyTools } from "./tools/surveys";
@@ -148,6 +149,7 @@ export const mcpHandler = createMcpHandler((server) => {
   registerResponseTools(server);
   registerSurveyInviteTools(server);
   registerSurveyDistributionTools(server);
+  registerSurveyPreviewLinkTools(server);
   registerTagTools(server);
   registerKnowledgeGraphTools(server);
   registerTaxonomyTools(server);

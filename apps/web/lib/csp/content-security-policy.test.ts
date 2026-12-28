@@ -185,6 +185,9 @@ describe("getCspRoute", () => {
     ["/sso-recovery/confirm", "signedOut", "'none'"],
     ["/workspaces/ws1/surveys", "signedIn", "'self'"],
     ["/workspaces/ws1/surveys/s1/edit", "editor", "'self'"],
+    ["/workspaces/ws1/surveys/s1/preview", "survey", "'self'"],
+    ["/Workspaces/ws1/Surveys/s1/Preview", "survey", "'self'"],
+    ["/workspaces/ws1/surveys/s1/preview/x", "signedIn", "'self'"],
     ["/workspaces/ws1/surveys/s1/summary", "signedIn", "'self'"],
     ["/workspaces/ws1/surveys/s1/edit/x", "signedIn", "'self'"],
     ["/organizations/org1/settings/brand-kits", "signedIn", "'self'"],
@@ -198,6 +201,7 @@ describe("getCspRoute", () => {
     ["/S/survey1", "survey", "*"],
     ["/c/token", "survey", "*"],
     ["/i/aB3dE5gH7jK9mN1pQ3sT5v", "survey", "*"],
+    ["/preview/aB3dE5gH7jK9mN1pQ3sT5v", "survey", "'self'"],
     ["/p/pretty-slug", "signedOut", "'self'"],
     // Prefixes only match whole segments.
     ["/sso-recoveryx", "signedOut", "'self'"],

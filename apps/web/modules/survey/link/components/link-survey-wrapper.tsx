@@ -1,5 +1,4 @@
 import { type JSX, useState } from "react";
-import { useTranslation } from "react-i18next";
 import { SurveyType } from "@formbricks/database/prisma-browser";
 import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import { TSurveyStyling } from "@formbricks/types/surveys/types";
@@ -12,10 +11,10 @@ import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import { hasVisibleSurveyLogo } from "@/modules/survey/lib/survey-look";
 import { LegalFooter } from "@/modules/survey/link/components/legal-footer";
 import { SurveyLoadingAnimation } from "@/modules/survey/link/components/survey-loading-animation";
+import { SurveyPreviewBar } from "@/modules/survey/link/survey-preview/components/survey-preview-bar";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
 import { MediaBackground } from "@/modules/ui/components/media-background";
-import { ResetProgressButton } from "@/modules/ui/components/reset-progress-button";
 
 interface LinkSurveyWrapperProps {
   children: JSX.Element;
@@ -54,7 +53,6 @@ export const LinkSurveyWrapper = ({
   isBrandingEnabled,
   dir = "auto",
 }: Readonly<LinkSurveyWrapperProps>) => {
-  const { t } = useTranslation();
   //for embedded survey strip away all surrounding css
   const [isBackgroundLoaded, setIsBackgroundLoaded] = useState(false);
 
@@ -80,6 +78,17 @@ export const LinkSurveyWrapper = ({
   const logoLayout = getLinkSurveyLogoLayout(workspace.logoPlacement, { isCardless });
   // Cardless surveys span the full available width; card-based surveys are capped to the configured width.
   const cardMaxWidthStyle = isCardless ? undefined : { maxWidth: linkSurveyCardMaxWidth };
+
+  const pageLogo = !showCardlessLogo && hasLogo && !logoLayout.onCard && (
+    <header>
+      <ClientLogo
+        workspaceLogo={workspace.logo}
+        surveyLogo={styling.logo}
+        dir={dir}
+        align={logoLayout.align}
+      />
+    </header>
+  );
 
   const renderEmbeddedLayout = () => (
     <div className={cn("h-full w-full overflow-auto", !isCardless && "overflow-clip")}>
@@ -120,15 +129,14 @@ export const LinkSurveyWrapper = ({
               ? "h-full min-h-0 flex-1 flex-col items-stretch overflow-hidden"
               : "max-h-dvh min-h-dvh items-center overflow-clip"
           )}>
-          {!showCardlessLogo && hasLogo && !logoLayout.onCard && (
-            <header>
-              <ClientLogo
-                workspaceLogo={workspace.logo}
-                surveyLogo={styling.logo}
-                dir={dir}
-                align={logoLayout.align}
-              />
-            </header>
+          {isPreview ? (
+            // The logo and a cardless survey start where the bar ends, however many lines its text takes.
+            <div className={cn("w-full", !isCardless && "fixed inset-x-0 top-0")}>
+              <SurveyPreviewBar onRestart={handleResetSurvey} />
+              {pageLogo && <div className="relative">{pageLogo}</div>}
+            </div>
+          ) : (
+            pageLogo
           )}
           <div
             className={cn(
@@ -136,19 +144,7 @@ export const LinkSurveyWrapper = ({
               isCardless ? "flex min-h-0 w-full flex-1 flex-col" : "mx-auto h-full space-y-6 px-1.5"
             )}
             style={cardMaxWidthStyle}>
-            {isPreview && (
-              <div className="fixed top-0 left-0 flex w-full items-center justify-between bg-slate-600 p-2 px-4 text-center text-sm text-white shadow-xs">
-                <div />
-                {t("workspace.surveys.edit.survey_preview")}
-                <ResetProgressButton onClick={handleResetSurvey} />
-              </div>
-            )}
-            <main
-              className={cn(
-                "flex min-h-0 w-full flex-1 flex-col",
-                isPreview && isCardless && "pt-8",
-                !isCardless && "justify-center"
-              )}>
+            <main className={cn("flex min-h-0 w-full flex-1 flex-col", !isCardless && "justify-center")}>
               {children}
             </main>
             {isCardless && (

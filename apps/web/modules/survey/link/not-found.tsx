@@ -1,7 +1,7 @@
 import { HelpCircleIcon } from "lucide-react";
 import { getTranslate } from "@/lingodotdev/server";
 
-/** The 404 a respondent sees on a survey link (`/s`, `/p`, `/c`): no way into the dashboard. */
+/** The 404 a respondent sees on a survey link (`/s`, `/p`, `/c`, `/i`, `/preview`): no way into the dashboard. */
 export const LinkSurveyNotFound = async () => {
   const t = await getTranslate();
   return (

@@ -34,8 +34,8 @@ export type TFrameAncestors = "'self'" | "'none'" | "*";
  * - `signedOut`: the pages anyone can open (auth, first setup, errors), which show no customer content.
  * - `signedIn`: the app itself, whose survey content, brand kits and contacts have images on any host.
  * - `editor`: the survey editor, whose preview also embeds the Cal.com host the author sets.
- * - `survey`: the public survey pages, which also embed a Cal.com host the author chooses and, when
- *   self-hosted, run the survey's custom head scripts.
+ * - `survey`: the public survey pages and survey previews, which also embed a Cal.com host the author chooses
+ *   and, when self-hosted, run the survey's custom head scripts (previews don't).
  *
  * A page keeps the policy it was loaded with, whatever the router shows on it later. So the ways into a
  * profile that allows more load a new page (`lib/page-navigation.ts`): signing in, and links to the editor.
@@ -54,6 +54,9 @@ export interface TCspRoute {
 // Link surveys (/s), contact survey links (/c) and survey invite links (/i). Pretty URLs (/p) only redirect
 // to /s.
 const SURVEY_PATH = /^\/[sci](?:\/|$)/i;
+// A survey's preview, by its link (/preview) or signed in: the same content, but nobody embeds it (embeds
+// use /s).
+const PREVIEW_PATH = /^\/(?:preview(?:\/|$)|workspaces\/[^/]+\/surveys\/[^/]+\/preview\/?$)/i;
 const EDITOR_PATH = /^\/workspaces\/[^/]+\/surveys\/[^/]+\/edit\/?$/i;
 // Signed-out requests to these get the `signedOut` policy (`request-csp.ts`).
 // `/` needs a session and only sends the user on into the app; `/invite` and `/setup/organization` lead
@@ -71,6 +74,7 @@ export const getCspRoute = (pathname: string): TCspRoute => {
   if (SURVEY_PATH.test(pathname)) {
     return { profile: "survey", frameAncestors: "*" };
   }
+  if (PREVIEW_PATH.test(pathname)) return { profile: "survey", frameAncestors: "'self'" };
   if (SSO_RECOVERY_PATH.test(pathname)) return { profile: "signedOut", frameAncestors: "'none'" };
   if (EDITOR_PATH.test(pathname)) return { profile: "editor", frameAncestors: "'self'" };
   if (SIGNED_IN_PATH.test(pathname)) return { profile: "signedIn", frameAncestors: "'self'" };
