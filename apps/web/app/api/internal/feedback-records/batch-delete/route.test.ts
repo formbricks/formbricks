@@ -139,7 +139,7 @@ describe("POST /api/internal/feedback-records/batch-delete", () => {
         deletedIdsByDataset: { [DATASET_ID]: [RECORD_ID] },
       },
     });
-    expect(lastAudit().oldObject).not.toHaveProperty("failedDatasetIds");
+    expect(lastAudit()).not.toHaveProperty("oldObject.failedDatasetIds");
   });
 
   test("fans out across every assigned dataset and merges deleted ids in request order", async () => {
@@ -185,7 +185,7 @@ describe("POST /api/internal/feedback-records/batch-delete", () => {
       feedbackDirectoryId: OTHER_DATASET_ID,
       workspaceId: WORKSPACE_ID,
     });
-    expect(lastAudit().oldObject.deletedIdsByDataset).toEqual({
+    expect(lastAudit()).toHaveProperty("oldObject.deletedIdsByDataset", {
       [DATASET_ID]: [SECOND_RECORD_ID],
       [OTHER_DATASET_ID]: [RECORD_ID],
     });
@@ -206,7 +206,7 @@ describe("POST /api/internal/feedback-records/batch-delete", () => {
     expect(response.status).toBe(200);
     expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledTimes(1);
     expect(mocks.batchDeleteFeedbackRecords).toHaveBeenCalledWith(OTHER_DATASET_ID, [RECORD_ID]);
-    expect(lastAudit().oldObject).toMatchObject({
+    expect(lastAudit()?.oldObject).toMatchObject({
       datasetIds: [OTHER_DATASET_ID],
       deletedIdsByDataset: { [OTHER_DATASET_ID]: [RECORD_ID] },
     });
