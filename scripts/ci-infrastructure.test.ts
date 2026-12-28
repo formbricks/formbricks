@@ -424,7 +424,7 @@ test("only the PR gate's app builds skip the build's typecheck, and the gate req
   };
   const callers = (workflow: string) =>
     Object.entries(gate.jobs)
-      .filter(([, job]) => job.uses === `./.github/workflows/${workflow}`)
+      .filter(([, gateJob]) => gateJob.uses === `./.github/workflows/${workflow}`)
       .map(([id]) => id);
   expect(callers("typecheck.yml")).toHaveLength(1);
   expect(gate.jobs.required.needs).toEqual(expect.arrayContaining(callers("typecheck.yml")));
