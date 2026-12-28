@@ -143,8 +143,8 @@ describe("Segment Service Tests", () => {
 
     test("splits an oversized id list into bounded batches and merges the results", async () => {
       const surveyIds = Array.from({ length: 450 }, (_, index) => `survey_${index}`);
-      vi.mocked(prisma.survey.findMany, { partial: true, deep: true }).mockImplementation(async (args) =>
-        idsIn(args).map((id: string) => ({ id, workspaceId: "ws-a" }))
+      vi.mocked(prisma.survey.findMany, { partial: true, deep: true }).mockImplementation((args) =>
+        Promise.resolve(idsIn(args).map((id: string) => ({ id, workspaceId: "ws-a" })))
       );
 
       const result = await getSurveyWorkspaceIdMap(surveyIds);
@@ -231,10 +231,12 @@ describe("Segment Service Tests", () => {
     test("splits an oversized id list into bounded batches and still returns only the found subset", async () => {
       const surveyIds = Array.from({ length: 450 }, (_, index) => `survey_${index}`);
       // survey_449 (last batch) is foreign/unknown — everything else belongs to the workspace.
-      vi.mocked(prisma.survey.findMany, { partial: true, deep: true }).mockImplementation(async (args) =>
-        idsIn(args)
-          .filter((id: string) => id !== "survey_449")
-          .map((id: string) => ({ id }))
+      vi.mocked(prisma.survey.findMany, { partial: true, deep: true }).mockImplementation((args) =>
+        Promise.resolve(
+          idsIn(args)
+            .filter((id: string) => id !== "survey_449")
+            .map((id: string) => ({ id }))
+        )
       );
 
       const result = await getExistingWorkspaceSurveyIds("ws_1", surveyIds, ALL_SEGMENT_SURVEY_REFS);

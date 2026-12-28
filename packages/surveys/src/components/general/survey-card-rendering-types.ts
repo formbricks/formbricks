@@ -78,6 +78,8 @@ export type TRenderSurveyCardsInputs = Readonly<{
   readonly onChange: ReturnType<typeof useSurveyResponseActions>["onChange"];
   readonly reservedValues: ReturnType<typeof useSurveyRecallValues>["reservedValues"];
   readonly recallValues: ReturnType<typeof useSurveyRecallValues>["recallValues"];
+  /** Endings only: `recallValues` plus the acknowledged response ID (ENG-6864). */
+  readonly endingRecallValues: ReturnType<typeof useSurveyRecallValues>["endingRecallValues"];
   readonly onSubmit: ReturnType<typeof createSurveyNavigationActions>["onSubmit"];
   readonly onBack: ReturnType<typeof createSurveyNavigationActions>["onBack"];
   readonly retryResponse: ReturnType<typeof createSurveyNavigationActions>["retryResponse"];

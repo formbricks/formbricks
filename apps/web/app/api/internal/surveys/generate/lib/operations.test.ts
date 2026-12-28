@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { OperationNotAllowedError } from "@formbricks/types/errors";
 import type { TV3SurveyGenerateBody } from "@/app/api/v3/surveys/generate/schemas";
 import { toError } from "@/lib/utils/to-error";
+import type { TSurveyGenerationStreamEvent } from "./events";
 import { streamV3SurveyGeneration } from "./operations";
 
 const mocks = vi.hoisted(() => ({
@@ -70,28 +71,26 @@ const readEvents = async (response: Response) => {
   return text
     .split("\n")
     .filter((line) => line.length > 0)
-    .map((line) => JSON.parse(line));
+    .map((line) => JSON.parse(line) as TSurveyGenerationStreamEvent);
 };
 
 /** A generation that streams nothing until the provider call is aborted, then fails as the AI SDK does. */
 const hangUntilAborted = () => {
-  mocks.streamOrganizationAIObject.mockImplementation(
-    async ({ abortSignal }: { abortSignal: AbortSignal }) => {
-      const aborted = new Promise<never>((_resolve, reject) => {
-        abortSignal.addEventListener("abort", () => reject(toError(abortSignal.reason)), { once: true });
-      });
-      aborted.catch(() => undefined);
-      return {
-        partialObjectStream: {
-          // eslint-disable-next-line require-yield -- a stream that never yields, ended only by the abort
-          async *[Symbol.asyncIterator]() {
-            await aborted;
-          },
+  mocks.streamOrganizationAIObject.mockImplementation(({ abortSignal }: { abortSignal: AbortSignal }) => {
+    const aborted = new Promise<never>((_resolve, reject) => {
+      abortSignal.addEventListener("abort", () => reject(toError(abortSignal.reason)), { once: true });
+    });
+    aborted.catch(() => undefined);
+    return Promise.resolve({
+      partialObjectStream: {
+        // eslint-disable-next-line require-yield -- a stream that never yields, ended only by the abort
+        async *[Symbol.asyncIterator]() {
+          await aborted;
         },
-        completion: aborted,
-      };
-    }
-  );
+      },
+      completion: aborted,
+    });
+  });
 };
 
 const passedSignal = () =>
@@ -99,7 +98,7 @@ const passedSignal = () =>
 
 const asyncIterable = <T>(items: T[]) => ({
   async *[Symbol.asyncIterator]() {
-    for (const item of items) yield item;
+    for (const item of items) yield Promise.resolve(item);
   },
 });
 
@@ -140,7 +139,7 @@ describe("streamV3SurveyGeneration", () => {
           partialObjectStream: {
             async *[Symbol.asyncIterator]() {
               onQuotaWait(null);
-              yield { name: "Draft" };
+              yield Promise.resolve({ name: "Draft" });
             },
           },
           completion: Promise.resolve({ name: "Draft" }),
@@ -164,7 +163,8 @@ describe("streamV3SurveyGeneration", () => {
     hangUntilAborted();
     const response = await call();
     const reader = response.body!.getReader();
-    const decode = (value: Uint8Array | undefined) => JSON.parse(new TextDecoder().decode(value));
+    const decode = (value: Uint8Array | undefined) =>
+      JSON.parse(new TextDecoder().decode(value)) as TSurveyGenerationStreamEvent;
     expect(decode((await reader.read()).value)).toMatchObject({ type: "start" });
     await vi.advanceTimersByTimeAsync(9_999);
     await vi.advanceTimersByTimeAsync(1);
@@ -270,7 +270,7 @@ describe("streamV3SurveyGeneration", () => {
     const events = await readEvents(await call());
     const partials = events.filter((event) => event.type === "partial");
 
-    expect(partials.at(-1).draft).toEqual({
+    expect(partials.at(-1)?.draft).toEqual({
       name: "Onboarding",
       blocks: [{ name: "Block", questions: [{ type: "openText", headline: "How was it?" }] }],
     });

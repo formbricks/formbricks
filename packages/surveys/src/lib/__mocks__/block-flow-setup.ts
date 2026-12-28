@@ -1,16 +1,9 @@
-import { vi } from "vitest";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { type TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { type TConditionGroup } from "@formbricks/types/surveys/logic";
 import { type TAdvanceFromBlockInput, advanceFromBlock } from "../block-flow";
-
-vi.mock("@/lib/i18n", () => ({
-  getLocalizedValue: vi.fn((value, language) =>
-    typeof value === "object" ? value[language] || value["default"] || "" : value
-  ),
-}));
 
 export const element = (id: string, extra: { showIf?: TConditionGroup; required?: boolean } = {}) => ({
   id,

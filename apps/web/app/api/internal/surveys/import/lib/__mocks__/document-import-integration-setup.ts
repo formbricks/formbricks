@@ -37,7 +37,7 @@ vi.mock("@/modules/survey/import/core/upload-thread", async (importOriginal) => 
 }));
 vi.mock("@/lib/ai/service", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/service")>()),
-  assertOrganizationAIConfigured: async () => ({}),
+  assertOrganizationAIConfigured: () => Promise.resolve({}),
   generateOrganizationAIObject: async (request: TImportPlanRequest) => {
     ai.calls += 1;
     if (!ai.generate) throw new Error("No recorded plan for this call");
@@ -59,12 +59,12 @@ vi.mock("@/lingodotdev/server", async () => {
     return typeof message === "string" ? message : key;
   };
   return {
-    getTranslate:
-      async () =>
-      (key: string, options: Record<string, unknown> = {}) =>
+    getTranslate: () =>
+      Promise.resolve((key: string, options: Record<string, unknown> = {}) =>
         messageAt(key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
           name in options ? String(options[name]) : match
-        ),
+        )
+      ),
   };
 });
 

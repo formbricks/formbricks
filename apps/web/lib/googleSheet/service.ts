@@ -116,7 +116,7 @@ export const alignRowToHeaders = (
     return { column, value: responses[index] ?? "" };
   });
 
-  const row: string[] = new Array(headers.length).fill("");
+  const row = new Array<string>(headers.length).fill("");
   placements.forEach(({ column, value }) => {
     row[column] = value;
   });

@@ -41,7 +41,7 @@ vi.mock("@/lib/membership/navigation", () => ({ getBillingFallbackPath: vi.fn() 
 vi.mock("@/lingodotdev/server", () => ({ getTranslate: vi.fn(() => Promise.resolve((k: string) => k)) }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/modules/ee/analysis/lib/dashboard-viewer-access", () => ({
-  getDashboardViewerWorkspaceState: vi.fn(async () => "none"),
+  getDashboardViewerWorkspaceState: vi.fn(() => Promise.resolve("none")),
 }));
 vi.mock("@/modules/ee/teams/lib/roles", () => ({ getWorkspacePermissionByUserId: vi.fn() }));
 

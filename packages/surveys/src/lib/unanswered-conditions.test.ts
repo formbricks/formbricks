@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import {
@@ -8,12 +8,6 @@ import {
 } from "@formbricks/types/surveys/logic";
 import { advanceFromBlock, getPageVisibility } from "./block-flow";
 import { evaluateLogic } from "./logic";
-
-vi.mock("@/lib/i18n", () => ({
-  getLocalizedValue: vi.fn((value, language) =>
-    typeof value === "object" ? value[language] || value["default"] || "" : value
-  ),
-}));
 
 /**
  * A show-if on a question the respondent has not answered (P71, jobenjada review #26): false for every

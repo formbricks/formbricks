@@ -8,7 +8,7 @@ afterEach(() => {
 describe("withRedisDeadline", () => {
   test("removes its timer when the operation succeeds or fails", async () => {
     vi.useFakeTimers();
-    const onTimeout = vi.fn();
+    const onTimeout = vi.fn<() => void>();
 
     await expect(withRedisDeadline(Promise.resolve("ok"), 500, onTimeout)).resolves.toBe("ok");
     await expect(withRedisDeadline(Promise.reject(new Error("failed")), 500, onTimeout)).rejects.toThrow(
@@ -21,7 +21,7 @@ describe("withRedisDeadline", () => {
 
   test("rejects at the deadline and invokes cleanup once", async () => {
     vi.useFakeTimers();
-    const onTimeout = vi.fn();
+    const onTimeout = vi.fn<() => void>();
     const operation = new Promise<string>(() => {});
     const result = withRedisDeadline(operation, 500, onTimeout);
     // eslint-disable-next-line vitest/valid-expect -- awaited below, once the fake timers have fired the rejection
@@ -35,7 +35,7 @@ describe("withRedisDeadline", () => {
 
   test("waits to clean up a stalled operation after the response deadline", async () => {
     vi.useFakeTimers();
-    const onTimeout = vi.fn();
+    const onTimeout = vi.fn<() => void>();
     const operation = new Promise<string>(() => {});
     const result = withRedisDeadline(operation, 500, onTimeout, 1000);
     // eslint-disable-next-line vitest/valid-expect -- awaited below, once the fake timers have fired the rejection
@@ -54,7 +54,7 @@ describe("withRedisDeadline", () => {
 
   test("keeps the client when a timed-out operation finishes during the cleanup delay", async () => {
     vi.useFakeTimers();
-    const onTimeout = vi.fn();
+    const onTimeout = vi.fn<() => void>();
     let resolveOperation: ((value: string) => void) | undefined;
     const operation = new Promise<string>((resolve) => {
       resolveOperation = resolve;

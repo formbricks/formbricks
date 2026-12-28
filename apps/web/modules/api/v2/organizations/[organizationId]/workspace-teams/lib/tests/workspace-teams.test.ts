@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import {
@@ -42,23 +42,16 @@ describe("WorkspaceTeams Lib", () => {
       const mockTeams = [{ id: "projTeam1", organizationId: "orgx", workspaceId: "p1", teamId: "t1" }];
       vi.mocked(prisma.$transaction).mockResolvedValueOnce([mockTeams, mockTeams.length]);
       const result = await getWorkspaceTeams("orgx", { skip: 0, limit: 10 } as TGetWorkspaceTeamsFilter);
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.data).toEqual(mockTeams);
-        expect(result.data.meta).not.toBeNull();
-        if (result.data.meta) {
-          expect(result.data.meta.total).toBe(mockTeams.length);
-        }
-      }
+      assert.isTrue(result.ok);
+      expect(result.data.data).toEqual(mockTeams);
+      expect(result.data.meta?.total).toBe(mockTeams.length);
     });
 
     test("returns internal_server_error on exception", async () => {
       vi.mocked(prisma.$transaction).mockRejectedValueOnce(new Error("DB error"));
       const result = await getWorkspaceTeams("orgx", { skip: 0, limit: 10 } as TGetWorkspaceTeamsFilter);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("internal_server_error");
     });
   });
 
@@ -70,13 +63,11 @@ describe("WorkspaceTeams Lib", () => {
         workspaceId: "p1",
         teamId: "t1",
       } as TWorkspaceTeamInput & { workspaceId: string });
-      expect(result.ok).toBe(true);
+      assert.isTrue(result.ok);
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
         workspaceTeamGrants: [{ teamId: "t1", workspaceId: "p1" }],
       });
-      if (result.ok) {
-        expect(result.data).toHaveProperty("id", "ptx");
-      }
+      expect(result.data).toHaveProperty("id", "ptx");
     });
 
     test("returns internal_server_error on error", async () => {
@@ -85,10 +76,8 @@ describe("WorkspaceTeams Lib", () => {
         workspaceId: "p1",
         teamId: "t1",
       } as TWorkspaceTeamInput & { workspaceId: string });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("internal_server_error");
     });
   });
 
@@ -100,22 +89,18 @@ describe("WorkspaceTeams Lib", () => {
         permission: "read",
       });
       const result = await updateWorkspaceTeam("t1", "p1", { permission: "read" });
-      expect(result.ok).toBe(true);
+      assert.isTrue(result.ok);
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
         workspaceTeamGrants: [{ teamId: "t1", workspaceId: "p1" }],
       });
-      if (result.ok) {
-        expect(result.data.permission).toBe("read");
-      }
+      expect(result.data.permission).toBe("read");
     });
 
     test("returns internal_server_error on error", async () => {
       vi.mocked(prisma.workspaceTeam.update).mockRejectedValueOnce(new Error("Update error"));
       const result = await updateWorkspaceTeam("t1", "p1", { permission: "read" });
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("internal_server_error");
     });
   });
 
@@ -133,23 +118,19 @@ describe("WorkspaceTeams Lib", () => {
         permission: "read",
       });
       const result = await deleteWorkspaceTeam("t1", "p1");
-      expect(result.ok).toBe(true);
+      assert.isTrue(result.ok);
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
         workspaceTeamGrants: [{ teamId: "t1", workspaceId: "p1" }],
       });
-      if (result.ok) {
-        expect(result.data.workspaceId).toBe("p1");
-        expect(result.data.teamId).toBe("t1");
-      }
+      expect(result.data.workspaceId).toBe("p1");
+      expect(result.data.teamId).toBe("t1");
     });
 
     test("returns internal_server_error on error", async () => {
       vi.mocked(prisma.workspaceTeam.delete).mockRejectedValueOnce(new Error("Delete error"));
       const result = await deleteWorkspaceTeam("t1", "p1");
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error.type).toBe("internal_server_error");
-      }
+      assert.isFalse(result.ok);
+      expect(result.error.type).toBe("internal_server_error");
     });
   });
 });

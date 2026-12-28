@@ -48,12 +48,9 @@ test.each([
     const state = await prisma.taxonomyContextDelivery.findUniqueOrThrow({
       where: { feedbackDirectoryId: dataset.id },
     });
-    if (expectedAt === null) {
-      expect(state.nextAttemptAt.getTime() - before).toBeGreaterThanOrEqual(59_000);
-      expect(state.nextAttemptAt.getTime() - Date.now()).toBeLessThanOrEqual(60_001);
-    } else {
-      expect(state.nextAttemptAt.getTime()).toBe(expectedAt);
-    }
+    const nextAttemptAt = state.nextAttemptAt.getTime();
+    expect(nextAttemptAt).toBeGreaterThanOrEqual(expectedAt ?? before + 59_000);
+    expect(nextAttemptAt).toBeLessThanOrEqual(expectedAt ?? Date.now() + 60_001);
     expect(state).toMatchObject({ attempts: 1, leaseToken: null });
   } finally {
     await new Promise<void>((resolve, reject) => {

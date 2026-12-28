@@ -14,7 +14,7 @@ import {
   workflowId,
   workspaceId,
 } from "./__mocks__/workflows.handlers-setup";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
 interface TestResultBody {
   data: { workflowId: string; ok: boolean; problems: { code: string; field: string; message: string }[] };
@@ -254,7 +254,8 @@ describe("testWorkflow", () => {
 
   test("returns the authorization denial without checking the survey", async () => {
     service.getWorkflowById.mockResolvedValue(makeRow({ status: "enabled" }));
-    const ctx = makeCtx({ authorize: vi.fn().mockResolvedValue(deniedResponse()) });
+    authorizeAllow.mockResolvedValue(deniedResponse());
+    const ctx = makeCtx();
 
     const res = await handlers.testWorkflow({ ctx, params: { workflowId } });
 

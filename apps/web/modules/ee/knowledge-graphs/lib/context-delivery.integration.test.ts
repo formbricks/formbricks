@@ -183,7 +183,7 @@ test.each([
   const dataset = await prisma.feedbackDirectory.create({
     data: { organizationId: org.id, name: "Feedback" },
   });
-  const client = await startReceiver(async (_request, response) => {
+  const client = await startReceiver((_request, response) => {
     response.writeHead(200, { "Content-Type": "application/json" });
     response.end(
       JSON.stringify({
@@ -197,6 +197,7 @@ test.each([
         ...fields,
       })
     );
+    return Promise.resolve();
   });
   expect(await drainTaxonomyContextDeliveries({ client })).toEqual({ delivered: 0, failed: 1 });
   expect(

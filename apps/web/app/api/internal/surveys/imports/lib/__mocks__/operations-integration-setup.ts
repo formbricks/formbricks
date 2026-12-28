@@ -37,11 +37,11 @@ vi.mock("@/modules/survey/import/core/upload-thread", async (importOriginal) => 
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: async () => entitlements.contacts,
+  getIsContactsEnabled: () => Promise.resolve(entitlements.contacts),
 }));
 vi.mock("@/modules/survey/lib/permission", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/survey/lib/permission")>()),
-  getExternalUrlsPermission: async () => entitlements.externalUrls,
+  getExternalUrlsPermission: () => Promise.resolve(entitlements.externalUrls),
 }));
 // Fails the create at its last check before the write, after the references are in the transaction.
 vi.mock("@/lib/survey/visibility/limit", async (importOriginal) => {
@@ -87,12 +87,12 @@ vi.mock("@/lingodotdev/server", async () => {
     return typeof message === "string" ? message : key;
   };
   return {
-    getTranslate:
-      async () =>
-      (key: string, options: Record<string, unknown> = {}) =>
+    getTranslate: () =>
+      Promise.resolve((key: string, options: Record<string, unknown> = {}) =>
         messageAt(key).replaceAll(/\{(\w+)\}/g, (match, name: string) =>
           name in options ? String(options[name]) : match
-        ),
+        )
+      ),
   };
 });
 

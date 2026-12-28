@@ -1,9 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { cn } from "./utils";
-
-vi.mock("isomorphic-dompurify", () => ({
-  sanitize: vi.fn((value: string) => value),
-}));
 
 describe("cn", () => {
   test("merges class names correctly", () => {
@@ -11,8 +7,7 @@ describe("cn", () => {
   });
 
   test("handles conditional classes", () => {
-    const condition = false;
-    expect(cn("foo", condition && "bar", "baz")).toBe("foo baz");
+    expect(cn("foo", false, "baz")).toBe("foo baz");
   });
 
   test("handles undefined and null", () => {

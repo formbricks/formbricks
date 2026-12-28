@@ -9,9 +9,9 @@ const upsert = (key: string): TAttributeKeyUpsert => ({ key, name: key, dataType
 describe("upsertAttributeKeysInBatches", () => {
   test("binds the keys in code-unit order, whatever order the request named them in", async () => {
     const bound: unknown[][] = [];
-    const queryRaw = vi.fn(async (_strings: TemplateStringsArray, ...values: unknown[]) => {
+    const queryRaw = vi.fn((_strings: TemplateStringsArray, ...values: unknown[]) => {
       bound.push(values);
-      return [];
+      return Promise.resolve([]);
     });
     const tx = { $queryRaw: queryRaw } as unknown as Prisma.TransactionClient;
     // "Z" sorts before "a" by code unit, where a locale-aware order would put it last.

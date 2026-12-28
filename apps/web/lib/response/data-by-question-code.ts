@@ -31,7 +31,7 @@ export const buildDataByQuestionCode = (
   data: Record<string, unknown>,
   questionCodes: Record<string, string>
 ): Record<string, unknown> => {
-  const byCode: Record<string, unknown> = Object.create(null);
+  const byCode = Object.create(null) as Record<string, unknown>;
   for (const [idOrPath, code] of Object.entries(questionCodes)) {
     byCode[code] = data[idOrPath] ?? getAnswerByFormFieldPath(data, idOrPath) ?? null;
   }

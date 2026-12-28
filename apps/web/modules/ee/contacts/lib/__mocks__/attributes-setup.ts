@@ -36,7 +36,7 @@ vi.mock("@formbricks/database", () => ({
     contactAttribute: { upsert: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
     contactAttributeKey: { createManyAndReturn: vi.fn(), findMany: vi.fn() },
     // The contact is in the workspace's directory unless a test says otherwise.
-    contact: { findFirst: vi.fn(async () => ({ id: "contact-1" })) },
+    contact: { findFirst: vi.fn(() => Promise.resolve({ id: "contact-1" })) },
   },
 }));
 
@@ -97,8 +97,8 @@ export const keyRow = (id: string, key: string): TContactAttributeKey & { direct
 export const runTransactionCallbacks = () =>
   vi
     .mocked(prisma.$transaction)
-    .mockImplementation(async (arg: unknown) =>
-      typeof arg === "function" ? (arg as (tx: typeof prisma) => unknown)(prisma) : undefined
+    .mockImplementation((arg: unknown) =>
+      Promise.resolve(typeof arg === "function" ? (arg as (tx: typeof prisma) => unknown)(prisma) : undefined)
     );
 
 export const resetAttributesMocks = () => {

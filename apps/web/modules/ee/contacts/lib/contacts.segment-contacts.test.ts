@@ -175,21 +175,23 @@ describe("Contacts Lib", () => {
 
       test("follows nested segment filters to the restricted survey they read", async () => {
         const nestedSegmentId = "clnestedsegment00000000001";
-        vi.mocked(getSegment).mockImplementation(async (id: string) =>
-          id === nestedSegmentId
-            ? segmentWith(specificFilters, nestedSegmentId)
-            : segmentWith([
-                {
-                  id: "f1",
-                  connector: null,
-                  resource: {
-                    id: "s1",
-                    root: { type: "segment", segmentId: nestedSegmentId },
-                    qualifier: { operator: "userIsIn" },
-                    value: nestedSegmentId,
+        vi.mocked(getSegment).mockImplementation((id: string) =>
+          Promise.resolve(
+            id === nestedSegmentId
+              ? segmentWith(specificFilters, nestedSegmentId)
+              : segmentWith([
+                  {
+                    id: "f1",
+                    connector: null,
+                    resource: {
+                      id: "s1",
+                      root: { type: "segment", segmentId: nestedSegmentId },
+                      qualifier: { operator: "userIsIn" },
+                      value: nestedSegmentId,
+                    },
                   },
-                },
-              ])
+                ])
+          )
         );
         vi.mocked(prisma.survey.findFirst).mockResolvedValue({ id: restrictedSurveyId } as Awaited<
           ReturnType<typeof prisma.survey.findFirst>

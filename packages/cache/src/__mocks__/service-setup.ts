@@ -1,31 +1,19 @@
-import { vi } from "vitest";
+import { type Mock, vi } from "vitest";
+import type { RedisClient } from "../types/client";
+import "./logger";
 
-// Mock logger
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
-
-export interface MockRedisClient {
-  get: ReturnType<typeof vi.fn>;
-  setEx: ReturnType<typeof vi.fn>;
-  del: ReturnType<typeof vi.fn>;
-  exists: ReturnType<typeof vi.fn>;
-  ping: ReturnType<typeof vi.fn>;
-  isReady: boolean;
-  isOpen: boolean;
-}
+export type MockRedisClient = {
+  [K in "get" | "setEx" | "del" | "exists" | "ping"]: Mock<RedisClient[K]>;
+} & { isReady: boolean; isOpen: boolean };
 
 export const createMockRedisClient = (): MockRedisClient => ({
-  get: vi.fn(),
-  setEx: vi.fn(),
-  del: vi.fn(),
-  exists: vi.fn(),
-  ping: vi.fn().mockResolvedValue("PONG"),
+  get: vi.fn<RedisClient["get"]>(),
+  setEx: vi.fn<RedisClient["setEx"]>(),
+  del: vi.fn<RedisClient["del"]>(),
+  exists: vi.fn<RedisClient["exists"]>(),
+  ping: vi.fn<RedisClient["ping"]>().mockResolvedValue("PONG"),
   isReady: true,
   isOpen: true,
 });
+
+export const mockOrigin = <T>(value: T | Promise<T>) => vi.fn<() => Promise<T>>(() => Promise.resolve(value));

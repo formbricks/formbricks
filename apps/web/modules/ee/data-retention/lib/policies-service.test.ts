@@ -45,8 +45,8 @@ const savedRow = (overrides: Record<string, unknown> = {}) => ({
 const transaction = ({ inserted, row }: { inserted: boolean; row: ReturnType<typeof savedRow> }) => {
   const tx = {
     $executeRaw: vi.fn().mockResolvedValue(inserted ? 1 : 0),
-    $queryRaw: vi.fn(async (...args: unknown[]) =>
-      statement(args).text.includes("clock_timestamp()") ? [{ now: DB_NOW }] : []
+    $queryRaw: vi.fn((...args: unknown[]) =>
+      Promise.resolve(statement(args).text.includes("clock_timestamp()") ? [{ now: DB_NOW }] : [])
     ),
     retentionPolicy: { findUniqueOrThrow: vi.fn().mockResolvedValue(row), update: vi.fn() },
   };

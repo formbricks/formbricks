@@ -11,7 +11,7 @@ import {
   workflowId,
   workspaceId,
 } from "./__mocks__/workflows.handlers-setup";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 
 describe("get", () => {
   test("returns 403 (not 404) when the workflow does not exist", async () => {
@@ -27,7 +27,8 @@ describe("get", () => {
 
   test("returns the denial response when the caller lacks workspace access", async () => {
     service.getWorkflowById.mockResolvedValue(makeRow());
-    const ctx = makeCtx({ authorize: vi.fn().mockResolvedValue(deniedResponse()) });
+    authorizeAllow.mockResolvedValue(deniedResponse());
+    const ctx = makeCtx();
 
     const res = await handlers.get({ ctx, params: { workflowId } });
 
@@ -147,7 +148,8 @@ describe("create", () => {
   });
 
   test("returns the denial response without creating when access is missing", async () => {
-    const ctx = makeCtx({ authorize: vi.fn().mockResolvedValue(deniedResponse()) });
+    authorizeAllow.mockResolvedValue(deniedResponse());
+    const ctx = makeCtx();
 
     const res = await handlers.create({
       req: postRequest({ workspaceId, name: "Notify team", definition }),
@@ -253,7 +255,8 @@ describe("list", () => {
   });
 
   test("returns the denial response when access is missing", async () => {
-    const ctx = makeCtx({ authorize: vi.fn().mockResolvedValue(deniedResponse()) });
+    authorizeAllow.mockResolvedValue(deniedResponse());
+    const ctx = makeCtx();
     const res = await handlers.list({ req: listRequest(`workspaceId=${workspaceId}`), ctx });
     expect(res.status).toBe(403);
     expect(service.listWorkflows).not.toHaveBeenCalled();

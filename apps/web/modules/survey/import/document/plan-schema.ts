@@ -164,7 +164,7 @@ export const ZDocumentImportPlanForAI = z.object({
     .array(z.string())
     .nullable()
     .default([])
-    .describe("Every language the file's texts are in, default first"),
+    .describe("The default language first, then languages with translations of the same texts"),
   titleCell: z
     .string()
     .nullable()
@@ -346,6 +346,7 @@ export const ZDocumentPlanSkip = z.object({
   reason: z.string().max(SURVEY_IMPORT_PLAN_MAX_RAW_NOTE_CHARS),
 });
 
+export type TDocumentImportPlanEnvelope = z.infer<typeof ZDocumentImportPlanEnvelope>;
 export type TDocumentPlanPiece = z.infer<typeof ZPiece>;
 export type TDocumentPlanOption = z.infer<typeof ZOption>;
 export type TDocumentPlanRule = z.infer<typeof ZDocumentPlanRule>;

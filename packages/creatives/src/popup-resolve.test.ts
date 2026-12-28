@@ -223,7 +223,7 @@ describe("resolvePopups", () => {
   });
 
   test("rolls the share of visitors last, only for a Pop-up that would otherwise show", () => {
-    const getShareRoll = vi.fn(() => 60);
+    const getShareRoll = vi.fn<TResolvePopupsInput["getShareRoll"]>(() => 60);
     const shared = popupPayload({ displayPercentage: 50 });
 
     expect(shownIds({ popups: [shared], getShareRoll })).toEqual([]);
@@ -241,7 +241,7 @@ describe("resolvePopups", () => {
   test("says why it left each one out, for the debug panel", () => {
     const unknown = withHeaderItem({ id: "video", type: "video" } as unknown as TPopupItemPayload);
     unknown.id = "unknown";
-    const onSkip = vi.fn();
+    const onSkip = vi.fn<NonNullable<TResolvePopupsInput["onSkip"]>>();
     resolvePopups(
       input({
         popups: [

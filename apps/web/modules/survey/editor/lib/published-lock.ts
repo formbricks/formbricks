@@ -40,7 +40,7 @@ const isRecord = (value: unknown): value is TRecord =>
 const findStoredElement = (survey: TPersistedSurveyForLock, elementId: string): TRecord | undefined => {
   for (const block of survey.blocks) {
     if (!isRecord(block) || !Array.isArray(block.elements)) continue;
-    const found = block.elements.find((element) => isRecord(element) && element.id === elementId);
+    const found: unknown = block.elements.find((element) => isRecord(element) && element.id === elementId);
     if (isRecord(found)) return found;
   }
   return undefined;
@@ -49,7 +49,7 @@ const findStoredElement = (survey: TPersistedSurveyForLock, elementId: string): 
 const findStoredOption = (element: TRecord, list: TCodeListKey, optionId: string): TRecord | undefined => {
   const options: unknown = element[list];
   if (!Array.isArray(options)) return undefined;
-  const found = options.find((option) => isRecord(option) && option.id === optionId);
+  const found: unknown = options.find((option) => isRecord(option) && option.id === optionId);
   return isRecord(found) ? found : undefined;
 };
 

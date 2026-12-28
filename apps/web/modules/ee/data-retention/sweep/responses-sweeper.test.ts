@@ -139,16 +139,18 @@ const database = ({
   recheck = (id: string): TRow[] => candidates.filter((row) => row.id === id),
 } = {}) => {
   const tx = {
-    $queryRaw: vi.fn(async (...args: unknown[]) => {
+    $queryRaw: vi.fn((...args: unknown[]) => {
       const { text, values } = statement(args);
-      if (text.includes('FROM "RetentionExemption" e JOIN "Survey" s')) return held;
+      if (text.includes('FROM "RetentionExemption" e JOIN "Survey" s')) return Promise.resolve(held);
       if (text.includes('FROM "Survey" s JOIN "Workspace" w')) {
-        if (text.includes('AND s."id" = ?')) return recheck(values[1] as string);
+        if (text.includes('AND s."id" = ?')) return Promise.resolve(recheck(values[1] as string));
         // Keyset paging on the id, a batch at a time.
         const afterId = text.includes('AND s."id" > ?') ? (values[1] as string) : "";
-        return candidates.filter((row) => row.id > afterId).slice(0, values.at(-1) as number);
+        return Promise.resolve(
+          candidates.filter((row) => row.id > afterId).slice(0, values.at(-1) as number)
+        );
       }
-      return [];
+      return Promise.resolve([]);
     }),
     $executeRaw: vi.fn().mockResolvedValue(0),
     response: { findMany: vi.fn().mockResolvedValue([]) },
@@ -170,13 +172,13 @@ describe("createResponsesSweeper", () => {
     vi.setSystemTime(NOW);
     vi.mocked(resolveSurveyNoticeRecipients).mockResolvedValue(new Map());
     vi.mocked(countSurveysResponsesCreatedAtOrBefore).mockResolvedValue(new Map());
-    vi.mocked(deleteResponsesInTransaction).mockImplementation(async (_tx, where) => {
+    vi.mocked(deleteResponsesInTransaction).mockImplementation((_tx, where) => {
       const ids = (where.id as { in: string[] }).in;
-      return {
+      return Promise.resolve({
         deleted: ids.length,
         deletedIds: ids,
         bySurvey: [{ surveyId: "s1", responseIds: ids, fileUrls: [] }],
-      };
+      });
     });
     vi.mocked(enqueueResponsesDeletionCleanups).mockResolvedValue({ drainNowIds: ["clcln"] });
     vi.mocked(drainDeletionCleanups).mockResolvedValue({ done: 1, again: 0, failed: 0 });
@@ -427,12 +429,12 @@ describe("createResponsesSweeper", () => {
 
   test("stops a survey's deletion at the run's deadline between batches", async () => {
     const tx = database({ candidates: [dueForDeletion("s1")] });
-    tx.response.findMany.mockImplementation(async () => {
+    tx.response.findMany.mockImplementation(() => {
       vi.advanceTimersByTime(60_000);
-      return [
+      return Promise.resolve([
         { id: "r1", createdAt: NOW },
         { id: "r2", createdAt: NOW },
-      ];
+      ]);
     });
 
     const { plan } = await run();

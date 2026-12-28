@@ -17,7 +17,9 @@ import {
 
 vi.mock("server-only", () => ({}));
 vi.mock("./access", () => ({
-  requireTopicDirectoryAccess: vi.fn(async () => ({ ok: true, tenantId: "dir-1", organizationId: "org-1" })),
+  requireTopicDirectoryAccess: vi.fn(() =>
+    Promise.resolve({ ok: true, tenantId: "dir-1", organizationId: "org-1" })
+  ),
 }));
 vi.mock("@/app/api/v3/lib/auth", () => ({ getV3AuthorizationActor: () => ({ type: "user", id: "user-1" }) }));
 vi.mock("@/modules/ee/analysis/lib/dataset-topics", () => ({ invalidateDatasetTopics: vi.fn() }));

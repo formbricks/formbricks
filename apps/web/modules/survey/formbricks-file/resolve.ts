@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@formbricks/database/prisma";
+import type { TEmbeddedDataDefaultValue } from "@formbricks/types/embedded-data";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import { formatSnakeCaseToTitleCase, isSafeIdentifier } from "@formbricks/types/safe-identifier";
@@ -725,7 +726,7 @@ export const linkFormbricksFileSharedFields = async (
         name: row.name,
         source: row.source,
         dataType: row.dataType,
-        defaultValue: row.defaultValue,
+        defaultValue: row.defaultValue as TEmbeddedDataDefaultValue,
         locked: row.locked,
       },
       link: entry.link,

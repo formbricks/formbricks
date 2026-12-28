@@ -5,17 +5,15 @@ export const typescriptOverrides: OxlintOverride[] = [
   {
     /*
      * The type-aware half of typescript-eslint's recommendedTypeChecked runs here at "error"
-     * (the `next` tier). The rules below that are "off" still have a backlog, counted when they
-     * were turned on (ENG-7329); each is promoted when its count reaches zero.
+     * (the `next` tier). Rules with a backlog start at "off". Later overrides enable each rule
+     * for the files that have cleared its backlog (ENG-7329).
      */
     files: ["**/*.{ts,tsx,mts,cts}"],
     rules: {
-      // 1,807: mostly test mocks typed through vi.fn() without a signature.
+      // Only tests still have a backlog (ENG-8580, ENG-8581).
       "typescript/no-unsafe-assignment": "off",
-      // 1,446, nearly all in tests.
+      // Only tests and Playwright still have a backlog (ENG-8582).
       "typescript/no-unsafe-member-access": "off",
-      // 394 when counted. Only tests under app/api/internal/ still have a backlog.
-      "typescript/no-unsafe-return": "off",
       // Only tests still have a backlog (ENG-7413).
       "typescript/no-unsafe-argument": "off",
       // Test mocks need to keep returning promises. Enforce by directory (ENG-8004).
@@ -42,29 +40,11 @@ export const typescriptOverrides: OxlintOverride[] = [
     rules: { "typescript/prefer-nullish-coalescing": "error" },
   },
   {
-    // Internal API tests (ENG-7999). The 48 sites in surveys/ are still to do.
-    files: TEST_FILES.map((glob) => `app/api/internal/${glob}`),
-    excludeFiles: ["app/api/internal/surveys/**"],
-    rules: { "typescript/require-await": "error" },
-  },
-  {
-    // Enforce require-await in v3 tests as the backlog clears (ENG-7998).
-    files: TEST_FILES.map((glob) => `app/api/v3/${glob}`),
-    excludeFiles: [
-      "app/api/v3/{action-classes,brand-kits,charts,contact-attribute-keys,contacts,creatives,dashboards}/**",
-      // 43 sites remain in these three directories.
-      "app/api/v3/{contact-directories,taxonomy,workflows}/**",
-    ],
+    files: TEST_FILES.map((glob) => `app/${glob}`),
     rules: { "typescript/require-await": "error" },
   },
   {
     files: TEST_FILES.map((glob) => `modules/{account,ai,analysis,auth,billing}/${glob}`),
-    rules: { "typescript/require-await": "error" },
-  },
-  {
-    // App tests outside the separate v3 and internal API rollouts (ENG-8000).
-    files: ["app/**/*.test.{ts,tsx}", "app/**/__tests__/**", "app/**/__mocks__/**"],
-    excludeFiles: ["app/api/v3/**", "app/api/internal/**"],
     rules: { "typescript/require-await": "error" },
   },
   {
@@ -79,25 +59,24 @@ export const typescriptOverrides: OxlintOverride[] = [
     // Enforce require-await in these EE tests as the web backlog is cleared (ENG-8003).
     files: TEST_FILES.map(
       (pattern) =>
-        `modules/ee/{feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel}/${pattern}`
+        `modules/ee/{contacts,data-retention,feedback-directory,knowledge-graphs,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel,workflows}/${pattern}`
     ),
     rules: { "typescript/require-await": "error" },
   },
   {
-    // Check both arguments and return values at typed call boundaries (ENG-7413, ENG-7873).
-    // Tests are enforced separately as each group reaches zero.
+    // The next preset checks return values everywhere except Playwright (ENG-8551).
+    files: ["**/playwright/**"],
+    rules: { "typescript/no-unsafe-return": "off" },
+  },
+  {
+    // Tests still rely on untyped mocks.
     files: ["**/*.{ts,tsx,mts,cts}"],
     excludeFiles: [...TEST_FILES, "**/playwright/**"],
     rules: {
-      "typescript/no-unsafe-return": "error",
       "typescript/no-unsafe-argument": "error",
+      "typescript/no-unsafe-assignment": "error",
+      "typescript/no-unsafe-member-access": "error",
     },
-  },
-  {
-    // Enforce in tests everywhere except app/api/internal/.
-    files: TEST_FILES,
-    excludeFiles: ["app/api/internal/**", "**/playwright/**"],
-    rules: { "typescript/no-unsafe-return": "error" },
   },
   {
     // Unit tests and mocks in lib/, lingodotdev/ and the web root (ENG-8001).
@@ -108,13 +87,6 @@ export const typescriptOverrides: OxlintOverride[] = [
       ...TEST_FILES.map((glob) => `{lib,lingodotdev}/${glob}`),
     ],
     excludeFiles: ["**/*.integration.test.ts"],
-    rules: { "typescript/require-await": "error" },
-  },
-  {
-    // Enforce require-await as each group of tests clears its backlog (ENG-7997).
-    files: TEST_FILES.map(
-      (glob) => `app/api/v3/{brand-kits,charts,contact-attribute-keys,contacts,creatives,dashboards}/${glob}`
-    ),
     rules: { "typescript/require-await": "error" },
   },
 ];

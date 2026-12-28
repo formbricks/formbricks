@@ -18,7 +18,7 @@ describe("CacheService", () => {
   test("bounds a raw Redis operation before discarding a stalled client", async () => {
     vi.useFakeTimers();
     try {
-      const onTimeout = vi.fn();
+      const onTimeout = vi.fn<() => void>();
       cacheService = new CacheService(mockRedis as unknown as RedisClient, onTimeout);
       mockRedis.get.mockReturnValue(new Promise<string>(() => {}));
 

@@ -9,7 +9,7 @@ import { POST } from "./route";
 import { QUOTA_LIMIT_MAX, QUOTA_NAME_MAX_LENGTH, QUOTA_OPERAND_META_MAX_ENTRIES } from "./schemas";
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
   queueAuditEvent: vi.fn(),
   getOrganizationIdFromSurveyId: vi.fn(),
@@ -282,8 +282,8 @@ describe("PUT /api/internal/quotas/{quotaId}", () => {
 
   test("authorizes against the quota's survey, not the survey the body names", async () => {
     const OTHER_SURVEY_ID = "clsurvey22222222222222222";
-    mocks.can.mockImplementation((_actor: unknown, _action: string, resource: { id: string }) =>
-      Promise.resolve(resource.id === OTHER_SURVEY_ID)
+    mocks.can.mockImplementation((_actor, _action, resource) =>
+      Promise.resolve("id" in resource && resource.id === OTHER_SURVEY_ID)
     );
 
     const response = await update(quotaBody({ surveyId: OTHER_SURVEY_ID }));
