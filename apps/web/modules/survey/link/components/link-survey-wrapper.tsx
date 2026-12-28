@@ -79,6 +79,17 @@ export const LinkSurveyWrapper = ({
   // Cardless surveys span the full available width; card-based surveys are capped to the configured width.
   const cardMaxWidthStyle = isCardless ? undefined : { maxWidth: linkSurveyCardMaxWidth };
 
+  const pageLogo = !showCardlessLogo && hasLogo && !logoLayout.onCard && (
+    <header>
+      <ClientLogo
+        workspaceLogo={workspace.logo}
+        surveyLogo={styling.logo}
+        dir={dir}
+        align={logoLayout.align}
+      />
+    </header>
+  );
+
   const renderEmbeddedLayout = () => (
     <div className={cn("h-full w-full overflow-auto", !isCardless && "overflow-clip")}>
       <SurveyLoadingAnimation
@@ -118,16 +129,14 @@ export const LinkSurveyWrapper = ({
               ? "h-full min-h-0 flex-1 flex-col items-stretch overflow-hidden"
               : "max-h-dvh min-h-dvh items-center overflow-clip"
           )}>
-          {!showCardlessLogo && hasLogo && !logoLayout.onCard && (
-            // The logo pins to the page's top edge, which the preview bar covers.
-            <header className={cn(isPreview && "absolute inset-x-0 top-9")}>
-              <ClientLogo
-                workspaceLogo={workspace.logo}
-                surveyLogo={styling.logo}
-                dir={dir}
-                align={logoLayout.align}
-              />
-            </header>
+          {isPreview ? (
+            // The logo and a cardless survey start where the bar ends, however many lines its text takes.
+            <div className={cn("w-full", !isCardless && "fixed inset-x-0 top-0")}>
+              <SurveyPreviewBar onRestart={handleResetSurvey} />
+              {pageLogo && <div className="relative">{pageLogo}</div>}
+            </div>
+          ) : (
+            pageLogo
           )}
           <div
             className={cn(
@@ -135,13 +144,7 @@ export const LinkSurveyWrapper = ({
               isCardless ? "flex min-h-0 w-full flex-1 flex-col" : "mx-auto h-full space-y-6 px-1.5"
             )}
             style={cardMaxWidthStyle}>
-            {isPreview && <SurveyPreviewBar className="fixed top-0 left-0" onRestart={handleResetSurvey} />}
-            <main
-              className={cn(
-                "flex min-h-0 w-full flex-1 flex-col",
-                isPreview && isCardless && "pt-8",
-                !isCardless && "justify-center"
-              )}>
+            <main className={cn("flex min-h-0 w-full flex-1 flex-col", !isCardless && "justify-center")}>
               {children}
             </main>
             {isCardless && (

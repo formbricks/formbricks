@@ -1,3 +1,4 @@
+import { createId } from "@paralleldrive/cuid2";
 import { type Browser, type Locator, type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { type UsersFixture } from "./fixtures/users";
@@ -140,13 +141,22 @@ test.describe("survey preview link", () => {
     await expect(address).toHaveValue(newLink);
   });
 
-  test("a preview gets past the PIN, single use and an archived survey, and shows what was saved since", async ({
+  test("a preview gets past the PIN, single use and an archived survey, shows what was saved since, and never redirects", async ({
     page,
     browser,
     users,
   }) => {
-    const { user, surveyId } = await seedOwnedSurvey(users, {
-      data: { pin: "4711", singleUse: { enabled: true, isEncrypted: true }, isVerifyEmailEnabled: true },
+    const { user, workspaceId, surveyId } = await seedOwnedSurvey(users, {
+      data: {
+        pin: "4711",
+        singleUse: { enabled: true, isEncrypted: true },
+        isVerifyEmailEnabled: true,
+        endings: [{ id: createId(), type: "redirectToUrl", label: "Shop", url: "https://example.com/shop" }],
+      },
+    });
+    await prisma.workspace.update({
+      where: { id: workspaceId },
+      data: { customHeadScripts: "<script>window.workspaceTracker = 1;</script>" },
     });
     await user.login();
     const link = await turnOnLink(page, surveyId);
@@ -166,7 +176,17 @@ test.describe("survey preview link", () => {
     await reviewer.reload();
     await expect(reviewer.getByText(REVIEW_SURVEY.arrival.de)).toBeVisible({ timeout: PAGE_TIMEOUT });
     await expect(reviewer).toHaveTitle(new RegExp(name));
-    expect(await reviewer.content()).not.toContain("4711");
+    const source = await reviewer.content();
+    expect(source.includes("4711"), "the PIN is in the page source").toBe(false);
+    expect(source.includes("workspaceTracker"), "the workspace's script is in the page source").toBe(false);
+
+    // The ending sends respondents to another site; a reviewer stays and is told so.
+    await reviewer.goto(link);
+    await reviewer.getByText(REVIEW_SURVEY.onTime.en).click({ timeout: PAGE_TIMEOUT });
+    await clickUntilVisible(advanceButton(reviewer), reviewer.getByText(REVIEW_SURVEY.rating.en));
+    await advanceButton(reviewer).click();
+    await expect(reviewer.getByText("Respondents will not see this card")).toBeVisible();
+    await expect(reviewer).toHaveURL(link);
     expect(await countTraces(surveyId)).toEqual({ responses: 0, displays: 0 });
   });
 
@@ -260,6 +280,16 @@ test.describe("survey preview link", () => {
     // The signed-in address opens nothing for someone who isn't signed in.
     const outsider = await openAsReviewer(browser, preview.url());
     await expect(outsider).toHaveURL(/\/auth\/login/, { timeout: PAGE_TIMEOUT });
+
+    // Nor for a member of another organization, who doesn't learn the survey's name either.
+    const { user: stranger } = await createSurveyOwner(users);
+    await context.clearCookies();
+    await stranger.login();
+    await preview.reload();
+    await expect(preview.getByText(REVIEW_SURVEY.arrival.en)).toBeHidden();
+    await expect(preview.getByText("Page not found")).toBeVisible({ timeout: PAGE_TIMEOUT });
+    const refusal = await preview.content();
+    expect(refusal.includes(SURVEY_NAME), "the refusal names the survey").toBe(false);
   });
 
   test("the summary's eye opens the same dialog for a closed survey", async ({ page, context, users }) => {

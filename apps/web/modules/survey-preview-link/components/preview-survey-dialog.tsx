@@ -28,7 +28,13 @@ import {
 import { Input } from "@/modules/ui/components/input";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { getStatusBadge } from "@/modules/ui/components/survey-status-indicator";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipRenderer,
+  TooltipTrigger,
+} from "@/modules/ui/components/tooltip";
 
 interface PreviewSurveyDialogProps {
   open: boolean;
@@ -181,19 +187,23 @@ export const PreviewSurveyDialog = ({
           </DialogHeader>
           <DialogBody>{renderShareLink()}</DialogBody>
           <DialogFooter>
-            <TooltipRenderer
-              tooltipContent={t("workspace.surveys.preview_link.open_hint")}
-              triggerClass="flex flex-col">
-              <Button variant="secondary" asChild>
-                <a
-                  href={`/workspaces/${survey.workspaceId}/surveys/${survey.id}/preview`}
-                  target="_blank"
-                  rel="noopener noreferrer">
-                  {t("workspace.surveys.preview_link.open")}
-                  <SquareArrowOutUpRightIcon />
-                </a>
-              </Button>
-            </TooltipRenderer>
+            <TooltipProvider>
+              <Tooltip>
+                {/* On the link itself, not a wrapper, so a screen reader reads the hint as its description. */}
+                <TooltipTrigger asChild>
+                  <Button variant="secondary" asChild>
+                    <a
+                      href={`/workspaces/${survey.workspaceId}/surveys/${survey.id}/preview`}
+                      target="_blank"
+                      rel="noopener noreferrer">
+                      {t("workspace.surveys.preview_link.open")}
+                      <SquareArrowOutUpRightIcon />
+                    </a>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{t("workspace.surveys.preview_link.open_hint")}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
             <Button onClick={() => setOpen(false)}>{t("common.done")}</Button>
           </DialogFooter>
         </DialogContent>
