@@ -14,6 +14,7 @@ import {
 } from "@/lib/constants";
 import { env } from "@/lib/env";
 import {
+  type TCspRoute,
   buildContentSecurityPolicy,
   buildReportOnlyPolicy,
   createCspNonce,
@@ -50,12 +51,25 @@ export interface TRequestCsp {
   reportOnlyPolicy?: string;
 }
 
-/** A fresh nonce and the policy for the route being requested. */
-export const getRequestCsp = (pathname: string): TRequestCsp => {
+/**
+ * Without a session, the pages behind one only redirect to the login, and `/invite` links there. The login
+ * then loads a new page, so nothing that a session's policy adds is ever needed in this one.
+ */
+const getRoute = (pathname: string, hasSessionCookie: boolean): TCspRoute => {
+  const route = getCspRoute(pathname);
+  if (hasSessionCookie || route.profile === "survey") return route;
+  return { ...route, profile: "signedOut" };
+};
+
+/**
+ * A fresh nonce and the policy for the route being requested. The cookie counts once its signature checks
+ * out: looking up the session would cost every request a query, and an expired one only gets a redirect.
+ */
+export const getRequestCsp = (pathname: string, hasSessionCookie: boolean): TRequestCsp => {
   const nonce = createCspNonce();
   if (STORAGE_PATH.test(pathname)) return { nonce };
   const input = {
-    route: getCspRoute(pathname),
+    route: getRoute(pathname, hasSessionCookie),
     isDevelopment: IS_DEVELOPMENT,
     runsCustomHeadScripts: !IS_FORMBRICKS_CLOUD,
   };

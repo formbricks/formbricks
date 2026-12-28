@@ -1,4 +1,5 @@
 import "@/lib/__mocks__/database";
+import type { NextRequest } from "next/server";
 import { vi } from "vitest";
 
 const { mockGetProxySession, mockIsPublicDomainConfigured, mockIsRequestFromPublicDomain } = vi.hoisted(
@@ -11,6 +12,8 @@ const { mockGetProxySession, mockIsPublicDomainConfigured, mockIsRequestFromPubl
 
 vi.mock("@/modules/auth/lib/proxy-session", () => ({
   getProxySession: mockGetProxySession,
+  getSessionTokenFromRequest: ({ cookies }: NextRequest) =>
+    cookies.get("formbricks.session_token")?.value ?? null,
 }));
 
 vi.mock("@/app/middleware/domain-utils", () => ({

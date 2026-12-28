@@ -11,7 +11,7 @@ import { FORMBRICKS_ORGANIZATION_ID_COOKIE, FORMBRICKS_WORKSPACE_ID_COOKIE } fro
 import { FORMBRICKS_CLIENT_IP_HEADER, resolveClientIp } from "@/lib/utils/client-ip";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getValidatedCallbackUrl } from "@/lib/utils/url";
-import { getProxySession } from "@/modules/auth/lib/proxy-session";
+import { getProxySession, getSessionTokenFromRequest } from "@/modules/auth/lib/proxy-session";
 import { MARKETING_LINKS_ROUTE, isMarketingLinkPath } from "@/modules/settings/lib/marketing-redirects";
 
 const handleAuth = async (request: NextRequest): Promise<NextResponse | null> => {
@@ -132,7 +132,8 @@ const isPrefetchRequest = (request: NextRequest): boolean =>
 export const proxy = async (originalRequest: NextRequest) => {
   // Every response gets this request's policy: pages so their scripts and styles run only with its
   // nonce, redirects and errors so no response from here goes out without one.
-  const csp = getRequestCsp(originalRequest.nextUrl.pathname);
+  const hasSessionCookie = getSessionTokenFromRequest(originalRequest) !== null;
+  const csp = getRequestCsp(originalRequest.nextUrl.pathname, hasSessionCookie);
   const response = await handleRequest(originalRequest, csp);
   if (csp.policy) response.headers.set(CSP_HEADER, csp.policy);
   if (csp.reportOnlyPolicy) response.headers.set(CSP_REPORT_ONLY_HEADER, csp.reportOnlyPolicy);

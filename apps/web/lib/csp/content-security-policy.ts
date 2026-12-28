@@ -55,6 +55,7 @@ export interface TCspRoute {
 // to /s.
 const SURVEY_PATH = /^\/[sci](?:\/|$)/i;
 const EDITOR_PATH = /^\/workspaces\/[^/]+\/surveys\/[^/]+\/edit\/?$/i;
+// Signed-out requests to these get the `signedOut` policy (`request-csp.ts`).
 // `/` needs a session and only sends the user on into the app; `/invite` and `/setup/organization` lead
 // there too, all without a page load.
 const SIGNED_IN_PATH =

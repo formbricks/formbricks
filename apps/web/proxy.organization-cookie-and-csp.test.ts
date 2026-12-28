@@ -176,6 +176,18 @@ describe("proxy", () => {
       expect(response.headers.get("x-middleware-request-content-security-policy")).not.toContain("chosen");
     });
 
+    test("allows images from any host on the invite page only with a session cookie", async () => {
+      const getImgSrc = async (headers: Record<string, string>) =>
+        /img-src ([^;]*)/
+          .exec(
+            getPolicy(await proxy(new NextRequest("http://localhost:3000/invite?token=t", { headers })))
+          )?.[1]
+          .split(" ");
+
+      expect(await getImgSrc({})).not.toContain("https:");
+      expect(await getImgSrc({ cookie: "formbricks.session_token=signed" })).toContain("https:");
+    });
+
     test("puts the policy on redirects too", async () => {
       mockGetProxySession.mockResolvedValue(null);
 
