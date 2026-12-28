@@ -5,9 +5,11 @@ import { logger } from "@formbricks/logger";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TResponse, TResponseInput } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { handleApiError } from "@/app/lib/api/handle-api-error";
 import { getResponseContact } from "@/lib/response/service";
 import { calculateTtcTotal } from "@/lib/response/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   evaluateResponseQuotas,
@@ -384,16 +386,44 @@ describe("Response Lib Tests", () => {
       expect(logger.error).not.toHaveBeenCalled(); // Should be caught and re-thrown as DatabaseError
     });
 
-    test("should handle RecordNotFound error with specific message", async () => {
-      const prismaError = new Prisma.PrismaClientKnownRequestError("Related record does not exist", {
-        code: "P2025", // PrismaErrorType.RecordNotFound
-        clientVersion: "2.0",
+    test.each([
+      {
+        meta: { modelName: "Response", model: "Survey", relation: "ResponseToSurvey" },
+        name: "MissingSurveyError",
+        message: "Survey record not found",
+      },
+      {
+        meta: { modelName: "Response", model: "Private database details" },
+        name: "MissingRelatedRecordError",
+        message: "Related record not found",
+      },
+      {
+        meta: undefined,
+        name: "MissingRelatedRecordError",
+        message: "Related record not found",
+      },
+    ])("reports $name internally and returns a generic 500 for $meta", async ({ meta, name, message }) => {
+      const prismaError = new Prisma.PrismaClientKnownRequestError("Private database details", {
+        code: "P2025",
+        clientVersion: "7",
+        meta,
       });
-      vi.mocked(mockTx.response.create).mockRejectedValue(prismaError);
+      vi.mocked(prisma.response.create).mockRejectedValueOnce(prismaError);
 
-      await expect(
-        createResponse(mockResponseInput, noContact, mockTx as unknown as Prisma.TransactionClient)
-      ).rejects.toThrow("Display ID does not exist");
+      const error = await createResponse({ ...mockResponseInput, displayId: undefined }, noContact).catch(
+        (cause: unknown) => cause
+      );
+
+      expect(error).toBeInstanceOf(DatabaseError);
+      expect(error).toMatchObject({ message });
+      const result = handleApiError(error);
+      expect(loggableError(result.error)).toMatchObject({ errName: name });
+      expect(result.response.status).toBe(500);
+      expect(await result.response.json()).toEqual({
+        code: "internal_server_error",
+        message: "Something went wrong. Please try again.",
+        details: {},
+      });
     });
 
     test("should handle generic errors", async () => {

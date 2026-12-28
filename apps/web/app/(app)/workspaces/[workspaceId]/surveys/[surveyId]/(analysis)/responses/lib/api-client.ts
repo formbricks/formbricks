@@ -29,6 +29,7 @@ export const querySurveyResponses = async ({
 }): Promise<TResponseWithQuotas[]> => {
   const responses = await sendApiRequest<TResponseCardResource[]>(responsesPath(surveyId, "queries"), {
     method: "POST",
+    isRead: true,
     body: { limit, offset, filterCriteria },
     timeoutMs: null,
   });
@@ -47,6 +48,7 @@ export const countSurveyResponses = async ({
 }): Promise<number> => {
   const { count } = await sendApiRequest<TSurveyResponseCountResource>(responsesPath(surveyId, "counts"), {
     method: "POST",
+    isRead: true,
     body: { filterCriteria },
     timeoutMs: null,
     signal,

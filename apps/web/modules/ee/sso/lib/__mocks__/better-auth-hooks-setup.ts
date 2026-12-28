@@ -42,6 +42,11 @@ vi.mock("@/modules/auth/lib/credential-signup-backstop", () => ({
   enforceCredentialSignupBackstop: vi.fn(),
 }));
 
+vi.mock("@/modules/auth/lib/setup-authorization", () => ({
+  SETUP_PROOF_COOKIE_NAME: "formbricks.setup_proof",
+  bindSetupProofToSsoSignIn: vi.fn(() => Promise.resolve(undefined)),
+  getBoundSetupProof: vi.fn((proof: string | null) => Promise.resolve(proof ?? undefined)),
+}));
 const constants = vi.hoisted(() => ({ WEBAPP_URL: "http://localhost:3000" }));
 vi.mock("@/lib/constants", () => ({
   get WEBAPP_URL() {
@@ -58,7 +63,11 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({
 
 // Better Auth's INTERNAL endpoint path, which 1.7 serves at `/callback/:id`. Not the public SSO callback
 // URL — that stays `/api/auth/oauth2/callback/{providerId}`, pinned (ENG-2343) and mapped onto this one.
-export const callbackCtx = { path: "/callback/:providerId", params: { providerId: "openid" } };
+export const callbackCtx = {
+  path: "/callback/:providerId",
+  params: { providerId: "openid" },
+  getCookie: (name: string) => (name === "formbricks.setup_proof" ? "setup-proof" : null),
+};
 export const provisionDecision = {
   action: "provision" as const,
   organizationId: "org-1",

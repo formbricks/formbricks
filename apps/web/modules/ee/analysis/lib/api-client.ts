@@ -118,6 +118,7 @@ export const previewChart = async ({
   toAppChartData(
     await sendApiRequest<TV3ChartData>(`${CHARTS_PATH}/preview`, {
       method: "POST",
+      isRead: true,
       body,
       timeoutMs: null,
       signal,

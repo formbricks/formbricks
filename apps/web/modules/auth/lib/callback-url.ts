@@ -1,3 +1,4 @@
+import { NEXT_BASE_PATH } from "@/lib/env-client";
 import { getValidatedCallbackUrl } from "@/lib/utils/url";
 
 const getSearchParamValue = (value?: string | string[]): string | null => {
@@ -22,6 +23,7 @@ export const resolveAuthCallbackUrl = ({
   return getValidatedCallbackUrl(callbackUrlFromSearchParams, webAppUrl);
 };
 
+/** The callback as a path of the app, without the base path: `openAsNewPage` and the router add it. */
 export const getRelativeCallbackUrl = (callbackUrl: string | null | undefined, webAppUrl: string): string => {
   const validatedCallbackUrl = getValidatedCallbackUrl(callbackUrl, webAppUrl);
 
@@ -30,9 +32,13 @@ export const getRelativeCallbackUrl = (callbackUrl: string | null | undefined, w
   }
 
   const parsedCallbackUrl = new URL(validatedCallbackUrl);
-  const relativeCallbackUrl = `${parsedCallbackUrl.pathname}${parsedCallbackUrl.search}${parsedCallbackUrl.hash}`;
+  const { pathname, search, hash } = parsedCallbackUrl;
+  const hasBasePath = pathname === NEXT_BASE_PATH || pathname.startsWith(`${NEXT_BASE_PATH}/`);
+  const path = (hasBasePath ? pathname.slice(NEXT_BASE_PATH.length) : pathname) || "/";
+  // Taking the base path off can uncover a scheme-relative address.
+  if (path.startsWith("//")) return "/";
 
-  return relativeCallbackUrl || "/";
+  return `${path}${search}${hash}`;
 };
 
 export const getInviteTokenFromCallbackUrl = (

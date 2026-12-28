@@ -25,6 +25,7 @@ const APP_PAGE = "/workspaces/cm9zr4t2b000208l8h2m1aq3c/surveys";
 const CREDENTIAL_PAGES = [
   `/c/${TOKEN}`,
   `/i/${TOKEN}`,
+  `/preview/${TOKEN}`,
   `/invite?token=${TOKEN}`,
   `/auth/forgot-password/reset?token=${TOKEN}`,
   `/verify-email-change?token=${TOKEN}`,

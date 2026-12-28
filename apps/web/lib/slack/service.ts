@@ -3,9 +3,8 @@ import { DatabaseError } from "@formbricks/types/errors";
 import { TIntegration, TIntegrationItem } from "@formbricks/types/integration";
 import { TIntegrationSlackCredential } from "@formbricks/types/integration/slack";
 import { isRecord } from "@formbricks/types/surveys/earlier-labels";
-import { SLACK_MESSAGE_LIMIT } from "../constants";
+import { SLACK_MESSAGE_LIMIT, SLACK_SECTION_TEXT_LIMIT } from "../constants";
 import { deleteIntegration, getIntegrationByType } from "../integration/service";
-import { truncateText } from "../utils/strings";
 import { SlackApiError } from "./errors";
 
 /** How long one Slack Web API request (headers and body) may take before it is abandoned. */
@@ -109,6 +108,34 @@ export const getSlackChannels = async (workspaceId: string): Promise<TIntegratio
   }
 };
 
+const SLACK_ENTITIES = new Map([
+  ["&", "&amp;"],
+  ["<", "&lt;"],
+  [">", "&gt;"],
+]);
+
+const formatSlackText = (text: string, limit: number): string => {
+  let escaped = "";
+  let truncateAt = 0;
+  for (const character of text) {
+    escaped += SLACK_ENTITIES.get(character) ?? character;
+    if (escaped.length > limit) {
+      return `${escaped.slice(0, truncateAt)}...`;
+    }
+    // Remember the last complete character or entity that leaves room for an ellipsis.
+    if (escaped.length <= SLACK_MESSAGE_LIMIT) {
+      truncateAt = escaped.length;
+    }
+  }
+  return escaped;
+};
+
+const slackSection = (text: string) => ({
+  type: "section",
+  // Escaping covers explicit markup. Verbatim also disables automatic mentions such as @here.
+  text: { type: "mrkdwn", verbatim: true, text },
+});
+
 export const writeDataToSlack = async (
   credentials: TIntegrationSlackCredential,
   channelId: string,
@@ -118,38 +145,14 @@ export const writeDataToSlack = async (
 ) => {
   try {
     const blockResponse = [
-      {
-        type: "section",
-        text: {
-          type: "mrkdwn",
-          text: `${surveyName}\n`,
-        },
-      },
-      {
-        type: "divider",
-      },
+      slackSection(`${formatSlackText(String(surveyName), SLACK_SECTION_TEXT_LIMIT - 1)}\n`),
+      { type: "divider" },
     ];
     for (let i = 0; i < responses.length; i++) {
-      const questionSection = {
-        type: "section",
-        text: {
-          type: "mrkdwn",
-          text: `*${elements[i]}*`,
-        },
-      };
-      const responseText = responses[i];
-      const text =
-        responseText.length > SLACK_MESSAGE_LIMIT
-          ? truncateText(responseText, SLACK_MESSAGE_LIMIT)
-          : responseText;
-      const responseSection = {
-        type: "section",
-        text: {
-          type: "mrkdwn",
-          text: `${text}\n`,
-        },
-      };
-      blockResponse.push(questionSection, responseSection);
+      blockResponse.push(
+        slackSection(`*${formatSlackText(elements[i], SLACK_SECTION_TEXT_LIMIT - 2)}*`),
+        slackSection(`${formatSlackText(responses[i], SLACK_MESSAGE_LIMIT)}\n`)
+      );
     }
 
     const response = await fetch("https://slack.com/api/chat.postMessage", {
