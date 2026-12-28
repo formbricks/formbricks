@@ -38,5 +38,12 @@ jobs:
       - name: Create .env
         run: pnpm dev:setup
 
+      # The typecheck graph builds the packages the web app imports; the typecheck tasks themselves
+      # are not in this entry and always run.
+      - name: Restore the package build cache
+        uses: ./.github/actions/restore-package-build-cache
+        with:
+          cache-scope: web
+
       - name: Typecheck
         run: pnpm typecheck

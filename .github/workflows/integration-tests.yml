@@ -43,14 +43,15 @@ jobs:
   shards:
     name: Integration tests (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
-    # A shard takes about 9 minutes with coverage, setup included.
+    # A shard takes about 6 to 7 minutes with coverage, setup included. Hosted runners are free for
+    # this public repository, so the count is set by the slowest shard, not by runner minutes.
     timeout-minutes: 20
     strategy:
       # One failing shard must not cancel the others: their failures are part of the answer.
       fail-fast: false
       matrix:
         # The shard count is this list's length (`strategy.job-total`); nothing else names it.
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     outputs:
       # Every shard checks out the same ref, so they all write the same value.
       harness-present: ${{ steps.harness.outputs.present }}
@@ -145,6 +146,15 @@ jobs:
         if: steps.harness.outputs.present == 'true'
         run: bash scripts/start-authzed-ci.sh
         shell: bash
+
+      # The same builds the web unit shards restore: `web` is the entry for `--filter=@formbricks/web^...`.
+      # A push to `main` calls this workflow as well (sonarqube.yml) and restores the previous commit's
+      # entry; it saves nothing here, the unit shards do.
+      - name: Restore the package build cache
+        if: steps.harness.outputs.present == 'true'
+        uses: ./.github/actions/restore-package-build-cache
+        with:
+          cache-scope: web
 
       # Build the workspace packages the tests import (@formbricks/logger, cache, types, email, …) so
       # vite can resolve their package.json `exports` → dist. Deps only (`^...`), not the Next app.

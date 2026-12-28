@@ -94,8 +94,9 @@ jobs:
   # very same app, and cached the output into a key nothing downstream ever read. Sharing
   # that build with e2e-test would require `needs: build`, which serializes two jobs that
   # are currently concurrent and makes the critical path longer, not shorter. The compile
-  # signal is still covered twice: e2e-test builds the app, and docker-build-validation.yml
-  # builds it again in production config.
+  # signal is still covered twice: e2e-test builds the app (without the build's typecheck, which
+  # the typecheck job above runs), and docker-build-validation.yml builds it again in production
+  # config.
 
   helm-chart-validation:
     name: Validate Helm Chart
