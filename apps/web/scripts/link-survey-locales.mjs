@@ -25,7 +25,7 @@ export const LINK_SURVEY_LOCALES_DIR = path.join(webRoot, "lingodotdev", "link-s
 export const LINK_SURVEY_KEY_PREFIXES = ["s."];
 
 /**
- * Keys outside those namespaces that the link-survey routes (`modules/survey/link/**`, `app/s/**`) use,
+ * Keys outside those namespaces that the link-survey routes (`modules/survey/link/**`, `app/s/**`, `app/preview/**`) use,
  * including the shared client components they render (`modules/ui/**`). `link-survey-locales.test.ts`
  * fails when one of them calls `t()` with a key missing here.
  */
@@ -52,8 +52,13 @@ export const LINK_SURVEY_KEYS = [
   "common.survey_scheduled",
   "common.terms_of_service",
   "common.try_again",
+  "workspace.look.appearance_dark",
+  "workspace.look.appearance_light",
   "workspace.surveys.edit.company_logo",
-  "workspace.surveys.edit.survey_preview",
+  "workspace.surveys.edit.desktop_preview",
+  "workspace.surveys.edit.hide_preview",
+  "workspace.surveys.edit.mobile_preview",
+  "workspace.surveys.edit.your_web_app",
 ];
 
 const linkSurveyKeys = new Set(LINK_SURVEY_KEYS);

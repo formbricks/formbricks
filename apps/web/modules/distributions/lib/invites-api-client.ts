@@ -105,6 +105,7 @@ export const lookupInviteContacts = ({
 }): Promise<TInviteContactLabel[]> =>
   sendApiRequest<TInviteContactLabel[]>(`${internalSurveyPath(surveyId)}/invite-contact-lookups`, {
     method: "POST",
+    isRead: true,
     body: { contactIds },
     signal,
   });

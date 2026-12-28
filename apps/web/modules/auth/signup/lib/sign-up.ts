@@ -39,6 +39,7 @@ import { DEFAULT_WORKSPACE_NAME } from "@/lib/workspace/constants";
 import { ATTRIBUTION_COOKIE_NAME, getAttributionPropertiesFromCookies } from "@/modules/auth/lib/attribution";
 import { auth } from "@/modules/auth/lib/auth";
 import { isPasswordCompromisedError } from "@/modules/auth/lib/better-auth-hibp";
+import { type TSetupCredentials, readSetupProofCookie } from "@/modules/auth/lib/setup-authorization";
 import { isSignupEmailDomainBlocked } from "@/modules/auth/lib/signup-email-domain";
 import {
   SIGNUP_INTENT_COOKIE_NAME,
@@ -361,7 +362,7 @@ async function handlePostUserCreation(
 async function assertSignupPolicyAllows(
   inviteToken: string | undefined,
   inviteMatch: InviteMatch,
-  setupToken: string | undefined
+  setupCredentials: TSetupCredentials
 ): Promise<{ isBootstrapAdmin: boolean }> {
   // A supplied-but-unusable invite is rejected before the user row is created, so a bad token can't
   // leave an orphaned account behind (handleInviteAcceptance would otherwise throw after signup).
@@ -381,15 +382,15 @@ async function assertSignupPolicyAllows(
   // administrator during fresh-instance setup, who has no invite to present. That predicate is shared
   // with the Better Auth hooks (signup-policy.ts) — writing it out twice is what left Better Auth's
   // native /sign-up/email open after this flow was fixed (ENG-2073 → ENG-2293).
-  const admission = await resolveUninvitedSignupAdmission(setupToken);
+  const admission = await resolveUninvitedSignupAdmission(setupCredentials);
   if (admission === "denied") {
     logClosedSignupRejection("sign-up-route");
     throw new InvalidInputError(SIGNUP_DISABLED_ERROR_CODE);
   }
-  // ENG-7313: the instance is fresh but `SETUP_TOKEN` is configured and was not presented correctly.
+  // ENG-7313: the instance is fresh, and neither the setup token nor a valid proof of it was presented.
   // Reveals only what /setup/intro already shows (the instance is unclaimed). Logged like the closed-sign-up
-  // refusals, so an operator who set the token because the instance is exposed can see guessing; never
-  // with the token or the address.
+  // refusals, so the operator of an exposed instance can see guessing; never with the token or the
+  // address.
   if (admission === "setup-token-invalid") {
     logger.warn(
       { layer: "sign-up-route", reason: SETUP_TOKEN_INVALID_ERROR_CODE },
@@ -419,7 +420,10 @@ export async function assertSignupAdmissible(
   const inviteToken = input.inviteToken?.trim() || undefined;
   const inviteMatch = await resolveInviteMatch(inviteToken, input.email);
 
-  const { isBootstrapAdmin } = await assertSignupPolicyAllows(inviteToken, inviteMatch, input.setupToken);
+  const { isBootstrapAdmin } = await assertSignupPolicyAllows(inviteToken, inviteMatch, {
+    setupToken: input.setupToken,
+    setupProof: await readSetupProofCookie(),
+  });
 
   if (await isSignupEmailDomainBlocked(input.email, () => Promise.resolve(inviteMatch === "valid"))) {
     throw new InvalidInputError(SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE);

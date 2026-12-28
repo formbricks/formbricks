@@ -68,6 +68,16 @@ const expectResponseAlertsAfterOptIn = async (
     [imported.id]: false,
     [next.id]: true,
   });
+
+  // Opening both email links in separate tabs must leave both switches off.
+  await Promise.all([
+    updateNotificationSetting(userId, { type: "alert", surveyId: next.id, enabled: false }),
+    updateNotificationSetting(userId, { type: "organizationEmails", organizationId, subscribed: false }),
+  ]);
+  expect(await settings()).toMatchObject({
+    alert: { [next.id]: false },
+    unsubscribedOrganizationIds: expect.arrayContaining([organizationId]),
+  });
 };
 
 test("a v2 user gets response alerts for new surveys only after opting in", async () => {
