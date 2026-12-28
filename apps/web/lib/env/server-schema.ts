@@ -201,7 +201,7 @@ export const SERVER_ENV_SCHEMA = {
   PASSWORD_HIBP_CHECK_DISABLED: z.enum(["1", "0"]).optional(),
   PASSWORD_RESET_DISABLED: z.enum(["1", "0"]).optional(),
   PASSWORD_RESET_TOKEN_LIFETIME_MINUTES: z.coerce.number().int().min(5).max(120).optional().default(30),
-  // Blank counts as unset, so `SETUP_TOKEN=` in an env file keeps the open setup instead of failing boot.
+  // Blank counts as unset, so `SETUP_TOKEN=` in an env file has one generated instead of failing boot.
   // Compared as given, never trimmed: leading or trailing whitespace fails boot instead, because the
   // single-line setup field can never send it (a Secret made with `echo` carries a trailing newline).
   // The bounds are shared with the sign-up request schema, so a configured token can always be presented.
@@ -210,7 +210,7 @@ export const SERVER_ENV_SCHEMA = {
     z
       .string()
       .min(SETUP_TOKEN_MIN_LENGTH, {
-        error: `SETUP_TOKEN must be at least ${SETUP_TOKEN_MIN_LENGTH} characters (generate one with \`openssl rand -hex 16\`)`,
+        error: `SETUP_TOKEN must be at least ${SETUP_TOKEN_MIN_LENGTH} characters (generate one with \`openssl rand -hex 32\`)`,
       })
       .max(SETUP_TOKEN_MAX_LENGTH, {
         error: `SETUP_TOKEN must be at most ${SETUP_TOKEN_MAX_LENGTH} characters`,

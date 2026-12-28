@@ -142,6 +142,14 @@ const nextConfig = {
         destination: "/api/v1/management/me",
         permanent: true,
       },
+      // Response emails, including ones already sent, carry the opt-out in the query.
+      // Keep plain notification settings in the desktop shell.
+      ...["type", "elementId"].map((key) => ({
+        source: "/account/settings/notifications",
+        has: [{ type: "query", key }],
+        destination: "/account/notification-opt-out",
+        permanent: false,
+      })),
       // Redirect old project URLs to new workspace URLs
       {
         source: "/environments/:environmentId/project/:path*",

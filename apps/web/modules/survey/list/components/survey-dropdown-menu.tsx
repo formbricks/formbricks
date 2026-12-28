@@ -14,8 +14,6 @@ import {
   TrashIcon,
   UsersIcon,
 } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -35,8 +33,10 @@ import { getLinkedCreativesBlockers } from "@/modules/ee/creatives/lib/survey-si
 import { ArchiveSurveyRetentionWarning } from "@/modules/ee/data-retention/components/survey/archive-survey-retention-warning";
 import { PreviewSurveyDialog } from "@/modules/survey-preview-link/components/preview-survey-dialog";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
+import { SurveyEditorLink } from "@/modules/survey/components/survey-editor-link";
 import { useExportSurvey } from "@/modules/survey/export/hooks/use-export-survey";
 import type { TSurveyExportFormat } from "@/modules/survey/export/lib/formats";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import {
   SURVEY_STATUS_ACTION_ICONS,
   getSurveyStatusActionLabel,
@@ -125,10 +125,9 @@ export const SurveyDropDownMenu = ({
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
   const [isCollaborateModalOpen, setIsCollaborateModalOpen] = useState(false);
   const [isPreviewDialogOpen, setIsPreviewDialogOpen] = useState(false);
-  const router = useRouter();
   const queryClient = useQueryClient();
 
-  const editHref = `/workspaces/${workspace?.id}/surveys/${survey.id}/edit`;
+  const openSurveyEditor = useOpenSurveyEditor();
 
   const surveyLink = useMemo(() => getSurveyLinkUrl(publicDomain, survey.id), [publicDomain, survey.id]);
   const isArchived = survey.archivedAt !== null;
@@ -349,13 +348,14 @@ export const SurveyDropDownMenu = ({
             )}
             {!isArchived && canManageSurvey && (
               <DropdownMenuItem>
-                <Link
+                <SurveyEditorLink
                   className="flex w-full items-center"
-                  href={editHref}
+                  workspaceId={survey.workspaceId}
+                  surveyId={survey.id}
                   onClick={shouldWarnBeforeEditing(survey) ? handleEditforActiveSurvey : undefined}>
                   <SquarePenIcon className="mr-2 size-4" />
                   {t("common.edit")}
-                </Link>
+                </SurveyEditorLink>
               </DropdownMenuItem>
             )}
             {!isArchived && canManageSurvey && (
@@ -567,7 +567,7 @@ export const SurveyDropDownMenu = ({
           isLoading={loading}
           primaryButtonAction={() => {
             setIsCautionDialogOpen(false);
-            router.push(editHref);
+            openSurveyEditor({ workspaceId: survey.workspaceId, surveyId: survey.id });
           }}
           primaryButtonText={t("common.edit")}
           secondaryButtonAction={() => setIsCautionDialogOpen(false)}

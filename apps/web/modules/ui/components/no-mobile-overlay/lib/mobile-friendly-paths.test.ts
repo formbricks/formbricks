@@ -6,6 +6,11 @@ describe("isMobileFriendlyPath", () => {
     expect(isMobileFriendlyPath("/attachment-exports/clh1abcd0000xyz")).toBe(true);
   });
 
+  test("shows only the exact notification opt-out page on a phone", () => {
+    expect(isMobileFriendlyPath("/account/notification-opt-out")).toBe(true);
+    expect(isMobileFriendlyPath("/account/notification-opt-out/other")).toBe(false);
+  });
+
   test("keeps the overlay on the desktop-only app pages", () => {
     expect(isMobileFriendlyPath("/workspaces/clseedworkspace000000000/surveys")).toBe(false);
     expect(isMobileFriendlyPath("/account/settings/notifications")).toBe(false);

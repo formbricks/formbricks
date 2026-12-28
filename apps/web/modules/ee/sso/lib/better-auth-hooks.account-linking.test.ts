@@ -1,16 +1,16 @@
 import { callbackCtx, constants, loggerError } from "./__mocks__/better-auth-hooks-setup";
 import { APIError, getOAuthState } from "better-auth/api";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE, TooManyRequestsError } from "@formbricks/types/errors";
 import { getIsSamlSsoEnabled, getIsSsoEnabled } from "@/modules/ee/license-check/lib/utils";
 import {
-  blockedSignupDomainRedirectAfter,
   getSsoProviderFromContext,
   spentInviteRedirectAfterHandler,
   ssoDatabaseHooks,
   ssoLicenseGateBefore,
   ssoRecoveryAfter,
+  ssoSignupRejectRedirectAfter,
 } from "./better-auth-hooks";
 import { startSsoRecovery } from "./sso-recovery";
 import {
@@ -259,7 +259,15 @@ describe("ssoRecoveryAfter", () => {
   });
 });
 
-describe("blockedSignupDomainRedirectAfter", () => {
+describe("ssoSignupRejectRedirectAfter", () => {
+  // Under a custom subpath, which a redirect built with `new URL("/…", WEBAPP_URL)` would drop.
+  beforeEach(() => {
+    constants.WEBAPP_URL = "http://localhost:3000/custom-path";
+  });
+  afterEach(() => {
+    constants.WEBAPP_URL = "http://localhost:3000";
+  });
+
   const makeCtx = (overrides: Record<string, unknown> = {}) => ({
     path: "/callback/:providerId",
     params: { providerId: "openid" },
@@ -275,26 +283,39 @@ describe("blockedSignupDomainRedirectAfter", () => {
     const ctx = makeCtx({ redirect });
     await runWithSsoRequestContext(async () => {
       setSsoSignupRejectReason(SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE);
-      await expect(blockedSignupDomainRedirectAfter(ctx as never)).rejects.toBeDefined(); // throws ctx.redirect
+      await expect(ssoSignupRejectRedirectAfter(ctx as never)).rejects.toBeDefined(); // throws ctx.redirect
     });
     expect(redirect).toHaveBeenCalledWith(
-      expect.stringContaining(`/auth/signup?error=${SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE}`)
+      `http://localhost:3000/custom-path/auth/signup?error=${SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE}`
     );
   });
 
-  test("does nothing when no personal-email rejection was stashed", async () => {
+  // ENG-7531: an SSO claim of an instance without an administrator goes back to the page that asks for the token.
+  test("rewrites the redirect to /setup/signup when the setup token is missing", async () => {
+    const redirect = vi.fn((url: string) => new Error(`redirect:${url}`));
+    const ctx = makeCtx({ redirect });
+    await runWithSsoRequestContext(async () => {
+      setSsoSignupRejectReason("setup_token_required");
+      await expect(ssoSignupRejectRedirectAfter(ctx as never)).rejects.toBeDefined();
+    });
+    expect(redirect).toHaveBeenCalledWith(
+      "http://localhost:3000/custom-path/setup/signup?error=setup_token_required"
+    );
+  });
+
+  test("does nothing when no rejection was stashed", async () => {
     const redirect = vi.fn();
     const ctx = makeCtx({ redirect });
-    await runWithSsoRequestContext(() => blockedSignupDomainRedirectAfter(ctx as never));
+    await runWithSsoRequestContext(() => ssoSignupRejectRedirectAfter(ctx as never));
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  test("does nothing for a different (non-domain) reject reason", async () => {
+  test("does nothing for a reason no other page can help with", async () => {
     const redirect = vi.fn();
     const ctx = makeCtx({ redirect });
     await runWithSsoRequestContext(async () => {
       setSsoSignupRejectReason("missing_callback_url");
-      await blockedSignupDomainRedirectAfter(ctx as never);
+      await ssoSignupRejectRedirectAfter(ctx as never);
     });
     expect(redirect).not.toHaveBeenCalled();
   });
@@ -304,7 +325,7 @@ describe("blockedSignupDomainRedirectAfter", () => {
     const ctx = makeCtx({ redirect, context: {} });
     await runWithSsoRequestContext(async () => {
       setSsoSignupRejectReason(SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE);
-      await blockedSignupDomainRedirectAfter(ctx as never);
+      await ssoSignupRejectRedirectAfter(ctx as never);
     });
     expect(redirect).not.toHaveBeenCalled();
   });

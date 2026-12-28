@@ -52,6 +52,7 @@ describe("endpoint-validator", () => {
           "/api/internal",
           "/api/internal/",
           "/api/internal/signups",
+          "/api/internal/setup-token-verifications",
           "/api/internal/verification-emails",
           "/api/internal/invites/acceptances",
           "/api/internal/surveys/survey123/copies",

@@ -80,6 +80,7 @@ describe("rateLimitConfigs", () => {
       expect(authConfigs).toEqual([
         "loginFailuresPerAccount",
         "signup",
+        "setupToken",
         "forgotPassword",
         "forgotPasswordPerAccount",
         "resetPassword",

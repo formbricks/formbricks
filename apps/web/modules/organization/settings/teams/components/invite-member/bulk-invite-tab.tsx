@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { getDroppedFiles, setDropEffect } from "@formbricks/survey-ui/drag-data";
 import { TOrganizationRole } from "@formbricks/types/memberships";
 import { cn } from "@/lib/cn";
+import { holdPageWhile } from "@/lib/page-navigation";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import {
   useBulkSetMemberAttributes,
@@ -386,11 +387,14 @@ const BulkInviteTabBody = ({
       // Invites first, so the attribute rows below find the new invites by email.
       // A failed invite request (its error is already shown) stops here: the new emails' attributes would
       // only come back as unknown, and the preview stays open to retry.
-      const invited = parsed.data.length > 0 ? await onSubmit(parsed.data) : true;
-      if (!invited) return;
-      const attributeRows = plan ? toBulkAttributeRows(plan) : [];
-      if (attributeRows.length > 0 && attributeContext && !(await applyAttributes(attributeRows))) return;
-      setOpen(false);
+      // The page is held across both steps: opening the survey editor would drop the second one.
+      const isDone = await holdPageWhile(async () => {
+        const invited = parsed.data.length > 0 ? await onSubmit(parsed.data) : true;
+        if (!invited) return false;
+        const attributeRows = plan ? toBulkAttributeRows(plan) : [];
+        return attributeRows.length === 0 || !attributeContext || (await applyAttributes(attributeRows));
+      });
+      if (isDone) setOpen(false);
     } finally {
       setIsImporting(false);
     }

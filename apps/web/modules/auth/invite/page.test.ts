@@ -38,6 +38,21 @@ beforeEach(() => {
 });
 
 describe("InvitePage", () => {
+  // A <Link> would keep the signed-out content policy for someone who has signed in in another tab.
+  test("links a signed-out visitor to the login with a page load", async () => {
+    mocks.getSession.mockResolvedValue(null);
+
+    const page = (await renderPage()) as ReactElement<{
+      children: ReactElement<{ children: ReactElement }>[];
+    }>;
+    const loginLink = page.props.children[1].props.children as ReactElement<{ href: string }>;
+
+    expect(loginLink.type).toBe("a");
+    expect(loginLink.props.href).toBe(
+      "/auth/login?callbackUrl=http://localhost:3000/invite?token=invite-token&email=invitee%40example.com"
+    );
+  });
+
   test("offers the invited, signed-in user the Accept button with the link's token, and joins nothing", async () => {
     const page = await renderPage();
 

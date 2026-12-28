@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -10,6 +9,7 @@ import type {
 } from "@/app/api/internal/embedded-data/serializers";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useDeleteEmbeddedData } from "@/modules/embedded-data/hooks/use-embedded-data";
+import { SurveyEditorLink } from "@/modules/survey/components/survey-editor-link";
 import { Button } from "@/modules/ui/components/button";
 import { DeleteDialog } from "@/modules/ui/components/delete-dialog";
 import {
@@ -91,11 +91,12 @@ export const DeleteFieldDialog = ({
             <ul className="mt-3 flex flex-col gap-2">
               {blockingSurveys.surveys.map((survey) => (
                 <li key={survey.id} className="flex items-center justify-between gap-3">
-                  <Link
-                    href={`/workspaces/${workspaceId}/surveys/${survey.id}/edit`}
+                  <SurveyEditorLink
+                    workspaceId={workspaceId}
+                    surveyId={survey.id}
                     className="truncate text-sm text-slate-800 underline underline-offset-2 hover:text-slate-900">
                     {survey.name}
-                  </Link>
+                  </SurveyEditorLink>
                   <span className="shrink-0 text-xs text-slate-500">
                     {getSurveyStatusLabel(survey.status, t)}
                   </span>

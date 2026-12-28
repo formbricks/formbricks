@@ -229,6 +229,24 @@ describe("initClientSentryFromRuntimeConfig", () => {
     expect(window.requestIdleCallback).not.toHaveBeenCalled();
   });
 
+  test("takes over the page's CSP violations, and sends them without the page's address", async () => {
+    window.__formbricksCsp = { queue: [] };
+    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
+    vi.stubGlobal("location", { pathname: "/c/t0ken", origin: "https://app.example.com" });
+    window.location = location as Window["location"] & string;
+
+    (await importInit())();
+
+    expect(window.__formbricksCsp.report).toBeTypeOf("function");
+    const { beforeSend }: { beforeSend: (event: unknown, hint: unknown) => unknown } =
+      mockInit.mock.calls[0][0];
+    const sent = beforeSend(
+      { tags: { "csp.route": "/c/*" }, request: { url: "https://app.example.com/c/t0ken" } },
+      {}
+    );
+    expect(JSON.stringify(sent)).not.toContain("t0ken");
+  });
+
   test("drops NEXT_NOT_FOUND errors and keeps everything else", async () => {
     window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
 
