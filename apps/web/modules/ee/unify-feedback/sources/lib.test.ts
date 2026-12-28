@@ -64,6 +64,29 @@ describe("transformToUnifySurvey", () => {
     expect(transformToUnifySurvey(pendingGrant).visibility).toBe("restricted");
   });
 
+  test("lists each form field on its own, by form field path", () => {
+    const blocks = [
+      {
+        elements: [
+          {
+            id: "form",
+            type: TSurveyElementTypeEnum.FormFields,
+            headline: { default: "About you" },
+            fields: [
+              { id: "company", label: { default: "Company" }, required: true },
+              { id: "seats", label: { default: "Seats" }, required: false },
+            ],
+          },
+        ],
+      },
+    ] as unknown as TSurvey["blocks"];
+    const type = TSurveyElementTypeEnum.FormFields;
+    expect(transformToUnifySurvey(createMockSurvey({ blocks })).elements).toEqual([
+      { id: "form.company", type, headline: "About you - Company", required: true },
+      { id: "form.seats", type, headline: "About you - Seats", required: false },
+    ]);
+  });
+
   test("transforms a survey with basic elements", () => {
     const result = transformToUnifySurvey(createMockSurvey());
 

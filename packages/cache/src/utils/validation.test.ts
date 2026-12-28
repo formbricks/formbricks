@@ -1,14 +1,8 @@
-import { describe, expect, test, vi } from "vitest";
+import "../__mocks__/logger";
+import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { ErrorCode } from "@/types/error";
 import { validateInputs } from "./validation";
-
-// Mock logger
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    error: vi.fn(),
-  },
-}));
 
 describe("@formbricks/cache validation utils", () => {
   describe("validateInputs", () => {

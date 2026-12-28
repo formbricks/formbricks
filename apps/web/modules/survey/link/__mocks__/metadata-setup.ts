@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 import { beforeEach, vi } from "vitest";
+import { prisma } from "@formbricks/database";
+import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
-import { getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
+import { getResponseBySingleUseId, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
+import { surveyLinkOf } from "@/modules/survey/link/lib/test-utils";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { getBasicSurveyMetadata, getSurveyOpenGraphMetadata } from "../lib/metadata-utils";
 
@@ -9,6 +12,9 @@ vi.mock("@/modules/survey/link/lib/data", () => ({
   getResponseBySingleUseId: vi.fn(),
   getSurveyWithMetadata: vi.fn(),
 }));
+
+// The link entry decision finds the Survey link the trigger keeps for the mocked survey (see below).
+vi.mock("@formbricks/database", () => ({ prisma: { distribution: { findMany: vi.fn() } } }));
 
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getRemoveBrandingPermission: vi.fn(),
@@ -60,6 +66,18 @@ beforeEach(() => {
     throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
   });
   vi.mocked(getResponseBySingleUseId).mockReturnValue(() => Promise.resolve(null));
+  // Each survey has its Survey link, with the survey's link settings, as the trigger keeps it. Read through
+  // the loader's implementation, not the mock, so the loader's calls stay the code's own.
+  vi.mocked(prisma.distribution.findMany).mockImplementation((async () => {
+    const survey = await vi
+      .mocked(getSurveyWithMetadata)
+      .getMockImplementation()?.(mockSurveyId)
+      .catch((error: unknown) => {
+        if (error instanceof ResourceNotFoundError) return null;
+        throw error;
+      });
+    return survey ? [surveyLinkOf(survey)] : [];
+  }) as never);
 
   vi.mocked(getBasicSurveyMetadata).mockResolvedValue({
     title: mockSurveyName,

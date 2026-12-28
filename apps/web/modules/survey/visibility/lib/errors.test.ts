@@ -7,6 +7,8 @@ const apiError = (status: number, code?: string) => new V3ApiError({ status, det
 describe("classifyVisibilityError", () => {
   test.each([
     [apiError(409, "visibility_blocked_by_connections"), "blocked"],
+    [apiError(409, "survey_visibility_changed"), "changed"],
+    [apiError(422, "survey_collaborators_refused"), "refused"],
     [apiError(503, "projection_pending"), "pending"],
     [apiError(403, "visibility_not_enabled"), "not_enabled"],
     [apiError(422, "visibility_change_not_allowed"), "not_allowed"],
@@ -26,7 +28,7 @@ describe("classifyVisibilityError", () => {
   test.each([
     [409, "blocked"],
     [422, "not_allowed"],
-    [503, "pending"],
+    [503, "other"],
     [500, "other"],
   ])("falls back to the status %s when there is no code", (status, expected) => {
     expect(classifyVisibilityError(apiError(status))).toBe(expected);

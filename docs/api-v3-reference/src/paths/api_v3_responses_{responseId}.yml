@@ -76,6 +76,7 @@ get:
                   language: de
                   outcome: null
                   notShown: null
+                  distributionId: cldist1234567890123456789012
                   durationSeconds: 8.2
                   resolution:
                     labelPolicy: currentSurveyDefinition
@@ -219,6 +220,7 @@ get:
                   language: null
                   outcome: null
                   notShown: null
+                  distributionId: cldist1234567890123456789012
                   resolution:
                     labelPolicy: currentSurveyDefinition
                     labelsLanguage: null

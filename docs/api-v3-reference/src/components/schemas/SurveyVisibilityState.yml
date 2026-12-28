@@ -9,9 +9,24 @@ allOf:
   - $ref: ./SurveyVisibilityFields.yml
   - type: object
     required:
+      - callerIsOwner
+      - collaborators
       - blockers
       - impact
     properties:
+      callerIsOwner:
+        type: boolean
+        description:
+          Whether **this caller** owns the survey, whatever its visibility. `access.via` answers `workspace` for
+          everyone while the survey is workspace-visible, its owner included.
+      collaborators:
+        type: array
+        maxItems: 100
+        items:
+          $ref: ./SurveyCollaborator.yml
+        description:
+          Everyone the survey is shared with, teams first, each group by name. Listed whatever the visibility;
+          they take effect while the survey is `restricted`.
       blockers:
         type: array
         items:
@@ -35,7 +50,7 @@ allOf:
           The value a `POST` stored that the graph has not yet acknowledged. While non-null the survey is
           restricted for everyone but the owner (for as long as they keep the workspace access the action needs —
           read to view, write to edit) and the organisation's owners and managers, whichever value is pending —
-          `visibility` reads `restricted`. Always `null` for a survey just created or copied whose visibility has
+          `visibility` reads `restricted`, and its collaborators are locked out until the graph has caught up. Always `null` for a survey just created or copied whose visibility has
           not been changed yet — its stored value is in effect at once. `"restricted"` means the restriction is already enforced and
           only the graph is catching up; `"workspace"` means the grant is not yet in effect. `null` normally.
           Clears when the outbox delivers (within 60 seconds, or the deployment fails closed), or when a later
@@ -44,7 +59,8 @@ allOf:
         type: integer
         minimum: 0
         description:
-          "Monotonic per survey; incremented by every accepted `POST`, including cancellations. Projection
+          "Monotonic per survey; incremented by every accepted `POST`, including cancellations and a new list of
+          collaborators. Send it as `expectedVersion`. Projection
           work is fenced on it: a projector holding an older version never writes. `0` for a survey whose
           visibility was never changed through this endpoint."
       allowedTargets:

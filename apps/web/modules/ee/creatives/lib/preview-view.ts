@@ -71,7 +71,8 @@ export const toPreviewView = (
  * upload, and nothing while it has neither, as on a site (`popup-delivery.ts` leaves it out).
  */
 const toPopupItemView = (item: TPopupItem, language: string, logoUrl: string | null): TPopupItemView[] => {
-  switch (item.type) {
+  const { type } = item;
+  switch (type) {
     case "image": {
       const isLogo = item.source === "brandKitLogo";
       const url = isLogo ? logoUrl : item.url;
@@ -89,6 +90,7 @@ const toPopupItemView = (item: TPopupItem, language: string, logoUrl: string | n
     case "button":
       return [{ id: item.id, type: "button", label: readPopupText(item.label, language) }];
   }
+  throw new Error("Unhandled Pop-up item type", { cause: type satisfies never });
 };
 
 /**

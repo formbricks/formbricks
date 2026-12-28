@@ -1,6 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { TUserEmail, ZUserEmail } from "@formbricks/types/user";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 
 export type TMailingListId = "security" | "product-updates";
@@ -66,7 +67,7 @@ export const subscribeToMailingList = async ({
       return { success: false, error: "Request timed out" };
     }
 
-    logger.error(error, `Error subscribing to ${listId} mailing list`);
+    logger.error(loggableError(error), `Error subscribing to ${listId} mailing list`);
     return { success: false, error: "Failed to subscribe to mailing list" };
   }
 };

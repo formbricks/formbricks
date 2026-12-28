@@ -4,7 +4,7 @@ import { SAME_ORIGIN_REQUEST_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { PATCH } from "../route";
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
   applyRateLimit: vi.fn(),
   getMembershipByUserIdOrganizationId: vi.fn(),
@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   finishRevokedMcpGrants: vi.fn(),
   checkRoleManagementPermission: vi.fn(),
   getIsDashboardViewerRoleEnabled: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   isFormbricksCloud: true,
 }));
 

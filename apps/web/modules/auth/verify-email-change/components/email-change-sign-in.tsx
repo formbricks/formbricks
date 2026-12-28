@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { authClient } from "@/modules/auth/lib/auth-client";
 import { verifyEmailChange } from "@/modules/auth/lib/pre-login-api-client";
 
@@ -44,17 +45,11 @@ export const EmailChangeSignIn = ({ token }: EmailChangeSignInProps) => {
         .signOut()
         .then(({ error }) => {
           if (error) {
-            logger.error(
-              new Error(error.message ?? "signOut returned an error"),
-              "Email-change signOut failed"
-            );
+            logger.error({ err: loggableError(error) }, "Email-change signOut failed");
           }
         })
         .catch((error) => {
-          logger.error(
-            error instanceof Error ? error : new Error(String(error)),
-            "Email-change signOut failed"
-          );
+          logger.error({ err: loggableError(error) }, "Email-change signOut failed");
         });
     }
   }, [status]);

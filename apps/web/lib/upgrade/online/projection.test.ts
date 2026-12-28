@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { TAuthzedRelationship } from "@/lib/authzed/client";
 import { getAuthzedOutboxStatus } from "@/lib/authzed/outbox-repository";
@@ -23,6 +23,8 @@ const row: TSurveyProjectionRow = {
   id: "a",
   workspaceId: "w",
   ownerId: "u",
+  teamCollaborators: [],
+  userCollaborators: [],
   visibility: "workspace",
   visibilityVersion: 1,
 };
@@ -118,4 +120,39 @@ test.each([
   observeGraph(graph(expectedSurveyRelationships(row)));
   await expect(verifyOnlineProjection(lock)).rejects.toThrow("stable_projection_drift");
   expect(reconcileSurveyRelationships).toHaveBeenCalledWith(["a"]);
+});
+
+describe("collaborators", () => {
+  const shared: TSurveyProjectionRow = {
+    ...row,
+    teamCollaborators: [{ permission: "write", teamId: "t" }],
+    userCollaborators: [{ permission: "read", userId: "v" }],
+  };
+
+  beforeEach(() => {
+    vi.mocked(prisma.onlineUpgradeState.findUniqueOrThrow).mockResolvedValue({
+      baselineCompletedAt: new Date(),
+    } as never);
+    vi.mocked(prisma.survey.findMany).mockResolvedValueOnce([shared] as never);
+  });
+
+  test("a survey shared with a team and a person passes with their edges in the graph", async () => {
+    observeGraph(expectedSurveyRelationships(shared));
+    await expect(verifyOnlineProjection(lock)).resolves.toBeUndefined();
+    expect(prisma.survey.findUnique).not.toHaveBeenCalled();
+  });
+
+  test("a missing collaborator edge is drift", async () => {
+    vi.mocked(prisma.survey.findUnique).mockResolvedValue(shared as never);
+    observeGraph(expectedSurveyRelationships(row));
+    await expect(verifyOnlineProjection(lock)).rejects.toThrow("stable_projection_drift");
+    expect(reconcileSurveyRelationships).toHaveBeenCalledWith(["a"]);
+  });
+
+  test("a collaborator removed since the row was read is not drift, though the version is the same", async () => {
+    vi.mocked(prisma.survey.findUnique).mockResolvedValue(row as never);
+    observeGraph(expectedSurveyRelationships(row));
+    await expect(verifyOnlineProjection(lock)).resolves.toBeUndefined();
+    expect(reconcileSurveyRelationships).not.toHaveBeenCalled();
+  });
 });

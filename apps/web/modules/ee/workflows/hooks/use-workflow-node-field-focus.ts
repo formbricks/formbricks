@@ -51,7 +51,7 @@ export const useWorkflowNodeFieldFocus = ({
   });
 
   useEffect(() => {
-    if (focusRequest?.nodeId !== nodeId) return;
+    if (focusRequest?.nodeId !== nodeId) return undefined;
     const { field } = focusRequest;
     callbacksRef.current.onRequest?.(field);
 

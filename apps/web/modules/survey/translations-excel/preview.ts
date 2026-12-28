@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { Language } from "@formbricks/database/prisma-browser";
 import type { TUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
 import type { TSurvey } from "@formbricks/types/surveys/types";
@@ -367,6 +368,7 @@ const finaliseLanguages = (
  * survey's (default language changed, or no default at all).
  */
 export const buildTranslationsPreview = ({
+  t,
   localSurvey,
   persistedSurvey,
   read,
@@ -376,6 +378,7 @@ export const buildTranslationsPreview = ({
   includeSource,
   unlockedOptionTexts = [],
 }: {
+  t: TFunction;
   localSurvey: TSurvey;
   persistedSurvey: TSurvey;
   read: TTranslationsPreviewRead;
@@ -410,7 +413,7 @@ export const buildTranslationsPreview = ({
     fallbackDefault,
     fileFallback: read.fallbackDefault,
     unlockedOptionTexts,
-    nameRecall: createRecallNamer(localSurvey),
+    nameRecall: createRecallNamer(localSurvey, t),
     carried: createCarriedOptions(localSurvey),
   };
   const { sourceChanges, translationChanges } = buildChanges(context, index, includeSource);

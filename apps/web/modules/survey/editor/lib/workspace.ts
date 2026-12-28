@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Language, Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import {
@@ -36,7 +37,7 @@ export const getWorkspace = reactCache(async (workspaceId: string): Promise<TEdi
     return workspacePrisma ? withOrganizationBranding(withDefaultKitLook(workspacePrisma)) : null;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error fetching workspace");
+      logger.error({ err: loggableError(error) }, "Error fetching workspace");
       throw new DatabaseError(error.message);
     }
     throw error;

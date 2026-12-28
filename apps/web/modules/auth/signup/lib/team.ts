@@ -7,6 +7,7 @@ import { DatabaseError } from "@formbricks/types/errors";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { getAccessFlags } from "@/lib/membership/utils";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { CreateMembershipInvite } from "@/modules/auth/signup/types/invites";
 
 type TTeamDbClient = PrismaClient | Prisma.TransactionClient;
@@ -88,7 +89,10 @@ export const createTeamMembership = async (
     // The teams written, so a caller that defers the projection reconciles only those.
     return committedTeamIds;
   } catch (error) {
-    logger.error(error, `Error creating team membership ${invite.organizationId} ${userId}`);
+    logger.error(
+      { err: loggableError(error) },
+      `Error creating team membership ${invite.organizationId} ${userId}`
+    );
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
     }

@@ -1,4 +1,4 @@
-import { mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
+import { mergeResponseChoiceIds } from "@formbricks/types/response-choice-ids";
 import { TResponseUpdate } from "@formbricks/types/responses";
 
 /** What a survey's state starts with besides its survey: each one optional, `null` when not given. */
@@ -9,6 +9,7 @@ export type TSurveyStateOptions = {
   contactId?: string | null;
   pinAuthToken?: string | null;
   inviteToken?: string | null;
+  distributionId?: string | null;
 };
 
 /** Who a link was opened for. All `null` on a multi-use link, which nothing tells apart. */
@@ -35,12 +36,19 @@ export class SurveyState {
   contactId: string | null = null;
   surveyId: string;
   restoredFromProgress = false;
+  /**
+   * The response id was created by replaying a page nothing tied to this display (ENG-6864): it may
+   * hold another offline run's answers, so it is never released to the ending.
+   */
+  responseOwnerUnproven = false;
   shouldCreateResponseFromState = false;
   responseAcc: TResponseUpdate = { finished: false, data: {}, ttc: {}, variables: {} };
   singleUseId: string | null;
   pinAuthToken: string | null;
   /** The survey invite whose link the survey runs on (ADR 0094); sent with every save. */
   inviteToken: string | null;
+  /** The distribution whose link the survey runs on (ADR 0113); sent with every save. */
+  distributionId: string | null;
 
   constructor(surveyId: string, options: TSurveyStateOptions = {}) {
     this.surveyId = surveyId;
@@ -50,6 +58,7 @@ export class SurveyState {
     this.contactId = options.contactId ?? null;
     this.pinAuthToken = options.pinAuthToken ?? null;
     this.inviteToken = options.inviteToken ?? null;
+    this.distributionId = options.distributionId ?? null;
   }
 
   /**
@@ -71,8 +80,10 @@ export class SurveyState {
       contactId: this.contactId,
       pinAuthToken: this.pinAuthToken,
       inviteToken: this.inviteToken,
+      distributionId: this.distributionId,
     });
     copyInstance.restoredFromProgress = this.restoredFromProgress;
+    copyInstance.responseOwnerUnproven = this.responseOwnerUnproven;
     copyInstance.responseAcc = this.responseAcc;
     return copyInstance;
   }
@@ -162,6 +173,7 @@ export class SurveyState {
   clear() {
     this.responseId = null;
     this.restoredFromProgress = false;
+    this.responseOwnerUnproven = false;
     this.shouldCreateResponseFromState = false;
     this.responseAcc = { finished: false, data: {}, ttc: {}, variables: {} };
   }

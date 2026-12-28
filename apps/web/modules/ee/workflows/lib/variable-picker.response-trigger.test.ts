@@ -242,6 +242,7 @@ describe("a Create invite step's link in an email", () => {
     label,
     config: {
       surveyId: "",
+      distributionId: "",
       embeddedData: [],
       contact: null,
       onContactNotFound: "reject" as const,

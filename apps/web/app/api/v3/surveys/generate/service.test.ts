@@ -1,8 +1,8 @@
 import { aiTimeoutEnv, generateInput, generatedElement, workspaceId } from "./__mocks__/service-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { ZUserLocale } from "@formbricks/types/user";
 import { generateOrganizationAIObject } from "@/lib/ai/service";
 import { prepareV3SurveyCreateInput } from "../prepare";
+import { V3_AUTO_DETECTED_LANGUAGES } from "./schemas";
 import {
   V3SurveyGeneratePromptError,
   V3SurveyGeneratedPayloadValidationError,
@@ -120,11 +120,11 @@ describe("generateV3SurveyCreatePayloadFromPrompt", () => {
     );
     const generationOptions = vi.mocked(generateOrganizationAIObject).mock.calls[0][0];
     expect(generationOptions.system).toContain(
-      `Allowed survey languages: ${ZUserLocale.options.join(", ")}.`
+      `Allowed survey languages: ${V3_AUTO_DETECTED_LANGUAGES.join(", ")}.`
     );
     expect(generationOptions.system).toContain("link survey draft");
     expect(generationOptions.prompt).toContain(
-      `Allowed survey languages: ${ZUserLocale.options.join(", ")}.`
+      `Allowed survey languages: ${V3_AUTO_DETECTED_LANGUAGES.join(", ")}.`
     );
     expect(generationOptions.prompt).toContain("Create a draft link survey");
     expect(result.payload).toMatchObject({

@@ -141,7 +141,10 @@ export const CreativeListActions = ({ workspaceId, creative }: Readonly<Creative
       onError: (error) => {
         // One started opening it since the check below: say why instead of a bare error.
         const blockers = getPopupDeleteBlockers(error);
-        if (!blockers) return onError(error);
+        if (!blockers) {
+          onError(error);
+          return;
+        }
         setIsDeleteDialogOpen(false);
         setDeleteBlockers(blockers);
       },

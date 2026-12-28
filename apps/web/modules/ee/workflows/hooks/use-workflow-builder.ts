@@ -183,7 +183,7 @@ export const useWorkflowBuilder = ({
 
   // Reload on workflowId change; abort in-flight fetches when the page navigates away.
   useEffect(() => {
-    if (!loadOnMount) return;
+    if (!loadOnMount) return undefined;
     const controller = new AbortController();
     // eslint-disable-next-line react/set-state-in-effect -- fetch effect: the flags track the request it starts and aborts
     setIsFetching(true);
@@ -345,13 +345,13 @@ export const useWorkflowBuilder = ({
   // Silent mode keeps validation noise out of the way while the user is mid-edit; a failure is
   // reported by the header pill instead (see save()).
   useEffect(() => {
-    if (!loadOnMount || isReadOnly) return;
-    if (!isDirty || isSaving || isTransitioning) return;
-    if (!workflow || workflow.status === "archived") return;
+    if (!loadOnMount || isReadOnly) return undefined;
+    if (!isDirty || isSaving || isTransitioning) return undefined;
+    if (!workflow || workflow.status === "archived") return undefined;
     // Never re-send a draft the server already refused: without this a persistent API failure would
     // loop one PATCH per debounce window forever. Any further edit changes the signature, and a
     // reconnect clears the error outright (below) — either way the next attempt is a fresh one.
-    if (saveError?.draftSignature === draftSignature) return;
+    if (saveError?.draftSignature === draftSignature) return undefined;
 
     const timeoutHandle = setTimeout(() => void save({ silent: true }), WORKFLOW_AUTOSAVE_DELAY_MS);
     return () => clearTimeout(timeoutHandle);
@@ -375,7 +375,7 @@ export const useWorkflowBuilder = ({
   // nudge, never what the pill reads: a wrong "online" costs exactly one PATCH, which then either
   // succeeds or records the failure again.
   useEffect(() => {
-    if (!loadOnMount || isReadOnly) return;
+    if (!loadOnMount || isReadOnly) return undefined;
     const handleOnline = () => {
       if (store.get(workflowSaveErrorAtom)?.kind !== "unreachable") return;
       setSaveError(null);
@@ -435,7 +435,7 @@ export const useWorkflowBuilder = ({
   // unload kills the flush request above, so the native confirm is the only safety net. The
   // browser shows its own generic copy; custom text is ignored by modern browsers.
   useEffect(() => {
-    if (!loadOnMount || isReadOnly) return;
+    if (!loadOnMount || isReadOnly) return undefined;
     const handleBeforeUnload = (event: BeforeUnloadEvent) => {
       if (!store.get(isWorkflowDirtyAtom)) return;
       event.preventDefault();

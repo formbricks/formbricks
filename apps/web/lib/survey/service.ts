@@ -90,6 +90,10 @@ import {
   resolveCustomCssWriteOrThrow,
 } from "@/modules/custom-css/lib/service";
 import {
+  keepSurveyLinkSettings,
+  withoutSurveyLinkSettings,
+} from "@/modules/distributions/lib/survey-link-mirror";
+import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
@@ -296,15 +300,18 @@ export const selectSurvey = {
   embeddedDataLinks: selectSurveyEmbeddedDataLinks,
 } satisfies Prisma.SurveySelect;
 
+// Read the trigger-maintained maximum in the same snapshot as the blocks the published lock checks.
+const selectSurveyForUpdate = { ...selectSurvey, highestQuestionNumber: true } satisfies Prisma.SurveySelect;
+
 /**
- * `selectSurvey` plus the stored custom CSS (source and compiled output, up to ~40 KB). Kept out of the
+ * `selectSurveyForUpdate` plus the stored custom CSS (source and compiled output, up to ~40 KB). Kept out of the
  * generic selector so the respondent hot paths built on `getSurvey` — response and display writes, file
  * uploads — never load it. The readers that use it select it on purpose: the save paths (this file and
  * API v3), whose results go back to the editor and to v3 serializers. A survey loaded without the column
  * has no `customCss` key at all, which every write path reads as "leave the CSS unchanged".
  */
 export const selectSurveyWithCustomCss = {
-  ...selectSurvey,
+  ...selectSurveyForUpdate,
   customCss: true,
 } satisfies Prisma.SurveySelect;
 
@@ -609,6 +616,11 @@ export type TUpdateSurveyOptions = {
    * lets exactly these change; every other option text stays locked. The v1 PUT never sends any.
    */
   unlockedOptionTexts?: readonly TUnlockedOptionText[];
+  /**
+   * ENG-8354: a link survey's save leaves the columns its Survey link owns alone, whatever the payload
+   * says (`keepSurveyLinkSettings`). The survey editor's saves set it; the management API's PUT writes them.
+   */
+  keepsSurveyLinkSettings?: boolean;
 };
 
 /**
@@ -714,6 +726,7 @@ const SURVEY_SAVE_KEYS = {
   archivedAt: "serverOwned",
   visibility: "serverOwned",
   ownerId: "serverOwned",
+  highestQuestionNumber: "serverOwned",
   visibilityVersion: "serverOwned",
   visibilityProjectedVersion: "serverOwned",
   visibilityChangedAt: "serverOwned",
@@ -1373,11 +1386,13 @@ const buildSurveyWriteData = ({
   updatedSurvey,
   currentSurvey,
   customCssWrite,
+  keepsSurveyLinkSettings = false,
 }: {
   data: Record<string, unknown>;
   updatedSurvey: TSurvey;
   currentSurvey: TSurvey;
   customCssWrite: Awaited<ReturnType<typeof resolveSurveyCustomCssWrite>>;
+  keepsSurveyLinkSettings?: boolean;
 }): Record<string, unknown> => {
   const { followUps, questions } = updatedSurvey;
   if (followUps) {
@@ -1399,7 +1414,8 @@ const buildSurveyWriteData = ({
         currentSurvey,
         carryOverCodes(currentSurvey.blocks, stripIsDraftFromBlocks(updatedSurvey.blocks))
       ),
-      updatedSurvey
+      updatedSurvey,
+      currentSurvey
     );
   }
 
@@ -1410,8 +1426,9 @@ const buildSurveyWriteData = ({
     status: updatedSurvey.status,
   });
 
+  const columns = pickSurveySaveColumns(updatedSurvey);
   const writeData: Record<string, unknown> = {
-    ...pickSurveySaveColumns(updatedSurvey),
+    ...(keepsSurveyLinkSettings ? withoutSurveyLinkSettings(updatedSurvey.type, columns) : columns),
     ...data,
     updatedAt: new Date(),
     publishOn: normalizedScheduling.publishOn,
@@ -1519,25 +1536,33 @@ const validateSurveyUpdate = (
   ]);
 };
 
+const applySurveyLinkRule = (
+  incoming: TSurvey,
+  stored: TSurvey,
+  { keepsSurveyLinkSettings }: TUpdateSurveyOptions
+): TSurvey => (keepsSurveyLinkSettings ? keepSurveyLinkSettings(incoming, stored) : incoming);
+
 export const updateSurveyInternal = async (
-  updatedSurvey: TSurvey,
+  incomingSurvey: TSurvey,
   skipValidation = false,
   options: TUpdateSurveyOptions = {}
 ): Promise<TSurvey> => {
   // A legacy write (only `variables` / `hiddenFields`, the v1 PUT) is validated once the stored rows
   // are read, against the rows it will leave the survey with: logic may set or read a computed date
   // the legacy keys can't say (ENG-6935).
-  const isLegacyWrite = updatedSurvey.embeddedFields === undefined;
+  const isLegacyWrite = incomingSurvey.embeddedFields === undefined;
 
   try {
-    const surveyId = updatedSurvey.id;
+    const surveyId = incomingSurvey.id;
     let data: Prisma.SurveyUpdateInput = {};
 
-    const currentSurvey = await getSurvey(surveyId);
+    const currentSurvey = await findSurveyById(surveyId, selectSurveyForUpdate);
 
     if (!currentSurvey) {
       throw new ResourceNotFoundError("Survey", surveyId);
     }
+
+    const updatedSurvey = applySurveyLinkRule(incomingSurvey, currentSurvey, options);
 
     if (!skipValidation) validateSurveyUpdate(updatedSurvey, currentSurvey, isLegacyWrite);
 
@@ -1655,7 +1680,13 @@ export const updateSurveyInternal = async (
       keepsStoredSegment,
     });
 
-    data = buildSurveyWriteData({ data, updatedSurvey, currentSurvey, customCssWrite });
+    data = buildSurveyWriteData({
+      data,
+      updatedSurvey,
+      currentSurvey,
+      customCssWrite,
+      keepsSurveyLinkSettings: options.keepsSurveyLinkSettings,
+    });
 
     const quotaMatrixBlocks = await blocksNeedingQuotaMatrixSync(data.blocks, currentSurvey.workspaceId);
 

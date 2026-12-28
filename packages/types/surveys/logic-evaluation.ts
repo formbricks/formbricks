@@ -1,3 +1,4 @@
+import { getConditionFieldId, getFormFieldAnswer } from "./form-fields";
 import type { TConditionGroup, TSingleCondition } from "./logic";
 
 /**
@@ -80,6 +81,11 @@ export const evaluateUnansweredCondition = (
   isPassed: (elementId: string) => boolean
 ): boolean | undefined => {
   const { leftOperand } = condition;
-  if (leftOperand.type !== "element" || !isUnansweredValue(data[leftOperand.value])) return undefined;
+  if (leftOperand.type !== "element") return undefined;
+  // One form field reads as unanswered on its own: the respondent may have filled in the others.
+  const fieldId = getConditionFieldId(leftOperand.meta);
+  const answer = data[leftOperand.value];
+  if (!isUnansweredValue(fieldId === undefined ? answer : getFormFieldAnswer(answer, fieldId)))
+    return undefined;
   return UNANSWERED_OPERATORS.has(condition.operator) && isPassed(leftOperand.value);
 };

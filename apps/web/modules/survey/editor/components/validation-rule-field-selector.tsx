@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { TAddressField, TContactInfoField } from "@formbricks/types/surveys/validation-rules";
+import { cn } from "@/lib/cn";
 import {
   Select,
   SelectContent,
@@ -10,26 +10,26 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 
-interface ValidationRuleFieldSelectorProps {
-  value: TAddressField | TContactInfoField | undefined;
-  onChange: (value: TAddressField | TContactInfoField | undefined) => void;
-  fieldOptions: { value: TAddressField | TContactInfoField; label: string }[];
+interface ValidationRuleFieldSelectorProps<TField extends string> {
+  value: TField | undefined;
+  onChange: (value: TField | undefined) => void;
+  fieldOptions: { value: TField; label: string }[];
+  className?: string;
 }
 
-export const ValidationRuleFieldSelector = ({
+export const ValidationRuleFieldSelector = <TField extends string>({
   value,
   onChange,
   fieldOptions,
-}: Readonly<ValidationRuleFieldSelectorProps>) => {
+  className,
+}: Readonly<ValidationRuleFieldSelectorProps<TField>>) => {
   const { t } = useTranslation();
 
   return (
-    <Select
-      value={value ?? ""}
-      onValueChange={(val) => onChange(val ? (val as TAddressField | TContactInfoField) : undefined)}>
-      {/* w-auto for the same reason as the other row children: Address and Contact Info fields only
-          ever carry string rules, so this never appears on the wrapping date row. */}
-      <SelectTrigger className="h-9 w-auto min-w-0 grow bg-white">
+    <Select value={value ?? ""} onValueChange={(val) => onChange(val ? (val as TField) : undefined)}>
+      {/* w-auto for the same reason as the other row children: no field of an address, contact info or
+          form question takes a date rule, so this never appears on the wrapping date row. */}
+      <SelectTrigger className={cn("h-9 w-auto min-w-0 grow bg-white", className)}>
         <SelectValue placeholder={t("workspace.surveys.edit.select_field")} />
       </SelectTrigger>
       <SelectContent>

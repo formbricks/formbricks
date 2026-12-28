@@ -6,6 +6,7 @@ import { getV3SurveyListPage } from "@/app/api/v3/surveys/lib/operations";
 import { parseV3SurveysListQuery } from "@/app/api/v3/surveys/parse-v3-surveys-list-query";
 import { serializeV3SurveyListItem } from "@/app/api/v3/surveys/serializers";
 import { resolveV3SurveyVisibilityContext } from "@/app/api/v3/surveys/visibility-context";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { surveyKeys } from "@/modules/survey/list/lib/query";
 import {
   type TSurveyListUrlContext,
@@ -79,7 +80,10 @@ export const prefetchSurveyList = async ({
           meta,
         };
       } catch (error) {
-        log.warn({ error }, "Survey list prefetch failed; the client fetches the page instead");
+        log.warn(
+          { err: loggableError(error) },
+          "Survey list prefetch failed; the client fetches the page instead"
+        );
         throw error;
       }
     },

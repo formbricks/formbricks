@@ -1,27 +1,5 @@
 import { vi } from "vitest";
 
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    feedbackSource: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      findUniqueOrThrow: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-    },
-    feedbackSourceFormbricksMapping: {
-      create: vi.fn(),
-      deleteMany: vi.fn(),
-    },
-    feedbackSourceFieldMapping: {
-      create: vi.fn(),
-      deleteMany: vi.fn(),
-    },
-    $transaction: vi.fn(),
-  },
-}));
-
 vi.mock("@/lib/utils/validate", () => ({
   validateInputs: vi.fn(),
 }));
@@ -43,6 +21,7 @@ export const mockFeedbackSource = {
   name: "Test FeedbackSource",
   type: "formbricks_survey" as const,
   status: "active" as const,
+  elementScope: "specific" as const,
   importMode: "completedOnly" as const,
   workspaceId: ENV_ID,
   feedbackDirectoryId: FRD_ID,

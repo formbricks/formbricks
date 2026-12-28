@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({ getUser: vi.fn(), updateUser: vi.fn(), findMan
 
 vi.mock("server-only", () => ({}));
 vi.mock("@formbricks/database", () => ({ prisma: { membership: { findMany: mocks.findMany } } }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: () => Promise.resolve(true) }));
 vi.mock("@/lib/user/service", () => ({ getUser: mocks.getUser, updateUser: mocks.updateUser }));
 vi.mock("@/lib/survey/visibility/predicate", () => ({
   buildVisibleSurveyWhereAcrossOrganizations: vi.fn(() => ({})),

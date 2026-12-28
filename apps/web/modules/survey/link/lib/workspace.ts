@@ -8,6 +8,7 @@ import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TOrganizationBilling } from "@formbricks/types/organizations";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { brandKitLookWithCssSelect, withDefaultKitLook } from "@/modules/brand-kits/lib/kit-look";
 import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
@@ -172,7 +173,7 @@ export const getWorkspaceById = reactCache(
       return { ...withDefaultKitLook(workspace), linkSurveyBranding: organization.linkSurveyBranding };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error fetching workspace by id");
+        logger.error({ err: loggableError(error) }, "Error fetching workspace by id");
         throw new DatabaseError(error.message);
       }
       throw error;

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
-import { copySurvey, generateSingleUseLinks } from "./api-client";
+import { copySurvey } from "./api-client";
 
 const SURVEY_ID = "clsurvey11111111111111111";
 const WORKSPACE_ID = "clwork1111111111111111111";
@@ -28,14 +28,6 @@ describe("survey list API client", () => {
 
     expect(await copySurvey({ surveyId: SURVEY_ID, targetWorkspaceId: WORKSPACE_ID })).toEqual(copy);
     expect(sentBody()).toEqual({ targetWorkspaceId: WORKSPACE_ID });
-  });
-
-  test("POSTs a single-use link request without the survey id in the body", async () => {
-    const links = [{ suId: "su1", suToken: "token" }];
-    routeFetch({ [`POST ${BASE}/single-use-links`]: [json({ data: links })] });
-
-    expect(await generateSingleUseLinks({ surveyId: SURVEY_ID, isEncrypted: true, count: 1 })).toEqual(links);
-    expect(sentBody()).toEqual({ isEncrypted: true, count: 1 });
   });
 
   test("surfaces the server's reason for a refusal", async () => {

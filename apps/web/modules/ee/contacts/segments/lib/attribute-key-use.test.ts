@@ -29,8 +29,8 @@ const tree = (...nodes: unknown[]) => nodes as TBaseFilters;
 
 /** A transaction whose `FOR KEY SHARE` read finds `present` among the keys asked for. */
 const txWith = (present: string[]) => ({
-  $queryRaw: vi.fn(async (_sql: TemplateStringsArray, _directoryId: string, keys: string[]) =>
-    keys.filter((key) => present.includes(key)).map((key) => ({ key }))
+  $queryRaw: vi.fn((_sql: TemplateStringsArray, _directoryId: string, keys: string[]) =>
+    Promise.resolve(keys.filter((key) => present.includes(key)).map((key) => ({ key })))
   ),
 });
 

@@ -6,6 +6,7 @@ import { logger } from "@formbricks/logger";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { cache } from "@/lib/cache";
 import { RATE_LIMITING_DISABLED, SENTRY_DSN } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { recordRateLimiterUnavailable } from "./rate-limit-metrics";
 import { runRateLimitScript } from "./redis-script";
 import { TRateLimitConfig, type TRateLimitResponse } from "./types/rate-limit";
@@ -146,13 +147,12 @@ export const peekRateLimit = async (
   } catch (error) {
     const errorMessage = `Rate limit check failed`;
     const errorContext = {
-      error,
       identifier,
       namespace: config.namespace,
       failClosed: config.failClosed === true,
     };
 
-    logger.error(errorContext, errorMessage);
+    logger.error({ ...errorContext, err: loggableError(error) }, errorMessage);
 
     if (SENTRY_DSN) {
       Sentry.captureException(error, {
@@ -160,7 +160,7 @@ export const peekRateLimit = async (
           component: "rate-limiter",
           namespace: config.namespace,
         },
-        extra: errorContext,
+        extra: { error, ...errorContext },
       });
     }
 
@@ -269,13 +269,12 @@ const consumeRateLimit = async (
   } catch (error) {
     const errorMessage = `Rate limit check failed`;
     const errorContext = {
-      error,
       identifier,
       namespace: config.namespace,
       failClosed: config.failClosed === true,
     };
 
-    logger.error(errorContext, errorMessage);
+    logger.error({ ...errorContext, err: loggableError(error) }, errorMessage);
 
     if (SENTRY_DSN) {
       // Log error to Sentry
@@ -284,7 +283,7 @@ const consumeRateLimit = async (
           component: "rate-limiter",
           namespace: config.namespace,
         },
-        extra: errorContext,
+        extra: { error, ...errorContext },
       });
     }
 
@@ -373,14 +372,13 @@ export const settleRateLimit = async (
   } catch (error) {
     const errorMessage = `Rate limit settlement failed`;
     const errorContext = {
-      error,
       identifier: reservation.identifier,
       namespace: reservation.namespace,
       requested: reservation.requested,
       successful,
     };
 
-    logger.error(errorContext, errorMessage);
+    logger.error({ ...errorContext, err: loggableError(error) }, errorMessage);
 
     if (SENTRY_DSN) {
       Sentry.captureException(error, {
@@ -389,7 +387,7 @@ export const settleRateLimit = async (
           namespace: reservation.namespace,
           operation: "settlement",
         },
-        extra: errorContext,
+        extra: { error, ...errorContext },
       });
     }
   }

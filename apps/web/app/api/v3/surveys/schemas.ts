@@ -214,6 +214,7 @@ const ELEMENT_I18N_KEYS = [
   "ctaButtonLabel",
   "html",
 ] as const;
+const FORM_FIELD_I18N_KEYS = ["label", "placeholder"] as const;
 const TOGGLE_INPUT_I18N_KEYS = [
   "addressLine1",
   "addressLine2",
@@ -264,6 +265,11 @@ function normalizeElement(
     }
   }
 
+  if (Array.isArray(normalized.fields)) {
+    normalized.fields = normalized.fields.map((field) =>
+      normalizePublicI18nFields(field, defaultLanguage, FORM_FIELD_I18N_KEYS, options)
+    );
+  }
   if (Array.isArray(normalized.choices)) {
     normalized.choices = normalized.choices.map((choice) =>
       normalizeChoice(choice, defaultLanguage, options)
@@ -503,6 +509,16 @@ const ENDING_REQUIRED_KEYS = ["id", "type"] as const;
 const LABEL_CHOICE_KEYS = new Set(["id", "label", "code", "showIf", "hidden", "earlierLabels"]);
 const PICTURE_CHOICE_KEYS = new Set(["id", "code", "imageUrl", "imageAltText", "showIf", "hidden"]);
 const TOGGLE_INPUT_KEYS = new Set(["show", "required", "placeholder"]);
+const FORM_FIELD_KEYS = new Set([
+  "id",
+  "label",
+  "placeholder",
+  "required",
+  "inputType",
+  "longAnswer",
+  "code",
+  "validation",
+]);
 const CHAR_LIMIT_KEYS = new Set(["enabled", "min", "max"]);
 const VALIDATION_KEYS = new Set(["rules", "logic"]);
 const VALIDATION_RULE_KEYS = new Set(["id", "type", "params", "field"]);
@@ -753,6 +769,24 @@ function validateValidation(
   });
 }
 
+function validateFormField(
+  value: unknown,
+  path: string,
+  issues: SurveyDocumentProblems,
+  defaultLanguage: string | null,
+  options?: TV3LanguageCompatibilityOptions
+): void {
+  addUnknownKeyIssues(value, FORM_FIELD_KEYS, path, issues, "form field");
+  if (!isPlainObject(value)) {
+    return;
+  }
+  FORM_FIELD_I18N_KEYS.forEach((key) =>
+    validateTranslatableField(value[key], `${path}.${key}`, issues, defaultLanguage, options)
+  );
+  // A form field takes the rules of the open text question it amounts to.
+  validateValidation(value.validation, "openText", `${path}.validation`, issues);
+}
+
 function validateDynamicReference(value: unknown, path: string, issues: SurveyDocumentProblems): void {
   addUnknownKeyIssues(value, DYNAMIC_REFERENCE_KEYS, path, issues);
 }
@@ -919,6 +953,12 @@ function validateElement(
 
   if (value.showIf !== undefined) {
     validateConditionGroup(value.showIf, `${path}.showIf`, issues);
+  }
+
+  if (Array.isArray(value.fields)) {
+    value.fields.forEach((field, index) =>
+      validateFormField(field, `${path}.fields.${index}`, issues, defaultLanguage, options)
+    );
   }
 
   if (Array.isArray(value.choices)) {

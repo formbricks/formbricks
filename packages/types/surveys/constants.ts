@@ -18,6 +18,7 @@ export enum TSurveyElementTypeEnum {
   CSAT = "csat",
   CES = "ces",
   Signature = "signature",
+  FormFields = "formFields",
 }
 
 const SURVEY_ELEMENT_TYPES: ReadonlySet<string> = new Set(Object.values(TSurveyElementTypeEnum));

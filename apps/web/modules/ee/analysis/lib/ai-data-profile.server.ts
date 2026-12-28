@@ -2,6 +2,7 @@ import "server-only";
 import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { executeTenantScopedQuery } from "@/modules/ee/analysis/api/lib/cube-client";
 import { type TAIDataProfile, buildDataProfileQueries, collectDataProfile } from "./ai-data-profile";
 
@@ -64,7 +65,7 @@ export const getAIDataProfile = async ({
     );
   } catch (error) {
     logger.warn(
-      { err: error, feedbackDirectoryId, workspaceId, organizationId },
+      { err: loggableError(error), feedbackDirectoryId, workspaceId, organizationId },
       "Failed to profile feedback directory for AI chart generation; falling back to schema-only context"
     );
     return null;

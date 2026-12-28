@@ -96,7 +96,7 @@ model FeedbackSource {
 }
 
 /// Question selection for one survey, retained when it has no eligible elements.
-/// Current readers still use FeedbackSource.elementScope during the transition.
+/// Reconciliation reads this scope. FeedbackSource.elementScope is a summary for legacy readers.
 model FeedbackSourceSurveyScope {
   workspaceId      String
   feedbackSourceId String                     @map(name: "feedback_source_id")

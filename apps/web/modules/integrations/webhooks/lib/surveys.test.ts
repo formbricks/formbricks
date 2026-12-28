@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getSurveys } from "@/lib/survey/service";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
-import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
+import { buildVisibleSurveyWhere, collaboratorSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { getWebhookSurveys } from "./surveys";
 
 vi.mock("@/lib/survey/service", () => ({ getSurveys: vi.fn() }));
@@ -42,6 +42,7 @@ describe("getWebhookSurveys", () => {
             ],
           },
           { ownerId: memberId },
+          collaboratorSurveyWhere(memberId),
         ],
       },
       200

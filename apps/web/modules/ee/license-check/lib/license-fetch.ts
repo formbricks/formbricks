@@ -7,6 +7,7 @@ import { E2E_TESTING } from "@/lib/constants";
 import { env } from "@/lib/env";
 import { getInstanceId } from "@/lib/instance";
 import { type TProxiedRequestInit, proxyDispatcher } from "@/lib/proxy-dispatcher";
+import { loggableError } from "@/lib/utils/loggable-error";
 import {
   type TEnterpriseLicenseDetails,
   ZEnterpriseLicenseDetails,
@@ -188,7 +189,7 @@ const fetchLicenseFromServerInternal = async (): Promise<TEnterpriseLicenseDetai
     if (error instanceof LicenseApiError) {
       throw error;
     }
-    logger.error(error, "Error while fetching license from server");
+    logger.error(loggableError(error), "Error while fetching license from server");
     logger.warn(
       {
         timestamp: new Date().toISOString(),

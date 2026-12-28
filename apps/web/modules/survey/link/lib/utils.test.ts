@@ -136,6 +136,10 @@ describe("resolveWebAppLocale", () => {
     expect(resolveWebAppLocale("default", createMockSurvey())).toBeNull();
   });
 
+  test("uses Indonesian app text for a bare Indonesian survey code", () => {
+    expect(resolveWebAppLocale("id", createMockSurvey())).toBe("id-ID");
+  });
+
   test("keeps a variant the app ships rather than collapsing to the base language", () => {
     expect(resolveWebAppLocale("pt-PT", createMockSurvey())).toBe("pt-PT");
     expect(resolveWebAppLocale("pt", createMockSurvey())).toBe("pt-BR");

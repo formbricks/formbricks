@@ -185,6 +185,7 @@ const usePermissionLabel = () => {
       case "manage":
         return t("workspace.settings.teams.manage");
     }
+    throw new Error("Unhandled dashboard permission", { cause: permission satisfies never });
   };
 };
 

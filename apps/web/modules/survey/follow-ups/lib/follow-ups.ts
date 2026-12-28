@@ -4,9 +4,11 @@ import { logger } from "@formbricks/logger";
 import { Result, err } from "@formbricks/types/error-handlers";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
+import { getAnswerByFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { normalizeEmailForComparison } from "@/lib/utils/email";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getSurveyEmailStyle } from "@/modules/brand-kits/lib/survey-email-style";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -28,7 +30,7 @@ const evaluateFollowUp = async (
   try {
     const { properties } = followUp.action;
     const { to, replyTo } = properties;
-    const toValueFromResponse = response.data[to];
+    const toValueFromResponse = response.data[to] ?? getAnswerByFormFieldPath(response.data, to);
 
     // Check if 'to' is a direct email address (team member or user email)
     const parsedEmailTo = z.email().safeParse(to);
@@ -58,7 +60,7 @@ const evaluateFollowUp = async (
       };
     }
 
-    // If not a direct email, check if it's a question ID or hidden field ID
+    // If not a direct email, check if it's a question ID, a form field path or a hidden field ID
     if (!toValueFromResponse) {
       return {
         followUpId: followUp.id,
@@ -267,10 +269,10 @@ export const sendFollowUpsForResponse = async ({
 
     const followUpResults = await Promise.all(followUpPromises);
 
-    // Log all errors
+    // The returned error can contain a mail provider message, including the recipient.
     const errors = followUpResults
       .filter((result): result is FollowUpResult & { status: "error" } => result.status === "error")
-      .map((result) => `FollowUp ${result.followUpId} failed: ${result.error}`);
+      .map((result) => `FollowUp ${result.followUpId} failed`);
 
     if (errors.length > 0) {
       logger.error(
@@ -293,7 +295,7 @@ export const sendFollowUpsForResponse = async ({
   } catch (error) {
     logger.error(
       {
-        error,
+        err: loggableError(error),
         meta: { responseId },
       },
       "Unexpected error while sending follow-ups"

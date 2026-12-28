@@ -19,6 +19,14 @@ const mocks = vi.hoisted(() => ({
   verifyLinkSurveyPinToken: vi.fn(),
 }));
 
+// The distribution check reads the database; its behaviour is covered by the client write integration tests
+// (`distribution.integration.test.ts`). Here every write goes through no distribution.
+vi.mock("@/modules/distributions/lib/write-distribution", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/distributions/lib/write-distribution")>()),
+  checkWriteDistribution: vi.fn(() => Promise.resolve({ refused: false, distribution: null })),
+  checkStoredResponseDistribution: vi.fn(() => Promise.resolve({ refused: false, distribution: null })),
+}));
+
 vi.mock("@/app/lib/pipelines", () => ({
   sendToPipeline: mocks.sendToPipeline,
 }));

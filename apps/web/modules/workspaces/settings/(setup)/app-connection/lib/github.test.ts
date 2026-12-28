@@ -96,7 +96,10 @@ describe("getLatestStableFbRelease", () => {
     const result = await getLatestStableFbRelease();
 
     expect(result).toBeNull();
-    expect(logger.warn).toHaveBeenCalledWith(expect.any(Error), expect.any(String));
+    expect(logger.warn).toHaveBeenCalledWith(
+      { err: { errName: "Error", errStack: expect.any(String) } },
+      "Failed to fetch latest stable Formbricks release from GitHub"
+    );
   });
 
   test("returns null when the response has no tag_name", async () => {
@@ -106,6 +109,22 @@ describe("getLatestStableFbRelease", () => {
     const result = await getLatestStableFbRelease();
 
     expect(result).toBeNull();
+  });
+
+  test("returns the release during a Redis outage without logging cache error messages", async () => {
+    const { cache } = await import("@/lib/cache");
+    const { getLatestStableFbRelease } = await import("./github");
+    const error = new Error("private cache details");
+    vi.mocked(cache.get).mockRejectedValueOnce(error);
+    vi.mocked(cache.set).mockRejectedValueOnce(error);
+    vi.mocked(global.fetch).mockResolvedValueOnce(jsonResponse({ tag_name: "v3.0.0" }));
+
+    await expect(getLatestStableFbRelease()).resolves.toBe("v3.0.0");
+
+    const warning = { err: { errName: "Error", errStack: expect.any(String) } };
+    expect(logger.warn).toHaveBeenCalledWith(warning, "Failed to read cached Formbricks release from Redis");
+    expect(logger.warn).toHaveBeenCalledWith(warning, "Failed to cache Formbricks release in Redis");
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain(error.message);
   });
 
   test("caches the result and does not hit GitHub again within the TTL", async () => {

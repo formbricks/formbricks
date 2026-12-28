@@ -44,8 +44,9 @@ interface TSurveyColumnSources {
 const extractResponseData = (
   response: TResponseWithQuotas,
   { elements, ingestedStorageKeys }: TSurveyColumnSources
-): TResponseData => {
+): Pick<TResponseTableData, "responseData" | "formAnswers"> => {
   const responseData: TResponseData = {};
+  const formAnswers: TResponseData = {};
 
   for (const element of elements) {
     const responseValue = response.data[element.id];
@@ -61,6 +62,9 @@ const extractResponseData = (
       case TSurveyElementTypeEnum.ContactInfo:
         Object.assign(responseData, formatContactInfoData(responseValue));
         break;
+      case TSurveyElementTypeEnum.FormFields:
+        formAnswers[element.id] = responseValue;
+        break;
       default:
         responseData[element.id] = responseValue;
     }
@@ -70,7 +74,7 @@ const extractResponseData = (
     responseData[fieldId] = response.data[fieldId];
   }
 
-  return responseData;
+  return { responseData, formAnswers };
 };
 
 export const mapResponsesToTableData = (
@@ -85,7 +89,7 @@ export const mapResponsesToTableData = (
   };
 
   return responses.map((response) => ({
-    responseData: extractResponseData(response, sources),
+    ...extractResponseData(response, sources),
     createdAt: response.createdAt,
     status: response.finished ? "complete" : "notCompleted",
     responseId: response.id,
@@ -104,5 +108,6 @@ export const mapResponsesToTableData = (
     reservedValues: getReservedColumnValues(response, locale),
     quotas: response.quotas?.map((quota) => quota.name),
     outcome: response.outcome ?? null,
+    distribution: response.distribution?.name ?? null,
   }));
 };

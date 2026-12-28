@@ -65,6 +65,18 @@ describe("dashboard reads", () => {
     expect(url.searchParams.get("viewAs")).toBe("selected");
   });
 
+  test("rejects an unknown widget kind instead of giving the editor a partial dashboard", async () => {
+    stubRead({
+      id: "d",
+      widgets: [
+        { id: "intro", kind: "text" },
+        { id: "future", kind: "unknown" },
+      ],
+    });
+
+    await expect(getDashboard("d")).rejects.toThrow("Unhandled dashboard widget kind");
+  });
+
   test("keeps the viewer's layout blocks when a chart is missing from the dashboard response", async () => {
     const text = { headline: "Overview", description: "Recent responses" };
     const image = { fileUrl: null, fit: "fit", position: "center", alt: "Banner" };

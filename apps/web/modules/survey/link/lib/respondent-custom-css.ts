@@ -6,6 +6,7 @@ import type {
   TCustomCssStored,
   TRendererCustomCss,
 } from "@formbricks/types/custom-css";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
 import { isSurveyStylingApplied } from "@/modules/survey/lib/survey-look";
 
@@ -56,7 +57,10 @@ const deliver = async (
     return toCompiledOnly(await toDeliveredCustomCss(stored, scope));
   } catch (error) {
     // Withheld rather than failing the whole response: the survey still renders with built-in styles.
-    logger.warn({ error, scope }, "Custom CSS could not be prepared for delivery; withholding it");
+    logger.warn(
+      { err: loggableError(error), scope },
+      "Custom CSS could not be prepared for delivery; withholding it"
+    );
     return undefined;
   }
 };

@@ -30,6 +30,7 @@ export const getSourceLabel = (source: TEmbeddedDataSource, t: TFunction): strin
     case "reserved":
       return t("workspace.embedded_data.auto_captured");
   }
+  throw new Error("Unhandled embedded data source", { cause: source satisfies never });
 };
 
 /**
@@ -62,6 +63,7 @@ export const getPrivacyLabel = (privacy: TReservedFieldPrivacy, t: TFunction): s
     case "redactQuery":
       return t("workspace.embedded_data.privacy_query_removed");
   }
+  throw new Error("Unhandled reserved field privacy", { cause: privacy satisfies never });
 };
 
 /**
@@ -81,7 +83,8 @@ export const getCapturedWhenLabel = (
   >,
   t: TFunction
 ): string => {
-  switch (capturedWhen.kind) {
+  const { kind } = capturedWhen;
+  switch (kind) {
     case "always":
       return t("workspace.embedded_data.captured_always");
     case "referrer":
@@ -99,6 +102,7 @@ export const getCapturedWhenLabel = (
     case "surveyInvite":
       return t("workspace.embedded_data.captured_survey_invite");
   }
+  throw new Error("Unhandled reserved field capture condition", { cause: kind satisfies never });
 };
 
 export const getAvailabilityLabel = (availability: TAutoCapturedAvailability, t: TFunction): string =>
@@ -121,4 +125,5 @@ export const getSurveyStatusLabel = (status: TSurveyStatus, t: TFunction): strin
     case "draft":
       return t("common.draft");
   }
+  throw new Error("Unhandled survey status", { cause: status satisfies never });
 };

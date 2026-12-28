@@ -14,7 +14,7 @@ const recipientIntentTtlMs = 90 * 24 * 60 * 60_000;
 const contentDeleteInitialRetryMs = 15 * 60_000;
 
 const erasureFailurePhase = (error: unknown): string | undefined => {
-  if (!(error instanceof Error)) return;
+  if (!(error instanceof Error)) return undefined;
   return error.message === "recipient_hmac" || error.message === "recipient_hmac_config"
     ? error.message
     : undefined;

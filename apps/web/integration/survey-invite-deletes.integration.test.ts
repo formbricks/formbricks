@@ -61,6 +61,8 @@ const makeInvite = async (
   const result = await createSurveyInvites({
     survey,
     organizationId: owner.organizationId,
+    // The survey's Survey link.
+    distributionId: null,
     rows: [
       {
         ...(options.externalReference ? { externalReference: options.externalReference } : {}),

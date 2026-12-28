@@ -72,6 +72,7 @@ const toListSearchParams = (input: TMcpListSurveyInvitesInput): URLSearchParams 
   if (input.status) search.set("filter[status][in]", input.status.join(","));
   for (const reference of input.externalReference ?? [])
     search.append("filter[externalReference][in]", reference);
+  if (input.distributionId) search.set("distributionId", input.distributionId);
   if (input.contactId) search.set("contactId", input.contactId);
   if (input.workflowId) search.set("workflowId", input.workflowId);
   if (input.createdAtGte) search.set("filter[createdAt][gte]", input.createdAtGte);
@@ -86,7 +87,7 @@ export function registerSurveyInviteTools(server: McpServer): void {
     {
       title: "List survey invites",
       description:
-        "List a survey's invites, newest first, filtered by status, external reference, contact, workflow or creation time. Set includeTotalCount to learn how many match without paging. Links come back null without Invites: Write.",
+        "List a survey's invites, newest first, filtered by status, external reference, Link distribution, contact, workflow or creation time. Set includeTotalCount to learn how many match without paging. Links come back null without Invites: Write.",
       inputSchema: ZMcpListSurveyInvitesInput,
       outputSchema: ZMcpSurveyInviteListOutput,
       annotations: READ_ANNOTATIONS,
@@ -135,7 +136,8 @@ export function registerSurveyInviteTools(server: McpServer): void {
       title: "Create survey invites",
       description: [
         `Make up to ${SURVEY_INVITES_MAX_ROWS_PER_MCP_CREATE} invites to a link survey, each with its own link. Sends nothing: deliver each link yourself.`,
-        "A row whose external reference already has an invite returns that invite unchanged with created: false.",
+        "Every invite belongs to the Link distribution distributionId names: a draft, active or paused Link of the survey, never a QR code, Social post, embed or archived Link.",
+        "A row whose external reference already has an invite on the same Link returns that invite unchanged with created: false; one on another Link of the survey is refused.",
         LINK_NOTE,
       ].join(" "),
       inputSchema: ZMcpCreateSurveyInvitesInput,

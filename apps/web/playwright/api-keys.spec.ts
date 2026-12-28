@@ -19,10 +19,11 @@ const stamp = () => `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
 test.describe("Organization API keys settings", () => {
   test("mints a working key, renames it and revokes it", async ({ page, users }) => {
     const run = stamp();
+    const workspaceName = `API Keys Workspace ${run}`;
     const user = await users.create({
       email: `api-keys-${run}@example.com`,
       name: `api-keys-${run}`,
-      workspaceName: `API Keys Workspace ${run}`,
+      workspaceName,
     });
     const { workspaceId } = user;
     if (!workspaceId) throw new Error("Workspace not seeded for the test user");
@@ -43,7 +44,16 @@ test.describe("Organization API keys settings", () => {
       const labelInput = page.getByPlaceholder("e.g. GitHub, PostHog, Slack");
       await clickUntilVisible(page.getByRole("button", { name: "Create API key" }), labelInput);
       await labelInput.fill(label);
-      await page.getByTestId("add_permission__button__test").click();
+      const addPermission = page.getByTestId("add_permission__button__test");
+      const removePermission = page.getByRole("button", {
+        name: `Remove permission for ${workspaceName}`,
+        exact: true,
+      });
+      await addPermission.click();
+      await addPermission.click();
+      await expect(removePermission).toHaveCount(2);
+      await removePermission.last().click();
+      await expect(removePermission).toHaveCount(1);
       await page.locator("#workspace-permission-select-0").click();
       await page.getByRole("option", { name: "Read", exact: true }).click();
       await page.getByRole("dialog").getByRole("button", { name: "Create API key" }).click();
@@ -81,8 +91,8 @@ test.describe("Organization API keys settings", () => {
     });
 
     await test.step("rename the key", async () => {
-      await rowNamed(label).click();
       const field = page.getByTestId("api-key-label");
+      await clickUntilVisible(rowNamed(label), field);
       await field.fill(renamed);
       await page.getByRole("button", { name: "Save", exact: true }).click();
 

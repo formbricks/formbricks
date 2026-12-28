@@ -67,7 +67,7 @@ describe("buildTranslationsPreview report notes", () => {
       .find((element) => element.id === "consent") as unknown as {
       headline: Record<string, string>;
     };
-    consent.headline.default = "Hi #recall:open/fallback:friend#";
+    consent.headline.default = "Hi #recall:open/fallback:friend# from #recall:url/fallback:home#";
     const preview = previewOf(
       readOf([
         row("survey > elements[consent] > headline", {
@@ -85,7 +85,7 @@ describe("buildTranslationsPreview report notes", () => {
         severity: "info",
         row: 2,
         language: "de",
-        params: { recalls: "@What should we improve?" },
+        params: { recalls: "@What should we improve?, @URL" },
       })
     );
   });

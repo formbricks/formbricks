@@ -4,6 +4,7 @@ import { logger } from "@formbricks/logger";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { EMAIL_RATE_LIMIT_MULTIPLIER, ENCRYPTION_KEY } from "@/lib/constants";
 import { normalizeEmailForComparison } from "@/lib/utils/email";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { reserveRateLimitUsage, settleRateLimitUsage } from "@/modules/core/rate-limit/helpers";
 import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import type { TEmailType } from "./send-email";
@@ -296,7 +297,10 @@ export const applyEmailRateLimits = async (
   for (const refund of refunds) {
     if (refund.status === "rejected") {
       // A cap left spent only costs capacity. The caller must still see the refusal below, never this.
-      logger.warn({ emailType, error: refund.reason }, "Failed to hand back email rate-limit usage");
+      logger.warn(
+        { emailType, err: loggableError(refund.reason) },
+        "Failed to hand back email rate-limit usage"
+      );
     }
   }
 

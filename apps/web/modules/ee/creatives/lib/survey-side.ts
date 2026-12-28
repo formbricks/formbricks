@@ -142,17 +142,6 @@ export const getCreativeOpenedMode = ({
   return triggers.some(Boolean) ? "creativesAndActions" : "creativesOnly";
 };
 
-/**
- * Whether the switch for single-use links or a PIN is locked: a creative's Destination can't have
- * either, so a survey creatives open can't turn one on. The server refuses only turning one on
- * (409), so a setting already on stays free to turn off.
- */
-export const isDestinationSettingLocked = ({
-  creatives,
-  isOn,
-}: Readonly<{ creatives: readonly TSurveyLinkedCreative[]; isOn: boolean }>): boolean =>
-  creatives.length > 0 && !isOn;
-
 /** What decides whether a survey shows without the creative about to stop opening it. */
 export type TOpenedSurveyFacts = Readonly<{
   type: TSurveyType;

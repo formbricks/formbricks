@@ -91,4 +91,5 @@ export const AcceptInvitation = ({ token }: Readonly<{ token: string }>) => {
         </ContentLayout>
       );
   }
+  throw new Error("Unhandled invitation state", { cause: state satisfies never });
 };

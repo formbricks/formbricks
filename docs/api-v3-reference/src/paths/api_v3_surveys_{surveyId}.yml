@@ -450,7 +450,8 @@ patch:
         2. The patched document passed schema validation but failed a
         cross-reference check that requires stored state to detect: an undeclared locale key used in
         content, a duplicate stable id, an immutable element-id change on a published survey, a
-        change to a question code, answer code, question type or option text of a published survey, or
+        new `q<number>` at or below a published survey's saved maximum (omit the code to assign it
+        automatically), a change to a question code, answer code, question type or option text, or
         the deletion of an option that existed at launch (`immutable_question_code`,
         `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`,
         `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the

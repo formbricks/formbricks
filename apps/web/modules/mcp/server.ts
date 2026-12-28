@@ -4,6 +4,7 @@ import type { MCPAnalyticsOptions } from "@posthog/mcp";
 import { createMcpHandler } from "mcp-handler";
 import { logger } from "@formbricks/logger";
 import { instrumentMcpServerWithTracing } from "@/lib/posthog/mcp-tracing";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getMcpAuthentication } from "./auth";
 import { MCP_SERVER_INSTRUCTIONS, MCP_SERVER_NAME, MCP_SERVER_VERSION } from "./constants";
 import { MCP_REQUEST_MAX_ELEMENTS } from "./request-budget";
@@ -16,6 +17,7 @@ import { registerContactDirectoryTools } from "./tools/contact-directories";
 import { registerContactTools } from "./tools/contacts";
 import { registerCreativeTools } from "./tools/creatives";
 import { registerDashboardTools } from "./tools/dashboards";
+import { registerSurveyDistributionTools } from "./tools/distributions";
 import { registerFeedbackRecordTools } from "./tools/feedback-records";
 import { registerSurveyInviteTools } from "./tools/invites";
 import { registerKnowledgeGraphTools } from "./tools/knowledge-graphs";
@@ -71,7 +73,7 @@ export const identifyMcpUser: TMcpIdentifyFn = async (_request, extra) => {
 
     return { distinctId: authentication.user.id };
   } catch (error) {
-    logger.warn({ error }, "Failed to identify MCP user for PostHog tracing");
+    logger.warn({ err: loggableError(error) }, "Failed to identify MCP user for PostHog tracing");
     return null;
   }
 };
@@ -145,6 +147,7 @@ export const mcpHandler = createMcpHandler((server) => {
   registerFeedbackRecordTools(server);
   registerResponseTools(server);
   registerSurveyInviteTools(server);
+  registerSurveyDistributionTools(server);
   registerTagTools(server);
   registerKnowledgeGraphTools(server);
   registerTaxonomyTools(server);

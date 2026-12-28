@@ -1,6 +1,10 @@
 import "server-only";
 import type { TIngestFlag } from "@formbricks/types/embedded-data-ingest";
-import { RESPONSE_ALREADY_FINISHED_ERROR_CODE, ResponseAlreadyFinishedError } from "@formbricks/types/errors";
+import {
+  RESPONSE_ALREADY_FINISHED_ERROR_CODE,
+  ResponseAlreadyFinishedError,
+  SURVEY_CLOSED_ERROR_CODE,
+} from "@formbricks/types/errors";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { updateResponseWithQuotaEvaluation } from "@/app/api/v1/client/[workspaceId]/responses/[responseId]/lib/response";
 import { answerClientResponseUpdate } from "@/app/api/v1/client/[workspaceId]/responses/[responseId]/lib/update-answer";
@@ -46,7 +50,8 @@ export const toSurveyInviteGateSurvey = (survey: TClientRouteSurvey): TSurveyInv
 export const surveyInviteRefusalResponse = (
   access: Exclude<TSurveyInviteAccess, { decision: "allow" }>
 ): Response => {
-  switch (access.decision) {
+  const { decision } = access;
+  switch (decision) {
     case "invalid":
       return responses.notFoundResponse("Survey invite", null, true);
     case "bad_request":
@@ -67,10 +72,14 @@ export const surveyInviteRefusalResponse = (
       );
     case "survey_unavailable":
     case "survey_closed":
-      return responses.forbiddenResponse("Survey is not accepting submissions", true);
+    case "link_inactive":
+      return responses.forbiddenResponse("Survey is not accepting submissions", true, {
+        code: SURVEY_CLOSED_ERROR_CODE,
+      });
     case "invite_closed":
       return responses.forbiddenResponse("This survey invite can't be answered any more", true);
   }
+  throw new Error("Unhandled survey invite decision", { cause: decision satisfies never });
 };
 
 const decideAndRepair = async (

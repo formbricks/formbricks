@@ -6,6 +6,7 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { symmetricDecrypt } from "@/lib/crypto";
 import { env } from "@/lib/env";
+import { loggableError } from "@/lib/utils/loggable-error";
 import {
   type TSurveySingleUseLinkValidation,
   validateSurveySingleUseLinkParams,
@@ -94,7 +95,10 @@ export const resolveSingleUseIdForSurvey = ({
     //
     // `err`, not `error`: the logger registers pino's serializer for that key only, and an Error
     // under any other key serializes to `{}` — message and stack are non-enumerable.
-    logger.error({ err: error, surveyId, surface }, "Single-use link validation failed unexpectedly");
+    logger.error(
+      { err: loggableError(error), surveyId, surface },
+      "Single-use link validation failed unexpectedly"
+    );
     recordSingleUseLinkValidation({ mode, outcome: "rejected", reason: "internal_error", surface });
     return null;
   }

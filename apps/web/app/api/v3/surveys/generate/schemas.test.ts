@@ -292,13 +292,16 @@ describe("getV3SurveyGenerateDraftLanguages", () => {
     ]);
   });
 
-  test("keeps detection to the dashboard locales unless the caller named another language", () => {
-    expect(getV3SurveyGenerateDraftLanguages({})).toEqual(ZUserLocale.options);
-    expect(getV3SurveyGenerateDraftLanguages({ language: "de-DE" })).toEqual(ZUserLocale.options);
-    expect(getV3SurveyGenerateDraftLanguages({ language: "it-IT" })).toEqual([
-      ...ZUserLocale.options,
-      "it-IT",
-    ]);
+  test("only includes Indonesian when requested, even though it is now a dashboard locale", () => {
+    expect(getV3SurveyGenerateDraftLanguages({})).not.toContain("id-ID");
+    expect(getV3SurveyGenerateDraftLanguages({ language: "id-ID" })).toContain("id-ID");
+  });
+
+  test("adds a preferred language only when it is outside the automatic detection set", () => {
+    const originalLocales = ZUserLocale.options.filter((locale) => locale !== "id-ID");
+    expect(getV3SurveyGenerateDraftLanguages({})).toEqual(originalLocales);
+    expect(getV3SurveyGenerateDraftLanguages({ language: "de-DE" })).toEqual(originalLocales);
+    expect(getV3SurveyGenerateDraftLanguages({ language: "it-IT" })).toEqual([...originalLocales, "it-IT"]);
   });
 });
 

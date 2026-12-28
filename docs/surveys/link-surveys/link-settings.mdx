@@ -1,50 +1,77 @@
 ---
 title: "Link Settings"
-description: "Customize link titles, descriptions, and preview images to make your survey links more engaging when shared on social media and other platforms."
+description: "Choose who may answer through a distribution, protect it with a PIN, email verification or spam protection, and set how its link looks when shared."
 icon: "gear"
 ---
 
+Each [distribution](/surveys/link-surveys/distributions) of a link survey has its own settings. A PIN on one Link
+doesn't touch the survey's other links, so you can share an open link in one place and a protected one in another.
+
+## Open the editor
+
+1. Open the survey's **Distributions** tab.
+2. Click a distribution, then the edit icon at the top of its page. Or pick **Edit** in its row menu. A draft opens in its editor right away.
+
+The editor shows only the cards that fit the distribution's type. See
+[the cards each type has](/surveys/link-surveys/distributions#add-a-distribution).
+
+### How changes are saved
+
+- **A draft saves on its own.** The top bar says **Saved**. Click **Publish** to make it live.
+- **A live distribution** (Active or Paused) keeps its current settings until you click **Save changes**. Leaving
+  with unsaved changes asks first.
+- **An archived distribution** can't change. Unarchive it first.
+
+Members who can only view the survey see the editor without being able to change anything.
+
+## Who may answer
+
+Only a Link has this card.
+
+- **Anyone with the link**: anyone holding the link can respond, as often as they like.
+- **Only people with an invite**: the Link's own address opens nothing. Only its
+  [invite links](/surveys/link-surveys/invite-links) open the survey, and each takes one response.
+
+Changing this on an Active Link asks you to confirm. People halfway through the survey on the Link's address can't
+finish once it takes only invites.
+
+## Protection
+
+Checks someone has to pass before they can answer through this link. Every type has them.
+
+- **Protect with a PIN**: only people who type the four digit PIN can answer. See
+  [PIN protected surveys](/surveys/link-surveys/pin-protected-surveys).
+- **Verify email before submission**: only people with a real email can respond. See
+  [Verify email](/surveys/link-surveys/verify-email-before-survey).
+- **Spam protection**: reCAPTCHA v3 checks each response and rejects those that score below the **Response
+  threshold**. A higher threshold is stricter. See [Spam protection](/surveys/general-features/spam-protection).
+
+An invite is the access, so on a Link that takes only invites, the PIN and email verification don't apply.
+
+<Warning>
+  The Survey link is the survey's own address. While it is Active and has fewer checks than another Link, people
+  can skip that Link's checks by opening the Survey link. The editor warns you. Pause the Survey link, or give it
+  the same checks, if those checks matter.
+</Warning>
+
+## Share card
+
+What people see when the link is shared in a chat app or a post: a title, a description and a preview image. A
+Link and a Social post have this card.
+
+- **Title** and **Description** can be set per language. Pick the language in the card. A field you leave empty uses
+  the survey's own text.
+- **Preview image**: one image for all languages, 1200 × 630 px works best. Without one, the link uses your
+  [brand kit](/platform/features/styling-theme)'s link preview image.
+
+The preview beside the cards shows how a chat app will show the link.
+
 <Note>
-  **Self-Hosting Requirements**: Adding a preview image requires file upload storage to be configured. If
-  you're self-hosting Formbricks, make sure to [configure file
-  uploads](/self-hosting/configuration/file-uploads) before using this feature.
+  Adding a preview image needs file upload storage. If you self-host Formbricks, [configure file
+  uploads](/self-hosting/configuration/file-uploads) first.
 </Note>
 
-## What are Link Settings?
+## Pretty URL
 
-Link Settings allow you to configure the metadata (Open Graph tags) for your survey links, controlling how they appear when shared:
-
-- **Link Title**: The headline that appears when your link is shared
-- **Link Description**: A brief description of your survey
-- **Preview Image**: A custom image that displays alongside your link preview
-
-![Link Settings](/images/surveys/link-surveys/link-settings/link-settings.webp)
-
-## Configuring Link Metadata
-
-<Steps>
-  <Step title="Access Link Settings">
-    Navigate to your survey's Summary page and click the **Distribute** button in the top toolbar.
-  </Step>
-
-<Step title="Open Link Settings tab">
-  In the Distribute modal, click on the **Link settings** tab to access the customization options.
-</Step>
-
-<Step title="Customize your link title">
-  Enter a title for your survey link. This will appear as the main headline when your link is shared.
-</Step>
-
-<Step title="Add a link description">
-  Write a brief description for your survey. This will appear as the description of your Survey Link.
-</Step>
-
-<Step title="Upload a preview image">
-  Add a custom image that will display when your link is shared. This makes your survey more visually
-  appealing and can increase engagement.
-</Step>
-
-  <Step title="Save your settings">
-    Click **Save** to apply your link settings. These changes will take effect immediately for all future link shares.
-  </Step>
-</Steps>
+A short address such as `yourdomain.com/p/customer-feedback`, for a Link on a self-hosted instance. See
+[Pretty URL](/surveys/link-surveys/pretty-url).

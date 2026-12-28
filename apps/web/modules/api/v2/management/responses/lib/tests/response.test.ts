@@ -50,6 +50,9 @@ vi.mock("@/modules/ee/license-check/lib/quotas-api", () => ({
   loadQuotaEvaluationContext: vi.fn(),
 }));
 
+vi.mock("@/modules/distributions/lib/response-distribution", () => ({
+  connectSurveyLink: vi.fn().mockResolvedValue({}),
+}));
 vi.mock("@/lib/response/capped-count", () => ({ countResponsesMatching: vi.fn() }));
 
 vi.mock("@formbricks/database", () => ({

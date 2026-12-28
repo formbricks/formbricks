@@ -7,7 +7,7 @@ import {
   type TCalLegacyBookingEventData,
   buildCalBooking,
   buildCalBookingFromLegacyEvent,
-} from "@formbricks/types/cal-booking";
+} from "@formbricks/types/cal-booking-record";
 import { type TSurveyCalElement } from "@formbricks/types/surveys/elements";
 import { getResolvedAppearance, subscribeToAppearance } from "@/lib/appearance";
 import { cn } from "@/lib/utils";

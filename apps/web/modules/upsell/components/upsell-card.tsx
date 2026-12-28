@@ -46,7 +46,7 @@ const useExplainerPlayback = (hasExplainer: boolean) => {
 
   useEffect(() => {
     const element = ref.current;
-    if (!hasExplainer || !element) return;
+    if (!hasExplainer || !element) return undefined;
     // Plays once: after the first time in view the observer is gone.
     const observer = new IntersectionObserver(
       (entries) => {

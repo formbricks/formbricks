@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import type { TUserNotificationSettings } from "@formbricks/types/user";
+import { isSurveyVisibilityReady } from "@/lib/authzed/scope-readiness";
 import { buildVisibleSurveyWhereAcrossOrganizations } from "@/lib/survey/visibility/predicate";
 import { getUser, updateUser } from "@/lib/user/service";
 import type { Membership } from "../types";
@@ -39,7 +40,11 @@ export const completeNotificationSettings = (
 
 export const getNotificationMemberships = async (userId: string): Promise<Membership[]> => {
   // ENG-3282: alerts are only offered for surveys whose responses this user may read.
-  const visibleSurveyWhere = buildVisibleSurveyWhereAcrossOrganizations(true, userId);
+  const visibleSurveyWhere = buildVisibleSurveyWhereAcrossOrganizations(
+    true,
+    userId,
+    !(await isSurveyVisibilityReady())
+  );
   const memberships = await prisma.membership.findMany({
     where: {
       userId,

@@ -112,6 +112,7 @@ export const useResponseTableFilters = (survey: TSurvey) => {
       elementOptions,
       elementFilterOptions,
       tagNames: (data?.tags ?? []).map((tag) => tag.name),
+      distributions: data?.distributions ?? [],
       t,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `surveyKey` stands in for `survey`

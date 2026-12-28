@@ -8,6 +8,7 @@ import type {
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
+import { getSurveyLinkUrl } from "@/modules/survey/lib/survey-link";
 import {
   BANNER_LIKE_CREATIVE_TYPES,
   type TCreativeType,
@@ -116,7 +117,7 @@ export const getDeliveredDestination = (
           type: "survey",
           surveyId: row.surveyId,
           opensAs: "newTab",
-          url: `${publicDomain}/s/${row.surveyId}`,
+          url: getSurveyLinkUrl(publicDomain, row.surveyId),
         }
       : { type: "survey", surveyId: row.surveyId, opensAs: "popup" };
   }

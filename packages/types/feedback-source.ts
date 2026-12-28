@@ -191,6 +191,13 @@ export const UNSUPPORTED_FEEDBACK_SOURCE_ELEMENT_TYPES: readonly TSurveyElementT
   TSurveyElementTypeEnum.Consent,
 ] as const;
 
+/**
+ * The Hub field type of a form field. A form is mapped field by field, each under its form field path, and
+ * only when somebody picks the field: forms hold names and emails, so a source never starts sending one on
+ * its own. That is why `formFields` is missing below.
+ */
+export const FORM_FIELD_HUB_FIELD_TYPE: THubFieldType = "text";
+
 // Element type to Hub field type mapping helper (only supported types)
 export const ELEMENT_TYPE_TO_HUB_FIELD_TYPE: Record<string, THubFieldType> = {
   openText: "text",

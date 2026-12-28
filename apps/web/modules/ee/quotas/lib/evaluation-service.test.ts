@@ -54,7 +54,7 @@ describe("Quota Evaluation Service", () => {
 
       await expect(loadQuotaEvaluationContext(mockSurveyId)).resolves.toBeNull();
       expect(logger.error).toHaveBeenCalledWith(
-        { error: expect.any(Error), surveyId: mockSurveyId },
+        { errName: "Error", errStack: expect.any(String), surveyId: mockSurveyId },
         "Error loading quota evaluation context"
       );
     });

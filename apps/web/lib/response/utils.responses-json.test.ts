@@ -6,7 +6,7 @@ import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { convertToCsv } from "@/lib/utils/file-conversion";
 import { standardFile } from "./__fixtures__/standard-file";
-import { getResponsesJson } from "./utils";
+import { extractSurveyDetails, getResponsesJson } from "./utils";
 
 describe("Response Utils", () => {
   describe("getResponsesJson", () => {
@@ -71,6 +71,58 @@ describe("Response Utils", () => {
       expect(result[0]["Browser"]).toBe("Chrome");
       expect(result[0]["1. Question 1"]).toBe("answer1");
       expect(result[0]["person.email"]).toBe("test@example.com");
+    });
+
+    test("gives each form field its own column, named by its field code", () => {
+      const formSurvey = asRead({
+        ...mockSurvey,
+        blocks: [
+          {
+            id: "block1",
+            name: "Block 1",
+            elements: [
+              {
+                id: "form",
+                code: "q1",
+                type: TSurveyElementTypeEnum.FormFields,
+                headline: { default: "About you" },
+                required: false,
+                fields: [
+                  {
+                    id: "f1",
+                    code: "q1_1",
+                    label: { default: "2024 goal" },
+                    required: true,
+                    inputType: "text",
+                  },
+                  {
+                    id: "f2",
+                    code: "seats",
+                    label: { default: "Seats" },
+                    required: false,
+                    inputType: "number",
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      });
+      const { elements } = extractSurveyDetails(formSurvey, []);
+      expect(elements).toEqual([["q1_1", "seats"]]);
+
+      const [filled, partly, skipped] = getResponsesJson(
+        formSurvey,
+        [{ form: { f2: "12", f1: "Grow" } }, { form: { f1: "Stay" } }, {}].map(
+          (data) => ({ ...mockResponses[0], data }) as TResponse
+        ),
+        elements,
+        [],
+        false
+      );
+      expect(filled).toMatchObject({ q1_1: "Grow", seats: "12" });
+      expect(partly).toMatchObject({ q1_1: "Stay", seats: "" });
+      expect(skipped).toMatchObject({ q1_1: "", seats: "" });
     });
 
     describe("matrix rows in two languages (ENG-6779)", () => {

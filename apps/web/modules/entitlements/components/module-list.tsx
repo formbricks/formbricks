@@ -53,6 +53,7 @@ const getModuleCopy = (module: TModuleListModule, t: TFunction): { name: string;
         description: t("workspace.settings.feature_access.modules.creatives_description"),
       };
   }
+  throw new Error("Unhandled module", { cause: module satisfies never });
 };
 
 const getModuleListColumns = (

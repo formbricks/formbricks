@@ -11,6 +11,7 @@ import {
 } from "@formbricks/storage";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { type TAccessType, getMimeTypeForFileName } from "@formbricks/types/storage";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { decodeStorageUrlFileName, sanitizeFileName } from "./utils";
 
 const SAFE_FILE_PATH_SEGMENT = /^[A-Za-z0-9_-]+$/;
@@ -106,7 +107,7 @@ export const getSignedUrlForUpload = async (
       ].join("/")}`,
     });
   } catch (error) {
-    logger.error({ error }, "Error getting signed url for upload");
+    logger.error({ err: loggableError(error) }, "Error getting signed url for upload");
 
     return err({
       code: StorageErrorCode.Unknown,
@@ -158,7 +159,7 @@ export const getFileStreamForDownload = async (
 
     return streamResult;
   } catch (error) {
-    logger.error({ error }, "Error getting file stream for download");
+    logger.error({ err: loggableError(error) }, "Error getting file stream for download");
 
     return err({
       code: StorageErrorCode.Unknown,
@@ -249,7 +250,7 @@ export const deleteWorkspaceFilesBestEffort = async (
       logger.error({ error: result.error, workspaceId: workspace.id }, "Error deleting S3 files");
     }
   } catch (error) {
-    logger.error({ error, workspaceId: workspace.id }, "Error deleting S3 files");
+    logger.error({ err: loggableError(error), workspaceId: workspace.id }, "Error deleting S3 files");
   }
 };
 
@@ -282,7 +283,7 @@ export const deleteSurveyUploadFolder = async ({
     }
     return result.ok;
   } catch (error) {
-    logger.error({ error, workspaceId, surveyId }, "Error deleting a survey's S3 files");
+    logger.error({ err: loggableError(error), workspaceId, surveyId }, "Error deleting a survey's S3 files");
     return false;
   }
 };

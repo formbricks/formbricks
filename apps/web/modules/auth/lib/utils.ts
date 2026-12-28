@@ -3,6 +3,7 @@ import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
 import { hashSecret, verifySecret } from "@/lib/crypto";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { queueAuditEventBackground } from "@/modules/ee/audit-logs/lib/handler";
 import { TAuditAction, TAuditStatus, UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
 import type { TAuditRequestMetadata } from "@/modules/ee/audit-logs/types/request-metadata";
@@ -255,7 +256,10 @@ export const shouldLogAuthFailure = async (
 
     return currentCount % 10 === 0 || timeSincePreviousFailure > 60000;
   } catch (error) {
-    logger.warn({ error }, "Redis rate limiting failed, not logging due to Redis requirement");
+    logger.warn(
+      { err: loggableError(error) },
+      "Redis rate limiting failed, not logging due to Redis requirement"
+    );
     // If Redis fails, do not log as Redis is required for audit logs
     return false;
   }

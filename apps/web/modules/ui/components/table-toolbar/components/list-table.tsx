@@ -8,6 +8,7 @@ import { Button } from "@/modules/ui/components/button";
 import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/modules/ui/components/table";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { TableNoMatch } from "./table-no-match";
 import { type VirtualRowProps, VirtualTableRows } from "./virtual-table-rows";
 
@@ -15,18 +16,31 @@ const SKELETON_ROWS = 6;
 /** Columns that hold a control (checkbox, row menu) rather than text: tight padding, never clipped. */
 const CONTROL_COLUMNS = new Set(["select", "actions"]);
 
+const getHeaderTooltip = (meta: unknown): string | undefined =>
+  (meta as { headerTooltip?: string } | undefined)?.headerTooltip;
+
 /**
  * A column header that shows its whole text in a tooltip while it is cut off (ENG-6953 point 35),
- * e.g. "services · Which streaming s…". Only then: a header that fits opens nothing.
+ * e.g. "services · Which streaming s…". Only then: a header that fits opens nothing. A column whose header
+ * is a short form gives the whole text as `meta.headerTooltip`, and that opens either way.
  */
 const HeaderLabel = ({
   children,
+  tooltip,
   disabled,
 }: {
   readonly children: ReactNode;
+  readonly tooltip?: string;
   readonly disabled: boolean;
 }) => {
   if (disabled) return <>{children}</>;
+  if (tooltip) {
+    return (
+      <TooltipRenderer triggerClass="block min-w-0" tooltipContent={tooltip}>
+        {children}
+      </TooltipRenderer>
+    );
+  }
   return <TruncationTooltip className="block min-w-0">{children}</TruncationTooltip>;
 };
 
@@ -281,7 +295,9 @@ export const ListTable = <TData,>({
                     )}>
                     {!header.isPlaceholder && (
                       // A control header (the select-all checkbox) holds no text to cut off.
-                      <HeaderLabel disabled={CONTROL_COLUMNS.has(header.column.id)}>
+                      <HeaderLabel
+                        disabled={CONTROL_COLUMNS.has(header.column.id)}
+                        tooltip={getHeaderTooltip(header.column.columnDef.meta)}>
                         {flexRender(header.column.columnDef.header, header.getContext())}
                       </HeaderLabel>
                     )}

@@ -8,7 +8,6 @@ import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 interface RoleAccessMarkerProps {
   /** `role`: seen only through the organization role. `author_gone`: the author has no account any more. */
   kind: "role" | "author_gone";
-  workspaceName: string;
 }
 
 /**
@@ -16,12 +15,12 @@ interface RoleAccessMarkerProps {
  * lives inside the row's link, so the tooltip text is repeated for screen readers rather than made a
  * second focus target.
  */
-export const RoleAccessMarker = ({ kind, workspaceName }: Readonly<RoleAccessMarkerProps>) => {
+export const RoleAccessMarker = ({ kind }: Readonly<RoleAccessMarkerProps>) => {
   const { t } = useTranslation();
   const text =
     kind === "role"
       ? t("workspace.surveys.visibility.role_access_tooltip")
-      : t("workspace.surveys.visibility.author_gone_tooltip", { workspace: workspaceName });
+      : t("workspace.surveys.visibility.author_gone_tooltip");
   const Icon = kind === "role" ? InfoIcon : TriangleAlertIcon;
 
   return (
@@ -42,7 +41,6 @@ export const RoleAccessMarker = ({ kind, workspaceName }: Readonly<RoleAccessMar
 };
 
 interface MakeVisibleToWorkspaceButtonProps {
-  workspaceName: string;
   onClick: () => void;
   loading?: boolean;
 }
@@ -52,7 +50,6 @@ interface MakeVisibleToWorkspaceButtonProps {
  * changes the visibility directly.
  */
 export const MakeVisibleToWorkspaceButton = ({
-  workspaceName,
   onClick,
   loading = false,
 }: Readonly<MakeVisibleToWorkspaceButtonProps>) => {
@@ -60,7 +57,7 @@ export const MakeVisibleToWorkspaceButton = ({
 
   return (
     <Button type="button" variant="secondary" size="sm" loading={loading} onClick={onClick}>
-      {t("workspace.surveys.visibility.make_visible_to_workspace", { workspace: workspaceName })}
+      {t("workspace.surveys.visibility.make_visible_to_workspace")}
     </Button>
   );
 };

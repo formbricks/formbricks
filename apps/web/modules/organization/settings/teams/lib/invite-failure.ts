@@ -57,6 +57,7 @@ export const formatInviteFailureMessage = (
     case "unknown":
       return t("workspace.settings.general.invite_failure_unknown", { email: params.email });
   }
+  throw new Error("Unhandled invite failure reason", { cause: params.failureReason satisfies never });
 };
 
 const MAX_FAILURE_LINES = 5;

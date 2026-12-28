@@ -36,6 +36,7 @@ const getPresetLabel = (preset: TUsageRangePreset, t: TFunction): string => {
     case "all_time":
       return t("workspace.analysis.dashboards.date_filter_all_time");
   }
+  throw new Error("Unhandled usage range preset", { cause: preset satisfies never });
 };
 
 const getWorkspaceColumns = (

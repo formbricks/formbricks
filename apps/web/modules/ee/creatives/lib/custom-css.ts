@@ -5,6 +5,7 @@ import { CREATIVE_ROOT_CLASS, POPUP_ROOT_CLASS, type TCreativeCustomCss } from "
 import { logger } from "@formbricks/logger";
 import type { TCustomCssInput } from "@formbricks/types/custom-css";
 import { cache } from "@/lib/cache";
+import { loggableError } from "@/lib/utils/loggable-error";
 import {
   CUSTOM_CSS_PROCESSOR_VERSION,
   type TCustomCssRoot,
@@ -84,7 +85,10 @@ export const compileCreativeCustomCss = async (
     logger.warn({ type }, "Withholding creative custom CSS that no longer passes the current processor");
     return null;
   } catch (error) {
-    logger.warn({ error, type }, "Creative custom CSS could not be prepared for delivery; withholding it");
+    logger.warn(
+      { ...loggableError(error), type },
+      "Creative custom CSS could not be prepared for delivery; withholding it"
+    );
     return null;
   }
 };

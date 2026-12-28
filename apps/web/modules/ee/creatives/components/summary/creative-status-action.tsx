@@ -47,7 +47,7 @@ export const CreativeStatusAction = ({
   const [now, setNow] = useState(() => new Date());
   const startAt = creative.schedule.startAt;
   useEffect(() => {
-    if (!isWaitingForStart({ startAt }, now) || !startAt) return;
+    if (!isWaitingForStart({ startAt }, now) || !startAt) return undefined;
     const delay = Math.min(Math.max(new Date(startAt).getTime() - Date.now(), 0), MAX_TIMER_DELAY_MS);
     const timer = setTimeout(() => setNow(new Date()), delay);
     return () => clearTimeout(timer);

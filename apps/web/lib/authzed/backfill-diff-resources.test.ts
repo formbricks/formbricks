@@ -36,6 +36,35 @@ describe("survey relationships (ENG-3282)", () => {
     expect(summary.parentEdges).toHaveLength(2);
   });
 
+  test("every collaborator relation names the survey, and a team's object names its workspace", () => {
+    const summary = summarizeObservation([
+      tuple("survey", "survey-1", "reader_team", "workspace_team", "ws-1/team-1"),
+      tuple("survey", "survey-1", "writer_team", "workspace_team", "ws-foreign/team-2"),
+      tuple("survey", "survey-1", "reader_user", "user", "user-1"),
+      tuple("survey", "survey-1", "writer_user", "user", "user-2"),
+    ]);
+
+    expect(summary.unmanaged).toEqual([]);
+    expect(summary.sourceRefs).toEqual([{ kind: "survey", surveyId: "survey-1" }]);
+    expect(summary.parentEdges).toEqual([
+      { childId: "survey-1", childType: "survey", relation: "reader_team", workspaceId: "ws-1" },
+      { childId: "survey-1", childType: "survey", relation: "writer_team", workspaceId: "ws-foreign" },
+    ]);
+  });
+
+  test("reads a workspace_team object as its grant, and never one that holds another team", () => {
+    const own = tuple("workspace_team", "ws-1/team-1", "writer", "team", "team-1");
+    const foreign = tuple("workspace_team", "ws-1/team-1", "writer", "team", "team-2");
+    const malformed = tuple("workspace_team", "ws-1", "writer", "team", "team-1");
+
+    const summary = summarizeObservation([own, foreign, malformed]);
+
+    expect(summary.sourceRefs).toEqual([
+      { kind: "workspaceTeamGrant", teamId: "team-1", workspaceId: "ws-1" },
+    ]);
+    expect(summary.unmanaged).toHaveLength(2);
+  });
+
   test("treats a user on a workspace relation as unrecognized rather than a survey record", () => {
     const summary = summarizeObservation([tuple("survey", "survey-1", "shared_workspace", "user", "u")]);
 

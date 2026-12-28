@@ -147,7 +147,12 @@ export const createFeedbackRecordsGatewayToken = (
   return createGatewayServiceToken(userId, "feedbackRecords");
 };
 
-export const createTokenForLinkSurvey = (surveyId: string, userEmail: string): string => {
+export const createTokenForLinkSurvey = (
+  surveyId: string,
+  userEmail: string,
+  /** The Link the email was verified on: a verified email holds only there. */
+  distributionId?: string
+): string => {
   const authSecret = requireAuthSecret();
 
   if (!ENCRYPTION_KEY) {
@@ -156,7 +161,7 @@ export const createTokenForLinkSurvey = (surveyId: string, userEmail: string): s
 
   const encryptedEmail = symmetricEncrypt(userEmail, ENCRYPTION_KEY);
   return jwt.sign(
-    { email: encryptedEmail, surveyId, purpose: LINK_SURVEY_EMAIL_VERIFICATION_PURPOSE },
+    { email: encryptedEmail, surveyId, distributionId, purpose: LINK_SURVEY_EMAIL_VERIFICATION_PURPOSE },
     authSecret,
     { expiresIn: LINK_SURVEY_TOKEN_TTL }
   );
@@ -394,14 +399,23 @@ export const createInviteToken = (inviteId: string, email: string, options = {})
   );
 };
 
-export const verifyTokenForLinkSurvey = (token: string, surveyId: string): string | null => {
+/**
+ * The verified email the token carries for this survey, or `null`. With `link`, the token must also have
+ * been made on that Link: a token that names none was made before distributions and holds only on the
+ * Survey link.
+ */
+export const verifyTokenForLinkSurvey = (
+  token: string,
+  surveyId: string,
+  link?: { id: string; isSurveyLink: boolean }
+): string | null => {
   const authSecret = AUTH_SECRET;
   if (!authSecret) {
     return null;
   }
 
   try {
-    let payload: JwtPayload & { email: string; surveyId?: string; purpose?: string };
+    let payload: JwtPayload & { email: string; surveyId?: string; distributionId?: string; purpose?: string };
     // Legacy tokens carry no `surveyId` claim; they are bound to one survey by their signing key
     // (auth secret + `surveyId`) instead, so that path needs no claim check.
     let isBoundBySigningKey = false;
@@ -438,6 +452,10 @@ export const verifyTokenForLinkSurvey = (token: string, surveyId: string): strin
     // Reject tokens explicitly minted for a different flow. Tokens issued before the purpose claim
     // existed have none; they are already survey-bound by the check above.
     if (payload.purpose !== undefined && payload.purpose !== LINK_SURVEY_EMAIL_VERIFICATION_PURPOSE) {
+      return null;
+    }
+
+    if (link && (payload.distributionId ? payload.distributionId !== link.id : !link.isSurveyLink)) {
       return null;
     }
 

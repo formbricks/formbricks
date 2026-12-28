@@ -20,6 +20,14 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
+// The distribution check reads the database; its behaviour is covered by the client write integration tests
+// (`distribution.integration.test.ts`). Here every write goes through no distribution.
+vi.mock("@/modules/distributions/lib/write-distribution", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/distributions/lib/write-distribution")>()),
+  checkWriteDistribution: vi.fn(() => Promise.resolve({ refused: false, distribution: null })),
+  checkStoredResponseDistribution: vi.fn(() => Promise.resolve({ refused: false, distribution: null })),
+}));
+
 vi.mock("@/app/lib/api/with-api-logging", () => ({
   withV1ApiWrapper: ({ handler }: { handler: unknown }) => handler,
 }));
@@ -145,7 +153,7 @@ describe("POST /api/v1/client/[workspaceId]/storage", () => {
     const { response } = await callPost({ pinAuthToken: "bad" });
 
     expect(response.status).toBe(403);
-    expect(mocks.verifyLinkSurveyPinToken).toHaveBeenCalledWith("bad", SURVEY_ID);
+    expect(mocks.verifyLinkSurveyPinToken).toHaveBeenCalledWith("bad", SURVEY_ID, undefined);
     expect(mocks.getSignedUrlForUpload).not.toHaveBeenCalled();
   });
 

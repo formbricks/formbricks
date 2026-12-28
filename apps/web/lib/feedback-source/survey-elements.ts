@@ -1,13 +1,27 @@
 import "server-only";
-import { THubFieldType, getHubFieldTypeFromElementType } from "@formbricks/types/feedback-source";
+import {
+  FORM_FIELD_HUB_FIELD_TYPE,
+  THubFieldType,
+  getHubFieldTypeFromElementType,
+} from "@formbricks/types/feedback-source";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 
 export type TSurveyElementIndex = {
   /** Every element id in the survey, mappable or not. */
   elementIds: Set<string>;
-  /** Only the elements that can be represented as a Hub field, keyed by element id, in survey order. */
+  /**
+   * What can be represented as a Hub field, in survey order: elements keyed by element id, and the form
+   * fields of a Form fields element keyed by form field path.
+   */
   supportedHubFieldTypes: Map<string, THubFieldType>;
+  /**
+   * The keys of `supportedHubFieldTypes` that are mapped only when picked: form fields. An `all`-scoped
+   * source neither gains one on its own nor needs one to count as covering every question.
+   */
+  pickedOnly: Set<string>;
 };
 
 /**
@@ -29,9 +43,19 @@ export type TSurveyElementIndex = {
 export const indexSurveyElements = (blocks: TSurveyBlock[]): TSurveyElementIndex => {
   const elementIds = new Set<string>();
   const supportedHubFieldTypes = new Map<string, THubFieldType>();
+  const pickedOnly = new Set<string>();
 
   for (const element of getElementsFromBlocks(blocks)) {
     elementIds.add(element.id);
+
+    if (element.type === TSurveyElementTypeEnum.FormFields) {
+      for (const field of element.fields) {
+        const path = toFormFieldPath(element.id, field.id);
+        supportedHubFieldTypes.set(path, FORM_FIELD_HUB_FIELD_TYPE);
+        pickedOnly.add(path);
+      }
+      continue;
+    }
 
     const hubFieldType = getHubFieldTypeFromElementType(element.type);
     if (hubFieldType) {
@@ -39,5 +63,5 @@ export const indexSurveyElements = (blocks: TSurveyBlock[]): TSurveyElementIndex
     }
   }
 
-  return { elementIds, supportedHubFieldTypes };
+  return { elementIds, supportedHubFieldTypes, pickedOnly };
 };

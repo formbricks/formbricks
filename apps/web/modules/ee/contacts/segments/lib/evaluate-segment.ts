@@ -16,6 +16,7 @@ import {
   ZRelativeDateValue,
   ZSegmentFilters,
 } from "@formbricks/types/segment";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { isResourceFilter } from "@/modules/ee/contacts/segments/lib/utils";
 import { isSameDay, subtractTimeUnit } from "./date-utils";
 import { combineFilterResults, evaluateSurveyInteractionFilterInMemory } from "./filter/survey-interaction";
@@ -274,7 +275,7 @@ export const evaluateSegment = async (
     // survey-interaction evaluator so both paths agree on connector semantics).
     return combineFilterResults(resultPairs);
   } catch (error) {
-    logger.error(error instanceof Error ? error : new Error(String(error)), "Error evaluating segment");
+    logger.error(loggableError(error), "Error evaluating segment");
 
     throw error;
   }

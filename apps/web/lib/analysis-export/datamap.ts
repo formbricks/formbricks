@@ -92,6 +92,7 @@ const QUESTION_TYPE_NAMES: Record<string, string> = {
   openText: "open text",
   address: "address",
   contactInfo: "contact info",
+  formFields: "form fields",
   fileUpload: "file upload",
   date: "date",
   consent: "consent",
@@ -139,6 +140,7 @@ const describe = (column: TAnalysisColumn): TInfo & { type: string } => {
   const typeName = QUESTION_TYPE_NAMES[question?.type ?? ""] ?? question?.type ?? "question";
   const option = column.option?.label ?? "";
 
+  const formFieldNote = column.formField ? ` Form field: ${column.formField.label}.` : "";
   const matrixRowNote = column.matrixRow ? ` Matrix row: ${column.matrixRow.label}.` : "";
 
   switch (column.kind) {
@@ -195,10 +197,10 @@ const describe = (column: TAnalysisColumn): TInfo & { type: string } => {
           ]),
         };
       }
-      return { type: "numeric", text, detail: "number", notes: BLANK_MEANS };
+      return { type: "numeric", text, detail: "number", notes: `${BLANK_MEANS}${formFieldNote}` };
     }
     default:
-      return { type: typeName, text, detail: "text", notes: BLANK_MEANS };
+      return { type: typeName, text, detail: "text", notes: `${BLANK_MEANS}${formFieldNote}` };
   }
 };
 
@@ -209,11 +211,12 @@ const scalePointLabel = (point: number, lowest: number, highest: number | undefi
 
 /**
  * What a column is, in words: the SPSS variable label and the Datamap's question text for response
- * columns. An option, a matrix row or an Other text is told apart from its question by a suffix.
+ * columns. An option, a matrix row, a form field or an Other text is told apart from its question by a suffix.
  */
 export const columnLabel = (column: TAnalysisColumn): string => {
   const base = describe(column).text;
   if (column.matrixRow) return `${base} - ${column.matrixRow.label}`;
+  if (column.formField) return `${base} - ${column.formField.label}`;
   if (column.kind === "other_text" && column.option) return `${base} - ${column.option.label} (text)`;
   if ((column.kind === "flag" || column.kind === "rank") && column.option && column.question) {
     return `${base} - ${column.option.label}`;

@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import type { RetentionEntity } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { getIsDataRetentionEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -97,7 +98,7 @@ const markDeferred = async (
     await recordRetentionDeferral(licensed.filter((id): id is string => id !== null));
   } catch (error) {
     logger.error(
-      { err: error, deferred: organizationIds.length },
+      { err: loggableError(error), deferred: organizationIds.length },
       "Failed to record the organisations the data retention sweep had no time for"
     );
   }
@@ -112,7 +113,7 @@ const isLicensed = async (
     return await check(organizationId);
   } catch (error) {
     logger.error(
-      { err: error, organizationId },
+      { err: loggableError(error), organizationId },
       "Data retention licence check failed; skipping the organisation"
     );
     return false;
@@ -134,7 +135,10 @@ const auditWarningRestart = async (run: TOpenedRetentionRun): Promise<void> => {
       newObject: { entity: run.policy.entity, enabledAt: run.policy.enabledAt },
     });
   } catch (error) {
-    logger.error({ err: error, policyId: run.policy.id }, "Data retention warning restart audit failed");
+    logger.error(
+      { err: loggableError(error), policyId: run.policy.id },
+      "Data retention warning restart audit failed"
+    );
   }
 };
 
@@ -163,7 +167,7 @@ const runStep = async (policyRun: TPolicyRun, step: () => Promise<void>): Promis
       logger.info(logContext, "Data retention policy changed during its run; stopped");
     } else {
       policyRun.failed = true;
-      logger.error({ ...logContext, err: error }, "Data retention run failed");
+      logger.error({ ...logContext, err: loggableError(error) }, "Data retention run failed");
     }
   }
 };
@@ -220,7 +224,7 @@ const sendNotices = async (organizationId: string, policyRuns: readonly TPolicyR
       policyRun.plan = null;
       policyRun.failed = true;
     }
-    logger.error({ err: error, organizationId }, "Data retention notices failed");
+    logger.error({ err: loggableError(error), organizationId }, "Data retention notices failed");
   }
 };
 
@@ -243,7 +247,7 @@ const sweepOrganization = async (
     runs = await openRetentionRuns(organizationId, entities);
   } catch (error) {
     logger.error(
-      { err: error, organizationId },
+      { err: loggableError(error), organizationId },
       "Data retention runs could not be opened; skipping the organisation"
     );
     return;

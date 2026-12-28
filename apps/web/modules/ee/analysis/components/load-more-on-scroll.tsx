@@ -24,7 +24,7 @@ export const LoadMoreOnScroll = ({
 
   useEffect(() => {
     const sentinel = sentinelRef.current;
-    if (!sentinel || !hasNextPage || isFetchingNextPage) return;
+    if (!sentinel || !hasNextPage || isFetchingNextPage) return undefined;
 
     const observer = new IntersectionObserver(
       (entries) => {

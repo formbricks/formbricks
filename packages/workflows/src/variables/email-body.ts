@@ -245,11 +245,12 @@ export const renderWorkflowEmailBody = (
   return replaceWorkflowRecallTokens(template, (token) => {
     recallHead = advanceRecallHead(recallHead, template.slice(copiedUpTo, token.start));
     copiedUpTo = token.end;
-    const [source, questionId] = token.path.split(".");
+    // `<questionId>`, or `<questionId>.<fieldId>` for one field of a form: survey recall reads both.
+    const [source, ...answerPath] = token.path.split(".");
     const isBuiltResponseLink = token.path === WORKFLOW_RESPONSE_LINK_PATH && responseLink !== undefined;
     if (source === "response" && !isBuiltResponseLink) {
       // The author's own tag for survey recall, which it is meant to read.
-      const tag = `${RECALL_TOKEN_START}${questionId}/fallback:${token.rawFallback}#`;
+      const tag = `${RECALL_TOKEN_START}${answerPath.join(".")}/fallback:${token.rawFallback}#`;
       recallHead = advanceRecallHead(recallHead, tag);
       return tag;
     }

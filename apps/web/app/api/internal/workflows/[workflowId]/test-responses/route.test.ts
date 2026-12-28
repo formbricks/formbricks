@@ -31,6 +31,7 @@ vi.mock("@/app/api/v3/lib/auth", async (importOriginal) => ({
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getIsWorkflowsEnabled: mocks.getIsWorkflowsEnabled,
 }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: () => Promise.resolve(true) }));
 vi.mock("@/lib/authorization", () => ({ can: mocks.isOrganizationAdmin }));
 vi.mock("@formbricks/database", () => ({
   prisma: {

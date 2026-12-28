@@ -7,7 +7,7 @@ import { buildResponseFilterModel, toResponseFilterState } from "../response-tab
 
 export const t = ((key: string) => key) as unknown as TFunction;
 
-const element = (overrides: Record<string, unknown>) => ({
+export const element = (overrides: Record<string, unknown>) => ({
   headline: { default: String(overrides.id) },
   required: false,
   ...overrides,
@@ -55,7 +55,7 @@ export const survey = {
   embeddedDataFields: [],
 } as unknown as TSurvey;
 
-const options = generateElementAndFilterOptions({
+export const options = generateElementAndFilterOptions({
   survey,
   environmentTags: [{ id: "tag1", name: "vip" }],
   attributes: { plan: ["Pro", "Free"] },

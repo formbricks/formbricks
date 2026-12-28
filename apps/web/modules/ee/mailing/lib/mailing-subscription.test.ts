@@ -94,7 +94,7 @@ describe("subscribeToMailingList", () => {
 
     expect(result).toEqual({ success: false, error: "Failed to subscribe to mailing list" });
     expect(logger.error).toHaveBeenCalledWith(
-      expect.any(Error),
+      { errName: "Error", errStack: expect.any(String) },
       "Error subscribing to security mailing list"
     );
   });

@@ -106,7 +106,19 @@ The script will automatically:
 - Create the storage bucket
 - Configure SSL certificates for the files subdomain
 - Configure Traefik routing for the subdomain
-- Store the generated RustFS credentials in `./formbricks/.env` with restricted permissions
+- Store the generated RustFS credentials and the app's `S3_*` settings in `./formbricks/.env` with restricted permissions
+
+<Warning>
+  The 6.3.0 and 6.3.1 installers reported success but did not give the app its `S3_*` settings, so file uploads stay
+  off.
+
+  - **Bundled RustFS:** upgrade to a release after 6.3.1 with the [one-click runbook](/self-hosting/upgrade/one-click).
+    Its updater adds the missing settings. The runbook has you pin the version and download the `formbricks.sh` of that
+    release first. Don't run `./formbricks.sh update` without that: it can move you to a newer release than you planned.
+    The updater leaves storage settings alone if any `S3_*` value is already set, so add the missing ones yourself.
+  - **External storage:** add the settings from Option 2 to `formbricks/.env`, then run `sudo docker compose up -d` in
+    `formbricks/`.
+</Warning>
 
 ### Option 2: Manual Environment Variables
 

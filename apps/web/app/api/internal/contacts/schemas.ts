@@ -47,20 +47,6 @@ export const ZContactAttributesBody = z
 
 export type TContactAttributesBody = z.infer<typeof ZContactAttributesBody>;
 
-/**
- * `POST /api/internal/contacts/{contactId}/personal-links` body: the survey the link opens, and how many
- * days it stays valid (none: it doesn't expire).
- */
-export const ZContactPersonalLinkBody = z
-  .object({
-    surveyId: ZId,
-    // Whole days; the cap (a century) only bounds the token's lifetime.
-    expirationDays: z.number().int().min(1).max(36_500).optional(),
-  })
-  .strict();
-
-export type TContactPersonalLinkBody = z.infer<typeof ZContactPersonalLinkBody>;
-
 /** The workspace a CSV import goes into: the query's, authorized, never the body's. */
 export const ZContactImportQuery = z.object({ workspaceId: ZId }).strict();
 

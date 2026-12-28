@@ -302,6 +302,7 @@ export const TranslationsImportLoader = ({
     const context = contextAtUpload.current;
     try {
       const preview = buildTranslationsPreview({
+        t,
         localSurvey: context.localSurvey,
         persistedSurvey: context.persistedSurvey,
         read,
@@ -315,7 +316,7 @@ export const TranslationsImportLoader = ({
     } catch (error) {
       setState({ status: "error", error });
     }
-  }, [read, includeSource]);
+  }, [read, includeSource, t]);
 
   const errorMessage = (error: unknown): string => {
     if (error instanceof TranslationsPreviewError) {

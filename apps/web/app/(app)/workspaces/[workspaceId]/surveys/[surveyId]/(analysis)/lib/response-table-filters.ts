@@ -6,6 +6,7 @@ import {
   LanguagesIcon,
   type LucideIcon,
   PieChartIcon,
+  SendIcon,
   SquareFunctionIcon,
   UserIcon,
 } from "lucide-react";
@@ -42,10 +43,10 @@ import type {
 // translate table filters to the `SelectedFilterValue` / `DateRange` pair `getFormattedFilters` reads,
 // and back, so the server query, the download and the Summary's click-to-filter are unchanged.
 //
-// Property ids follow the v3 syntax: `status`, `createdAt`, `tag`, `language` (the quick filters,
-// ENG-6703), then `question.<id>`, `question.<id>.<rowId>`, `attribute.<key>`, `hiddenField.<key>`,
-// `variable.<key>`, `meta.<name>` and `quota.<id>` for Advanced filter, and `shown.<kind>.<id>[.<itemId>]`
-// for shown / not shown (ENG-6951).
+// Property ids follow the v3 syntax: `status`, `createdAt`, `tag`, `language`, `distribution` (the quick
+// filters, ENG-6703, ENG-8347), then `question.<id>`, `question.<id>.<rowId or form field id>`,
+// `attribute.<key>`, `hiddenField.<key>`, `variable.<key>`, `meta.<name>` and `quota.<id>` for Advanced
+// filter, and `shown.<kind>.<id>[.<itemId>]` for shown / not shown (ENG-6951).
 
 const STATUS_PROPERTY = "status";
 const CREATED_AT_PROPERTY = "createdAt";
@@ -53,6 +54,10 @@ const TAG_PROPERTY = "tag";
 /** Seen values offered while typing a hidden-field, variable or meta rule; the rest stay typeable. */
 const MAX_SUGGESTIONS = 100;
 const LANGUAGE_PROPERTY = "language";
+const DISTRIBUTION_PROPERTY = "distribution";
+
+/** A distribution of the survey as the filter offers it: rules name its id, chips show its name. */
+export type TFilterDistribution = { id: string; name: string };
 
 type TResponseFieldKind =
   | "question"
@@ -107,7 +112,7 @@ const QUESTION_OPERATORS: Record<string, TRuleOperator> = {
   Skipped: "isNotSet",
 };
 
-/** Typed field (hidden field, variable, meta) and attribute operator labels ↔ table operators. */
+/** Typed field (hidden field, variable, meta, form field) and attribute operator labels ↔ table operators. */
 const FIELD_OPERATORS: Record<string, TRuleOperator> = {
   Equals: "equals",
   "Not equals": "notEquals",
@@ -160,6 +165,10 @@ const questionProperty = (
   const options = toOptions(filterOption.filterComboBoxOptions);
   if (EQUALS_TYPES.has(elementType)) {
     return { id, label, valueType: "enum", options, ruleOperators: ["equals"] };
+  }
+  if (elementType === TSurveyElementTypeEnum.FormFields) {
+    const ruleOperators = mapOperators(filterOption.filterOptions, FIELD_OPERATORS);
+    return { id, label, valueType: "string", ruleOperators };
   }
   const ruleOperators = mapOperators(filterOption.filterOptions, QUESTION_OPERATORS);
   if (SCALE_TYPES.has(elementType)) return { id, label, valueType: "number", options, ruleOperators };
@@ -380,6 +389,7 @@ const leadingProperties = (t: TFunction): TFilterProperty[] => [
 const trailingProperties = (
   survey: TSurvey,
   tagNames: readonly string[],
+  distributions: readonly TFilterDistribution[],
   t: TFunction
 ): TFilterProperty[] => {
   const tagOptions = tagNames.map((name) => ({ value: name, label: name }));
@@ -395,10 +405,37 @@ const trailingProperties = (
     ruleOperators: ["equals", "notEquals"],
     group: t("common.other_filters"),
   };
-  if (!survey.languages?.length) return [tag];
+  const distributionOptions = distributions.map(({ id, name }) => ({ value: id, label: name }));
+  // Only a link survey has distributions.
+  const distribution: TFilterProperty[] =
+    survey.type === "link"
+      ? [
+          {
+            id: DISTRIBUTION_PROPERTY,
+            label: t("common.distribution"),
+            icon: SendIcon,
+            valueType: "enum",
+            quick: true,
+            options: distributionOptions,
+            // Like tags, the distributions arrive with the filter data, after the page does. Keyed by
+            // them, so a list opened while they loaded is cached apart and shows them once they arrive.
+            loadOptions: () => Promise.resolve({ options: distributionOptions, hasMore: false }),
+            queryKey: (search) => [
+              "response-filter-distributions",
+              survey.id,
+              distributionOptions.map(({ value }) => value),
+              search,
+            ],
+            ruleOperators: ["equals", "notEquals"],
+            group: t("common.other_filters"),
+          },
+        ]
+      : [];
+  if (!survey.languages?.length) return [tag, ...distribution];
   const codes = survey.languages.map((language) => language.language.code);
   return [
     tag,
+    ...distribution,
     {
       id: LANGUAGE_PROPERTY,
       label: t("common.language"),
@@ -418,12 +455,14 @@ export const buildResponseFilterModel = ({
   elementOptions,
   elementFilterOptions,
   tagNames,
+  distributions = [],
   t,
 }: {
   survey: TSurvey;
   elementOptions: readonly ElementOptions[];
   elementFilterOptions: readonly ElementFilterOptions[];
   tagNames: readonly string[];
+  distributions?: readonly TFilterDistribution[];
   t: TFunction;
 }): TResponseFilterModel => {
   const context: TBuildContext = {
@@ -446,7 +485,7 @@ export const buildResponseFilterModel = ({
     properties: [
       ...leadingProperties(t),
       ...entries.map((entry) => entry.property),
-      ...trailingProperties(survey, tagNames, t),
+      ...trailingProperties(survey, tagNames, distributions, t),
     ],
     fields,
   };
@@ -476,7 +515,8 @@ const questionFilterType = (
   if (EQUALS_TYPES.has(type)) {
     return filter.operator === "equals" ? { filterValue: "is", filterComboBoxValue: filter.values[0] } : null;
   }
-  const label = QUESTION_LABELS[filter.operator as TRuleOperator];
+  const labels = type === TSurveyElementTypeEnum.FormFields ? FIELD_LABELS : QUESTION_LABELS;
+  const label = labels[filter.operator as TRuleOperator];
   if (!label) return null;
   if (filter.operator === "includesOneOf" || filter.operator === "includesAllOf") {
     return { filterValue: label, filterComboBoxValue: [...filter.values] };
@@ -554,6 +594,17 @@ const languageFilterValue = (filter: TTableFilter): FilterValue | null => {
   return { elementType, filterType: { filterValue: label, filterComboBoxValue: filter.values[0] } };
 };
 
+/** Distribution rules carry distribution ids; `getFormattedFilters` routes this row to its own field. */
+const distributionFilterValue = (filter: TTableFilter): FilterValue | null => {
+  const elementType = { type: OptionsType.OTHERS, id: DISTRIBUTION_PROPERTY, label: "Distribution" };
+  if (filter.operator === "in") {
+    return { elementType, filterType: { filterValue: "Is any of", filterComboBoxValue: [...filter.values] } };
+  }
+  if (filter.operator !== "equals" && filter.operator !== "notEquals") return null;
+  const label = FIELD_LABELS[filter.operator];
+  return { elementType, filterType: { filterValue: label, filterComboBoxValue: filter.values[0] } };
+};
+
 /**
  * The ticked statuses, in the order the filter lists them, so the order they were ticked in never changes
  * the query. Complete and Partial together are every response and narrow nothing, unless Low quality is
@@ -590,6 +641,15 @@ export const applicableResponseFilters = (filters: readonly TTableFilter[]): TTa
   );
 };
 
+const asRows = (row: FilterValue | null): FilterValue[] => (row ? [row] : []);
+
+/** Properties that are not fields of the model and make their own pipeline rows. */
+const OWN_FILTER_ROWS: Record<string, (filter: TTableFilter) => FilterValue[]> = {
+  [TAG_PROPERTY]: tagFilterValues,
+  [LANGUAGE_PROPERTY]: (filter) => asRows(languageFilterValue(filter)),
+  [DISTRIBUTION_PROPERTY]: (filter) => asRows(distributionFilterValue(filter)),
+};
+
 /**
  * The table filters as the response pipeline's filter state. A rule whose property is unknown (a
  * question since deleted) or whose operator the field cannot take is left out rather than sent.
@@ -602,13 +662,9 @@ export const toResponseFilterState = (
 ): { selectedFilter: SelectedFilterValue; dateRange: DateRange } => {
   const rows: FilterValue[] = [];
   for (const filter of filters) {
-    if (filter.property === TAG_PROPERTY) {
-      rows.push(...tagFilterValues(filter));
-      continue;
-    }
-    if (filter.property === LANGUAGE_PROPERTY) {
-      const row = languageFilterValue(filter);
-      if (row) rows.push(row);
+    const ownRows = OWN_FILTER_ROWS[filter.property];
+    if (ownRows) {
+      rows.push(...ownRows(filter));
       continue;
     }
     const field = fields.get(filter.property);

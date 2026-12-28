@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "preact/hooks";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
 import { isSafeLinkUrl } from "@formbricks/survey-ui";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
@@ -10,6 +10,7 @@ import { Headline } from "@/components/general/headline";
 import { LoadingSpinner } from "@/components/general/loading-spinner";
 import { Subheader } from "@/components/general/subheader";
 import { ScrollableContainer } from "@/components/wrappers/scrollable-container";
+import { createEndingRedirects } from "@/lib/ending-redirect";
 import { getLocalizedValue } from "@/lib/i18n";
 import { getI18nLanguage } from "@/lib/i18n-utils";
 import { replaceRecallInfo } from "@/lib/recall";
@@ -28,6 +29,10 @@ interface EndingCardProps {
    * copy *and* in the redirect URL that `processAndRedirect` interpolates. A declared field of the
    * same name still wins. Read only by `replaceRecallInfo` — anything that needs the respondent's
    * actual answers must take its own prop rather than reusing this one.
+   *
+   * For endings it also carries the response ID once the server acknowledged the write that finished
+   * the response (ENG-6864). Until then a `responseId` token uses its fallback; the copy updates when
+   * the ID arrives, the auto-redirect does not fire again.
    */
   responseData: TResponseData;
   variablesData: TResponseVariables;
@@ -96,8 +101,9 @@ export function EndingCard({
     </div>
   );
 
+  /** Navigates to the URL once recall has filled it in; returns whether it did (a safe URL). */
   const processAndRedirect = useCallback(
-    (urlString: string) => {
+    (urlString: string): boolean => {
       try {
         const url = replaceRecallInfo(urlString, responseData, variablesData, languageCode, "text");
         // The scheme has to be constrained, not just parseable: `new URL()` accepts `javascript:`, which
@@ -110,12 +116,14 @@ export function EndingCard({
           } else {
             window.top?.location.replace(url);
           }
+          return true;
         } else if (url) {
           console.error("Refusing to redirect to an unsafe URL after recall processing");
         }
       } catch (error) {
         console.error("Invalid URL after recall processing:", error);
       }
+      return false;
     },
     [languageCode, onOpenExternalURL, responseData, variablesData]
   );
@@ -127,16 +135,19 @@ export function EndingCard({
     }
   }, [endingCard, isOfflineWithPending, isRedirectDisabled, processAndRedirect]);
 
+  // Each ending auto-redirects at most once, however often the recall map changes (ENG-6864).
+  const [endingRedirects] = useState(createEndingRedirects);
+
   useEffect(() => {
-    if (isCurrent) {
-      if (
-        !isRedirectDisabled &&
-        endingCard.type === "redirectToUrl" &&
-        endingCard.url &&
-        isResponseSendingFinished
-      ) {
-        processAndRedirect(endingCard.url);
-      }
+    if (
+      isCurrent &&
+      !isRedirectDisabled &&
+      endingCard.type === "redirectToUrl" &&
+      endingCard.url &&
+      isResponseSendingFinished
+    ) {
+      const url = endingCard.url;
+      endingRedirects.redirectOnce(endingCard.id, () => processAndRedirect(url));
     }
 
     const handleEnter = (e: KeyboardEvent) => {
@@ -156,6 +167,7 @@ export function EndingCard({
     };
   }, [
     endingCard,
+    endingRedirects,
     handleSubmit,
     isCurrent,
     isRedirectDisabled,

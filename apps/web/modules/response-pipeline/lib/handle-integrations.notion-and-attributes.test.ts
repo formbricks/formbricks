@@ -204,11 +204,17 @@ describe("handleIntegrations", () => {
 
       await handleIntegrations([notionIntegration], pipelineInput, mockSurvey);
 
-      expect(logger.error).toHaveBeenCalledWith(expect.anything(), "Error in notion integration");
-      const logged = vi.mocked(loggableError).mock.calls[0]?.[0];
-      expect(logged).toBeInstanceOf(Error);
-      expect((logged as Error).message).toBe("Payload build failed!");
-      expect((logged as Error).cause).toBeInstanceOf(TypeError);
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "TypeError", errStack: expect.any(String) } },
+        "Payload build failed!"
+      );
+      expect(loggableError).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "Payload build failed!", cause: expect.any(TypeError) })
+      );
+      expect(logger.error).toHaveBeenCalledWith(
+        { err: { errName: "Error", errStack: expect.any(String) } },
+        "Error in notion integration"
+      );
       expect(writeNotionData).not.toHaveBeenCalled();
     });
 

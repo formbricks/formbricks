@@ -84,6 +84,7 @@ export const previewOf = (
   } = {}
 ) =>
   buildTranslationsPreview({
+    t,
     localSurvey,
     persistedSurvey,
     read,

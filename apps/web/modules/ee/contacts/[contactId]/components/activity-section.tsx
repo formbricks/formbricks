@@ -15,6 +15,7 @@ interface ActivitySectionProps {
   environmentTags: TTag[];
   isReadOnly: boolean;
   visibleSurveyWhere: Prisma.SurveyWhereInput;
+  writableSurveyWhere: Prisma.SurveyWhereInput;
 }
 
 export const ActivitySection = async ({
@@ -23,10 +24,18 @@ export const ActivitySection = async ({
   environmentTags,
   isReadOnly,
   visibleSurveyWhere,
+  writableSurveyWhere,
 }: Readonly<ActivitySectionProps>) => {
   // ENG-7962: the newest page only; the timeline's "Load more" reads the next ones.
   const [initialPage, workspace] = await Promise.all([
-    getContactActivityPage({ contactId, workspaceId, visibleSurveyWhere, order: "desc", after: null }),
+    getContactActivityPage({
+      contactId,
+      workspaceId,
+      visibleSurveyWhere,
+      writableSurveyWhere,
+      order: "desc",
+      after: null,
+    }),
     getWorkspace(workspaceId),
   ]);
 

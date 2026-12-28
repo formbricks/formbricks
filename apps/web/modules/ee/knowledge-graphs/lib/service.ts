@@ -4,7 +4,7 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { ZId } from "@formbricks/types/common";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { reconcileKnowledgeGraphRelationships } from "@/lib/authzed/knowledge-graph";
+import { projectCreatedKnowledgeGraph } from "@/lib/authzed/knowledge-graph";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { validateInputs } from "@/lib/utils/validate";
 import { KNOWLEDGE_GRAPH_LIMITS, ZStoredKnowledgeGraphDocument } from "./document";
@@ -145,9 +145,9 @@ export const createKnowledgeGraph = async (organizationId: string, input: unknow
     return graphResult(created);
   });
   // Creation must be usable immediately when authorization is healthy. Durable source events
-  // still repair a failed best-effort projection; no transaction spans the external service.
+  // still repair a failed projection. The graph write commits before the projector takes its locks.
   await runPostCommitProjection("knowledge_graph_created", () =>
-    reconcileKnowledgeGraphRelationships({ graphIds: [graph.id], organizationIds: [organizationId] })
+    projectCreatedKnowledgeGraph(graph.id, organizationId)
   );
   return graph;
 };

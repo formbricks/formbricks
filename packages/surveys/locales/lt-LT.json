@@ -104,6 +104,10 @@
       "message": "Tavo atsakymo nepavyko pateikti ir jo negalima pakartoti. Susisiek su apklausos savininku, jei tai kartojasi.",
       "title": "Tavo atsakymo nepavyko pateikti."
     },
+    "survey_closed": {
+      "message": "Apklausa buvo pristabdyta, uždaryta arba joje leista dalyvauti tik su kvietimu dar negavus visų atsakymų, todėl naujausi atsakymai nebuvo išsaugoti. Tik apklausos savininkas gali ją vėl atverti.",
+      "title": "Ši apklausa nebepriima atsakymų."
+    },
     "value_must_contain": "Reikšmė turi turėti {value}",
     "value_must_equal": "Reikšmė turi būti lygi {value}",
     "value_must_not_contain": "Reikšmė negali turėti {value}",

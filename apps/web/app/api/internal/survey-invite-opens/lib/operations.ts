@@ -58,6 +58,7 @@ export async function openSurveyInviteOperation({
       // Only what the browser reads (ADR 0095): the rest of an invite's values stay on the server.
       embeddedData: pickKeys(data, getBrowserReadStorageKeys(survey)),
       continuedResponse,
+      distributionId: invite.distributionId,
     }),
     { requestId }
   );

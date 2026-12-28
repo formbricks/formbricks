@@ -56,9 +56,8 @@ describe("Survey offline restore", () => {
     expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
       baseSurvey.id,
       expect.any(SurveyState),
-      {
-        responseId: "response-recovered",
-      }
+      { responseId: "response-recovered" },
+      { displayId: "display1234567890123456789" }
     );
   });
 
@@ -83,12 +82,12 @@ describe("Survey offline restore", () => {
 
     expect(apiClientMocks.updateResponse).not.toHaveBeenCalled();
     expect(apiClientMocks.createDisplay).not.toHaveBeenCalled();
+    // Only the creating run's saved progress may take the ID (ENG-6864).
     expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
       baseSurvey.id,
       expect.any(SurveyState),
-      {
-        responseId: "response-created",
-      }
+      { responseId: "response-created" },
+      { displayId: expect.any(String) }
     );
   });
 
@@ -132,9 +131,8 @@ describe("Survey offline restore", () => {
     expect(offlineStorageMocks.patchSurveyProgressSnapshot).toHaveBeenCalledWith(
       baseSurvey.id,
       expect.any(SurveyState),
-      {
-        displayId: "display-created",
-      }
+      { displayId: "display-created" },
+      { displayId: null, responseId: null }
     );
   });
 
@@ -463,5 +461,51 @@ describe("Survey card logo (brand kit logo placement on the card)", () => {
 
     await screen.findByTestId("submit-block-1");
     expect(screen.queryByRole("img", { name: "Company logo" })).toBeNull();
+  });
+});
+
+describe("Survey display source", () => {
+  beforeEach(() => {
+    resetSurveyMocks();
+    offlineStorageMocks.getSurveyProgress.mockResolvedValue(null);
+    window.history.replaceState({}, "", "/s/survey?source=linkedin");
+  });
+
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState({}, "", "/");
+  });
+
+  const renderLinkSurvey = (distributionId?: string) =>
+    render(
+      <Survey
+        appUrl="http://localhost:3000"
+        workspaceId="ws1234567890123456789012"
+        survey={baseSurvey}
+        styling={{} as any}
+        isBrandingEnabled={false}
+        languageCode="en"
+        isSpamProtectionEnabled={false}
+        distributionId={distributionId}
+      />
+    );
+
+  test("sends the link's source with the display of a distribution's link", async () => {
+    renderLinkSurvey("distribution123456789012");
+
+    await waitFor(() => {
+      expect(apiClientMocks.createDisplay).toHaveBeenCalledWith(
+        expect.objectContaining({ distributionId: "distribution123456789012", source: "linkedin" })
+      );
+    });
+  });
+
+  test("sends no source without a distribution, as on a host page of an app survey", async () => {
+    renderLinkSurvey();
+
+    await waitFor(() => {
+      expect(apiClientMocks.createDisplay).toHaveBeenCalled();
+    });
+    expect(apiClientMocks.createDisplay.mock.calls[0][0]).not.toHaveProperty("source");
   });
 });

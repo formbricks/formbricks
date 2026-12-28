@@ -257,6 +257,9 @@ jobs:
             fi
           done
 
+      - name: Verify vendored Helm dependencies
+        run: bash charts/formbricks/tests/dependencies.sh
+
       - name: Package Helm chart
         env:
           VERSION: ${{ env.VERSION }}

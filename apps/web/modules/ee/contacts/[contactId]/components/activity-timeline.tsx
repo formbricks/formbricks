@@ -100,6 +100,11 @@ export const ActivityTimeline = ({
     updateLoadedResponses((responses) => responses.map((r) => (r.id === responseId ? updatedResponse : r)));
   };
 
+  const writableSurveyIds = useMemo(
+    () => new Set(query.data?.pages.flatMap((page) => page.writableSurveyIds)),
+    [query.data]
+  );
+
   const timelineItems = useMemo(() => {
     const pages = query.data?.pages ?? [];
     const surveyById = new Map(pages.flatMap((page) => page.surveys).map((s) => [s.id, s]));
@@ -182,7 +187,7 @@ export const ActivityTimeline = ({
               updateResponseList={updateResponseList}
               updateResponse={updateResponse}
               locale={locale}
-              isReadOnly={isReadOnly}
+              isReadOnly={isReadOnly || !writableSurveyIds.has(item.survey.id)}
             />
           )
         )}

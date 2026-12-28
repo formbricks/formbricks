@@ -4,6 +4,70 @@ import { buildGridModel } from "./model";
 import { DocumentPlanContext, checkDocumentPlanResponses, orderedEntries } from "./plan-checks";
 
 describe("checkDocumentPlanResponses", () => {
+  test("keeps a standalone question when only its own chunk declares its language", () => {
+    const context = new DocumentPlanContext(buildGridModel("csv", [["Your name?"], ["لماذا؟"]]));
+    const first = answer(["R1"], [entry("R1", { headline: [piece("en", "A1")] })]);
+    first.object.languages = ["en"];
+    const second = answer(["R2"], [entry("R2", { headline: [piece("ar", "A2")] })]);
+    second.object.languages = ["en", "ar"];
+
+    const plan = checkDocumentPlanResponses(context, [first, second], { retry: false });
+
+    expect(plan.entries.get("R2")?.headline).toEqual(new Map([["en-US", "لماذا؟"]]));
+    expect(context.languages?.codes).toEqual(["en-US"]);
+  });
+
+  test("keeps a standalone question beside its ID with choices on the following rows", () => {
+    const context = new DocumentPlanContext(
+      buildGridModel("csv", [
+        ["ID", "Question"],
+        ["Q1", "Einverstanden?"],
+        ["", "Ja"],
+        ["", "Nein"],
+      ])
+    );
+    const question = entry("R2", {
+      kind: "multipleChoiceSingle",
+      idCell: "A2",
+      headline: [piece("de", "B2")],
+      options: ["B3", "B4"].map((cell) => ({ code: null, isOther: false, texts: [piece("de", cell)] })),
+    });
+
+    const plan = checkDocumentPlanResponses(context, [answer(["R2"], [question])], { retry: false });
+
+    const planned = plan.entries.get("R2");
+    expect(planned?.headline).toEqual(new Map([["en-US", "Einverstanden?"]]));
+    expect(planned?.options.map((option) => option.text.get("en-US"))).toEqual(["Ja", "Nein"]);
+  });
+
+  test("refuses a lone translation in a second column even if every row has just one filled cell", () => {
+    const context = new DocumentPlanContext(
+      buildGridModel("csv", [
+        ["Why?", ""],
+        ["", "Warum?"],
+      ])
+    );
+    const question = entry("R2", { headline: [piece("de", "B2")] });
+
+    const plan = checkDocumentPlanResponses(context, [answer(["R2"], [question])], { retry: false });
+
+    expect(plan.failures.get("R2")).toEqual(["missing_headline"]);
+  });
+
+  test("resolves a later chunk's bare language against the same regional code as its question", () => {
+    const context = new DocumentPlanContext(buildGridModel("csv", [["Why? / Warum?"], ["Was noch?"]]));
+    const first = answer(
+      ["R1"],
+      [entry("R1", { headline: [piece("en", "A1", "Why?"), piece("de-AT", "A1", "Warum?")] })]
+    );
+    first.object.languages = ["en", "de-AT"];
+    const second = answer(["R2"], [entry("R2", { headline: [piece("de", "A2")] })]);
+
+    const plan = checkDocumentPlanResponses(context, [first, second], { retry: false });
+
+    expect(plan.entries.get("R2")?.headline).toEqual(new Map([["en-US", "Was noch?"]]));
+  });
+
   test("splits a compound cell into the pieces it quotes, in each language, as the cells hold them", () => {
     const { plan } = check([answer(["R2", "R3"], [compound])]);
 
@@ -139,23 +203,11 @@ describe("checkDocumentPlanResponses: an entry's shape", () => {
       ["too_many_options"],
     ],
     ["an address with no fields", { kind: "address" }, ["too_few_options"]],
+    ["a form with no fields", { kind: "formFields" }, ["too_few_options"]],
     [
-      "an address field with no field named",
-      { kind: "address", options: [opt("B2", "18-24")] },
-      ["invalid_field"],
-    ],
-    [
-      "a contact form naming an address field",
-      { kind: "contactInfo", options: [opt("B2", "18-24", { field: "city" })] },
-      ["invalid_field"],
-    ],
-    [
-      "a contact form naming one field twice",
-      {
-        kind: "contactInfo",
-        options: [opt("B2", "18-24", { field: "email" }), opt("B2", "25-34", { field: "email" })],
-      },
-      ["invalid_field"],
+      "a form with an Other option",
+      { kind: "formFields", options: [opt("B2", "18-24", { isOther: true })] },
+      ["role_not_for_type"],
     ],
     ["a rating on 8 points", { kind: "rating", range: 8 }, ["invalid_range"]],
     ["a CSAT on 7 points", { kind: "csat", range: "7" }, ["invalid_range"]],
@@ -183,6 +235,24 @@ describe("checkDocumentPlanResponses: an entry's shape", () => {
     const { plan } = check([answer(["R2"], [entry("R2", fields)])]);
 
     expect(plan.entries.get("R2")?.range).toBe(range);
+  });
+
+  test.each([
+    ["an address with an option naming no field", "address", [null]],
+    ["a contact form naming an address field", "contactInfo", ["city"]],
+    ["a contact form naming one field twice", "contactInfo", ["email", "email"]],
+  ] as const)("keeps %s as a Form fields question", (_name, kind, fields) => {
+    const texts = ["18-24", "25-34"];
+    const { plan } = check([
+      answer(
+        ["R2"],
+        [entry("R2", { kind, options: fields.map((field, index) => opt("B2", texts[index], { field })) })]
+      ),
+    ]);
+
+    expect(plan.failures.size).toBe(0);
+    expect(plan.entries.get("R2")?.kind).toBe("formFields");
+    expect(plan.entries.get("R2")?.options).toHaveLength(fields.length);
   });
 
   test("keeps an address form's fields, each option naming the field it is", () => {

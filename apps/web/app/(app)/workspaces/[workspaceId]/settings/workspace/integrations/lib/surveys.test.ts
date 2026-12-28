@@ -7,7 +7,7 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { selectSurvey } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
-import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
+import { buildVisibleSurveyWhere, collaboratorSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { validateInputs } from "@/lib/utils/validate";
 import { getSurveys } from "./surveys";
 
@@ -168,6 +168,7 @@ describe("getSurveys", () => {
                   ],
                 },
                 { ownerId: userId },
+                collaboratorSurveyWhere(userId),
               ],
             },
           ],

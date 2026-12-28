@@ -10,11 +10,14 @@ const mocks = vi.hoisted(() => ({
   getOrganizationIdFromWorkspaceId: vi.fn(),
   getContactInWorkspace: vi.fn(),
   getUserVisibleSurveyWhere: vi.fn(),
+  getUserWritableSurveyWhere: vi.fn(),
+  findSurveys: vi.fn(),
   getResponsesByContactId: vi.fn(),
   getDisplaysByContactId: vi.fn(),
   getSurveysByIds: vi.fn(),
 }));
 
+vi.mock("@formbricks/database", () => ({ prisma: { survey: { findMany: mocks.findSurveys } } }));
 vi.mock("@/lib/authorization", () => ({ can: mocks.can, assertCan: vi.fn() }));
 vi.mock("@/lib/utils/helper", () => ({
   getOrganizationIdFromWorkspaceId: mocks.getOrganizationIdFromWorkspaceId,
@@ -27,6 +30,7 @@ vi.mock("@/modules/ee/contacts/lib/contacts", () => ({
 }));
 vi.mock("@/lib/survey/visibility/actor-context", () => ({
   getUserVisibleSurveyWhere: mocks.getUserVisibleSurveyWhere,
+  getUserWritableSurveyWhere: mocks.getUserWritableSurveyWhere,
 }));
 vi.mock("@/lib/response/service", () => ({ getResponsesByContactId: mocks.getResponsesByContactId }));
 vi.mock("@/lib/display/service", () => ({ getDisplaysByContactId: mocks.getDisplaysByContactId }));
@@ -85,6 +89,8 @@ beforeEach(() => {
   mocks.getOrganizationIdFromWorkspaceId.mockResolvedValue(ORG_ID);
   mocks.getContactInWorkspace.mockResolvedValue({ id: CONTACT_ID });
   mocks.getUserVisibleSurveyWhere.mockResolvedValue(VISIBLE_SURVEY_WHERE);
+  mocks.getUserWritableSurveyWhere.mockResolvedValue({ writable: true });
+  mocks.findSurveys.mockResolvedValue([{ id: SURVEY_ID }]);
   mocks.getSurveysByIds.mockResolvedValue([{ id: SURVEY_ID, name: "Survey", createdAt: minute(0) }]);
   // A page and one of each, newest first, alternating a minute apart: more than one page combined.
   mocks.getResponsesByContactId.mockResolvedValue(
@@ -104,6 +110,12 @@ describe("GET /api/internal/contacts/{contactId}/activity (ENG-7962)", () => {
     expect(data.responses[0]).toMatchObject({ id: response(100).id, createdAt: minute(100).toISOString() });
     expect(data.displays[0]).toEqual({ ...display(99), createdAt: minute(99).toISOString() });
     expect(data.surveys).toEqual([{ id: SURVEY_ID, name: "Survey", createdAt: minute(0).toISOString() }]);
+    expect(data.writableSurveyIds).toEqual([SURVEY_ID]);
+    expect(mocks.findSurveys).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: [SURVEY_ID] }, workspaceId: WORKSPACE_ID, AND: [{ writable: true }] },
+      })
+    );
     expect(typeof data.nextCursor).toBe("string");
     expect(mocks.getResponsesByContactId).toHaveBeenCalledWith(
       CONTACT_ID,

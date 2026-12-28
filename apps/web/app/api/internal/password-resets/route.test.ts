@@ -9,7 +9,7 @@ import {
   TooManyRequestsError,
 } from "@formbricks/types/errors";
 import { EMAILED_TOKEN_MAX, PRE_LOGIN_BODY_LIMIT_BYTES } from "@/app/api/internal/lib/limits";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { recordPostCommit } from "@/modules/auth/lib/post-commit-outcome";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { POST } from "./route";
@@ -61,7 +61,7 @@ const reset = (body: unknown = BODY, headers: Record<string, string> = SAME_ORIG
     {}
   );
 
-const reasonOf = async (response: Response) => (await response.json()).details?.reason;
+const reasonOf = async (response: Response) => (await readJson(response)).details?.reason;
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -39,7 +39,7 @@ programming or UI concepts, and no implementation details.
 
 **Permission** — One row of a grant: a kind of data, such as Surveys or Responses, with its access level. _Avoid_: scope (the OAuth string), data model, resource.
 
-**Access level** — How far a permission goes: **No access**, **Read** or **Write**. Write includes Read, and includes deleting. A permission with only read tools offers No access and Read. _Avoid_: role, privilege.
+**Access level** — How far a permission or a collaborator goes: **No access**, **Read** or **Write**. Write includes Read, and includes deleting. A permission with only read tools offers No access and Read. _Avoid_: role, privilege.
 
 **Category** — A group of permissions shown as one expandable row, such as Surveys (Surveys, Creatives, Survey styling). _Avoid_: area, permission group.
 
@@ -72,6 +72,10 @@ programming or UI concepts, and no implementation details.
 **Default language** — A survey's fallback language, used wherever another language has no translation.
 
 **Preferred languages** — The languages a respondent's browser or device lists, most preferred first. A survey uses them only when Use the respondent's language by default is on and no language was set through the SDK. _Avoid_: browser language (only the web case), device language, locale.
+
+**Form fields element** — An element that asks for several short text answers on one card, each in a form field the creator defines. UI copy says "Form fields". Contact Info and Address are separate elements with fixed fields. _Avoid_: form question, multiple textboxes, text entry form, custom fields question.
+
+**Form field** — One labelled text input inside a Form fields element, with its own label, placeholder, input type and required setting. Its answer is kept, exported and read on its own. _Avoid_: sub-question, textbox, input, field (alone: a chart-query term).
 
 **Signature element** — An element where the respondent signs, by drawing or by typing their name, and the owner gets the signature as one image with the response. UI copy says "Signature". _Avoid_ (in code and domain talk): signature question, signature field, e-signature (it carries no legal-signature claim).
 
@@ -219,6 +223,8 @@ programming or UI concepts, and no implementation details.
 
 **Question code** — The short, readable name of a question, such as `q1`, used in exported data, webhooks, and prefill and start-at links. Integrations key on it, not on the element's id. Set automatically and editable until the survey is published. _Avoid_: variable name, question number, question ID (when the readable name is meant).
 
+**Field code** — The short, readable name of one form field, such as `q5_1`, used as its column in exports and its key in webhooks and integrations. Defaults to the question code plus the field's position; editable until the survey is published. _Avoid_: sub-code, column name, answer code (that is an option's code).
+
 **Answer code** — The short code of one answer option, or one matrix row or column, such as `1` or `98`. Defaults to 1…n, is unique within its question and is never reused. Scale questions (NPS, rating, CSAT, CES) use their number instead. The editor section that holds them is labelled "Recode". _Avoid_: option code, value.
 
 **Published** — A survey that has left draft: active, paused or completed. From then on its codes and question types are locked, options that existed at launch cannot be deleted, and each option text is locked until an editor unlocks it.
@@ -275,17 +281,29 @@ programming or UI concepts, and no implementation details.
 
 **Excel export** — A survey written as a workbook for reviewers and translators: one row per question and option, one column per language, plus a Survey sheet of its properties. It is not a Formbricks file, but it names its survey: imported back, it matches that survey, its rows match the survey's texts by id, and it only changes and adds, never removes.
 
+## Survey access
+
+**Visibility** — Whether a survey is **Restricted** (its survey owner, its collaborators, and the organization's Owners and Managers can see it) or **Visible to workspace** (everyone in its workspace can). It says nothing about who can answer a survey. _Avoid_: private, hidden, public.
+
+**Survey owner** — The member who controls a survey's visibility and collaborators, normally the one who created it. The organization's Owners and Managers can change both too, without being its survey owner. _Avoid_: author, creator, owner alone (it clashes with the organization role).
+
+**Collaborate** — The dialog on a survey where its visibility and its collaborators are set. It opens from the survey's row menu, and when a Restricted draft is activated. _Avoid_: share, share panel, permissions.
+
+**Collaborator** — A team or a member added to a survey with an access level, Read or Write, which applies while the survey is Restricted. Only teams and members with access to the survey's workspace can be added, a collaborator never gets more than that access, and one that loses it entirely stops being a collaborator for good. _Avoid_: grant, shared team, named sharing, invitee.
+
 ## Survey links and invites
 
-**Survey link** — Any link that opens a link survey. There are four kinds: multi-use, single-use, personal and invite. _Avoid_: share link, public link; "survey link" for the multi-use link alone.
+**Distribution** — One way a link survey is shared, with its own link, settings and numbers: a Link, QR code, Social post, Website embed or Email embed. A link survey has one or more, and every response to it belongs to one. A distribution is Draft until it's published, then Active, Paused or Archived; one with responses can't be deleted. Only a Link holds survey invites, whether anyone with its link may answer or only people with an invite. _Avoid_: collector, channel, share, campaign; distribution for an app survey's display settings.
 
-**Multi-use link** — A survey's one shared survey link: anyone holding it can answer, and it takes any number of responses. _Avoid_: public link, shared link, normal link, anonymous link (the Share dialog's tab for multi-use and single-use links).
+**Survey link** — Any link that opens a link survey: the link of a distribution, or an invite link. Single-use and personal links made before distributions keep working. Each survey's first distribution is named "Survey link" by default; that is a name, not a kind of link. _Avoid_: share link, public link.
 
-**Single-use link** — A survey link that carries a single-use ID and takes one response per ID. _Avoid_: one-time link, unique link; single-use for a survey invite.
+**Multi-use link** — The link of a distribution that anyone with the link may answer: it takes any number of responses. A survey can have several. _Avoid_: public link, shared link, normal link, anonymous link.
 
-**Personal link** — A survey link made for one contact of a segment, which ties the response to that contact. Its long form is "personal survey link". _Avoid_: contact link, individual link; personal link for an invite link.
+**Single-use link** — An older kind of survey link that carries a single-use ID and takes one response per ID. No longer made: generating links makes survey invites without a contact. Links made before keep working until 7.0. _Avoid_: one-time link, unique link; single-use for a survey invite.
 
-**Survey invite** — One entry to a link survey that is answered once: it has at most one response, and an unfinished response is continued when its link is opened again. The API or a Create survey invite step makes it, with a contact or without one, and making one sends nothing. An invite doesn't outlive its response: deleting the response deletes the invite, and only an invite without a response can be deleted by itself. Say "invite" wherever a survey or workflow is the context; code says `SurveyInvite`. _Avoid_: invitation, personal link, token, recipient (nothing is sent to anyone); anonymous invite (say "without a contact"); single-use, one-time or unique for "answered once"; resume or restore for "continue" (see Continue); a bare `Invite` in code (the organization invite).
+**Personal link** — An older kind of survey link made for one contact of a segment. The app no longer makes them: inviting a contact or a segment makes a survey invite for each contact. The Management API v2 still does. Links made before keep working until 7.0. Its long form is "personal survey link". _Avoid_: contact link, individual link; personal link for an invite link.
+
+**Survey invite** — One entry to a link survey that is answered once: it has at most one response, and an unfinished response is continued when its link is opened again. It belongs to one Link distribution of its survey. The API, a Create survey invite step, the Link's invite list or a contact's page makes it, with a contact or without one, and making one sends nothing. An invite doesn't outlive its response: deleting the response deletes the invite, and only an invite without a response can be deleted by itself. Say "invite" wherever a survey or workflow is the context; code says `SurveyInvite`. _Avoid_: invitation, personal link, token, recipient (nothing is sent to anyone); anonymous invite (say "without a contact"); single-use, one-time or unique for "answered once"; resume or restore for "continue" (see Continue); a bare `Invite` in code (the organization invite).
 
 **Continue** — To go on with a survey invite's unfinished response when its link is opened again. Any browser that opens the link starts on the block where the response stopped, with the earlier answers shown. An invite can be continued only while its link still opens. _Avoid_: resume, restore, pick up; save and continue (the respondent does nothing to save); continue for progress a browser keeps for itself.
 

@@ -1,4 +1,4 @@
-import type { TSurveyStatus, TSurveyVisibility } from "@formbricks/types/surveys/types";
+import type { TSurveyStatus } from "@formbricks/types/surveys/types";
 import type { TV3SurveyGenerateBody } from "@/app/api/v3/surveys/generate/schemas";
 import type {
   TV3CreateSurveyBody,
@@ -11,6 +11,7 @@ import { parseV3ApiError } from "@/modules/api/lib/v3-client";
 import { normalizeSurveyFilters } from "@/modules/survey/list/lib/utils";
 import { TSurveyListItem, TSurveyOverviewFilters } from "@/modules/survey/list/types/survey-overview";
 import type {
+  TSurveyVisibilityChange,
   TSurveyVisibilityChangeResult,
   TSurveyVisibilityState,
 } from "@/modules/survey/visibility/types";
@@ -218,11 +219,11 @@ export async function getSurveyVisibility(surveyId: string): Promise<TSurveyVisi
 
 export async function updateSurveyVisibility(
   surveyId: string,
-  visibility: TSurveyVisibility
+  change: TSurveyVisibilityChange
 ): Promise<TSurveyVisibilityChangeResult> {
   return sendApiRequest<TSurveyVisibilityChangeResult>(`/api/v3/surveys/${surveyId}/visibility`, {
     method: "POST",
-    body: { visibility },
+    body: change,
     timeoutMs: null,
   });
 }
