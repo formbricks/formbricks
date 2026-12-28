@@ -20,7 +20,7 @@ const metadataLanguage = () => {
   };
 };
 
-// German is off for respondents (ADR 0119): a preview opens in it when asked, and never by itself.
+// German is off for respondents (ADR 0120): a preview opens in it when asked, and never by itself.
 describe("getMetadataForSurveyPreview", () => {
   beforeEach(() => {
     vi.mocked(getSurveyWithMetadata).mockResolvedValue(
