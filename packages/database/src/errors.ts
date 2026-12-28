@@ -39,6 +39,13 @@ export const isForeignKeyConstraintError = (error: unknown): error is PrismaClie
   isPrismaKnownRequestError(error, PrismaErrorType.ForeignKeyConstraintViolation);
 
 /**
+ * For a P2025 on a nested connect, Prisma 7 names the missing model in `model`.
+ * `modelName` is the write target. Only return schema names, never arbitrary error text.
+ */
+export const getMissingRelatedModel = (error: PrismaClientKnownRequestError): string | undefined =>
+  Object.values(Prisma.ModelName).find((model) => model === error.meta?.model);
+
+/**
  * Every string in a Prisma error `meta`, nested ones included. Prisma 7's driver adapters
  * (`@prisma/adapter-pg`) nest the real constraint name under `meta.driverAdapterError.cause`
  * (`constraint.index`, `originalMessage`), so a shallow scan of `Object.values(meta)` would only see
@@ -265,8 +272,8 @@ const columnsFromIndexName = (index: string, table: unknown): string[] => {
  *    whenever Postgres reports one — which it always does — and `cause.table` the table; the
  *    column list is no longer passed through
  *
- * We read all three, in that order — with `prismaErrorMetaIncludes`, this is the ONLY place in the
- * codebase that touches the unstable shape. Returns `[]` when none resolves (callers must still map P2002 to a
+ * We read all three, in that order. This module owns the unstable metadata shape.
+ * Returns `[]` when none resolves (callers must still map P2002 to a
  * conflict/domain error, never a 500).
  *
  * Security: only the structured column names are returned. Never surface the constraint name or any
