@@ -16,7 +16,7 @@ import { lockMcpGrant, projectMcpGrants, writeMcpGrant } from "./grant-store";
 // The audit log is queued through `after()`, which needs a request scope the harness doesn't have.
 vi.mock("@/app/api/v3/lib/audit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/api/v3/lib/audit")>()),
-  queueV3AuditLog: vi.fn(async () => undefined),
+  queueV3AuditLog: vi.fn().mockResolvedValue(undefined),
 }));
 
 const EMAIL = "mcp-preview-link@example.com";
