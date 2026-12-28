@@ -29,7 +29,7 @@ export const toV3SurveyInviteResource = (
   status: getSurveyInviteStatus(invite, now),
   link: withLink ? buildSurveyInviteLink(invite.tokenEncrypted) : null,
   externalReference: invite.externalReference,
-  embeddedData: invite.embeddedData,
+  embeddedData: invite.embeddedData as SurveyInviteZodType["embeddedData"],
   contactId: invite.contactId,
   expiresAt: iso(invite.expiresAt),
   openedAt: iso(invite.openedAt),

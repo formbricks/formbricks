@@ -6,9 +6,9 @@ import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TJsWorkspaceStateActionClass, TJsWorkspaceStateWorkspaceSetting } from "@formbricks/types/js";
-import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import {
   MAX_TARGETING_SURVEYS,
+  type TStoredKitLook,
   getInteractionRefresh,
   liveAppSurveyWhere,
   segmentHasFilters,
@@ -123,6 +123,7 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
     if (!workspaceData) {
       throw new ResourceNotFoundError("workspace", workspaceId);
     }
+    const defaultBrandKit: TStoredKitLook = workspaceData.defaultBrandKit;
 
     if (workspaceData.surveys.length > MAX_TARGETING_SURVEYS) {
       logger.warn(
@@ -136,7 +137,7 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
     const isCreativesEnabled = await getIsCreativesEnabled(workspaceData.organizationId);
     const deliveryContext = {
       publicDomain: getPublicDomain(),
-      defaultKitStyling: workspaceData.defaultBrandKit.styling,
+      defaultKitStyling: defaultBrandKit.styling,
     };
     const [creatives, popups] = isCreativesEnabled
       ? await Promise.all([
@@ -192,9 +193,8 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
 
     // Only the workspace CSS: a survey's own CSS comes with the survey when it is fetched.
     const customCss = await resolveRespondentCustomCss({
-      workspaceCustomCss: workspaceData.defaultBrandKit.customCss,
-      allowStyleOverwrite: (workspaceData.defaultBrandKit.styling as TWorkspaceStyling | null)
-        ?.allowStyleOverwrite,
+      workspaceCustomCss: defaultBrandKit.customCss,
+      allowStyleOverwrite: defaultBrandKit.styling?.allowStyleOverwrite,
       surveys: [],
     });
 

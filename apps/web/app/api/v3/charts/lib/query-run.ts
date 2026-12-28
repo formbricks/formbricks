@@ -75,7 +75,7 @@ export const getOrganizationReportingTimeZone = async (organizationId: string): 
 export const withExtraFilters = (query: unknown, extraFilters: readonly TCubeFilter[]): unknown => {
   if (typeof query !== "object" || query === null) return query;
   const saved = (query as { filters?: unknown }).filters;
-  return { ...query, filters: [...(Array.isArray(saved) ? saved : []), ...extraFilters] };
+  return { ...query, filters: [...(Array.isArray(saved) ? (saved as unknown[]) : []), ...extraFilters] };
 };
 
 /**
