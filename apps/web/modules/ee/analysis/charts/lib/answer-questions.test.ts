@@ -235,7 +235,7 @@ describe("collectResponseTableQuestions (ENG-8564)", () => {
     ...extra,
   });
 
-  test("offers every question with records, with the kind of answer it holds", () => {
+  test("offers every question whose records can be read, with the kind of answer it holds", () => {
     const types = {
       text: "openText",
       nps: "nps",
@@ -251,8 +251,8 @@ describe("collectResponseTableQuestions (ENG-8564)", () => {
     const ids = Object.keys(types);
     const elements = Object.entries(types).map(([id, type]) => element(id, type));
     const questions = collectResponseTableQuestions(
-      [...ids, "consent", "gone"].map((id) => mapping("s1", id)),
-      [survey("s1", [...elements, element("consent", "consent")])]
+      [...ids, "consent", "picture", "gone"].map((id) => mapping("s1", id)),
+      [survey("s1", [...elements, element("consent", "consent"), element("picture", "pictureSelection")])]
     );
     expect(Object.fromEntries(questions.map(({ id, answerType }) => [id, answerType]))).toEqual(
       Object.fromEntries(ids.map((id) => [id, id]))

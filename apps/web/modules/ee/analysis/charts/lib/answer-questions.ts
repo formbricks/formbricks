@@ -161,7 +161,10 @@ export const collectDatasetQuestions = (
   return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id));
 };
 
-/** The kind of answer each element type's records hold; one without an entry has no records to show. */
+/**
+ * The kind of answer each element type's records hold; one without an entry has nothing a cell can show.
+ * Picture selection is left out: its records hold choice ids, and its choices are images without a label.
+ */
 const RESPONSE_TABLE_ANSWER_TYPE_OF: Partial<Record<TSurveyElementTypeEnum, TResponseTableAnswerType>> = {
   [TSurveyElementTypeEnum.OpenText]: "text",
   [TSurveyElementTypeEnum.NPS]: "nps",
@@ -170,7 +173,6 @@ const RESPONSE_TABLE_ANSWER_TYPE_OF: Partial<Record<TSurveyElementTypeEnum, TRes
   [TSurveyElementTypeEnum.Rating]: "rating",
   [TSurveyElementTypeEnum.Date]: "date",
   [TSurveyElementTypeEnum.MultipleChoiceSingle]: "choice",
-  [TSurveyElementTypeEnum.PictureSelection]: "choice",
   [TSurveyElementTypeEnum.MultipleChoiceMulti]: "multi",
   [TSurveyElementTypeEnum.Matrix]: "matrix",
   [TSurveyElementTypeEnum.Ranking]: "ranking",

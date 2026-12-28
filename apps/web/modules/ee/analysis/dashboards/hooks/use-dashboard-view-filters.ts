@@ -79,11 +79,14 @@ export const useDashboardViewFilters = ({
 
   // The filters follow the date's rule: pinned in the URL wins, otherwise the ones this person last set here.
   // A remembered value stays applied even where it no longer occurs. The URL carries the person's own filters
-  // and their picks in the Open ones together, so either of them pins the whole view.
+  // and their picks in the Open ones together, so either of them pins the whole view. The picks to remember
+  // are kept apart from the view: a shared link's view never becomes this person's own, and once its last
+  // filter is taken off, the bare URL shows none rather than their older picks.
   const [chosenView, setChosenView] = useState<TFilterView>({
     personal: storedFilters,
     picks: storedOpenPicks,
   });
+  const [rememberedPicks, setRememberedPicks] = useState(storedOpenPicks);
   const urlView = useMemo((): TFilterView | null => {
     const params = new URLSearchParams(searchParams.toString());
     const personal = readFiltersFromUrl(params);
@@ -173,7 +176,8 @@ export const useDashboardViewFilters = ({
         writeStoredFilters(dashboardId, personal);
         writeStoredOpenPicks(dashboardId, remembered);
       }
-      setChosenView({ personal, picks: remembered });
+      setChosenView({ personal, picks: next.picks });
+      setRememberedPicks(remembered);
       const params = writeOpenPicksToUrl(
         writeFiltersToUrl(new URLSearchParams(searchParams.toString()), personal),
         next.picks
@@ -186,10 +190,10 @@ export const useDashboardViewFilters = ({
   );
 
   // The view as it stands, for what follows a save: the person can change it while the save runs.
-  const latestView = useRef({ applyView, personal: personalFilters, picks, remembered: chosenView.picks });
+  const latestView = useRef({ applyView, personal: personalFilters, picks, remembered: rememberedPicks });
   useEffect(() => {
-    latestView.current = { applyView, personal: personalFilters, picks, remembered: chosenView.picks };
-  }, [applyView, personalFilters, picks, chosenView.picks]);
+    latestView.current = { applyView, personal: personalFilters, picks, remembered: rememberedPicks };
+  }, [applyView, personalFilters, picks, rememberedPicks]);
 
   /**
    * Change the person's own filters together with their values in some Open filters, by filter id; an empty
@@ -202,9 +206,9 @@ export const useDashboardViewFilters = ({
           (next, [id, values]) => setOpenPick(openFilters, next, id, values),
           current
         );
-      return applyView({ personal, picks: withPicks(picks) }, withPicks(chosenView.picks));
+      return applyView({ personal, picks: withPicks(picks) }, withPicks(rememberedPicks));
     },
-    [applyView, chosenView.picks, openFilters, picks]
+    [applyView, openFilters, picks, rememberedPicks]
   );
   const handleFiltersChange = useCallback(
     (personal: TDashboardFilterState[]) => {

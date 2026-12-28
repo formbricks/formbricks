@@ -2,8 +2,8 @@ description: >-
   Conflict (`code: conflict`) — the request clashes with the current state: a chart or dashboard
   name already used in the workspace, a chart already on the page, a dashboard already holding
   its 250 widgets or 50 pages, the last page of a dashboard, a page with no open slot left above
-  its grid's last row, or a dashboard
-  changed since the `expectedUpdatedAt` the caller sent.
+  its grid's last row, a dashboard changed since the `expectedUpdatedAt` the caller sent, or a
+  chart whose type or query was changed while the update was checked.
 headers:
   X-Request-Id:
     required: true

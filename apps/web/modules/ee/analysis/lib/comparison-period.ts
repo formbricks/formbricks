@@ -28,6 +28,14 @@ type TShift = (range: [Date, Date]) => [Date, Date];
 
 const oneYearEarlier: TShift = ([from, to]) => [subYears(from, 1), subYears(to, 1)];
 
+/** All of the month `months` before the one that starts at `from`. */
+const wholeMonthEarlier =
+  (months: number): TShift =>
+  ([from]) => {
+    const earlier = subMonths(from, months);
+    return [earlier, endOfMonth(earlier)];
+  };
+
 /** The same number of calendar days, ending the day before the range starts. */
 const sameLengthBefore: TShift = ([from, to]) => {
   const days = differenceInCalendarDays(to, from) + 1;
@@ -41,7 +49,7 @@ const sameLengthBefore: TShift = ([from, to]) => {
  */
 const CALENDAR_SHIFTS: Partial<Record<TDateRangePreset, TShift>> = {
   "this month": ([from, to]) => [subMonths(from, 1), subMonths(to, 1)],
-  "last month": ([from]) => [subMonths(from, 1), endOfMonth(subMonths(from, 1))],
+  "last month": wholeMonthEarlier(1),
   "this quarter": ([from, to]) => [subQuarters(from, 1), subQuarters(to, 1)],
   "last quarter": ([from]) => {
     const earlier = subQuarters(from, 1);
@@ -98,8 +106,11 @@ export const resolveComparisonPeriods = (
         : [subHours(range[0], 24), new Date(range[0].getTime() - 1)];
     return { current: toInstants(range), earlier: toInstants(earlier) };
   }
-  const calendarShift = CALENDAR_SHIFTS[dateRange.toLowerCase().trim() as TDateRangePreset];
-  const shift = compareWith === "samePeriodLastYear" ? oneYearEarlier : (calendarShift ?? sameLengthBefore);
+  const preset = dateRange.toLowerCase().trim() as TDateRangePreset;
+  // All of February 2029 is compared with all of February 2028, its 29th included.
+  const yearShift = preset === "last month" ? wholeMonthEarlier(12) : oneYearEarlier;
+  const shift =
+    compareWith === "samePeriodLastYear" ? yearShift : (CALENDAR_SHIFTS[preset] ?? sameLengthBefore);
   return { current: toDays(range), earlier: toDays(shift(range)) };
 };
 

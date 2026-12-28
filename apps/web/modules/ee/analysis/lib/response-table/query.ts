@@ -4,7 +4,7 @@ import { EMOTIONS_DIMENSION_ID, SENTIMENT_DIMENSION_ID } from "@/modules/ee/anal
 import { TOPIC_DIMENSION_ID } from "@/modules/ee/analysis/lib/topic-field-definitions";
 
 /**
- * A Response table's own query (ENG-8564, ADR-0119): the one chart type whose stored and public query is not
+ * A Response table's own query (ENG-8564, ADR-0121): the one chart type whose stored and public query is not
  * the Cube query. It names columns and a sort; its `filters` and `timeDimensions` keep the Cube format, so
  * dashboard filters, the dashboard date range and Dashboard Viewer access apply as on every other chart.
  *

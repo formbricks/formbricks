@@ -27,7 +27,7 @@ import {
 } from "./query";
 
 /**
- * The validator of a Response table's query (ENG-8564, ADR-0119): its columns and sort are checked here,
+ * The validator of a Response table's query (ENG-8564, ADR-0121): its columns and sort are checked here,
  * its filters and date range by the chart query validator, in the Cube format they share. Like that one it
  * is pure, returns every problem named by its path and never echoes a value it refuses.
  */

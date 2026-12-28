@@ -9,6 +9,7 @@ import {
 } from "./__mocks__/data-operations-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TChartQuery } from "@formbricks/types/analysis";
+import { acquireInFlightSlot, releaseInFlightSlot } from "@/modules/core/rate-limit/in-flight";
 import { CubeQueryError, executeTenantScopedQuery } from "@/modules/ee/analysis/api/lib/cube-client";
 import type { TResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import { toRowId } from "@/modules/ee/analysis/lib/response-table/row-id";
@@ -127,6 +128,20 @@ describe("a Response table's data (ENG-8564)", () => {
       });
       expect(call.viewerAccess).toBe(viewerAccess);
     }
+  });
+
+  test("holds an in-flight slot for each query, and answers 429 when one is not to be had", async () => {
+    vi.mocked(acquireInFlightSlot).mockClear();
+    vi.mocked(releaseInFlightSlot).mockClear();
+    expect((await run()).status).toBe(200);
+    expect(cubeCalls()).toHaveLength(2);
+    expect(acquireInFlightSlot).toHaveBeenCalledTimes(2);
+    expect(releaseInFlightSlot).toHaveBeenCalledTimes(2);
+
+    vi.mocked(executeTenantScopedQuery).mockClear();
+    vi.mocked(acquireInFlightSlot).mockResolvedValueOnce({ allowed: false });
+    expect((await run()).status).toBe(429);
+    expect(executeTenantScopedQuery).not.toHaveBeenCalled();
   });
 
   test("narrows by the saved filters, the dashboard's picks and its date range on the first step", async () => {

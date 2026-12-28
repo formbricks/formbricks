@@ -43,6 +43,9 @@ const FIELDS_SUBMISSIONS = [
 // to German may see the response but not its score, nor where the score would sort it.
 const HIDDEN_SCORE = 2;
 const FIELDS_KEY = "Area 'region' $1$";
+// A key that holds numbers in some submissions, text in another and nothing in the last.
+const MIXED_KEY = "Seats";
+const MIXED_VALUES = ["9", "n/a", "10"];
 const FIELDS_ANSWER_KINDS = { q_delivery: "choice", q_feat: "multi", q_nps: "number" };
 // The answer-filter benchmark: a large tenant where every submission answers 25 single-select
 // questions, timed with 1 to 25 answer rules (one AnswerFilterN self-join each).
@@ -129,7 +132,9 @@ const printSeedSql = () => {
   const fieldRows = FIELDS_SUBMISSIONS.flatMap(({ nps, delivery, region, features }, index) => {
     const tenant = sqlString(FIELDS_TENANT);
     const submission = sqlString(`${FIELDS_TENANT}-${index}`);
-    const metadata = sqlString(JSON.stringify({ embedded_data: { [FIELDS_KEY]: region } }));
+    const metadata = sqlString(
+      JSON.stringify({ embedded_data: { [FIELDS_KEY]: region, [MIXED_KEY]: MIXED_VALUES[index] } })
+    );
     return [
       `('formbricks', 'q_nps', NULL, 'nps', ${nps}, NULL, ${tenant}, ${submission}, ${metadata}::jsonb, ${sqlString(index === HIDDEN_SCORE ? "fr" : "de")})`,
       ...(delivery
@@ -297,7 +302,7 @@ const checkResponseOrder = async (environment, baseUrl) => {
   }
   pass("a Dashboard Viewer's responses never sort by a score they may not read");
 
-  const embedded = ["sortEmbeddedMissing", "sortEmbeddedNumber", "sortEmbeddedText"];
+  const embedded = ["sortEmbeddedKind", "sortEmbeddedNumber", "sortEmbeddedText"];
   await expectOrder(
     "sorting responses by an embedded key",
     {
@@ -311,7 +316,25 @@ const checkResponseOrder = async (environment, baseUrl) => {
     },
     [1, 0, 2, 3]
   );
-  pass("responses sort by a score their filter left out, and by an embedded key");
+  for (const [direction, expected] of [
+    ["asc", [0, 2, 1, 3]],
+    ["desc", [2, 0, 1, 3]],
+  ]) {
+    await expectOrder(
+      `sorting responses by a key with numbers and text, ${direction}`,
+      {
+        measures: embedded,
+        order: [
+          [embedded[0], "asc"],
+          [embedded[1], direction],
+          [embedded[2], direction],
+        ],
+        filters: [{ member: member("sortKey"), operator: "notEquals", values: [MIXED_KEY] }],
+      },
+      expected
+    );
+  }
+  pass("responses sort by a score their filter left out, and by an embedded key, numbers before text");
 
   const token = createToken(environment, FIELDS_TENANT, { userId: "smoke-user" }, claims);
   const { status, body } = await load(baseUrl, token, {

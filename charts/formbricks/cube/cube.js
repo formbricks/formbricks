@@ -353,7 +353,8 @@ function getSortAccessSql(access) {
  * The members a Response table (ENG-8564) orders its page of response ids by, every query grouped by
  * `responseId`: when the response came in, its highest number answer to the questions named, or its value of
  * one embedded-data key, as a number where it is one and as text. A response without the value comes last either
- * way: its answer reads as past every other in the direction asked, and `sortEmbeddedMissing` is ordered by first.
+ * way: its answer reads as past every other in the direction asked, and `sortEmbeddedKind` is ordered by first:
+ * numbers, then text, then no value. Without it, a descending sort would put text above every number.
  *
  * They are for Formbricks alone: the app's own field list refuses them in a chart, and they cannot be
  * `shown: false`, since Cube refuses a query naming a hidden member outside its development mode.
@@ -371,7 +372,6 @@ function getResponseSortMembers() {
   // `CUBE` stays outside the callback: inside it, Cube renders the cube's name instead of its alias.
   const embeddedValue = (CUBE, FILTER_PARAMS) =>
     `(${CUBE}.metadata->'embedded_data'->>${FILTER_PARAMS.FeedbackRecords.sortKey.filter((key) => `(${key})::text`)})`;
-  const missing = (sql) => `CASE WHEN ${sql} IS NULL THEN 1 ELSE 0 END`;
   const answerOr = (whenMissing) => (CUBE, FILTER_PARAMS) =>
     `COALESCE((SELECT MAX(answer.value_number) FROM feedback_records answer WHERE answer.tenant_id = MAX(${CUBE}.tenant_id) AND answer.submission_id = MAX(${CUBE}.submission_id) AND ${FILTER_PARAMS.FeedbackRecords.sortQuestion.filter((...ids) => `answer.field_id IN (${ids.join(", ")})`)} AND ${FILTER_PARAMS.FeedbackRecords.sortAccess.filter(getSortAccessSql)}), '${whenMissing}')`;
   return {
@@ -387,9 +387,10 @@ function getResponseSortMembers() {
         type: "max",
         sql: (CUBE, FILTER_PARAMS) => `NULLIF(${embeddedValue(CUBE, FILTER_PARAMS)}, '')`,
       },
-      sortEmbeddedMissing: {
+      sortEmbeddedKind: {
         type: "number",
-        sql: (sortEmbeddedText) => missing(sortEmbeddedText),
+        sql: (sortEmbeddedNumber, sortEmbeddedText) =>
+          `CASE WHEN ${sortEmbeddedNumber} IS NOT NULL THEN 0 WHEN ${sortEmbeddedText} IS NOT NULL THEN 1 ELSE 2 END`,
       },
     },
     dimensions: {

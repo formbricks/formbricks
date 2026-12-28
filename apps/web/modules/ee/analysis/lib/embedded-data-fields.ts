@@ -110,7 +110,7 @@ const collectFilterMembers = (filters: unknown, into: Set<string>): void => {
   }
 };
 
-/** The fields a Response table's columns show (ADR-0119). */
+/** The fields a Response table's columns show (ADR-0121). */
 const collectColumnFields = (columns: unknown, into: Set<string>): void => {
   if (!Array.isArray(columns)) return;
   for (const column of columns) {

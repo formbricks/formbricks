@@ -234,7 +234,7 @@ export async function createV3Chart({
   }
 }
 
-/** The chart types that ask more of a query, or, a Response table, another shape (ADR-0119). */
+/** The chart types that ask more of a query, or, a Response table, another shape (ADR-0121). */
 const VALIDATORS: Partial<
   Record<TChartType, typeof validateResponseTableQuery | typeof validateKeyDriversQuery>
 > = {

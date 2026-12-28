@@ -1,6 +1,6 @@
 import type { TChartQuery } from "@formbricks/types/analysis";
 import type { TXlsxCell } from "@/lib/analysis-export/xlsx-writer";
-import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
+import { formatDateTimeForDisplay, formatStoredDateValue } from "@/lib/utils/datetime";
 import { computeBigNumberValue } from "@/modules/ee/analysis/charts/lib/big-number";
 import { isChartResultEmpty } from "@/modules/ee/analysis/charts/lib/chart-emptiness";
 import { formatPeriod } from "@/modules/ee/analysis/charts/lib/comparison-change";
@@ -16,6 +16,7 @@ import { formatTimeBucket, getTimeGranularityFromKey } from "@/modules/ee/analys
 import { COLLECTED_AT_DIMENSION } from "@/modules/ee/analysis/dashboards/lib/dashboard-date-filter";
 import { formatFilterLabels } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-editing";
 import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
+import { toIsoInstant } from "@/modules/ee/analysis/lib/iso-instant";
 import {
   DRIVER_SCORES,
   IMPACT_COLUMN,
@@ -81,7 +82,11 @@ const dimensionCell = (
   if (value === null || value === undefined || value === "") return t("workspace.analysis.charts.no_value");
   const type = getFieldById(key)?.type;
   if (type === "number") return toExactNumberCell(value);
-  const time = type === "time" ? new Date(String(value)) : null;
+  // A date answer is a calendar day: no zone may move it.
+  if (key === "FeedbackRecords.valueDate") {
+    return formatStoredDateValue(String(value).slice(0, 10), locale) ?? String(value);
+  }
+  const time = type === "time" ? new Date(toIsoInstant(String(value))) : null;
   if (time && !Number.isNaN(time.getTime())) {
     return formatDateTimeForDisplay(time, locale, { dateStyle: "medium", timeStyle: "short", timeZone });
   }

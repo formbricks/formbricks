@@ -74,6 +74,13 @@ describe("same period last year", () => {
     expect(days(preset, "samePeriodLastYear")?.[1]).toBe(earlier);
   });
 
+  test("compares a whole February with the whole one of a leap year", () => {
+    expect(days("last month", "samePeriodLastYear", at("2029-03-10T12:00:00Z"))).toEqual([
+      "2029-02-01 – 2029-02-28",
+      "2028-02-01 – 2028-02-29",
+    ]);
+  });
+
   test("reads 29 February as 28 February in a year without one", () => {
     expect(days(["2028-02-29", "2028-02-29"], "samePeriodLastYear")?.[1]).toBe("2027-02-28 – 2027-02-28");
   });

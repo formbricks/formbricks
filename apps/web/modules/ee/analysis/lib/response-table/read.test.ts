@@ -84,7 +84,7 @@ describe("buildResponsePageQuery", () => {
   test("sorts embedded data as numbers first, then as text, by the key it was collected under", () => {
     const query = build({ columnId: "region", direction: "asc" });
     expect(query.order).toEqual([
-      [M("sortEmbeddedMissing"), "asc"],
+      [M("sortEmbeddedKind"), "asc"],
       [M("sortEmbeddedNumber"), "asc"],
       [M("sortEmbeddedText"), "asc"],
       [M("responseId"), "asc"],

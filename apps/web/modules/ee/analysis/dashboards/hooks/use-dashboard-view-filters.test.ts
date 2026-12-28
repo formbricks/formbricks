@@ -209,6 +209,25 @@ describe("useDashboardViewFilters", () => {
       expect(new URLSearchParams(url.split("?")[1]).get("open[a]")).toBe("billing");
     });
 
+    test("taking off a shared link's last filter shows none, not the reader's older picks", () => {
+      const { result, rerender } = setup({
+        search: "filter[f1]=equals:FeedbackRecords.sourceName&picks[f1]=x",
+        openFilters: [open("a", ["slow"])],
+        storedOpenPicks: { a: ["mine"] },
+      });
+      const defaults = { field: "FeedbackRecords.valueText", operator: "contains", values: ["slow"] };
+      act(() => result.current.handleFiltersChange([]));
+      const url = String(vi.mocked(window.history.pushState).mock.lastCall?.[2]);
+      expect(url).toBe("/workspaces/w1/dashboards/d1");
+      vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as never);
+      rerender();
+      expect(result.current.filters).toEqual([defaults]);
+      // They are still remembered for the next visit.
+      expect(writeStoredOpenPicks).toHaveBeenLastCalledWith("d1", { a: ["mine"] });
+      act(() => result.current.handleFiltersChange([filter("city")]));
+      expect(writeStoredOpenPicks).toHaveBeenLastCalledWith("d1", { a: ["mine"] });
+    });
+
     test("says so when a new pin pushes out the last of the person's own filters", () => {
       const full = Array.from({ length: MAX_DASHBOARD_FILTERS }, (_, index) => open(`o${index}`, ["x"]));
       const { result } = setup({ openFilters: full });

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { TChartQuery } from "@formbricks/types/analysis";
+import { toIsoInstant } from "@/modules/ee/analysis/lib/iso-instant";
 import { EMOTIONS_DIMENSION_ID } from "@/modules/ee/analysis/lib/schema-definition";
 import { TOPIC_DIMENSION_ID } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
@@ -12,7 +13,7 @@ import {
 } from "./query";
 
 /**
- * Reads a Response table in two steps (ENG-8564, ADR-0119): a page of response ids, narrowed by the table's
+ * Reads a Response table in two steps (ENG-8564, ADR-0121): a page of response ids, narrowed by the table's
  * filters and date range and sorted by Cube, then every record of those responses, pivoted into one row
  * each. The filters choose responses, so they are not repeated on the second step: a response that matches
  * by its comment shows its score too. A Topic column reads its records' topics in a query of its own.
@@ -78,12 +79,12 @@ const planSort = (
   if (key === undefined) return NEWEST_FIRST;
   return {
     measures: [
-      "FeedbackRecords.sortEmbeddedMissing",
+      "FeedbackRecords.sortEmbeddedKind",
       "FeedbackRecords.sortEmbeddedNumber",
       "FeedbackRecords.sortEmbeddedText",
     ],
     order: [
-      ["FeedbackRecords.sortEmbeddedMissing", "asc"],
+      ["FeedbackRecords.sortEmbeddedKind", "asc"],
       ["FeedbackRecords.sortEmbeddedNumber", direction],
       ["FeedbackRecords.sortEmbeddedText", direction],
     ],
@@ -253,9 +254,6 @@ const answerCell = (
       return answers.map((record) => answerValue(record, answerType));
     })
   );
-
-/** Cube writes instants in UTC without saying so. */
-const toIsoInstant = (value: string): string => (/(?:Z|[+-]\d\d:?\d\d)$/.test(value) ? value : `${value}Z`);
 
 const fieldCell = (field: string, records: readonly TChartDataRow[]): TCell => {
   const values = records.map((record) => textOf(record[field]));

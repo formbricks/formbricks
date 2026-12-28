@@ -44,16 +44,15 @@ import {
   ChartQueryRefusedError,
   cubeFailure,
   getOrganizationReportingTimeZone,
+  holdChartQuerySlot,
   validatePicks,
-  withChartQuerySlot,
 } from "./query-run";
 import type { TV3ChartData, TV3ResponseTable } from "./resources";
 
 /**
- * A Response table's read (ENG-8564, ADR-0119), the counterpart of the one Cube query every other chart runs
+ * A Response table's read (ENG-8564, ADR-0121), the counterpart of the one Cube query every other chart runs
  * (`runV3ChartQuery`, which has checked the caller and hands over here). Same order: validate the query, the
- * date range and the picks, apply them, run. All reads of a page hold one in-flight slot
- * together.
+ * date range and the picks, apply them, run. Each query holds an in-flight slot of its own.
  */
 
 /** Which rows of a table a read asks for: another order than the saved one, and the page to start from. */
@@ -61,12 +60,18 @@ export type TResponseTablePaging = { sort?: unknown; cursor?: string };
 
 /**
  * A table read in one go, up to `maxResponses`, for a download. It takes far more queries than a page, so
- * each holds a slot of its own, waiting for one through `holdSlot`, which throws
- * `ChartQueryRefusedError` when it gives up.
+ * each waits for its slot through `holdSlot`, which throws `ChartQueryRefusedError` when it gives up.
  */
 export type TWholeResponseTable = {
   maxResponses: number;
   holdSlot: <T>(context: TV3ChartOperationContext, query: () => Promise<T>) => Promise<T>;
+};
+
+/** A slot for one query of a page, which is refused at once when every slot is taken. */
+const holdPageSlot: TWholeResponseTable["holdSlot"] = async (context, query) => {
+  const held = await holdChartQuerySlot(context, query);
+  if ("refused" in held) throw new ChartQueryRefusedError(held.refused);
+  return held.value;
 };
 
 /** A table's data as this read hands it over: a whole table that was cut also says how many responses match. */
@@ -202,6 +207,22 @@ export const answerEmptyResponseTable = async ({
   return successResponse(respond(data), { requestId: context.requestId });
 };
 
+/** The saved table under the dashboard's picks and date range. */
+const narrowTable = (
+  query: TResponseTableQuery,
+  picks: readonly TCubeFilter[],
+  dateFilter: TDashboardDateFilter | null
+): TResponseTableQuery => {
+  const { timeDimensions } = applyDashboardDateFilter(toFilterOnlyChartQuery(query), dateFilter);
+  const filters = [...(query.filters ?? []), ...picks];
+  return {
+    columns: query.columns,
+    ...(filters.length > 0 ? { filters } : {}),
+    ...(timeDimensions && timeDimensions.length > 0 ? { timeDimensions } : {}),
+    ...(query.sort ? { sort: query.sort } : {}),
+  };
+};
+
 export const runV3ResponseTable = async ({
   access,
   datasetId,
@@ -238,14 +259,7 @@ export const runV3ResponseTable = async ({
   const actor = getV3AuthorizationActor(context.authentication);
   if (!actor) return problemUnauthorized(context.requestId, "Not authenticated", context.instance);
 
-  const { timeDimensions } = applyDashboardDateFilter(toFilterOnlyChartQuery(validated.query), dateFilter);
-  const filters = [...(validated.query.filters ?? []), ...picks.filters];
-  const narrowed: TResponseTableQuery = {
-    columns: validated.query.columns,
-    ...(filters.length > 0 ? { filters } : {}),
-    ...(timeDimensions && timeDimensions.length > 0 ? { timeDimensions } : {}),
-    ...(validated.query.sort ? { sort: validated.query.sort } : {}),
-  };
+  const narrowed = narrowTable(validated.query, picks.filters, dateFilter);
   const page = checkPaging(paging, narrowed);
   if (!page.ok) return refuseChartQuery(page.issues, context, PAGING_NOT_VALID);
   const runnable: TResponseTableQuery = { ...narrowed, ...(page.sort ? { sort: page.sort } : {}) };
@@ -263,34 +277,33 @@ export const runV3ResponseTable = async ({
       viewerAccess,
     });
 
-  const read = async (): Promise<Response> => {
-    try {
-      const runOne: typeof run = whole ? (cubeQuery) => whole.holdSlot(context, () => run(cubeQuery)) : run;
-      const table = await readResponseTablePage({
-        query: runnable,
-        offset: page.offset,
-        limit: whole?.maxResponses ?? RESPONSE_TABLE_PAGE_SIZE,
-        embeddedKeys: embeddedKeysOf(dataset),
-        run: runOne,
+  const holdSlot = whole?.holdSlot ?? holdPageSlot;
+  const runOne: typeof run = (cubeQuery) => holdSlot(context, () => run(cubeQuery));
+
+  try {
+    const table = await readResponseTablePage({
+      query: runnable,
+      offset: page.offset,
+      limit: whole?.maxResponses ?? RESPONSE_TABLE_PAGE_SIZE,
+      embeddedKeys: embeddedKeysOf(dataset),
+      run: runOne,
+    });
+    const data = toResponseTableData(runnable, table, {
+      datasetId,
+      dataset,
+      offset: page.offset,
+      timeZone,
+    });
+    if (whole && data.table && table.hasMore) {
+      const totalResponses = await countResponses(runnable, runOne);
+      return successResponse(respond({ ...data, table: { ...data.table, totalResponses } }), {
+        requestId: context.requestId,
       });
-      const data = toResponseTableData(runnable, table, {
-        datasetId,
-        dataset,
-        offset: page.offset,
-        timeZone,
-      });
-      if (whole && data.table && table.hasMore) {
-        const totalResponses = await countResponses(runnable, runOne);
-        return successResponse(respond({ ...data, table: { ...data.table, totalResponses } }), {
-          requestId: context.requestId,
-        });
-      }
-      return successResponse(respond(data), { requestId: context.requestId });
-    } catch (error) {
-      if (error instanceof CubeQueryError) return cubeFailure(error, context);
-      if (error instanceof ChartQueryRefusedError) return error.response;
-      throw error;
     }
-  };
-  return whole ? read() : withChartQuerySlot(context, read);
+    return successResponse(respond(data), { requestId: context.requestId });
+  } catch (error) {
+    if (error instanceof CubeQueryError) return cubeFailure(error, context);
+    if (error instanceof ChartQueryRefusedError) return error.response;
+    throw error;
+  }
 };

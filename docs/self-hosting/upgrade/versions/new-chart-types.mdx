@@ -43,4 +43,5 @@ Charts that use the new NPS and CSAT percentages can stay: they show an error in
 the next upgrade.
 
 Open filters and comparisons need no cleanup: the previous version ignores them, and they are back after the next upgrade.
-Only a big number that someone edits in the previous version loses its comparison.
+The previous version refuses to save changes to a big number that has a comparison (`Unrecognized key: "compareWith"`). To
+edit one there, turn its comparison off in 6.4 before you roll back.

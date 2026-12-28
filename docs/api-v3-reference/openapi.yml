@@ -25371,7 +25371,7 @@ components:
     ResponseTableQuery:
       type: object
       description: |-
-        What a `response_table` chart shows: one row per response, with the columns named here (ADR 0119). It has its own shape because a chart query groups and counts, while a Response table lists responses. Filters and the date range choose the responses: a response is listed when one of its records matches, and its row then shows all of its columns, not only the matching cell.
+        What a `response_table` chart shows: one row per response, with the columns named here (ADR 0121). It has its own shape because a chart query groups and counts, while a Response table lists responses. Filters and the date range choose the responses: a response is listed when one of its records matches, and its row then shows all of its columns, not only the matching cell.
 
         Refused with **422** (`invalid_params` names each problem): more than 15 columns, a repeated column id, a field that is not a Response table column, a question the Feedback Dataset does not have or of another answer type than its column, more than 25 questions in one column, a sort by a column that is not sortable, and every filter or date range a chart query would refuse.
       required:
@@ -32343,7 +32343,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     V3DashboardsConflict:
-      description: 'Conflict (`code: conflict`) — the request clashes with the current state: a chart or dashboard name already used in the workspace, a chart already on the page, a dashboard already holding its 250 widgets or 50 pages, the last page of a dashboard, a page with no open slot left above its grid''s last row, or a dashboard changed since the `expectedUpdatedAt` the caller sent.'
+      description: 'Conflict (`code: conflict`) — the request clashes with the current state: a chart or dashboard name already used in the workspace, a chart already on the page, a dashboard already holding its 250 widgets or 50 pages, the last page of a dashboard, a page with no open slot left above its grid''s last row, a dashboard changed since the `expectedUpdatedAt` the caller sent, or a chart whose type or query was changed while the update was checked.'
       headers:
         X-Request-Id:
           required: true

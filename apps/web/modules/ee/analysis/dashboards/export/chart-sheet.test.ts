@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { buildExportContext } from "./__fixtures__/context";
 import { buildChartSheet } from "./chart-sheet";
 import type { TExportChart, TExportChartData } from "./types";
@@ -65,6 +65,29 @@ describe("buildChartSheet", () => {
     expect(sheet.rows[0]).toEqual(["Very positive", 33.33, 12]);
     expect(sheet.rows[1].slice(1)).toEqual([null, 0]);
     expect(sheet.rows[1][0]).toBeTruthy();
+  });
+
+  test("a date answer keeps its day and an instant is read as UTC, whatever zone the server is in", () => {
+    const [day, instant] = ["FeedbackRecords.valueDate", "FeedbackRecords.collectedAt"];
+    try {
+      for (const zone of ["UTC", "Asia/Tokyo", "America/Los_Angeles"]) {
+        vi.stubEnv("TZ", zone);
+        const sheet = sheetOf({
+          query: { measures: ["FeedbackRecords.count"], dimensions: [day, instant] },
+          // As Cube writes them: without a zone.
+          rows: [
+            {
+              [day]: "2026-03-05T00:00:00.000",
+              [instant]: "2026-12-02T02:30:00.000",
+              "FeedbackRecords.count": "1",
+            },
+          ],
+        });
+        expect(sheet.rows[0].slice(0, 2).map(plain)).toEqual(["Mar 5, 2026", "Dec 1, 2026, 9:30 PM"]);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test("reads time buckets as the days Cube cut them in, not as instants", () => {
