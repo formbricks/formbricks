@@ -82,7 +82,9 @@ const fetchWithSecret = async (
   if (!continuation && isStillHeld) write(surveyId, null);
   // A Restart goes on with the same secret: the ended response no longer has it.
   const secret = continuation && key ? getSecret(key) : answer.data.secret;
-  return secret ? ok({ ...survey.data, [OPENS_WITH]: { secret, continuation } }) : survey;
+  return typeof secret === "string" && secret
+    ? ok({ ...survey.data, [OPENS_WITH]: { secret, continuation } })
+    : survey;
 };
 
 const extendSurveyProps = (props: TSurveyProps, survey: TOpeningSurvey): TSurveyProps => {

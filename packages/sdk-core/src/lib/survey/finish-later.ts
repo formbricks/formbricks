@@ -55,8 +55,8 @@ export interface TContinuation {
 interface TContinuationAnswer {
   /** `null` when there is nothing to continue. */
   continuation: TContinuation | null;
-  /** For the next response's key, when it was asked for and there is nothing to continue. */
-  secret?: string;
+  /** Unchecked: for the next response's key, when it was asked for and there is nothing to continue. */
+  secret?: unknown;
 }
 
 /** The one call for the earlier answers. The key goes in the body. */
@@ -76,7 +76,7 @@ export const fetchContinuation = async (
   try {
     const { data } = JSON.parse(response.body) as { data?: Record<string, unknown> };
     if (data?.continuedResponse === null) {
-      return ok({ continuation: null, ...(typeof data.secret === "string" && { secret: data.secret }) });
+      return ok({ continuation: null, secret: data.secret });
     }
     if (isRecord(data?.continuedResponse) && isRecord(data.embeddedData)) {
       const { continuedResponse, embeddedData } = data;
