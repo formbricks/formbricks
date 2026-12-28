@@ -1,6 +1,7 @@
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TBaseFilters } from "@formbricks/types/segment";
 import type { TV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
+import type { ProblemBody } from "@/app/api/v3/lib/problem-response";
 import type { TV3SegmentResource } from "@/app/api/v3/segments/serializers";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import type { TSegmentWithDirectory } from "@/modules/ee/contacts/segments/lib/segments";
@@ -84,5 +85,5 @@ export const segmentResource: TV3SegmentResource = {
 
 export const problem = async (response: Response) => ({
   status: response.status,
-  body: await response.json(),
+  body: (await response.json()) as ProblemBody,
 });

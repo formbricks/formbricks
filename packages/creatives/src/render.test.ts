@@ -1,5 +1,5 @@
-import { PHONE, buttonRule, shadowOf, styleText } from "./__mocks__/render-setup";
-import { describe, expect, test, vi } from "vitest";
+import { PHONE, buttonRule, mockOnClick, shadowOf, styleText } from "./__mocks__/render-setup";
+import { describe, expect, test } from "vitest";
 import { render } from "./render";
 import { DEFAULT_CREATIVE_STYLE } from "./style";
 import type { TCreativeStyle, TFeedbackButtonView } from "./types";
@@ -39,7 +39,7 @@ const STYLE: TCreativeStyle = {
 
 describe("render", () => {
   test("draws a feedback button into its own shadow root on the page", () => {
-    const host = render(feedbackButton(), { onClick: vi.fn() });
+    const host = render(feedbackButton(), { onClick: mockOnClick() });
 
     expect(host.isConnected).toBe(true);
     expect(host.getAttribute("data-formbricks-creative")).toBe("creative-1");
@@ -50,20 +50,20 @@ describe("render", () => {
   });
 
   test("starts the shadow root from a full reset so the page's styles don't reach in", () => {
-    const host = render(feedbackButton(), { onClick: vi.fn() });
+    const host = render(feedbackButton(), { onClick: mockOnClick() });
 
     expect(styleText(host)).toMatch(/^:host\s*\{\s*all:\s*initial;?\s*\}/);
   });
 
   test("sizes everything in px, never in units that follow the host page's root font", () => {
-    const host = render(feedbackButton(), { onClick: vi.fn() });
+    const host = render(feedbackButton(), { onClick: mockOnClick() });
 
     expect(styleText(host)).not.toMatch(/\d(r?em|vw|vh)\b/);
     expect(buttonRule(host).fontSize).toBe("14px");
   });
 
   test("opens its Destination when pressed", () => {
-    const onClick = vi.fn();
+    const onClick = mockOnClick();
     const host = render(feedbackButton(), { onClick });
 
     shadowOf(host).querySelector("button")?.click();
@@ -72,7 +72,7 @@ describe("render", () => {
   });
 
   test("is reachable and visibly focused from the keyboard", () => {
-    const host = render(feedbackButton(), { onClick: vi.fn() });
+    const host = render(feedbackButton(), { onClick: mockOnClick() });
     const button = shadowOf(host).querySelector("button");
 
     button?.focus();
@@ -82,7 +82,7 @@ describe("render", () => {
   });
 
   test("carries the page's CSP nonce on its style element", () => {
-    const host = render(feedbackButton(), { onClick: vi.fn(), nonce: "abc123" });
+    const host = render(feedbackButton(), { onClick: mockOnClick(), nonce: "abc123" });
 
     expect(shadowOf(host).querySelector("style")?.getAttribute("nonce")).toBe("abc123");
   });
@@ -101,7 +101,7 @@ describe("render", () => {
       offset: number
     ): { area: CSSStyleDeclaration; spacers: string[] } => {
       const host = render(feedbackButton({ position: { desktop: { edge, offset }, phone: null } }), {
-        onClick: vi.fn(),
+        onClick: mockOnClick(),
       });
       return {
         area: buttonRule(host, undefined, AREA),
@@ -138,7 +138,7 @@ describe("render", () => {
     });
 
     test("spacers grow equally and take the room the button leaves", () => {
-      const host = render(feedbackButton(), { onClick: vi.fn() });
+      const host = render(feedbackButton(), { onClick: mockOnClick() });
 
       for (const spacer of [BEFORE, AFTER]) {
         expect(buttonRule(host, undefined, spacer).content).toBe('""');
@@ -159,7 +159,7 @@ describe("render", () => {
     test("leaves the page around the button clickable", () => {
       expect(placedAt("right", 50).area.pointerEvents).toBe("none");
       // The button gets clicks back from its reset (`pointer-events` is initially `auto`).
-      expect(styleText(render(feedbackButton(), { onClick: vi.fn() }))).toMatch(
+      expect(styleText(render(feedbackButton(), { onClick: mockOnClick() }))).toMatch(
         /\.fb-creative-button\{all:initial;/
       );
     });
@@ -169,7 +169,7 @@ describe("render", () => {
         feedbackButton({
           position: { desktop: { edge: "right", offset: 30 }, phone: { edge: "bottom", offset: 80 } },
         }),
-        { onClick: vi.fn() }
+        { onClick: mockOnClick() }
       );
       const phone = buttonRule(host, PHONE, AREA);
 
@@ -182,14 +182,14 @@ describe("render", () => {
   });
 
   test("keeps its desktop position on phones when it has no phone position", () => {
-    const host = render(feedbackButton(), { onClick: vi.fn() });
+    const host = render(feedbackButton(), { onClick: mockOnClick() });
 
     expect(styleText(host)).not.toContain("@media");
   });
 
   describe("look (ENG-3998)", () => {
     test("draws the computed light look", () => {
-      const rule = buttonRule(render(feedbackButton({ style: STYLE }), { onClick: vi.fn() }));
+      const rule = buttonRule(render(feedbackButton({ style: STYLE }), { onClick: mockOnClick() }));
 
       expect(rule.color).toBe("rgb(255, 255, 255)");
       expect(rule.background).toBe("rgb(11, 83, 148)");
@@ -200,7 +200,7 @@ describe("render", () => {
     });
 
     test("switches to the dark colours when the visitor's appearance is dark", () => {
-      const host = render(feedbackButton({ style: STYLE }), { onClick: vi.fn(), appearance: "dark" });
+      const host = render(feedbackButton({ style: STYLE }), { onClick: mockOnClick(), appearance: "dark" });
       const dark = buttonRule(host, undefined, DARK);
 
       expect(shadowOf(host).querySelector("button")?.getAttribute("data-appearance")).toBe("dark");
@@ -210,13 +210,13 @@ describe("render", () => {
     });
 
     test("stays light by default", () => {
-      const host = render(feedbackButton({ style: STYLE }), { onClick: vi.fn() });
+      const host = render(feedbackButton({ style: STYLE }), { onClick: mockOnClick() });
 
       expect(shadowOf(host).querySelector("button")?.getAttribute("data-appearance")).toBe("light");
     });
 
     test("uses its phone size below 768 px", () => {
-      const phone = buttonRule(render(feedbackButton({ style: STYLE }), { onClick: vi.fn() }), PHONE);
+      const phone = buttonRule(render(feedbackButton({ style: STYLE }), { onClick: mockOnClick() }), PHONE);
 
       expect(phone.fontSize).toBe("13px");
       expect(phone.padding).toBe("12px 6px");
@@ -228,7 +228,7 @@ describe("render", () => {
           style: STYLE,
           position: { desktop: { edge: "right", offset: 30 }, phone: { edge: "bottom", offset: 80 } },
         }),
-        { onClick: vi.fn(), device: "phone" }
+        { onClick: mockOnClick(), device: "phone" }
       );
       const rule = buttonRule(host);
 
@@ -240,14 +240,16 @@ describe("render", () => {
     });
 
     test("renders in the survey font unless Page font is on", () => {
-      const host = render(feedbackButton({ style: STYLE }), { onClick: vi.fn() });
+      const host = render(feedbackButton({ style: STYLE }), { onClick: mockOnClick() });
 
       expect(buttonRule(host).fontFamily).toContain("Inter");
       expect(styleText(host)).not.toContain("font-family:inherit");
     });
 
     test("inherits the host page's font with Page font on", () => {
-      const host = render(feedbackButton({ style: { ...STYLE, pageFont: true } }), { onClick: vi.fn() });
+      const host = render(feedbackButton({ style: { ...STYLE, pageFont: true } }), {
+        onClick: mockOnClick(),
+      });
 
       expect(styleText(host)).toMatch(/^:host\{all:initial;font-family:inherit\}/);
       expect(buttonRule(host).fontFamily).toBe("inherit");
@@ -259,7 +261,7 @@ describe("render", () => {
         dark: "@layer fb-survey-dark{.fb-creative-button[data-appearance=dark]{color:#fff!important}}",
       };
       const text = styleText(
-        render(feedbackButton({ style: { ...STYLE, customCss } }), { onClick: vi.fn() })
+        render(feedbackButton({ style: { ...STYLE, customCss } }), { onClick: mockOnClick() })
       );
 
       expect(text.endsWith(`@layer fb-survey-dark,fb-survey;${customCss.light}${customCss.dark}`)).toBe(true);
@@ -270,14 +272,14 @@ describe("render", () => {
     const root = document.createElement("section");
     document.body.append(root);
 
-    const host = render(feedbackButton(), { onClick: vi.fn(), root });
+    const host = render(feedbackButton(), { onClick: mockOnClick(), root });
 
     expect(host.parentElement).toBe(root);
   });
 
   describe("final look (ENG-3578)", () => {
     test("is one real button in the page's tab order, named by its label, with no close control", () => {
-      const host = render(feedbackButton({ icon: "sparkles" }), { onClick: vi.fn() });
+      const host = render(feedbackButton({ icon: "sparkles" }), { onClick: mockOnClick() });
       const controls = shadowOf(host).querySelectorAll("button, a, [tabindex], [role=button]");
       const button = shadowOf(host).querySelector("button");
 
@@ -290,7 +292,7 @@ describe("render", () => {
     });
 
     test("draws its icon before the label, hidden from screen readers so the label alone names it", () => {
-      const host = render(feedbackButton({ icon: "megaphone" }), { onClick: vi.fn() });
+      const host = render(feedbackButton({ icon: "megaphone" }), { onClick: mockOnClick() });
       const button = shadowOf(host).querySelector("button");
       const icon = button?.firstElementChild;
 
@@ -303,11 +305,11 @@ describe("render", () => {
 
     test("draws every icon of the editor's set, and none without one", () => {
       for (const icon of ["messageSquare", "messageCircle", "megaphone", "sparkles"] as const) {
-        const host = render(feedbackButton({ icon }), { onClick: vi.fn() });
+        const host = render(feedbackButton({ icon }), { onClick: mockOnClick() });
         expect(shadowOf(host).querySelector("svg path")?.getAttribute("d")).toMatch(/^M/);
       }
 
-      const plain = render(feedbackButton({ icon: null }), { onClick: vi.fn() });
+      const plain = render(feedbackButton({ icon: null }), { onClick: mockOnClick() });
       expect(shadowOf(plain).querySelector("svg")).toBeNull();
     });
 
@@ -319,7 +321,7 @@ describe("render", () => {
         phone: { ...STYLE.element.phone, fontSize: 21 },
       };
       const host = render(feedbackButton({ icon: "megaphone", style: { ...STYLE, element } }), {
-        onClick: vi.fn(),
+        onClick: mockOnClick(),
       });
 
       expect(buttonRule(host).display).toBe("flex");
@@ -337,7 +339,7 @@ describe("render", () => {
           icon: "megaphone",
           position: { desktop: { edge: "left", offset: 60 }, phone: { edge: "bottom", offset: 50 } },
         }),
-        { onClick: vi.fn() }
+        { onClick: mockOnClick() }
       );
 
       expect(buttonRule(host).writingMode).toBe("vertical-rl");
@@ -350,7 +352,7 @@ describe("render", () => {
     });
 
     test("shows a focus ring in two of its own colours, so one of them stands out on any page", () => {
-      const host = render(feedbackButton({ style: STYLE }), { onClick: vi.fn() });
+      const host = render(feedbackButton({ style: STYLE }), { onClick: mockOnClick() });
       const focused = buttonRule(host, undefined, ".fb-creative-button:focus-visible");
       const darkFocused = buttonRule(
         host,
@@ -366,7 +368,7 @@ describe("render", () => {
     });
 
     test("fades a little on hover, like the survey button, and a little more while pressed", () => {
-      const host = render(feedbackButton(), { onClick: vi.fn() });
+      const host = render(feedbackButton(), { onClick: mockOnClick() });
 
       expect(buttonRule(host, undefined, ".fb-creative-button:hover").opacity).toBe("0.9");
       expect(buttonRule(host, undefined, ".fb-creative-button:active").opacity).toBe("0.8");

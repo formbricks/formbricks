@@ -272,11 +272,11 @@ function getCyclicFlowEdges(documentBlocks: TV3SurveyDocument["blocks"]): Map<st
   });
 
   // Tarjan's strongly connected components: an edge lies on a loop exactly when both ends share one.
-  const order: number[] = new Array(blocks.length).fill(-1);
-  const low: number[] = new Array(blocks.length).fill(0);
-  const component: number[] = new Array(blocks.length).fill(-1);
+  const order = new Array<number>(blocks.length).fill(-1);
+  const low = new Array<number>(blocks.length).fill(0);
+  const component = new Array<number>(blocks.length).fill(-1);
   const stack: number[] = [];
-  const onStack: boolean[] = new Array(blocks.length).fill(false);
+  const onStack = new Array<boolean>(blocks.length).fill(false);
   let visited = 0;
   let components = 0;
 
@@ -426,7 +426,7 @@ export function getV3SurveyStartLogicInvalidParams(
   const embeddedFields = getDocumentTypedFields(document, storedEmbeddedFields);
   return validateStartLogic({ ...document, embeddedFields }).map((issue) => {
     const name = issue.path.join(".");
-    const missing = issue.code === "custom" ? issue.params?.missingLogicDestination : undefined;
+    const missing: unknown = issue.code === "custom" ? issue.params?.missingLogicDestination : undefined;
     const target = getStartLogicActionTarget(document, issue.path);
     if (missing === "jump" && target?.objective === "jumpToBlock") {
       return {

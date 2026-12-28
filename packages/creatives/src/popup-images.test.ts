@@ -13,7 +13,7 @@ class FakeImage {
   }
 }
 
-const settled = vi.fn();
+const settled = vi.fn<() => void>();
 
 beforeEach(() => {
   vi.useFakeTimers();

@@ -30,6 +30,7 @@ import {
   resolveRespondentCustomCss,
 } from "@/modules/survey/link/lib/respondent-custom-css";
 import {
+  type TStoredKitLook,
   buildAppSurvey,
   getInteractionRefresh,
   liveAppSurveyWhere,
@@ -71,7 +72,10 @@ export const workspaceSettingsSelect = {
 
 /** The `workspace` the SDK payloads carry, with the compiled workspace CSS when there is any. */
 export const buildWorkspaceSettings = (
-  workspace: Prisma.WorkspaceGetPayload<{ select: typeof workspaceSettingsSelect }>,
+  workspace: Omit<
+    Prisma.WorkspaceGetPayload<{ select: typeof workspaceSettingsSelect }>,
+    "defaultBrandKit"
+  > & { defaultBrandKit: TStoredKitLook },
   customCss: TRespondentCustomCss["workspace"]
 ): TJsWorkspaceStateWorkspaceSetting => ({
   id: workspace.id,
@@ -160,6 +164,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
     if (!workspaceData) {
       throw new ResourceNotFoundError("workspace", workspaceId);
     }
+    const defaultBrandKit: TStoredKitLook = workspaceData.defaultBrandKit;
 
     // Creatives reach sites only while the licence includes them (ENG-6602); nothing is written either
     // way, so ones that were Active show again by themselves once it does. The licence read is cached,
@@ -171,7 +176,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
           await withUpcomingCreatives(workspaceData.id, workspaceData.creatives, now),
           {
             publicDomain: getPublicDomain(),
-            defaultKitStyling: workspaceData.defaultBrandKit.styling,
+            defaultKitStyling: defaultBrandKit.styling,
           }
         )
       : [];
@@ -198,8 +203,8 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
     // survey's own in the survey, only while its style overrides apply (ENG-3723); and, for a survey on
     // another brand kit, that kit's in the survey (`brandKitCustomCss`, ADR-0067).
     const customCss = await resolveRespondentCustomCss({
-      workspaceCustomCss: workspaceData.defaultBrandKit.customCss,
-      allowStyleOverwrite: workspaceData.defaultBrandKit.styling?.allowStyleOverwrite,
+      workspaceCustomCss: defaultBrandKit.customCss,
+      allowStyleOverwrite: defaultBrandKit.styling?.allowStyleOverwrite,
       ...toRespondentCssInputs(appSurveys, workspaceData.defaultBrandKitId),
     });
 

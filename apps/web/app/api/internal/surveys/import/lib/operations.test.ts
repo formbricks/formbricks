@@ -73,8 +73,9 @@ describe("streamSurveyImport", () => {
 
     test("stops reading for a client that left, answers 499 and logs no failure", async () => {
       const client = new AbortController();
-      mocks.applyRateLimit.mockImplementationOnce(async () => {
+      mocks.applyRateLimit.mockImplementationOnce(() => {
         client.abort();
+        return Promise.resolve();
       });
 
       const response = await call(client.signal);
@@ -149,9 +150,9 @@ describe("streamSurveyImport", () => {
         usesAI: false,
         rateLimit: null,
         prepare: (input) => input,
-        run: async ({ onProgress }) => {
+        run: ({ onProgress }) => {
           onProgress("assembling");
-          return importResult;
+          return Promise.resolve(importResult);
         },
       };
 
@@ -178,7 +179,7 @@ describe("streamSurveyImport", () => {
 
     test("gives a lane that uses no AI its deadline unscaled by AI_TIMEOUT_MULTIPLIER", async () => {
       aiTimeoutEnv.multiplier = 3;
-      const run = vi.fn(async () => importResult);
+      const run = vi.fn(() => Promise.resolve(importResult));
       const response = await runSurveyImportLane({
         req: new Request("http://localhost/api/internal/surveys/import/stream", { method: "POST" }),
         authentication: { user: { id: "user_1" } } as never,
@@ -205,14 +206,16 @@ describe("streamSurveyImport", () => {
           kind: "formbricks",
           usesAI: false,
           rateLimit: null,
-          prepare: async () => {
-            throw new SurveyImportInputError(
-              [{ name: "file.formbricks.format", reason: "Too new", identifier: "2" }],
-              "The Formbricks file was written by a newer version of Formbricks.",
-              "formbricks_file_too_new"
+          prepare: () => {
+            return Promise.reject(
+              new SurveyImportInputError(
+                [{ name: "file.formbricks.format", reason: "Too new", identifier: "2" }],
+                "The Formbricks file was written by a newer version of Formbricks.",
+                "formbricks_file_too_new"
+              )
             );
           },
-          run: async () => importResult,
+          run: () => Promise.resolve(importResult),
         },
         input: "file",
         fileBytes: 4,

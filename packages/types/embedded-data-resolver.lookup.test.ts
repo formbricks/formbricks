@@ -5,6 +5,7 @@ import {
   type TClientEmbeddedValueResponse,
   type TLinkedEmbeddedField,
   type TReservedFieldCatalogEntry,
+  type TServerReservedFieldCatalogEntry,
   buildEmbeddedLookup,
   dropShadowedReservedEntries,
   isEndingReadableEntry,
@@ -327,9 +328,9 @@ describe("projectEndingReservedValues", () => {
   test("reads through readOnEnding and never invokes a server accessor", () => {
     // The full server accessor reads a persisted response this side does not have; only the
     // ending accessor, fed the acknowledged id, may run.
-    const read = vi.fn(() => "server value");
-    const readOnEnding = vi.fn((r: { id: string }) => r.id);
-    const plainServerRead = vi.fn(() => "never");
+    const read = vi.fn<TServerReservedFieldCatalogEntry["read"]>(() => "server value");
+    const readOnEnding = vi.fn<NonNullable<TServerReservedFieldCatalogEntry["readOnEnding"]>>((r) => r.id);
+    const plainServerRead = vi.fn<TServerReservedFieldCatalogEntry["read"]>(() => "never");
 
     const projected = projectEndingReservedValues(
       [

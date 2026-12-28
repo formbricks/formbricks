@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
@@ -11,12 +11,6 @@ import { type TContinueResponseInput, continueResponse, getContinuedLanguage } f
  * earlier answers, with the function the Next button uses, and opens on the first block on that path that
  * was never submitted. Plain survey and answers in, where the survey opens and what it holds out.
  */
-
-vi.mock("@/lib/i18n", () => ({
-  getLocalizedValue: vi.fn((value, language) =>
-    typeof value === "object" ? value[language] || value["default"] || "" : value
-  ),
-}));
 
 type TElement = Record<string, unknown> & { id: string };
 

@@ -1,34 +1,27 @@
-import type IORedis from "ioredis";
+import type { Job, Queue, QueueOptions } from "bullmq";
 import { afterEach, beforeEach, vi } from "vitest";
+import {
+  asRedisConnection,
+  createMockLogger,
+  createMockRedisConnection,
+  createMockWaitUntilReady,
+} from "../test/boundary-mocks";
+import type { closeRedisConnection, createProducerConnection, getRedisUrlFromEnv } from "./connection";
 
-const {
-  mockCloseRedisConnection,
-  mockLoggerError,
-  mockLoggerInfo,
-  mockQueueAdd,
-  mockQueueClose,
-  mockQueueOn,
-  mockQueueRemoveJobScheduler,
-  mockQueueUpsertJobScheduler,
-  mockQueueWaitUntilReady,
-} = {
-  mockCloseRedisConnection: vi.fn(),
-  mockLoggerError: vi.fn(),
-  mockLoggerInfo: vi.fn(),
-  mockQueueAdd: vi.fn(),
-  mockQueueClose: vi.fn(),
-  mockQueueOn: vi.fn(),
-  mockQueueRemoveJobScheduler: vi.fn(),
-  mockQueueUpsertJobScheduler: vi.fn(),
-  mockQueueWaitUntilReady: vi.fn(),
-};
+type QueueJob = Partial<Pick<Job, "id" | "name" | "queueName">>;
 
-export const mockConnection = {
-  on: vi.fn(),
-  quit: vi.fn().mockResolvedValue(undefined),
-  disconnect: vi.fn(),
-  status: "ready",
-} as unknown as IORedis;
+const mockCloseRedisConnection = vi.fn<typeof closeRedisConnection>();
+const mockLogger = createMockLogger();
+const { error: mockLoggerError, info: mockLoggerInfo } = mockLogger;
+const mockQueueAdd = vi.fn<(...args: Parameters<Queue<unknown>["add"]>) => Promise<QueueJob>>();
+const mockQueueClose = vi.fn<Queue["close"]>();
+const mockQueueOn = vi.fn<Queue["on"]>();
+const mockQueueRemoveJobScheduler = vi.fn<Queue["removeJobScheduler"]>();
+const mockQueueUpsertJobScheduler =
+  vi.fn<(...args: Parameters<Queue<unknown>["upsertJobScheduler"]>) => Promise<QueueJob>>();
+const mockQueueWaitUntilReady = createMockWaitUntilReady();
+
+export const mockConnection = asRedisConnection(createMockRedisConnection());
 
 export const responsePipelineJobData = {
   workspaceId: "cm8cmpnjj000108jfdr9dfqe8",
@@ -79,36 +72,31 @@ export const webhookDeliveryJobData = {
   },
 };
 export const loggerBoundaryMock = {
-  logger: {
-    error: mockLoggerError,
-    info: mockLoggerInfo,
-    warn: vi.fn(),
-    debug: vi.fn(),
-  },
+  logger: mockLogger,
 };
 
 export const connectionBoundaryMock = {
-  createProducerConnection: vi.fn(() => mockConnection),
-  getRedisUrlFromEnv: vi.fn(() => "redis://localhost:6379"),
+  createProducerConnection: vi.fn<typeof createProducerConnection>(() => mockConnection),
+  getRedisUrlFromEnv: vi.fn<typeof getRedisUrlFromEnv>(() => "redis://localhost:6379"),
   closeRedisConnection: mockCloseRedisConnection.mockResolvedValue(undefined),
 };
+
+function createQueue(name: string, _options?: QueueOptions) {
+  return {
+    name,
+    add: mockQueueAdd,
+    close: mockQueueClose,
+    on: mockQueueOn,
+    removeJobScheduler: mockQueueRemoveJobScheduler,
+    upsertJobScheduler: mockQueueUpsertJobScheduler,
+    waitUntilReady: mockQueueWaitUntilReady,
+  };
+}
 
 export const bullmqBoundaryMock = {
   // Every queue instance shares these mocks; `mock.contexts` records the instance each call was made on,
   // which is how a test tells the default queue from the dedicated one (see `queueNamesOf`).
-  Queue: vi.fn(function MockQueue(name: string) {
-    mockQueueWaitUntilReady.mockResolvedValue(undefined);
-
-    return {
-      name,
-      add: mockQueueAdd,
-      close: mockQueueClose,
-      on: mockQueueOn,
-      removeJobScheduler: mockQueueRemoveJobScheduler,
-      upsertJobScheduler: mockQueueUpsertJobScheduler,
-      waitUntilReady: mockQueueWaitUntilReady,
-    };
-  }),
+  Queue: vi.fn<typeof createQueue>(createQueue),
 };
 
 /** The queue each recorded call of a shared queue-method mock was made on, in call order. */

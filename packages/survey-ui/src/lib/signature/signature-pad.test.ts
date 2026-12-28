@@ -1,3 +1,4 @@
+import { createSignatureContext } from "./__mocks__/signature-context";
 import { describe, expect, test, vi } from "vitest";
 import { MIN_POINT_DISTANCE, type SignatureStroke, isSignatureSigned } from "./signature-model";
 import {
@@ -14,37 +15,22 @@ type Listener = (event: PadPointerEvent) => void;
 /** A canvas that is a 300 x 100 CSS-pixel box at (10, 20); records the calls the pad makes on it. */
 const createFakeCanvas = (size = { width: 300, height: 100 }) => {
   const listeners = new Map<string, Listener>();
-  const ctxCalls: string[] = [];
+  // The 2D API accepts either six numbers or one matrix. Vitest infers only the last overload.
+  type SetTransform = (
+    ...args: Parameters<CanvasRenderingContext2D["transform"]> | [matrix?: DOMMatrix2DInit]
+  ) => void;
   const ctx = {
-    fillStyle: "",
-    strokeStyle: "",
-    lineWidth: 0,
-    lineCap: "butt",
-    lineJoin: "miter",
-    font: "",
-    textAlign: "start",
-    textBaseline: "alphabetic",
-    setTransform: vi.fn((...a: number[]) => ctxCalls.push(`setTransform ${a.join(",")}`)),
-    fillRect: vi.fn(() => ctxCalls.push("fillRect")),
-    clearRect: vi.fn(() => ctxCalls.push("clearRect")),
-    beginPath: vi.fn(),
-    moveTo: vi.fn(),
-    lineTo: vi.fn(),
-    quadraticCurveTo: vi.fn(),
-    arc: vi.fn(),
-    stroke: vi.fn(() => ctxCalls.push("stroke")),
-    fill: vi.fn(),
-    fillText: vi.fn(() => ctxCalls.push("fillText")),
-    measureText: vi.fn(() => ({ width: 100 })),
-  };
+    ...createSignatureContext(),
+    setTransform: vi.fn<SetTransform>(),
+  } satisfies NonNullable<ReturnType<PadCanvas["getContext"]>>;
   const rect = { left: 10, top: 20, ...size };
   const canvas = {
     width: 0,
     height: 0,
     addEventListener: (type: string, listener: Listener) => listeners.set(type, listener),
     removeEventListener: (type: string) => listeners.delete(type),
-    setPointerCapture: vi.fn(),
-    releasePointerCapture: vi.fn(),
+    setPointerCapture: vi.fn<PadCanvas["setPointerCapture"]>(),
+    releasePointerCapture: vi.fn<PadCanvas["releasePointerCapture"]>(),
     getBoundingClientRect: () => rect,
     getContext: () => ctx,
   };
@@ -53,13 +39,13 @@ const createFakeCanvas = (size = { width: 300, height: 100 }) => {
       pointerId: 1,
       clientX: 0,
       clientY: 0,
-      preventDefault: vi.fn(),
+      preventDefault: vi.fn<PadPointerEvent["preventDefault"]>(),
       ...init,
     };
     listeners.get(type)?.(event);
     return event;
   };
-  return { canvas: canvas as unknown as PadCanvas & typeof canvas, ctx, ctxCalls, listeners, fire, rect };
+  return { canvas, ctx, listeners, fire, rect };
 };
 
 const setup = (
@@ -73,7 +59,7 @@ const setup = (
   const onStrokesChange = vi.fn<(strokes: SignatureStroke[]) => void>();
   const onStrokeStart = vi.fn<() => void>();
   let resizeCallback: () => void = () => undefined;
-  const stopObserving = vi.fn();
+  const stopObserving = vi.fn<() => void>();
   const pad = createSignaturePad({
     canvas: fake.canvas,
     onStrokesChange,
@@ -276,7 +262,7 @@ describe("createSignaturePad content and Clear", () => {
       ],
     ];
     fake.pad.setContent({ mode: "draw", strokes: kept, typedName: "" });
-    expect(fake.ctxCalls).toContain("stroke");
+    expect(fake.ctx.stroke).toHaveBeenCalled();
     draw(fake, [
       [20, 30],
       [120, 30],
@@ -306,7 +292,7 @@ describe("createSignaturePad sizing", () => {
     const fake = setup({ pixelRatio: 2 });
     expect(fake.canvas.width).toBe(600);
     expect(fake.canvas.height).toBe(200);
-    expect(fake.ctxCalls).toContain("setTransform 2,0,0,2,0,0");
+    expect(fake.ctx.setTransform).toHaveBeenCalledWith(2, 0, 0, 2, 0, 0);
   });
 
   test("repaints when the pad is resized or the tablet rotated, keeping the drawing", () => {
@@ -389,9 +375,7 @@ describe("computeBackingSize", () => {
   test("the pad uses the clamped size and a matching transform", () => {
     const fake = setup({ pixelRatio: 4, size: { width: 3000, height: 1000 } });
     expect(fake.canvas.width).toBeLessThanOrEqual(MAX_BACKING_WIDTH);
-    const transform = fake.ctxCalls.find((call) => call.startsWith("setTransform"));
-    expect(transform).toBeDefined();
-    const scale = Number(transform?.split(" ")[1].split(",")[0]);
+    const [scale] = fake.ctx.setTransform.mock.calls[0];
     expect(scale).toBeCloseTo(fake.canvas.width / 3000, 3);
   });
 });

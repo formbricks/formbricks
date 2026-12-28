@@ -281,7 +281,7 @@ describe("responses sweeper (real Postgres)", () => {
     });
 
     await runDataRetentionSweep({
-      checkLicence: async () => true,
+      checkLicence: () => Promise.resolve(true),
       sweepers: { responses: createResponsesSweeper(canRead), surveys: createSurveysSweeper(canRead) },
     });
 
@@ -357,14 +357,14 @@ describe("responses sweeper (real Postgres)", () => {
         data: surveyIds.map((id) => ({ surveyId: id, createdAt: ago(400) })),
       });
       const sizes: number[] = [];
-      const bulkCheck = async (_actor: unknown, ids: ReadonlyArray<string>) => {
+      const bulkCheck = (_actor: unknown, ids: ReadonlyArray<string>) => {
         sizes.push(ids.length);
-        if (ids.length > 250) throw new Error("INVALID_REQUEST: too many items");
-        return new Set(ids);
+        if (ids.length > 250) return Promise.reject(new Error("INVALID_REQUEST: too many items"));
+        return Promise.resolve(new Set(ids));
       };
 
       await runDataRetentionSweep({
-        checkLicence: async () => true,
+        checkLicence: () => Promise.resolve(true),
         sweepers: { responses: createResponsesSweeper(bulkCheck) },
       });
 

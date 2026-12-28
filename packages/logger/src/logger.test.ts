@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
-// Import pino after the mock is defined
-import Pino from "pino";
+import type Pino from "pino";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { LOG_LEVELS } from "./types/logger";
 
-// Store original environment variables outside any function
-const { mockStreamSym } = vi.hoisted(() => ({ mockStreamSym: Symbol("pino.stream") }));
+const { mockStreamSym, mockPino } = vi.hoisted(() => ({
+  mockStreamSym: Symbol("pino.stream"),
+  mockPino: vi.fn<(options: Pino.LoggerOptions) => ReturnType<typeof createMockLogger>>(),
+}));
+
 const originalNodeEnv = process.env.NODE_ENV;
 const originalLogLevel = process.env.LOG_LEVEL;
 const originalNextRuntime = process.env.NEXT_RUNTIME;
@@ -25,72 +27,28 @@ const restoreEnv = (key: string, value: string | undefined): void => {
   process.env[key] = value;
 };
 
-function createMockLogger(): Pino.Logger {
+function createMockLogger() {
   return {
-    debug: vi.fn().mockReturnThis(),
-    info: vi.fn().mockReturnThis(),
-    audit: vi.fn().mockReturnThis(),
-    warn: vi.fn().mockReturnThis(),
-    error: vi.fn().mockReturnThis(),
-    fatal: vi.fn().mockReturnThis(),
-    child: vi.fn().mockReturnThis(),
-    flush: vi.fn(),
-    level: "info",
-    trace: vi.fn().mockReturnThis(),
-    silent: vi.fn().mockReturnThis(),
-    // LoggerExtras
-    version: "1.0.0",
-    levels: {
-      values: {},
-      labels: {},
-    },
-    useLevelLabels: false,
-    levelVal: 30,
-    setLevel: vi.fn(),
-    setBindings: vi.fn(),
-    getBindings: vi.fn(),
-    isLevelEnabled: vi.fn().mockReturnValue(true),
-    pino: vi.fn(),
-    // EventEmitter methods
-    onChild: vi.fn(),
-    on: vi.fn(),
-    addListener: vi.fn(),
-    once: vi.fn(),
-    off: vi.fn(),
-    removeListener: vi.fn(),
-    removeAllListeners: vi.fn(),
-    emit: vi.fn(),
-    listenerCount: vi.fn(),
-    prependListener: vi.fn(),
-    prependOnceListener: vi.fn(),
-    eventNames: vi.fn(),
-    listeners: vi.fn(),
-    rawListeners: vi.fn(),
-    // Remaining required properties
-    bindings: () => ({ level: "info", severity: "info" }),
-    setMaxListeners: vi.fn(),
-    getMaxListeners: vi.fn(),
-    // Custom levels for logger
-    customLevels: { audit: 35 },
-    useOnlyCustomLevels: true,
-  } as unknown as Pino.Logger;
+    debug: vi.fn<Pino.LogFn>(),
+    info: vi.fn<Pino.LogFn>(),
+    audit: vi.fn<Pino.LogFn>(),
+    warn: vi.fn<Pino.LogFn>(),
+    error: vi.fn<Pino.LogFn>(),
+    fatal: vi.fn<Pino.LogFn>(),
+    child: vi.fn<Pino.Logger["child"]>().mockReturnThis(),
+    flush: vi.fn<Pino.Logger["flush"]>(),
+  };
 }
 
-// Define the mock before any imports that use it
-// Move mock outside of any function to avoid hoisting issues
-vi.mock("pino", () => {
-  return {
-    default: vi.fn(() => createMockLogger()),
-    symbols: {
-      streamSym: mockStreamSym,
-    },
-    stdSerializers: {
-      err: vi.fn(),
-      req: vi.fn(),
-      res: vi.fn(),
-    },
-  };
-});
+vi.mock("pino", () => ({
+  default: mockPino,
+  symbols: { streamSym: mockStreamSym },
+  stdSerializers: {
+    err: vi.fn<typeof Pino.stdSerializers.err>(),
+    req: vi.fn<typeof Pino.stdSerializers.req>(),
+    res: vi.fn<typeof Pino.stdSerializers.res>(),
+  },
+}));
 
 describe("Logger", () => {
   beforeEach(() => {
@@ -99,8 +57,7 @@ describe("Logger", () => {
 
     // Reset mocks
     vi.clearAllMocks();
-    vi.mocked(Pino).mockImplementation(() => createMockLogger() as unknown as ReturnType<typeof Pino>);
-    (Pino as unknown as { symbols: { streamSym: symbol } }).symbols = { streamSym: mockStreamSym };
+    mockPino.mockImplementation(createMockLogger);
 
     // Set default environment for tests
     process.env.NODE_ENV = "development";
@@ -130,7 +87,7 @@ describe("Logger", () => {
     process.env.NODE_ENV = "development";
     const { logger } = await import("./logger");
 
-    expect(Pino).toHaveBeenCalledWith(
+    expect(mockPino).toHaveBeenCalledWith(
       expect.objectContaining({
         transport: expect.objectContaining({
           target: "pino-pretty",
@@ -145,7 +102,7 @@ describe("Logger", () => {
     process.env.NODE_ENV = "production";
     const { logger } = await import("./logger");
 
-    expect(Pino).toHaveBeenCalledWith(
+    expect(mockPino).toHaveBeenCalledWith(
       expect.not.objectContaining({
         transport: expect.any(Object) as Pino.TransportSingleOptions,
       })
@@ -160,7 +117,7 @@ describe("Logger", () => {
 
     const { logger } = await import("./logger");
 
-    expect(Pino).toHaveBeenCalledWith(
+    expect(mockPino).toHaveBeenCalledWith(
       expect.not.objectContaining({
         transport: expect.any(Object) as Pino.TransportSingleOptions,
       })
@@ -179,7 +136,7 @@ describe("Logger", () => {
     const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue("/home/nextjs/apps/web");
 
     const { logger } = await import("./logger");
-    const loggerConfig = vi.mocked(Pino).mock.calls.at(-1)?.[0] as Pino.LoggerOptions;
+    const loggerConfig = mockPino.mock.calls[0][0];
     cwdSpy.mockRestore();
 
     expect(loggerConfig.transport).toEqual(
@@ -211,7 +168,7 @@ describe("Logger", () => {
     process.env.OTEL_LOGS_ENABLED = "1";
 
     const { logger } = await import("./logger");
-    const loggerConfig = vi.mocked(Pino).mock.calls.at(-1)?.[0] as Pino.LoggerOptions;
+    const loggerConfig = mockPino.mock.calls[0][0];
 
     expect(loggerConfig.transport).toBeUndefined();
     expect(logger).toBeDefined();
@@ -223,7 +180,7 @@ describe("Logger", () => {
 
     const { logger: _logger } = await import("./logger");
 
-    expect(Pino).toHaveBeenCalledWith(
+    expect(mockPino).toHaveBeenCalledWith(
       expect.objectContaining({
         level: "info",
       })
@@ -236,7 +193,7 @@ describe("Logger", () => {
 
     const { logger: _logger } = await import("./logger");
 
-    expect(Pino).toHaveBeenCalledWith(
+    expect(mockPino).toHaveBeenCalledWith(
       expect.objectContaining({
         level: "warn",
       })
@@ -248,7 +205,7 @@ describe("Logger", () => {
 
     const { logger: _logger } = await import("./logger");
 
-    expect(Pino).toHaveBeenCalledWith(
+    expect(mockPino).toHaveBeenCalledWith(
       expect.objectContaining({
         level: "debug",
       })
@@ -259,12 +216,8 @@ describe("Logger", () => {
     // Clear cache to get a fresh instance
     vi.resetModules();
 
-    // Create a child spy before importing the logger
-    const childSpy = vi.fn().mockReturnThis();
-
     const mockLogger = createMockLogger();
-    mockLogger.child = childSpy;
-    vi.mocked(Pino).mockReturnValue(mockLogger as unknown as ReturnType<typeof Pino>);
+    mockPino.mockReturnValue(mockLogger);
 
     // Now import the logger with our updated mock
     const { logger } = await import("./logger");
@@ -273,19 +226,15 @@ describe("Logger", () => {
     logger.withContext(context);
 
     // Check that the child method was called with the context
-    expect(childSpy).toHaveBeenCalledWith(context);
+    expect(mockLogger.child).toHaveBeenCalledWith(context);
   });
 
   test("request creates a child logger with HTTP request info", async () => {
     // Clear cache to get a fresh instance
     vi.resetModules();
 
-    // Create a child spy before importing the logger
-    const childSpy = vi.fn().mockReturnThis();
-
     const mockLogger = createMockLogger();
-    mockLogger.child = childSpy;
-    vi.mocked(Pino).mockReturnValue(mockLogger as unknown as ReturnType<typeof Pino>);
+    mockPino.mockReturnValue(mockLogger);
 
     // Now import the logger with our updated mock
     const { logger } = await import("./logger");
@@ -298,7 +247,7 @@ describe("Logger", () => {
     logger.request(req as unknown as Request);
 
     // Check that the child method was called with the expected object
-    expect(childSpy).toHaveBeenCalledWith({
+    expect(mockLogger.child).toHaveBeenCalledWith({
       method: "GET",
       url: "https://example.com/test",
     });
@@ -316,15 +265,14 @@ describe("Logger", () => {
     process.env.NEXT_RUNTIME = "nodejs";
     const transportError = new Error("transport failed");
     const stream = {
-      on: vi.fn((_event: "error", listener: (error: unknown) => void) => {
+      on: vi.fn<(event: "error", listener: (error: unknown) => void) => void>((_event, listener) => {
         listener(transportError);
       }),
     };
-    const mockLogger = createMockLogger();
-    (mockLogger as unknown as { [mockStreamSym]: typeof stream })[mockStreamSym] = stream;
+    const mockLogger = { ...createMockLogger(), [mockStreamSym]: stream };
     const stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
 
-    vi.mocked(Pino).mockReturnValue(mockLogger as unknown as ReturnType<typeof Pino>);
+    mockPino.mockReturnValue(mockLogger);
 
     await import("./logger");
 
@@ -344,7 +292,7 @@ describe("Logger", () => {
 
     process.env.NEXT_RUNTIME = "nodejs";
 
-    vi.mocked(Pino).mockReturnValue(createMockLogger() as unknown as ReturnType<typeof Pino>);
+    mockPino.mockReturnValue(createMockLogger());
 
     await import("./logger");
 
@@ -365,7 +313,7 @@ describe("Logger", () => {
       const onRejection = processSpy.mock.calls.find(([event]) => event === "unhandledRejection")?.[1];
       onRejection?.(new Error("private rejection detail"));
 
-      const mockLogger = vi.mocked(Pino).mock.results.find((result) => result.type === "return")?.value;
+      const mockLogger = mockPino.mock.results.find((result) => result.type === "return")?.value;
       expect(mockLogger?.error).toHaveBeenCalledWith(
         { errName: "Error", errStack: expect.not.stringContaining("private rejection detail") as string },
         "Error during shutdown (unhandledRejection)"
@@ -403,7 +351,7 @@ describe("Logger", () => {
     process.env.NEXT_RUNTIME = "nodejs";
 
     await import("./logger");
-    const mockLogger = vi.mocked(Pino).mock.results.find((result) => result.type === "return")?.value;
+    const mockLogger = mockPino.mock.results.find((result) => result.type === "return")?.value;
     expect(mockLogger?.error).toHaveBeenCalledWith(
       { errName: "Error", errStack: expect.not.stringContaining("registration failed") as string },
       "Error attaching process event handlers"
@@ -435,7 +383,7 @@ describe("Logger", () => {
 
     process.env.NEXT_RUNTIME = "edge";
 
-    vi.mocked(Pino).mockReturnValue(createMockLogger() as unknown as ReturnType<typeof Pino>);
+    mockPino.mockReturnValue(createMockLogger());
 
     await import("./logger");
 

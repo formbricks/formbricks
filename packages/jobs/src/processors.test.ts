@@ -1,23 +1,24 @@
-import { DelayedError, WaitingError } from "bullmq";
+import { DelayedError, type Job, WaitingError } from "bullmq";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ZodError } from "zod";
+import type { logger } from "@formbricks/logger";
 import { JOB_NAMES } from "./constants";
-import { type JobPutBack, putJobBackFirst, putJobBackLater } from "./contracts";
+import { type JobHandler, type JobPutBack, putJobBackFirst, putJobBackLater } from "./contracts";
 import { getBackgroundJobDefinition } from "./definitions";
 import type { JobExecutionContext, TResponsePipelineJobData } from "./index";
-import { getJobProcessor, processJob } from "./processors/registry";
+import { type ProcessJobOptions, getJobProcessor, processJob } from "./processors/registry";
 import { ONE_SHOT_JOB_NAMES, recurringJobs } from "./queue";
 
 const { mockDebug, mockError, mockWarn } = vi.hoisted(() => ({
-  mockDebug: vi.fn(),
-  mockError: vi.fn(),
-  mockWarn: vi.fn(),
+  mockDebug: vi.fn<typeof logger.debug>(),
+  mockError: vi.fn<typeof logger.error>(),
+  mockWarn: vi.fn<typeof logger.warn>(),
 }));
 
 vi.mock("@formbricks/logger", () => ({
   logger: {
     error: mockError,
-    info: vi.fn(),
+    info: vi.fn<typeof logger.info>(),
     warn: mockWarn,
     debug: mockDebug,
   },
@@ -257,7 +258,7 @@ describe("@formbricks/jobs processor registry", () => {
   });
 
   test("uses registered handler overrides when provided", async () => {
-    const overrideHandler = vi.fn().mockResolvedValue(undefined);
+    const overrideHandler = vi.fn<JobHandler<unknown>>().mockResolvedValue(undefined);
     const job = {
       attemptsMade: 0,
       data: {
@@ -310,7 +311,7 @@ describe("@formbricks/jobs processor registry", () => {
   });
 
   test("accepts serialized response pipeline payloads from BullMQ", async () => {
-    const overrideHandler = vi.fn().mockResolvedValue(undefined);
+    const overrideHandler = vi.fn<JobHandler<unknown>>().mockResolvedValue(undefined);
 
     await expect(
       processJob(
@@ -467,11 +468,11 @@ describe("@formbricks/jobs processor registry", () => {
       name: JOB_NAMES.testLog,
       opts: { attempts: 3 },
       queueName: "background-jobs",
-      moveToDelayed: vi.fn().mockResolvedValue(undefined),
-      moveToWait: vi.fn().mockResolvedValue(undefined),
+      moveToDelayed: vi.fn<Job["moveToDelayed"]>().mockResolvedValue(undefined),
+      moveToWait: vi.fn<Job["moveToWait"]>().mockResolvedValue(0),
     });
     const handlerReturning = (outcome: JobPutBack) => ({
-      [JOB_NAMES.testLog]: vi.fn().mockResolvedValue(outcome),
+      [JOB_NAMES.testLog]: vi.fn<JobHandler<unknown>>().mockResolvedValue(outcome),
     });
 
     test("moves it to delayed for its delay with the worker's lock, using up no attempt", async () => {
@@ -512,7 +513,7 @@ describe("@formbricks/jobs processor registry", () => {
 
     test("moves it back to the front of the line", async () => {
       const job = putBackJob();
-      const onHandOver = vi.fn();
+      const onHandOver = vi.fn<NonNullable<ProcessJobOptions["onHandOver"]>>();
 
       await expect(
         processJob(job as never, {
@@ -529,13 +530,13 @@ describe("@formbricks/jobs processor registry", () => {
     test("hands over first while the process is stopping, so this process takes no further job", async () => {
       const job = putBackJob();
       const order: string[] = [];
-      const onHandOver = vi.fn(() => {
+      const onHandOver = vi.fn<NonNullable<ProcessJobOptions["onHandOver"]>>(() => {
         order.push("handOver");
         return Promise.resolve();
       });
       job.moveToWait.mockImplementation(() => {
         order.push("moveToWait");
-        return Promise.resolve();
+        return Promise.resolve(0);
       });
 
       await expect(

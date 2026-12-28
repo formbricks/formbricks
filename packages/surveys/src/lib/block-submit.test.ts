@@ -70,7 +70,7 @@ describe("resolveContributedAnswers", () => {
   });
 
   test("stops at the first failure and names the element, so the block does not advance", async () => {
-    const afterFailure = vi.fn(() => Promise.resolve({ ok: true as const, data: {} }));
+    const afterFailure = vi.fn<Resolve>(() => Promise.resolve({ ok: true, data: {} }));
     const result = await resolveContributedAnswers(
       captured({ a: () => Promise.resolve({ ok: false }), b: afterFailure })
     );
@@ -96,11 +96,15 @@ describe("createBlockSubmitRunner", () => {
             resolveAnswer: () => Promise.resolve({ ok: true, data: { sig: STORED } }),
           }),
         }),
-      onSubmit: vi.fn((answers) => events.push(`submit ${JSON.stringify(answers)}`)),
-      onFailure: vi.fn((id) => events.push(`failure ${id}`)),
-      onBusyChange: vi.fn((busy) => events.push(`busy ${String(busy)}`)),
+      onSubmit: vi.fn<BlockSubmitRunnerOptions["onSubmit"]>((answers) =>
+        events.push(`submit ${JSON.stringify(answers)}`)
+      ),
+      onFailure: vi.fn<BlockSubmitRunnerOptions["onFailure"]>((id) => events.push(`failure ${id}`)),
+      onBusyChange: vi.fn<BlockSubmitRunnerOptions["onBusyChange"]>((busy) =>
+        events.push(`busy ${String(busy)}`)
+      ),
       isMounted: () => mounted,
-      onError: vi.fn(),
+      onError: vi.fn<BlockSubmitRunnerOptions["onError"]>(),
       ...overrides,
     };
     return { options, events, unmount: () => (mounted = false), runner: createBlockSubmitRunner(options) };
@@ -125,7 +129,7 @@ describe("createBlockSubmitRunner", () => {
   });
 
   test("two synchronous presses dispatch one upload and one submit", async () => {
-    const resolveAnswer = vi.fn(() => Promise.resolve({ ok: true as const, data: { sig: STORED } }));
+    const resolveAnswer = vi.fn<Resolve>(() => Promise.resolve({ ok: true, data: { sig: STORED } }));
     const { runner, options } = setup({
       getContributors: () => contributors({ sig: contributor({ resolveAnswer }) }),
     });
@@ -172,7 +176,7 @@ describe("createBlockSubmitRunner", () => {
 
   test("a throwing onSubmit is reported, not left as an unhandled rejection, and releases the guard", async () => {
     const boom = new Error("submit failed");
-    const onSubmit = vi.fn().mockImplementationOnce(() => {
+    const onSubmit = vi.fn<BlockSubmitRunnerOptions["onSubmit"]>().mockImplementationOnce(() => {
       throw boom;
     });
     const { runner, options } = setup({ onSubmit });

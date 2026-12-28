@@ -1,6 +1,7 @@
 import { prisma } from "@formbricks/database";
 import type { IdentityProvider, Prisma } from "@formbricks/database/prisma";
 import type { Account } from "@formbricks/types/auth";
+import type { TUserLocale } from "@formbricks/types/user";
 import { OAUTH_ACCOUNT_NOT_LINKED_ERROR, canonicalAccountIssuer } from "@/modules/ee/sso/lib/constants";
 
 export const LINKED_SSO_LOOKUP_SELECT = {
@@ -17,9 +18,12 @@ export const LINKED_SSO_LOOKUP_SELECT = {
   twoFactorEnabled: true,
 } as const;
 
-export type TSsoLookupUser = Prisma.UserGetPayload<{
-  select: typeof LINKED_SSO_LOOKUP_SELECT;
-}>;
+export type TSsoLookupUser = Omit<
+  Prisma.UserGetPayload<{
+    select: typeof LINKED_SSO_LOOKUP_SELECT;
+  }>,
+  "locale"
+> & { locale: TUserLocale };
 
 export type TSsoAccountLinkInput = Pick<Account, "type" | "provider" | "providerAccountId"> &
   Partial<

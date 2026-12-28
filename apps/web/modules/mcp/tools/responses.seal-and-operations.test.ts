@@ -150,11 +150,11 @@ describe("a response's contact userId without Contacts and Contact attributes", 
 
   // An upgraded client wrote tags before grants (story 40): Responses: Write still does.
   test("create_response and update_response set tags under Responses: Write, and redact only the userId", async () => {
-    vi.mocked(createV3ResponseFromRawInput).mockImplementation(async () =>
-      successResponse(resource, { requestId: "req_tool" })
+    vi.mocked(createV3ResponseFromRawInput).mockImplementation(() =>
+      Promise.resolve(successResponse(resource, { requestId: "req_tool" }))
     );
-    vi.mocked(updateV3ResponseFromRawInput).mockImplementation(async () =>
-      successResponse(resource, { requestId: "req_tool" })
+    vi.mocked(updateV3ResponseFromRawInput).mockImplementation(() =>
+      Promise.resolve(successResponse(resource, { requestId: "req_tool" }))
     );
     const redacted = { ...resource, contact: { ...contact, userId: null } };
 

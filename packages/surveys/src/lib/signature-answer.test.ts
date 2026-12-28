@@ -1,5 +1,5 @@
 import { STORED_URL, draftOf, drawn, setup } from "./__mocks__/signature-answer-fixtures";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { EMPTY_SIGNATURE, type SignatureValue } from "@formbricks/survey-ui";
 import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/errors";
 import { EMPTY_SIGNATURE_DRAFT, resolveSignatureAnswer } from "./signature-answer";
@@ -163,12 +163,8 @@ describe("resolveSignatureAnswer (upload on Next)", () => {
   });
 
   test("an empty tab after an upload forgets the cached upload, so switching back uploads again (the server deleted the first image)", async () => {
-    const { exportPng, uploadPng } = setup({
-      uploadPng: vi
-        .fn<() => Promise<string>>()
-        .mockResolvedValueOnce(STORED_URL)
-        .mockResolvedValueOnce(OTHER_URL),
-    });
+    const { exportPng, uploadPng } = setup();
+    uploadPng.mockResolvedValueOnce(STORED_URL).mockResolvedValueOnce(OTHER_URL);
     const typedAnn: SignatureValue = { ...EMPTY_SIGNATURE, mode: "type", typedName: "Ann" };
 
     // Type "Ann" -> Next: uploaded.
@@ -236,11 +232,8 @@ describe("resolveSignatureAnswer (upload on Next)", () => {
 
   test("an upload failure is reported, not thrown, and the next press tries again", async () => {
     const failure = Object.assign(new Error("down"), { name: FILE_UPLOAD_ERROR_NAMES.STORAGE_UPLOAD_FAILED });
-    const uploadPng = vi
-      .fn<() => Promise<string>>()
-      .mockRejectedValueOnce(failure)
-      .mockResolvedValueOnce(STORED_URL);
-    const { exportPng } = setup();
+    const { exportPng, uploadPng } = setup();
+    uploadPng.mockRejectedValueOnce(failure).mockResolvedValueOnce(STORED_URL);
 
     const failed = await resolveSignatureAnswer({
       draft: draftOf(drawn),
@@ -261,8 +254,8 @@ describe("resolveSignatureAnswer (upload on Next)", () => {
   });
 
   test("a failed export is reported as an error and nothing is uploaded", async () => {
-    const { uploadPng } = setup();
-    const exportPng = vi.fn(() => Promise.reject(new Error("Canvas 2D context is unavailable")));
+    const { uploadPng, exportPng } = setup();
+    exportPng.mockRejectedValue(new Error("Canvas 2D context is unavailable"));
     const result = await resolveSignatureAnswer({
       draft: draftOf(drawn),
       savedUrl: "",

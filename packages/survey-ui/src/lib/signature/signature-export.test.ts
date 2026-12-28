@@ -1,5 +1,7 @@
+import { createSignatureContext } from "./__mocks__/signature-context";
 import { describe, expect, test, vi } from "vitest";
 import {
+  type ExportSignatureOptions,
   SIGNATURE_EXPORT_HEIGHT,
   SIGNATURE_EXPORT_WIDTH,
   type SignatureExportCanvas,
@@ -8,34 +10,14 @@ import {
 import { EMPTY_SIGNATURE, type SignatureValue } from "./signature-model";
 
 const createFakeCanvas = () => {
-  const painted: string[] = [];
-  const ctx = {
-    fillStyle: "",
-    strokeStyle: "",
-    lineWidth: 0,
-    lineCap: "butt",
-    lineJoin: "miter",
-    font: "",
-    textAlign: "start",
-    textBaseline: "alphabetic",
-    fillRect: vi.fn((..._: number[]) => painted.push("fillRect")),
-    beginPath: vi.fn(),
-    moveTo: vi.fn(),
-    lineTo: vi.fn(),
-    quadraticCurveTo: vi.fn(),
-    arc: vi.fn(),
-    stroke: vi.fn(),
-    fill: vi.fn(),
-    fillText: vi.fn(() => painted.push("fillText")),
-    measureText: vi.fn(() => ({ width: 100 })),
-  };
+  const ctx = createSignatureContext();
   const canvas = {
     width: 0,
     height: 0,
-    getContext: vi.fn(() => ctx),
-    toDataURL: vi.fn((type: string) => `data:${type};base64,AAAA`),
+    getContext: vi.fn<SignatureExportCanvas["getContext"]>(() => ctx),
+    toDataURL: vi.fn<SignatureExportCanvas["toDataURL"]>((type) => `data:${type};base64,AAAA`),
   };
-  return { canvas: canvas as unknown as SignatureExportCanvas & typeof canvas, ctx, painted };
+  return { canvas, ctx };
 };
 
 const drawn: SignatureValue = {
@@ -60,10 +42,10 @@ describe("exportSignaturePng", () => {
   });
 
   test("paints the opaque white background before any ink", async () => {
-    const { canvas, ctx, painted } = createFakeCanvas();
+    const { canvas, ctx } = createFakeCanvas();
     await exportSignaturePng(drawn, { createCanvas: () => canvas });
     expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 900, 450);
-    expect(painted[0]).toBe("fillRect");
+    expect(ctx.fillRect).toHaveBeenCalledBefore(ctx.stroke);
   });
 
   test("scales drawn strokes onto the 900 x 450 image by their normalised position", async () => {
@@ -123,7 +105,9 @@ describe("exportSignaturePng", () => {
   test("waits for the typed-signature font before drawing a typed name", async () => {
     const { canvas, ctx } = createFakeCanvas();
     let release: () => void = () => undefined;
-    const ensureTypedFont = vi.fn(() => new Promise<void>((resolve) => (release = resolve)));
+    const ensureTypedFont = vi.fn<NonNullable<ExportSignatureOptions["ensureTypedFont"]>>(
+      () => new Promise<void>((resolve) => (release = resolve))
+    );
 
     const pending = exportSignaturePng(
       { ...EMPTY_SIGNATURE, mode: "type", typedName: "Ada" },
@@ -148,14 +132,16 @@ describe("exportSignaturePng", () => {
 
   test("does not wait for the font when the image is drawn strokes", async () => {
     const { canvas } = createFakeCanvas();
-    const ensureTypedFont = vi.fn(() => Promise.resolve());
+    const ensureTypedFont = vi.fn<NonNullable<ExportSignatureOptions["ensureTypedFont"]>>(() =>
+      Promise.resolve()
+    );
     await exportSignaturePng(drawn, { createCanvas: () => canvas, ensureTypedFont });
     expect(ensureTypedFont).not.toHaveBeenCalled();
   });
 
   test("throws when the browser gives no 2D context, so an upload is never attempted with a blank image", async () => {
     const { canvas } = createFakeCanvas();
-    canvas.getContext.mockReturnValueOnce(null as never);
+    canvas.getContext.mockReturnValueOnce(null);
     await expect(exportSignaturePng(drawn, { createCanvas: () => canvas })).rejects.toThrow(/2D context/);
   });
 });
