@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   getDatasets: vi.fn(),
   batchDeleteFeedbackRecords: vi.fn(),
   applyRateLimit: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: vi.fn() }));
