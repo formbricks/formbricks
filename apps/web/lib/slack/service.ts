@@ -3,7 +3,7 @@ import { DatabaseError } from "@formbricks/types/errors";
 import { TIntegration, TIntegrationItem } from "@formbricks/types/integration";
 import { TIntegrationSlackCredential } from "@formbricks/types/integration/slack";
 import { isRecord } from "@formbricks/types/surveys/earlier-labels";
-import { SLACK_MESSAGE_LIMIT } from "../constants";
+import { SLACK_MESSAGE_LIMIT, SLACK_SECTION_TEXT_LIMIT } from "../constants";
 import { deleteIntegration, getIntegrationByType } from "../integration/service";
 import { SlackApiError } from "./errors";
 
@@ -114,15 +114,18 @@ const SLACK_ENTITIES = new Map([
   [">", "&gt;"],
 ]);
 
-const formatSlackText = (text: string): string => {
+const formatSlackText = (text: string, limit: number): string => {
   let escaped = "";
+  let truncateAt = 0;
   for (const character of text) {
-    const part = SLACK_ENTITIES.get(character) ?? character;
-    // Leave room for the ellipsis and block formatting without splitting an entity.
-    if (escaped.length + part.length > SLACK_MESSAGE_LIMIT) {
-      return `${escaped}...`;
+    escaped += SLACK_ENTITIES.get(character) ?? character;
+    if (escaped.length > limit) {
+      return `${escaped.slice(0, truncateAt)}...`;
     }
-    escaped += part;
+    // Remember the last complete character or entity that leaves room for an ellipsis.
+    if (escaped.length <= SLACK_MESSAGE_LIMIT) {
+      truncateAt = escaped.length;
+    }
   }
   return escaped;
 };
@@ -140,7 +143,7 @@ export const writeDataToSlack = async (
         type: "section",
         text: {
           type: "mrkdwn",
-          text: `${formatSlackText(String(surveyName))}\n`,
+          text: `${formatSlackText(String(surveyName), SLACK_SECTION_TEXT_LIMIT - 1)}\n`,
         },
       },
       {
@@ -152,14 +155,14 @@ export const writeDataToSlack = async (
         type: "section",
         text: {
           type: "mrkdwn",
-          text: `*${formatSlackText(elements[i])}*`,
+          text: `*${formatSlackText(elements[i], SLACK_SECTION_TEXT_LIMIT - 2)}*`,
         },
       };
       const responseSection = {
         type: "section",
         text: {
           type: "mrkdwn",
-          text: `${formatSlackText(responses[i])}\n`,
+          text: `${formatSlackText(responses[i], SLACK_MESSAGE_LIMIT)}\n`,
         },
       };
       blockResponse.push(questionSection, responseSection);

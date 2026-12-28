@@ -168,6 +168,17 @@ describe("writeDataToSlack", () => {
     expect(answer?.length).toBeLessThanOrEqual(3000);
   });
 
+  test("keeps names that fit exactly after escaping and adding Slack formatting", async () => {
+    slackAnswers({ ok: true });
+    const name = "&".repeat(599);
+
+    await writeDataToSlack(credentials, "C1", ["yes"], [`Why${name}`], `Poll${name}`);
+
+    const { blocks } = postedMessage();
+    expect(blocks[0].text?.text).toBe(`Poll${"&amp;".repeat(599)}\n`);
+    expect(blocks[2].text?.text).toBe(`*Why${"&amp;".repeat(599)}*`);
+  });
+
   // ENG-3765: the response pipeline posts here, one job at a time; a hung Slack must not hold it for minutes.
   test("gives up on a post Slack never answers", { timeout: 2_000 }, async () => {
     const deadline = shortenFetchDeadlines();
