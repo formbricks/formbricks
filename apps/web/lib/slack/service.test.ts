@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { TIntegrationSlackCredential } from "@formbricks/types/integration/slack";
 import { hungFetch, shortenFetchDeadlines, stalledBodyFetch } from "@/lib/utils/fetch-deadline-test-utils";
 import { SlackApiError } from "./errors";
 
@@ -116,9 +117,55 @@ describe("getSlackChannels", () => {
 });
 
 describe("writeDataToSlack", () => {
+  const credentials: TIntegrationSlackCredential = {
+    ...slackIntegration.config.key,
+    app_id: "A1",
+    authed_user: { id: "U1" },
+    token_type: "bot",
+    bot_user_id: "B1",
+    team: { id: "T1", name: "Test" },
+  };
+  const postedMessage = () =>
+    JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string) as {
+      blocks: { text?: { text: string } }[];
+    };
+
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  test("escapes Slack control characters in the survey name, question and answer", async () => {
+    slackAnswers({ ok: true });
+
+    await writeDataToSlack(
+      credentials,
+      "C1",
+      ["<!channel> & <https://example.com|label>"],
+      ["Why <A & B>?"],
+      "Survey <A & B>"
+    );
+
+    expect(postedMessage().blocks).toEqual([
+      { type: "section", text: { type: "mrkdwn", text: "Survey &lt;A &amp; B&gt;\n" } },
+      { type: "divider" },
+      { type: "section", text: { type: "mrkdwn", text: "*Why &lt;A &amp; B&gt;?*" } },
+      {
+        type: "section",
+        text: { type: "mrkdwn", text: "&lt;!channel&gt; &amp; &lt;https://example.com|label&gt;\n" },
+      },
+    ]);
+  });
+
+  test("truncates long answers between complete escape sequences within Slack's section limit", async () => {
+    slackAnswers({ ok: true });
+
+    // The prefix leaves four characters for the last five-character &amp; at the 2,995 cutoff.
+    await writeDataToSlack(credentials, "C1", [`x${"&".repeat(600)}`], ["Question"], "Survey");
+
+    const answer = postedMessage().blocks[3].text?.text;
+    expect(answer).toBe(`x${"&amp;".repeat(598)}...\n`);
+    expect(answer?.length).toBeLessThanOrEqual(3000);
   });
 
   // ENG-3765: the response pipeline posts here, one job at a time; a hung Slack must not hold it for minutes.
@@ -126,9 +173,9 @@ describe("writeDataToSlack", () => {
     const deadline = shortenFetchDeadlines();
     vi.stubGlobal("fetch", hungFetch());
 
-    await expect(
-      writeDataToSlack({ access_token: "xoxb-token" } as never, "C1", ["yes"], ["Question"], "Survey")
-    ).rejects.toMatchObject({ name: "TimeoutError" });
+    await expect(writeDataToSlack(credentials, "C1", ["yes"], ["Question"], "Survey")).rejects.toMatchObject({
+      name: "TimeoutError",
+    });
     expect(deadline).toHaveBeenCalledWith(SLACK_REQUEST_TIMEOUT_MS);
   });
 });

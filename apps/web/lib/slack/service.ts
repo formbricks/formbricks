@@ -5,7 +5,6 @@ import { TIntegrationSlackCredential } from "@formbricks/types/integration/slack
 import { isRecord } from "@formbricks/types/surveys/earlier-labels";
 import { SLACK_MESSAGE_LIMIT } from "../constants";
 import { deleteIntegration, getIntegrationByType } from "../integration/service";
-import { truncateText } from "../utils/strings";
 import { SlackApiError } from "./errors";
 
 /** How long one Slack Web API request (headers and body) may take before it is abandoned. */
@@ -109,6 +108,25 @@ export const getSlackChannels = async (workspaceId: string): Promise<TIntegratio
   }
 };
 
+const SLACK_ENTITIES = new Map([
+  ["&", "&amp;"],
+  ["<", "&lt;"],
+  [">", "&gt;"],
+]);
+
+const formatSlackText = (text: string): string => {
+  let escaped = "";
+  for (const character of text) {
+    const part = SLACK_ENTITIES.get(character) ?? character;
+    // Leave room for the ellipsis and block formatting without splitting an entity.
+    if (escaped.length + part.length > SLACK_MESSAGE_LIMIT) {
+      return `${escaped}...`;
+    }
+    escaped += part;
+  }
+  return escaped;
+};
+
 export const writeDataToSlack = async (
   credentials: TIntegrationSlackCredential,
   channelId: string,
@@ -122,7 +140,7 @@ export const writeDataToSlack = async (
         type: "section",
         text: {
           type: "mrkdwn",
-          text: `${surveyName}\n`,
+          text: `${formatSlackText(String(surveyName))}\n`,
         },
       },
       {
@@ -134,19 +152,14 @@ export const writeDataToSlack = async (
         type: "section",
         text: {
           type: "mrkdwn",
-          text: `*${elements[i]}*`,
+          text: `*${formatSlackText(elements[i])}*`,
         },
       };
-      const responseText = responses[i];
-      const text =
-        responseText.length > SLACK_MESSAGE_LIMIT
-          ? truncateText(responseText, SLACK_MESSAGE_LIMIT)
-          : responseText;
       const responseSection = {
         type: "section",
         text: {
           type: "mrkdwn",
-          text: `${text}\n`,
+          text: `${formatSlackText(responses[i])}\n`,
         },
       };
       blockResponse.push(questionSection, responseSection);
