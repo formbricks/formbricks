@@ -205,7 +205,7 @@ describe("v3 survey write helpers", () => {
 describe("holding the page", () => {
   test.each([
     ["updateSurveyStatus", () => updateSurveyStatus("survey_1", "paused"), true],
-    ["updateSurveyVisibility", () => updateSurveyVisibility("survey_1", "restricted"), true],
+    ["updateSurveyVisibility", () => updateSurveyVisibility("survey_1", { visibility: "restricted" }), true],
     ["renameSurvey", () => renameSurvey("survey_1", "New name"), true],
     ["deleteSurvey", () => deleteSurvey("survey_1"), true],
     ["archiveSurvey", () => archiveSurvey("survey_1"), true],
