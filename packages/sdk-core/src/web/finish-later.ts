@@ -132,7 +132,7 @@ export const handleResponseSaved = (showId: string, message: Record<string, unkn
 export const reconcileInProgress = (): void => {
   if (!Config.getInstance().peek()?.targeting) return;
   const openIds = getOpenSurveyIds();
-  for (const surveyId of [...entries.keys()]) {
+  for (const surveyId of entries.keys()) {
     if (openIds.includes(surveyId)) continue;
     const held = getHeld(surveyId);
     if (!held || isOver(held)) drop(surveyId);
