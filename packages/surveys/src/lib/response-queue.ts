@@ -636,6 +636,7 @@ export class ResponseQueue {
           inviteToken: state.inviteToken ?? undefined,
           distributionId: state.distributionId ?? undefined,
           requestContinueKey: state.requestContinueKey || undefined,
+          continueSecret: state.continueSecret,
           recaptchaToken: this.responseRecaptchaToken ?? undefined,
         });
 

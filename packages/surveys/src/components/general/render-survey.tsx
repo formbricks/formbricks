@@ -4,6 +4,7 @@ import type {
   TSurveyResponseSave,
   TSurveyRestartResult,
 } from "@formbricks/types/formbricks-surveys";
+import { useContinueSecret } from "@/lib/continue-secret";
 import { getEndingCloseDelay } from "@/lib/ending-close";
 import { getSurveyDisplayName, hasSurveyInstructions } from "@/lib/survey-page";
 import { getSurveyLanguageTag, isRTLLanguage } from "@/lib/utils";
@@ -14,7 +15,8 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
   const [isOpen, setIsOpen] = useState(true);
   const onFinishedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { onClose, onClosing, onLanguageChange, onResponseSaved, onRestart } = props;
+  const { onClose, onClosing, onLanguageChange } = props;
+  const { isProgressSaved, onResponseSaved, onRestart } = useContinueSecret(props);
   const [activeLanguageCode, setActiveLanguageCode] = useState(props.languageCode);
 
   // Direction is derived during render from the ACTIVE language and the survey, the same inputs the
@@ -148,7 +150,7 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
           startAtQuestionId: undefined,
         })}
         onRestart={onRestart && restart}
-        isProgressSaved={isKeyKept ?? props.isProgressSaved}
+        isProgressSaved={isKeyKept ?? isProgressSaved}
         onResponseSaved={onResponseSaved && handleResponseSaved}
         embedded={embedded}
         onLanguageChange={handleLanguageChange}

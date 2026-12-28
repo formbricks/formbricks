@@ -87,7 +87,7 @@ export interface TSurveyProps {
   customCss: unknown;
   hiddenFieldsRecord: Record<string, unknown>;
   // Added by the web build only (spec section 3: a shell may add fields, never change one). Mobile shells
-  // never get them.
+  // never get them, except `continuedResponse`.
   /** The action that fired the survey; the renderer sends it as the response's `meta.action`. */
   action?: string;
   /** The creative whose click opened the survey (ENG-4001). */
@@ -104,6 +104,11 @@ export interface TSurveyProps {
   requestContinueKey?: boolean;
   /** The earlier answers of the response the survey continues, as the server sent them. */
   continuedResponse?: unknown;
+  // Added by the mobile build only (ADR 0123).
+  /** The secret the survey's create sends, so the app can continue the response later. Never log it. */
+  continueSecret?: string;
+  /** With `continuedResponse`: the hidden fields a Restart goes on with. */
+  restartHiddenFieldsRecord?: Record<string, unknown>;
 }
 
 // Shell → SDK Core (`sdkCore.receive`).

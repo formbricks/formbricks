@@ -261,6 +261,84 @@ describe("coming back with the key", () => {
   });
 });
 
+describe("a mobile app, which gets the secret before its survey opens (ADR 0123)", () => {
+  const getSecret = async ({ workspaceId, surveyId }: TInviteFixture, key?: string) => {
+    const { status, body } = await post(workspaceId, { surveyId, key, requestSecret: true });
+    expect(status).toBe(200);
+    return body.data as { continuedResponse: unknown; secret?: string };
+  };
+
+  test("the secret and the response's ID continue the response, and only the hash is stored", async () => {
+    const fixture = await seedWebsiteSurvey();
+    const { secret, ...rest } = await getSecret(fixture);
+    expect(rest).toEqual(NOTHING);
+    expect(secret).toMatch(/^[\w-]{43}$/);
+    expect((await getSecret(fixture)).secret).not.toBe(secret);
+
+    const { id, continueKey } = await create(fixture, {
+      requestContinueKey: undefined,
+      continueSecret: secret,
+    });
+
+    expect(continueKey).toBe(`${id}.${secret}`);
+    expect(JSON.stringify(await readStored(id))).not.toContain(secret);
+    expect(JSON.stringify(vi.mocked(sendToPipeline).mock.calls)).not.toContain(secret);
+    const continued = await getSecret(fixture, `${id}.${secret}`);
+    expect(continued).toMatchObject({ continuedResponse: { id } });
+    expect(continued).not.toHaveProperty("secret");
+  });
+
+  test("a key that continues nothing gets a new secret", async () => {
+    const fixture = await seedWebsiteSurvey();
+    const { id, continueKey } = await answerFirst(fixture);
+    await leftFor(id, 8 * DAY);
+
+    const { continuedResponse, secret } = await getSecret(fixture, continueKey);
+
+    expect(continuedResponse).toBeNull();
+    expect(secret).toHaveLength(43);
+    expect(continueKey).not.toContain(secret);
+  });
+
+  test("after a Restart the next response goes on with the same secret, the old one stays closed", async () => {
+    const fixture = await seedWebsiteSurvey();
+    const { secret } = await getSecret(fixture);
+    const first = await answerFirst(fixture, { continueSecret: secret });
+    await restart(fixture, first.continueKey);
+    const second = await answerFirst(fixture, { continueSecret: secret });
+
+    expect((await comeBack(fixture, first.continueKey)).body.data).toEqual(NOTHING);
+    expect((await comeBack(fixture, second.continueKey)).body.data).toMatchObject({
+      continuedResponse: { id: second.id },
+    });
+  });
+
+  test.each([
+    ["too short", "s".repeat(42)],
+    ["too long", "s".repeat(44)],
+    ["not base64url", `${"s".repeat(42)}+`],
+  ])("a secret that is %s is refused", async (_reason, continueSecret) => {
+    const { workspaceId, surveyId } = await seedWebsiteSurvey();
+    const response = await postV2(
+      new NextRequest(`http://localhost/api/v2/client/${workspaceId}/responses`, {
+        method: "POST",
+        headers: SITE,
+        body: JSON.stringify({ surveyId, finished: false, data: { [Q.rating]: "Fine" }, continueSecret }),
+      }),
+      { params: Promise.resolve({ workspaceId }) }
+    );
+    expect(response.status).toBe(400);
+  });
+
+  test("the setting being off wins over a secret", async () => {
+    const fixture = await seedWebsiteSurvey({ enabled: false, duration: "1w" });
+    const created = await create(fixture, { continueSecret: "s".repeat(43) });
+
+    expect(created).not.toHaveProperty("continueKey");
+    expect((await readStored(created.id)).continueKeyHash).toBeNull();
+  });
+});
+
 describe("Restart", () => {
   const ANSWER = { status: 200, body: { data: {} } };
 
@@ -302,6 +380,8 @@ describe("the request", () => {
 
     expect((await post(workspaceId, "{")).status).toBe(400);
     expect((await post(workspaceId, { surveyId })).status).toBe(400);
+    expect((await post(workspaceId, { surveyId, requestSecret: true, extra: 1 })).status).toBe(400);
+    expect((await post(workspaceId, { surveyId }, postRestart, "survey-restarts")).status).toBe(400);
     expect((await post(workspaceId, { surveyId, key: "k", extra: 1 })).status).toBe(400);
     expect((await post(workspaceId, { surveyId, key: "k".repeat(129) })).status).toBe(400);
     expect((await post("not an id!", { surveyId, key: "k" })).status).toBe(400);

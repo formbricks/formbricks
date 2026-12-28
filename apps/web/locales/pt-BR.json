@@ -6347,7 +6347,8 @@
       },
       "finish_later": {
         "allow": "Permitir que os participantes concluam mais tarde",
-        "allow_description": "Os participantes que saírem podem voltar pelo mesmo navegador e continuar de onde pararam, mantendo as respostas anteriores.",
+        "allow_description": "Quem sair da pesquisa pode voltar pelo mesmo navegador ou aplicativo e continuar com as respostas que já deu.",
+        "browser_close_in_apps": "Isso só funciona em sites. Nos apps para dispositivos móveis, os participantes precisam começar de novo. Escolha um prazo, como 1 semana, para que eles também possam continuar de onde pararam nos apps.",
         "browser_close_limit": "Esse prazo termina em no máximo 24 horas, mesmo que o navegador continue aberto.",
         "duration": "Respostas incompletas da pesquisa",
         "duration_1_month": "1 mês",
@@ -6355,7 +6356,7 @@
         "duration_24_hours": "24 horas",
         "duration_browser_close": "Quando o navegador for fechado",
         "duration_description": "Por quanto tempo uma resposta fica em andamento, a partir da última resposta do participante. Depois desse prazo, ela é mantida como resposta parcial.",
-        "needs_website_script": "Este recurso precisa do novo script do site. Ele não funciona em aplicativos móveis.",
+        "needs_recent_sdk": "É necessário usar o novo script para sites. Nos apps para dispositivos móveis, é necessário usar o SDK para iOS ou Android na versão 2.4, o SDK para React Native na versão 3.4 ou o SDK para Flutter na versão 1.4, ou versões mais recentes.",
         "shared_device_hint": "Em um dispositivo compartilhado, a próxima pessoa verá as respostas anteriores até reiniciar a pesquisa. Desative essa opção em totens e computadores compartilhados.",
         "shows_again": "Uma pesquisa não concluída pode aparecer novamente, mesmo que esteja configurada para aparecer apenas uma vez ou que haja um intervalo mínimo entre exibições.",
         "title": "Concluir mais tarde"

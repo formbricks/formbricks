@@ -6347,7 +6347,8 @@
       },
       "finish_later": {
         "allow": "Respondenten toestaan de enquête later af te maken",
-        "allow_description": "Respondenten die de enquête verlaten, kunnen in dezelfde browser terugkomen en verdergaan met hun eerdere antwoorden.",
+        "allow_description": "Respondenten die de enquête verlaten, kunnen later in dezelfde browser of app terugkomen en verdergaan met hun eerder ingevulde antwoorden.",
+        "browser_close_in_apps": "Dit werkt alleen op websites. In mobiele apps beginnen respondenten opnieuw. Kies een periode, zoals 1 week, zodat ze ook daar verder kunnen gaan.",
         "browser_close_limit": "Dit eindigt uiterlijk na 24 uur, ook als de browser open blijft.",
         "duration": "Onvolledige enquêtereacties",
         "duration_1_month": "1 maand",
@@ -6355,7 +6356,7 @@
         "duration_24_hours": "24 uur",
         "duration_browser_close": "Wanneer de browser wordt gesloten",
         "duration_description": "Hoelang een reactie in uitvoering blijft, gerekend vanaf het laatste antwoord van de respondent. Daarna wordt deze als gedeeltelijke reactie bewaard.",
-        "needs_website_script": "Hiervoor is het nieuwe websitescript nodig. Dit werkt niet in mobiele apps.",
+        "needs_recent_sdk": "Hiervoor is het nieuwe websitescript nodig. In mobiele apps is iOS- of Android-SDK 2.4, React Native-SDK 3.4 of Flutter-SDK 1.4 nodig, of een nieuwere versie.",
         "shared_device_hint": "Op een gedeeld apparaat ziet de volgende persoon de eerdere antwoorden totdat die de enquête opnieuw start. Schakel dit uit voor kiosken en gedeelde computers.",
         "shows_again": "Een onvoltooide enquête kan opnieuw verschijnen, ook als deze is ingesteld om slechts één keer te verschijnen of als er een wachttijd geldt.",
         "title": "Later afmaken"

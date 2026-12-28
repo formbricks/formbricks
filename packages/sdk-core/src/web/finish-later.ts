@@ -1,13 +1,18 @@
 import { getContinuedLanguage } from "@formbricks/i18n-utils/survey-language-match";
-import { FINISH_LATER_DURATION_MS } from "@formbricks/types/surveys/finish-later-duration";
 import { httpRequest } from "@/bridge/http";
 import { startTimer } from "@/bridge/timers";
 import type { TSurveyProps } from "@/bridge/types";
 import { Config } from "@/lib/common/config";
-import { isRecord } from "@/lib/common/saved-data";
-import { filterSurveys } from "@/lib/common/utils";
+import {
+  type TContinuation,
+  fetchContinuation,
+  findListed,
+  getContinuedProps,
+  getDuration,
+  isTimeOver,
+  refilterSurveys,
+} from "@/lib/survey/finish-later";
 import { getOpenSurveyIds, getShowSurveyId } from "@/lib/survey/show";
-import { getActiveState } from "@/lib/workspace/active-state";
 import type { TWorkspaceStateSurvey } from "@/types/config";
 import type { TDebugFetchError } from "@/types/debug";
 import { type Result, err, ok } from "@/types/error";
@@ -19,20 +24,6 @@ import { sendWebMessage } from "@/web/host";
  * customer's site for "When the browser closes". When the survey shows again, the key fetches the earlier
  * answers. The key goes nowhere else: never into a URL, an event or a log line.
  */
-
-/** A newer server can send a time this script doesn't know, which then keeps no key. */
-const DURATION_MS: Partial<Record<string, number>> = FINISH_LATER_DURATION_MS;
-
-const findListed = (surveyId: string) =>
-  Config.getInstance()
-    .peek()
-    ?.targeting?.data.surveys.find(({ id }) => id === surveyId);
-
-/** The survey's Finish later time, `undefined` while it is off or not on the Targeting list. */
-const getDuration = (surveyId: string): string | undefined => {
-  const finishLater = findListed(surveyId)?.finishLater;
-  return finishLater?.enabled ? finishLater.duration : undefined;
-};
 
 export const isFinishLaterOn = (surveyId: string): boolean => getDuration(surveyId) !== undefined;
 
@@ -58,10 +49,7 @@ const getHeld = (surveyId: string): THeld | undefined => {
   return key ? { key, savedAt: Number(savedAt), duration } : undefined;
 };
 
-const isOver = ({ savedAt, duration }: THeld): boolean => {
-  const lengthMs = DURATION_MS[duration];
-  return lengthMs === undefined || Date.now() >= savedAt + lengthMs;
-};
+const isOver = ({ savedAt, duration }: THeld): boolean => isTimeOver(savedAt, duration);
 
 /** A key whose time is still running, for a survey that has Finish later on. */
 const getValid = (surveyId: string): THeld | undefined => {
@@ -77,16 +65,6 @@ const write = (surveyId: string, held: THeld | null): void => {
   if (value === null) entries.delete(surveyId);
   else entries.set(surveyId, value);
   sendWebMessage({ type: "inProgress.save", surveyId, value, isSession: held?.duration === "browserClose" });
-};
-
-/** Which surveys can show depends on the keys this browser holds. */
-const refilterSurveys = (): void => {
-  const config = Config.getInstance().get();
-  const filteredSurveys = filterSurveys(getActiveState(config), config.user);
-  const toIds = (surveys: readonly { id: string }[]): string => surveys.map(({ id }) => id).join();
-  if (toIds(filteredSurveys) !== toIds(config.filteredSurveys)) {
-    Config.getInstance().update({ ...config, filteredSurveys });
-  }
 };
 
 const drop = (surveyId: string): void => {
@@ -142,45 +120,12 @@ export const reconcileInProgress = (): void => {
   refilterSurveys();
 };
 
-/** What the server gives back for a key: the earlier answers, and the Embedded Data the response has. */
-interface TContinuation {
-  key: string;
-  continuedResponse: unknown;
-  embeddedData: Record<string, unknown>;
-}
-
-/** The one call for the earlier answers; `null` when there is nothing to continue. The key goes in the body. */
-const fetchContinuation = async (
-  surveyId: string,
-  key: string
-): Promise<Result<TContinuation | null, TDebugFetchError>> => {
-  const { appUrl, workspaceId } = Config.getInstance().get();
-  const response = await httpRequest({
-    method: "POST",
-    url: `${appUrl}/api/v2/client/${workspaceId}/survey-continuations`,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ surveyId, key }),
-  });
-  if (!response.ok) return err(response.error);
-  if (response.status !== 200) return err(response.status);
-  try {
-    const { data } = JSON.parse(response.body) as { data?: Record<string, unknown> };
-    if (data?.continuedResponse === null) return ok(null);
-    if (isRecord(data?.continuedResponse) && isRecord(data.embeddedData)) {
-      return ok({ key, continuedResponse: data.continuedResponse, embeddedData: data.embeddedData });
-    }
-  } catch {
-    // Not JSON: an invalid answer, like one without the fields.
-  }
-  return err("invalidResponse");
-};
-
 /**
  * Where the earlier answers travel on the fetched survey until it shows. A symbol, so they stay with this one
  * fetch, a copy of the survey keeps them, and JSON leaves them out.
  */
 const CONTINUATION = Symbol("continuation");
-type TContinuedSurvey = TWorkspaceStateSurvey & { [CONTINUATION]?: TContinuation };
+type TContinuedSurvey = TWorkspaceStateSurvey & { [CONTINUATION]?: TContinuation & { key: string } };
 
 /**
  * Fetches the earlier answers beside the survey (ADR 0119). When either fails, the survey is skipped until its
@@ -192,10 +137,14 @@ export const fetchWithEarlierAnswers = async (
 ): Promise<Result<TWorkspaceStateSurvey, TDebugFetchError>> => {
   const held = getValid(surveyId);
   if (!held) return fetching;
-  const [survey, continuation] = await Promise.all([fetching, fetchContinuation(surveyId, held.key)]);
+  const [survey, continuation] = await Promise.all([
+    fetching,
+    fetchContinuation(surveyId, { key: held.key }),
+  ]);
   if (!survey.ok) return survey;
   if (!continuation.ok) return err(continuation.error);
-  if (continuation.data) return ok({ ...survey.data, [CONTINUATION]: continuation.data });
+  const { continuation: found } = continuation.data;
+  if (found) return ok({ ...survey.data, [CONTINUATION]: { ...found, key: held.key } });
   if (getHeld(surveyId)?.key === held.key) drop(surveyId);
   return survey;
 };
@@ -207,9 +156,6 @@ export const getShownLanguage = (survey: TContinuedSurvey, languageCode: string)
     ? getContinuedLanguage(survey.languages, language, languageCode)
     : languageCode;
 };
-
-const isEmbeddedValue = (value: unknown): boolean =>
-  typeof value === "string" || typeof value === "number" || Array.isArray(value);
 
 /** This page's hidden fields of each survey shown, which a continued response's own replace until a Restart. */
 const pageHiddenFields = new Map<string, TSurveyProps["hiddenFieldsRecord"]>();
@@ -224,14 +170,7 @@ export const getFinishLaterProps = (
   return {
     ...(isFinishLaterOn(survey.id) && { requestContinueKey: true }),
     // Not when the response was finished, or the visitor logged out, since the fetch.
-    ...(continuation &&
-      getHeld(survey.id)?.key === continuation.key && {
-        continuedResponse: continuation.continuedResponse,
-        // The response's own: this page's values belong to another moment.
-        hiddenFieldsRecord: Object.fromEntries(
-          Object.entries(continuation.embeddedData).filter(([, value]) => isEmbeddedValue(value))
-        ),
-      }),
+    ...(continuation && getHeld(survey.id)?.key === continuation.key && getContinuedProps(continuation)),
   };
 };
 

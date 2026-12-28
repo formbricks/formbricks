@@ -1,11 +1,11 @@
 ---
 title: "Finish Later"
-description: "Let respondents leave a survey and continue it later in the same browser, with their earlier answers filled in."
+description: "Let respondents leave a survey and continue it later in the same browser or app, with their earlier answers filled in."
 icon: "clock-rotate-left"
 ---
 
 With **Allow respondents to finish later** on, a respondent who leaves a survey halfway can come back in the same
-browser. The survey opens on the first page they haven't submitted, with their earlier answers filled in and in the
+browser or app. The survey opens on the first page they haven't submitted, with their earlier answers filled in and in the
 language they started in. They can go back and change earlier answers.
 
 A page counts once the respondent selects **Next**. Answers on the page they left without submitting are not kept.
@@ -17,7 +17,7 @@ A page counts once the respondent selects **Next**. Answers on the page they lef
 | [Distributions](/surveys/link-surveys/distributions) of a link survey: Link, QR code, Social post, Website embed, Email embed | On for new ones, off for the ones you already had. Each has its own setting. |
 | Website surveys                                               | Off until you switch it on per survey. Needs the [current website script](#website-surveys). |
 | [Invite links](/surveys/link-surveys/invite-links#continue-an-unfinished-invite) | Always on, on any device, until the invite expires. The setting doesn't apply. |
-| Mobile apps                                                   | Not supported. Surveys in the iOS, Android, React Native and Flutter SDKs work as before. |
+| Mobile apps                                                   | The same setting as website surveys. Needs a [recent SDK](#mobile-apps).         |
 | Older [single-use](/surveys/link-surveys/single-use-links) and [personal links](/surveys/link-surveys/personal-links) | Not supported. |
 | Links with [offline support](/surveys/link-surveys/offline-support) | Not supported. Offline support keeps progress in its own way.             |
 
@@ -30,7 +30,7 @@ Every new link survey has a Survey link with Finish later on for **1 week**. The
 publish the survey, so check the setting there. If people will answer on a shared device, switch it off before you
 share the link.
 
-**For a website survey:** in the survey editor, open **Settings → Response options** and switch on **Allow
+**For a website or app survey:** in the survey editor, open **Settings → Response options** and switch on **Allow
 respondents to finish later**.
 
 A copied survey keeps the setting. You can also read and change it through [API v3](/api-v3-reference/introduction)
@@ -42,7 +42,7 @@ Under **Incomplete survey responses** you choose how long a respondent can take 
 
 | Choice                      | The respondent can continue                                                      |
 | --------------------------- | -------------------------------------------------------------------------------- |
-| **When the browser closes** | Until they close the browser, and for 24 hours at the latest                     |
+| **When the browser closes** | Until they close the browser, and for 24 hours at the latest. Not in [mobile apps](#mobile-apps). |
 | **24 hours**                | For 24 hours                                                                     |
 | **1 week**                  | For 7 days. This is the default.                                                 |
 | **1 month**                 | For 30 days                                                                      |
@@ -57,7 +57,7 @@ time. Someone who still has the page open can finish it.
 If you change the setting:
 
 - A shorter time, or switching it off, also applies to people who left earlier.
-- A longer time reaches a respondent only if they come back before their old time is over.
+- A longer time reaches a respondent in a browser only if they come back before their old time is over.
 - On a website, a visitor's browser picks up the change within about an hour.
 
 Pausing or closing a survey doesn't end the progress. Once it is open again, people can continue if they have time
@@ -96,8 +96,8 @@ is still being sent, the words disappear until it is stored.
   new response gets a Display of its own, except on an invite.
 - **Two open tabs** don't sync. The last save wins.
 
-They start with an empty survey when they finished it, deleted their cookies or website data, or use another browser
-or device.
+They start with an empty survey when they finished it, deleted their cookies, website data or app, or use another
+browser or device.
 
 ## Website surveys
 
@@ -114,6 +114,26 @@ page doesn't count as closing it. Surveys opened by a
 [feedback button](/surveys/creatives/feedback-button) or shown in a [Pop-up](/surveys/creatives/pop-up) continue too.
 
 Calling `formbricks.logout()` ends the progress in that browser.
+
+## Mobile apps
+
+Finish later works from these SDK versions on. Older ones show surveys as before, without it.
+
+| SDK          | Version |
+| ------------ | ------- |
+| iOS          | 2.4.0   |
+| Android      | 2.4.0   |
+| React Native | 3.4.0   |
+| Flutter      | 1.4.0   |
+
+It works like on a [website](#website-surveys), with these differences:
+
+- **When the browser closes** doesn't apply, because an app has no browser to close. With this choice, respondents in
+  your app start over each time. Choose one of the other three if your survey also shows in an app.
+- A respondent who closes the survey doesn't see it again until the next time the app starts.
+- Someone who leaves right after their first page, before it is stored, starts over.
+
+Logging the user out, or setting another user ID, ends the progress on that device.
 
 ## Embeds on another website
 
@@ -142,10 +162,11 @@ Add these to your cookie policy if you use Finish later. They hold a random key 
 - An Email embed's cookie also holds a signed code for the answer that was clicked. The answer can't be read from it.
 - The website script also uses `formbricks-dismissed-creatives` for [creatives](/surveys/creatives/overview) the
   visitor closed, with or without Finish later.
-- The website script sends the key to your Formbricks instance at
+- The website script and the mobile SDKs send the key to your Formbricks instance at
   `/api/v2/client/<workspaceId>/survey-continuations` to continue, and to
   `/api/v2/client/<workspaceId>/survey-restarts` to restart. Allow both if you filter requests.
 - Invite links set no cookie and store nothing in the browser.
+- The mobile SDKs keep the key in the app's own storage, with the rest of their data. They set no cookie.
 
 ## Deleting a response in progress
 

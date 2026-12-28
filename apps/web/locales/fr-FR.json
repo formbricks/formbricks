@@ -6347,7 +6347,8 @@
       },
       "finish_later": {
         "allow": "Autoriser les participants à terminer plus tard",
-        "allow_description": "Les participants qui quittent le questionnaire peuvent y revenir dans le même navigateur et reprendre avec leurs réponses précédentes.",
+        "allow_description": "Les personnes qui quittent le questionnaire peuvent y revenir dans le même navigateur ou la même application et reprendre là où elles en étaient, en conservant leurs réponses précédentes.",
+        "browser_close_in_apps": "Cela fonctionne uniquement sur les sites web. Dans les applications mobiles, les participants doivent recommencer depuis le début. Choisis une durée, par exemple 1 semaine, pour leur permettre de reprendre aussi dans les applications.",
         "browser_close_limit": "Cette possibilité prend fin au plus tard après 24 heures, même si le navigateur reste ouvert.",
         "duration": "Réponses incomplètes au questionnaire",
         "duration_1_month": "1 mois",
@@ -6355,7 +6356,7 @@
         "duration_24_hours": "24 heures",
         "duration_browser_close": "À la fermeture du navigateur",
         "duration_description": "Durée pendant laquelle une réponse reste en cours, à compter de la dernière réponse du participant. Passé ce délai, elle est conservée comme réponse partielle.",
-        "needs_website_script": "Cette fonctionnalité nécessite le nouveau script pour site web. Elle ne fonctionne pas dans les applications mobiles.",
+        "needs_recent_sdk": "Le nouveau script pour les sites web est nécessaire. Dans les applications mobiles, il faut le SDK iOS ou Android 2.4, le SDK React Native 3.4 ou le SDK Flutter 1.4, ou une version ultérieure.",
         "shared_device_hint": "Sur un appareil partagé, la personne suivante voit les réponses précédentes tant qu’elle n’a pas recommencé le questionnaire. Désactive cette option pour les bornes et les ordinateurs partagés.",
         "shows_again": "Une enquête laissée inachevée peut s’afficher à nouveau, même si elle est configurée pour ne s’afficher qu’une seule fois ou si un délai entre deux affichages s’applique.",
         "title": "Terminer plus tard"

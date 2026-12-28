@@ -195,8 +195,17 @@ export interface TWorkspaceState {
   };
 }
 
+/** The key of a response in progress (Finish later in a mobile app, ADR 0123). Never log it. */
+export interface THeldContinueKey {
+  key: string;
+  /** When the response was created, or its survey last closed, in ms. */
+  savedAt: number;
+}
+
 export interface TUserState {
   expiresAt: Date | null;
+  /** Mobile build: the keys this app holds, by survey ID. */
+  continueKeys?: Record<string, THeldContinueKey>;
   data: {
     userId: string | null;
     contactId: string | null;

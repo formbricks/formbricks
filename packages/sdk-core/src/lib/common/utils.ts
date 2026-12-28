@@ -133,7 +133,7 @@ export const getSurveyExclusionReason = (
   workspace: TWorkspaceState,
   userState: TUserState
 ): TSurveyExclusionReason | null => {
-  // Web build: an unfinished survey this browser can continue shows again (Finish later, ADR 0121).
+  // An unfinished survey this browser or app can continue shows again (Finish later, ADR 0121).
   const unfinished = getExtensions().getUnfinishedState?.(survey.id);
   if (unfinished === "closed") return "closedUnfinished";
   if (!unfinished) {

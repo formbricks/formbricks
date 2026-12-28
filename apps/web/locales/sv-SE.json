@@ -6347,7 +6347,8 @@
       },
       "finish_later": {
         "allow": "Låt respondenter slutföra senare",
-        "allow_description": "Respondenter som lämnar enkäten kan komma tillbaka i samma webbläsare och fortsätta med sina tidigare svar.",
+        "allow_description": "Respondenter som lämnar enkäten kan komma tillbaka i samma webbläsare eller app och fortsätta med sina tidigare svar.",
+        "browser_close_in_apps": "Det här fungerar bara på webbplatser. I mobilappar får deltagarna börja om. Välj en tidsperiod, till exempel 1 vecka, så kan de fortsätta där också.",
         "browser_close_limit": "Möjligheten upphör senast efter 24 timmar, även om webbläsaren är öppen.",
         "duration": "Ofullständiga enkätsvar",
         "duration_1_month": "1 månad",
@@ -6355,7 +6356,7 @@
         "duration_24_hours": "24 timmar",
         "duration_browser_close": "När webbläsaren stängs",
         "duration_description": "Hur länge ett svar räknas som pågående, räknat från respondentens senaste svar. Därefter sparas det som ett delvis ifyllt svar.",
-        "needs_website_script": "Det här kräver det nya webbplatsskriptet. Det fungerar inte i mobilappar.",
+        "needs_recent_sdk": "Det här kräver det nya webbplatsskriptet. I mobilappar krävs iOS- eller Android-SDK 2.4, React Native-SDK 3.4 eller Flutter-SDK 1.4, eller senare versioner.",
         "shared_device_hint": "På en delad enhet ser nästa person de tidigare svaren tills personen börjar om med enkäten. Stäng av detta för kiosker och delade datorer.",
         "shows_again": "En enkät som inte har slutförts kan visas igen, även om den är inställd på att bara visas en gång eller om en väntetid gäller.",
         "title": "Slutför senare"

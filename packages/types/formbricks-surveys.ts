@@ -253,6 +253,14 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
    */
   requestContinueKey?: boolean;
   /**
+   * Finish later in a mobile app (ADR 0123): the secret half of this survey's key, which SDK Core got before the
+   * survey opened. The create sends it, and the survey itself carries out Restart, so the host passes no
+   * `onResponseSaved` or `onRestart`. Never log it.
+   */
+  continueSecret?: string;
+  /** With `continueSecret`: the hidden fields a Restart goes on with, instead of the continued response's. */
+  restartHiddenFieldsRecord?: TResponseHiddenFieldValue;
+  /**
    * The answers the link itself brought, as it spells them, on a link with `skipPrefilled` that can be continued
    * (ADR 0119). The save that stores one of them sends it, and so does the first save after a Restart, which
    * applies none of them. The server remembers its fingerprint.

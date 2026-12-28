@@ -20,4 +20,4 @@ Showing a survey again to continue it is not a new Display, for links, invites a
 
 - The setting has to say that an unfinished survey can show again despite "show once" and waiting times.
 - Continued invites counted as a new Display before, so opens on surveys with invites grow more slowly from this release on.
-- Only the new website script does this. The old script and the mobile apps keep today's behaviour.
+- Only the new website script and mobile apps (ADR 0123) do this. The old script keeps today's behaviour.

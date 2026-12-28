@@ -91,6 +91,17 @@ export const ZResponseMarkLowQuality = z.literal(true);
 export const ZResponseRequestContinueKey = z.literal(true).optional();
 
 /**
+ * The secret half of a key (Finish later, ADR 0119): 32 random bytes in base64url. In a mobile app SDK Core gets
+ * one before the survey opens and the create sends it, since the released SDKs can't pass a key back. Never log it.
+ */
+export const CONTINUE_SECRET_LENGTH = 43;
+export const ZResponseContinueSecret = z
+  .string()
+  .length(CONTINUE_SECRET_LENGTH)
+  .regex(/^[\w-]+$/)
+  .optional();
+
+/**
  * The answers an email embed's link brought, as the link spells them (ADR 0119), on the save that stores one of
  * them. The server keeps only a fingerprint, in the browser's cookie, and never stores or logs them.
  */
@@ -117,6 +128,7 @@ export const ZClientResponseInput = ZResponseInput.extend({
   inviteToken: ZSurveyInviteToken.nullish(),
   distributionId: ZResponseDistributionId,
   requestContinueKey: ZResponseRequestContinueKey,
+  continueSecret: ZResponseContinueSecret,
   linkAnswers: ZResponseLinkAnswers,
 });
 

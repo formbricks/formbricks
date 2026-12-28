@@ -311,7 +311,7 @@ programming or UI concepts, and no implementation details.
 
 **Incomplete survey responses** — The Finish later setting for how long a response stays in progress, counted from the respondent's last answer. It doesn't apply to survey invites, which have an expiry of their own. _Avoid_: keep progress for, resume window; expiry (an invite's).
 
-**Continue** — To go on with a response in progress when its respondent comes back: the survey opens on the first page they never submitted, with the earlier answers shown. A survey invite continues in any browser that opens its link, while the link still opens; every other response only in the browser it was started in, while Finish later is on. _Avoid_: resume, restore, pick up; save and continue (the respondent does nothing to save).
+**Continue** — To go on with a response in progress when its respondent comes back: the survey opens on the first page they never submitted, with the earlier answers shown. A survey invite continues in any browser that opens its link, while the link still opens; every other response only in the browser or app it was started in, while Finish later is on. _Avoid_: resume, restore, pick up; save and continue (the respondent does nothing to save).
 
 **Restart** — The respondent's control next to "Progress saved", which opens the survey empty on its first page once confirmed. The earlier answers stay as a partial response; on a survey invite, which has at most one response, they are deleted. _Avoid_: reset, start over, reset progress.
 

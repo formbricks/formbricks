@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@formbricks/database";
+import { CONTINUE_SECRET_LENGTH } from "@formbricks/types/responses";
 import { constantTimeEqual, hashSha256 } from "@/lib/crypto";
 
 /**
@@ -9,7 +10,7 @@ import { constantTimeEqual, hashSha256 } from "@/lib/crypto";
  * bits, stored only as its SHA-256 hash. Never log a key, and never put it in a URL.
  */
 
-const KEY_SHAPE = /^([0-9a-z]{20,40})\.([\w-]{43})$/;
+const KEY_SHAPE = new RegExp(String.raw`^([0-9a-z]{20,40})\.([\w-]{${CONTINUE_SECRET_LENGTH}})$`);
 
 /** The response a key names and its secret's hash; null for anything that isn't a key. */
 const parseContinueKey = (key: string): { responseId: string; hash: string } | null => {
@@ -17,9 +18,13 @@ const parseContinueKey = (key: string): { responseId: string; hash: string } | n
   return responseId ? { responseId, hash: hashSha256(secret) } : null;
 };
 
+export const createContinueSecret = (): string => randomBytes(32).toString("base64url");
+
+export const hashContinueSecret = (secret: string): string => hashSha256(secret);
+
 export const issueContinueSecret = (): { secret: string; hash: string } => {
-  const secret = randomBytes(32).toString("base64url");
-  return { secret, hash: hashSha256(secret) };
+  const secret = createContinueSecret();
+  return { secret, hash: hashContinueSecret(secret) };
 };
 
 export const formatContinueKey = (responseId: string, secret: string): string => `${responseId}.${secret}`;

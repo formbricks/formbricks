@@ -91,6 +91,14 @@ export class ApiClient {
     );
   }
 
+  /** Restart in a mobile app (ADR 0123): nobody gets the response's answers back with this key any more. */
+  async endContinueKey(input: {
+    surveyId: string;
+    key: string;
+  }): Promise<Result<Record<string, never>, ApiErrorResponse>> {
+    return makeRequest(this.appUrl, `/api/v2/client/${this.workspaceId}/survey-restarts`, "POST", input);
+  }
+
   async updateResponse({
     responseId,
     finished,

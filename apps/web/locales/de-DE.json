@@ -6347,7 +6347,8 @@
       },
       "finish_later": {
         "allow": "Teilnehmenden erlauben, die Umfrage später abzuschließen",
-        "allow_description": "Teilnehmende, die die Umfrage verlassen, können im selben Browser zurückkehren und mit ihren bisherigen Antworten fortfahren.",
+        "allow_description": "Teilnehmende, die die Umfrage verlassen, können im selben Browser oder in derselben App zurückkehren und mit ihren bisherigen Antworten fortfahren.",
+        "browser_close_in_apps": "Das funktioniert nur auf Websites. In mobilen Apps müssen Teilnehmende von vorne anfangen. Wähle einen Zeitraum, zum Beispiel 1 Woche, damit sie auch dort weitermachen können.",
         "browser_close_limit": "Diese Möglichkeit endet spätestens nach 24 Stunden, auch wenn der Browser geöffnet bleibt.",
         "duration": "Unvollständige Umfrageantworten",
         "duration_1_month": "1 Monat",
@@ -6355,7 +6356,7 @@
         "duration_24_hours": "24 Stunden",
         "duration_browser_close": "Beim Schließen des Browsers",
         "duration_description": "So lange bleibt eine Beantwortung in Bearbeitung, gerechnet ab der letzten Antwort der teilnehmenden Person. Danach wird sie als unvollständige Beantwortung gespeichert.",
-        "needs_website_script": "Dafür brauchst du das neue Website-Skript. In mobilen Apps funktioniert das nicht.",
+        "needs_recent_sdk": "Dafür ist das neue Website-Skript erforderlich. In mobilen Apps brauchst du das iOS- oder Android-SDK ab Version 2.4, das React-Native-SDK ab Version 3.4 oder das Flutter-SDK ab Version 1.4.",
         "shared_device_hint": "Auf einem gemeinsam genutzten Gerät sieht die nächste Person die bisherigen Antworten, bis sie die Umfrage neu startet. Deaktiviere diese Option für Kiosk-Terminals und gemeinsam genutzte Computer.",
         "shows_again": "Eine nicht abgeschlossene Umfrage kann erneut angezeigt werden, auch wenn sie nur einmal angezeigt werden soll oder eine Wartezeit gilt.",
         "title": "Später abschließen"

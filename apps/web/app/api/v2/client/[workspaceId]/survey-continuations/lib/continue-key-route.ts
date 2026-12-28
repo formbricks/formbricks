@@ -1,4 +1,5 @@
 import "server-only";
+import type { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
@@ -7,15 +8,15 @@ import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging
 import { loggableError } from "@/lib/utils/loggable-error";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { SURVEY_CONTINUATION_BODY_LIMIT_BYTES } from "@/modules/finish-later/lib/limits";
-import { type TSurveyContinuationBody, ZSurveyContinuationBody } from "../schemas";
 
 /**
- * A call the web script makes with the key a browser holds for a survey (ADR 0119). Always a POST with the key
+ * A call with the key a browser or app holds for a survey (ADR 0119). Always a POST with the key
  * in the body, never in a URL or an access log. `run` answers null when the survey itself can't be served.
  */
-export const createContinueKeyRoute = (
+export const createContinueKeyRoute = <TBody extends { surveyId: string }>(
   route: "survey-continuations" | "survey-restarts",
-  run: (workspaceId: string, body: TSurveyContinuationBody) => Promise<object | null>
+  schema: z.ZodType<TBody>,
+  run: (workspaceId: string, body: TBody) => Promise<object | null>
 ) =>
   withV1ApiWrapper({
     handler: async ({ req, props }: THandlerParams<{ params: Promise<{ workspaceId: string }> }>) => {
@@ -27,7 +28,7 @@ export const createContinueKeyRoute = (
 
       const body = await parseAndValidateJsonBody({
         request: req,
-        schema: ZSurveyContinuationBody,
+        schema,
         limitBytes: SURVEY_CONTINUATION_BODY_LIMIT_BYTES,
       });
       if ("response" in body) return { response: body.response };

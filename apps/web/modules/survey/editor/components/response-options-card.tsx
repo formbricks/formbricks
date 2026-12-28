@@ -484,11 +484,12 @@ export const ResponseOptionsCard = ({
         {isAppSurvey && (
           <FinishLaterSetting
             htmlId="surveyFinishLater"
+            showsInApps
             value={localSurvey.finishLater ?? FINISH_LATER_OFF}
             onChange={(finishLater) => setLocalSurvey((prevSurvey) => ({ ...prevSurvey, finishLater }))}
             note={
               <>
-                <span className="block">{t("workspace.surveys.finish_later.needs_website_script")}</span>
+                <span className="block">{t("workspace.surveys.finish_later.needs_recent_sdk")}</span>
                 <span className="block">{t("workspace.surveys.finish_later.shows_again")}</span>
               </>
             }

@@ -5,8 +5,11 @@
  */
 import { cleanup } from "@/bridge/cleanup";
 import { addMobileCommand } from "@/bridge/commands";
+import { registerExtensions } from "@/lib/common/extensions";
+import { mobileExtensions } from "@/mobile/finish-later";
 
 addMobileCommand("cleanup", cleanup);
+registerExtensions(mobileExtensions);
 
 export { createSdkCore } from "@/core";
 export { PROTOCOL } from "@/bridge/types";

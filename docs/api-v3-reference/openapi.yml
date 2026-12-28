@@ -18223,7 +18223,7 @@ components:
       additionalProperties: false
     FinishLater:
       type: object
-      description: '"Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser. Each distribution of a link survey has its own, and an app survey has one in its `distribution` object. Survey invites can always be continued until they expire, whatever this says.'
+      description: '"Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser or app. Each distribution of a link survey has its own, and an app survey has one in its `distribution` object. Survey invites can always be continued until they expire, whatever this says.'
       required:
         - enabled
         - duration
@@ -18237,7 +18237,7 @@ components:
             - 24h
             - 1w
             - 1m
-          description: 'How long a response stays in progress, counted from the respondent''s last answer: 24 hours, 1 week, 1 month, or until the browser closes (24 hours at the latest).'
+          description: 'How long a response stays in progress, counted from the respondent''s last answer: 24 hours, 1 week, 1 month, or until the browser closes (24 hours at the latest). In mobile apps, `browserClose` means off.'
       additionalProperties: false
     SurveyTrigger:
       type: object

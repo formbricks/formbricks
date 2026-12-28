@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { APP_URL, WORKSPACE_ID, inMinutes, makeUserState } from "@/tests/fixtures";
-import { type THarness, type THttpReply, createHarness, isSurveyRequest } from "@/tests/harness";
+import { inMinutes, makeUserState } from "@/tests/fixtures";
+import { type THarness, type THttpReply, isSurveyRequest } from "@/tests/harness";
 import {
   DAY_MS,
   EARLIER,
@@ -477,20 +477,4 @@ describe("a survey a creative opens", () => {
     expect(clicks(harness)).toHaveLength(1);
     expect(held(harness)["survey-1"]).toContain(KEY);
   });
-});
-
-test("the mobile build neither asks for a key nor continues, whatever it is sent", async () => {
-  const browser = await leaveUnfinished();
-  const harness = await createHarness({ build: "mobile" });
-  harness.serveTargeting({ surveys: [survey()] });
-  harness.start({ saved: browser.saved });
-  await harness.run("setup", { workspaceId: WORKSPACE_ID, appUrl: APP_URL });
-  await track(harness);
-  save(harness, { continueKey: "response-2.other" });
-
-  expect(harness.requests(isContinueRequest)).toEqual([]);
-  const { props } = harness.messages("survey.show")[0];
-  expect(props).not.toHaveProperty("requestContinueKey");
-  expect(props).not.toHaveProperty("continuedResponse");
-  expect(JSON.stringify(harness.sent)).not.toContain("response-2.other");
 });

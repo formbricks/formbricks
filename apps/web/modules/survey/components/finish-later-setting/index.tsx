@@ -21,6 +21,8 @@ interface FinishLaterSettingProps {
   htmlId: string;
   /** What else the creator should know on this surface, under the description. */
   note?: ReactNode;
+  /** The survey can show in mobile apps, where no browser closes. */
+  showsInApps?: boolean;
   /** Continuing is always possible here, whatever is stored: the switch shows on and can't be changed. */
   isAlwaysOn?: boolean;
   disabled?: boolean;
@@ -33,6 +35,7 @@ export const FinishLaterSetting = ({
   onChange,
   htmlId,
   note,
+  showsInApps = false,
   isAlwaysOn = false,
   disabled = false,
   customContainerClass,
@@ -61,6 +64,9 @@ export const FinishLaterSetting = ({
           <div id={`${durationId}-help`} className="space-y-2 text-xs text-slate-500">
             {value.duration === "browserClose" && (
               <p>{t("workspace.surveys.finish_later.browser_close_limit")}</p>
+            )}
+            {value.duration === "browserClose" && showsInApps && (
+              <p>{t("workspace.surveys.finish_later.browser_close_in_apps")}</p>
             )}
             <p>{t("workspace.surveys.finish_later.duration_description")}</p>
             <p>{t("workspace.surveys.finish_later.shared_device_hint")}</p>

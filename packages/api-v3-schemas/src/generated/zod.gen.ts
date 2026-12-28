@@ -394,7 +394,7 @@ export const zFeedbackRecordTopicAssignments = z.strictObject({
 export type FeedbackRecordTopicAssignmentsZodType = z.infer<typeof zFeedbackRecordTopicAssignments>;
 
 /**
- * "Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser. Each distribution of a link survey has its own, and an app survey has one in its `distribution` object. Survey invites can always be continued until they expire, whatever this says.
+ * "Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser or app. Each distribution of a link survey has its own, and an app survey has one in its `distribution` object. Survey invites can always be continued until they expire, whatever this says.
  */
 export const zFinishLater = z.strictObject({
   enabled: z.boolean(),

@@ -54,6 +54,8 @@ const laterOf = (a: Date | string | null, b: Date | string | null): Date | null 
  */
 export const mergeUserState = (local: TUserState, server: TUserState): TUserState => ({
   ...server,
+  // The server never has them.
+  continueKeys: local.continueKeys,
   data: {
     ...server.data,
     displays: mergeDisplays(local.data.displays, server.data.displays),

@@ -186,8 +186,8 @@ export const startShow = (
     // values, snapshotted here at the moment the survey shows.
     hiddenFieldsRecord: buildDisplayHiddenFields(hiddenFieldsObject),
   };
-  // Web build: the props only the web renderer takes (the action, the visit, reCAPTCHA, page font, the
-  // creative that opened it or the Pop-up that holds it).
+  // The build's own props. Web: the action, the visit, reCAPTCHA, page font, the creative that opened it or the
+  // Pop-up that holds it. Mobile: what Finish later needs.
   const props = getExtensions().extendSurveyProps?.(sharedProps, fullSurvey, action) ?? sharedProps;
 
   // After the props are built, so a survey whose props can't be built reports neither event.
@@ -259,6 +259,7 @@ export const startShow = (
       refreshSegmentsAfterInteraction(previousConfig.user.data.userId, survey, "onDisplay");
     },
     onResponseCreated: (responseId?: string) => {
+      getExtensions().onResponseCreated?.(survey.id, props, responseId);
       recordResponse();
 
       // A created response flips "have started responding to X" segments.
@@ -273,6 +274,7 @@ export const startShow = (
       });
     },
     onFinished: (responseId?: string) => {
+      getExtensions().onResponseFinished?.(survey.id, responseId);
       recordResponse();
 
       // Survey completion flips "have completed X" (and clears "have not completed X") segments.

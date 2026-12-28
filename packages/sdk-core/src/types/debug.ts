@@ -15,7 +15,7 @@ export type TDebugSurveyExclusion =
   | "displayLimitReached"
   | "cooldown"
   | "segment"
-  /** Web only: closed before it was finished, so it stays away for the rest of the visit (Finish later). */
+  /** Closed before it was finished: away for the rest of the visit, or until the app restarts (Finish later). */
   | "closedUnfinished"
   /** A value from the server this SDK Core doesn't know (ENG-7620 #7). */
   | "unknownValue";
@@ -45,7 +45,7 @@ export interface TDebugSurveyEvent {
   stage: "trigger" | "beforeShow";
   outcome: TDebugSurveyOutcome;
   exclusion?: TDebugSurveyExclusion;
-  /** With `shown`: this browser holds an unfinished response, so the display rules were skipped. */
+  /** With `shown`: this browser or app holds an unfinished response, so the display rules were skipped. */
   isUnfinished?: boolean;
   /** With `fetchFailed`. */
   fetchError?: TDebugFetchError;

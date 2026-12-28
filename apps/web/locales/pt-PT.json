@@ -6347,7 +6347,8 @@
       },
       "finish_later": {
         "allow": "Permitir que os participantes concluam mais tarde",
-        "allow_description": "Os participantes que saírem podem voltar no mesmo navegador e continuar a partir das respostas anteriores.",
+        "allow_description": "Os participantes que saírem podem voltar no mesmo navegador ou aplicação e continuar com as respostas anteriores.",
+        "browser_close_in_apps": "Isto só funciona em sites. Nas aplicações móveis, os participantes têm de começar de novo. Escolhe um período, como 1 semana, para que também possam continuar onde ficaram nessas aplicações.",
         "browser_close_limit": "Esta possibilidade termina, no máximo, ao fim de 24 horas, mesmo que o navegador continue aberto.",
         "duration": "Respostas incompletas ao inquérito",
         "duration_1_month": "1 mês",
@@ -6355,7 +6356,7 @@
         "duration_24_hours": "24 horas",
         "duration_browser_close": "Quando o navegador fechar",
         "duration_description": "Durante quanto tempo uma resposta se mantém em curso, a contar da última resposta dada pelo participante. Após esse período, é guardada como resposta parcial.",
-        "needs_website_script": "Esta funcionalidade requer o novo script do site. Não funciona em aplicações móveis.",
+        "needs_recent_sdk": "Esta funcionalidade requer o novo script para sites. Nas aplicações móveis, requer o SDK para iOS ou Android 2.4, o SDK para React Native 3.4 ou o SDK para Flutter 1.4, ou versões posteriores.",
         "shared_device_hint": "Num dispositivo partilhado, a pessoa seguinte vê as respostas anteriores até reiniciar o inquérito. Desativa esta opção em quiosques e computadores partilhados.",
         "shows_again": "Um inquérito deixado por concluir pode voltar a aparecer, mesmo que esteja definido para aparecer apenas uma vez ou esteja sujeito a um período de espera.",
         "title": "Concluir mais tarde"

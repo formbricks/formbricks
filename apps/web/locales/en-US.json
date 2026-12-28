@@ -6347,7 +6347,8 @@
       },
       "finish_later": {
         "allow": "Allow respondents to finish later",
-        "allow_description": "Respondents who leave can come back in the same browser and continue with their earlier answers.",
+        "allow_description": "Respondents who leave can come back in the same browser or app and continue with their earlier answers.",
+        "browser_close_in_apps": "This only works on websites. In mobile apps, respondents start over. Choose a time, such as 1 week, to let them continue there too.",
         "browser_close_limit": "This ends after 24 hours at the latest, even if the browser stays open.",
         "duration": "Incomplete survey responses",
         "duration_1_month": "1 month",
@@ -6355,7 +6356,7 @@
         "duration_24_hours": "24 hours",
         "duration_browser_close": "When the browser closes",
         "duration_description": "How long a response stays in progress, counted from the respondent's last answer. After that, it is kept as a partial response.",
-        "needs_website_script": "This needs the new website script. It doesn't work in mobile apps.",
+        "needs_recent_sdk": "This needs the new website script. In mobile apps, it needs iOS or Android SDK 2.4, React Native SDK 3.4 or Flutter SDK 1.4, or newer.",
         "shared_device_hint": "On a shared device, the next person sees the earlier answers until they restart the survey. Switch this off for kiosks and shared computers.",
         "shows_again": "A survey left unfinished can show again, even if it is set to show only once or a cooldown period applies.",
         "title": "Finish later"

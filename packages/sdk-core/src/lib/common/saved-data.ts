@@ -25,7 +25,7 @@ const SAVED_DATA: TLevel = {
     workspace: { known: ["expiresAt", "data", "serverTime", "clockOffset"] },
     targeting: { known: ["expiresAt", "data", "serverTime", "clockOffset"] },
     user: {
-      known: ["expiresAt", "data"],
+      known: ["expiresAt", "data", "continueKeys"],
       nested: {
         data: {
           known: ["userId", "contactId", "segments", "displays", "responses", "lastDisplayAt", "language"],

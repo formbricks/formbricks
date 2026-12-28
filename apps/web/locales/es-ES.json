@@ -6347,7 +6347,8 @@
       },
       "finish_later": {
         "allow": "Permitir que los participantes terminen más tarde",
-        "allow_description": "Los participantes que salgan pueden volver desde el mismo navegador y continuar con sus respuestas anteriores.",
+        "allow_description": "Quienes abandonen la encuesta pueden volver a abrirla en el mismo navegador o aplicación y continuar con sus respuestas anteriores.",
+        "browser_close_in_apps": "Esto solo funciona en sitios web. En las aplicaciones móviles, quienes responden tienen que empezar de nuevo. Elige un plazo, como 1 semana, para que también puedan continuar en ellas.",
         "browser_close_limit": "El plazo termina como máximo a las 24 horas, aunque el navegador siga abierto.",
         "duration": "Respuestas incompletas a la encuesta",
         "duration_1_month": "1 mes",
@@ -6355,7 +6356,7 @@
         "duration_24_hours": "24 horas",
         "duration_browser_close": "Al cerrar el navegador",
         "duration_description": "Tiempo durante el que una respuesta permanece en curso, contado desde la última respuesta del participante. Después, se conserva como respuesta parcial.",
-        "needs_website_script": "Para esto se necesita el nuevo script del sitio web. No funciona en aplicaciones móviles.",
+        "needs_recent_sdk": "Para esto se necesita el nuevo script para sitios web. En las aplicaciones móviles, se necesita el SDK de iOS o Android 2.4, el SDK de React Native 3.4 o el SDK de Flutter 1.4, o versiones posteriores.",
         "shared_device_hint": "En un dispositivo compartido, la siguiente persona verá las respuestas anteriores hasta que reinicie la encuesta. Desactiva esta opción para quioscos y ordenadores compartidos.",
         "shows_again": "Una encuesta sin terminar puede volver a mostrarse, aunque esté configurada para mostrarse solo una vez o se aplique un periodo de espera.",
         "title": "Terminar más tarde"

@@ -11,6 +11,7 @@ export type TSurveyStateOptions = {
   inviteToken?: string | null;
   distributionId?: string | null;
   requestContinueKey?: boolean;
+  continueSecret?: string;
 };
 
 /** Who a link was opened for. All `null` on a multi-use link, which nothing tells apart. */
@@ -52,6 +53,8 @@ export class SurveyState {
   distributionId: string | null;
   /** The create asks for a key that lets this browser continue the response later (ADR 0119). */
   requestContinueKey: boolean;
+  /** In a mobile app: the secret of that key, which SDK Core already has (ADR 0123). */
+  continueSecret?: string;
 
   constructor(surveyId: string, options: TSurveyStateOptions = {}) {
     this.surveyId = surveyId;
@@ -63,6 +66,7 @@ export class SurveyState {
     this.inviteToken = options.inviteToken ?? null;
     this.distributionId = options.distributionId ?? null;
     this.requestContinueKey = options.requestContinueKey ?? false;
+    this.continueSecret = options.continueSecret;
   }
 
   /**
@@ -86,6 +90,7 @@ export class SurveyState {
       inviteToken: this.inviteToken,
       distributionId: this.distributionId,
       requestContinueKey: this.requestContinueKey,
+      continueSecret: this.continueSecret,
     });
     copyInstance.restoredFromProgress = this.restoredFromProgress;
     copyInstance.responseOwnerUnproven = this.responseOwnerUnproven;

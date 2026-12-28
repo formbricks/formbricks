@@ -6347,7 +6347,8 @@
       },
       "finish_later": {
         "allow": "Katılımcıların anketi daha sonra tamamlamasına izin ver",
-        "allow_description": "Anketten ayrılan katılımcılar aynı tarayıcıdan geri dönüp önceki yanıtlarıyla devam edebilir.",
+        "allow_description": "Anketten ayrılan katılımcılar aynı tarayıcı veya uygulamadan geri dönüp önceki yanıtlarıyla kaldıkları yerden devam edebilir.",
+        "browser_close_in_apps": "Bu özellik yalnızca web sitelerinde çalışır. Mobil uygulamalarda katılımcılar baştan başlar. Orada da kaldıkları yerden devam edebilmeleri için 1 hafta gibi bir süre seç.",
         "browser_close_limit": "Tarayıcı açık kalsa bile bu süre en geç 24 saat sonra sona erer.",
         "duration": "Tamamlanmamış anket yanıtları",
         "duration_1_month": "1 ay",
@@ -6355,7 +6356,7 @@
         "duration_24_hours": "24 saat",
         "duration_browser_close": "Tarayıcı kapatıldığında",
         "duration_description": "Katılımcının son yanıtından itibaren, yanıtın ne kadar süre boyunca devam ediyor durumunda kalacağı. Bu sürenin sonunda yanıt, kısmi yanıt olarak saklanır.",
-        "needs_website_script": "Bunun için yeni web sitesi betiği gerekiyor. Mobil uygulamalarda çalışmaz.",
+        "needs_recent_sdk": "Bunun için yeni web sitesi betiği gerekir. Mobil uygulamalarda ise iOS veya Android SDK 2.4, React Native SDK 3.4 ya da Flutter SDK 1.4 veya bunların daha yeni bir sürümü gerekir.",
         "shared_device_hint": "Paylaşılan bir cihazda, sonraki kişi anketi yeniden başlatana kadar önceki yanıtları görür. Kiosklar ve paylaşılan bilgisayarlar için bu ayarı kapat.",
         "shows_again": "Yarım bırakılan bir anket, yalnızca bir kez gösterilecek şekilde ayarlanmış olsa veya yeniden gösterim için bir bekleme süresi geçerli olsa bile tekrar gösterilebilir.",
         "title": "Daha sonra tamamla"

@@ -71,8 +71,8 @@ export const triggerSurvey = async (
   const logger = Logger.getInstance();
 
   // ENG-7620 #6: one survey at a time. While one is open or waiting out its delay, a new match is
-  // ignored and logged, before any other check spends a roll on it. The web build's `letThroughId`
-  // (`web/show-unfinished.ts`) relies on it: it remembers one trigger.
+  // ignored and logged, before any other check spends a roll on it. `letThroughId`
+  // (`finish-later.ts`) relies on it: it remembers one trigger.
   if (isSurveyRunning) {
     logger.debug("A survey is already running. Skipping.");
     emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "anotherSurveyOpen" });
@@ -234,7 +234,10 @@ export const receiveSurveyEnd = (message: {
   openShows.delete(message.id);
   // A failed show never reached the respondent, so nothing can finish on it. A finished one is kept too:
   // its display can still return late, since the renderer doesn't wait for it before the response.
-  if (message.type === "survey.closed") rememberClosedShow(message.id, show);
+  if (message.type === "survey.closed") {
+    rememberClosedShow(message.id, show);
+    getExtensions().onSurveyClosed?.(show.surveyId);
+  }
   if (message.type === "survey.failed") {
     Logger.getInstance().warn(
       `Survey "${show.surveyId}" could not be shown: ${typeof message.reason === "string" ? message.reason : "unknown reason"}`

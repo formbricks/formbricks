@@ -1,6 +1,7 @@
 import { getClockOffset } from "@formbricks/creatives";
 import { Config } from "@/lib/common/config";
-import type { TWebExtensions } from "@/lib/common/extensions";
+import type { TExtensions } from "@/lib/common/extensions";
+import { passesSkippedRules } from "@/lib/survey/finish-later";
 import { getActiveState } from "@/lib/workspace/active-state";
 import {
   isOpenedByCreative,
@@ -13,12 +14,12 @@ import { forgetDismissedId } from "@/web/dismissed-creatives";
 import { fetchWithEarlierAnswers, forgetInProgress, reconcileInProgress } from "@/web/finish-later";
 import { sendClickActions } from "@/web/no-code";
 import { closePopup, forgetPopupTurns, sendPopupSurveyShow } from "@/web/popups";
-import { getUnfinishedState, passesSkippedRules } from "@/web/show-unfinished";
+import { getUnfinishedState } from "@/web/show-unfinished";
 import { extendSurveyProps } from "@/web/survey-props";
 import { passesShowConditions, startVisitTracking } from "@/web/visit";
 
 /** The web build's rules, at the hooks shared code calls (spec section 1). */
-export const webExtensions: TWebExtensions = {
+export const webExtensions: TExtensions = {
   onSetupStarted: startVisitTracking,
   onCachedStateLoaded: () => {
     const config = Config.getInstance().peek();

@@ -79,6 +79,7 @@ export function Survey({
   inviteToken,
   distributionId,
   requestContinueKey,
+  continueSecret,
   linkAnswers,
   applyLinkAnswers = false,
   continuedResponse,
@@ -122,6 +123,7 @@ export function Survey({
           inviteToken,
           distributionId,
           requestContinueKey,
+          continueSecret,
         });
       }
 
@@ -133,6 +135,7 @@ export function Survey({
         inviteToken,
         distributionId,
         requestContinueKey,
+        continueSecret,
       });
     }
     return null;
@@ -150,6 +153,7 @@ export function Survey({
     inviteToken,
     distributionId,
     requestContinueKey,
+    continueSecret,
   ]);
 
   // An invite's Restart empties its response (ADR 0122): that one opens like a new survey, though its answers

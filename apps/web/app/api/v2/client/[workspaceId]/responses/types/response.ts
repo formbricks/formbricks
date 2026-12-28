@@ -3,6 +3,7 @@ import { type TWithCalBookings } from "@formbricks/types/cal-booking";
 import { ZId } from "@formbricks/types/common";
 import {
   ZResponseChoiceIdsInput,
+  ZResponseContinueSecret,
   ZResponseDistributionId,
   ZResponseInput,
   ZResponseLinkAnswers,
@@ -26,8 +27,9 @@ export const ZResponseInputV2 = ZResponseInput.omit({ userId: true }).extend({
   inviteToken: ZSurveyInviteToken.nullish(),
   // The distribution whose link the survey runs on (ADR 0113); see `ZResponseDistributionId`.
   distributionId: ZResponseDistributionId,
-  // Finish later (ADR 0119); see `ZResponseRequestContinueKey` and `ZResponseLinkAnswers`.
+  // Finish later (ADR 0119); see each schema.
   requestContinueKey: ZResponseRequestContinueKey,
+  continueSecret: ZResponseContinueSecret,
   linkAnswers: ZResponseLinkAnswers,
 });
 // `TWithCalBookings` rides beside the parsed input, never in the schema: see `TResponseInput`. So does the

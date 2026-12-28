@@ -5,15 +5,14 @@ import type { Result } from "@/types/error";
 import type { TUnfinishedState } from "@/types/survey";
 
 /**
- * Where the web build plugs its web-only rules into the code both builds share: show conditions, visit
- * rules, no-code actions and creatives (spec section 1). Each hook sits where the old JS Core called a
- * web-only module. The mobile build registers none, so its bundle never reaches that code, and every
- * call site behaves as if the hook were absent.
+ * Where each build plugs its own rules into the code both share (spec section 1). The web build has the most:
+ * show conditions, visit rules, no-code actions and creatives. The mobile build has only how it keeps Finish
+ * later's keys (ADR 0123). A call site behaves as if a hook a build doesn't register were absent.
  *
- * Only `src/web.ts` registers extensions. Add a hook here when a web-only rule needs a new cut point in
- * shared code; never import from `src/web/` in shared code.
+ * Only `src/web.ts` and `src/mobile.ts` register extensions. Add a hook here when a build's own rule needs a new
+ * cut point in shared code; never import from `src/web/` or `src/mobile/` in shared code.
  */
-export interface TWebExtensions {
+export interface TExtensions {
   /** At the start of every `setup`, before anything can wait or bail out (the old visit count). */
   onSetupStarted?: () => void;
   /** Right after a still-matching saved state is found, before any refresh (the old cached creatives). */
@@ -39,15 +38,15 @@ export interface TWebExtensions {
   /** For every tracked action, before the surveys it triggers (the old creative actions). */
   onActionTracked?: (actionName: string) => void;
   /**
-   * The full survey's fetch, before it shows: the web build adds the earlier answers of the response this
-   * browser has in progress (Finish later, ADR 0119), and an error there skips the survey like a failed fetch.
+   * The full survey's fetch, before it shows: adds the earlier answers of the response this browser or app
+   * has in progress (Finish later, ADR 0119), and an error there skips the survey like a failed fetch.
    */
   onSurveyFetch?: (
     surveyId: string,
     fetching: Promise<Result<TWorkspaceStateSurvey, TDebugFetchError>>
   ) => Promise<Result<TWorkspaceStateSurvey, TDebugFetchError>>;
   /**
-   * Whether this browser can continue the survey (Finish later, ADR 0121): `"unfinished"` skips its display
+   * Whether this browser or app can continue the survey (Finish later, ADR 0121): `"unfinished"` skips its display
    * option, cooldown and percentage, `"closed"` keeps it away, `undefined` leaves the rules as they are.
    */
   getUnfinishedState?: (surveyId: string) => TUnfinishedState | undefined;
@@ -61,20 +60,26 @@ export interface TWebExtensions {
     stage: "trigger" | "beforeShow"
   ) => boolean;
   /**
-   * The props only the web renderer takes, added to `survey.show` (a shell may add fields, never change
-   * one): the action that fired, the visit, reCAPTCHA, page font, the creative that opened the survey.
+   * The build's own props, added to `survey.show` (a shell may add fields, never change one). On the web: the
+   * action that fired, the visit, reCAPTCHA, page font, the creative that opened the survey.
    */
   extendSurveyProps?: (
     props: TSurveyProps,
     survey: TWorkspaceStateSurvey,
     action: string | undefined
   ) => TSurveyProps;
+  /** Mobile: a show's response was created, before the config records it. Again after a Restart. */
+  onResponseCreated?: (surveyId: string, props: TSurveyProps, responseId: string | undefined) => void;
+  /** Mobile: a show's response was finished, before the config records it. */
+  onResponseFinished?: (surveyId: string, responseId: string | undefined) => void;
+  /** Mobile: the respondent closed the survey, before the surveys that can show are worked out again. */
+  onSurveyClosed?: (surveyId: string) => void;
 }
 
-let extensions: TWebExtensions = {};
+let extensions: TExtensions = {};
 
-export const registerExtensions = (webExtensions: TWebExtensions): void => {
-  extensions = webExtensions;
+export const registerExtensions = (buildExtensions: TExtensions): void => {
+  extensions = buildExtensions;
 };
 
-export const getExtensions = (): TWebExtensions => extensions;
+export const getExtensions = (): TExtensions => extensions;

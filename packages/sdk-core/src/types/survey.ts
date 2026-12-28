@@ -58,5 +58,5 @@ export interface TTrackProperties {
   hiddenFields: Record<string, string | number | string[]>;
 }
 
-/** A survey with an unfinished response in this browser: it can show again, or was closed in this visit. */
+/** A survey with an unfinished response here: it can show again, or was closed in this visit or app run. */
 export type TUnfinishedState = "unfinished" | "closed";

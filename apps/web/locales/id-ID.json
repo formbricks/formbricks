@@ -6347,7 +6347,8 @@
       },
       "finish_later": {
         "allow": "Izinkan responden menyelesaikan survei nanti",
-        "allow_description": "Responden yang keluar bisa kembali di browser yang sama dan melanjutkan dengan jawaban sebelumnya.",
+        "allow_description": "Responden yang keluar bisa kembali melalui browser atau aplikasi yang sama dan melanjutkan pengisian dengan jawaban sebelumnya tetap tersimpan.",
+        "browser_close_in_apps": "Fitur ini hanya berfungsi di situs web. Di aplikasi seluler, responden harus mengulang dari awal. Pilih jangka waktu, misalnya 1 minggu, agar mereka juga bisa melanjutkan di aplikasi seluler.",
         "browser_close_limit": "Kesempatan untuk melanjutkan berakhir paling lambat setelah 24 jam, meskipun browser tetap terbuka.",
         "duration": "Respons survei yang belum selesai",
         "duration_1_month": "1 bulan",
@@ -6355,7 +6356,7 @@
         "duration_24_hours": "24 jam",
         "duration_browser_close": "Saat browser ditutup",
         "duration_description": "Berapa lama respons tetap berstatus sedang dikerjakan, dihitung sejak jawaban terakhir responden. Setelah itu, respons disimpan sebagai respons parsial.",
-        "needs_website_script": "Fitur ini memerlukan skrip situs web yang baru. Fitur ini tidak berfungsi di aplikasi seluler.",
+        "needs_recent_sdk": "Fitur ini memerlukan skrip situs web yang baru. Di aplikasi seluler, fitur ini memerlukan SDK iOS atau Android versi 2.4, SDK React Native versi 3.4, atau SDK Flutter versi 1.4, atau versi yang lebih baru.",
         "shared_device_hint": "Di perangkat bersama, pengguna berikutnya bisa melihat jawaban sebelumnya sampai mereka memulai ulang survei. Nonaktifkan opsi ini untuk kios dan komputer bersama.",
         "shows_again": "Survei yang belum diselesaikan bisa muncul lagi, meskipun diatur untuk hanya muncul sekali atau masih dalam masa jeda.",
         "title": "Selesaikan nanti"

@@ -6347,7 +6347,8 @@
       },
       "finish_later": {
         "allow": "允许受访者稍后继续填写",
-        "allow_description": "受访者离开后，可以使用同一浏览器返回，接着之前的答案继续填写。",
+        "allow_description": "受访者离开后，可以通过同一浏览器或应用返回，在之前的回答基础上继续作答。",
+        "browser_close_in_apps": "此功能仅适用于网站。在移动应用中，受访者需要重新开始。选择一个时长（例如 1 周），就能让他们在移动应用中也能继续填写。",
         "browser_close_limit": "即使浏览器一直开着，稍后继续填写的有效期最长也只有 24 小时。",
         "duration": "未完成的问卷答卷",
         "duration_1_month": "1 个月",
@@ -6355,7 +6356,7 @@
         "duration_24_hours": "24 小时",
         "duration_browser_close": "浏览器关闭时",
         "duration_description": "从受访者最后一次作答起，答卷保持“填写中”状态的时长。超过此时长后，答卷将保留为部分完成的答卷。",
-        "needs_website_script": "此功能需要使用新版网站脚本，不适用于移动应用。",
+        "needs_recent_sdk": "此功能需要使用新版网站脚本。在移动应用中，需要使用 iOS 或 Android SDK 2.4、React Native SDK 3.4、Flutter SDK 1.4 或各自的更高版本。",
         "shared_device_hint": "在共用设备上，下一位使用者会看到之前的答案，直到重新开始填写问卷。如果使用自助终端或共用电脑，请关闭此选项。",
         "shows_again": "未完成的问卷可能会再次显示，即使已设置为仅显示一次或仍处于冷却期。",
         "title": "稍后继续填写"

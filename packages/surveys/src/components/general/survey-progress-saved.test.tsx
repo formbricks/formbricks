@@ -394,3 +394,104 @@ test("a survey that closes tells its host at once, before it has animated out", 
   expect(onClosing).toHaveBeenCalledTimes(1);
   expect(onClose).not.toHaveBeenCalled();
 });
+
+describe("in a mobile app, whose SDK only gave the survey a secret (ADR 0123)", () => {
+  const SECRET = "s".repeat(43);
+  // Its own ID: a save an earlier test never answers holds up the queue of its survey.
+  const appSurvey = { ...survey, id: "survey-in-an-app" };
+  const endContinueKey = vi.spyOn(ApiClient.prototype, "endContinueKey");
+  const inApp = (props: Partial<SurveyContainerProps> = {}) =>
+    open({
+      survey: appSurvey,
+      isProgressSaved: undefined,
+      onRestart: undefined,
+      continueSecret: SECRET,
+      ...props,
+    });
+  const continuedResponse = { id: "resp-0", data: { q1: "A bicycle" }, ttc: { q1: 1 }, language: null };
+
+  beforeEach(() => {
+    createResponse.mockResolvedValue({
+      ok: true,
+      data: { id: "resp-1", quotaFull: false, continueKey: `resp-1.${SECRET}` },
+    });
+    endContinueKey.mockResolvedValue({ ok: true, data: {} });
+  });
+
+  test("the first save sends the secret, and the line shows once the server took it", async () => {
+    inApp();
+    await answerFirstPage();
+
+    await screen.findByText(NOTE);
+    expect(createResponse).toHaveBeenCalledWith(expect.objectContaining({ continueSecret: SECRET }));
+  });
+
+  test("the line stays away when the server didn't take it", async () => {
+    createResponse.mockResolvedValue({ ok: true, data: { id: "resp-1", quotaFull: false } });
+    inApp();
+    await answerFirstPage();
+    await waitFor(() => expect(createResponse).toHaveBeenCalled());
+    await act(() => Promise.resolve());
+
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  test("Restart ends the key itself, and the SDK hears about the next response", async () => {
+    const onResponseCreated = vi.fn<(responseId?: string) => void>();
+    inApp({ onResponseCreated });
+    await answerFirstPage();
+    await restart();
+    await firstPage();
+
+    expect(endContinueKey).toHaveBeenCalledExactlyOnceWith({
+      surveyId: appSurvey.id,
+      key: `resp-1.${SECRET}`,
+    });
+    createResponse.mockResolvedValue({
+      ok: true,
+      data: { id: "resp-2", quotaFull: false, continueKey: `resp-2.${SECRET}` },
+    });
+    await answerFirstPage();
+    await screen.findByText(NOTE);
+    expect(onResponseCreated.mock.calls).toEqual([["resp-1"], ["resp-2"]]);
+  });
+
+  test("a continued response shows the line at once, and Restart goes back to the app's hidden fields", async () => {
+    inApp({
+      continuedResponse,
+      hiddenFieldsRecord: { plan: "pro" },
+      restartHiddenFieldsRecord: { plan: "free" },
+      survey: {
+        ...appSurvey,
+        embeddedFields: [
+          {
+            field: { name: "plan", source: "ingested", dataType: "string" },
+            link: { storageKey: "plan" },
+          },
+        ],
+      } as SurveyContainerProps["survey"],
+    });
+    await secondPage();
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    await restart();
+    await answerFirstPage();
+
+    expect(endContinueKey).toHaveBeenCalledWith({ surveyId: appSurvey.id, key: `resp-0.${SECRET}` });
+    await waitFor(() =>
+      expect(createResponse).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ plan: "free" }) })
+      )
+    );
+  });
+
+  test("a Restart the server didn't take leaves the survey as it is", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    endContinueKey.mockRejectedValue(new Error("offline"));
+    inApp();
+    await answerFirstPage();
+    await restart();
+
+    expect(await screen.findByText("common.restart_failed")).toBeTruthy();
+    expect(navButton("common.finish")).toBeTruthy();
+  });
+});
