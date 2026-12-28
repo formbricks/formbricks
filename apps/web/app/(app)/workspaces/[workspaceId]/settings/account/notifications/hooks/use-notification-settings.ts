@@ -8,9 +8,7 @@ import { notificationSettingsKeys, notificationSettingsQueryOptions } from "../l
 export const useNotificationSettings = () => useQuery(notificationSettingsQueryOptions());
 
 /**
- * Flip one switch. The server applies it to the stored settings and answers with all of them, which
- * replaces the cache. Flips run one at a time (`scope`): the server's read-modify-write would otherwise let
- * two quick flips race and lose one.
+ * Flips run one at a time (`scope`) so their responses reach the cache in order.
  */
 export const useUpdateNotificationSetting = () => {
   const queryClient = useQueryClient();
@@ -19,7 +17,14 @@ export const useUpdateNotificationSetting = () => {
     mutationFn: (toggle: TNotificationSettingPatchBody) => updateNotificationSetting(toggle),
     scope: { id: "notification-settings" },
     onMutate: () => queryClient.cancelQueries({ queryKey }),
-    onSuccess: (settings) => queryClient.setQueryData(queryKey, settings),
+    onSuccess: async (settings, toggle) => {
+      // Only the desktop response contains the complete list.
+      if (toggle.expectedUserId) {
+        await queryClient.invalidateQueries({ queryKey });
+      } else {
+        queryClient.setQueryData(queryKey, settings);
+      }
+    },
     onError: () => queryClient.invalidateQueries({ queryKey }),
   });
 };
