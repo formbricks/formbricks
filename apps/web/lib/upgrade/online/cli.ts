@@ -13,16 +13,17 @@ export const runKubernetesOnlineCli = async (args: string[], assetRoot: URL) => 
     if (command === "status") return await readOnlineStatus();
     const raw: unknown = JSON.parse(await readFile("/etc/formbricks-online/config.json", "utf8"));
     const config = onlineConfigSchema.parse(raw);
-    const sources: Record<string, string[]> = JSON.parse(
-      await readFile(new URL("source-images.json", assetRoot), "utf8")
-    );
+    const sources = JSON.parse(await readFile(new URL("source-images.json", assetRoot), "utf8")) as Record<
+      string,
+      string[]
+    >;
     config.sourceDigests = sources[config.sourceVersion];
     if (!config.sourceDigests?.length) throw new OnlineUpgradeBlocked("unsupported_source_release");
 
     // The hook runs in the target image, whose release build stamps package.json beside the CLI directory.
-    const targetPackage: { version?: unknown } | null = JSON.parse(
-      await readFile(new URL("../package.json", assetRoot), "utf8")
-    );
+    const targetPackage = JSON.parse(await readFile(new URL("../package.json", assetRoot), "utf8")) as {
+      version?: unknown;
+    } | null;
     const version = targetPackage?.version;
     const targetRelease =
       typeof version === "string"
@@ -48,9 +49,9 @@ export const runKubernetesOnlineCli = async (args: string[], assetRoot: URL) => 
         verifyConsumers: () => platform.waitForConsumers(),
         handoff: async (assertLock) => {
           platform.assertLock = assertLock;
-          const template: DeploymentTemplate = JSON.parse(
+          const template = JSON.parse(
             await readFile("/etc/formbricks-online/deployment.json", "utf8")
-          );
+          ) as DeploymentTemplate;
           await platform.handoff(template);
         },
         releaseAccess: async (assertLock) => {

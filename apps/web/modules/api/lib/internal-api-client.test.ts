@@ -72,7 +72,7 @@ describe("sendApiRequest", () => {
   });
 
   test("keeps the page held between writes sent one after another", async () => {
-    fetchMock.mockImplementation(async () => json({ data: null }));
+    fetchMock.mockImplementation(() => Promise.resolve(json({ data: null })));
     let isDone = false;
     const heldAtEachTask: boolean[] = [];
     // A click runs as a task of its own, so what a task sees is what a click would.

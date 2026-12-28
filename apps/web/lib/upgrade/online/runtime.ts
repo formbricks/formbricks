@@ -170,12 +170,12 @@ export const runOnlineCommand = async (
     readLatest = read;
     state = await read();
     stateKnown = true;
-    const migrations: BundledMigration[] = JSON.parse(
+    const migrations = JSON.parse(
       await readFile(new URL("target-migrations.json", assetRoot), "utf8")
-    );
-    const sources: Record<string, ReleaseHistory> = JSON.parse(
+    ) as BundledMigration[];
+    const sources = JSON.parse(
       await readFile(new URL("source-migrations.json", assetRoot), "utf8")
-    );
+    ) as Record<string, ReleaseHistory>;
     const source = sources[platform.sourceVersion];
     if (!source) throw new OnlineUpgradeBlocked("unsupported_source_release");
     const target: ReleaseHistory = {

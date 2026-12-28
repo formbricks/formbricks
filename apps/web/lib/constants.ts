@@ -363,8 +363,8 @@ export const APP_RELEASE_VERSION = (() => {
   // Try to read from package.json with proper error handling
   try {
     // eslint-disable-next-line typescript/no-require-imports -- read lazily so a missing package.json falls into the catch below
-    const pkg = require("../package.json");
-    return pkg.version === "0.0.0" ? undefined : `${pkg.version}`;
+    const pkg = require("../package.json") as { version?: unknown };
+    return pkg.version === "0.0.0" ? undefined : String(pkg.version);
   } catch {
     // If package.json can't be read (e.g., in some deployment scenarios),
     // return undefined and let Sentry work without release tracking

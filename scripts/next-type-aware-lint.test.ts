@@ -5,8 +5,8 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
 /*
  * apps/web runs the type-aware half of typescript-eslint's recommendedTypeChecked (ENG-7329). The rules
  * enforced there sit at zero, so a clean lint run cannot show they still report; one failing fixture
- * each, linted with type information through apps/web's real config, does. The rules still carrying a
- * backlog are `off` in apps/web/oxlint.typescript.config.ts and have no fixture here.
+ * each, linted with type information through apps/web's real config, does. Fixtures cover rules
+ * enforced in source files, including those still disabled in tests and Playwright.
  */
 
 const webDir = fileURLToPath(new URL("../apps/web/", import.meta.url));
@@ -21,6 +21,8 @@ const fixtures: Record<string, string> = {
   "typescript/no-implied-eval": 'export function f() {\n  setTimeout("alert(1)", 1);\n}\n',
   "typescript/no-redundant-type-constituents": "export type A = unknown | string;\n",
   "typescript/no-unnecessary-type-assertion": "export const f = (a: string) => a as string;\n",
+  "typescript/no-unsafe-member-access":
+    "export const f = (input: string): unknown => JSON.parse(input).id;\n",
   "typescript/no-unsafe-unary-minus": "export const f = (a: string) => -(a as unknown as {});\n",
   "typescript/only-throw-error": 'export function f() {\n  throw "boom";\n}\n',
   "typescript/require-await": "export async function f() {\n  return 1;\n}\n",

@@ -6,6 +6,7 @@ import type {
   WorkflowSampleDelegate,
   WorkflowsDb,
 } from "./ports";
+import type { WorkflowBrandKitStore } from "./send-email-brand-kits";
 import { createWorkflowsService } from "./workflows.service";
 
 const workspaceId = "cm9zr4mps000008l8btfy1vtz";
@@ -53,14 +54,14 @@ const update = vi.fn<WorkflowDelegate["update"]>();
 const sampleFindUnique = vi.fn<WorkflowSampleDelegate["findUnique"]>();
 const sampleUpsert = vi.fn<WorkflowSampleDelegate["upsert"]>();
 const workflow = {
-  findMany: vi.fn(),
-  findUnique: vi.fn(),
+  findMany: vi.fn<WorkflowDelegate["findMany"]>(),
+  findUnique: vi.fn<WorkflowDelegate["findUnique"]>(),
   create,
   update,
-  delete: vi.fn(),
-  updateMany: vi.fn(),
-  count: vi.fn(),
-} as unknown as WorkflowDelegate;
+  delete: vi.fn<WorkflowDelegate["delete"]>(),
+  updateMany: vi.fn<WorkflowDelegate["updateMany"]>(),
+  count: vi.fn<WorkflowDelegate["count"]>(),
+} satisfies WorkflowDelegate;
 const prisma = {
   workflow,
   workflowVersion: {},
@@ -83,8 +84,10 @@ const service = createWorkflowsService({
   prisma,
   webhookTokens,
   brandKits: {
-    getWorkspaceDefaultBrandKitId: vi.fn(() => Promise.resolve("clkitdefault0000000000001")),
-    lockBrandKitsForUse: vi.fn((_tx, { brandKitIds }: { brandKitIds: readonly string[] }) =>
+    getWorkspaceDefaultBrandKitId: vi.fn<WorkflowBrandKitStore["getWorkspaceDefaultBrandKitId"]>(() =>
+      Promise.resolve("clkitdefault0000000000001")
+    ),
+    lockBrandKitsForUse: vi.fn<WorkflowBrandKitStore["lockBrandKitsForUse"]>((_tx, { brandKitIds }) =>
       Promise.resolve(new Set(brandKitIds))
     ),
   },

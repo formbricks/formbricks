@@ -121,7 +121,7 @@ export const DarkContrastWarnings = ({
   // Debounce a string, not the array: the form hands over a new object on every render.
   const settled = useDebouncedValue(JSON.stringify(current), WARNINGS_SETTLE_MS);
   // Leaving Dark hides them at once rather than after the delay.
-  const warnings: TDarkContrastWarning[] = appearance === "dark" ? JSON.parse(settled) : [];
+  const warnings = appearance === "dark" ? (JSON.parse(settled) as TDarkContrastWarning[]) : [];
 
   const labels: Record<TDarkContrastWarning["key"], string> = {
     brandColor: t("workspace.surveys.edit.brand_color"),

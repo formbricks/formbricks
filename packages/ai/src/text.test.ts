@@ -1,9 +1,16 @@
+import type { generateText as sdkGenerateText } from "ai";
+import { MockLanguageModelV3 } from "ai/test";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { getAiModel } from "./provider";
 import { generateText } from "./text";
+import type { TGenerateTextResult } from "./types";
+
+const model = new MockLanguageModelV3({ provider: "google", modelId: "gemini-2.5-flash" });
 
 const mocks = vi.hoisted(() => ({
-  generateText: vi.fn(),
-  getAiModel: vi.fn(),
+  generateText:
+    vi.fn<(...args: Parameters<typeof sdkGenerateText>) => Promise<Pick<TGenerateTextResult, "text">>>(),
+  getAiModel: vi.fn<typeof getAiModel>(),
 }));
 
 vi.mock("ai", () => ({
@@ -17,7 +24,7 @@ vi.mock("./provider", () => ({
 describe("packages/ai text helpers", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getAiModel.mockReturnValue({ providerName: "google", modelName: "gemini-2.5-flash" });
+    mocks.getAiModel.mockReturnValue(model);
     mocks.generateText.mockResolvedValue({
       text: "translated text",
     });
@@ -41,7 +48,7 @@ describe("packages/ai text helpers", () => {
     expect(mocks.generateText).toHaveBeenCalledWith({
       system: "Translate text.",
       prompt: "Hello world",
-      model: { providerName: "google", modelName: "gemini-2.5-flash" },
+      model,
     });
     expect(result).toEqual({
       text: "translated text",
@@ -49,12 +56,12 @@ describe("packages/ai text helpers", () => {
   });
 
   test("applies wrapModel to the resolved model when provided", async () => {
-    const wrappedModel = { providerName: "google", modelName: "gemini-2.5-flash", wrapped: true };
-    const wrapModel = vi.fn().mockReturnValue(wrappedModel);
+    const wrappedModel = new MockLanguageModelV3({ provider: "wrapped", modelId: "model" });
+    const wrapModel = vi.fn<NonNullable<Parameters<typeof generateText>[2]>>().mockReturnValue(wrappedModel);
 
     await generateText({ system: "Translate text.", prompt: "Hello world" }, undefined, wrapModel);
 
-    expect(wrapModel).toHaveBeenCalledWith({ providerName: "google", modelName: "gemini-2.5-flash" });
+    expect(wrapModel).toHaveBeenCalledWith(model);
     expect(mocks.generateText).toHaveBeenCalledWith({
       system: "Translate text.",
       prompt: "Hello world",

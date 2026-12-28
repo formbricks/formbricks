@@ -1,4 +1,5 @@
 import { expect } from "vitest";
+import type { DistributionZodType } from "@formbricks/api-v3-schemas";
 import { prisma } from "@formbricks/database";
 import { POST as archiveRoute } from "@/app/api/v3/surveys/[surveyId]/distributions/[distributionId]/archive/route";
 import { POST as pauseRoute } from "@/app/api/v3/surveys/[surveyId]/distributions/[distributionId]/pause/route";
@@ -118,7 +119,7 @@ export const distributionsApi = (getKey: () => string) => {
   const createLink = async (surveyId: string, body: Record<string, unknown> = {}) => {
     const created = await create(surveyId, { name: "Newsletter", type: "link", ...body });
     expect(created.status, JSON.stringify(created.body)).toBe(201);
-    return created.body.data as { id: string; status: string; link: string; updatedAt: string };
+    return (created.body as { data: DistributionZodType }).data;
   };
 
   const seedInvite = (surveyId: string, distributionId: string, workspaceId: string, n: number) =>

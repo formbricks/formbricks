@@ -219,7 +219,7 @@ describe("failInterruptedTestRuns", () => {
       run("real_running", false, "running", minutesAgo(120)),
     ];
     runFindMany.mockImplementation(
-      async ({
+      ({
         where,
         orderBy,
         take,
@@ -233,18 +233,20 @@ describe("failInterruptedTestRuns", () => {
           const direction = orderBy.createdAt === "asc" ? 1 : -1;
           hit.sort((a, b) => direction * (a.createdAt.getTime() - b.createdAt.getTime()));
         }
-        return hit.slice(0, take).map(({ id, workspaceId, status, createdAt }) => ({
-          id,
-          workspaceId,
-          triggerType: "webhook",
-          startedAt: status === "queued" ? null : createdAt,
-        }));
+        return Promise.resolve(
+          hit.slice(0, take).map(({ id, workspaceId, status, createdAt }) => ({
+            id,
+            workspaceId,
+            triggerType: "webhook",
+            startedAt: status === "queued" ? null : createdAt,
+          }))
+        );
       }
     );
-    runUpdateMany.mockImplementation(async ({ where, data }: { where: RunWhere; data: Partial<FakeRun> }) => {
+    runUpdateMany.mockImplementation(({ where, data }: { where: RunWhere; data: Partial<FakeRun> }) => {
       const hit = matching(where);
       for (const row of hit) Object.assign(row, data);
-      return { count: hit.length };
+      return Promise.resolve({ count: hit.length });
     });
     logUpdateMany.mockResolvedValue({ count: 1 });
   });
@@ -320,9 +322,9 @@ describe("failInterruptedTestRuns", () => {
   });
 
   test("a run that can't be written rolls back alone and stays eligible; the others still end", async () => {
-    logUpdateMany.mockImplementation(async ({ where }: { where: { runId: string } }) => {
-      if (where.runId === "test_running") throw new Error("lock timeout");
-      return { count: 1 };
+    logUpdateMany.mockImplementation(({ where }: { where: { runId: string } }) => {
+      if (where.runId === "test_running") return Promise.reject(new Error("lock timeout"));
+      return Promise.resolve({ count: 1 });
     });
     const transaction = prismaMock.$transaction;
     const snapshot = new Map<string, FakeRun>();

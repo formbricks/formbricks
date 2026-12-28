@@ -6,6 +6,7 @@ import reactHooks from "@formbricks/config-oxlint/react-hooks";
 export default defineConfig(
   denyWarnings(
     compose(reactHooks, cspSafe, {
+      rules: { "vitest/require-mock-type-parameters": "error" },
       overrides: [
         {
           files: ["vite.config.mts"],

@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { err, ok } from "@formbricks/types/error-handlers";
 import type { TBaseFilters } from "@formbricks/types/segment";
+import type { TSurveySingleUse } from "@formbricks/types/surveys/types";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
@@ -46,7 +47,7 @@ export const getContactsInSegment = reactCache(
 
       const segment = segmentResult.data;
       const { directoryId } = segment;
-      const filters: TBaseFilters = segment.filters;
+      const filters = segment.filters as TBaseFilters;
 
       // Every workspace on a contact directory shares its segments (decision 24); the segment's own
       // `workspaceId` is only where it was made.
@@ -149,7 +150,7 @@ export const getContactsInSegment = reactCache(
 
       return ok({
         // The route builds each contact's link from this, so the survey is read once per request.
-        survey: { id: survey.id, singleUse: survey.singleUse },
+        survey: { id: survey.id, singleUse: survey.singleUse as TSurveySingleUse },
         data: contactsWithAttributes,
         meta: {
           total: totalContacts,

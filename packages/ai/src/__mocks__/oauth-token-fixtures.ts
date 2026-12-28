@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { type Mock, vi } from "vitest";
 import { type OAuthClientCredentialsConfig } from "../oauth-token";
 
 export const TOKEN_URL = "https://idp.example.internal/oauth/token";
@@ -22,11 +22,11 @@ export const tokenResponse = (
 // A token endpoint that mints tok-1, tok-2, … on each call.
 export const createMintingFetch = (extra?: Record<string, unknown>) => {
   let counter = 0;
-  return vi.fn((_input: RequestInfo | URL, _init?: RequestInit) => {
+  return vi.fn<typeof fetch>(() => {
     counter += 1;
     return Promise.resolve(tokenResponse(`tok-${counter}`, extra));
   });
 };
 
-export const getInit = (fetchMock: ReturnType<typeof vi.fn>, call = 0): RequestInit =>
+export const getInit = (fetchMock: Mock<typeof fetch>, call = 0): RequestInit =>
   fetchMock.mock.calls[call][1] as RequestInit;

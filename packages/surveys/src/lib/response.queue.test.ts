@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import { flushPromises, getConfig, getSurveyState, responseUpdate } from "./__mocks__/response.queue-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { type Mocked, beforeEach, describe, expect, test, vi } from "vitest";
 import { ok } from "@formbricks/types/error-handlers";
 import { RESPONSE_ALREADY_FINISHED_ERROR_CODE } from "@formbricks/types/errors";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 import { ResponseQueue, _syncLocks, delay } from "./response-queue";
+import type { QueueConfig } from "./response-queue-state";
 import { SurveyState } from "./survey-state";
 
 describe("delay", () => {
@@ -27,10 +28,10 @@ describe("ResponseQueue across instances of one survey", () => {
     const second = new ResponseQueue(getConfig({ surveyId: "s1" }), state);
     let finishCreate: () => void = () => {};
     vi.mocked(first.api.createResponse).mockImplementation(
-      () => new Promise((resolve) => (finishCreate = () => resolve(ok({ id: "r1" }) as never)))
+      () => new Promise((resolve) => (finishCreate = () => resolve(ok({ id: "r1", quotaFull: false }))))
     );
-    vi.mocked(second.api.updateResponse).mockResolvedValue(ok({}) as never);
-    vi.mocked(first.api.updateResponse).mockResolvedValue(ok({}) as never);
+    vi.mocked(second.api.updateResponse).mockResolvedValue(ok({ quotaFull: false }));
+    vi.mocked(first.api.updateResponse).mockResolvedValue(ok({ quotaFull: false }));
 
     first.add({ data: { q1: "a" }, hiddenFields: {}, finished: false });
     await flushPromises();
@@ -59,7 +60,7 @@ describe("ResponseQueue without offline persistence", () => {
     const state = new SurveyState("s-tick", { userId: "display1" });
     state.updateResponseId("r1");
     const queue = new ResponseQueue(getConfig({ surveyId: "s-tick" }), state);
-    vi.mocked(queue.api.updateResponse).mockResolvedValue(ok({}) as never);
+    vi.mocked(queue.api.updateResponse).mockResolvedValue(ok({ quotaFull: false }));
 
     queue.add({ data: { q1: "a" }, hiddenFields: {}, finished: false });
     queue.add({ data: { q2: "b" }, hiddenFields: {}, finished: true });
@@ -90,16 +91,17 @@ describe("ResponseQueue across displays of one survey", () => {
 });
 
 describe("ResponseQueue", () => {
+  const createdResponse = { ok: true, data: { id: "newid", quotaFull: false } } as const;
   let surveyState: SurveyState;
   let config: ReturnType<typeof getConfig>;
   let queue: ResponseQueue;
-  let apiMock: any;
+  let apiMock: Mocked<Pick<ResponseQueue["api"], "createResponse" | "updateResponse">>;
 
   beforeEach(() => {
     surveyState = getSurveyState();
     config = getConfig();
     queue = new ResponseQueue(config, surveyState);
-    apiMock = queue.api;
+    apiMock = vi.mocked(queue.api);
     vi.clearAllMocks();
     _syncLocks.clear();
   });
@@ -320,7 +322,7 @@ describe("ResponseQueue", () => {
   });
 
   test("sendResponse calls createResponse if no responseId, updates responseId", async () => {
-    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    apiMock.createResponse.mockResolvedValue(createdResponse);
     const result = await queue.sendResponse(responseUpdate);
     expect(apiMock.createResponse).toHaveBeenCalled();
     expect(surveyState.updateResponseId).toHaveBeenCalledWith("newid");
@@ -340,7 +342,7 @@ describe("ResponseQueue", () => {
       meta: { url: "https://example.com" },
       endingId: "ending-1",
     };
-    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    apiMock.createResponse.mockResolvedValue(createdResponse);
 
     await queue.sendResponse({
       data: { q2: "latest" },
@@ -365,7 +367,7 @@ describe("ResponseQueue", () => {
   });
 
   test("sendResponse carries the Mark as low quality flag on an update and on a create (ENG-6933)", async () => {
-    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    apiMock.createResponse.mockResolvedValue(createdResponse);
     await queue.sendResponse({ ...responseUpdate, markLowQuality: true });
     expect(apiMock.createResponse).toHaveBeenCalledWith(expect.objectContaining({ markLowQuality: true }));
 
@@ -379,7 +381,7 @@ describe("ResponseQueue", () => {
 
   test("an invite link's token rides on the create and on every update (ADR 0094)", async () => {
     surveyState.inviteToken = "aB3dE5gH7jK9mN1pQ3sT5v";
-    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    apiMock.createResponse.mockResolvedValue(createdResponse);
     await queue.sendResponse(responseUpdate);
     expect(apiMock.createResponse).toHaveBeenCalledWith(
       expect.objectContaining({ inviteToken: "aB3dE5gH7jK9mN1pQ3sT5v" })
@@ -395,7 +397,7 @@ describe("ResponseQueue", () => {
 
   test("the distribution rides on the create and on every update (ADR 0113)", async () => {
     surveyState.distributionId = "link0000000000000000001";
-    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    apiMock.createResponse.mockResolvedValue(createdResponse);
     await queue.sendResponse(responseUpdate);
     expect(apiMock.createResponse).toHaveBeenCalledWith(
       expect.objectContaining({ distributionId: "link0000000000000000001" })
@@ -410,7 +412,7 @@ describe("ResponseQueue", () => {
   });
 
   test("without an invite, no token is sent", async () => {
-    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    apiMock.createResponse.mockResolvedValue(createdResponse);
     await queue.sendResponse(responseUpdate);
     expect(apiMock.createResponse).toHaveBeenCalledWith(expect.objectContaining({ inviteToken: undefined }));
   });
@@ -418,7 +420,7 @@ describe("ResponseQueue", () => {
   test("a create from the accumulated response carries the flag an earlier submit asked for (ENG-6933)", async () => {
     surveyState.shouldCreateResponseFromState = true;
     surveyState.responseAcc = { finished: false, data: { q1: "a" }, ttc: {}, markLowQuality: true };
-    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    apiMock.createResponse.mockResolvedValue(createdResponse);
 
     await queue.sendResponse({ data: { q2: "b" }, finished: false });
 
@@ -426,10 +428,10 @@ describe("ResponseQueue", () => {
   });
 
   test("sendResponse notifies when a responseId is created", async () => {
-    const onResponseCreated = vi.fn();
+    const onResponseCreated = vi.fn<NonNullable<QueueConfig["onResponseCreated"]>>();
     queue = new ResponseQueue(getConfig({ onResponseCreated }), surveyState);
-    apiMock = queue.api;
-    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    apiMock = vi.mocked(queue.api);
+    apiMock.createResponse.mockResolvedValue(createdResponse);
 
     await queue.sendResponse(responseUpdate);
 
@@ -437,7 +439,10 @@ describe("ResponseQueue", () => {
   });
 
   test("sendResponse returns err if createResponse fails", async () => {
-    apiMock.createResponse.mockResolvedValue({ ok: false, error: { code: "internal_server_error" } });
+    apiMock.createResponse.mockResolvedValue({
+      ok: false,
+      error: { code: "internal_server_error", message: "Request failed", status: 500 },
+    });
     const result = await queue.sendResponse(responseUpdate);
     expect(result).toMatchObject({ ok: false, error: { code: "internal_server_error" } });
   });

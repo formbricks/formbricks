@@ -71,10 +71,10 @@ describe("resolvePopupOpeners", () => {
       displayPercentage: 1,
       delaySeconds: 30,
     });
-    const getShareRoll = vi.fn(() => 99);
+    const getShareRoll = vi.fn<TResolvePopupOpenersInput["getShareRoll"]>(() => 99);
 
     expect(
-      shownIds({ popups: [strictPopup], getShareRoll: (id) => (id === "popup-1" ? getShareRoll() : 0) })
+      shownIds({ popups: [strictPopup], getShareRoll: (id) => (id === "popup-1" ? getShareRoll(id) : 0) })
     ).toEqual(["opener-1"]);
     expect(getShareRoll).not.toHaveBeenCalled();
   });

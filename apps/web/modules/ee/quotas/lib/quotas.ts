@@ -119,7 +119,10 @@ export const syncQuotaMatrixConditions = async (
 ): Promise<void> => {
   if (!hasMatrixElement(blocks)) return;
 
-  const quotas = await tx.surveyQuota.findMany({ where: { surveyId }, select: { id: true, logic: true } });
+  const quotas: Pick<TSurveyQuota, "id" | "logic">[] = await tx.surveyQuota.findMany({
+    where: { surveyId },
+    select: { id: true, logic: true },
+  });
   const findMatrix = getMatrixLookup(blocks);
   for (const quota of quotas) {
     const synced = withMatrixConditionIds(quota.logic, findMatrix);

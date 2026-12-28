@@ -1,19 +1,17 @@
 import { baseConfig, createMintingFetch, getInit, tokenResponse } from "./__mocks__/oauth-token-fixtures";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { type Mock, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { AIOAuthTokenError } from "./errors";
 import { type OAuthTokenSource, createOAuthFetch, createOAuthTokenSource } from "./oauth-token";
 
 describe("createOAuthFetch", () => {
   const MODEL_URL = "https://gateway.example.internal/v1/chat/completions";
-  let modelFetch: ReturnType<
-    typeof vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>
-  >;
+  let modelFetch: Mock<typeof fetch>;
 
   const authorizationOf = (call: number): string | null =>
     new Headers(modelFetch.mock.calls[call][1]?.headers).get("Authorization");
 
   beforeEach(() => {
-    modelFetch = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>();
+    modelFetch = vi.fn<typeof fetch>();
     vi.stubGlobal("fetch", modelFetch);
   });
 
@@ -77,7 +75,7 @@ describe("createOAuthFetch", () => {
 
   test("releases an aborted caller at once while the shared token request keeps running", async () => {
     let resolveToken!: (response: Response) => void;
-    const tokenFetch = vi.fn(
+    const tokenFetch = vi.fn<typeof fetch>(
       () =>
         new Promise<Response>((resolve) => {
           resolveToken = resolve;
@@ -174,7 +172,7 @@ describe("createOAuthFetch", () => {
   test("uses a globalThis.fetch swapped in after creation", async () => {
     const { source } = createSource();
     const oauthFetch = createOAuthFetch(source);
-    const swapped = vi.fn(() => Promise.resolve(new Response("swapped")));
+    const swapped = vi.fn<typeof fetch>(() => Promise.resolve(new Response("swapped")));
     vi.stubGlobal("fetch", swapped);
 
     await oauthFetch(MODEL_URL, { body: "{}" });

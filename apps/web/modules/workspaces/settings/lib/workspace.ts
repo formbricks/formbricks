@@ -30,7 +30,7 @@ import {
   retainKitReferencedFiles,
 } from "@/modules/brand-kits/lib/kit-storage";
 import { NEW_KIT_STYLING } from "@/modules/brand-kits/lib/kits";
-import { BRAND_KIT_ORGANIZATION_LIMIT } from "@/modules/brand-kits/types";
+import { BRAND_KIT_ORGANIZATION_LIMIT, type TBrandKitSummary } from "@/modules/brand-kits/types";
 import { enqueueWorkspaceDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
   organizationBrandingSelect,
@@ -328,11 +328,11 @@ export const createWorkspace = async (
 
       // Only the kit just created by the trigger gets the same defaults as New brand kit.
       // The workspace insert read its styling before this update.
-      const { styling, ...freshBrandKit } = await tx.brandKit.update({
+      const { styling, ...freshBrandKit } = (await tx.brandKit.update({
         where: { id: createdWorkspace.defaultBrandKitId, organizationId },
         data: { styling: NEW_KIT_STYLING },
         select: { id: true, name: true, styling: true },
-      });
+      })) as Pick<TBrandKitSummary, "id" | "name" | "styling">;
       return { ...toWorkspace(createdWorkspace), styling, freshBrandKit };
     })) as TCreatedWorkspace;
   } catch (error) {

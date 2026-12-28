@@ -109,7 +109,6 @@ const NewSurveyMenu = ({
         return "app";
       }
 
-      // oxlint-disable-next-line typescript/no-unsafe-return -- PrismaJson.WorkspaceConfig does not resolve in apps/web until ENG-7897
       return workspace.config.channel;
     }
 

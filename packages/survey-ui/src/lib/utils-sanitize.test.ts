@@ -7,9 +7,9 @@ import { sanitizeSurveyHtml, stripInlineStyles } from "./utils";
 
 describe("sanitizeSurveyHtml", () => {
   test("leaves a hook another caller added in place", () => {
-    const otherHook = vi.fn();
+    const otherHook = vi.fn<() => void>();
     // Added once while sanitizeSurveyHtml runs, so it is the last hook when that call cleans up its own.
-    const addOtherHook = vi.fn().mockImplementationOnce(() => {
+    const addOtherHook = vi.fn<() => void>().mockImplementationOnce(() => {
       DOMPurify.addHook("afterSanitizeAttributes", otherHook);
     });
     DOMPurify.addHook("beforeSanitizeElements", addOtherHook);

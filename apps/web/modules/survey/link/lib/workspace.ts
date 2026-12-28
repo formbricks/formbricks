@@ -109,13 +109,13 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
         workspace: {
           id: workspace.id,
           name: workspace.name,
-          styling: brandKit.styling,
-          logo: brandKit.logo,
+          styling: brandKit.styling as TWorkspaceStyling,
+          logo: brandKit.logo as TLogo | null,
           logoPlacement: brandKit.logoPlacement,
           linkSurveyBranding: workspace.organization.linkSurveyBranding,
           customHeadScripts: workspace.customHeadScripts,
         },
-        customCss: brandKit.customCss ?? null,
+        customCss: (brandKit.customCss as TCustomCssStored | null) ?? null,
         organizationId: workspace.organizationId,
         organizationBilling: {
           stripeCustomerId: workspace.organization.billing.stripeCustomerId,
@@ -123,7 +123,7 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
           usageCycleAnchor: workspace.organization.billing.usageCycleAnchor,
           ...(workspace.organization.billing.stripe === null
             ? {}
-            : { stripe: workspace.organization.billing.stripe }),
+            : { stripe: workspace.organization.billing.stripe as TOrganizationBilling["stripe"] }),
         },
         brandKitImages: {
           faviconUrl: brandKit.faviconUrl,

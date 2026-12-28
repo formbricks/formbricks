@@ -1,7 +1,13 @@
 import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import type { TUserNotificationSettings } from "@formbricks/types/user";
 
-export type TNotificationSwitchType = "alert" | "unsubscribedOrganizationIds";
+export const NOTIFICATION_SWITCH_TYPES = ["alert", "unsubscribedOrganizationIds"] as const;
+export type TNotificationSwitchType = (typeof NOTIFICATION_SWITCH_TYPES)[number];
+
+export const notificationSwitchPatch = (type: TNotificationSwitchType, id: string, checked: boolean) =>
+  type === "alert"
+    ? { type, surveyId: id, enabled: checked }
+    : { type: "organizationEmails" as const, organizationId: id, subscribed: checked };
 
 /**
  * The DOM id of one switch on Account → Notifications. The page renders a switch per survey alert and

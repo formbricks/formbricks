@@ -139,7 +139,7 @@ const mapWithConcurrency = async <T, R>(
   limit: number,
   task: (item: T) => Promise<R>
 ): Promise<R[]> => {
-  const results: R[] = new Array(items.length);
+  const results: R[] = new Array<R>(items.length);
   let next = 0;
   const worker = async () => {
     while (next < items.length) {

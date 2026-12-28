@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import type { TFormbricksEventPayloads } from "@formbricks/sdk-core/web";
 import type { TFormbricks } from "@/shell";
 import type { TSurveyRenderer } from "@/types/global";
 import { APP_URL, type TUserState, type TWorkspaceState, WORKSPACE_ID, createFakeServer } from "./fixtures";
@@ -8,23 +9,21 @@ import { APP_URL, type TUserState, type TWorkspaceState, WORKSPACE_ID, createFak
  * Formbricks server through `fetch`. Tests drive it only through `window.formbricks`' methods.
  */
 
-export interface TFakeRenderer extends TSurveyRenderer {
-  renderSurvey: ReturnType<typeof vi.fn<(props: Record<string, unknown>) => void>>;
-  setNonce: ReturnType<typeof vi.fn<(nonce: string | undefined) => void>>;
-  setAppearance: ReturnType<typeof vi.fn<(appearance: string) => void>>;
-  removeCustomCss: ReturnType<typeof vi.fn<() => void>>;
-}
+export type TEventHandler<E extends keyof TFormbricksEventPayloads> = (
+  payload: TFormbricksEventPayloads[E]
+) => void;
+type TFakeRenderer = ReturnType<typeof createFakeRenderer>;
 
 /** Stands in for `/js/surveys.umd.cjs` once loaded: it mounts the container like the real one. */
-export const createFakeRenderer = (): TFakeRenderer => ({
-  renderSurvey: vi.fn((_props: Record<string, unknown>) => {
+export const createFakeRenderer = () => ({
+  renderSurvey: vi.fn<TSurveyRenderer["renderSurvey"]>(() => {
     const container = document.createElement("div");
     container.id = "formbricks-modal-container";
     document.body.appendChild(container);
   }),
-  setNonce: vi.fn(),
-  setAppearance: vi.fn(),
-  removeCustomCss: vi.fn(),
+  setNonce: vi.fn<NonNullable<TSurveyRenderer["setNonce"]>>(),
+  setAppearance: vi.fn<NonNullable<TSurveyRenderer["setAppearance"]>>(),
+  removeCustomCss: vi.fn<NonNullable<TSurveyRenderer["removeCustomCss"]>>(),
 });
 
 /** The props and callbacks of the last `renderSurvey` call. */
@@ -90,7 +89,7 @@ export const openPage = async ({
   hasTargetingList?: boolean;
 }) => {
   const server = createFakeServer({ workspace, user, hasTargetingList });
-  vi.stubGlobal("fetch", vi.fn(server.fetch));
+  vi.stubGlobal("fetch", vi.fn<typeof server.fetch>(server.fetch));
   if (saved !== null) localStorage.setItem("formbricks-js", saved);
 
   const { createWebShell } = await import("@/shell");
