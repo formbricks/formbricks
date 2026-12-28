@@ -79,7 +79,7 @@ export const INITIAL_AI_CREATE_STATE: TAiCreateState<never, never> = {
  * blocks, so a payload can have blocks and still have nothing to answer.
  */
 function isEmptyPayload(payload: TDraftPayload): boolean {
-  const blocks = Array.isArray(payload?.blocks) ? payload.blocks : [];
+  const blocks: NonNullable<TDraftPayload["blocks"]> = Array.isArray(payload?.blocks) ? payload.blocks : [];
 
   return !blocks.some((block) => Array.isArray(block?.elements) && block.elements.length > 0);
 }
@@ -144,17 +144,6 @@ function applyDone<TReport, TPayload extends TDraftPayload>(
 
   // The new draft supersedes whatever was held aside.
   return { ...state, status: "review", payload, report, errorCode: null, previous: null };
-}
-
-function applyStop<TReport, TPayload extends TDraftPayload>(
-  state: TAiCreateState<TReport, TPayload>
-): TAiCreateState<TReport, TPayload> {
-  // Stopping a regeneration restores the draft it was trying to replace. The partial that was
-  // streaming has no payload and could not be saved anyway, so the finished one always wins.
-  if (state.previous) return restorePrevious(state);
-
-  // First generation: keep whatever arrived so it is still actionable, or go back to the prompt.
-  return state.draft.questions.length > 0 ? { ...state, status: "review" } : { ...INITIAL_AI_CREATE_STATE };
 }
 
 function applyFail<TReport, TPayload extends TDraftPayload>(
@@ -231,7 +220,8 @@ export function aiCreateReducer<TReport = never, TPayload extends TDraftPayload 
       return applyDone(state, action.payload, action.report);
 
     case "STOP":
-      return applyStop(state);
+      // A partial has no validated payload. Undo only the run in progress.
+      return state.status === "generating" ? restorePrevious(state) : state;
 
     case "FAIL":
       return applyFail(state, action.errorCode);

@@ -50,3 +50,11 @@ export const findRepeatedViewerConditions = (
   });
   return repeated;
 };
+
+/** The catalog is capped, so a missing key warrants a warning only. */
+export const getEmbeddedKeyWarning = (key: string | null, knownKeys: readonly string[] | undefined) => {
+  if (!key?.trim() || !knownKeys || knownKeys.includes(key)) return null;
+  const lowerKey = key.toLowerCase();
+  const suggestion = knownKeys.find((known) => known.toLowerCase() === lowerKey);
+  return { suggestion: suggestion ?? null };
+};

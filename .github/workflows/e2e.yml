@@ -26,9 +26,8 @@ jobs:
     # Forks stay on GitHub (no third-party access or paid minutes). Playwright uses one worker per CPU.
     # An 8-vCPU runner halved job time. Set E2E_RUNNER to ubuntu-24.04 to roll back.
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || vars.E2E_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
-    # Let the 12-minute build and 15-minute suite hit their named deadlines first.
-    # Run 31169882088 measured 122s of additional setup on a GitHub-hosted runner.
-    timeout-minutes: 30
+    # Allow both step deadlines plus 5 minutes for setup and cleanup (141s in run 50897418738).
+    timeout-minutes: 45
     # Forks and Dependabot PRs lack the Stripe sandbox secret. Forks also lack a license.
     env:
       E2E_IS_FORK: ${{ github.event.pull_request.head.repo.fork == true }}
@@ -54,7 +53,7 @@ jobs:
     steps:
       # StepSecurity audits GitHub runners (including forks). It skips Blacksmith without third-party support.
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
           # This is a literal block, so every line below is an endpoint — no comments inside it.
@@ -76,7 +75,6 @@ jobs:
           cache: ${{ job.services.valkey.id }}
 
       - uses: ./.github/actions/stage-ci-network
-      - uses: ./.github/actions/dangerous-git-checkout
 
       - name: Install pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -185,7 +183,8 @@ jobs:
             ${{ runner.os }}-playwright-
 
       - name: Build App (with Playwright browser install in parallel)
-        timeout-minutes: 12
+        # Run 50897418738 took 10m39s. Allow for a runner at half speed, but still stop a hang.
+        timeout-minutes: 25
         env:
           # Set this in the process environment so Turbo hashes E2E_TESTING into the build cache key.
           E2E_TESTING: "1"
@@ -217,7 +216,8 @@ jobs:
             > /tmp/playwright-install.log 2>&1) &
           PW_INSTALL_PID=$!
 
-          pnpm build --filter=@formbricks/web...
+          # Grouped CI logs hide the web build's progress if the step times out.
+          pnpm build --filter=@formbricks/web... --log-order=stream
 
           if [[ -n "${PW_INSTALL_PID}" ]]; then
             # Capture the installer status even under set -e.
@@ -239,11 +239,11 @@ jobs:
 
       - name: Apply Prisma Migrations
         run: |
-          # Use the already-built migration runner when present. Branches before #8627 need db:migrate:dev.
+          # Use the already-built migration runner, or db:migrate:dev on a commit without it (added in #8627).
           if node -e "process.exit(require('./packages/database/package.json').scripts['db:migrate:ci'] ? 0 : 1)"; then
             pnpm --filter=@formbricks/database db:migrate:ci
           else
-            echo "::warning::db:migrate:ci absent on this ref (predates #8627); falling back to db:migrate:dev"
+            echo "::warning::db:migrate:ci absent on this ref; falling back to db:migrate:dev"
             pnpm --filter=@formbricks/database db:migrate:dev
           fi
 
@@ -261,7 +261,7 @@ jobs:
       - name: Run Cache Integration Tests
         run: |
           echo "Running cache integration tests with Redis/Valkey..."
-          cd packages/cache && pnpm vitest run src/cache-integration.test.ts
+          cd packages/cache && pnpm vitest run src/cache-integration
         shell: bash
 
       - name: Check for Enterprise License

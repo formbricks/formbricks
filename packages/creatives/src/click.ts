@@ -7,11 +7,14 @@ export type TCreativeClick =
   | { kind: "openTab"; url: string };
 
 /**
- * What pressing a creative does, given the surveys on screen. The click wins
+ * What pressing a creative (or a Pop-up's Button) does, given the surveys on screen. The click wins
  * over every rule of the survey it opens, except one: pressing it while its own survey is open does
  * nothing, so a second press can't stack the survey on itself (and is not a Click).
  */
-export const resolveClick = (view: TCreativeView, openSurveyIds: readonly string[]): TCreativeClick => {
+export const resolveClick = (
+  view: Pick<TCreativeView, "id" | "destination">,
+  openSurveyIds: readonly string[]
+): TCreativeClick => {
   const { destination } = view;
   if (!destination) return { kind: "none" };
   if (destination.type === "link") return { kind: "openTab", url: destination.url };

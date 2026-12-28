@@ -31,13 +31,16 @@ export async function verifyLinkSurveyPinOperation({
 
   // Gated before the PIN comparison, so a survey that is not public, or a single-use survey reached without
   // its link, can't be probed for its PIN either.
-  const survey = await getLinkSurveyOpenForResponses({
+  const link = await getLinkSurveyOpenForResponses({
     surveyId: body.surveyId,
+    distributionId: body.distributionId,
     suId: body.suId,
     suToken: body.suToken,
     surface: "link_pin_action",
   });
-  if (!survey) return problemNotFound(requestId, "Survey", body.surveyId, instance);
+  if (!link) return problemNotFound(requestId, "Survey", body.surveyId, instance);
+  // The survey carries the PIN of the Link the screen is on.
+  const { survey, distribution } = link;
 
   const originalPin = survey.pin?.toString();
   if (originalPin) {
@@ -73,7 +76,7 @@ export async function verifyLinkSurveyPinOperation({
       // paths should never disagree about what leaves the server.
       survey: { ...omitCustomCssSource(survey), pin: null },
       customCss,
-      pinAuthToken: originalPin ? createLinkSurveyPinToken(survey.id) : undefined,
+      pinAuthToken: originalPin ? createLinkSurveyPinToken(survey.id, distribution.id) : undefined,
     }),
     { requestId }
   );

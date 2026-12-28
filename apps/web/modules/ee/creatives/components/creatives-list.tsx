@@ -12,10 +12,12 @@ import { timeSince } from "@/lib/time";
 import { formatDateForDisplay } from "@/lib/utils/datetime";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Button } from "@/modules/ui/components/button";
+import { TruncationTooltip } from "@/modules/ui/components/info-tooltip";
 import { ListTable, TableToolbar } from "@/modules/ui/components/table-toolbar";
 import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useActiveCreatives, useCreativesList } from "../hooks/use-creatives-list";
 import { getLinkTargetLabel } from "../lib/link-target";
 import type { TCreativeListItem } from "../lib/list-api";
@@ -29,10 +31,11 @@ import {
   setShowArchived,
   toCreativeListFilters,
 } from "../lib/list-filters";
+import { getCreativeOpens } from "../lib/list-opens";
 import { findCreativeOverlaps } from "../lib/overlap";
 import { getCreativeEditPath, getCreativeSummaryPath } from "../lib/paths";
 import { getUiLocale } from "../lib/ui-locale";
-import { CreativeTypeIcon } from "./creative-icons";
+import { CREATIVE_TYPE_ICONS, CreativeTypeIcon, LabelledIcon } from "./creative-icons";
 import { CreativeListActions } from "./creative-list-actions";
 import { CreativeRowWarnings } from "./creative-row-warnings";
 import { CreativeStatusPill } from "./creative-status-pill";
@@ -42,18 +45,34 @@ const CREATIVE_COLUMN_IDS = ["name", "status", "opens", "createdAt", "updatedAt"
 // One shared empty list, so a filter that matches nothing does not hand the table a new array each render.
 const NO_CREATIVES: TCreativeListItem[] = [];
 
-const OpensCell = ({ destination }: Readonly<{ destination: TCreativeListItem["destination"] }>) => {
+/**
+ * What the creative opens, or for a Pop-up with a Survey item the survey inside it, as an icon and a name.
+ * Tooltips say what the icon stands for, and the name in full when it is cut off, or a link's full URL.
+ */
+const OpensCell = ({ creative }: Readonly<{ creative: TCreativeListItem }>) => {
   const { t } = useTranslation();
-  if (!destination) return <span className="text-slate-400">—</span>;
-  const isLink = destination.type === "link";
-  const Icon = isLink ? LinkIcon : MessageCircleIcon;
-  const text = isLink
-    ? `${t("common.link")} · ${getLinkTargetLabel(destination.url)}`
-    : destination.surveyName;
+  const opens = getCreativeOpens(creative);
+  if (opens.kind === "none") return <span className="text-slate-400">—</span>;
+  if (opens.kind === "link") {
+    return (
+      <span className="flex min-w-0 items-center gap-1.5">
+        <LabelledIcon icon={LinkIcon} label={t("common.link")} />
+        <TooltipRenderer tooltipContent={opens.url} triggerClass="min-w-0 truncate">
+          {getLinkTargetLabel(opens.url)}
+        </TooltipRenderer>
+      </span>
+    );
+  }
+  const isPopup = opens.kind === "popup";
   return (
-    <span className="flex min-w-0 items-center gap-1.5" title={isLink ? destination.url : undefined}>
-      <Icon className="size-4 shrink-0" />
-      <span className="truncate">{text}</span>
+    <span className="flex min-w-0 items-center gap-1.5">
+      <LabelledIcon
+        icon={isPopup ? CREATIVE_TYPE_ICONS.popup : MessageCircleIcon}
+        label={isPopup ? t("workspace.creatives.type_popup") : t("common.survey")}
+      />
+      <TruncationTooltip className="min-w-0 truncate">
+        {isPopup ? opens.popupName : (opens.surveyName ?? t("common.survey"))}
+      </TruncationTooltip>
     </span>
   );
 };
@@ -99,7 +118,11 @@ const getCreativeColumns = ({
           className="min-w-0 truncate font-medium text-slate-900 hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
           {row.original.name || t("workspace.creatives.untitled_creative")}
         </Link>
-        <CreativeRowWarnings warnings={row.original.warnings} overlapNames={getOverlapNames(row.original)} />
+        <CreativeRowWarnings
+          warnings={row.original.warnings}
+          overlapNames={getOverlapNames(row.original)}
+          isPopup={row.original.type === "popup"}
+        />
       </div>
     ),
   },
@@ -119,7 +142,7 @@ const getCreativeColumns = ({
     size: 180,
     cell: ({ row }) => (
       <span className="min-w-0 text-slate-500">
-        <OpensCell destination={row.original.destination} />
+        <OpensCell creative={row.original} />
       </span>
     ),
   },
@@ -199,6 +222,7 @@ export const CreativesList = ({ workspaceId, isReadOnly }: Readonly<CreativesLis
   // search.
   const { overlaps, activeNames } = useMemo(
     () => ({
+      // Pop-ups compete only with each other: one shows at a time (`lib/overlap.ts`).
       overlaps: findCreativeOverlaps(activeCreatives ?? []),
       activeNames: new Map((activeCreatives ?? []).map((creative) => [creative.id, creative.name])),
     }),

@@ -112,7 +112,7 @@ export const Uploader = ({
           multiple={multiple}
           disabled={disabled}
           ref={ref}
-          onChange={async (e) => {
+          onChange={(e) => {
             if (!isStorageConfigured) {
               showStorageNotConfiguredToast();
               return;

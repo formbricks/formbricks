@@ -24,7 +24,7 @@ src/
 ├── client.ts                   # globalThis singleton with getCacheService()
 ├── service.ts                  # CacheService class with Result types + withCache
 ├── cache-keys.ts               # Cache key generators with branded types
-├── cache-integration.test.ts   # E2E tests exercising Redis operations
+├── cache-integration*.test.ts  # E2E tests exercising Redis operations
 ├── utils/
 │   ├── validation.ts           # Zod validation utilities
 │   └── key.ts                  # makeCacheKey utility (not exported)
@@ -277,7 +277,7 @@ return await fn(); // Always return function result
 - **Edge cases**: Empty arrays, invalid TTLs, malformed keys
 - **Mock dependencies**: Redis client, logger with all levels
 
-### Integration Tests (cache-integration.test.ts)
+### Integration Tests (cache-integration\*.test.ts)
 
 - **End-to-End Redis Operations**: Tests against live Redis instance
 - **Auto-Skip Logic**: Automatically skips when Redis unavailable (`REDIS_URL` not set)

@@ -1,0 +1,21 @@
+type: object
+description: >-
+  A photo background. `url` must be a file uploaded to this Formbricks instance for the creative's
+  workspace (`/storage/{workspaceId}/public/…`, relative or on this instance's URL); an external URL or a
+  `data:` URL answers **422**. The file is served with the type its extension names. As a further check,
+  every write that adds a `url` the creative did not have before, a draft included, reads its first bytes.
+  It answers **422** when the file is missing, over 5 MB, or not a PNG, JPEG, WebP or GIF image of that
+  type, and **502** when storage can't be reached. Only a `url` the creative already has, written exactly the same, skips the check: the same file under another spelling (relative instead of absolute) is checked again.
+required:
+  - type
+  - url
+properties:
+  type:
+    type: string
+    enum:
+      - photo
+  url:
+    type: string
+    minLength: 1
+    maxLength: 2048
+additionalProperties: false

@@ -25,10 +25,10 @@ vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("
 /** Every `getRedisClient` call gets the real client, unless `isDown` says Redis is unavailable for it. */
 const redisOutage = vi.hoisted(() => ({ isDown: (): Promise<boolean> => Promise.resolve(false) }));
 vi.mock("@/lib/cache", async (importOriginal) => {
-  const { cache } = await importOriginal<typeof import("@/lib/cache")>();
+  const { cache: originalCache } = await importOriginal<typeof import("@/lib/cache")>();
   return {
-    cache: new Proxy(cache, {
-      get: (target, prop: keyof typeof cache) =>
+    cache: new Proxy(originalCache, {
+      get: (target, prop: keyof typeof originalCache) =>
         prop === "getRedisClient"
           ? async () => ((await redisOutage.isDown()) ? null : await target.getRedisClient())
           : target[prop],

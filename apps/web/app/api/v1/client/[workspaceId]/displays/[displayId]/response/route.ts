@@ -5,7 +5,7 @@ import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { getResponseIdByDisplayId } from "./lib/response";
 
-export const OPTIONS = async (): Promise<Response> => {
+export const OPTIONS = (): Response => {
   return responses.successResponse({}, true);
 };
 

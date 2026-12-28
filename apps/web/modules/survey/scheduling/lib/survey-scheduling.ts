@@ -4,6 +4,7 @@ import { type Prisma, type SurveyStatus } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ValidationError } from "@formbricks/types/errors";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
 import { type TAuditStatus } from "@/modules/ee/audit-logs/types/audit-log";
 import { SURVEY_SCHEDULING_CONFIG, SURVEY_SCHEDULING_RECONCILIATION_BATCH_SIZE } from "./constants";
@@ -119,7 +120,7 @@ const logAuditFailure = (
     {
       ...logContext,
       auditStatus: logStatus,
-      err: auditError,
+      err: loggableError(auditError),
       surveyId: candidate.id,
       transition,
       workspaceId: candidate.workspaceId,
@@ -217,7 +218,7 @@ const applyTransition = async (
         ...logContext,
         currentStatus,
         dueField,
-        err: error,
+        err: loggableError(error),
         nextStatus,
         surveyId: candidate.id,
         transition,

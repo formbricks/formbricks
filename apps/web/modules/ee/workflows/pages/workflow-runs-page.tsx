@@ -8,12 +8,14 @@ import type { TWorkflowDefinition } from "@formbricks/workflows";
 import { RunsListPanel, RunsListPill } from "@/modules/ee/workflows/components/runs/runs-list-panel";
 import { RunsStepPanel, RunsStepPill } from "@/modules/ee/workflows/components/runs/runs-step-panel";
 import { WorkflowRunCanvas } from "@/modules/ee/workflows/components/runs/workflow-run-canvas";
+import { WorkflowAlert } from "@/modules/ee/workflows/components/workflow-alert";
 import { useRunsViewSelection } from "@/modules/ee/workflows/hooks/use-runs-view-selection";
 import { useStoredTestPayload } from "@/modules/ee/workflows/hooks/use-stored-test-payload";
 import { useWorkflowBuilder } from "@/modules/ee/workflows/hooks/use-workflow-builder";
 import { useWorkflowRun } from "@/modules/ee/workflows/hooks/use-workflow-run";
 import { useWorkflowRunDefinition } from "@/modules/ee/workflows/hooks/use-workflow-run-definition";
 import { useWorkflowRuns } from "@/modules/ee/workflows/hooks/use-workflow-runs";
+import { getWorkflowApiErrorMessage } from "@/modules/ee/workflows/lib/api-error";
 import { type TRunDetailRow, toRunDetailRows } from "@/modules/ee/workflows/lib/run-detail-rows";
 import {
   type TRunsViewKind,
@@ -101,15 +103,18 @@ export const WorkflowRunsPage = ({
     });
   }, [store, showRun]);
 
-  const graph = pickRunGraph({
-    runDefinition: runGraphQuery.data?.definition ?? null,
-    source: runGraphQuery.data?.source ?? null,
-    draft: builder.definition,
-  });
+  const graph =
+    shownRunId === null
+      ? { definition: builder.definition, isCurrentDraft: false }
+      : pickRunGraph({
+          runDefinition: runGraphQuery.data?.definition ?? null,
+          source: runGraphQuery.data?.source ?? null,
+          draft: builder.definition,
+        });
   const run = runQuery.data;
   const rows = useMemo(
-    () => (run && graph.definition ? toRunDetailRows(run, graph.definition) : null),
-    [run, graph.definition]
+    () => (run ? toRunDetailRows(run, graph.definition, t) : null),
+    [run, graph.definition, t]
   );
 
   const triggerKind = getTestInputKind(builder.definition);
@@ -123,7 +128,7 @@ export const WorkflowRunsPage = ({
   };
 
   const isGraphLoading =
-    runsQuery.isLoading || (shownRunId !== null && (runGraphQuery.isLoading || builder.isLoading));
+    runsQuery.isLoading || (shownRunId !== null && (runGraphQuery.isPending || builder.isLoading));
 
   return (
     <div className="flex min-h-0 flex-1 gap-3">
@@ -145,6 +150,7 @@ export const WorkflowRunsPage = ({
       <RunsCanvasSection
         locale={locale}
         isLoading={isGraphLoading}
+        error={runGraphQuery.error}
         definition={graph.definition}
         run={run}
         rows={rows}
@@ -189,6 +195,7 @@ export const WorkflowRunsPage = ({
  */
 const RunsCanvasSection = ({
   isLoading,
+  error,
   definition,
   run,
   rows,
@@ -200,6 +207,7 @@ const RunsCanvasSection = ({
 }: Readonly<{
   locale: string;
   isLoading: boolean;
+  error: Error | null;
   definition: TWorkflowDefinition | null;
   run: TWorkflowRunDetail | undefined;
   rows: TRunDetailRow[] | null;
@@ -230,7 +238,13 @@ const RunsCanvasSection = ({
         />
       ) : (
         <div className="flex h-full items-center justify-center p-6 text-center text-sm text-slate-500">
-          {t("workspace.workflows.runs_none_yet")}
+          {error ? (
+            <WorkflowAlert variant="error">
+              {getWorkflowApiErrorMessage(error, t("workspace.workflows.load_failed"))}
+            </WorkflowAlert>
+          ) : (
+            t("workspace.workflows.runs_none_yet")
+          )}
         </div>
       )}
       {leftPill}

@@ -89,10 +89,13 @@ describe("verifyRecaptchaToken", () => {
     vi.mocked(global.fetch).mockRejectedValue(new Error("network error"));
     const result = await verifyRecaptchaToken("token", 0.5);
     expect(result).toBe(false);
-    expect(logger.error).toHaveBeenCalledWith(expect.any(Error), "Error verifying reCAPTCHA token");
+    expect(logger.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      "Error verifying reCAPTCHA token"
+    );
   });
 
-  test("aborts fetch after timeout", async () => {
+  test("aborts fetch after timeout", () => {
     vi.useFakeTimers();
     let abortCalled = false;
     const abortController = {

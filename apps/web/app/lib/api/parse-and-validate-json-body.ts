@@ -2,12 +2,14 @@ import { z } from "zod";
 import { RequestBodyTooLargeError, parseJsonBodyWithLimit } from "@/app/lib/api/request-body";
 import { responses } from "@/app/lib/api/response";
 import { transformErrorToDetails } from "@/app/lib/api/validator";
+import { type TLoggableError, loggableError } from "@/lib/utils/loggable-error";
 
 type TJsonBodyValidationIssue = "invalid_json" | "invalid_body" | "payload_too_large";
 
 type TJsonBodyValidationError = {
   details: Record<string, string> | { error: string };
   issue: TJsonBodyValidationIssue;
+  logError?: TLoggableError;
   response: Response;
 };
 
@@ -53,6 +55,7 @@ export const parseAndValidateJsonBody = async <TSchema extends z.ZodType>({
       return {
         details,
         issue: "payload_too_large",
+        logError: loggableError(error),
         response: responses.payloadTooLargeResponse("Payload Too Large", details, true),
       };
     }
@@ -60,6 +63,7 @@ export const parseAndValidateJsonBody = async <TSchema extends z.ZodType>({
     return {
       details,
       issue: "invalid_json",
+      logError: loggableError(error),
       response: responses.badRequestResponse(malformedJsonMessage, details, true),
     };
   }

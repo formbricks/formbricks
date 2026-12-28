@@ -1,0 +1,140 @@
+---
+title: "Distributions"
+description: "Share one link survey in several ways, each with its own link, settings and numbers."
+icon: "share-nodes"
+---
+
+A **distribution** is one way you share a link survey. Each one has its own link, its own settings and its own
+numbers, so you can see which channel brings answers and turn one channel off without touching the others.
+
+Every link survey starts with one distribution, the **Survey link**. Its address is the survey's address,
+`/s/<surveyId>`, so links you shared before keep working. Every distribution you add gets its own address,
+`/s/<distributionId>`.
+
+## The five types
+
+| Type              | What you get                                                                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| **Link**          | A link to paste anywhere. Only a Link can take [invites](/surveys/link-surveys/invite-links) and have a [pretty URL](/surveys/link-surveys/pretty-url). |
+| **QR code**       | A QR code of its own link, to download and print.                                                  |
+| **Social post**   | Share buttons for LinkedIn, Threads, Facebook, Reddit and X. Its numbers split by network.          |
+| **Website embed** | Code to paste into your website. The survey shows in an iframe, without a page background.          |
+| **Email embed**   | Code to paste into an email. The first question shows in the email itself.                         |
+
+The Survey link is a Link.
+
+## Find your distributions
+
+Open a link survey and go to the **Distributions** tab. The **Distribute** button on the survey's Summary
+page takes you there too, and so does publishing a link survey.
+
+The list shows each distribution's name, type, status, opens, responses, its **% of responses** and its
+completion rate. These numbers are all time. A Link that takes only invites says **Invite only**. Turn on **Show archived** to see archived
+distributions too.
+
+Click a distribution to open its page, or a draft to open its editor. The page shows the [numbers](#numbers). On a
+Link it also shows the link with a **Copy** button, unless the Link takes only invites, and its
+[invites](/surveys/link-surveys/invite-links#make-invites-in-the-app). The page of an active Social post also has
+its share buttons.
+
+App surveys have no distributions. Their **Distribute** button shows how to set up the SDK instead.
+
+## Add a distribution
+
+1. On the **Distributions** tab, click **New distribution** and pick a type.
+2. The distribution is made as a **Draft** and opens in its editor. A Link is named "Untitled link", the other
+   types are named after their type. Change the name at the top. Respondents never see it.
+3. Change its settings. A draft saves on its own.
+4. Click **Publish**. Its link now works.
+
+The editor shows the cards that fit the type:
+
+| Card                                                        | Link | QR code | Social post | Website embed | Email embed |
+| ----------------------------------------------------------- | :--: | :-----: | :---------: | :-----------: | :---------: |
+| [Who may answer](/surveys/link-surveys/link-settings#who-may-answer) | ✓ |  |  |  |  |
+| [Protection](/surveys/link-surveys/link-settings#protection) | ✓ | ✓ | ✓ | ✓ | ✓ |
+| [Share card](/surveys/link-surveys/link-settings#share-card) | ✓ |  | ✓ |  |  |
+| [Pretty URL](/surveys/link-surveys/pretty-url) (self-hosted only) | ✓ |  |  |  |  |
+
+Beside the cards you see a preview: the share card as a chat app shows it, the QR code with **Download QR code**,
+or the embed with its code and a **Copy code** button. An Email embed can also **Send preview** to your own
+address. See [Link settings](/surveys/link-surveys/link-settings) for each setting and how saving works.
+
+## Status
+
+| Status       | What its link does                                                                   |
+| ------------ | ------------------------------------------------------------------------------------ |
+| **Draft**    | Says that the survey isn't open yet.                                                 |
+| **Active**   | Opens the survey.                                                                    |
+| **Paused**   | Shows the "paused" screen.                                                           |
+| **Archived** | Says that the link is no longer in use. The distribution is hidden from the list unless you turn on **Show archived**, and its settings can't change. |
+
+Each distribution's menu (**⋯** in its row) offers what its status allows: **Edit**, **Copy link**, **Pause** or
+**Resume**, **Rename**, **Archive** or **Unarchive**, and **Delete**. Unarchiving brings a distribution back as
+Paused. **Copy link** is there only for a Link that anyone can answer. You can also pause or resume a
+distribution at the top of its own page.
+
+- **The survey decides first.** A paused, scheduled or completed survey shows its own screen on every
+  distribution's link. The Distributions tab says so while the survey takes no answers.
+- **Pausing one distribution stops only its link.** The survey and its other distributions keep going. People who
+  are answering through that link can't finish, so Formbricks asks you to confirm first.
+- **The Survey link stays.** You can rename, pause and resume it, but not archive or delete it.
+- **A distribution with responses can't be deleted.** Archive or pause it instead. Deleting a Link also deletes
+  its invites, and their links stop working.
+
+## Numbers
+
+A distribution's page shows its numbers for the date range you pick:
+
+- **Opens**: how often the survey was opened through this distribution's link.
+- **Responses**: responses that came through it, finished or not.
+- **Completion rate**: completed responses divided by opens.
+
+A chart shows opens and responses per day. From 50 opens in the range on, a second chart shows the completion rate
+per day. A **Social post** also splits its opens and responses **By network**.
+Its share buttons add `?source=<network>` to the link, so each network is counted apart. A response or open
+without a network's tag counts under **No network**, and so do opens from before opens were counted per network.
+
+Responses and opens from before distributions existed count under the Survey link.
+
+## On the Responses tab
+
+Each response shows the distribution it came through:
+
+- **In the response table**, in the **Distribution** column.
+- **On the response card**, in its header.
+- **In the filters**: under **Other filters**, pick **Distribution** and choose **is** or **is not**.
+
+A response made through an [invite link](/surveys/link-surveys/invite-links) counts under the invite's Link.
+
+## Who can do what
+
+Anyone who can see the survey sees its distributions and their numbers, and can copy the link of a Link.
+Every change needs edit access to the survey.
+
+## Links you shared before
+
+Nothing you already shared stops working:
+
+- **The survey's own link** `/s/<surveyId>` is now the Survey link's address.
+- **Single-use links** made before keep working while the Survey link takes only invites. See
+  [Single-use links](/surveys/link-surveys/single-use-links).
+- **Personal links** made before keep working. See [Personal links](/surveys/link-surveys/personal-links).
+- **A pretty URL** now belongs to the Survey link and still leads to it.
+- **Website and email embeds** pasted before show the survey through the Survey link.
+
+The survey's link settings (who may answer, PIN, email verification, spam protection, share card and pretty URL)
+moved onto the Survey link when you upgraded.
+
+## Copy, duplicate and export
+
+- **Copying or duplicating a survey** gives the copy one new Survey link with the same settings as the original's
+  Survey link, except its pretty URL. The original's other distributions aren't copied. When it has any, the copy
+  dialog says so before you copy, and a message says so after you copy or duplicate.
+- **Exporting a survey** as a [Formbricks file](/surveys/import-export/formbricks-file) leaves its distributions
+  out. An imported link survey gets a new Survey link with the default settings.
+
+## API and MCP
+
+Manage distributions with [API v3](/api-v3-reference/introduction#distributions), or ask an AI agent to through
+the [MCP server](/platform/mcp/overview).

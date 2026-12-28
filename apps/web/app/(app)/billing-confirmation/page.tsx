@@ -3,7 +3,7 @@ import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper
 
 export const dynamic = "force-dynamic";
 
-const Page = async () => {
+const Page = () => {
   return (
     <PageContentWrapper>
       <ConfirmationPage />

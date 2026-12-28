@@ -10,7 +10,7 @@
  * - `src/generated.contract.test.ts` fails when generated-vs-spec differs by anything not listed
  *   here — so adopting a tag, or a spec edit, cannot add an unenforced constraint unnoticed — and when a
  *   listed entry stops differing (the generator learned it; drop the pin and the refinement).
- * - The consumer's coverage test (Responses: `apps/web/app/api/v3/responses/lib/write-schemas.test.ts`,
+ * - The consumer's coverage test (Responses: `apps/web/app/api/v3/responses/lib/write-schemas.contract.test.ts`,
  *   Creatives: `apps/web/app/api/v3/creatives/lib/schemas.test.ts`, Contacts:
  *   `apps/web/app/api/v3/contacts/lib/write-schemas.test.ts`) must reject a counterexample for
  *   every entry in its scope, at the right path.
@@ -90,8 +90,10 @@ export const EXPECTED_UNENFORCED: readonly TUnenforced[] = [
   webUrl("CreateBannerCreativeRequest", "$.destination|type=link.url"),
   webUrl("CreateCreativeRequest", "$|type=banner.destination|type=link.url"),
   webUrl("CreateCreativeRequest", "$|type=feedbackButton.destination|type=link.url"),
+  webUrl("CreateCreativeRequest", "$|type=popup.destination|type=link.url"),
   webUrl("CreateCreativeRequestBase", "$.destination|type=link.url"),
   webUrl("CreateFeedbackButtonCreativeRequest", "$.destination|type=link.url"),
+  webUrl("CreatePopupCreativeRequest", "$.destination|type=link.url"),
   webUrl("CreativeDestinationInput", "$|type=link.url"),
   webUrl("CreativeLinkDestinationInput", "$.url"),
   webUrl("PatchCreativeRequest", "$.destination|type=link.url"),

@@ -93,6 +93,8 @@ const openLinksInNewTab = (node: Element): void => {
  */
 const SURVEY_LINK_URI = /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
 
+const BLOCK_TAGS = new Set(["p", "ul", "ol", "li", "blockquote", "pre", "h1", "h2", "h3", "h4", "h5", "h6"]);
+
 /**
  * What survey text may contain: the markup the rich-text editor writes (paragraphs, line breaks, lists,
  * headings, bold, italic, underline, strikethrough, highlight, quotes, code, links) and nothing else.
@@ -102,32 +104,7 @@ const SURVEY_LINK_URI = /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-
  * as URI-safe, so the non-URL attributes are declared URI-safe or they are dropped.
  */
 export const SURVEY_HTML_SANITIZE_CONFIG = {
-  // Blocks and links, then inline formatting, then headings.
-  ALLOWED_TAGS: [
-    "p",
-    "br",
-    "span",
-    "a",
-    "ul",
-    "ol",
-    "li",
-    "blockquote",
-    "pre",
-    "code",
-    "b",
-    "strong",
-    "i",
-    "em",
-    "u",
-    "s",
-    "mark",
-    "h1",
-    "h2",
-    "h3",
-    "h4",
-    "h5",
-    "h6",
-  ],
+  ALLOWED_TAGS: [...BLOCK_TAGS, "br", "span", "a", "code", "b", "strong", "i", "em", "u", "s", "mark"],
   ALLOWED_ATTR: ["class", "dir", "href", "target", "rel", "start", "value"],
   ALLOWED_URI_REGEXP: SURVEY_LINK_URI,
   ADD_URI_SAFE_ATTR: ["target", "rel", "dir", "start"],
@@ -136,18 +113,42 @@ export const SURVEY_HTML_SANITIZE_CONFIG = {
 };
 
 /**
- * Sanitize survey content HTML for rendering: strips inline styles (CSP) and makes
- * links open in a new tab.
- * @param html - The HTML string to sanitize
- * @returns Sanitized HTML string, safe to pass to dangerouslySetInnerHTML
+ * Wraps each run of top-level inline content in a `<p>`, as the editor stores text. `Label` lays the
+ * top-level nodes of rich text out as a column, so `Read <a>our terms</a> or <a>this</a>.` left
+ * bare would show each piece on its own line.
  */
-export const sanitizeSurveyHtml = (html: string): string => {
-  if (!html) return html;
+export function wrapInlineRuns(root: DocumentFragment | Element): void {
+  let paragraph: HTMLParagraphElement | null = null;
+  for (const node of Array.from(root.childNodes)) {
+    if (node.nodeType === node.ELEMENT_NODE && BLOCK_TAGS.has(node.nodeName.toLowerCase())) {
+      paragraph = null;
+      continue;
+    }
+    // Whitespace between blocks is layout, not a line of its own.
+    if (!paragraph && node.nodeType === node.TEXT_NODE && !node.textContent?.trim()) continue;
+    if (!paragraph) {
+      paragraph = root.ownerDocument.createElement("p");
+      node.before(paragraph);
+    }
+    paragraph.append(node);
+  }
+}
 
+/** Apply the survey allowlist and link policy before any display-only formatting. */
+export const sanitizeSurveyBody = (html: string): Element => {
   addHook("afterSanitizeAttributes", openLinksInNewTab);
   try {
-    return sanitize(stripInlineStyles(html), SURVEY_HTML_SANITIZE_CONFIG);
+    return sanitize(stripInlineStyles(html), { ...SURVEY_HTML_SANITIZE_CONFIG, RETURN_DOM: true });
   } finally {
     removeHook("afterSanitizeAttributes");
   }
+};
+
+/** Group inline runs only for display, on the sanitized DOM before serialization. */
+export const sanitizeSurveyHtml = (html: string): string => {
+  if (!html || !html.includes("<")) return html;
+
+  const body = sanitizeSurveyBody(html);
+  if (body.childElementCount) wrapInlineRuns(body);
+  return body.innerHTML;
 };

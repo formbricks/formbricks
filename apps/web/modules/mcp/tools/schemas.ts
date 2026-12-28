@@ -34,7 +34,14 @@ import {
   ZV3SetSurveyBlockOrderBody,
   ZV3SurveyCustomCss,
 } from "@/app/api/v3/surveys/schemas";
+import {
+  V3_COLLABORATOR_CANDIDATES_DEFAULT_LIMIT,
+  V3_COLLABORATOR_CANDIDATES_MAX_LIMIT,
+  ZV3SurveyCollaboratorPermission,
+  ZV3SurveyCollaboratorType,
+} from "@/app/api/v3/surveys/visibility/schemas";
 import { ZV3WorkspaceCustomCssPatchBody } from "@/app/api/v3/workspaces/lib/custom-css-schemas";
+import { MAX_SURVEY_COLLABORATORS } from "@/modules/survey/visibility/lib/constants";
 import { MCP_MAX_CURSOR_LENGTH } from "./audience-schemas";
 import { confirmArgument, confirmArgumentFor } from "./confirm-argument";
 import {
@@ -226,7 +233,7 @@ export const ZMcpCreateSurveyInput = z
     type: z.literal("link").optional().describe("Survey type. Only link surveys are supported."),
     status: ZSurveyStatus.optional().describe("Initial survey status. Defaults to draft."),
     visibility: ZSurveyVisibility.optional().describe(
-      "Initial visibility, set only when the survey is created (patch_survey does not take it). Omitted: a survey created by a signed-in user follows the organization's setting (restricted when survey visibility is enabled, otherwise workspace); one created with an API key is workspace-visible. `workspace` is readable by everyone with workspace access. `restricted` is readable by the owner and the organization's owners and managers only; it needs a signed-in user and survey visibility enabled, else the call is refused with 403 visibility_not_enabled (feature off) or 422 visibility_change_not_allowed (an API key owns nothing). Change it later with set_survey_visibility, not patch_survey."
+      "Initial visibility, set only when the survey is created (patch_survey does not take it). Omitted: a survey created by a signed-in user follows the organization's setting (restricted when survey visibility is enabled, otherwise workspace); one created with an API key is workspace-visible. `workspace` is readable by everyone with workspace access. `restricted` is readable by the owner, the collaborators added later with set_survey_visibility and the organization's owners and managers only; it needs a signed-in user and survey visibility enabled, else the call is refused with 403 visibility_not_enabled (feature off) or 422 visibility_change_not_allowed (an API key owns nothing). Change it later with set_survey_visibility, not patch_survey."
     ),
     defaultLanguage: z
       .string()
@@ -386,7 +393,7 @@ export const ZMcpPatchWorkspaceCustomCssInput = ZV3WorkspaceCustomCssPatchBody.e
 }).strict();
 
 /**
- * The survey id alone: `restore_survey` and `get_survey_visibility`, and the base the archive, delete and
+ * The survey id alone: `restore_survey` and `get_survey_visibility`, and the base the archive and
  * visibility-change inputs extend. The visibility tools declare Surveys: Read / Write, but the operation
  * behind both is limited to whoever may manage visibility, so the scope cannot widen it.
  */
@@ -396,10 +403,18 @@ export const ZMcpSurveyIdInput = z
   })
   .strict();
 
+const ZMcpSurveyCollaboratorInput = z.strictObject({
+  type: ZV3SurveyCollaboratorType.describe("`team`, or `user` for one person."),
+  id: ZId.describe("Team or user ID from list_survey_collaborator_candidates."),
+  permission: ZV3SurveyCollaboratorPermission.describe(
+    "`read` views the survey and its responses; `write` also edits, archives and deletes it. The access the team or person has to the workspace caps it."
+  ),
+});
+
 /**
  * Archive confirms first (it pauses a live survey and starts the purge clock), and so does sharing a survey
- * with the whole workspace, which exposes its responses: `confirm` counts only where the client cannot show
- * the prompt, as on the delete tools.
+ * with the whole workspace or with collaborators, which exposes its responses: `confirm` counts only where
+ * the client cannot show the prompt, as on the delete tools.
  */
 export const ZMcpArchiveSurveyInput = ZMcpSurveyIdInput.extend({
   confirm: confirmArgumentFor("archiving this survey"),
@@ -407,18 +422,49 @@ export const ZMcpArchiveSurveyInput = ZMcpSurveyIdInput.extend({
 
 export const ZMcpSetSurveyVisibilityInput = ZMcpSurveyIdInput.extend({
   visibility: ZSurveyVisibility.describe(
-    "`workspace` shares the survey with the whole workspace and is confirmed first; `restricted` limits it to its owner and organization owners/managers and is not."
+    "`workspace` shares the survey with the whole workspace and is confirmed first; `restricted` limits it to its owner, its collaborators and organization owners/managers, and is confirmed only when `collaborators` names someone."
   ),
-  confirm: confirmArgumentFor("sharing this survey with the whole workspace"),
+  collaborators: lengthBoundedArray(ZMcpSurveyCollaboratorInput, {
+    max: MAX_SURVEY_COLLABORATORS,
+    description: `The complete list of teams and people the survey is shared with, at most ${MAX_SURVEY_COLLABORATORS}; a team counts as one. It replaces the stored list, so include everyone who should keep access; [] removes everyone. Omit it to leave the list as it is. Needs expectedVersion.`,
+  }).optional(),
+  expectedVersion: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe(
+      "`version` from get_survey_visibility, required with `collaborators`. If the survey's visibility or collaborators changed since, nothing is saved and the call answers 409 survey_visibility_changed: read the state again."
+    ),
+  confirm: confirmArgumentFor("sharing this survey with the whole workspace or with these collaborators"),
 }).strict();
 
-/** Deprecated with `delete_survey` (ENG-6575): removed in 7.0, prefer `archive_survey`. */
-export const ZMcpDeleteSurveyInput = z
-  .object({
-    surveyId: z.cuid2().describe("Survey ID to delete."),
-    confirm: confirmArgument,
-  })
-  .strict();
+export const ZMcpListSurveyCollaboratorCandidatesInput = ZMcpSurveyIdInput.extend({
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(V3_COLLABORATOR_CANDIDATES_MAX_LIMIT)
+    .default(V3_COLLABORATOR_CANDIDATES_DEFAULT_LIMIT)
+    .describe(
+      `Most teams and, separately, most people to return (1-${V3_COLLABORATOR_CANDIDATES_MAX_LIMIT}, default ${V3_COLLABORATOR_CANDIDATES_DEFAULT_LIMIT}). There is no next page: narrow the search when meta.truncated is true.`
+    ),
+  filter: z
+    .strictObject({
+      name: z
+        .strictObject({
+          contains: z
+            .string()
+            .max(255)
+            .optional()
+            .describe("Case-insensitive substring of a team's name, or of a person's name or email address."),
+        })
+        .optional()
+        .describe("Filter by name."),
+    })
+    .optional()
+    .describe("Optional filters."),
+}).strict();
 
 // list_workspaces takes only a page: it returns the workspaces the authenticated caller can access. Both
 // fields are optional, so a zero-argument call (every client's first) keeps working. Strict, so a
@@ -621,8 +667,10 @@ export type TMcpValidateSurveyInput = z.infer<typeof ZMcpValidateSurveyInput>;
 export type TMcpGenerateSurveyInput = z.infer<typeof ZMcpGenerateSurveyInput>;
 export type TMcpSurveyIdInput = z.infer<typeof ZMcpSurveyIdInput>;
 export type TMcpArchiveSurveyInput = z.infer<typeof ZMcpArchiveSurveyInput>;
-export type TMcpDeleteSurveyInput = z.infer<typeof ZMcpDeleteSurveyInput>;
 export type TMcpSetSurveyVisibilityInput = z.infer<typeof ZMcpSetSurveyVisibilityInput>;
+export type TMcpListSurveyCollaboratorCandidatesInput = z.infer<
+  typeof ZMcpListSurveyCollaboratorCandidatesInput
+>;
 export type TMcpGetWorkspaceCustomCssInput = z.infer<typeof ZMcpGetWorkspaceCustomCssInput>;
 export type TMcpPatchWorkspaceCustomCssInput = z.infer<typeof ZMcpPatchWorkspaceCustomCssInput>;
 export type TMcpListFeedbackDatasetsInput = z.infer<typeof ZMcpListFeedbackDatasetsInput>;

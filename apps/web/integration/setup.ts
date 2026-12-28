@@ -1,5 +1,6 @@
 /* eslint-disable turbo/no-undeclared-env-vars -- harness-only env overrides (TEST_*), not app config */
 import { vi } from "vitest";
+import { HARNESS_REDIS_DB } from "./test-database";
 
 /**
  * Per-file setup for the Better Auth integration harness (ENG-1054).
@@ -14,7 +15,7 @@ import { vi } from "vitest";
 process.env.DATABASE_URL =
   process.env.TEST_DATABASE_URL ??
   "postgresql://postgres:postgres@localhost:5432/formbricks_ba_test?schema=public";
-process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? "redis://localhost:6379/15";
+process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? `redis://localhost:6379/${HARNESS_REDIS_DB}`;
 // Better Auth requires a secret; provide a stable test one if the loaded env doesn't carry it.
 process.env.BETTER_AUTH_SECRET ??= "integration-test-better-auth-secret-0123456789abcdef";
 // Disable rate limiting in the harness — counters would accumulate in the shared Redis db across tests.

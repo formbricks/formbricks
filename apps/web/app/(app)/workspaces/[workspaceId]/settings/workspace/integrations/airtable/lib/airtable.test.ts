@@ -32,7 +32,7 @@ describe("Airtable Library", () => {
       };
       const mockResponse = {
         ok: true,
-        json: async () => ({ data: mockTables }),
+        json: () => Promise.resolve({ data: mockTables }),
       };
       vi.mocked(fetch).mockResolvedValue(mockResponse as Response);
 
@@ -52,7 +52,7 @@ describe("Airtable Library", () => {
       const mockAuthUrl = "https://airtable.com/oauth2/v1/authorize?...";
       const mockResponse = {
         ok: true,
-        json: async () => ({ data: { authUrl: mockAuthUrl } }),
+        json: () => Promise.resolve({ data: { authUrl: mockAuthUrl } }),
       };
       vi.mocked(fetch).mockResolvedValue(mockResponse as Response);
 
@@ -69,7 +69,7 @@ describe("Airtable Library", () => {
       const errorText = "Failed to fetch";
       const mockResponse = {
         ok: false,
-        text: async () => errorText,
+        text: () => Promise.resolve(errorText),
       };
       vi.mocked(fetch).mockResolvedValue(mockResponse as Response);
 

@@ -44,8 +44,8 @@ icon: "code"
 
 <Tip>
   Tying surveys to specific user actions enables **context-aware surveying**: You make sure that your user
-  research is relevant to the current user context which leads to sign**ificantly higher response and
-  completions rates** as well as lower survey fatigue.
+  research is relevant to the current user context which leads to **significantly higher response and
+  completion rates** as well as lower survey fatigue.
 </Tip>
 
 <Note>
@@ -66,16 +66,16 @@ Formbricks offers an intuitive No-Code interface that allows you to configure ac
 </Note>
 
 <Steps>
-  <Step title="Open Settings → Workspace → User Actions">
+  <Step title="Open Settings → Workspace → User actions">
     Every action in the workspace is listed here, no-code and code alike.
 
-    ![The User Actions list](/images/surveys/website-app-surveys/actions/user-actions.webp "The User Actions list")
+    ![The User actions list](/images/surveys/website-app-surveys/actions/user-actions.webp "The User actions list")
   </Step>
 
   <Step title="Click Add action">
     Name the action, say what the user is doing, and — optionally — limit it to certain pages.
 
-    ![The Track New User Action dialog](/images/surveys/website-app-surveys/actions/add-action.webp "The Track New User Action dialog")
+    ![The Track new user action dialog](/images/surveys/website-app-surveys/actions/add-action.webp "The Track new user action dialog")
   </Step>
 </Steps>
 
@@ -83,13 +83,13 @@ There are five types of no-code action.
 
 ### 1. Click
 
-Fires when a user clicks a specific element. Define the element by its **CSS Selector**, its **Inner Text**, or both — with both switched on, the click has to match both to count.
+Fires when a user clicks a specific element. Define the element by its **CSS selector**, its **Inner text**, or both — with both switched on, the click has to match both to count.
 
-- **Inner Text**: matches the text of the clicked element, such as a button label.
+- **Inner text**: matches the text of the clicked element, such as a button label.
 
-- **CSS Selector**: matches a class, an id, or any other CSS selector. See [CSS Selector](#css-selector) below for how to write one.
+- **CSS selector**: matches a class, an id, or any other CSS selector. See [CSS selector](#css-selector) below for how to write one.
 
-#### CSS Selector
+#### CSS selector
 
 A CSS selector tells Formbricks which element to watch. The symbol in front of the name says what kind of name it is:
 
@@ -119,23 +119,23 @@ To find the id or class of a button on your site:
   </Step>
 
   <Step title="Add the symbol">
-    Put `#` in front of an id, or `.` in front of a class name, and paste it into the CSS Selector field. A `class` attribute with several names separated by spaces holds several classes: join the ones you want with dots, as in `.btn.btn-primary`.
+    Put `#` in front of an id, or `.` in front of a class name, and paste it into the CSS selector field. A `class` attribute with several names separated by spaces holds several classes: join the ones you want with dots, as in `.btn.btn-primary`.
   </Step>
 </Steps>
 
-### 2. Page View
+### 2. Page view
 
 Fires when a user opens a page. On its own it fires on every page; combine it with a page filter to narrow it down.
 
-### 3. Exit Intent
+### 3. Exit intent
 
 Fires when a user looks about to leave — the pointer leaves the viewport. It is how you catch someone before they abandon a form.
 
-### 4. 50% Scroll
+### 4. 50% scroll
 
 Fires once a user has scrolled halfway down a page. A rough proxy for "read it".
 
-### 5. Time on Page
+### 5. Time on page
 
 Fires after a user has stayed on a page for a number of seconds that you set.
 
@@ -143,25 +143,25 @@ Fires after a user has stayed on a page for a number of seconds that you set.
 
 Every no-code action can be limited to certain pages. Leave it on **On all pages**, or switch to **Limit to specific pages** and add one or more URL rules:
 
-- **exactMatch**: Triggers the action when the URL exactly matches the specified string.
+- **Exactly matches**: Triggers the action when the URL exactly matches the specified string.
 
-- **contains**: Activates when the URL contains the specified substring.
+- **Contains**: Activates when the URL contains the specified substring.
 
-- **startsWith**: Fires when the URL starts with the specified string.
+- **Starts with**: Fires when the URL starts with the specified string.
 
-- **endsWith**: Executes when the URL ends with the specified string.
+- **Ends with**: Executes when the URL ends with the specified string.
 
-- **notMatch**: Triggers when the URL does not match the specified condition.
+- **Does not exactly match**: Triggers when the URL is anything other than the specified string.
 
-- **notContains**: Activates when the URL does not contain the specified substring.
+- **Does not contain**: Activates when the URL does not contain the specified substring.
 
-- **matchesRegex**: Activates when the URL matches the pattern from the specified string.
+- **Matches regex**: Activates when the URL matches the pattern from the specified string.
 
 ## Triggering a survey with an Action
 
-An action does nothing until a survey listens for it. In the survey editor, open **Settings → Survey Trigger** and add one. A survey can listen for several actions; any one of them is enough to show it. To show it only on certain pages, visits or devices when the action fires, add [show conditions](/surveys/website-app-surveys/show-conditions) in the same card.
+An action does nothing until a survey listens for it. In the survey editor, open **Settings → Survey trigger** and add one. A survey can listen for several actions; any one of them is enough to show it. To show it only on certain pages, visits or devices when the action fires, add [show conditions](/surveys/website-app-surveys/show-conditions) in the same card.
 
-![The Survey Trigger section with one action attached](/images/surveys/website-app-surveys/actions/survey-trigger.webp "The Survey Trigger section with one action attached")
+![The Survey trigger section with one action attached](/images/surveys/website-app-surveys/actions/survey-trigger.webp "The Survey trigger section with one action attached")
 
 An app survey that a [creative](/surveys/creatives/overview) opens can go live without an action: it then shows when someone clicks the creative. Actions can also make creatives appear: set a creative's **Show on** to **When an action fires**. See [When It Shows](/surveys/creatives/when-it-shows#show-on).
 
@@ -173,7 +173,7 @@ For more granular control, you can implement actions directly in your code:
   <Step title="Configure action in Formbricks">
     First, add the action via the Formbricks web interface to make it available for survey configuration. Switch the dialog to **Code** and give the action a key — that key is the string your code will send.
 
-![The Track New User Action dialog on its Code tab](/images/surveys/website-app-surveys/actions/code-action.webp "The Track New User Action dialog on its Code tab")
+![The Track new user action dialog on its Code tab](/images/surveys/website-app-surveys/actions/code-action.webp "The Track new user action dialog on its Code tab")
 
   </Step>
 

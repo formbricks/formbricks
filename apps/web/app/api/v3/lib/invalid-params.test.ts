@@ -1,4 +1,6 @@
-import { describe, expect, test } from "vitest";
+import { assert, describe, expect, test } from "vitest";
+import { ZWorkflowConditionValue } from "@formbricks/workflows";
+import { WorkflowNotExecutableError } from "@formbricks/workflows/server";
 import {
   BoundedInvalidParams,
   V3_INVALID_PARAMS_MAX,
@@ -12,6 +14,18 @@ import {
 describe("capInvalidParams", () => {
   const params = (count: number) =>
     Array.from({ length: count }, (_unused, index) => ({ name: `f.${index}`, reason: "bad" }));
+
+  test("workflow enable reports expanded issues within the same v3 limit", () => {
+    const parsed = ZWorkflowConditionValue.safeParse({
+      choiceIds: Array.from({ length: V3_INVALID_PARAMS_MAX + 1 }, () => 42),
+    });
+    assert.isFalse(parsed.success);
+
+    const error = WorkflowNotExecutableError.fromZodError(parsed.error);
+    expect(error.status).toBe(422);
+    expect(error.invalidParams).toHaveLength(V3_INVALID_PARAMS_MAX);
+    expect(error.invalidParams?.at(-1)?.reason).toContain("2 further problems");
+  });
 
   test("returns a list within the limit untouched", () => {
     const list = params(V3_INVALID_PARAMS_MAX);

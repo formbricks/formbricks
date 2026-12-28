@@ -97,13 +97,11 @@ export const BackgroundStylingCard = ({
             control={form.control}
             name="background"
             render={({ field }) => (
-              <FormItem>
-                <div>
-                  <FormLabel>{t("workspace.surveys.edit.change_background")}</FormLabel>
-                  <FormDescription>
-                    {t("workspace.surveys.edit.pick_a_background_from_our_library_or_upload_your_own")}
-                  </FormDescription>
-                </div>
+              <FormItem className="space-y-1">
+                <FormLabel>{t("workspace.surveys.edit.change_background")}</FormLabel>
+                <FormDescription>
+                  {t("workspace.surveys.edit.pick_a_background_from_our_library_or_upload_your_own")}
+                </FormDescription>
 
                 <FormControl>
                   <SurveyBgSelectorTab
@@ -135,19 +133,18 @@ export const BackgroundStylingCard = ({
                   control={form.control}
                   name="background.brightness"
                   render={({ field }) => (
-                    <FormItem>
-                      <div>
-                        <FormLabel>{t("workspace.surveys.edit.brightness")}</FormLabel>
-                        <FormDescription>
-                          {t("workspace.surveys.edit.darken_or_lighten_background_of_your_choice")}
-                        </FormDescription>
-                      </div>
+                    <FormItem className="space-y-1">
+                      <FormLabel>{t("workspace.surveys.edit.brightness")}</FormLabel>
+                      <FormDescription>
+                        {t("workspace.surveys.edit.darken_or_lighten_background_of_your_choice")}
+                      </FormDescription>
 
                       <FormControl>
                         <div className="rounded-lg border bg-slate-50 p-6">
                           <Slider
                             value={[field.value ?? 100]}
                             max={200}
+                            thumbAriaLabel={t("workspace.surveys.edit.brightness")}
                             onValueChange={(value) => {
                               field.onChange(value[0]);
                             }}

@@ -2,8 +2,8 @@
  * The dashboards a chart's widgets sit on, each once, in the order given: a chart may sit on several pages
  * of one dashboard, and still names that dashboard once.
  */
-export const uniqueDashboards = <T extends { id: string; name: string }>(
-  dashboards: T[]
+export const uniqueDashboards = (
+  dashboards: readonly { id: string; name: string }[]
 ): { id: string; name: string }[] => {
   const seen = new Set<string>();
   return dashboards.flatMap(({ id, name }) => {

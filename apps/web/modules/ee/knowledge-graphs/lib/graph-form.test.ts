@@ -60,7 +60,7 @@ describe("getKnowledgeGraphFormSchema", () => {
       id: `s${s}`,
       name: `Section ${s}`,
       description: "",
-      items: Array.from({ length: perSection }, (_, i) => item(`s${s}-i${i}`)),
+      items: Array.from({ length: perSection }, (_item, i) => item(`s${s}-i${i}`)),
     }));
     expect(issues(form({ document: { schemaVersion: 1, sections } }))).toEqual([
       "document.sections: knowledge_graphs.error_too_many_items",

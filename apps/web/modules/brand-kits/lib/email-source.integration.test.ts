@@ -4,7 +4,6 @@ import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 import {
-  getOrganizationDefaultBrandKitEmailSource,
   getSurveyBrandKitEmailSource,
   getUsableBrandKitEmailSources,
   getWorkspaceDefaultBrandKitEmailSource,
@@ -22,7 +21,7 @@ describe("brand kit email sources", () => {
     organizationId = (await prisma.organization.create({ data: { name: "Electrolux" } })).id;
   }, 120_000);
 
-  test("a survey's, a workspace's default and the organization's default kit each read with their email style", async () => {
+  test("a survey's and a workspace's default kit each read with their email style", async () => {
     const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
     const kitId = germany.defaultBrandKitId!;
     await prisma.brandKit.update({
@@ -34,7 +33,6 @@ describe("brand kit email sources", () => {
         email: { logo: { type: "none" }, canvasText: "#111111", brand: "not a color" },
       },
     });
-    await prisma.organization.update({ where: { id: organizationId }, data: { defaultBrandKitId: kitId } });
     const survey = await prisma.survey.create({
       data: { name: "NPS", workspaceId: germany.id, brandKitId: kitId },
       select: { id: true },
@@ -59,11 +57,9 @@ describe("brand kit email sources", () => {
     };
     expect(await getSurveyBrandKitEmailSource(survey.id)).toEqual(expected);
     expect(await getWorkspaceDefaultBrandKitEmailSource(germany.id)).toEqual(expected);
-    expect(await getOrganizationDefaultBrandKitEmailSource(organizationId)).toEqual(expected);
   });
 
-  test("an organization without a default kit reads as null; an unknown survey or workspace throws", async () => {
-    expect(await getOrganizationDefaultBrandKitEmailSource(organizationId)).toBeNull();
+  test("an unknown survey or workspace throws", async () => {
     await expect(getSurveyBrandKitEmailSource("clsrv00000000000000000000")).rejects.toBeInstanceOf(
       ResourceNotFoundError
     );

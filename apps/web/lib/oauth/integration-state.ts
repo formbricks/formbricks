@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 const INTEGRATION_OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 const OAUTH_STATE_ENTROPY_BYTES = 32;
@@ -80,7 +81,7 @@ const parseStoredIntegrationOAuthState = (serializedValue: string): TStoredInteg
 
     return parsedValue as TStoredIntegrationOAuthState;
   } catch (error) {
-    logger.error({ error }, "Failed to parse stored integration OAuth state");
+    logger.error({ error: loggableError(error) }, "Failed to parse stored integration OAuth state");
     throw new IntegrationOAuthStateError();
   }
 };
@@ -94,7 +95,10 @@ const consumeCachedIntegrationOAuthState = async (
   try {
     redis = await cache.getRedisClient();
   } catch (error) {
-    logger.error({ ...logContext, error }, "Failed to resolve Redis client for integration OAuth state");
+    logger.error(
+      { ...logContext, error: loggableError(error) },
+      "Failed to resolve Redis client for integration OAuth state"
+    );
     throw new IntegrationOAuthStateError("Unable to validate OAuth state");
   }
 
@@ -135,7 +139,7 @@ const consumeCachedIntegrationOAuthState = async (
       throw error;
     }
 
-    logger.error({ ...logContext, error }, "Failed to consume integration OAuth state");
+    logger.error({ ...logContext, error: loggableError(error) }, "Failed to consume integration OAuth state");
     throw new IntegrationOAuthStateError("Unable to validate OAuth state");
   }
 };

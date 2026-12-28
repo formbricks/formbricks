@@ -2,6 +2,10 @@ import { type TResponseData } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { type TSurveyElement, type TSurveyRankingElement } from "@formbricks/types/surveys/elements";
 
+const INVALID_CONTROL_SELECTOR = ["input", "textarea", "select"]
+  .map((tag) => `${tag}[aria-invalid="true"]:not([tabindex="-1"]):not(:disabled)`)
+  .join(", ");
+
 const FOCUSABLE_CONTROL_SELECTOR = [
   'input:not([type="hidden"]):not([tabindex="-1"]):not(:disabled)',
   "textarea:not(:disabled)",
@@ -11,13 +15,21 @@ const FOCUSABLE_CONTROL_SELECTOR = [
 ].join(", ");
 
 export const focusFirstControl = (root: HTMLElement, preferInvalid = false): void => {
-  const invalidTarget = preferInvalid
-    ? root.querySelector<HTMLElement>(
-        ':is(input, textarea, select)[aria-invalid="true"]:not([tabindex="-1"]):not(:disabled)'
-      )
-    : null;
+  const invalidTarget = preferInvalid ? root.querySelector<HTMLElement>(INVALID_CONTROL_SELECTOR) : null;
   const target = invalidTarget ?? root.querySelector<HTMLElement>(FOCUSABLE_CONTROL_SELECTOR);
   target?.focus({ preventScroll: true });
+};
+
+/**
+ * Brings a question's first error into view and moves focus to it. A question with several labelled inputs
+ * can be taller than the window, so it scrolls to the first invalid one, label included; any other question
+ * scrolls to its input area, not the headline. Call it once `aria-invalid` is in the DOM.
+ */
+export const revealFirstError = (form: HTMLElement): void => {
+  const invalidField = form.querySelector(INVALID_CONTROL_SELECTOR)?.closest("[data-form-field]");
+  const target = invalidField ?? form.querySelector("[data-element-input]") ?? form;
+  target.scrollIntoView({ behavior: "smooth", block: "center" });
+  focusFirstControl(form, true);
 };
 
 const validateRankingElement = (
@@ -65,7 +77,9 @@ export const validateElementForm = (
 
   if (
     element.type === TSurveyElementTypeEnum.Address ||
-    element.type === TSurveyElementTypeEnum.ContactInfo
+    element.type === TSurveyElementTypeEnum.ContactInfo ||
+    // Checked field by field by the evaluator before this runs.
+    element.type === TSurveyElementTypeEnum.FormFields
   ) {
     return true;
   }

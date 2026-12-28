@@ -12,7 +12,7 @@ import {
 } from "../limits";
 import { loadDocumentFixture } from "./__fixtures__/load-fixture";
 import { columnName } from "./model";
-import { readSheetDocument } from "./read-sheet";
+import { readSheetDocument, readSheetText } from "./read-sheet";
 
 const read = (bytes: Uint8Array) => readSheetDocument(openZipArchive(bytes));
 
@@ -196,9 +196,36 @@ describe("readSheetDocument", () => {
     expect(sheetXml).toContain(`XFD${rows}`);
     const sparse = zipSync({ ...parts, "xl/worksheets/sheet1.xml": strToU8(sheetXml) });
 
-    const startedAt = performance.now();
     expect(read(sparse).lines).toEqual([{ key: "R1", cells: [{ key: "A1", text: "Q1" }] }]);
-    expect(performance.now() - startedAt).toBeLessThan(2_000);
+
+    // The same shape, with every look at a row's slots counted.
+    let looks = 0;
+    const counted = (row: XLSX.CellObject[]) =>
+      new Proxy<XLSX.CellObject[]>(row, {
+        get: (target, slot): unknown => {
+          looks += 1;
+          return Reflect.get(target, slot);
+        },
+        has: (target, slot) => {
+          looks += 1;
+          return Reflect.has(target, slot);
+        },
+        getOwnPropertyDescriptor: (target, slot) => {
+          looks += 1;
+          return Reflect.getOwnPropertyDescriptor(target, slot);
+        },
+      });
+    const errorRow = () => {
+      const row: XLSX.CellObject[] = [];
+      row[16_383] = { t: "e", v: 0x2a };
+      return row;
+    };
+    const wideRows = [[{ t: "s", v: "Q1" } as XLSX.CellObject], ...Array.from({ length: 99 }, errorRow)];
+    const sheet: XLSX.WorkSheet = { "!ref": "A1:XFD100", "!data": wideRows.map(counted) };
+
+    expect(readSheetText(sheet).rows).toEqual([["Q1"]]);
+    expect(looks).toBeGreaterThanOrEqual(wideRows.length);
+    expect(looks).toBeLessThanOrEqual(10 * wideRows.length);
   });
 
   test("takes a sheet whose dimension covers formatted empty rows past the limit", () => {

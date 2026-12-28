@@ -16,8 +16,9 @@ import {
   normalizeFileExtension,
   parseRuleValue,
   shouldResetInputTypeToText,
+  withRuleValue,
 } from "./validation-rules-helpers";
-import { createRuleParams } from "./validation-rules-utils";
+import { createRuleParams, getMaxRankedRuleMessage, getRuleValue } from "./validation-rules-utils";
 
 // Mock translation function
 const mockT = (key: string): string => key;
@@ -359,12 +360,34 @@ describe("applyRuleDeletion", () => {
   });
 });
 
-// `parseRuleValue` returning 0 is not the end of the story: `handleRuleValueChange` feeds it into
-// `createRuleParams`, whose `createMinParams`/`createMaxParams` are `Number(value) || defaultValue`
-// — and 0 is falsy, so for every rule type with a non-zero default the rejected paste lands on that
-// default instead of on 0. Asserting the pair together so the value that actually reaches the rule
-// is visible, rather than only what the parser hands back.
+// Exercise the same path as handleRuleValueChange. Some rules replace a parsed zero with their default.
 describe("parseRuleValue composed with createRuleParams", () => {
+  test.each([
+    ["", undefined],
+    ["0", 0],
+    ["1.5", 1.5],
+  ] as const)(
+    "preserves Maximum options ranked input %j and shows the whole-number warning",
+    (input, expected) => {
+      const parsed = parseRuleValue("maxRanked", input, RULE_TYPE_CONFIG.maxRanked);
+      const rule: TValidationRule = {
+        id: "max",
+        type: "maxRanked",
+        params: createRuleParams("maxRanked", parsed),
+      };
+
+      expect(getRuleValue(rule)).toBe(expected);
+      expect(getMaxRankedRuleMessage(rule, [rule], 8, mockT)).toBe(
+        "workspace.surveys.edit.validation.max_ranked_not_whole_number"
+      );
+    }
+  );
+
+  test("a rejected exponent still uses the default for Maximum options ranked", () => {
+    const parsed = parseRuleValue("maxRanked", "1e5", RULE_TYPE_CONFIG.maxRanked);
+    expect(createRuleParams("maxRanked", parsed)).toEqual({ max: 3 });
+  });
+
   test.each([
     ["isLessThan", "1e3", { max: 100 }],
     ["maxLength", "1e5", { max: 100 }],
@@ -395,5 +418,23 @@ describe("parseRuleValue composed with createRuleParams", () => {
   test("a literal 0 is replaced by the rule default too (pre-existing behaviour)", () => {
     expect(parseRuleValue("maxLength", "0", RULE_TYPE_CONFIG.maxLength)).toBe(0);
     expect(createRuleParams("maxLength", 0)).toEqual({ max: 100 });
+  });
+});
+
+describe("withRuleValue: a maximum of zero", () => {
+  const maxOf = (type: "maxValue" | "isLessThan" | "maxLength", value: string) =>
+    withRuleValue([{ id: "r", type, params: { max: 5 } }], "r", value)[0].params;
+
+  test("stays zero when typed, for a number only", () => {
+    expect(maxOf("maxValue", "0")).toEqual({ max: 0 });
+    expect(maxOf("isLessThan", "0")).toEqual({ max: 0 });
+    expect(maxOf("maxLength", "0")).toEqual({ max: 100 });
+  });
+
+  test("falls back to the default when the input is emptied or refused", () => {
+    expect(maxOf("maxValue", "")).toEqual({ max: 100 });
+    expect(maxOf("maxValue", "1e5")).toEqual({ max: 100 });
+    expect(maxOf("maxValue", "0e5")).toEqual({ max: 100 });
+    expect(maxOf("isLessThan", "0e0")).toEqual({ max: 100 });
   });
 });

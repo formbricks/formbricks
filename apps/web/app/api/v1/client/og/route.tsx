@@ -6,7 +6,7 @@ import { getCardTitle } from "./lib/rtl-text";
 // Drawn when there is no title to show: an empty card reads as an image that failed to load.
 const PLACEHOLDER_LINE_WIDTHS = ["70%", "45%"];
 
-export const GET = async (req: NextRequest) => {
+export const GET = (req: NextRequest) => {
   const name = req.nextUrl.searchParams.get("name");
   // Right-to-left text never reaches the renderer - it cannot lay it out, and Arabic crashes it outright.
   // See `isRtlText` for why this is a drop rather than a fix.

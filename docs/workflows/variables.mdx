@@ -9,7 +9,7 @@ answer or Survey info value of the survey response, a scheduled run's [scheduled
 or the output of an earlier step. Type `@` in a field that accepts Variables to
 pick one.
 
-<Note>Workflows are part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite).</Note>
+<Note>Workflows are part of the [Experience Suite](https://formbricks.com/pricing).</Note>
 
 <Frame>
   <img
@@ -25,7 +25,7 @@ pick one.
 | ----------------- | -------------------------- | ------------------------------------------------------------------------------ |
 | **Expected payload** | `payload.customer.email`   | The workflow has a [Webhook trigger](/workflows/webhook-trigger).               |
 | **Response**      | `response.<id>`            | The workflow has a **Response completed** trigger.                              |
-| **Schedule**      | `schedule.scheduledAt`, `schedule.date` | The workflow has a [Schedule trigger](/workflows/schedule-trigger).  |
+| **Schedule trigger** | `schedule.scheduledAt`, `schedule.date` | The workflow has a [Schedule trigger](/workflows/schedule-trigger).  |
 | **An earlier step** | `steps.<stepId>.status`, `steps.<stepId>.body.order.id`, `steps.<stepId>.surveyInviteLink` | The step is an [HTTP request](/workflows/http-request) or a [Create survey invite](/workflows/create-invite) step that runs before this one on the same branch. |
 
 ### Survey Variables
@@ -36,6 +36,7 @@ as the survey editor's pickers:
 | Group             | What it holds                                                                                   | Path                  |
 | ----------------- | ----------------------------------------------------------------------------------------------- | --------------------- |
 | **Questions**     | Each question's answer, shown as `code · question`. A question without a code shows its ID.     | `response.<questionId>` |
+| **Form fields**   | Each field of a [Form fields](/surveys/question-type/form-fields) question, listed among the questions as `field code · label`. | `response.<questionId>.<fieldId>` |
 | **Passed-in fields** | Embedded Data passed in with the response: by a link, a URL parameter or the SDK.               | `response.<key>`      |
 | **Embedded Data** | Embedded Data the survey computed with Set value rules, such as a score.                        | `response.<key>`      |
 | **Survey info**   | Values Formbricks records with every response, such as its ID, the page URL, language, country, device type, timings and UTM parameters. | `response.<name>`, such as `response.responseId`, `response.language`, `response.utmSource` |
@@ -94,10 +95,10 @@ Each earlier [Create survey invite](/workflows/create-invite#use-the-link-in-lat
 **Create survey invite · ** and the step's name, with **Survey invite link**, **Survey invite ID**, **Formbricks contact ID**, **Contact email** and **Is contact found**
 (all three only when the step has a Contact) and **Is new invite**.
 
-With a Schedule trigger, the **Schedule** group lists **Scheduled time** and **Scheduled date**.
+With a Schedule trigger, the **Schedule trigger** group lists **Scheduled time** and **Scheduled date**.
 
 Steps are named by their ID in a path, so renaming a step never breaks a Variable that uses it. Inserted in a field,
-a step's Variable shows as a chip with the step's name, such as `@link · Ticket invite`.
+a step's Variable shows as a chip with the step's name, such as `@Survey invite link · Ticket invite`.
 
 ## What a Variable can point at
 

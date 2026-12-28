@@ -49,7 +49,7 @@ export const AiStatusLine = ({
   useEffect(() => {
     if (!isActive) {
       startedAtRef.current = null;
-      return;
+      return undefined;
     }
 
     startedAtRef.current = Date.now();

@@ -5,6 +5,7 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { symmetricDecrypt, symmetricEncrypt } from "@/lib/crypto";
 import { getPublicDomain } from "@/lib/getPublicUrl";
+import { loggableError } from "@/lib/utils/loggable-error";
 import {
   type TSurveySingleUseLinkParams,
   generateSurveySingleUseLinkParams,
@@ -109,7 +110,7 @@ export const buildContactSurveyLink = (
 class RejectedContactTokenError extends Error {}
 
 const logTokenVerificationFailure = (error: unknown): void => {
-  const failure = error instanceof Error ? error : new Error(String(error));
+  const failure = loggableError(error);
   // JsonWebTokenError is the base of expired, not-yet-valid, bad-signature and malformed.
   if (error instanceof jwt.JsonWebTokenError || error instanceof RejectedContactTokenError) {
     logger.warn({ err: failure }, "Contact survey token rejected");

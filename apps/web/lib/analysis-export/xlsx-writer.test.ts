@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Readable } from "node:stream";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import * as xlsx from "xlsx";
 import { readZip } from "./__fixtures__/read-zip";
 import { XLSX_LIMITS, XlsxLimitError, createXlsxWorkbook, streamXlsxSheet } from "./xlsx-writer";
@@ -141,7 +141,7 @@ describe("createXlsxWorkbook", () => {
 });
 
 async function* batchesOf(...batches: (string | number | null)[][][]) {
-  for (const batch of batches) yield batch;
+  for (const batch of batches) yield Promise.resolve(batch);
 }
 
 const collect = async (stream: Readable): Promise<Buffer> => {
@@ -238,11 +238,20 @@ describe("streamXlsxSheet", () => {
       for (let i = 0; i < 400; i++) {
         pulled.push(i);
         // Incompressible, so the deflate stage cannot swallow it.
-        yield [[randomBytes(30_000).toString("base64")]];
+        yield Promise.resolve([[randomBytes(30_000).toString("base64")]]);
       }
     }
     const archive = streamXlsxSheet({ sheetName: "S", header: ["n"], batches: many() });
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    // Filling the buffers takes longer under load. Wait for two equal counts after reading starts.
+    let previous = 0;
+    await vi.waitUntil(
+      () => {
+        const settled = pulled.length > 0 && pulled.length === previous;
+        previous = pulled.length;
+        return settled;
+      },
+      { interval: 200, timeout: 3000 }
+    );
     const held = pulled.length;
     // Read ahead stops at the stream buffers (a few MB here), well short of the 400 batches (16 MB)...
     expect(held).toBeLessThan(150);
@@ -282,7 +291,7 @@ describe("streamXlsxSheet", () => {
   test("a failure while reading the batches destroys the stream with that error", async () => {
     async function* broken(): AsyncGenerator<(string | number | null)[][]> {
       yield [["1"]];
-      throw new Error("database went away");
+      await Promise.reject(new Error("database went away"));
     }
     await expect(stream(["a"], broken())).rejects.toThrow("database went away");
   });
@@ -291,7 +300,7 @@ describe("streamXlsxSheet", () => {
     let finished = false;
     async function* endless(): AsyncGenerator<(string | number | null)[][]> {
       try {
-        for (;;) yield [["x".repeat(1000)]];
+        for (;;) yield Promise.resolve([["x".repeat(1000)]]);
       } finally {
         finished = true;
       }

@@ -12,8 +12,10 @@ vi.mock("@/app/lib/api/with-api-logging", () => ({
   withV1ApiWrapper: ({ handler }: { handler: unknown }) => handler,
 }));
 vi.mock("@/app/api/v1/management/lib/workspace-resolver", () => ({ resolveBodyIds: vi.fn() }));
-vi.mock("@/lib/authorization", () => ({ can: vi.fn(async () => true) }));
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: vi.fn(async () => true) }));
+vi.mock("@/lib/authorization", () => ({ can: vi.fn(() => Promise.resolve(true)) }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(true)),
+}));
 vi.mock("./lib/contact-attribute-keys", () => ({
   createContactAttributeKey: vi.fn(),
   getContactAttributeKeys: vi.fn(),

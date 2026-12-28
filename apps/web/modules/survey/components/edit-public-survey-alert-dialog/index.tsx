@@ -18,7 +18,7 @@ interface EditPublicSurveyAlertDialogProps {
   readonly open: boolean;
   readonly setOpen: (open: boolean) => void;
   readonly isLoading?: boolean;
-  readonly primaryButtonAction?: () => Promise<void>;
+  readonly primaryButtonAction?: () => void;
   readonly secondaryButtonAction?: () => void;
   readonly primaryButtonText?: string;
   readonly secondaryButtonText?: string;

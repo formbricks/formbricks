@@ -160,9 +160,11 @@ export function problemUnauthorized(
   });
 }
 
+export const DEFAULT_FORBIDDEN_DETAIL = "You are not authorized to access this resource";
+
 export function problemForbidden(
   requestId: string,
-  detail: string = "You are not authorized to access this resource",
+  detail: string = DEFAULT_FORBIDDEN_DETAIL,
   instance?: string,
   code: ProblemCode = "forbidden"
 ): Response {

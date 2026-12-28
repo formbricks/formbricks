@@ -113,7 +113,7 @@ export const mockSurvey: TSurvey = {
   questions: [
     {
       id: "vjniuob08ggl8dewl0hwed41",
-      type: "openText" as TSurveyQuestionTypeEnum.OpenText,
+      type: TSurveyQuestionTypeEnum.OpenText,
       headline: {
         default: "What would you like to know?‌‌‍‍‌‍‍‍‌‌‌‍‍‌‍‍‌‌‌‌‌‌‍‌‍‌‌",
       },

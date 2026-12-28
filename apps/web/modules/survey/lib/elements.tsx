@@ -21,6 +21,7 @@ import {
   SignatureIcon,
   SmilePlusIcon,
   StarIcon,
+  TextCursorInputIcon,
 } from "lucide-react";
 import type { JSX } from "react";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
@@ -63,6 +64,14 @@ export const getElementTypes = (t: TFunction): TElement[] => [
     icon: MessageSquareTextIcon,
     category: TElementCategory.Input,
     preset: getElementPreset(TSurveyElementTypeEnum.OpenText, t),
+  },
+  {
+    id: TSurveyElementTypeEnum.FormFields,
+    label: getElementTypeLabel(TSurveyElementTypeEnum.FormFields, t),
+    description: t("templates.form_fields_description"),
+    icon: TextCursorInputIcon,
+    category: TElementCategory.Input,
+    preset: getElementPreset(TSurveyElementTypeEnum.FormFields, t),
   },
   {
     id: TSurveyElementTypeEnum.MultipleChoiceSingle,

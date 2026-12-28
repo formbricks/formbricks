@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import enUS from "@/locales/en-US.json";
 import { getImportedName, importedNamePrefix, stripImportedSuffix } from "./imported-name";
 
@@ -62,11 +63,11 @@ describe("stripImportedSuffix", () => {
 
   test("takes linear time on a long run of spaces with no suffix after it", () => {
     // A leading `\s*` in the pattern backtracked across the run from every position in it: seconds here.
-    const name = `A${" ".repeat(50_000)}B`;
-    const startedAt = performance.now();
+    const spaced = (spaces: number) => `A${" ".repeat(spaces)}B`;
+    const strip = (name: string) => stripImportedSuffix(name, t);
 
-    expect(stripImportedSuffix(name, t)).toBe(name);
-    expect(performance.now() - startedAt).toBeLessThan(500);
+    expect(strip(spaced(50_000))).toBe(spaced(50_000));
+    expect(costGrowth(spaced, strip, 32_000)).toBeLessThan(LINEAR_COST_GROWTH);
   });
 
   test("leaves a name that is only a suffix, or has one in the middle, as it is", () => {

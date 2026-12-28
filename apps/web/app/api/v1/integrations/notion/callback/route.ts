@@ -1,5 +1,8 @@
 import { logger } from "@formbricks/logger";
-import { TIntegrationNotionInput } from "@formbricks/types/integration/notion";
+import type {
+  TIntegrationNotionCredential,
+  TIntegrationNotionInput,
+} from "@formbricks/types/integration/notion";
 import { responses } from "@/app/lib/api/response";
 import { withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import {
@@ -18,6 +21,7 @@ import {
 } from "@/lib/oauth/integration-state";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { canUserWriteWorkspaceIntegrations } from "@/lib/workspace/auth";
 
 /**
@@ -86,6 +90,19 @@ const resolveOAuthCallback = async (
   return { workspaceId, code, redirectUrl };
 };
 
+const readNotionIntegration = async (response: Response): Promise<TIntegrationNotionInput | null> => {
+  if (!response.ok) return null;
+
+  const tokenData = (await response.json().catch((error: unknown) => {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  })) as TIntegrationNotionCredential | null;
+  if (typeof tokenData?.access_token !== "string" || !tokenData.access_token.trim()) return null;
+
+  tokenData.access_token = symmetricEncrypt(tokenData.access_token, ENCRYPTION_KEY);
+  return { type: "notion", config: { key: tokenData, data: [] } };
+};
+
 export const GET = withV1ApiWrapper({
   handler: async ({ req, authentication }) => {
     if (!authentication || !("user" in authentication)) {
@@ -129,17 +146,12 @@ export const GET = withV1ApiWrapper({
         }),
       });
 
-      const tokenData = await response.json();
-      const encryptedAccessToken = symmetricEncrypt(tokenData.access_token, ENCRYPTION_KEY);
-      tokenData.access_token = encryptedAccessToken;
-
-      const notionIntegration: TIntegrationNotionInput = {
-        type: "notion" as const,
-        config: {
-          key: tokenData,
-          data: [],
-        },
-      };
+      const notionIntegration = await readNotionIntegration(response);
+      if (!notionIntegration) {
+        logger.error({ status: response.status }, "Notion OAuth token exchange failed");
+        redirectUrl.searchParams.set("error", "oauth_error");
+        return { response: Response.redirect(redirectUrl) };
+      }
 
       const existingIntegration = await getIntegrationByType(workspaceId, "notion");
       if (existingIntegration) {
@@ -162,7 +174,10 @@ export const GET = withV1ApiWrapper({
             { organizationId, workspaceId }
           );
         } catch (err) {
-          logger.error({ error: err }, "Failed to capture PostHog integration_connected event for notion");
+          logger.error(
+            { error: loggableError(err) },
+            "Failed to capture PostHog integration_connected event for notion"
+          );
         }
 
         return {

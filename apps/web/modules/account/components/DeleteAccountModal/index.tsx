@@ -6,6 +6,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { logger } from "@formbricks/logger";
 import { TOrganization } from "@formbricks/types/organizations";
 import { TUser } from "@formbricks/types/user";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { ACCOUNT_DELETION_SOLE_OWNER_BLOCK_MESSAGE } from "@/modules/account/constants";
 import { requestAccountDeletionEmail } from "@/modules/account/lib/api-client";
 import { getPostAccountDeletionRedirectUrl } from "@/modules/account/lib/post-account-deletion-redirect";
@@ -74,7 +75,7 @@ export const DeleteAccountModal = ({
         return;
       }
 
-      logger.error({ error }, "Account deletion failed");
+      logger.error({ err: loggableError(error) }, "Account deletion failed");
       toast.error(error.message ?? t("common.something_went_wrong_please_try_again"));
       return;
     }
@@ -85,7 +86,7 @@ export const DeleteAccountModal = ({
         redirect: false,
       });
     } catch (signOutError) {
-      logger.error({ error: signOutError }, "Failed to sign out after account deletion");
+      logger.error({ err: loggableError(signOutError) }, "Failed to sign out after account deletion");
     }
 
     // Same destination, and the same client-side hop, as the SSO email-link path's /auth/account-deleted
@@ -101,7 +102,7 @@ export const DeleteAccountModal = ({
       await requestAccountDeletionEmail();
     } catch (error) {
       const errorMessage = getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"));
-      logger.error({ errorMessage }, "Account deletion email request failed");
+      logger.error({ err: loggableError(error) }, "Account deletion email request failed");
       toast.error(errorMessage);
       return;
     }
@@ -123,7 +124,7 @@ export const DeleteAccountModal = ({
         await requestSsoAccountDeletion();
       }
     } catch (error) {
-      logger.error({ error }, "Account deletion failed");
+      logger.error({ err: loggableError(error) }, "Account deletion failed");
       toast.error(t("common.something_went_wrong_please_try_again"));
     } finally {
       setDeleting(false);
@@ -169,6 +170,7 @@ export const DeleteAccountModal = ({
                     if (organization.name) {
                       return <li key={organization.name}>{organization.name}</li>;
                     }
+                    return null;
                   })}
                 </ul>
               )}

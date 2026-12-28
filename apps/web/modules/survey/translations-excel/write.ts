@@ -80,7 +80,7 @@ const getTextRows = (survey: TSurvey, t: TFunction, columns: TTranslationsColumn
       [
         locatorOf(text),
         ...columns.map(
-          ({ textKey }) => (textKey === "default" ? text.value?.default : text.value?.[textKey]) || ""
+          ({ textKey }) => (textKey === "default" ? text.value?.default : text.value?.[textKey]) ?? ""
         ),
       ],
     ];
@@ -150,11 +150,11 @@ export const writeTranslationsWorkbook = ({
   XLSX.utils.book_append_sheet(workbook, info, TRANSLATIONS_INFO_SHEET);
   workbook.Props = { Title: survey.name };
 
-  const data: ArrayBuffer = XLSX.write(workbook, {
+  const data = XLSX.write(workbook, {
     type: "array",
     bookType: "xlsx",
     bookSST: true,
     compression: true,
-  });
+  }) as ArrayBuffer;
   return new Uint8Array(data);
 };

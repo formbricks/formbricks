@@ -68,9 +68,10 @@ Notes:
   `pnpm lint:code` and the pre-commit hook pass. Every linted `.ts`/`.tsx` file must belong to its
   package's tsconfig, and the tsconfig must be valid for TypeScript 7 (no `baseUrl`, no
   `moduleResolution: node10`, explicit `types` for ambient `@types/*`). Plain `.js`/`.cjs`/`.mjs` files get
-  the type-aware rules switched off, and `*.config.*` / declaration files are ignored. apps/web runs them
-  too; the ones with a backlog left are `off` in `apps/web/oxlint.config.ts`, each with its count
-  (ENG-7329).
+  the type-aware rules switched off, and `*.config.*` / declaration files are ignored.
+  `apps/web/oxlint.typescript.config.ts` enables rules as groups of files clear their backlog
+  (ENG-7329). For example, `typescript/no-unsafe-member-access` runs in source files while tests
+  and Playwright remain exempt.
 - The React Compiler-era react-hooks rules are implemented natively by oxlint under `react/`, at the
   preset's severity in the `react` and `react-hooks` tiers. `apps/web/oxlint.config.ts` sets them
   separately for the `next` tier, where `incompatible-library` is `off`: the compiler skips a component that
@@ -82,11 +83,9 @@ Notes:
   (`sonarjs/cognitive-complexity` at 15, `regex-complexity` at 20, `max-switch-cases` at 30, `no-nested-functions`,
   `no-nested-conditional`, `no-nested-template-literals`, `prefer-string-raw`, `prefer-optional-chain`,
   `no-deprecated`, `prefer-nullish-coalescing`, and `vitest/prefer-to-have-length` for tests). They are
-  all errors in `pnpm lint` and CI, except `prefer-nullish-coalescing` in apps/web, which is `off` there
-  with its backlog count (ENG-7882) only in `modules/survey`, the one directory not at zero yet
-  (ENG-7970, ENG-7976, ENG-7977). A consumer turning a typed rule on for a subtree reuses `SONAR_PARITY_TYPED_EXCLUDES`. An
-  exception takes an inline disable with its reason, or, for an applied data migration, a per-file
-  override in `packages/database/oxlint.config.ts`. A rule added with a backlog can start in
+  all errors in `pnpm lint` and CI. A consumer turning a typed rule on for a subtree reuses
+  `SONAR_PARITY_TYPED_EXCLUDES`. An exception takes an inline disable with its reason, or, for an applied
+  data migration, a per-file override in `packages/database/oxlint.config.ts`. A rule added with a backlog can start in
   `stagedLinesRules`: `scripts/lint-staged-oxlint.mjs` then fails the commit on it only inside the
   staged lines (`STAGED_LINES_RULE_IDS`), as Sonar judges a PR's new code. A backlog rule
   for one workspace's folders is listed in `WORKSPACE_STAGED_LINES_RULE_IDS` and turned on in that
@@ -95,7 +94,10 @@ Notes:
   file in the config instead.
   Every rule except the vitest one skips test files, as Sonar does. The type-aware ones
   join only the tiers that compose `sonarParityTyped()` (library, react, react-hooks, next).
-  `jsx-a11y/no-aria-hidden-on-focusable` (`a11yParity`) is an error in every tier that loads jsx-a11y.
+  `jsx-a11y/no-aria-hidden-on-focusable` and `formbricks/svg-accessible-name` (`a11yParity`) are errors
+  in every tier that loads jsx-a11y. Use `aria-hidden="true"` for decorative inline `<svg>` elements.
+  Give meaningful SVGs an accessible name with `aria-label`, `aria-labelledby` or a nonempty `<title>`
+  child. The rule also accepts a props spread that can supply these attributes (S1077).
 - Stale disable directives are errors repo-wide (`reportUnusedDisableDirectives` in the root
   `oxlint.config.ts`). oxlint honours `eslint-disable` comments as well as its own `oxlint-disable`.
 - `jsx-a11y` runs at its recommended (error) severity in both the `react` and `react-hooks` tiers, so

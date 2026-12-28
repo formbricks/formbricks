@@ -86,7 +86,8 @@ export const keepOfferedMcpGrantSelection = async (
   selection: TMcpGrantAccessSelection,
   readableWorkspaceIds: ReadonlySet<string>
 ): Promise<TMcpGrantAccessSelection> => {
-  switch (selection.access) {
+  const { access } = selection;
+  switch (access) {
     case "all":
       return selection;
     case "organizations": {
@@ -119,6 +120,7 @@ export const keepOfferedMcpGrantSelection = async (
       return { access: "workspaces", workspaceIds: selection.workspaceIds.filter((id) => offered.has(id)) };
     }
   }
+  throw new Error("Unhandled MCP grant access", { cause: access satisfies never });
 };
 
 /** The outcome of {@link resolveMcpGrantSelection}: the selection to save, or the field to refuse. */

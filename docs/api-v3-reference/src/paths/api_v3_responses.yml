@@ -185,6 +185,7 @@ get:
                     language: de
                     outcome: null
                     notShown: null
+                    distributionId: cldist1234567890123456789012
                     durationSeconds: 107.9
                     resolution:
                       labelPolicy: currentSurveyDefinition

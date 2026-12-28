@@ -14,7 +14,7 @@ A Formbricks file (`.formbricks.json`) is a survey written as JSON. You can edit
     Change it by hand, or give it to your assistant along with this page and the [JSON Schema](#the-json-schema).
   </Step>
   <Step title="Import it">
-    Go to **Surveys → New Survey → Import survey** and drop the file. In the workspace the survey came from,
+    Go to **Surveys → New survey → Import survey** and drop the file. In the workspace the survey came from,
     choose **Update** to change it in place, or **Create a new survey** for a copy.
   </Step>
 </Steps>
@@ -77,7 +77,7 @@ Every file has four keys at the top:
 | `$schema`    | The address of the file's [JSON Schema](#the-json-schema). Optional.                                                                               |
 | `formbricks` | About the file: its `format`, when it was exported, the Formbricks version that wrote it, and its `source`.                                        |
 | `formbricks.source` | The survey and workspace it came from, and when the survey last changed before the export. An import uses these to offer **Update**.        |
-| `survey`     | The survey: the same document the [API v3](/api-v3-reference/introduction) creates a survey from, without `workspaceId` and `metadata` (the link's share preview, which stays with the survey). |
+| `survey`     | The survey: the same document the [API v3](/api-v3-reference/introduction) creates a survey from, without `workspaceId` and `metadata` (the share card, which belongs to the survey's Survey link). A file carries no [distributions](/surveys/link-surveys/distributions): an imported link survey gets a new Survey link with the default settings. |
 | `references` | What the survey uses from its workspace: `actionClasses` its triggers use, `attributeKeys` its targeting names, and shared `embeddedFields`. `languages` is optional: it lists only the survey's languages that have a name in the workspace, with that name. |
 
 `format` is the file format's own version, separate from the Formbricks version. Formbricks reads every format up to its own and refuses newer ones.
@@ -127,13 +127,13 @@ Update replaces the survey's:
 
 A file without a `startLogic` key, such as one exported before the flow editor, keeps the survey's rules before the first question. To remove them, add `"startLogic": []` to the file.
 
-It keeps the survey's ID, name, status, responses, display and link settings, styling and other settings. It never updates an active survey. See [Update a survey from a file](/surveys/import-export/overview#update-a-survey-from-a-file) for the choices the dialog offers.
+It keeps the survey's ID, name, status, responses, display settings, distributions, styling and other settings. It never updates an active survey. See [Update a survey from a file](/surveys/import-export/overview#update-a-survey-from-a-file) for the choices the dialog offers.
 
 Two parts of the file must match the survey: its `type` (link or app) and its `defaultLanguage`. To change either, import the file as a new survey.
 
 ## Common errors
 
-When a file has problems, the dialog says **This Formbricks file has problems. Fix them and import it again:** and lists up to ten of them, each as the field and the reason. Fields are named from the top of the file: `file.survey.blocks.0.elements.1.headline` is the headline of the second question in the first block. Nothing is created until every problem is fixed.
+When a file has problems, the dialog says **This Formbricks file has problems. Fix them and import it again:** and lists up to ten of them. Each one says what is wrong and names the question and option by their text. Open **Technical details** under it for the field and the full reason, which an AI assistant can use to fix the file. Fields are named from the top of the file: `file.survey.blocks.0.elements.1.headline` is the headline of the second question in the first block. Nothing is created until every problem is fixed.
 
 Behind the dialog, the import answers with an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem whose `code` is `formbricks_file_invalid`. Each entry of its `invalid_params` has the field's `name`, the `reason`, and often a `code`:
 
@@ -157,7 +157,7 @@ Other messages the dialog shows for a Formbricks file:
 | Message                                                            | What it means                                                                                                                                                     |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | This kind of file cannot be imported.                              | The file isn't JSON with a `formbricks` part at the top, so Formbricks doesn't see a Formbricks file.                                                             |
-| This file could not be read.                                       | The JSON is broken, for example a missing comma or quote.                                                                                                         |
+| This file is not valid JSON…                                       | The JSON is broken, for example a missing comma or quote. When Formbricks can tell where, the message gives the line and column.                                  |
 | This file was exported from a newer version of Formbricks.         | `formbricks.format` is newer than this instance reads. Update Formbricks, or export the survey again from an instance on the same version.                        |
 | This file is too large or too complex to import.                   | The JSON nests deeper than 256 levels, has an array of more than 1,000 items, or more than 50,000 items in all, or takes Formbricks more than 15 seconds to read. |
 | The survey in this file is too large to import.                    | `survey` is larger than about 2 MB as JSON.                                                                                                                     |

@@ -1,4 +1,5 @@
-import { CREATIVE_SHARE_STORAGE_KEY, type TCreativeView } from "@formbricks/creatives";
+import { CREATIVE_SHARE_STORAGE_KEY, type TDrawnCreativeView, type TPopupView } from "@formbricks/creatives";
+import type { TSurveyProps } from "@/bridge/types";
 
 /**
  * The messages only the web shell and SDK Core's web build exchange, next to the bridge contract. Both
@@ -60,7 +61,15 @@ export type TWebToCore =
   /** The page is hidden (`visibilitychange`): the waiting creative events go out. */
   | { type: "page.hidden" }
   | { type: "creative.click"; id: string }
-  | { type: "creative.dismiss"; id: string };
+  | { type: "creative.dismiss"; id: string }
+  /** The Pop-up `popup.show` asked for is on the page: its Impression counts. */
+  | { type: "popup.shown"; id: string }
+  /** The Pop-up's Button was pressed. */
+  | { type: "popup.click"; id: string }
+  /** The visitor closed the Pop-up (X, Esc, backdrop), or the shell could not show it. Never for `popup.close`. */
+  | { type: "popup.closed"; id: string }
+  /** The survey inside the Pop-up switched its language: a code of the survey's, or `"default"`. */
+  | { type: "popup.language"; id: string; language: string };
 
 /** Web build → shell. None needs an answer. */
 export type TWebToShell =
@@ -73,11 +82,23 @@ export type TWebToShell =
   /** The click actions' element selectors, sent whenever the workspace state changes. */
   | { type: "noCode.clickActions"; actions: TClickAction[] }
   /** What the page shows, newest first; an empty list takes every creative off the page. */
-  | { type: "creatives.show"; views: TCreativeView[] }
+  | { type: "creatives.show"; views: TDrawnCreativeView[] }
   /** One batch of creative Impressions and Clicks, sent with `keepalive` so it outlives the page. */
   | { type: "creatives.events"; url: string; body: string }
   /** A creative's Destination is a link: the shell opens it in a new tab. */
-  | { type: "creative.openTab"; url: string };
+  | { type: "creative.openTab"; url: string }
+  /** A Pop-up waits out its delay: the shell loads its images (and the survey renderer) meanwhile. */
+  | { type: "popup.prepare"; view: TPopupView }
+  /**
+   * Shows a Pop-up (spec 7), with the survey it holds: `survey.id` is its show, answered with the same
+   * `survey.displayCreated`, `survey.responseCreated` and `survey.finished` as a `survey.show`. Its end is
+   * `popup.closed` (or SDK Core's `popup.close`), never `survey.closed`.
+   */
+  | { type: "popup.show"; view: TPopupView; survey: { id: string; props: TSurveyProps } | null }
+  /** Takes the Pop-up off the page, survey included; nothing is answered. */
+  | { type: "popup.close" }
+  /** The open Pop-up's own texts in the language its survey switched to (`popup.language`). */
+  | { type: "popup.update"; view: TPopupView };
 
 /** The web-only commands. They are queued and answered like the shared ones. */
 export interface TWebCommandArgs {

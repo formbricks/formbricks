@@ -77,4 +77,5 @@ export const SkeletonLoader = ({ type }: SkeletonLoaderProps) => {
       </div>
     );
   }
+  throw new Error("Unhandled skeleton loader type", { cause: type satisfies never });
 };

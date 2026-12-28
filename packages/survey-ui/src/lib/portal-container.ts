@@ -1,7 +1,7 @@
 import * as React from "react";
 
 /**
- * Where survey-ui portals (dropdown menus, popovers) mount their content.
+ * Where survey-ui dropdown menus mount their portal content.
  *
  * `null` (the default) mounts them in `document.body`, which is right for surveys shown to
  * respondents. The renderer provides an element only for dashboard previews, so an open dropdown

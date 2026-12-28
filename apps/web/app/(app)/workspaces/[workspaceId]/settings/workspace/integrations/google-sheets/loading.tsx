@@ -25,7 +25,7 @@ const Loading = () => {
           <div className="col-span-2 text-center">{t("common.updated_at")}</div>
         </div>
         <div className="grid-cols-7">
-          {[...Array(3)].map((_, index) => (
+          {[...Array<undefined>(3)].map((_, index) => (
             <div
               key={`${index.toString()}-google-sheet-loading`}
               className="mt-2 grid h-16 grid-cols-12 content-center rounded-lg hover:bg-slate-100">

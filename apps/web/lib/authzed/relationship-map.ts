@@ -2,6 +2,7 @@ import "server-only";
 import {
   ApiKeyPermission,
   OrganizationRole,
+  SurveyCollaboratorPermission,
   TeamUserRole,
   WorkspaceTeamPermission,
 } from "@formbricks/database/prisma";
@@ -47,6 +48,17 @@ export const WORKSPACE_TEAM_RELATIONS = {
   [WorkspaceTeamPermission.readWrite]: "writer_team",
 } as const satisfies Record<WorkspaceTeamPermission, string>;
 
+/**
+ * `WorkspaceTeam.permission` → `workspace_team:<workspaceId>/<teamId>#<relation>@team#member` (ADR-0117):
+ * the same grant as above, as an object a survey can name so that a collaborating team is capped by its
+ * own access.
+ */
+export const WORKSPACE_TEAM_OBJECT_RELATIONS = {
+  [WorkspaceTeamPermission.manage]: "manager",
+  [WorkspaceTeamPermission.read]: "reader",
+  [WorkspaceTeamPermission.readWrite]: "writer",
+} as const satisfies Record<WorkspaceTeamPermission, string>;
+
 /** `ApiKeyWorkspace.permission` → `workspace#<relation>@api_key`. */
 export const WORKSPACE_API_KEY_RELATIONS = {
   [ApiKeyPermission.manage]: "manager",
@@ -62,9 +74,25 @@ export const WORKSPACE_API_KEY_RELATIONS = {
 export const SURVEY_RELATIONS = {
   owner: "owner",
   privateOwner: "private_owner",
+  readerTeam: "reader_team",
+  readerUser: "reader_user",
   sharedWorkspace: "shared_workspace",
   workspace: "workspace",
+  writerTeam: "writer_team",
+  writerUser: "writer_user",
 } as const;
+
+/** `SurveyTeamCollaborator.permission` → `survey#<relation>@workspace_team` (ADR-0117). */
+export const SURVEY_TEAM_COLLABORATOR_RELATIONS = {
+  [SurveyCollaboratorPermission.read]: SURVEY_RELATIONS.readerTeam,
+  [SurveyCollaboratorPermission.write]: SURVEY_RELATIONS.writerTeam,
+} as const satisfies Record<SurveyCollaboratorPermission, string>;
+
+/** `SurveyUserCollaborator.permission` → `survey#<relation>@user` (ADR-0117). */
+export const SURVEY_USER_COLLABORATOR_RELATIONS = {
+  [SurveyCollaboratorPermission.read]: SURVEY_RELATIONS.readerUser,
+  [SurveyCollaboratorPermission.write]: SURVEY_RELATIONS.writerUser,
+} as const satisfies Record<SurveyCollaboratorPermission, string>;
 
 /**
  * `Dashboard` facts → `dashboard#<relation>` (ADR-0060). Which of these a dashboard carries is decided by

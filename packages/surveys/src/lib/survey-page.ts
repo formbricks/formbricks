@@ -1,5 +1,5 @@
 // Imported from the dependency-free constants module rather than from `./js`: a value import of
-// `@formbricks/types/js` pulls its zod schema graph into the widget bundle (+94 kB on the UMD build).
+// `@formbricks/types/js` pulls its zod schema graph into the widget bundle, which fails the build.
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { PUBLIC_API_SURVEY_NAME_PLACEHOLDER } from "@formbricks/types/js-constants";
 
@@ -69,10 +69,9 @@ export const getSurveyDisplayName = (name: string | undefined): string | undefin
 /**
  * Whether the survey has instructions worth exposing on every page.
  *
- * The welcome card's subheader is the only instructions text a survey has — there is no
- * `survey.description` — and today it disappears the moment the respondent advances past the
- * welcome card. Checks every localization rather than just `default`, because a survey may leave
- * the default empty and fill only its translations.
+ * A disabled welcome card can still hold a default subheader that respondents never see.
+ * For an enabled card, check every localization because only a translation may have text.
  */
 export const hasSurveyInstructions = (survey: TJsWorkspaceStateSurvey): boolean =>
+  survey.welcomeCard.enabled &&
   Object.values(survey.welcomeCard.subheader ?? {}).some((value) => value.trim().length > 0);

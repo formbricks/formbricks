@@ -3,7 +3,8 @@ import { type MutableRef, useContext, useEffect, useRef, useState } from "preact
 import { useTranslation } from "react-i18next";
 import { type TOverlay, type TPlacement } from "@formbricks/types/common";
 import { type TSurveyCardRect } from "@formbricks/types/formbricks-surveys";
-import { type TOverlayAppearance, getOverlayBackground } from "@formbricks/types/overlay";
+import type { TOverlayAppearance } from "@formbricks/types/overlay";
+import { getOverlayBackground } from "@formbricks/types/overlay-appearance";
 import { getResolvedAppearance, subscribeToAppearance } from "@/lib/appearance";
 import { CustomCssOwnerContext, getCustomCssGeneration, releaseCustomCss } from "@/lib/custom-css";
 import { isPlainEscape } from "@/lib/keyboard";

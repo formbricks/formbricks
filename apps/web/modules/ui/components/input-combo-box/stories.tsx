@@ -1,6 +1,7 @@
 import { Meta, StoryObj } from "@storybook/react-vite";
-import { FileIcon, FolderIcon, ImageIcon } from "lucide-react";
+import { EyeIcon, FileIcon, FolderIcon, ImageIcon } from "lucide-react";
 import { logger } from "@formbricks/logger";
+import { Button } from "../button";
 import { InputCombobox } from "./index";
 
 interface StoryOptions {
@@ -313,6 +314,44 @@ export const EmptyState: Story = {
     docs: {
       description: {
         story: "Shows how the component handles empty options list.",
+      },
+    },
+  },
+};
+
+export const ButtonTrigger: Story = {
+  args: {
+    id: "input-combobox-button-trigger",
+    trigger: (
+      <Button variant="secondary" size="sm">
+        <EyeIcon className="size-4" />
+        View as
+      </Button>
+    ),
+    groupedOptions: [
+      {
+        label: "Member",
+        value: "member",
+        options: [
+          { label: "Anna Svensson", value: "anna", keywords: ["anna@example.com"] },
+          { label: "Ola Nordmann", value: "ola", disabled: true, meta: { badge: "No access" } },
+        ],
+      },
+      {
+        label: "Dashboard Viewer",
+        value: "dashboard_viewer",
+        options: [{ label: "Marco Rossi", value: "marco", description: "Region: Lombardia, Veneto" }],
+      },
+    ],
+    onChangeValue: (value, option) => logger.debug({ value, option }, "onChangeValue"),
+    dropdownAlign: "end",
+    dropdownClassName: "w-80",
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Use when picking an option runs an action instead of holding a value: the list opens from a button. Options can carry a second line and extra search words.",
       },
     },
   },

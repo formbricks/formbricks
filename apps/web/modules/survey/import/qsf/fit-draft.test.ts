@@ -21,7 +21,7 @@ const buildAssembly = (shape: {
   const elementRefs: string[][] = [];
   const blocks = Array.from({ length: shape.blocks }, (_, b) => {
     const refs: string[] = [];
-    const elements = Array.from({ length: shape.perBlock }, (_, e): TSurveyImportDraftElement => {
+    const elements = Array.from({ length: shape.perBlock }, (_element, e): TSurveyImportDraftElement => {
       const n = b * shape.perBlock + e + 1;
       refs.push(`QID${n}`);
       questions.set(`QID${n}`, { ref: `QID${n}`, exportTag: `Q${n}` } as TQsfQuestion);

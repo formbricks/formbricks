@@ -7,7 +7,7 @@ icon: "tags"
 ## Prerequisites
 
 - [Google Tag Manager](https://tagmanager.google.com/) installed on your website
-- Your Formbricks **Workspace ID** (Settings → Workspace → Web & Mobile SDK, on the **Workspace details** card)
+- Your Formbricks **Workspace ID** (Settings → Workspace → Web & mobile SDK, on the **Workspace details** card)
 - Your **App URL**: `https://app.formbricks.com` (or your self-hosted URL)
 
 <Note>
@@ -79,6 +79,7 @@ The SDK pushes its own lifecycle events to `window.dataLayer`, so you can trigge
 | ------------------------------- | ------------------------------------------------------------------------- | ------------------------------------ |
 | `formbricks_setup_successful`   | `setup()` finished — the SDK is ready                                     | `{ workspaceId }`                    |
 | `formbricks_setup_failed`       | `setup()` ran but did not set the SDK up (see below)                      | `{ reason }`                         |
+| `formbricks_user_update_failed` | A batch of user attributes may not be saved (see below)                   | `{ reason }`                         |
 | `formbricks_action_tracked`     | An action was tracked (code or no-code)                                   | `{ action }`                         |
 | `formbricks_survey_shown`       | A survey became visible (once per appearance)                             | `{ surveyId }`                       |
 | `formbricks_response_submitted` | The first answer is stored (`finished: false`) and again when it completes | `{ surveyId, responseId?, finished }` |
@@ -87,6 +88,8 @@ The SDK pushes its own lifecycle events to `window.dataLayer`, so you can trigge
 `formbricks_survey_shown` reports what the respondent saw, so every appearance is paired with a `formbricks_survey_closed`. The Displays number in your Formbricks dashboard counts what reached the server instead, so it can be lower if the network dropped — worth knowing before you reconcile a GTM-side count against the dashboard.
 
 `formbricks_setup_failed` tells a tag why a `setup()` call left the SDK not set up: `reason` is `error_state` (an earlier failed setup holds for 10 minutes), `missing_field` or `invalid_input` (the setup call is wrong), `forbidden` (check the workspace ID and app URL), `network_error`, or `unknown`. A setup call that comes while the SDK is already set up sends nothing. When the SDK has saved data from an earlier visit, a `network_error` from the network, a timeout, a server error (5xx), a 408 or a 429 is retried every 60 seconds, and a later success sends `formbricks_setup_successful`. Any other client error on the workspace refresh is final and not retried, such as a workspace the server doesn't know (404) or a bad workspace ID (400). Sent by `/js/sdk/web.umd.cjs` (Formbricks 6.3 and later), not by the older `/js/formbricks.umd.cjs`.
+
+`formbricks_user_update_failed` tells a tag why a batch of user attributes may not be saved: `reason` is `conflict`, `forbidden` (a 403) or `unconfirmed`. See [Lifecycle Events](/surveys/website-app-surveys/lifecycle-events) for what each one means. Other refusals, such as an invalid email (400), send no event. Sent only by `/js/sdk/web.umd.cjs`, not by the older `/js/formbricks.umd.cjs`.
 
 The push happens through the standard `window.dataLayer = window.dataLayer || []` idiom, so it survives load order: events emitted before GTM loads are still in the array when GTM drains it.
 
@@ -104,7 +107,7 @@ The push happens through the standard `window.dataLayer = window.dataLayer || []
     1. Variables → New User-defined Variable
     2. Variable Type: **Data Layer Variable**
     3. Data Layer Variable Name: `formbricks.surveyId` (or `formbricks.responseId`, `formbricks.finished`,
-       `formbricks.action`, `formbricks.workspaceId`)
+       `formbricks.action`, `formbricks.workspaceId`, `formbricks.reason`)
     4. Save and publish
   </Step>
 </Steps>
@@ -264,7 +267,7 @@ window.dataLayer.push({
 
 <Steps>
   <Step title="Declare the fields on the survey">
-    In the Formbricks editor, add a **Passed-in Field** for every key you intend to push. A key no survey
+    In the Formbricks editor, add a **Passed-in field** for every key you intend to push. A key no survey
     declares is dropped and logged, never stored.
   </Step>
 
@@ -330,7 +333,7 @@ if (window.formbricks) {
 - Check timing - Formbricks must be initialized first. Trigger on `formbricks_setup_successful` rather than polling for the global
 
 **Embedded Data not on the response?**
-- Confirm the survey declares a **Passed-in Field** with exactly that name
+- Confirm the survey declares a **Passed-in field** with exactly that name
 - Add `?formbricksDebug=true` to the URL: every `setEmbeddedData` call prints the keys it set and what the bag now holds
 - Remember the bag is snapshotted when the survey is displayed, so a value pushed after that lands on the next response
 

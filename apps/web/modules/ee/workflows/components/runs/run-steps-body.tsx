@@ -30,7 +30,10 @@ export const RunStepsBody = ({
   onSelectStep,
 }: Readonly<RunStepsBodyProps>) => {
   const { t } = useTranslation();
-  const rows = useMemo(() => (detail ? toRunDetailRows(detail, definition) : null), [detail, definition]);
+  const rows = useMemo(
+    () => (detail ? toRunDetailRows(detail, definition, t) : null),
+    [detail, definition, t]
+  );
 
   if (isLoading) {
     return (

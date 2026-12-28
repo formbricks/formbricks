@@ -249,6 +249,26 @@ describe("an invite link as a link's target", () => {
     ).toEqual([]);
   });
 
+  test.each([
+    '<a title="x"href="#recall:payload.redirect/fallback:#">',
+    "<a title='x'href='#recall:payload.redirect/fallback:#'>",
+    '<a/href="#recall:payload.redirect/fallback:#">',
+    '<a title=">" HREF=#recall:payload.redirect/fallback:#>',
+    '<a title="x"href="#recall:payload.redirect/fallback:#" href="https://example.com">',
+  ])("Enable refuses a payload destination in %s", (anchor) => {
+    expect(enableMessages(inviteDefinition({ email: { body: `${anchor}Open</a>` } }))).toEqual([
+      expect.stringMatching(/only a Create survey invite step's link or the response's link/i),
+    ]);
+  });
+
+  test("Enable checks the anchor's own destination after an ignored nested form", () => {
+    const body =
+      '<form><form href="https://example.com"><a href="#recall:payload.redirect/fallback:#">Open</a></form>';
+    expect(enableMessages(inviteDefinition({ email: { body } }))).toEqual([
+      expect.stringMatching(/only a Create survey invite step's link or the response's link/i),
+    ]);
+  });
+
   test("another Variable as a link's target is refused", () => {
     const problems = enableIssues(
       inviteDefinition({ email: { body: '<p><a href="#recall:payload.redirect/fallback:#">Open</a></p>' } })

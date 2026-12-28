@@ -1,4 +1,5 @@
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import type { RedisClient } from "@/types/client";
 import { type CacheError, CacheErrorClass, ErrorCode, type Result, err, ok } from "@/types/error";
 import type { CacheKey } from "@/types/keys";
@@ -119,7 +120,7 @@ export class CacheService {
         logger.warn(
           {
             key,
-            parseError,
+            ...loggableError(parseError),
           },
           "Corrupted cache data detected, treating as cache miss"
         );
@@ -128,7 +129,7 @@ export class CacheService {
         });
       }
     } catch (error) {
-      logger.error({ error, key }, "Cache get operation failed");
+      logger.error({ ...loggableError(error), key }, "Cache get operation failed");
       return err({
         code: ErrorCode.RedisOperationError,
       });
@@ -158,7 +159,7 @@ export class CacheService {
       const exists = await this.withTimeout(this.redis.exists(key));
       return ok(exists > 0);
     } catch (error) {
-      logger.error({ error, key }, "Cache exists operation failed");
+      logger.error({ ...loggableError(error), key }, "Cache exists operation failed");
       return err({
         code: ErrorCode.RedisOperationError,
       });
@@ -204,7 +205,7 @@ export class CacheService {
       }
       return ok(undefined);
     } catch (error) {
-      logger.error({ error, key, ttlMs }, "Cache set operation failed");
+      logger.error({ ...loggableError(error), key, ttlMs }, "Cache set operation failed");
       return err({
         code: ErrorCode.RedisOperationError,
       });
@@ -239,7 +240,7 @@ export class CacheService {
       }
       return ok(undefined);
     } catch (error) {
-      logger.error({ error, keys }, "Cache delete operation failed");
+      logger.error({ ...loggableError(error), keys }, "Cache delete operation failed");
       return err({
         code: ErrorCode.RedisOperationError,
       });
@@ -277,7 +278,7 @@ export class CacheService {
       // SET returns "OK" if lock was acquired, null if key already exists
       return ok(result === "OK");
     } catch (error) {
-      logger.error({ error, key, ttlMs }, "Cache lock operation failed");
+      logger.error({ ...loggableError(error), key, ttlMs }, "Cache lock operation failed");
       return err({
         code: ErrorCode.RedisOperationError,
       });
@@ -438,7 +439,10 @@ export class CacheService {
         );
       }
     } catch (error) {
-      logger.debug({ error, key, ttlMs }, "Cache get threw; proceeding to compute fresh value");
+      logger.debug(
+        { ...loggableError(error), key, ttlMs },
+        "Cache get threw; proceeding to compute fresh value"
+      );
     }
 
     return undefined;
@@ -466,7 +470,7 @@ export class CacheService {
         );
       }
     } catch (error) {
-      logger.debug({ error, key, ttlMs }, "Cache set threw; returning fresh result");
+      logger.debug({ ...loggableError(error), key, ttlMs }, "Cache set threw; returning fresh result");
     }
   }
 
@@ -483,7 +487,7 @@ export class CacheService {
       await this.withTimeout(this.redis.ping());
       return true;
     } catch (error) {
-      logger.debug({ error }, "Redis ping failed during availability check");
+      logger.debug(loggableError(error), "Redis ping failed during availability check");
       return false;
     }
   }

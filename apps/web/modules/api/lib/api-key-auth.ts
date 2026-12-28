@@ -1,5 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { TAuthenticationApiKey } from "@formbricks/types/auth";
+import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import { parseApiKeyV2 } from "@/lib/crypto";
 import { getApiKeyKnowledgeGraphScopes } from "@/lib/knowledge-graphs/api-key-scopes";
 import { getApiKeyHeader } from "@/modules/api/lib/api-key-header";
@@ -107,7 +108,7 @@ export const authenticateApiKeyFromHeaders = async (
     authentication.knowledgeGraphScopes = getApiKeyKnowledgeGraphScopes(authentication);
   }
   const hasOrganizationAccess = Object.values(authentication.organizationAccess).some(
-    (access) => access?.read === true || access?.write === true
+    (access) => isStoredFlagEnabled(access?.read) || isStoredFlagEnabled(access?.write)
   );
   if (
     !(options.allowOrganizationOnlyApiKey && hasOrganizationAccess) &&

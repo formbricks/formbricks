@@ -4,7 +4,7 @@ description: "Matrix questions allow respondents to select a value for each opti
 icon: "table"
 ---
 
-The values range from 0 to a user-defined maximum (e.g., 0 to X). The selection is made using radio buttons, and users can choose any value within the defined range, including 0.
+You define the rows and the columns as text labels. Respondents pick one column per row with radio buttons.
 
 <iframe
   title="Survey Embed"
@@ -38,9 +38,18 @@ Define the options shown on the left side of the matrix. These represent the ite
 
 ### Columns
 
-Represent the range of values from 0 to X (right side of the screen). Users can choose any value, including 0, using radio buttons.
+Define the answers shown across the top of the matrix, for example "Difficult", "Neutral" and "Easy". Respondents choose one column for each row.
 
-### Select ordering
+A matrix needs at least two rows and two columns.
 
-- Keep current order: This will keep the order of options the same for all respondents.
-- Randomize all: This will randomize the options for each respondent.
+### Option order
+
+<span id="select-ordering" />
+
+On the question's **Settings** tab, **Option order** sets the order of the rows:
+
+- **Keep current order**: Every respondent sees the order you set.
+- **Randomize all**: The rows are in a random order for each respondent.
+- **Randomize all except last**: Random order, but the last row stays last.
+- **Reverse order occasionally**: Some respondents see the rows in reverse order.
+- **Reverse order occasionally except last**: The same, but the last row stays last.

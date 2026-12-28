@@ -80,4 +80,13 @@ describe("Notion requests", () => {
 
     await expect(getNotionDatabases("ws1")).rejects.toBe(failure);
   });
+
+  // ENG-3765: the pipeline's sink metric counts a resolved write as delivered.
+  test("fails the write when Notion rejects the page", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 400 })));
+
+    await expect(writeData("db1", {}, notionConfig)).rejects.toThrow(
+      "Notion rejected the page with status 400"
+    );
+  });
 });

@@ -1,0 +1,42 @@
+{{- /* The Valkey chart's NetworkPolicy selects the Valkey pods and admits HAProxy, which has no policy of its
+       own there. Without this one HAProxy would forward any pod to the master, past the client label. */ -}}
+{{- if .Values.envoyRedis.enabled }}
+{{- $valkey := .Subcharts.envoyRedis }}
+{{- $np := $valkey.Values.networkPolicy }}
+{{- if and $valkey.Values.haproxy.enabled $np.enabled (not $np.allowExternal) }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "valkey.fullnameWithSuffix" (list $valkey "haproxy") }}
+  labels:
+    {{- include "valkey.haproxy.labels" $valkey | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "valkey.haproxy.selectorLabels" $valkey | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    # The labelled clients and namespaces the Valkey chart's policy admits. Its extraIngress rules are not
+    # copied: a client admitted only by one of those reaches the Valkey pods, not HAProxy.
+    - ports:
+        - port: {{ $valkey.Values.haproxy.service.port }}
+      from:
+        - podSelector:
+            matchLabels:
+              {{ include "valkey.networkPolicy.clientLabel" $valkey }}: "true"
+        {{- with $np.ingressNSMatchLabels }}
+        - namespaceSelector:
+            matchLabels:
+              {{- toYaml . | nindent 14 }}
+          {{- with $np.ingressNSPodMatchLabels }}
+          podSelector:
+            matchLabels:
+              {{- toYaml . | nindent 14 }}
+          {{- end }}
+        {{- end }}
+    # The probes' endpoint. HAProxy answers it itself and proxies nothing.
+    - ports:
+        - port: {{ $valkey.Values.haproxy.config.healthPort }}
+{{- end }}
+{{- end }}

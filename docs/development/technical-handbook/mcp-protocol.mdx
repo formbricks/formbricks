@@ -74,13 +74,14 @@ Errors are returned as MCP error tool results with a structured v3 problem paylo
 
 ### Declared result shapes
 
-Most tools advertise an `outputSchema` — responses, creatives, dashboards, tags, workspace custom CSS,
-the workflow test tools, and on the survey side `generate_survey`, `import_survey_text`, `archive_survey`, `restore_survey`,
-`get_survey_visibility` and `set_survey_visibility`.
+Most tools advertise an `outputSchema` — responses, creatives, charts and dashboards, tags, workspace custom CSS,
+single contacts, contact attribute keys, contact directories, Knowledge Graphs, topics, survey invites,
+the workflow test tools `send_test_request`, `set_expected_response` and `run_test`, and on the survey side `generate_survey`, `import_survey_text`, `archive_survey`, `restore_survey`,
+`get_survey_visibility`, `list_survey_collaborator_candidates` and `set_survey_visibility`.
 A client can read the result shape off `tools/list` rather than inferring it from an example, and the SDK
 checks the structured result against the same schema it advertised. The remaining survey tools, the
-workflow tools other than `send_test_request`, `set_expected_response` and `run_test`, feedback records,
-Audience and `list_workspaces` do not advertise one yet: their results are list projections, redacted resources or the
+other workflow tools, feedback records, the Audience list and segment tools, brand kits, member attributes,
+the access settings tools and `list_workspaces` do not advertise one yet: their results are list projections, redacted resources or the
 survey document, which have no single v3 resource schema to build from.
 
 One object root with every branch optional, built by `mcpToolOutput`: a tool answers either the
@@ -128,13 +129,13 @@ Two consequences worth knowing. **Read-modify-write needs trimming:** `update_fe
 only the eight mutable fields, so echoing a record straight back from `get_feedback_record` is rejected
 — strip the provenance (`source_*`, `field_*`, `submission_id`, `collected_at`) and the derived
 sentiment/emotions/translation first. The error names every key to remove. And **`list_workspaces`
-takes no arguments at all**, so a client that pads zero-argument calls with a placeholder key will fail
+takes only `limit` and `cursor`**, so a client that pads its calls with a placeholder key will fail
 on the one tool every other workspace-scoped tool depends on for its `workspaceId`.
 
 </Note>
 
-Array arguments are bounded. No array in a tool call may hold more than 1 000 items, and all the arrays
-in one call together at most 50 000 elements, at any depth; and a call may nest at most 256 levels of
+Array arguments are bounded. No array in a tool call may hold more than 1 000 items, and all the object
+members and array entries of one request together at most 50 000, at any depth; and a call may nest at most 256 levels of
 objects and arrays. A call over any of these is refused with a JSON-RPC `-32602` error before its
 arguments are parsed. Fields with a tighter bound advertise it as
 `maxItems` in the tool's input schema — `create_survey`'s `blocks`, `endings`, `variables`, `startLogic` and

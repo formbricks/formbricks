@@ -5,7 +5,7 @@ import { compose, jsPlugins } from "./compose.mjs";
  * and the CI lint job had passed. Sonar analyses a PR roughly fifteen minutes after the push, so
  * catching these at lint time saves a review round trip.
  *
- * Every rule here is an error in the whole-repo lint (`pnpm lint`, the CI lint job). An existing
+ * Rules in `sonarRules` are errors in `pnpm lint`, CI and the pre-commit hook. An existing
  * exception carries an inline disable with its reason, or (applied data migrations) a per-file
  * override in its package (ENG-7329).
  *
@@ -47,14 +47,12 @@ const sonarRules = {
   // S7780. eslint-plugin-unicorn's own rule: oxlint's native one skips template literals that hold
   // an expression, which Sonar flags.
   "unicorn-js/prefer-string-raw": "error",
+  // CODING_STANDARDS.md, Errors. This repo rule shares the Sonar rules' test exclusions.
+  "formbricks/loggable-error": "error",
 };
 
-// Rules that still have a backlog, held only to the staged lines (see above).
-const stagedLinesRules = (severity) => ({
-  // CODING_STANDARDS.md, Errors (ENG-7688). Repo-specific, not a Sonar rule: it rides this mechanism for
-  // its backlog of raw `{ error }` logs.
-  "formbricks/loggable-error": severity,
-});
+// Add rules with a backlog here at _severity until the whole repo passes.
+const stagedLinesRules = (_severity) => ({});
 
 const testRules = { "vitest/prefer-to-have-length": "error" };
 
@@ -127,13 +125,20 @@ export const sonarParityTyped = () => {
 };
 
 /*
- * S6825, for the tiers that load jsx-a11y (react, react-hooks, next). The recommended preset leaves
- * it off, so `<button aria-hidden="true">` passed lint.
+ * For the tiers that load jsx-a11y (react, react-hooks, next). S6825: the recommended preset leaves
+ * `no-aria-hidden-on-focusable` off, so `<button aria-hidden="true">` passed lint. S1077: jsx-a11y has no
+ * rule for an inline `<svg>` that is neither named nor hidden, so the repo's own rule covers it.
  */
+const a11yRules = {
+  "jsx-a11y/no-aria-hidden-on-focusable": "error",
+  "formbricks/svg-accessible-name": "error",
+};
+
 export const a11yParity = () => ({
-  rules: { "jsx-a11y/no-aria-hidden-on-focusable": "error" },
+  jsPlugins: [jsPlugins.formbricks],
+  rules: a11yRules,
   // Like the other mirrored rules, not applied to tests (Sonar excludes them from its sources).
-  overrides: [{ files: TEST_FILES, rules: { "jsx-a11y/no-aria-hidden-on-focusable": "off" } }],
+  overrides: [{ files: TEST_FILES, rules: offFor(a11yRules) }],
 });
 
 /*

@@ -7,11 +7,12 @@ import { useTranslation } from "react-i18next";
 import { WorkflowAlert } from "@/modules/ee/workflows/components/workflow-alert";
 import { getWorkflow } from "@/modules/ee/workflows/lib/api-client";
 import { workflowKeys } from "@/modules/ee/workflows/lib/query";
-import { getWorkflowRunsPath } from "@/modules/ee/workflows/lib/runs-view";
+import { getWorkflowRunsPath, pickRunGraph } from "@/modules/ee/workflows/lib/runs-view";
 import { type TWorkflowRunListItem } from "@/modules/ee/workflows/types";
 import { Button } from "@/modules/ui/components/button";
 import { Sheet, SheetContent } from "@/modules/ui/components/sheet";
 import { useWorkflowRun } from "../../hooks/use-workflow-run";
+import { useWorkflowRunDefinition } from "../../hooks/use-workflow-run-definition";
 import { RunDetailHeader } from "./run-detail-header";
 import { RunStepsBody } from "./run-steps-body";
 import { RunSummarySection } from "./run-summary-section";
@@ -49,12 +50,22 @@ export const WorkflowRunDetailDrawer = ({
     error,
   } = useWorkflowRun({ runId: run?.id ?? null, enabled: open });
 
-  // Step labels and condition texts come from the workflow's definition. Without it the steps
-  // still render, by type and position.
-  const { data: workflow } = useQuery({
+  // A later edit must not rename the steps or variables in a saved run.
+  const graph = useWorkflowRunDefinition({
+    workflowId: run?.workflowId ?? null,
+    runId: run?.id ?? null,
+    enabled: open,
+  });
+  const needsDraft = graph.data?.source === "unknown";
+  const draft = useQuery({
     queryKey: workflowKeys.detail(run?.workflowId ?? ""),
     queryFn: ({ signal }) => getWorkflow(run?.workflowId ?? "", signal),
-    enabled: open && run !== null,
+    enabled: open && run !== null && needsDraft,
+  });
+  const { definition } = pickRunGraph({
+    runDefinition: graph.data?.definition ?? null,
+    source: graph.data?.source ?? null,
+    draft: needsDraft ? (draft.data?.definition ?? null) : null,
   });
 
   return (
@@ -83,11 +94,11 @@ export const WorkflowRunDetailDrawer = ({
             {run.isDryRun ? <TestRunNotice /> : null}
             <RunSummarySection run={detail ?? run} locale={locale} />
             <RunStepsBody
-              isLoading={isLoading}
+              isLoading={isLoading || graph.isLoading || (needsDraft && draft.isLoading)}
               isError={isError}
               error={error}
               detail={detail}
-              definition={workflow?.definition ?? null}
+              definition={definition}
             />
           </div>
         ) : null}

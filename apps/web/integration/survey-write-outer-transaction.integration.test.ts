@@ -302,7 +302,7 @@ describe("the v3 patch operation inside a caller's transaction (real Postgres)",
   };
 
   const loadSurvey = async (surveyId: string): Promise<TSurvey> =>
-    transformPrismaSurvey<TSurvey>(
+    transformPrismaSurvey(
       await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: selectSurveyWithCustomCss })
     );
 

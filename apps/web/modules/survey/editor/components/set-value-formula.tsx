@@ -269,6 +269,7 @@ export function SetValueFormula({
       case "empty":
         return "";
     }
+    throw new Error("Unhandled formula error", { cause: error.code satisfies never });
   };
 
   /** A type name in the author's language. Literal keys, so the translation scan sees them. */
@@ -305,6 +306,7 @@ export function SetValueFormula({
       case "daysBetween":
         return t("workspace.surveys.edit.flow.formula_function_days_between");
     }
+    throw new Error("Unhandled formula function", { cause: fn satisfies never });
   };
 
   /** A type as a value of it ("a number", "text"), for the function chips' reasons. Literal keys. */
@@ -387,6 +389,7 @@ export function SetValueFormula({
           wanted: describeValueType(params.wanted),
         });
     }
+    throw new Error("Unhandled expression type issue", { cause: issue.code satisfies never });
   };
 
   const groups: { label: string; items: TFormulaReference[] }[] = [

@@ -87,6 +87,18 @@ export const ADOPTED_OPERATIONS: Readonly<Record<string, readonly string[]>> = {
     "patchContactAttributeKeyV3",
     "deleteContactAttributeKeyV3",
   ],
+  "V3 Distributions": [
+    "getSurveyDistributionsV3",
+    "createSurveyDistributionV3",
+    "getSurveyDistributionV3",
+    "updateSurveyDistributionV3",
+    "deleteSurveyDistributionV3",
+    "publishSurveyDistributionV3",
+    "pauseSurveyDistributionV3",
+    "resumeSurveyDistributionV3",
+    "archiveSurveyDistributionV3",
+    "unarchiveSurveyDistributionV3",
+  ],
   "V3 Survey Invites": [
     "getSurveyInvitesV3",
     "createSurveyInvitesV3",

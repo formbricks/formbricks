@@ -11,13 +11,16 @@ import { zPostgresText } from "./postgres-text";
  * into these shapes; non-HTTP consumers can construct them directly.
  */
 
+export const WORKFLOW_NAME_MAX_LENGTH = 120;
+const ZWorkflowName = zPostgresText().max(WORKFLOW_NAME_MAX_LENGTH).trim().min(1);
+
 // Create and patch are each built once and instantiated twice: with the lenient definition the v3
 // REST route parses, and with the strict one MCP tools parse (ENG-2437), so the two can't drift.
 const buildCreateWorkflowInput = (definition: typeof ZWorkflowDefinitionInput) =>
   z
     .strictObject({
       workspaceId: z.cuid2(),
-      name: z.string().min(1).max(120),
+      name: ZWorkflowName,
       description: z.string().max(500).nullable().optional(),
       status: z
         .literal("draft")
@@ -28,7 +31,7 @@ const buildCreateWorkflowInput = (definition: typeof ZWorkflowDefinitionInput) =
     .describe("Creates a draft workflow.");
 
 const buildPatchWorkflowFields = (definition: typeof ZWorkflowDefinitionInput) => ({
-  name: z.string().min(1).max(120).optional(),
+  name: ZWorkflowName.optional(),
   description: z.string().max(500).nullable().optional(),
   definition: definition
     .optional()
@@ -109,12 +112,9 @@ export type TPatchWorkflowBody = z.infer<typeof ZPatchWorkflowBody>;
 
 export const ZDuplicateWorkflowInput = z
   .strictObject({
-    name: z
-      .string()
-      .min(1)
-      .max(120)
-      .optional()
-      .describe("Optional name for the duplicate. If omitted, the server generates a copy-suffixed name."),
+    name: ZWorkflowName.optional().describe(
+      "Optional name for the duplicate. If omitted, the server generates a copy-suffixed name."
+    ),
   })
   .describe("Duplicates a workflow as a new draft with empty run and version history.");
 export type TDuplicateWorkflowInput = z.infer<typeof ZDuplicateWorkflowInput>;

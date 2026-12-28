@@ -72,7 +72,7 @@ const getEditStepHref = (
  * The Runs view's right panel (review point 1): the selected step's part of the run, drawn as output
  * (values and code, never the settings form), with what to do next: "Use as test input" on the
  * Webhook step and "Edit step" back in the Editor. With no step selected, the run's summary and every
- * step, each opening its card.
+ * step, each opening its card once the run's graph has loaded.
  */
 export const RunsStepPanel = (props: Readonly<RunsStepPanelProps>) => {
   const { t } = useTranslation();
@@ -176,7 +176,7 @@ const SelectedStepResult = ({
   );
 };
 
-/** With no step selected: the run's summary, then every step, each opening its card. */
+/** With no step selected: the run's summary, then every step. Steps open their card only once the graph has loaded. */
 const RunOverview = (props: Readonly<RunsStepPanelProps>) => {
   const { run, definition } = props;
   return (
@@ -193,7 +193,9 @@ const RunOverview = (props: Readonly<RunsStepPanelProps>) => {
         error={props.error}
         detail={run}
         definition={definition}
-        onSelectStep={(stepId) => props.onSelectStep(stepId ?? definition?.trigger?.id ?? null)}
+        onSelectStep={
+          definition ? (stepId) => props.onSelectStep(stepId ?? definition.trigger?.id ?? null) : undefined
+        }
       />
     </>
   );

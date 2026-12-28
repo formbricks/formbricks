@@ -48,11 +48,14 @@ const mockWorkspaceId = "workspace-id-mock";
 const mockDirectoryId = "directory-id-mock";
 const mockUserId = "test-user-id";
 const mockContactId = "test-contact-id";
+const mockUpdatedAt = new Date("2026-01-01T00:00:00.000Z");
 
 const mockContactData = {
   id: mockContactId,
   attributes: [
     {
+      id: "attribute-user-id",
+      updatedAt: mockUpdatedAt,
       attributeKeyId: "key-user-id",
       attributeKey: { key: "userId", dataType: "string" as const },
       value: mockUserId,
@@ -60,6 +63,8 @@ const mockContactData = {
       valueDate: null,
     },
     {
+      id: "attribute-email",
+      updatedAt: mockUpdatedAt,
       attributeKeyId: "key-email",
       attributeKey: { key: "email", dataType: "string" as const },
       value: "test@example.com",
@@ -74,6 +79,8 @@ const mockContactData = {
 // The loaded attributes identify hands to updateAttributes, so it neither re-reads nor rewrites them.
 const mockStoredAttributes = [
   {
+    id: "attribute-user-id",
+    updatedAt: mockUpdatedAt,
     attributeKeyId: "key-user-id",
     key: "userId",
     dataType: "string",
@@ -82,6 +89,8 @@ const mockStoredAttributes = [
     valueDate: null,
   },
   {
+    id: "attribute-email",
+    updatedAt: mockUpdatedAt,
     attributeKeyId: "key-email",
     key: "email",
     dataType: "string",
@@ -135,6 +144,8 @@ describe("updateUser", () => {
         id: true,
         attributes: {
           select: {
+            id: true,
+            updatedAt: true,
             attributeKeyId: true,
             attributeKey: { select: { key: true, dataType: true } },
             value: true,

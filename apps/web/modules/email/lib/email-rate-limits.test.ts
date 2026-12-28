@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -135,12 +135,19 @@ describe("emailRateLimits", () => {
 
 describe("applyEmailRateLimits", () => {
   beforeEach(() => {
+    // Keep each batch inside one rate-limit window regardless of when CI runs.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2026, 0, 1, 12, 30));
     mocks.store.clear();
     mocks.redisAvailable = true;
     mocks.constants.EMAIL_RATE_LIMIT_MULTIPLIER = 1;
     mocks.constants.RATE_LIMITING_DISABLED = false;
     mocks.constants.ENCRYPTION_KEY = "a".repeat(64);
     vi.mocked(logger.warn).mockClear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   // INC-5 sent 13,000 invites; a Redis outage must not reopen that door by switching every cap off.

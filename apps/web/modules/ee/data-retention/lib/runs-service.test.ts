@@ -147,7 +147,7 @@ describe("iterateRetentionExportRows", () => {
       )
     );
 
-    expect(rows.map(({ run, item }) => [run.id, item?.id ?? null])).toStrictEqual([
+    expect(rows.map(({ run: rowRun, item: rowItem }) => [rowRun.id, rowItem?.id ?? null])).toStrictEqual([
       ["run_a", "i1"],
       ["run_a", "i2"],
       ["run_a", "i3"],
@@ -215,7 +215,9 @@ describe("iterateRetentionExportRows", () => {
       iterateRetentionExportRows({ organizationId: ORG_ID, from: null, to: null }, { runBatchSize: 1 })
     );
 
-    expect(rows.map(({ run, item }) => [run.id, item])).toStrictEqual([["run_a", null]]);
+    expect(rows.map(({ run: rowRun, item: rowItem }) => [rowRun.id, rowItem])).toStrictEqual([
+      ["run_a", null],
+    ]);
     expect(statements()).toHaveLength(2);
   });
 });

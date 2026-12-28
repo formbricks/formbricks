@@ -3,6 +3,7 @@ import { RESERVED_FIELD_CATALOG, getSurveyEmbeddedFields } from "@formbricks/typ
 import type { TSurveyBlockLogic, TSurveyBlockLogicAction } from "@formbricks/types/surveys/blocks";
 import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TExpression } from "@formbricks/types/surveys/expressions";
+import { getConditionFieldId } from "@formbricks/types/surveys/form-fields";
 import type { TConditionGroup, TLeftOperand, TSingleCondition } from "@formbricks/types/surveys/logic";
 import {
   isMatrixRowCondition,
@@ -131,6 +132,11 @@ const describeOperandParts = (operand: TLeftOperand, survey: TSurvey): TFlowText
       const element = findElement(survey, operand.value);
       const name = questionChip(survey, operand.value);
       const meta = "meta" in operand ? operand.meta : undefined;
+      const fieldId = getConditionFieldId(meta);
+      if (fieldId !== undefined) {
+        const fields = element?.type === TSurveyElementTypeEnum.FormFields ? element.fields : [];
+        return [name, text(` ${getOptionLabel(fields.find(({ id }) => id === fieldId)) ?? fieldId}`)];
+      }
       if (!isMatrixRowCondition(meta)) return [name];
       // Ids first (ADR 0032): a row reordered since the condition was written still reads as its row.
       const rows = getOptionItems(element, "rows");
@@ -245,6 +251,7 @@ export const describeConditionGroup = (
 
 export const getEndingLabel = (ending: TSurveyEnding, survey: TSurvey, t: TFunction): string => {
   if (ending.type === "redirectToUrl") {
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- Skip empty redirect labels and URLs in the outline.
     return ending.label || ending.url || t("workspace.surveys.edit.redirect_thank_you_card");
   }
   return getHeadlineText(ending.headline, survey) || t("workspace.surveys.edit.end_screen_card");

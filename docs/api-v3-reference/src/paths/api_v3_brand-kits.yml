@@ -63,7 +63,7 @@ post:
   summary: Create a brand kit
   description: |
     Creates a kit with Formbricks' default theme, unlocked and available in all workspaces. Every plan
-    has one kit; another needs the Scale plan on Formbricks Cloud or an Enterprise licence (**403**
+    has one kit; another needs Formbricks Pro on Cloud or a Formbricks license when self-hosting (**403**
     `brand_kits_plan_required`, the same answer the Brand kits page gives). An organization holds at
     most 100 kits (**422** `brand_kit_limit_reached`, with `count` and `limit` in `details`). Organization owners and
     managers, or an API key of the organization with Access Control write. Audited.

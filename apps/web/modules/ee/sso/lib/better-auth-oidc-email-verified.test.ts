@@ -28,24 +28,26 @@ vi.mock("./sso-request-context", async () => {
 // The SSO gate and the membership writes are exercised by their own suites; here they must simply
 // allow the sign-up so the row reaches the database, which is what this file asserts on.
 vi.mock("./sso-provisioning", () => ({
-  gateSsoProvisioning: vi.fn(async () => ({
-    action: "provision",
-    organizationId: "org-1",
-    assignToDefaultTeam: false,
-    signupSource: "direct",
-  })),
+  gateSsoProvisioning: vi.fn(() =>
+    Promise.resolve({
+      action: "provision",
+      organizationId: "org-1",
+      assignToDefaultTeam: false,
+      signupSource: "direct",
+    })
+  ),
   provisionSsoUserMemberships: vi.fn(),
 }));
 vi.mock("./sso-recovery", () => ({ startSsoRecovery: vi.fn() }));
 vi.mock("@formbricks/database", () => ({ prisma: { user: { findUnique: vi.fn() } } }));
 vi.mock("@/lib/posthog", () => ({ identifyPostHogPerson: vi.fn() }));
-vi.mock("@/lib/utils/locale", () => ({ findMatchingLocale: vi.fn(async () => "en-US") }));
+vi.mock("@/lib/utils/locale", () => ({ findMatchingLocale: vi.fn(() => Promise.resolve("en-US")) }));
 // Async like the real helper: the sign-up path calls it without awaiting, so a stub returning
 // `undefined` would put a shape through this flow that production never sees.
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
-  queueAuditEventBackground: vi.fn(async () => undefined),
+  queueAuditEventBackground: vi.fn(() => Promise.resolve(undefined)),
 }));
-vi.mock("next/headers", () => ({ cookies: vi.fn(async () => new Map()) }));
+vi.mock("next/headers", () => ({ cookies: vi.fn(() => Promise.resolve(new Map())) }));
 
 vi.mock("@/lib/env", async () => {
   const actual = await vi.importActual<{ env: Record<string, unknown> }>("@/lib/env");
@@ -81,31 +83,37 @@ const loadOidcProvider = async () => {
  * asserts on its userinfo response — the value under test; `undefined` omits the claim entirely.
  */
 const stubIdp = (emailVerified: boolean | undefined) => {
-  const fetchMock = vi.fn(async (input: string | URL | Request) => {
+  const fetchMock = vi.fn((input: string | URL | Request) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
 
     if (url.startsWith(`${IDP}/.well-known/openid-configuration`)) {
       // No `jwks_uri`: keeps Better Auth off the id_token verification path (see the file docblock).
-      return Response.json({
-        issuer: IDP,
-        authorization_endpoint: `${IDP}/authorize`,
-        token_endpoint: `${IDP}/token`,
-        userinfo_endpoint: `${IDP}/userinfo`,
-      });
+      return Promise.resolve(
+        Response.json({
+          issuer: IDP,
+          authorization_endpoint: `${IDP}/authorize`,
+          token_endpoint: `${IDP}/token`,
+          userinfo_endpoint: `${IDP}/userinfo`,
+        })
+      );
     }
     if (url.startsWith(`${IDP}/token`)) {
       // No `id_token`, so identity must come from userinfo — the branch that coalesces the claim.
-      return Response.json({ access_token: "oidc-access-token", token_type: "Bearer", expires_in: 3600 });
+      return Promise.resolve(
+        Response.json({ access_token: "oidc-access-token", token_type: "Bearer", expires_in: 3600 })
+      );
     }
     if (url.startsWith(`${IDP}/userinfo`)) {
-      return Response.json({
-        sub: "oidc-subject",
-        email: "squatter@corp.test",
-        name: "Squatter",
-        ...(emailVerified === undefined ? {} : { email_verified: emailVerified }),
-      });
+      return Promise.resolve(
+        Response.json({
+          sub: "oidc-subject",
+          email: "squatter@corp.test",
+          name: "Squatter",
+          ...(emailVerified === undefined ? {} : { email_verified: emailVerified }),
+        })
+      );
     }
-    throw new Error(`unexpected outbound fetch: ${url}`);
+    return Promise.reject(new Error(`unexpected outbound fetch: ${url}`));
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;

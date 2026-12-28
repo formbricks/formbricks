@@ -5,6 +5,7 @@ import { logger } from "@formbricks/logger";
 import { PASSWORD_COMPROMISED_ERROR_CODE } from "@formbricks/types/errors";
 import { PASSWORD_HIBP_CHECK_DISABLED } from "@/lib/constants";
 import { type TProxiedRequestInit, proxyDispatcher } from "@/lib/proxy-dispatcher";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 
 /**
@@ -77,7 +78,7 @@ const isPasswordCompromised = async (password: string): Promise<boolean> => {
     return body.split("\n").some((line) => line.trim().split(":")[0].toUpperCase() === suffix);
   } catch (err) {
     // Timeout / DNS / connection error — fail open.
-    logger.warn({ err }, "HIBP breach check failed; allowing password (fail open)");
+    logger.warn({ err: loggableError(err) }, "HIBP breach check failed; allowing password (fail open)");
     return false;
   }
 };

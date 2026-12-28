@@ -8,9 +8,12 @@
  * Codes are optional everywhere. A survey stored before codes existed has none, and `undefined`
  * means "not coded yet", never an error. Only a code that is *present* is validated.
  */
+import { FORM_FIELDS_ELEMENT_TYPE } from "./form-fields";
 
 export const QUESTION_CODE_MAX_LENGTH = 30;
 export const ANSWER_CODE_MAX_LENGTH = 20;
+/** Longer than a question code: the default is the question's code plus `_<position>`. */
+export const FIELD_CODE_MAX_LENGTH = 40;
 
 /**
  * Words SPSS refuses as variable names. Lowercase, because codes are.
@@ -103,6 +106,16 @@ export const validateAnswerCodeFormat = (code: string): TCodeFormatReason | null
   return checkBody(code, ANSWER_CODE_MAX_LENGTH);
 };
 
+/**
+ * `null` when `code` is a valid field code (GLOSSARY "Field code"): the rules of a question code, since
+ * both name a whole export column, with room for a question code and `_<position>`.
+ */
+export const validateFieldCodeFormat = (code: string): TCodeFormatReason | null => {
+  if (code.length === 0) return "empty";
+  if (!/^[a-z]/.test(code)) return "must_start_with_lowercase_letter";
+  return checkBody(code, FIELD_CODE_MAX_LENGTH);
+};
+
 const REASON_TEXT: Record<TCodeFormatReason, (maxLength: number) => string> = {
   empty: () => "must not be empty",
   must_start_with_lowercase_letter: () => "must start with a lowercase letter",
@@ -118,6 +131,7 @@ const REASON_TEXT: Record<TCodeFormatReason, (maxLength: number) => string> = {
 export type TCodeIssueKind =
   | "invalid_format"
   | "duplicate_question_code"
+  | "duplicate_field_code"
   | "clashes_embedded_data"
   | "clashes_question_id"
   | "clashes_export_column"
@@ -283,11 +297,11 @@ const optionCodes = (raw: Record<string, unknown>, key: string): { code: string;
 /**
  * The column names the export derives from a question's code, besides the code itself: one per option of a
  * multi-select, ranking or multi picture question (`<code>_<answer>`), the Other text (`<code>_text`, or
- * `<code>_<answer>_text` where options have their own column) and one per matrix row (`<code>_<row>`). Kept
+ * `<code>_<answer>_text` where options have their own column) and one per matrix row (`<code>_<row>`). A Form
+ * fields element's columns are its field codes, which `validateFieldCodes` checks on their own. Kept
  * in step with the per-type plans in `apps/web/lib/analysis-export/row-builder.ts`.
  */
-const derivedColumnNames = (element: TCodedElement, code: string): string[] => {
-  const { raw } = element;
+export const getDerivedColumnNames = (raw: Record<string, unknown>, code: string): string[] => {
   switch (raw.type) {
     case "multipleChoiceSingle":
       return optionCodes(raw, "choices").some((choice) => choice.isOther) ? [`${code}_text`] : [];
@@ -321,7 +335,7 @@ const validateDerivedColumnNames = (elements: TCodedElement[]): TCodeIssue[] => 
     if (element.raw.type === "cta") continue;
     const code = element.code ?? element.id;
     let clash: { name: string; owner: TCodedElement } | undefined;
-    for (const name of [code, ...derivedColumnNames(element, code)]) {
+    for (const name of [code, ...getDerivedColumnNames(element.raw, code)]) {
       const isCode = name === code;
       const owner = owners.get(name);
       if (!owner) owners.set(name, { element, isCode });
@@ -341,6 +355,120 @@ const validateDerivedColumnNames = (elements: TCodedElement[]): TCodeIssue[] => 
   return issues;
 };
 
+const fieldPath = (element: TCodedElement, fieldIndex: number): (string | number)[] => [
+  "blocks",
+  element.blockIndex,
+  "elements",
+  element.elementIndex,
+  "fields",
+  fieldIndex,
+  "code",
+];
+
+type TCodedField = { element: TCodedElement; fieldIndex: number; code: string };
+
+const collectCodedFields = (elements: readonly TCodedElement[]): TCodedField[] =>
+  elements.flatMap((element) => {
+    if (element.raw.type !== FORM_FIELDS_ELEMENT_TYPE || !Array.isArray(element.raw.fields)) return [];
+    return element.raw.fields.flatMap((field: unknown, fieldIndex: number) =>
+      isRecord(field) && typeof field.code === "string" ? [{ element, fieldIndex, code: field.code }] : []
+    );
+  });
+
+type TFieldCodeClash = Pick<TCodeIssue, "kind" | "clashesWith"> & { text: string };
+
+/** Finds what else in the survey already answers to a field code (lowercase), if anything. */
+const createFieldCodeClashFinder = (
+  elements: readonly TCodedElement[],
+  embeddedByName: ReadonlyMap<string, string>
+): ((key: string) => TFieldCodeClash | undefined) => {
+  const questionByCode = new Map<string, TCodedElement>();
+  const questionById = new Map<string, TCodedElement>();
+  const ownerByColumn = new Map<string, TCodedElement>();
+  for (const element of elements) {
+    if (element.raw.type === "cta") continue;
+    questionById.set(element.id.toLowerCase(), element);
+    if (element.code !== undefined) questionByCode.set(element.code.toLowerCase(), element);
+    for (const name of getDerivedColumnNames(element.raw, element.code ?? element.id)) {
+      ownerByColumn.set(name.toLowerCase(), element);
+    }
+  }
+
+  return (key) => {
+    const question = questionByCode.get(key);
+    if (question) {
+      return {
+        kind: "duplicate_question_code",
+        clashesWith: question.id,
+        text: `is already used by question "${question.id}"`,
+      };
+    }
+    const embedded = embeddedByName.get(key);
+    if (embedded !== undefined) {
+      return {
+        kind: "clashes_embedded_data",
+        clashesWith: embedded,
+        text: `is already used by the Embedded Data field "${embedded}"`,
+      };
+    }
+    const idOwner = questionById.get(key);
+    if (idOwner) {
+      return {
+        kind: "clashes_question_id",
+        clashesWith: idOwner.id,
+        text: `is already used as the Question ID of ${describeQuestion(idOwner)}`,
+      };
+    }
+    const columnOwner = ownerByColumn.get(key);
+    return (
+      columnOwner && {
+        kind: "clashes_export_column",
+        clashesWith: columnOwner.id,
+        text: `is the name of an export column of question "${columnOwner.id}"`,
+      }
+    );
+  };
+};
+
+/**
+ * A field code names a whole column (and a webhook key), like a question code, so it is unique across the
+ * survey: among field codes, and against question codes, Question IDs, Embedded Data names and the columns
+ * other questions derive. A field's own question may not share its code either: both are webhook keys.
+ */
+const validateFieldCodes = (
+  elements: TCodedElement[],
+  embeddedByName: ReadonlyMap<string, string>
+): TCodeIssue[] => {
+  const fields = collectCodedFields(elements);
+  if (fields.length === 0) return [];
+
+  const findClash = createFieldCodeClashFinder(elements, embeddedByName);
+  const firstUse = new Map<string, TCodedField>();
+  return fields.flatMap((field): TCodeIssue[] => {
+    const { element, fieldIndex, code: value } = field;
+    const base = { path: fieldPath(element, fieldIndex), value };
+    const name = `Field code "${value}"`;
+    const reason = validateFieldCodeFormat(value);
+    if (reason) {
+      const message = `${name} of question "${element.id}" ${REASON_TEXT[reason](FIELD_CODE_MAX_LENGTH)}.`;
+      return [{ ...base, kind: "invalid_format", reason, message }];
+    }
+
+    const key = value.toLowerCase();
+    const first = firstUse.get(key);
+    if (first) {
+      const message = `${name} is already used by field ${String(first.fieldIndex + 1)} of question "${first.element.id}".`;
+      return [{ ...base, kind: "duplicate_field_code", clashesWith: first.element.id, message }];
+    }
+    firstUse.set(key, field);
+
+    const clash = findClash(key);
+    if (!clash) return [];
+    const { text, ...rest } = clash;
+    return [{ ...base, ...rest, message: `${name} ${text}.` }];
+  });
+};
+
 /**
  * Every code problem in a survey, in document order: format, then uniqueness.
  *
@@ -349,6 +477,7 @@ const validateDerivedColumnNames = (elements: TCodedElement[]): TCodeIssue[] => 
  * - Answer codes are unique within their question; a matrix's rows and columns are separate lists.
  * - The export column names derived from a code (`<code>_<answer>`, `<code>_text`, `<code>_<row>`) do not
  *   clash with another question's code or derived names.
+ * - Field codes of Form fields elements follow the question code rules (see `validateFieldCodes`).
  * - CTA elements have no code, so one is ignored rather than validated.
  */
 export const validateSurveyCodes = ({ blocks, embeddedDataNames = [] }: TSurveyCodesInput): TCodeIssue[] => {
@@ -420,6 +549,6 @@ export const validateSurveyCodes = ({ blocks, embeddedDataNames = [] }: TSurveyC
     issues.push(...validateAnswerCodes(element));
   });
 
-  issues.push(...validateDerivedColumnNames(elements));
+  issues.push(...validateDerivedColumnNames(elements), ...validateFieldCodes(elements, embeddedByName));
   return issues;
 };

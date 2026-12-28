@@ -231,14 +231,14 @@ async function finalizeV3AppSurveyCreate(
       where: { id: survey.id },
       select: selectSurveyWithCustomCss,
     });
-    return reread ? transformPrismaSurvey<TSurvey>(reread) : survey;
+    return reread ? transformPrismaSurvey(reread) : survey;
   }
 
   return (await getSurveyWithCustomCss(survey.id)) ?? survey;
 }
 
 /**
- * ENG-3641: survey CSS on create goes through the shared custom CSS service — Scale on Cloud, then the
+ * ENG-3641: survey CSS on create goes through the shared custom CSS service — plan check on Cloud, then the
  * caller's custom CSS budget, then the processor — before anything is written. No CSS (omitted, null or
  * empty source) needs none of them.
  */

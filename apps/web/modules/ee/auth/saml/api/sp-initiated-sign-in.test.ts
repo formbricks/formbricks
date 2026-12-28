@@ -46,11 +46,11 @@ vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => new Response(null, { status: 307, headers: { location: url } })),
 }));
 vi.mock("@boxyhq/saml-jackson", async (importOriginal) => {
-  const jackson = await importOriginal<typeof import("@boxyhq/saml-jackson")>();
+  const originalJackson = await importOriginal<typeof import("@boxyhq/saml-jackson")>();
   return {
-    ...jackson,
-    controllers: (opts: Parameters<typeof jackson.controllers>[0]) =>
-      jackson.controllers({ ...opts, db: { engine: "mem" }, noAnalytics: true }),
+    ...originalJackson,
+    controllers: (opts: Parameters<typeof originalJackson.controllers>[0]) =>
+      originalJackson.controllers({ ...opts, db: { engine: "mem" }, noAnalytics: true }),
   };
 });
 

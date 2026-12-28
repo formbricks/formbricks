@@ -19,6 +19,7 @@ import {
   TIntegrationNotionDatabase,
 } from "@formbricks/types/integration/notion";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { saveIntegrationMappings } from "@/app/(app)/workspaces/[workspaceId]/settings/workspace/integrations/lib/api-client";
@@ -33,6 +34,7 @@ import {
   getDatabaseTitle,
 } from "@/app/(app)/workspaces/[workspaceId]/settings/workspace/integrations/notion/lib/database";
 import NotionLogo from "@/images/notion.png";
+import { getFormFieldLabel } from "@/lib/response/form-fields";
 import { recallToHeadline } from "@/lib/utils/recall";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
@@ -141,11 +143,20 @@ export const AddIntegrationModal = ({
 
   const elementItems = useMemo(() => {
     const mappedElements = selectedSurvey
-      ? elements.map((el) => ({
-          id: el.id,
-          name: getTextContent(recallToHeadline(el.headline, selectedSurvey, false, "default")["default"]),
-          type: el.type,
-        }))
+      ? elements.flatMap((el) => {
+          const name = getTextContent(
+            recallToHeadline(el.headline, selectedSurvey, false, "default")["default"]
+          );
+          // A form is mapped field by field, each like an open text answer.
+          if (el.type === TSurveyElementTypeEnum.FormFields) {
+            return el.fields.map((field) => ({
+              id: toFormFieldPath(el.id, field.id),
+              name: `${name} - ${getFormFieldLabel(field)}`,
+              type: TSurveyElementTypeEnum.OpenText,
+            }));
+          }
+          return [{ id: el.id, name, type: el.type }];
+        })
       : [];
 
     // ENG-1837: the mapping list must name the same things the pipeline exports, so both come from

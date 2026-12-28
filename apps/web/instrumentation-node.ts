@@ -51,7 +51,7 @@ if (otlpEndpoint) {
     // Uses OTEL_EXPORTER_OTLP_HEADERS from env natively
     otlpMetricExporter = new OTLPMetricExporter();
   } catch (error) {
-    logger.error(error, "Failed to create OTLP exporters. Telemetry will not be exported.");
+    logger.error(loggableError(error), "Failed to create OTLP exporters. Telemetry will not be exported.");
   }
 }
 

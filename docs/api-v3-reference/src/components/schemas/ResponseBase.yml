@@ -19,6 +19,7 @@ required:
   - language
   - outcome
   - notShown
+  - distributionId
   - resolution
   - answers
   - embeddedData
@@ -101,6 +102,17 @@ properties:
       What the respondent was not shown, as the survey recorded it while they answered. `null` when
       unknown: responses from before the record existed, or from an older cached survey. Read-only:
       only the survey writes it.
+  distributionId:
+    readOnly: true
+    type:
+      - string
+      - "null"
+    format: cuid2
+    description: >-
+      The distribution of the survey this response came through. A link survey's response stored
+      without one, from before distributions or from a client that sent none, came through the
+      survey's Survey link and carries its ID. `null` for an app survey. Read the distribution with
+      `GET /api/v3/surveys/{surveyId}/distributions/{distributionId}`.
   durationSeconds:
     readOnly: true
     type: number

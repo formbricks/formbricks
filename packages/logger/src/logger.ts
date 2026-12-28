@@ -1,4 +1,5 @@
 import Pino, { type Logger, type LoggerOptions, symbols as pinoSymbols, stdSerializers } from "pino";
+import { loggableError } from "./loggable-error";
 import { type TLogLevel, ZLogLevel } from "./types/logger";
 
 const IS_PRODUCTION = !process.env.NODE_ENV || process.env.NODE_ENV === "production";
@@ -144,8 +145,7 @@ const loggerConfig: LoggerOptions = {
 const pinoLogger: Logger = Pino(loggerConfig);
 
 const reportTransportError = (error: unknown): void => {
-  const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
-  getNodeProcess().stderr.write(`[logger] Pino transport error: ${message}\n`);
+  getNodeProcess().stderr.write(`[logger] Pino transport error: ${JSON.stringify(loggableError(error))}\n`);
 };
 
 const attachTransportErrorHandler = (logger: Logger): void => {
@@ -182,7 +182,7 @@ export const logger: ExtendedLogger = extendedLogger;
 
 const handleShutdown = (event: string, err?: Error): void => {
   if (err) {
-    logger.error(err, `Error during shutdown (${event})`);
+    logger.error(loggableError(err), `Error during shutdown (${event})`);
   }
   logger.info({ event }, "Process is exiting");
 
@@ -227,6 +227,6 @@ if (process.env.NEXT_RUNTIME === "nodejs") {
   try {
     attachNodeProcessHandlers();
   } catch (e) {
-    logger.error(e, "Error attaching process event handlers");
+    logger.error(loggableError(e), "Error attaching process event handlers");
   }
 }

@@ -33,10 +33,11 @@ code:
 | "method_not_allowed"
 | "not_authenticated"
 | "forbidden"
-| "network_error";
+| "network_error"
+| "too_many_requests";
 message: string;
 status: number;
-url: URL;
+url?: URL;
 details?: Record<string, string | string[] | number | number[] | boolean | boolean[]>;
 responseMessage?: string;
 }
@@ -115,14 +116,14 @@ processResult(result.data);
 Always include error case testing:
 
 ```typescript
-describe("fetchEnvironmentState()", () => {
+describe("fetchWorkspaceState()", () => {
 test("returns err(...) on network error", async () => {
 const mockNetworkError = {
 code: "network_error",
 message: "Timeout",
 responseMessage: "Network fail",
 };
-const result = await fetchEnvironmentState();
+const result = await fetchWorkspaceState();
 expect(result.ok).toBe(false);
 if (!result.ok) {
 expect(result.error.code).toBe(mockNetworkError.code);

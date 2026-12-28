@@ -103,7 +103,6 @@ const NewSurveyMenu = ({
         return "app";
       }
 
-      // oxlint-disable-next-line typescript/no-unsafe-return -- PrismaJson.WorkspaceConfig does not resolve in apps/web until ENG-7897
       return workspace.config.channel;
     }
 
@@ -367,7 +366,6 @@ export const SurveysList = ({
         columnSizing={columnState.columnSizing}
         sizingOptions={columnState.sizingOptions}
         workspaceBasePath={`/workspaces/${workspace.id}`}
-        workspaceName={workspace.name}
         publicDomain={publicDomain}
         isReadOnly={isReadOnly}
         locale={locale}

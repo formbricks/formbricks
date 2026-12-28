@@ -1,0 +1,9 @@
+in: path
+name: distributionId
+required: true
+schema:
+  type: string
+  format: cuid2
+description: >-
+  Distribution identifier. A distribution of another survey, and an id that does not exist, answer
+  **403** like a survey the caller can't see.

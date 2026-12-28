@@ -35,6 +35,7 @@ const sampleForDataType = (dataType: TEmbeddedDataType, name: string, now: Date)
     case "string":
       return name;
   }
+  throw new Error("Unhandled embedded data type", { cause: dataType satisfies never });
 };
 
 /** A made-up answer to a question a formula can read; `undefined` for one it cannot. */

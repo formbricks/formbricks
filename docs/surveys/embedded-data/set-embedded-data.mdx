@@ -134,7 +134,7 @@ The bag is invisible: it is memory, so there is nothing in devtools storage, and
 
 ```text
 setEmbeddedData: set [pageType], removed [plan] — the bag now holds [pageType, accountType].
-Keys land on a response only if the survey declares them as ingested Embedded Data fields.
+Keys land on a response only if the survey declares them as ingested Embedded Data fields; a two-letter `country` becomes the response's country.
 ```
 
 `clearEmbeddedData()` traces too, including the "that key was not in the bag" case, which is usually the answer to "why is my value not there".

@@ -22,9 +22,12 @@ fail() {
 }
 
 render() {
+  local template="$1"
+  shift
   helm template qa "${CHART_DIR}" \
     --set formbricks.webappUrl=https://qa.example.com \
-    --show-only "templates/$1"
+    --show-only "templates/${template}" \
+    "$@"
 }
 
 # The chart requires the phase helper from the image, so the database build has to emit it there.
@@ -36,6 +39,68 @@ grep -q '"scripts/migration-phases": resolve(__dirname, "src/scripts/migration-p
 if render migration-job.yaml | grep -q -- '--phase'; then
   fail "The migration Job now passes --phase; update MIGRATION_PHASE in hub-deployment.yaml to match"
 fi
+
+# The fallback reads the app database after the migration Job and its Pod are gone.
+with_ca="$(render hub-deployment.yaml \
+  --set 'hub.extraVolumes[0].name=app-database-ca' \
+  --set 'hub.extraVolumes[0].configMap.name=qa-app-database-ca' \
+  --set 'hub.migration.waitForFormbricksMigration.extraVolumeMounts[0].name=app-database-ca' \
+  --set 'hub.migration.waitForFormbricksMigration.extraVolumeMounts[0].mountPath=/etc/database-ca' \
+  --set 'hub.migration.waitForFormbricksMigration.extraVolumeMounts[0].readOnly=true')"
+waiter="$(sed -n '/- name: wait-for-formbricks-migration$/,/- name: hub-migrate$/p' <<<"${with_ca}")"
+grep -q 'mountPath: /etc/database-ca' <<<"${waiter}" || fail "Hub's marker check must mount the database CA"
+grep -q 'name: qa-app-database-ca' <<<"${with_ca}" || fail "Expected the configured CA ConfigMap volume"
+[[ "$(grep -c 'mountPath: /etc/database-ca' <<<"${with_ca}")" == 1 ]] ||
+  fail "The marker check's database CA mount must be scoped to the wait container"
+
+# Hub's Go migration containers may use a different database URL from the marker check.
+hub_ca_args=(
+  --set 'hub.extraVolumes[0].name=hub-database-ca'
+  --set 'hub.extraVolumes[0].configMap.name=qa-hub-database-ca'
+  --set 'hub.extraVolumes[1].name=hub-runtime-pvc'
+  --set 'hub.extraVolumes[1].persistentVolumeClaim.claimName=qa-hub-runtime-pvc'
+  --set 'hub.migration.extraVolumeMounts[0].name=hub-database-ca'
+  --set 'hub.migration.extraVolumeMounts[0].mountPath=/etc/hub-database-ca'
+  --set 'hub.migration.extraVolumeMounts[0].readOnly=true'
+)
+for template in hub-deployment.yaml hub-migration-job.yaml; do
+  hub_with_ca="$(render "${template}" "${hub_ca_args[@]}")"
+  hub_migrate="$(sed -n '/- name: hub-migrate$/,/^      [a-z]/p' <<<"${hub_with_ca}")"
+  grep -q 'mountPath: /etc/hub-database-ca' <<<"${hub_migrate}" ||
+    fail "Hub's migration container in ${template} must mount its database CA"
+  grep -q 'name: qa-hub-database-ca' <<<"${hub_with_ca}" || fail "Expected Hub's configured CA ConfigMap volume"
+  if [[ "${template}" == hub-migration-job.yaml ]] && grep -q 'qa-hub-runtime-pvc' <<<"${hub_with_ca}"; then
+    fail "Hub's pre-upgrade Job must omit volumes it does not mount"
+  fi
+done
+
+backfill_args=(
+  --set hub.embeddings.enabled=true
+  --set hub.embeddingBackfill.enabled=true
+  --set hub.embeddingBackfill.runId=qa-private-ca
+)
+[[ "$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}")" == \
+   "$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}" "${hub_ca_args[@]}")" ]] ||
+  fail "Migration mounts must leave an existing embedding backfill Job unchanged"
+backfill_mount_args=(
+  --set 'hub.embeddingBackfill.extraVolumeMounts[0].name=hub-database-ca'
+  --set 'hub.embeddingBackfill.extraVolumeMounts[0].mountPath=/etc/hub-database-ca'
+  --set 'hub.embeddingBackfill.extraVolumeMounts[0].readOnly=true'
+)
+backfill_with_ca="$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}" "${hub_ca_args[@]}" "${backfill_mount_args[@]}")"
+grep -q 'mountPath: /etc/hub-database-ca' <<<"${backfill_with_ca}" || fail "Hub's backfill Job must mount its database CA"
+grep -q 'name: qa-hub-database-ca' <<<"${backfill_with_ca}" || fail "Expected the backfill CA ConfigMap volume"
+if grep -q 'qa-hub-runtime-pvc' <<<"${backfill_with_ca}"; then
+  fail "Hub's backfill Job must omit volumes it does not mount"
+fi
+# Existing long run IDs keep their Job names. A new run with mounts may not silently truncate its ID.
+long_id=(--set hub.embeddingBackfill.runId=embeddings-backfill-canary)
+render hub-embedding-backfill-job.yaml "${backfill_args[@]}" "${long_id[@]}" >/dev/null
+if backfill_error="$(render hub-embedding-backfill-job.yaml "${backfill_args[@]}" "${hub_ca_args[@]}" \
+  "${backfill_mount_args[@]}" "${long_id[@]}" 2>&1)"; then
+  fail "A backfill Job with custom mounts must reject an ID that would be truncated"
+fi
+grep -q 'must fit in 20 characters after normalization' <<<"${backfill_error}" || fail "Expected a run ID length error"
 
 render hub-deployment.yaml >"${tmp}/hub.yaml"
 node - "${tmp}/hub.yaml" "${tmp}/wait.js" <<'JS'

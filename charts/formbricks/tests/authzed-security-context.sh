@@ -87,4 +87,13 @@ expect_line "${null_uid_context}" '            runAsUser: 1001' 'Null Pod UID'
 web_override_context="$(container_context "$(render --set deployment.containerSecurityContext.runAsUser=4000)")"
 expect_line "${web_override_context}" '            runAsUser: 1001' 'Independent web container UID'
 
+with_ca="$(render \
+  --set 'migration.extraVolumes[0].name=database-ca' \
+  --set 'migration.extraVolumes[0].configMap.name=qa-database-ca' \
+  --set 'migration.extraVolumeMounts[0].name=database-ca' \
+  --set 'migration.extraVolumeMounts[0].mountPath=/etc/database-ca' \
+  --set 'migration.extraVolumeMounts[0].readOnly=true')"
+expect_line "${with_ca}" '            - mountPath: /etc/database-ca' 'Initialization has the database CA mount'
+expect_line "${with_ca}" '            name: qa-database-ca' 'Initialization has the CA ConfigMap volume'
+
 printf '%s\n' 'AuthZed hook security context checks passed.'

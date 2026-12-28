@@ -93,9 +93,9 @@ export const WorkflowEmailBrandKitCard = ({
         <SelectTrigger aria-labelledby={labelId}>
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className="max-w-(--radix-select-trigger-width)">
           {picker.kits.map((kit) => (
-            <SelectItem key={kit.id} value={kit.id}>
+            <SelectItem key={kit.id} value={kit.id} title={kit.name} className="[&>span]:min-w-0">
               <BrandKitOptionLabel kit={kit} />
             </SelectItem>
           ))}

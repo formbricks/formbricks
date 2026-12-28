@@ -2,7 +2,7 @@ import {
   CREATIVE_INSET_PROPERTY,
   CREATIVE_PHONE_MEDIA,
   CREATIVE_ROOT_CLASS,
-  type TCreativeView,
+  type TDrawnCreativeView,
 } from "@formbricks/creatives";
 
 /**
@@ -15,7 +15,7 @@ import {
  */
 
 export interface TShownCreative {
-  view: TCreativeView;
+  view: TDrawnCreativeView;
   host: HTMLElement;
 }
 

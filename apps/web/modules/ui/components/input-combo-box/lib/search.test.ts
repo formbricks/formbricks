@@ -69,6 +69,13 @@ describe("filterComboboxOption", () => {
     ).toBe(0);
   });
 
+  test("matches extra keywords, such as a member's email, one typed word at a time", () => {
+    const anna = ["Anna Svensson", "anna@example.com"];
+    expect(filterComboboxOption("u1", "example.com", anna)).toBeGreaterThan(0);
+    expect(filterComboboxOption("u1", "svens anna@", anna)).toBeGreaterThan(0);
+    expect(filterComboboxOption("u1", "anna nordmann", anna)).toBe(0);
+  });
+
   test("falls back to the value when an item carries no keywords", () => {
     expect(filterComboboxOption("Asia/Tokyo", "tokyo")).toBeGreaterThan(0);
     expect(filterComboboxOption("Asia/Tokyo", "tokyo", [])).toBeGreaterThan(0);

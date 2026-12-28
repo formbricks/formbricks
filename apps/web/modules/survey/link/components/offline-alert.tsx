@@ -24,7 +24,7 @@ export function OfflineAlert({ isOnline, isSyncing, pendingSyncCount }: OfflineA
   }
 
   useEffect(() => {
-    if (!showSyncDone) return;
+    if (!showSyncDone) return undefined;
     const timer = setTimeout(() => {
       setShowSyncDone(false);
       setWasSyncing(false);
@@ -42,6 +42,7 @@ export function OfflineAlert({ isOnline, isSyncing, pendingSyncCount }: OfflineA
         <Alert variant="warning" size="small" className="w-fit max-w-[calc(100vw-2rem)]">
           <AlertDescription className="flex items-center gap-2 text-xs whitespace-normal sm:text-sm">
             <svg
+              aria-hidden="true"
               className="size-4 shrink-0 animate-spin"
               xmlns="http://www.w3.org/2000/svg"
               fill="none"

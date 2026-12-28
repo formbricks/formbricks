@@ -1,3 +1,6 @@
+/** Narrow only the container. Each element still needs its own check. */
+export const isUnknownArray: (value: unknown) => value is unknown[] = Array.isArray;
+
 export const capitalize = (value: string): string => {
   if (!value) return "";
 

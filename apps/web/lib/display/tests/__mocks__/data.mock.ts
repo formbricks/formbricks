@@ -15,6 +15,8 @@ const createMockDisplay = (overrides: Partial<Display> = {}): Display => ({
   surveyId: mockSurveyId,
   contactId: null,
   creativeId: null,
+  distributionId: null,
+  source: null,
   ...overrides,
 });
 

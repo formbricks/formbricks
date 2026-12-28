@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { OrganizationAccessType } from "@formbricks/types/api-key";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
 import { responses } from "@/modules/api/v2/lib/response";
 import { handleApiError } from "@/modules/api/v2/lib/utils";
@@ -107,7 +108,7 @@ export const DELETE = async (
           oldTeamData = oldTeamResult.data;
         }
       } catch (error) {
-        logger.error(`Failed to fetch old team data for audit log: ${JSON.stringify(error)}`);
+        logger.error({ err: loggableError(error) }, "Failed to fetch old team data for audit log");
       }
 
       const team = await deleteTeam(params.organizationId, params.teamId);
@@ -179,7 +180,7 @@ export const PUT = (
           oldTeamData = oldTeamResult.data;
         }
       } catch (error) {
-        logger.error(`Failed to fetch old team data for audit log: ${JSON.stringify(error)}`);
+        logger.error({ err: loggableError(error) }, "Failed to fetch old team data for audit log");
       }
 
       const team = await updateTeam(params.organizationId, params.teamId, body);

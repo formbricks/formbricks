@@ -15,14 +15,16 @@ import { deleteSegment, updateSegment } from "@/modules/ee/contacts/segments/lib
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmDeleteSegmentModal } from "@/modules/ui/components/confirm-delete-segment-modal";
 import { Input } from "@/modules/ui/components/input";
+import type { TSegmentToEdit } from "../hooks/use-segment-to-edit";
 import { AddFilterModal } from "./add-filter-modal";
+import { CreateSegmentModal } from "./create-segment-modal";
 import { TSegmentActivitySummary } from "./segment-activity-utils";
 import { SegmentEditor } from "./segment-editor";
 
 interface TSegmentSettingsTabProps {
   readonly activitySummary: TSegmentActivitySummary;
   readonly setOpen: (open: boolean) => void;
-  readonly initialSegment: TSegmentWithSurveyRefs;
+  readonly initialSegment: TSegmentToEdit;
   readonly segments: TSegment[];
   readonly contactAttributeKeys: TContactAttributeKey[];
   readonly isReadOnly: boolean;
@@ -35,9 +37,10 @@ export function SegmentSettings({
   setOpen,
   contactAttributeKeys,
   segments,
-  isReadOnly,
+  isReadOnly: workspaceReadOnly,
   workspaceId,
 }: TSegmentSettingsTabProps) {
+  const isReadOnly = workspaceReadOnly || !initialSegment.canEdit;
   const router = useRouter();
   const { t } = useTranslation();
   const [addFilterModalOpen, setAddFilterModalOpen] = useState(false);
@@ -196,17 +199,18 @@ export function SegmentSettings({
                 viewOnly={isReadOnly}
               />
 
-              <div>
-                <Button
-                  onClick={() => {
-                    setAddFilterModalOpen(true);
-                  }}
-                  size="sm"
-                  disabled={isReadOnly}
-                  variant="secondary">
-                  {t("common.add_filter")}
-                </Button>
-              </div>
+              {!isReadOnly && (
+                <div>
+                  <Button
+                    onClick={() => {
+                      setAddFilterModalOpen(true);
+                    }}
+                    size="sm"
+                    variant="secondary">
+                    {t("common.add_filter")}
+                  </Button>
+                </div>
+              )}
 
               <AddFilterModal
                 contactAttributeKeys={contactAttributeKeys}
@@ -220,6 +224,19 @@ export function SegmentSettings({
             </div>
           </div>
           <div className="flex w-full items-center justify-between pt-4">
+            {!workspaceReadOnly && !initialSegment.canEdit && (
+              <div className="flex w-full items-center justify-between gap-4">
+                <p className="text-sm text-slate-600">
+                  {t("workspace.segments.segment_targets_unwritable_surveys")}
+                </p>
+                <CreateSegmentModal
+                  contactAttributeKeys={contactAttributeKeys}
+                  segments={segments}
+                  workspaceId={workspaceId}
+                  copyFrom={initialSegment}
+                />
+              </div>
+            )}
             {!isReadOnly && (
               <>
                 <Button

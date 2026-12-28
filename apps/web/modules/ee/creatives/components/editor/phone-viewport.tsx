@@ -37,7 +37,7 @@ export const PhoneViewport = ({ children, isDark }: Readonly<{ children: ReactNo
 
   useLayoutEffect(() => {
     const area = areaRef.current;
-    if (!area) return;
+    if (!area) return undefined;
     const fit = () => setScale(getPhoneScale({ width: area.clientWidth, height: area.clientHeight }));
     fit();
     const observer = new ResizeObserver(fit);

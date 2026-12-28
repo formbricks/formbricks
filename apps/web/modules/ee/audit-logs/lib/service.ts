@@ -1,4 +1,5 @@
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { type TAuditLogEvent, ZAuditLogEventSchema } from "@/modules/ee/audit-logs/types/audit-log";
 
 const validateEvent = (event: TAuditLogEvent): void => {
@@ -8,7 +9,7 @@ const validateEvent = (event: TAuditLogEvent): void => {
   }
 };
 
-export const logAuditEvent = async (event: TAuditLogEvent): Promise<void> => {
+export const logAuditEvent = (event: TAuditLogEvent): void => {
   try {
     validateEvent(event);
     // Scalar aliases remain directly searchable across log transports without flattening nested fields.
@@ -22,6 +23,6 @@ export const logAuditEvent = async (event: TAuditLogEvent): Promise<void> => {
   } catch (error) {
     // Log error to application logger but don't throw
     // This ensures audit logging failures don't break the application
-    logger.error(error, "Failed to log audit event");
+    logger.error(loggableError(error), "Failed to log audit event");
   }
 };

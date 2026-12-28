@@ -29,3 +29,20 @@ describe("ZDisplayCreateInput", () => {
     expect(parsed.data?.creativeId).toBeUndefined();
   });
 });
+
+describe("ZDisplayCreateInput source", () => {
+  test("keeps the link's source, trimmed", () => {
+    expect(ZDisplayCreateInput.parse({ ...body, source: " linkedin " }).source).toBe("linkedin");
+  });
+
+  test.each([
+    ["one longer than 100 characters", "a".repeat(101)],
+    ["an empty string", "  "],
+    ["a number", 42],
+  ])("drops %s, so the display is still created", (_label, source) => {
+    const parsed = ZDisplayCreateInput.safeParse({ ...body, source });
+
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.source).toBeUndefined();
+  });
+});

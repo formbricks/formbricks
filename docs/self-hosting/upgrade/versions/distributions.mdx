@@ -1,0 +1,26 @@
+---
+title: "6.4: Survey invites need a distribution"
+description: "What to change in scripts, workflows and MCP clients that make survey invites when you upgrade to 6.4."
+icon: "share-nodes"
+---
+
+**Applies to:** the upgrade to 6.4, if you make survey invites through API v3, MCP or a workflow. API v3 and MCP
+are in private beta, so this change ships without a major release.
+
+In 6.4 a link survey is shared through [distributions](/surveys/link-surveys/distributions), and every survey
+invite belongs to one of the survey's Links.
+
+## What to do
+
+- **API v3 and MCP:** send `distributionId` with every call that makes invites. Without it the call answers `400`.
+  List a survey's distributions with `GET /api/v3/surveys/{surveyId}/distributions`. The one with
+  `isSurveyLink: true` is the survey's own link. See
+  [invite links](/surveys/link-surveys/invite-links).
+- **Workflows with a Create invite step:** steps saved before the upgrade keep running, and their invites go to the
+  Survey link. Before you enable a changed version of such a workflow, pick a Link in the step.
+
+## What you don't need to do
+
+- Invites you already sent keep working. The migration moves them to the Survey link.
+- Links, single-use links, personal links, pretty URLs and embeds you already shared keep working. See
+  [links you shared before](/surveys/link-surveys/distributions#links-you-shared-before).

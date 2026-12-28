@@ -18,25 +18,26 @@ Formbricks Cloud is architected as a true multi-tenant system where each organiz
 
 ```mermaid
 graph TD
+    Organization[Organization] --> Directory1[Contact Directory]
+    Directory1 --> Contact1[Contacts]
+    Directory1 --> Segment1[Segments]
+    Workspace1 -. linked .-> Directory1
+    Workspace2 -. linked .-> Directory1
     Organization[Organization] --> Workspace1[Workspace 1]
     Organization --> Workspace2[Workspace 2]
     Organization --> WorkspaceN[Workspace n]
 
     Workspace1 --> Survey1[Surveys]
-    Workspace1 --> Contact1[Contacts]
     Workspace1 --> Action1[Action Classes]
     Workspace1 --> ApiKeyScope1[API Key Scopes]
     Workspace1 --> Webhook1[Webhooks]
     Workspace1 --> Integration1[Integrations]
-    Workspace1 --> Segment1[Segments]
 
     Workspace2 --> Survey2[Surveys]
-    Workspace2 --> Contact2[Contacts]
     Workspace2 --> Action2[Action Classes]
     Workspace2 --> ApiKeyScope2[API Key Scopes]
     Workspace2 --> Webhook2[Webhooks]
     Workspace2 --> Integration2[Integrations]
-    Workspace2 --> Segment2[Segments]
 ```
 
 The multi-tenant architecture in Formbricks Cloud is built around three key levels of isolation:
@@ -52,6 +53,7 @@ The multi-tenant architecture in Formbricks Cloud is built around three key leve
   - Manager: Can manage members and billing
   - Member: Basic access to organization resources
   - Billing: Access to billing information only
+  - Dashboard Viewer: Can only view the dashboards their teams have access to
 - Billing and subscription management occurs at the organization level
 
 ### 2. Workspace-Level Isolation
@@ -61,12 +63,11 @@ Within each organization, further isolation is maintained through Workspaces:
 - Organizations can have multiple Workspaces to separate different applications or product lines
 - Complete separation of resources between Workspaces:
   - Surveys and responses
-  - Contacts and attributes
   - Action classes and triggers
   - API key scopes and integrations
   - Webhooks and notifications
-  - Segments and targeting rules
-- Workspace-specific configuration, branding, and style settings
+- Contacts, their attributes and segments live in a [contact directory](/platform/features/contact-directories) of the organization. A Workspace links to at most one directory, and Workspaces linked to the same one share its contacts
+- Workspace-specific configuration. Themes come from the organization's [brand kits](/platform/features/styling-theme), and each Workspace has a default kit
 - Language settings and customizations are Workspace-specific
 
 ### 3. Team-Based Access Isolation
@@ -88,12 +89,12 @@ Formbricks ensures data security in its multi-tenant Workspace model through:
 
 - **Authentication Boundaries**: 
   - Role-based access control (RBAC)
-  - Session management per organization
+  - Revocable sessions per user
   - Multi-factor authentication support
 
 - **API Access Control**: 
   - API keys are scoped to specific Workspaces
-  - Rate limiting per organization
+  - Rate limiting per API key, user or IP address
   - Request validation and sanitization
 
 - **Resource Quotas**: 

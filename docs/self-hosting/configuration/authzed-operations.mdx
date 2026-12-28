@@ -4,7 +4,7 @@ description: "Configure, monitor, back up, and repair the SpiceDB authorization 
 icon: "shield-halved"
 ---
 
-Formbricks uses [SpiceDB](https://authzed.com/docs/spicedb), maintained by AuthZed, to store a relationship
+Formbricks uses [SpiceDB](https://authzed.com/docs/spicedb/getting-started/discovering-spicedb), maintained by AuthZed, to store a relationship
 graph for authorization. PostgreSQL remains the source of truth. Formbricks projects membership, team,
 workspace, and API-key changes into SpiceDB after their PostgreSQL transaction commits. Existing environment
 variables and operator commands keep the `AUTHZED_` prefix for compatibility.
@@ -55,7 +55,7 @@ There is no browser health or administration page. Use the release-matched opera
 | `AUTHZED_CONSISTENCY`        | Authorization read consistency                                        | `fully_consistent`                                  |
 | `AUTHZED_DATABASE_PASSWORD`  | Password for bundled Docker's dedicated `spicedb` PostgreSQL role     | No default in bundled mode                          |
 | `SPICEDB_DATASTORE_CONN_URI` | Full PostgreSQL URI for external Docker SpiceDB migration and runtime | Required with the external Compose override         |
-| `SPICEDB_IMAGE_REF`          | Reviewed override used by both Docker migration and server services   | `authzed/spicedb:v1.57.1`                           |
+| `SPICEDB_IMAGE_REF`          | Reviewed override used by both Docker migration and server services   | `authzed/spicedb:v1.58.0`                           |
 
 `AUTHZED_ENABLED` and `AUTHZED_INSECURE` accept `true`, `false`, `1`, and `0`. The endpoint must contain an
 explicit port and no scheme, path, query, credentials, or whitespace. Examples include `spicedb:50051`,
@@ -621,7 +621,8 @@ formbricks-authzed backfill --scope=survey --apply --mark-ready
 ```
 
 To pause visibility mutations and use PostgreSQL policy plus workspace authorization while repairing the
-graph, clear the marker. Stored restrictions remain enforced:
+graph, clear the marker. Stored restrictions remain enforced, and collaborators can't open Restricted surveys
+shared with them until you mark the scope ready again:
 
 ```bash
 formbricks-authzed backfill --scope=survey --clear-ready
@@ -717,6 +718,7 @@ signals are:
 | `formbricks_authzed_projection_outbox_oldest_pending_age_seconds`         | Age of the oldest pending event                                  |
 | `formbricks_authzed_projection_outbox_last_drain_timestamp_seconds`       | Unix time at which the last outbox delivery run completed        |
 | `formbricks_authzed_projection_outbox_status_last_read_timestamp_seconds` | Unix time at which the outbox status was last read               |
+| `formbricks_authzed_survey_list_predicate_mismatches_total` | Survey list rows the database allowed but SpiceDB denied; should stay at zero |
 | `formbricks_authzed_reconciliation_audit_total`                           | Scheduled audit outcomes                                         |
 | `formbricks_authzed_reconciliation_drift_total`                           | Attributable drift and failures observed by scheduled audits     |
 | `formbricks_authzed_reconciliation_repair_total`                          | Repaired and failed attributable relationship repair results     |

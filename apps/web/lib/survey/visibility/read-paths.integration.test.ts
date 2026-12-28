@@ -17,17 +17,18 @@ import { getTagsOnResponsesCount } from "@/lib/tagOnResponse/service";
 import { getResponses as getV2Responses } from "@/modules/api/v2/management/responses/lib/response";
 import { getContactActivityPage } from "@/modules/ee/contacts/[contactId]/lib/activity-page";
 import { getSurveysWithSlugsByOrganizationId } from "@/modules/survey/lib/slug";
-import { getUserVisibleSurveyWhere } from "./actor-context";
+import { getUserVisibleSurveyWhere, getUserWritableSurveyWhere } from "./actor-context";
 import { API_KEY_SURVEY_ACTOR, canApiKeyReachSurveyResource, getApiKeyVisibleSurveyWhere } from "./api-key";
 
 /**
  * ENG-3282, Gate E: the read paths outside `/api/v3/surveys` against a real PostgreSQL and SpiceDB.
- * Four principals — the survey's owner, an organization manager, a plain read member and a manage-level
- * API key — over one workspace-visible and one restricted survey, each with a tagged response from the
+ * Five principals — the survey's owner, an organization manager, a collaborator, a plain read member and a
+ * manage-level API key — over one workspace-visible and one restricted survey, each with a tagged response from the
  * same contact. Clearing readiness must preserve the same visibility restrictions on every path.
  */
 const ids = {
   apiKey: "",
+  collaborator: "",
   contact: "",
   manager: "",
   member: "",
@@ -73,6 +74,7 @@ beforeAll(async () => {
   ids.owner = await makeUser("owner", "member", "readWrite");
   ids.member = await makeUser("member", "member", "read");
   ids.manager = await makeUser("manager", "manager");
+  ids.collaborator = await makeUser("collaborator", "member", "read");
 
   const apiKey = await prisma.apiKey.create({
     data: { hashedKey: "read-paths-hash", label: "key", organizationId: organization.id },
@@ -106,6 +108,15 @@ beforeAll(async () => {
   ids.visibleSurvey = await survey("Visible", "workspace");
   ids.privateSurvey = await survey("Restricted", "restricted");
 
+  await prisma.surveyUserCollaborator.create({
+    data: {
+      permission: "read",
+      surveyId: ids.privateSurvey,
+      userId: ids.collaborator,
+      workspaceId,
+    },
+  });
+
   await synchronizeAuthzedIntegrationFixture();
 }, 120_000);
 
@@ -117,7 +128,7 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
   beforeAll(() => setMarker(ready));
 
   test("v1 and v2 management: an API key lists, counts and reaches workspace-visible surveys only", async () => {
-    const where = await getApiKeyVisibleSurveyWhere();
+    const where = getApiKeyVisibleSurveyWhere();
 
     expect(idsOf(await getV1Surveys([ids.workspace], 100, 0, where))).toEqual([ids.visibleSurvey]);
     expect(surveyIdsOf(await getResponsesByWorkspaceIds([ids.workspace], 100, 0, where))).toEqual([
@@ -142,12 +153,14 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
   });
 
   test.each([
-    ["owner", () => ids.owner, true],
-    ["organization manager", () => ids.manager, true],
-    ["read member", () => ids.member, false],
+    ["owner", () => ids.owner, true, true],
+    ["organization manager", () => ids.manager, true, true],
+    // Without a ready graph `can()` can't tell who collaborates, so the lists leave them out too.
+    ["collaborator", () => ids.collaborator, ready, false],
+    ["read member", () => ids.member, false, false],
   ] as const)(
     "pickers, slugs, contact activity and counts, and tag counts for the %s",
-    async (_label, userId, seesPrivate) => {
+    async (_label, userId, seesPrivate, writesPrivate) => {
       const where = await getUserVisibleSurveyWhere(userId(), ids.organization);
       const expected = seesPrivate ? bothSurveys() : [ids.visibleSurvey];
 
@@ -158,11 +171,15 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
         contactId: ids.contact,
         workspaceId: ids.workspace,
         visibleSurveyWhere: where,
+        writableSurveyWhere: await getUserWritableSurveyWhere(userId(), ids.organization),
         order: "desc",
         after: null,
       });
       expect(surveyIdsOf(activity.responses)).toEqual(expected);
       expect(surveyIdsOf(activity.displays)).toEqual(expected);
+      expect(activity.writableSurveyIds.toSorted()).toEqual(
+        writesPrivate ? bothSurveys() : [ids.visibleSurvey]
+      );
       // ENG-7961: the contact page loads only the surveys its activity references, still filtered by visibility.
       expect(idsOf(await getSurveysByIds(ids.workspace, bothSurveys(), where))).toEqual(expected);
       // ENG-7963: the contact page's counts skip a response or display on a survey the viewer can't see.

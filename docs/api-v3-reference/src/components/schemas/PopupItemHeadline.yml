@@ -1,0 +1,18 @@
+type: object
+description: A headline, plain text on one line.
+required:
+  - id
+  - type
+  - text
+properties:
+  id:
+    type: string
+    minLength: 1
+    maxLength: 64
+  type:
+    type: string
+    enum:
+      - headline
+  text:
+    $ref: ./CreativeText.yml
+additionalProperties: false

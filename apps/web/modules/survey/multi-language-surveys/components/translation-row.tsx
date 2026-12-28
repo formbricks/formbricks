@@ -54,7 +54,7 @@ export const TranslationRow = ({
   onChange,
   localSurvey,
   languageCode,
-  disabled,
+  disabled = false,
   locked,
   onUnlock,
 }: TranslationRowProps) => {

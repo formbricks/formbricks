@@ -220,6 +220,11 @@ describe("writeExcelExport", () => {
     ]);
   });
 
+  test("rejects an unknown survey status instead of leaving the status cell blank", () => {
+    const survey = { ...SURVEY, status: "retired" as TSurvey["status"] };
+    expect(() => export_(survey)).toThrow("Unhandled survey status");
+  });
+
   test("states what the survey is on a Survey sheet, one property per row, naming no one", () => {
     const workbook = readBack(
       writeExcelExport({

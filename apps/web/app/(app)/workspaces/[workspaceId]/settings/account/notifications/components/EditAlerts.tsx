@@ -16,8 +16,6 @@ import { NotificationSwitch } from "./NotificationSwitch";
 
 interface EditAlertsProps {
   memberships: Membership[];
-  autoDisableNotificationType: string;
-  autoDisableNotificationElementId: string;
 }
 
 /**
@@ -27,13 +25,9 @@ interface EditAlertsProps {
 const getAlertColumns = ({
   t,
   notificationSettings,
-  autoDisableNotificationType,
-  autoDisableNotificationElementId,
 }: Readonly<{
   t: TFunction;
   notificationSettings: TUserNotificationSettings;
-  autoDisableNotificationType: string;
-  autoDisableNotificationElementId: string;
 }>): TSettingsTableColumn<TAlertRow>[] => [
   {
     id: "survey",
@@ -78,19 +72,13 @@ const getAlertColumns = ({
           surveyOrWorkspaceOrOrganizationId={row.surveyId}
           notificationSettings={notificationSettings}
           notificationType={"alert"}
-          autoDisableNotificationType={autoDisableNotificationType}
-          autoDisableNotificationElementId={autoDisableNotificationElementId}
         />
       </div>
     ),
   },
 ];
 
-export const EditAlerts = ({
-  memberships,
-  autoDisableNotificationType,
-  autoDisableNotificationElementId,
-}: Readonly<EditAlertsProps>) => {
+export const EditAlerts = ({ memberships }: Readonly<EditAlertsProps>) => {
   const { t } = useTranslation();
   // Filled on the server by the page, so this is never empty on first render.
   const { data: notificationSettings } = useNotificationSettings();
@@ -103,8 +91,6 @@ export const EditAlerts = ({
   const columns = getAlertColumns({
     t,
     notificationSettings,
-    autoDisableNotificationType,
-    autoDisableNotificationElementId,
   });
 
   return (
@@ -130,8 +116,6 @@ export const EditAlerts = ({
                   surveyOrWorkspaceOrOrganizationId={membership.organization.id}
                   notificationSettings={notificationSettings}
                   notificationType={"unsubscribedOrganizationIds"}
-                  autoDisableNotificationType={autoDisableNotificationType}
-                  autoDisableNotificationElementId={autoDisableNotificationElementId}
                 />
               </div>
             </div>

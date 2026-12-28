@@ -68,11 +68,15 @@ export const getUserByEmail = reactCache(async (email: string): Promise<TUser | 
 });
 
 // function to update a user's user
-export const updateUser = async (personId: string, data: TUserUpdateInput): Promise<TUser> => {
+export const updateUser = async (
+  personId: string,
+  data: TUserUpdateInput,
+  tx: Prisma.TransactionClient = prisma
+): Promise<TUser> => {
   validateInputs([personId, ZId], [data, ZUserUpdateInput.partial()]);
 
   try {
-    const updatedUser = await prisma.user.update({
+    const updatedUser = await tx.user.update({
       where: {
         id: personId,
       },

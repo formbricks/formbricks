@@ -37,12 +37,14 @@ const fetchPages = async (config: TIntegrationNotionConfig) =>
       }),
       signal,
     });
-    const body: { results: TIntegrationNotionDatabase[] } = await res.json();
+    const body = (await res.json()) as { results?: TIntegrationNotionDatabase[] };
     return body.results;
   });
 
-export const getNotionDatabases = async (workspaceId: string): Promise<TIntegrationNotionDatabase[]> => {
-  let results: TIntegrationNotionDatabase[] = [];
+export const getNotionDatabases = async (
+  workspaceId: string
+): Promise<TIntegrationNotionDatabase[] | undefined> => {
+  let results: TIntegrationNotionDatabase[] | undefined = [];
   const notionIntegration = await getIntegrationByType(workspaceId, "notion");
   if (notionIntegration && notionIntegration.config?.key.bot_id) {
     results = await fetchPages(notionIntegration.config);
@@ -55,7 +57,7 @@ export const writeData = async (
   properties: Record<string, unknown>,
   config: TIntegrationNotionConfig
 ) => {
-  await withNotionDeadline((signal) =>
+  const res = await withNotionDeadline((signal) =>
     fetch(`https://api.notion.com/v1/pages`, {
       headers: getHeaders(config),
       method: "POST",
@@ -68,6 +70,8 @@ export const writeData = async (
       signal,
     })
   );
+  // Status only: Notion's error body can echo the response values being written.
+  if (!res.ok) throw new Error(`Notion rejected the page with status ${res.status}`);
 };
 
 const getHeaders = (config: TIntegrationNotionConfig) => {

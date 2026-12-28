@@ -12,6 +12,7 @@ import { responses } from "@/app/lib/api/response";
 import { hashSha256, isApiKeyLookupHashMatch, parseApiKeyV2 } from "@/lib/crypto";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import { touchApiKeyLastUsed } from "@/modules/organization/settings/api-keys/lib/api-key-usage";
 
 const ALLOWED_PERMISSIONS = ["manage", "read", "write"] as const;
 
@@ -129,13 +130,6 @@ const checkApiKeyRateLimit = async (request: NextRequest, apiKeyId: string): Pro
   return null;
 };
 
-const updateApiKeyUsage = async (apiKeyId: string) => {
-  await prisma.apiKey.update({
-    where: { id: apiKeyId },
-    data: { lastUsedAt: new Date() },
-  });
-};
-
 const buildWorkspaceResponse = (apiKeyData: ApiKeyData) => {
   const workspace = apiKeyData.apiKeyWorkspaces[0].workspace;
   return Response.json({
@@ -173,12 +167,7 @@ const handleApiKeyAuthentication = async (request: NextRequest, apiKey: string) 
     return responses.notAuthenticatedResponse();
   }
 
-  if (!apiKeyData.lastUsedAt || apiKeyData.lastUsedAt <= new Date(Date.now() - 1000 * 30)) {
-    // Fire-and-forget: update lastUsedAt in the background without blocking the response
-    updateApiKeyUsage(apiKeyData.id).catch((error) => {
-      console.error("Failed to update API key usage:", error);
-    });
-  }
+  touchApiKeyLastUsed(apiKeyData);
 
   const rateLimitError = await checkApiKeyRateLimit(request, apiKeyData.id);
   if (rateLimitError) return rateLimitError;

@@ -1,0 +1,41 @@
+type: object
+description: >-
+  What to change; a field left out stays as it is, and `shareCard` is replaced as a whole. Changes to an
+  active distribution apply to its link at once. The type and the status don't change here: the status
+  moves through the publish, pause, resume, archive and unarchive actions.
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 100
+  access:
+    $ref: ./DistributionAccess.yml
+  pin:
+    type:
+      - string
+      - "null"
+    pattern: ^[0-9]{4}$
+  isVerifyEmailEnabled:
+    type: boolean
+  recaptcha:
+    anyOf:
+      - $ref: ./DistributionRecaptcha.yml
+      - type: "null"
+  shareCard:
+    $ref: ./DistributionShareCard.yml
+  slug:
+    type:
+      - string
+      - "null"
+    minLength: 1
+    maxLength: 100
+    pattern: ^[a-z0-9-]+$
+  expectedUpdatedAt:
+    type: string
+    format: date-time
+    description: >-
+      Optimistic-concurrency precondition: the distribution's `updatedAt` from your last read. The change
+      is applied only if the distribution hasn't changed since; otherwise nothing is written and the
+      request answers **409** `conflict`. Omit it to apply the change to the distribution as it is stored
+      when the request runs.
+additionalProperties: false

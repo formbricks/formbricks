@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
-import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SAME_ORIGIN_HEADERS, readJson } from "@/app/api/v3/lib/test-utils";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { DELETE } from "./route";
 
@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   getMembershipsByUserId: vi.fn(),
   deleteMembership: vi.fn(),
   getIsMultiOrgEnabled: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
 }));
 
 vi.mock("@formbricks/database", () => ({ prisma: {} }));
@@ -66,7 +66,7 @@ const memberAs = (role: string | null) =>
 const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
 const stateMutationSpent = () =>
   mocks.applyRateLimit.mock.calls.some(([config]) => config === rateLimitConfigs.actions.stateMutation);
-const detail = async (response: Response) => (await response.json()).detail;
+const detail = async (response: Response) => (await readJson(response)).detail;
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -6,6 +6,7 @@ import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { applyIPRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import { noContentResponse, problemUnprocessableContent } from "@/app/api/v3/lib/response";
 import { InvalidEmailChangeTokenError, verifyEmailChangeToken } from "@/lib/jwt";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { updateBrevoCustomer } from "@/modules/auth/lib/brevo";
 import { getUser, updateUser } from "@/modules/auth/lib/user";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -36,7 +37,7 @@ export async function verifyEmailChangeOperation({
   } catch (error) {
     // A bad or stale link is the caller's problem; a missing key or a database failure is ours.
     if (!(error instanceof JsonWebTokenError || error instanceof InvalidEmailChangeTokenError)) throw error;
-    logger.warn({ err: error }, "Email change token refused");
+    logger.warn({ err: loggableError(error) }, "Email change token refused");
     return problemUnprocessableContent(requestId, "The confirmation link is invalid or has expired.", {
       instance,
       details: { reason: "invalid_or_expired" },

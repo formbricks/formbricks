@@ -1,6 +1,7 @@
 import { NONE_OPTION_ID, OTHER_OPTION_ID } from "./codes";
 import { collectElementPositions, indexPositionsById } from "./element-positions";
 import type { TConditionGroup } from "./logic";
+import { findRootWithCompression } from "./parent-map";
 import { getOptionListKeys } from "./show-if";
 
 /**
@@ -267,18 +268,41 @@ export const getCopiedOptionsIssues = (blocks: readonly unknown[]): TCopiedOptio
   return issues;
 };
 
+/** Root of a copy group, compressing the path (ENG-7864). */
+const findCopyGroupRoot = (parent: Map<string, string>, id: string): string =>
+  findRootWithCompression(parent, id, (node) => parent.get(node) === node);
+
+/** Joins two copy groups, attaching the smaller tree under the larger one (ENG-7864). */
+const unionCopyGroups = (
+  parent: Map<string, string>,
+  size: Map<string, number>,
+  a: string,
+  b: string
+): void => {
+  if (a === b) return;
+  const sizeA = size.get(a) ?? 1;
+  const sizeB = size.get(b) ?? 1;
+  if (sizeA <= sizeB) {
+    parent.set(a, b);
+    size.set(b, sizeA + sizeB);
+  } else {
+    parent.set(b, a);
+    size.set(a, sizeA + sizeB);
+  }
+};
+
 /**
  * For codes (ENG-4024): every question linked by copying, grouped. Questions in one group share their
  * answer codes: a copy carries the source's code, and a fixed option anywhere in the group takes a
  * code no question of the group uses. Keyed by element id; questions in no link are left out.
+ *
+ * Union by size with path compression (ENG-7864): validation refuses a later-source link, but a draft
+ * save fills codes before validation and can pass a chain of later sources here. A bare union-find
+ * turns that chain into one long tree and the final lookup becomes quadratic.
  */
 export const getCopyGroups = (blocks: readonly unknown[]): Map<string, string> => {
   const parent = new Map<string, string>();
-  const find = (id: string): string => {
-    let root = id;
-    while (parent.has(root) && parent.get(root) !== root) root = parent.get(root) as string;
-    return root;
-  };
+  const size = new Map<string, number>();
   const elements = collectElementPositions(blocks);
   const ids = new Set(elements.map(({ element }) => element.id).filter((id) => typeof id === "string"));
 
@@ -286,13 +310,15 @@ export const getCopyGroups = (blocks: readonly unknown[]): Map<string, string> =
     const sourceId = element.optionsCopiedFrom;
     if (typeof element.id !== "string" || typeof sourceId !== "string" || !ids.has(sourceId)) continue;
     if (!canHaveCopiedOptions(String(element.type))) continue;
-    for (const id of [element.id, sourceId]) if (!parent.has(id)) parent.set(id, id);
-    const a = find(element.id);
-    const b = find(sourceId);
-    if (a !== b) parent.set(a, b);
+    for (const id of [element.id, sourceId]) {
+      if (parent.has(id)) continue;
+      parent.set(id, id);
+      size.set(id, 1);
+    }
+    unionCopyGroups(parent, size, findCopyGroupRoot(parent, element.id), findCopyGroupRoot(parent, sourceId));
   }
 
   const groups = new Map<string, string>();
-  for (const id of parent.keys()) groups.set(id, find(id));
+  for (const id of parent.keys()) groups.set(id, findCopyGroupRoot(parent, id));
   return groups;
 };

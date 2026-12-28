@@ -20,9 +20,9 @@ Start here. Add segments, more channels or dashboards once this routine runs on 
 
 ## 1. Start from the template
 
-Open **Surveys**, click **New Survey** and search for **NPS**. Click the **NPS Survey** card, then **Use this template**.
+Open **Surveys**, click **New survey** and search for **NPS**. Click the **NPS survey** card, then **Use this template**.
 
-![The NPS Survey template in the template picker, with the 0 to 10 scale in the preview](/images/surveys/best-practices/nps-program/template.webp)
+![The NPS survey template in the template picker, with the 0 to 10 scale in the preview](/images/surveys/best-practices/nps-program/template.webp)
 
 Keep the first question as it is: *How likely are you to recommend [your workspace] to a friend or colleague?* Published NPS benchmarks use this wording. If you change it, you can no longer compare your number with them, or with your own earlier rounds.
 
@@ -71,9 +71,7 @@ The values arrive in the survey link, for example `?customer_id=C-10482&plan=Gro
 
 ## 5. Send it on a fixed rhythm
 
-Click **Activate**, then **Distribute**. Copy the survey link from **Anonymous links**.
-
-![The Distribute dialog with the survey's link, Copy and Preview buttons](/images/surveys/best-practices/nps-program/share-link.webp)
+Click **Activate**. You land on the survey's **Distributions** tab: click the **Survey link** and then **Copy**.
 
 Paste the link into an email from your own email or CRM tool, and add the two fields with that tool's merge tags, for example `https://app.formbricks.com/s/<survey-id>?customer_id={{id}}&plan={{plan}}`. See [Data Prefilling](/surveys/link-surveys/data-prefilling) for passing values in a link.
 
@@ -86,9 +84,9 @@ Three rules keep the numbers comparable from one round to the next:
 Keep the survey running. You can reuse the same link every quarter and compare rounds by date.
 
 <Tip>
-  Prefer to ask inside your product? Distribute the survey as **Dynamic (Pop-up)** instead. Recontact
+  Prefer to ask inside your product? Distribute the survey as **Dynamic (pop-up)** instead. Recontact
   Options have no time window, so target a segment of users who *have not seen* this survey within 3
-  months, and set **Settings → Display & Recontact** to **Keep showing while conditions match**. See
+  months, and set **Settings → Display & recontact** to **Keep showing while conditions match**. See
   [Interaction-based Segments](/surveys/website-app-surveys/survey-display-logic#primary-use-case-a-true-per-survey-cooldown-period).
   Pick one channel and stay with it.
 </Tip>
@@ -115,7 +113,7 @@ Read every reason and group them into a few themes, such as support speed, perfo
 A detractor who gets a personal reply within days often changes their mind. One who hears nothing usually doesn't. Let Formbricks tell your team as soon as one answers.
 
 <Note>
-  Workflows are in Beta and part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite). Without them,
+  Workflows are in Beta and part of the [Experience Suite](https://formbricks.com/pricing). Without them,
   send new responses to a channel with the [Slack integration](/platform/features/integrations/slack), or
   check the Detractors filter every few days.
 </Note>
@@ -124,9 +122,9 @@ Open **Workflows**, click **New workflow** and name it, for example *Alert CS ab
 
 ![The Response completed trigger set to the NPS survey and only the Thank you for being honest ending](/images/surveys/best-practices/nps-program/workflow-trigger.webp)
 
-Add a **Send email** action. Send it to the person who owns the follow-up, write a short subject and body, and turn on **Include response data** so the email includes the score, the reason and the customer ID.
+Add a **Send email** action. Send it to the person who owns the follow-up, write a short subject and body, and turn on **Include response data** so the email includes the score and the reason. Then turn on **Include Embedded Data** below it to add the customer ID and plan.
 
-![The Send email action: recipient, subject, body and Include response data turned on](/images/surveys/best-practices/nps-program/workflow-email.webp)
+![The Send email action: recipient, subject, body, and Include response data and Include Embedded Data turned on](/images/surveys/best-practices/nps-program/workflow-email.webp)
 
 Open the status menu and click **Enable**. See [Build a workflow](/workflows/build) for every option.
 

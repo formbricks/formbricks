@@ -41,6 +41,7 @@ const ZRawQuery = z.object({
   [FILTER_TYPE]: z.array(zCreativeType).optional(),
   [FILTER_DISPLAY_STATUS]: z.array(zCreativeDisplayStatus).optional(),
   surveyId: generated.surveyId,
+  popupId: generated.popupId,
   sortBy: generated.sortBy,
 });
 
@@ -116,6 +117,7 @@ export type TV3CreativesListQuery = {
   types?: TCreativeType[];
   displayStatuses?: TCreativeDisplayStatus[];
   surveyId?: string;
+  popupId?: string;
   /** Mints the cursor for the page that follows `row`. */
   nextCursor: (row: { id: string; name: string; createdAt: Date; updatedAt: Date }) => string;
 };
@@ -149,6 +151,7 @@ export const parseV3CreativesListQuery = (searchParams: URLSearchParams): TV3Cre
     [FILTER_TYPE]: multi(FILTER_TYPE),
     [FILTER_DISPLAY_STATUS]: multi(FILTER_DISPLAY_STATUS),
     surveyId: searchParams.get("surveyId") ?? undefined,
+    popupId: searchParams.get("popupId") ?? undefined,
     sortBy: readTrimmedQueryParam(searchParams, "sortBy"),
   });
   if (!parsed.success) {
@@ -168,6 +171,7 @@ export const parseV3CreativesListQuery = (searchParams: URLSearchParams): TV3Cre
     types: raw[FILTER_TYPE],
     displayStatuses: raw[FILTER_DISPLAY_STATUS],
     surveyId: raw.surveyId,
+    popupId: raw.popupId,
   };
   const fp = computeFilterFingerprint(filters);
 

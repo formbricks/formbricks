@@ -8,6 +8,7 @@ import {
   UNSUPPORTED_FEEDBACK_SOURCE_ELEMENT_TYPES,
   ZHubFieldType,
 } from "@formbricks/types/feedback-source";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import {
   CSV_REQUIRED_UI_FIELDS,
   CSV_TARGET_FIELDS,
@@ -16,6 +17,7 @@ import {
   TFieldMapping,
   TSourceField,
   TUnifySurvey,
+  TUnifySurveyElement,
 } from "./types";
 
 export const getDismissedStorageKey = (workspaceId: string) => `${workspaceId}-dismissedFeedbackSuggestions`;
@@ -33,11 +35,19 @@ export const getSuggestedSurveys = (
   return surveys.filter((survey) => !connectedSurveyIdSet.has(survey.id) && survey.status !== "draft");
 };
 
-/** Survey element ids that can be mapped to a feedback source (drops unsupported question types). */
+const isFormField = (element: TUnifySurveyElement): boolean =>
+  element.type === TSurveyElementTypeEnum.FormFields;
+
+/**
+ * The questions ticked when a survey is picked: every mappable one (unsupported types are dropped) except
+ * form fields, which hold names and emails and are sent only when somebody ticks them.
+ */
 export const getSelectableQuestionIds = (survey: TUnifySurvey): string[] =>
   survey.elements
     .filter(
-      (element) => !(UNSUPPORTED_FEEDBACK_SOURCE_ELEMENT_TYPES as readonly string[]).includes(element.type)
+      (element) =>
+        !isFormField(element) &&
+        !(UNSUPPORTED_FEEDBACK_SOURCE_ELEMENT_TYPES as readonly string[]).includes(element.type)
     )
     .map((element) => element.id);
 
@@ -45,14 +55,15 @@ export const getSelectableQuestionIds = (survey: TUnifySurvey): string[] =>
  * The `elementScope` the server will derive from this selection, or null when there is nothing
  * selectable to decide it from. Mirrors `resolveSurveyMappings` in `lib/feedback-source/mappings.ts`:
  * `all` when every mappable question is ticked, so questions added later are tracked automatically;
- * otherwise `specific`. Unsupported question types cannot be ticked and do not count against `all`.
+ * otherwise `specific`. Unsupported question types cannot be ticked and form fields are never tracked, so
+ * neither counts against `all`; a survey with only form fields to map is always `specific`.
  */
 export const getSelectionElementScope = (
   survey: TUnifySurvey,
   selectedQuestionIds: string[]
 ): TFeedbackSourceElementScope | null => {
   const selectableQuestionIds = getSelectableQuestionIds(survey);
-  if (selectableQuestionIds.length === 0) return null;
+  if (selectableQuestionIds.length === 0) return survey.elements.some(isFormField) ? "specific" : null;
   return selectableQuestionIds.every((id) => selectedQuestionIds.includes(id)) ? "all" : "specific";
 };
 
@@ -73,12 +84,12 @@ export const getMappedSurveyIds = (feedbackSource: TFeedbackSourceWithMappings):
 /**
  * Whether "Re-import historic data" applies to a source.
  *
- * Only Formbricks sources replay responses (`importHistoricalResponses` rejects every other type),
+ * Only Formbricks sources replay responses (the imports route rejects every other type),
  * and only one that names a survey has anything to replay from.
  *
  * `status` is part of the gate because pausing a source is the user's switch for stopping it
  * writing into its feedback directory — the live pipeline honours it (`getFeedbackSourcesBySurveyId`
- * filters `status: "active"`). Neither the action nor the import re-checks status, so without this
+ * filters `status: "active"`). Neither the route nor the job re-checks status, so without this
  * the menu would offer to replay a whole response history into a directory the user had just
  * paused the source to keep out of. Create-time import could never reach that case: a source is
  * active the moment it is created.
@@ -88,11 +99,7 @@ export const canReimportHistoricalData = (feedbackSource: TFeedbackSourceWithMap
   feedbackSource.status === "active" &&
   getMappedSurveyIds(feedbackSource).length > 0;
 
-/**
- * Counts from a historical import. Structurally identical to `TImportResult` in
- * `lib/feedback-source/import.ts`, redeclared here because that module is `server-only` and this
- * one is reached from client components.
- */
+/** Counts returned by a synchronous import, such as a CSV upload. */
 export interface TFeedbackImportTotals {
   successes: number;
   failures: number;
@@ -111,18 +118,8 @@ export const sumImportTotals = (totals: TFeedbackImportTotals[]): TFeedbackImpor
   );
 
 /**
- * Announce an import's totals, picking the toast by `failures` rather than by whether the action
- * resolved.
- *
- * A failed import does not throw: `reconcileFeedbackRecords` folds per-record errors into
- * `failures` and the action resolves normally, so a Hub outage returns `{ successes: 0,
- * failures: N }`. Reporting that as a green toast made a run that wrote nothing look identical to
- * the happy path.
- *
- * `showSuccess` is how the create modal keeps its "Feedback records" link on the success toast —
- * a green toast inviting the user to go and look at records that were never written is the sharper
- * half of the same bug. Every import site passes the same `message` it would have shown anyway,
- * so the CSV and historical wordings stay distinct.
+ * A CSV upload can resolve with per-record failures. Only show the success toast and its
+ * Feedback Records link when every record succeeded.
  */
 export const notifyImportResult = (
   totals: TFeedbackImportTotals,

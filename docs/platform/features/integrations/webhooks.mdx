@@ -1,6 +1,6 @@
 ---
 title: "Webhooks"
-description: "With webhooks, you can receive real-time HTTP notifications when specific objects change in your Formbricks environment. This allows you to stay updated and trigger automated actions based on these events."
+description: "With webhooks, you can receive real-time HTTP notifications when specific objects change in your Formbricks workspace. This allows you to stay updated and trigger automated actions based on these events."
 icon: "webhook"
 ---
 
@@ -23,28 +23,47 @@ You can create webhooks either through the **Formbricks App UI** or programmatic
 ## **Creating Webhooks via UI**
 
 - **Log in to Formbricks**
-  and click on the `Configuration` tab in the left sidebar and then click on the `Integrations` tab.
+  and go to **Settings → Workspace → Integrations**.
 
-![Step one](/images/platform/features/integrations/webhooks/integrations-tab.webp)
+![The Integrations settings page with one card per integration](/images/platform/features/integrations/webhooks/integrations-tab.webp)
 
-- Click on **Manage Webhooks** & then **Add Webhook** button:
+- Click on **Manage webhooks** and then on the **Add webhook** button:
 
-![Step two](https://res.cloudinary.com/dwdb9tvii/image/upload/v1738094259/j4a92z2q43twgamogpny.webp)
+![The Add webhook dialog with fields for the name and URL, the triggers and the surveys](/images/platform/features/integrations/webhooks/add-webhook.webp)
 
-- Add your webhook listener endpoint and test it to make sure the endpoint is reachable and accepts `POST`
+- Add your webhook listener endpoint and click **Test endpoint** to make sure the endpoint is reachable and accepts `POST`
   requests.
 
-![Step three](https://res.cloudinary.com/dwdb9tvii/image/upload/v1738094617/image_kubsnz.jpg)
+![The Add webhook dialog after a successful endpoint test, with the URL field highlighted in green](/images/platform/features/integrations/webhooks/test-endpoint.webp)
 
-- Now add the triggers you want to listen to and the surveys!
+- Select the triggers you want to listen to and the surveys, then click **Add webhook**. Select **All current and new surveys** to cover every survey in the workspace. Formbricks tests the endpoint again and only saves the webhook if it can reach it.
 
 - That’s it! Your webhooks will now start receiving data as soon as it arrives!
 
-![Step five](https://res.cloudinary.com/dwdb9tvii/image/upload/v1738094816/image_xvrel1.jpg)
+![The Webhooks page listing the new webhook with its survey and trigger](/images/platform/features/integrations/webhooks/webhook-list.webp)
 
 ## **Creating Webhooks via API**
 
-Use our documented methods on the **Creation**, **List**, and **Deletion** endpoints of the Webhook API mentioned in our [API v2 playground](https://formbricks.com/docs/api-v2-reference/management-api-%3E-webhooks/get-webhooks).
+Use our documented methods on the **Creation**, **List**, and **Deletion** endpoints of the Webhook API mentioned in our [API v2 playground](https://formbricks.com/docs/api-v2-reference/management-api--webhooks/get-webhooks).
+
+## Manage an existing webhook
+
+Go to **Settings → Workspace → Integrations**, click **Manage webhooks** and click the webhook in the list. The
+**Overview** tab shows its details. Editing and deleting need Read & write access to the workspace.
+
+- **Edit:** On the **Settings** tab, change the name, URL, triggers or surveys and click **Save**. Formbricks tests
+  the endpoint first and doesn't save the change if the test fails.
+- **Copy the signing secret:** The **Settings** tab also shows the **Signing secret**, hidden until you reveal or copy it.
+- **Delete:** On the **Settings** tab, click **Delete** and confirm. Formbricks stops sending to this URL.
+
+For a webhook that another tool created, such as Zapier or Make, you can change the name but not the URL, triggers
+or surveys. Change those in the other tool.
+
+## Discord webhooks
+
+Formbricks refuses Discord webhook URLs (`https://discord.com/api/webhooks/...`) with the message **Discord webhooks
+are currently not supported.** To post to Discord, connect the survey to an automation tool such as
+[n8n](/platform/features/integrations/n8n) or [Make](/platform/features/integrations/make) and post the message from there.
 
 ## Testing Webhooks Locally
 
@@ -60,7 +79,7 @@ endpoint with [ngrok](https://ngrok.com/docs/universal-gateway/http).
   </Step>
 
   <Step title="Use the public URL in Formbricks">
-    Paste the ngrok URL into your webhook endpoint, click **Test Endpoint**, and then save the webhook once the
+    Paste the ngrok URL into your webhook endpoint, click **Test endpoint**, and then save the webhook once the
     endpoint is reachable.
   </Step>
 </Steps>
@@ -116,7 +135,7 @@ Every webhook request includes the following headers:
 
 | Header              | Description                                          | Example                                |
 | ------------------- | ---------------------------------------------------- | -------------------------------------- |
-| `webhook-id`        | Unique message identifier                            | `019ba292-c1f6-7618-aaf2-ecf8e39d1cc7` |
+| `webhook-id`        | Unique message identifier. Treat it as an opaque string: **Test endpoint** sends a UUID instead | `5f2b9c0e7d…` (64 characters) |
 | `webhook-timestamp` | Unix timestamp (seconds) when the webhook was sent   | `1704547200`                           |
 | `webhook-signature` | HMAC-SHA256 signature (only if secret is configured) | `v1,K3Q2bXlzZWNyZXQ=`                  |
 
@@ -276,17 +295,18 @@ Every response payload carries the answers twice, inside the response object (`d
 - `data.data` holds the answers keyed by **Question ID**, as before. Existing receivers keep working.
 - `data.dataByQuestionCode` holds the same answers keyed by **question code**, such as `visit_reason`. Codes are readable, you choose them in the survey editor, and they do not change once the survey is active.
 
-Every question that has a question code is listed. A question the respondent has not answered yet has the value `null`, so the keys are the same in all three events. Cards that are not questions, such as the welcome card, and passed-in fields stay in `data.data` only. Passed-in fields and variables keep their own names.
+Every question that has a question code is listed. A [Form fields](/surveys/question-type/form-fields) question is the exception: `dataByQuestionCode` has one key per field, its **field code**, such as `q5_1`, while `data.data` holds one object keyed by field ID under the Question ID. A question the respondent has not answered yet has the value `null`, so the keys are the same in all three events. Cards that are not questions, such as the welcome card, and passed-in fields stay in `data.data` only. Passed-in fields and variables keep their own names.
 
 Tools such as Make only show the first level of the response object, so `dataByQuestionCode` gives them readable keys without digging into `data`.
 
-Two more keys are new in the response object:
+Three more keys are new in the response object:
 
 - `dataByQuestionCode`: the answers by question code, as above.
-- `outcome`: `null` for a normal response, or `"lowQuality"` when a reviewer marked the response as Low quality. Marking or restoring a response sends a `responseUpdated` event. Webhooks keep sending Low quality responses, so filter on `outcome` in your receiver if you want to skip them.
+- `outcome`: `null` for a normal response, or `"lowQuality"` when a reviewer or a survey rule marked the response as Low quality. Marking or restoring a response sends a `responseUpdated` event. Webhooks keep sending Low quality responses, so filter on `outcome` in your receiver if you want to skip them.
+- `inviteId`: the ID of the survey invite the response came from, or `null` without one.
 
 <Warning>
-  Both keys are additive. If your receiver validates the payload against a strict schema, allow unknown keys, or add `dataByQuestionCode` and `outcome` to the schema. A webhook that was queued before an update can arrive without `dataByQuestionCode`.
+  All three keys are additive. If your receiver validates the payload against a strict schema, allow unknown keys, or add `dataByQuestionCode`, `outcome` and `inviteId` to the schema. A webhook that was queued before an update can arrive without `dataByQuestionCode`.
 </Warning>
 
 `data.variables` holds the calculated fields. A text field's value is a string and a number field's is a number. A true/false field's value is a JSON boolean, `true` or `false`, so a receiver that validates `variables` against a strict schema must allow booleans.
@@ -341,6 +361,7 @@ Example of Response Created webhook payload:
     "endingId": null,
     "finished": false,
     "id": "responseId",
+    "inviteId": null,
     "language": "en",
     "meta": {
       "country": "DE",
@@ -395,6 +416,7 @@ Example of Response Updated webhook payload:
     "endingId": null,
     "finished": false,
     "id": "responseId",
+    "inviteId": null,
     "language": "en",
     "meta": {
       "country": "DE",
@@ -451,6 +473,7 @@ Example of Response Finished webhook payload:
     "endingId": "endingId",
     "finished": true,
     "id": "responseId",
+    "inviteId": null,
     "language": "en",
     "meta": {
       "country": "DE",

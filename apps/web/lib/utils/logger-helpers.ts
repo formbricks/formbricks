@@ -192,7 +192,7 @@ export const sanitizeUrlForLogging = (url: string): string => {
       }
     }
 
-    return urlObj.origin + urlObj.pathname + (urlObj.search ? `${urlObj.search}` : "");
+    return urlObj.origin + urlObj.pathname + urlObj.search;
   } catch {
     return "[invalid-url]";
   }

@@ -71,9 +71,12 @@ const ORGANIZATION_BILLING_SELECT = {
   stripe: true,
 } satisfies Prisma.OrganizationBillingSelect;
 
-type TOrganizationBillingRecord = Prisma.OrganizationBillingGetPayload<{
-  select: typeof ORGANIZATION_BILLING_SELECT;
-}>;
+type TOrganizationBillingRecord = Omit<
+  Prisma.OrganizationBillingGetPayload<{
+    select: typeof ORGANIZATION_BILLING_SELECT;
+  }>,
+  "limits" | "stripe"
+> & { limits: TOrganizationBilling["limits"]; stripe: TOrganizationStripeBilling | null };
 
 const getBillingCacheKey = (organizationId: string) => createCacheKey.organization.billing(organizationId);
 
@@ -1021,7 +1024,7 @@ export const rollbackFailedPlanChangeScheduleUpdate = async (input: {
       });
     } catch (releaseError) {
       logger.error(
-        { error: releaseError, organizationId, scheduleId },
+        { ...loggableError(releaseError), organizationId, scheduleId },
         "Failed to release newly created Stripe schedule after plan change update error"
       );
     }
@@ -1037,7 +1040,7 @@ export const rollbackFailedPlanChangeScheduleUpdate = async (input: {
     });
   } catch (restoreError) {
     logger.error(
-      { error: restoreError, organizationId, subscriptionId },
+      { ...loggableError(restoreError), organizationId, subscriptionId },
       "Failed to restore Stripe cancel_at_period_end after plan change scheduling error"
     );
   }
@@ -1481,7 +1484,7 @@ const replaceSubscriptionInCatalogCurrency = async (input: {
     );
   } catch (error) {
     logger.error(
-      { error, organizationId, canceledSubscriptionId: subscription.id, targetPlan },
+      { ...loggableError(error), organizationId, canceledSubscriptionId: subscription.id, targetPlan },
       "Legacy subscription canceled but replacement failed"
     );
     throw toBillingCurrencyConflictError(toCardRefusalError(error));
@@ -1740,7 +1743,7 @@ export const previewImmediateUpgradeCharge = async (input: {
     input.targetInterval
   ).catch((error: unknown) => {
     logger.warn(
-      { error, organizationId: input.organizationId, targetPlan: input.targetPlan },
+      { ...loggableError(error), organizationId: input.organizationId, targetPlan: input.targetPlan },
       "Upgrade invoice preview failed; the confirmation modal falls back to amount-less copy"
     );
     return null;
@@ -2336,7 +2339,10 @@ const emitSubscriptionLifecycleEvent = async (input: {
       { organizationId }
     );
   } catch (error) {
-    logger.error({ error, organizationId }, "Failed to emit subscription lifecycle event to PostHog");
+    logger.error(
+      { ...loggableError(error), organizationId },
+      "Failed to emit subscription lifecycle event to PostHog"
+    );
   }
 };
 

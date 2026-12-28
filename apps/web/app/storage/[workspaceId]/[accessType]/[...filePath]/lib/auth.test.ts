@@ -13,15 +13,15 @@ vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
 vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn() }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/modules/ee/dashboard-access/lib/dashboard-image-access", () => ({
-  canReadDashboardImageFile: vi.fn(async () => false),
+  canReadDashboardImageFile: vi.fn(() => Promise.resolve(false)),
 }));
 
 const request = new NextRequest("http://localhost/storage/ws-1/private/file");
 
 /** Grants the workspace check; denies the survey check for `restricted-survey` only. */
 const grantAllButRestrictedSurvey = (): void => {
-  vi.mocked(can).mockImplementation(async (_actor, _action, resource) => {
-    return !(resource.type === "survey" && resource.id === "restricted-survey");
+  vi.mocked(can).mockImplementation((_actor, _action, resource) => {
+    return Promise.resolve(!(resource.type === "survey" && resource.id === "restricted-survey"));
   });
 };
 

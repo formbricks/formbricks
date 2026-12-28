@@ -20,6 +20,10 @@ describe("which panels are open", () => {
     expect([...getInitialOpenPanels(button(false))]).toEqual([]);
   });
 
+  test("a Pop-up's Layout, its width and backdrop, is open from the start", () => {
+    expect([...getInitialOpenPanels({ type: "popup", theme: { customStyles: false } })]).toEqual(["layout"]);
+  });
+
   test("opening and closing several at once leaves the others as they were", () => {
     const open = withPanelsOpen(new Set(["colors", "position"]), CUSTOM_STYLE_PANELS, false);
     expect([...open]).toEqual(["position"]);
@@ -36,6 +40,9 @@ describe("the panel for a field the server refused", () => {
     ["styling.theme.fontSize.phone", "shapeAndSize"],
     ["styling.theme.borderRadius", "shapeAndSize"],
     ["styling.theme.pageFont", "shapeAndSize"],
+    ["styling.theme.padding.phone", "shapeAndSize"],
+    ["styling.width", "layout"],
+    ["styling.overlayOpacity", "layout"],
     ["distribution.conditions.conditions[0].rightOperand", "showWhen"],
     ["distribution.displayPercentage", "showWhen"],
     ["schedule.endAt", "schedule"],

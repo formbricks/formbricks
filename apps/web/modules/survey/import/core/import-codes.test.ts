@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { validateSurveyCodes } from "@formbricks/types/surveys/codes";
-import { cpuMsSince } from "./__fixtures__/cpu-time";
 import type { TDraftChoice, TSurveyImportDraftElement } from "./draft";
 import {
   type TImportCodeSource,
@@ -23,10 +22,11 @@ describe("cleanImportCode", () => {
     expect(cleanImportCode(label)).toBe(code);
   });
 
-  test("runs in linear time on a hostile label", () => {
-    const startedAt = process.cpuUsage();
-    cleanImportCode(`${"_".repeat(100)}${". -".repeat(100_000)}`);
-    expect(cpuMsSince(startedAt)).toBeLessThan(50);
+  test("reads only a hostile label's first 200 characters, so its length costs nothing", () => {
+    expect(cleanImportCode(`${"_".repeat(100)}${". -".repeat(100_000)}`)).toBe("");
+    expect(cleanImportCode(`${"_".repeat(150)}${"a".repeat(100_000)}`)).toBe("a".repeat(50));
+    // Cut before the separators are trimmed: the letter behind them is never reached.
+    expect(cleanImportCode(`${"_".repeat(200)}a`)).toBe("");
   });
 });
 

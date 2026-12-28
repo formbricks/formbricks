@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   ZCreateWorkflowInputStrict,
+  ZDuplicateWorkflowInput,
   ZPatchWorkflowBodyStrict,
   ZWorkflowRunStatus,
   ZWorkflowSortBy,
@@ -158,17 +159,9 @@ export const ZMcpPatchWorkflowInput = z
   .strict();
 export type TMcpPatchWorkflowInput = z.infer<typeof ZMcpPatchWorkflowInput>;
 
-export const ZMcpDuplicateWorkflowInput = z
-  .object({
-    workflowId: z.cuid2().describe("Workflow ID to duplicate as a new draft."),
-    name: z
-      .string()
-      .min(1)
-      .max(120)
-      .optional()
-      .describe("Optional name for the copy. If omitted, the server picks a non-conflicting name."),
-  })
-  .strict();
+export const ZMcpDuplicateWorkflowInput = ZDuplicateWorkflowInput.extend({
+  workflowId: z.cuid2().describe("Workflow ID to duplicate as a new draft."),
+});
 export type TMcpDuplicateWorkflowInput = z.infer<typeof ZMcpDuplicateWorkflowInput>;
 
 // Shared shape for the id-only lifecycle mutations (delete / enable / disable / archive / unarchive).

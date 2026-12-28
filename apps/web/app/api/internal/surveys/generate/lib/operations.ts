@@ -81,6 +81,9 @@ export async function streamV3SurveyGeneration({
   // what stops the spend. Abortable from the stream's cancel() too, which can fire before req.signal.
   const generationAbort = createRequestAbort(req);
 
+  // The SDK can start before the response opens. Keep an early wait until after the start event.
+  let quotaWait: number | null = null;
+  let emitWait: ((seconds: number | null) => void) | undefined;
   let generation: TStreamObjectResult<z.infer<typeof ZGeneratedSurveyDraftForAI>>;
   try {
     generation = await streamOrganizationAIObject({
@@ -88,6 +91,10 @@ export async function streamV3SurveyGeneration({
       aiTracing: buildV3SurveyGenerationTracing({ workspaceId, userId }),
       ...buildV3SurveyGenerationRequest(body),
       abortSignal: generationAbort.signal,
+      onQuotaWait: (seconds) => {
+        quotaWait = seconds;
+        emitWait?.(seconds);
+      },
     });
   } catch (error) {
     generationAbort.dispose();
@@ -98,6 +105,8 @@ export async function streamV3SurveyGeneration({
     heartbeat: { intervalMs: 10_000, event: () => ({ type: "heartbeat" }) },
     produce: async (emit) => {
       emit({ type: "start", requestId });
+      emitWait = (seconds) => emit({ type: "quota_wait", seconds });
+      if (quotaWait !== null) emitWait(quotaWait);
 
       let seq = 0;
       let lastEmittedAt: number | null = null;

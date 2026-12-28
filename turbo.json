@@ -336,7 +336,8 @@
       "outputs": [
         "dist/**",
         "$TURBO_ROOT$/apps/web/public/js/sdk/web.*",
-        "$TURBO_ROOT$/apps/web/public/js/sdk/web-debug.*"
+        "$TURBO_ROOT$/apps/web/public/js/sdk/web-debug.*",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/web-popup.*"
       ]
     },
     "@formbricks/web-shell#build:dev": {
@@ -355,18 +356,19 @@
       "dependsOn": ["^typecheck", "@formbricks/sdk-core#build"]
     },
     "@formbricks/workflows#build": {
+      "dependsOn": ["@formbricks/logger#build"],
       "outputs": ["dist/**"]
     },
     "@formbricks/workflows#test": {
       "cache": false,
-      "dependsOn": []
+      "dependsOn": ["@formbricks/logger#build"]
     },
     "@formbricks/workflows#test:coverage": {
       "cache": false,
-      "dependsOn": []
+      "dependsOn": ["@formbricks/logger#build"]
     },
     "@formbricks/workflows#typecheck": {
-      "dependsOn": []
+      "dependsOn": ["@formbricks/logger#build"]
     },
     "build": {
       "dependsOn": ["^build"],

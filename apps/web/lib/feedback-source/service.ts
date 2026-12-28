@@ -27,6 +27,7 @@ import {
 } from "@formbricks/types/feedback-source";
 import { ITEMS_PER_PAGE } from "../constants";
 import { validateInputs } from "../utils/validate";
+import { assertSurveyAttachmentsAllowed } from "./mappings";
 
 const selectFeedbackSourceWithMappings = {
   id: true,
@@ -189,7 +190,7 @@ export const getFeedbackSourcesBySurveyId = reactCache(
 );
 
 /**
- * Every formbricks_survey source mapping `surveyId`, regardless of status — the reconciliation read.
+ * Every source tracking `surveyId`, including surveys with a scope but no eligible questions.
  *
  * Deliberately not filtered to `active` like the publish-path reader above, and deliberately not
  * request-cached: a paused source is exactly the one whose rows must not be allowed to drift. A
@@ -198,21 +199,31 @@ export const getFeedbackSourcesBySurveyId = reactCache(
  * resume would publish that answer. Keeping paused rows correct costs nothing and is what makes
  * resuming safe.
  */
-export const getFeedbackSourcesToReconcile = async (
-  surveyId: string
-): Promise<TFeedbackSourceWithMappings[]> => {
+export const getFeedbackSourcesToReconcile = async (surveyId: string) => {
   validateInputs([surveyId, ZId]);
 
   try {
     const feedbackSources = await prisma.feedbackSource.findMany({
       where: {
         type: "formbricks_survey",
-        formbricksMappings: { some: { surveyId } },
+        surveyScopes: { some: { surveyId } },
       },
-      select: selectFeedbackSourceWithMappings,
+      select: {
+        id: true,
+        workspaceId: true,
+        surveyScopes: { where: { surveyId }, select: { elementScope: true } },
+        formbricksMappings: {
+          where: { surveyId },
+          select: { surveyId: true, elementId: true, hubFieldType: true },
+        },
+      },
     });
 
-    return feedbackSources.map(mapFeedbackSourceWithMappings);
+    return feedbackSources.map(({ surveyScopes, ...source }) => ({
+      ...source,
+      // At most one scope by the composite key. Never widen a missing selection.
+      elementScope: surveyScopes[0]?.elementScope ?? "specific",
+    }));
   } catch (error) {
     if (isPrismaKnownRequestError(error)) {
       throw new DatabaseError(error.message);
@@ -314,7 +325,8 @@ export const isDirectoryWorkspaceFkViolation = (error: PrismaClientKnownRequestE
 export type TFormbricksMappingsInput = {
   type: "formbricks_survey";
   mappings: TFeedbackSourceFormbricksMappingCreateInput[];
-  /** Derived in `resolveFormbricksMappingsInput`, never supplied by a caller. */
+  surveyScopes: { surveyId: string; elementScope: TFeedbackSourceElementScope }[];
+  /** Conservative summary for legacy readers. */
   elementScope: TFeedbackSourceElementScope;
 };
 
@@ -324,6 +336,33 @@ export type TFieldMappingsInput = {
 };
 
 export type TMappingsInput = TFormbricksMappingsInput | TFieldMappingsInput;
+
+const insertSurveyMappings = async (
+  tx: Prisma.TransactionClient,
+  feedbackSourceId: string,
+  workspaceId: string,
+  input: TFormbricksMappingsInput
+) => {
+  // Write selections before mappings so the legacy insert trigger leaves them intact.
+  await tx.feedbackSourceSurveyScope.createMany({
+    data: input.surveyScopes.map(({ surveyId, elementScope }) => ({
+      workspaceId,
+      feedbackSourceId,
+      surveyId,
+      elementScope,
+    })),
+  });
+  await tx.feedbackSourceFormbricksMapping.createMany({
+    data: input.mappings.map(({ surveyId, elementId, hubFieldType, customFieldLabel }) => ({
+      feedbackSourceId,
+      workspaceId,
+      surveyId,
+      elementId,
+      hubFieldType,
+      customFieldLabel,
+    })),
+  });
+};
 
 export const createFeedbackSourceWithMappings = async (
   workspaceId: string,
@@ -352,20 +391,13 @@ export const createFeedbackSourceWithMappings = async (
       });
 
       if (mappingsInput?.type === "formbricks_survey") {
-        await Promise.all(
-          mappingsInput.mappings.map((mapping) =>
-            tx.feedbackSourceFormbricksMapping.create({
-              data: {
-                feedbackSourceId: feedbackSource.id,
-                workspaceId,
-                surveyId: mapping.surveyId,
-                elementId: mapping.elementId,
-                hubFieldType: mapping.hubFieldType,
-                customFieldLabel: mapping.customFieldLabel,
-              },
-            })
-          )
+        await assertSurveyAttachmentsAllowed(
+          tx,
+          feedbackSource.id,
+          workspaceId,
+          mappingsInput.surveyScopes.map(({ surveyId }) => surveyId)
         );
+        await insertSurveyMappings(tx, feedbackSource.id, workspaceId, mappingsInput);
       } else if (mappingsInput?.type === "field") {
         await Promise.all(
           mappingsInput.mappings.map((mapping) =>
@@ -417,61 +449,63 @@ export const updateFeedbackSourceWithMappings = async (
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      // ENG-2064: a source reconciliation flagged `error` has to be able to come back. Nothing else
-      // clears the column — the edit modal sends only `{name, importMode}` and `status` is optional on
-      // the input, so Prisma treats it as "leave alone" — while `getFeedbackSourcesBySurveyId` filters
-      // `status: "active"`. Re-mapping a broken source repaired its rows and left it dark forever,
-      // reachable only through the unrelated pause/resume toggle.
-      //
-      // Scoped deliberately: only when this save supplies mappings (so there is something to publish
-      // again), only when the caller did not set `status` itself, and only from `error` — a `paused`
-      // source stays paused, because pausing is an operator decision and re-mapping is not a request
-      // to resume.
-      // Only formbricks mappings: `status: "error"` is written by exactly one thing, the formbricks
-      // mapping reconciler, so a csv source saving *field* mappings cannot be clearing an error it
-      // could have caused. `updateFeedbackSourceWithMappingsAction` accepts fieldMappings regardless
-      // of source type, so without the type check a csv save would silently un-error a formbricks
-      // source that is still broken.
+      // Re-mapping repairs a source flagged by reconciliation. Respect an explicit status,
+      // keep paused sources paused and never let CSV field changes clear a survey error.
       const clearsErrorStatus =
         mappingsInput?.type === "formbricks_survey" &&
         mappingsInput.mappings.length > 0 &&
         data.status === undefined;
 
-      await tx.feedbackSource.update({
+      const source = await tx.feedbackSource.update({
         where: { id: feedbackSourceId, workspaceId },
         data: {
           name: data.name,
           status: data.status,
           importMode: data.importMode,
           lastSyncAt: data.lastSyncAt,
-          // Re-derived from the selection being saved, in the same transaction as the mapping rows, so
-          // the scope and the rows it describes can never drift apart. This is also what heals sources
-          // created before the column existed: they default to `specific` until their next save.
-          ...(mappingsInput?.type === "formbricks_survey"
-            ? { elementScope: mappingsInput.elementScope }
-            : {}),
+          // Serialize mapping-only edits on the parent row too.
+          updatedAt: mappingsInput?.type === "formbricks_survey" ? new Date() : undefined,
         },
+        select: { elementScope: true },
       });
 
       if (mappingsInput?.type === "formbricks_survey") {
-        await tx.feedbackSourceFormbricksMapping.deleteMany({
-          where: { feedbackSourceId, workspaceId },
+        const where = {
+          feedbackSourceId,
+          workspaceId,
+          surveyId: { in: mappingsInput.surveyScopes.map(({ surveyId }) => surveyId) },
+        };
+        await assertSurveyAttachmentsAllowed(tx, feedbackSourceId, workspaceId, where.surveyId.in);
+        // Check before deleting mappings. Only a source that was already empty is being
+        // replaced. Otherwise even an unmapped sibling must keep its tracking rule.
+        await tx.feedbackSourceSurveyScope.deleteMany({
+          where: {
+            feedbackSourceId,
+            workspaceId,
+            OR: [{ surveyId: where.surveyId }, { feedbackSource: { formbricksMappings: { none: {} } } }],
+          },
         });
+        await tx.feedbackSourceFormbricksMapping.deleteMany({ where });
+        await insertSurveyMappings(tx, feedbackSourceId, workspaceId, mappingsInput);
 
-        await Promise.all(
-          mappingsInput.mappings.map((mapping) =>
-            tx.feedbackSourceFormbricksMapping.create({
-              data: {
-                feedbackSourceId,
-                workspaceId,
-                surveyId: mapping.surveyId,
-                elementId: mapping.elementId,
-                hubFieldType: mapping.hubFieldType,
-                customFieldLabel: mapping.customFieldLabel,
-              },
-            })
-          )
-        );
+        // Update the legacy summary last. Updating it before the individual scopes lets the
+        // deferred legacy trigger propagate an edit to siblings that shared the old scope.
+        // Only change the parent when a mapped survey disagrees with its old value.
+        // An unmapped survey may still hold a selection, but the trigger ignores it.
+        if (source.elementScope !== mappingsInput.elementScope) {
+          const hasCuratedSibling =
+            mappingsInput.elementScope === "all" &&
+            (await tx.feedbackSourceSurveyScope.findFirst({
+              where: { feedbackSourceId, workspaceId, elementScope: "specific" },
+              select: { surveyId: true },
+            }));
+          if (!hasCuratedSibling) {
+            await tx.feedbackSource.update({
+              where: { id: feedbackSourceId, workspaceId },
+              data: { elementScope: mappingsInput.elementScope },
+            });
+          }
+        }
       } else if (mappingsInput?.type === "field") {
         await tx.feedbackSourceFieldMapping.deleteMany({
           where: { feedbackSourceId, workspaceId },
@@ -503,7 +537,7 @@ export const updateFeedbackSourceWithMappings = async (
       }
 
       return tx.feedbackSource.findUniqueOrThrow({
-        where: { id: feedbackSourceId },
+        where: { id: feedbackSourceId, workspaceId },
         select: selectFeedbackSourceWithMappings,
       });
     });

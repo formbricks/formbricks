@@ -21,7 +21,7 @@ import { refineNoNullBytes } from "@/app/api/v3/lib/schemas";
  *   conditions, 10 240 characters), checked with the shared `ZShowConditions` so creatives and surveys
  *   accept exactly the same conditions. A breach answers 400, naming the offending condition.
  * - a real host for every web link: the link Destination's `url` (`format: web-url`, pinned in
- *   `EXPECTED_UNENFORCED`) and each `http(s)` banner text `href`, which the published patterns can only
+ *   `EXPECTED_UNENFORCED`) and each `http(s)` banner or Pop-up text `href`, which the published patterns can only
  *   approximate. `isWebUrl` is the rule the editor checks too, so both refuse the same links.
  *
  * Everything that needs the creative's stored state or the database (locales, publish rules, the type of
@@ -59,19 +59,30 @@ const refineWebLinks = (
   if (destination?.type === "link" && !isWebUrl(destination.url)) {
     ctx.addIssue({ code: "custom", message: WEB_URL_MESSAGE, path: ["destination", "url"] });
   }
-  // Only a banner's message carries links.
-  const message = content && "message" in content ? content.message : {};
-  for (const [locale, runs] of Object.entries(message)) {
-    runs.forEach(({ href }, index) => {
-      // `mailto:`, `tel:` and root-relative hrefs are left to the pattern.
-      if (href !== undefined && WEB_HREF.test(href) && !isWebUrl(href)) {
-        ctx.addIssue({
-          code: "custom",
-          message: WEB_URL_MESSAGE,
-          path: ["content", "message", locale, index, "href"],
-        });
-      }
+  // A banner's message and a Pop-up's Text items carry links.
+  const texts: { path: (string | number)[]; text: Record<string, { href?: string }[]> }[] = [];
+  if (content && "message" in content) texts.push({ path: ["content", "message"], text: content.message });
+  if (content && "sections" in content) {
+    content.sections.forEach((section, sectionIndex) => {
+      section.items.forEach((item, itemIndex) => {
+        if (item.type === "text") {
+          texts.push({
+            path: ["content", "sections", sectionIndex, "items", itemIndex, "text"],
+            text: item.text,
+          });
+        }
+      });
     });
+  }
+  for (const { path, text } of texts) {
+    for (const [locale, runs] of Object.entries(text)) {
+      runs.forEach(({ href }, index) => {
+        // `mailto:`, `tel:` and root-relative hrefs are left to the pattern.
+        if (href !== undefined && WEB_HREF.test(href) && !isWebUrl(href)) {
+          ctx.addIssue({ code: "custom", message: WEB_URL_MESSAGE, path: [...path, locale, index, "href"] });
+        }
+      });
+    }
   }
 };
 

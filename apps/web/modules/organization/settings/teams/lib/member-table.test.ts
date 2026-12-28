@@ -1,10 +1,13 @@
+import { createInstance } from "i18next";
 import { describe, expect, test } from "vitest";
 import type { TMember } from "@formbricks/types/memberships";
+import enUS from "@/locales/en-US.json";
 import type { TInvite } from "@/modules/organization/settings/teams/types/invites";
 import {
   buildMemberTableRows,
   getAttributeSuggestions,
   getChangedAttributes,
+  getMemberAttributeHelp,
   matchesMemberSearch,
 } from "./member-table";
 
@@ -94,6 +97,18 @@ describe("getAttributeSuggestions", () => {
     expect(getAttributeSuggestions(rows, "country")).toEqual(["Denmark", "Norway", "Sweden"]);
     expect(getAttributeSuggestions(rows, "city")).toEqual([]);
   });
+});
+
+test("explains the Owner restriction to a Manager and keeps the general guidance for a Member", async () => {
+  const i18n = createInstance();
+  await i18n.init({ lng: "en-US", resources: { "en-US": { translation: enUS } } });
+
+  expect(
+    getMemberAttributeHelp(i18n.t, { isEditable: false, currentUserRole: "manager", memberRole: "owner" })
+  ).toBe("Managers can't change an organization Owner's Member attributes.");
+  expect(
+    getMemberAttributeHelp(i18n.t, { isEditable: false, currentUserRole: "member", memberRole: "member" })
+  ).toBe("Only Owners and Managers can change Member attributes.");
 });
 
 describe("getChangedAttributes", () => {

@@ -1,19 +1,34 @@
+// @vitest-environment happy-dom
 import { describe, expect, test, vi } from "vitest";
+import { renderSurvey } from "./umd";
 
-// What Zod's config was when the renderer's module graph started evaluating: schemas are built at
-// import time, and each one decides then whether to probe `new Function` (ENG-3969).
-const seen = vi.hoisted(() => ({ jitlessWhenIndexLoaded: undefined as boolean | undefined }));
-
-vi.mock("./index", async () => {
-  const { z } = await import("zod");
-  seen.jitlessWhenIndexLoaded = z.config().jitless;
-  return {};
+/** Every call to the `Function` constructor, from before the renderer's first module is evaluated. */
+const compiled = vi.hoisted(() => {
+  const calls: unknown[][] = [];
+  globalThis.Function = new Proxy(Function, {
+    construct(target, args) {
+      calls.push(args);
+      return Reflect.construct(target, args) as object;
+    },
+    apply(target, thisArg, args) {
+      calls.push(args);
+      return Reflect.apply(target, thisArg, args) as unknown;
+    },
+  });
+  return calls;
 });
 
 describe("UMD entry", () => {
-  test("turns Zod's JIT off before the renderer builds any schema", async () => {
-    await import("./umd");
+  // On a host page without 'unsafe-eval', one `new Function` is a CSP violation on that site, even inside a
+  // try/catch (ENG-3969). Zod 4 probes it when the first object schema is built, which happened at load.
+  test("never calls the Function constructor while the renderer loads", async () => {
+    expect(renderSurvey).toBeTypeOf("function");
+    expect(compiled).toEqual([]);
 
-    expect(seen.jitlessWhenIndexLoaded).toBe(true);
+    // The recorder does see zod's probe, or the empty list above would prove nothing. It has to come
+    // second: zod probes once per page, so an earlier one would hide a probe made by the renderer.
+    const { z } = await import("zod");
+    z.object({ probe: z.string() });
+    expect(compiled).not.toEqual([]);
   });
 });

@@ -19,8 +19,8 @@ const releaseWorkflows = [
 ];
 
 const linearAction = "linear/linear-release-action";
-const linearActionSha = "7c338db3f9f3930c39ad7931e80ff25d4271ba92";
-const linearActionVersion = "v0.18.4";
+const linearActionSha = "eaf8d4045a5a3c93622c61803982954f17206b2f";
+const linearActionVersion = "v0.18.6";
 const releasedVersion = "${{ needs.docker-build-community.outputs.VERSION }}";
 
 type WorkflowStep = {

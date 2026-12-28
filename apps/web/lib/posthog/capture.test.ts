@@ -97,7 +97,7 @@ describe("capturePostHogEvent", () => {
 
     expect(() => capturePostHogEvent("user123", "test_event")).not.toThrow();
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
-      { error: expect.any(Error), eventName: "test_event" },
+      { error: { errName: "Error", errStack: expect.any(String) }, eventName: "test_event" },
       "Failed to capture PostHog event"
     );
   });
@@ -135,7 +135,11 @@ describe("groupIdentifyPostHog", () => {
 
     expect(() => groupIdentifyPostHog("organization", "org_1")).not.toThrow();
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
-      { error: expect.any(Error), groupType: "organization", groupKey: "org_1" },
+      {
+        error: { errName: "Error", errStack: expect.any(String) },
+        groupType: "organization",
+        groupKey: "org_1",
+      },
       "Failed to identify PostHog group"
     );
   });
@@ -171,7 +175,7 @@ describe("identifyPostHogPerson", () => {
 
     expect(() => identifyPostHogPerson("user123", { email: "user@example.com" })).not.toThrow();
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
-      { error: expect.any(Error) },
+      { error: { errName: "Error", errStack: expect.any(String) } },
       "Failed to identify PostHog person"
     );
   });

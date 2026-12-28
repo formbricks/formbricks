@@ -106,7 +106,19 @@ The script will automatically:
 - Create the storage bucket
 - Configure SSL certificates for the files subdomain
 - Configure Traefik routing for the subdomain
-- Store the generated RustFS credentials in `./formbricks/.env` with restricted permissions
+- Store the generated RustFS credentials and the app's `S3_*` settings in `./formbricks/.env` with restricted permissions
+
+<Warning>
+  The 6.3.0 and 6.3.1 installers reported success but did not give the app its `S3_*` settings, so file uploads stay
+  off.
+
+  - **Bundled RustFS:** upgrade to a release after 6.3.1 with the [one-click runbook](/self-hosting/upgrade/one-click).
+    Its updater adds the missing settings. The runbook has you pin the version and download the `formbricks.sh` of that
+    release first. Don't run `./formbricks.sh update` without that: it can move you to a newer release than you planned.
+    The updater leaves storage settings alone if any `S3_*` value is already set, so add the missing ones yourself.
+  - **External storage:** add the settings from Option 2 to `formbricks/.env`, then run `sudo docker compose up -d` in
+    `formbricks/`.
+</Warning>
 
 ### Option 2: Manual Environment Variables
 
@@ -231,8 +243,6 @@ services:
       S3_BUCKET_NAME: your-bucket-name
       S3_ENDPOINT_URL: https://your-endpoint.com # Optional
       S3_FORCE_PATH_STYLE: 1 # For third-party services
-    volumes:
-      - uploads:/home/nextjs/apps/web/uploads/ # Still needed for temporary files
 ```
 
 ## Security Considerations
@@ -288,7 +298,7 @@ add a lifecycle rule that removes noncurrent versions, or deleted ZIPs keep taki
 
 In addition to IAM user permissions, configure your S3 bucket with a least-privileged bucket policy to ensure security:
 
-1. **Scoped Public Read Access**: Only allow public read access to specific prefixes where needed
+1. **No Public Read Access**: Keep the bucket private. Formbricks reads files from the bucket and serves them itself, public files included
 2. **Restricted Write Access**: Only your Formbricks instance should be able to upload files
 3. **CORS Configuration**: Allow requests from your Formbricks domain
 
@@ -298,20 +308,13 @@ Example least-privileged S3 bucket policy:
 {
   "Statement": [
     {
-      "Action": "s3:GetObject",
-      "Effect": "Allow",
-      "Principal": "*",
-      "Resource": "arn:aws:s3:::your-bucket-name/uploads/public/*",
-      "Sid": "PublicReadForPublicUploads"
-    },
-    {
-      "Action": ["s3:PutObject", "s3:PutObjectAcl"],
+      "Action": ["s3:AbortMultipartUpload", "s3:DeleteObject", "s3:GetObject", "s3:PutObject"],
       "Effect": "Allow",
       "Principal": {
         "AWS": "arn:aws:iam::123456789012:user/formbricks-service"
       },
       "Resource": "arn:aws:s3:::your-bucket-name/*",
-      "Sid": "AllowFormbricksWrite"
+      "Sid": "AllowFormbricksObjectAccess"
     }
   ],
   "Version": "2012-10-17"
@@ -320,8 +323,8 @@ Example least-privileged S3 bucket policy:
 
 <Note>
   Replace `your-bucket-name` with your actual bucket name and
-  `arn:aws:iam::123456789012:user/formbricks-service` with the ARN of your IAM user. This policy allows public
-  read access only to specific paths while restricting write access to your Formbricks service user.
+  `arn:aws:iam::123456789012:user/formbricks-service` with the ARN of your IAM user. This policy grants
+  object access only to your Formbricks service user.
 </Note>
 
 ### S3 CORS Configuration
@@ -422,7 +425,7 @@ When using bundled RustFS:
 
 **Images not displaying in surveys:**
 
-1. Verify bucket has public read access
+1. Verify that your S3 credentials can read objects from the bucket (`s3:GetObject`). Public read access is not needed
 2. Check CORS configuration allows requests from your domain
 3. Ensure S3_ENDPOINT_URL is correctly set for third-party services
 

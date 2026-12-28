@@ -9,6 +9,10 @@ import { useAppLocale } from "./use-app-locale";
 const i18n = {
   language: "en-US",
   changeLanguage: vi.fn(),
+  // Every locale's bundle is already in place here, so these tests see only the switch itself. Loading
+  // a missing one (the link-survey subset) is covered against a real instance in the subset and
+  // supersede tests.
+  hasResourceBundle: () => true,
 };
 
 /**

@@ -6,6 +6,13 @@ const withAI = { isAIAvailable: true };
 const withoutAI = { isAIAvailable: false };
 
 describe("checkSurveyImportFile", () => {
+  test("checks the cleaned file name against the upload limit before sending the file", () => {
+    const name = `${"a".repeat(251)}.qsf`;
+    expect(checkSurveyImportFile({ name, size: 10 }, withAI)).toBeNull();
+    expect(checkSurveyImportFile({ name: `\u202e${name}`, size: 10 }, withAI)).toBeNull();
+    expect(checkSurveyImportFile({ name: `b${name}`, size: 10 }, withAI)).toBe("file_name_too_long");
+  });
+
   test.each([
     ["survey.doc", 10, "file_wrong_extension"],
     ["survey.qsf.txt", 10, "file_wrong_extension"],

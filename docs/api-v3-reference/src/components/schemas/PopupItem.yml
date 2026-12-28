@@ -1,0 +1,17 @@
+oneOf:
+  - $ref: ./PopupItemImage.yml
+  - $ref: ./PopupItemHeadline.yml
+  - $ref: ./PopupItemText.yml
+  - $ref: ./PopupItemSurvey.yml
+  - $ref: ./PopupItemButton.yml
+discriminator:
+  propertyName: type
+  mapping:
+    image: ./PopupItemImage.yml
+    headline: ./PopupItemHeadline.yml
+    text: ./PopupItemText.yml
+    survey: ./PopupItemSurvey.yml
+    button: ./PopupItemButton.yml
+description: >-
+  One content item of a Section: an image, a headline, a text, the survey the Pop-up holds or its
+  button. `id` is unique among the Pop-up's Sections and content items.

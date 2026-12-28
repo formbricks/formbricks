@@ -1,5 +1,7 @@
 import { defineConfig } from "oxlint";
-import { denyWarnings } from "@formbricks/config-oxlint/base";
+import { compose, denyWarnings } from "@formbricks/config-oxlint/base";
 import library from "@formbricks/config-oxlint/library";
 
-export default defineConfig(denyWarnings(library));
+export default defineConfig(
+  denyWarnings(compose(library, { rules: { "vitest/require-mock-type-parameters": "error" } }))
+);

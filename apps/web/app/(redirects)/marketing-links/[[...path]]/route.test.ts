@@ -28,7 +28,7 @@ vi.mock("@/lib/workspace/service", async () =>
 );
 // No Dashboard viewer organizations: these links resolve through the organizations above.
 vi.mock("@/modules/ee/analysis/lib/dashboard-viewer-access", () => ({
-  listDashboardViewerOrganizations: async () => [],
+  listDashboardViewerOrganizations: () => Promise.resolve([]),
 }));
 vi.mock("@/lib/membership/service", async () =>
   (await import("./__mocks__/marketing-links.mock")).mockMembershipServiceModule()

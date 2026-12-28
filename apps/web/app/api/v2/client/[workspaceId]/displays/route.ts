@@ -40,7 +40,7 @@ const parseAndValidateDisplayInput = async (
   return { displayInputData: inputValidation.data };
 };
 
-export const OPTIONS = async (): Promise<Response> => {
+export const OPTIONS = (): Response => {
   return responses.successResponse(
     {},
     true,

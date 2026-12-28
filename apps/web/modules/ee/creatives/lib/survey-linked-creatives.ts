@@ -22,8 +22,8 @@ export const getSurveyLinkedCreatives = async (
     now,
   });
   return records.map((record) => {
-    const { id, name, status, displayStatus, displayStatusReason, archivedAt, schedule } =
+    const { id, name, type, status, displayStatus, displayStatusReason, archivedAt, schedule, destination } =
       serializeV3Creative(record, now);
-    return { id, name, status, displayStatus, displayStatusReason, archivedAt, schedule };
+    return { id, name, type, status, displayStatus, displayStatusReason, archivedAt, schedule, destination };
   });
 };

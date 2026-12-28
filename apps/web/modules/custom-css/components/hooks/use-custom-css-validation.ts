@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import type { TCreativeType } from "@formbricks/creatives";
+import type { CreativeTypeZodType as TCreativeType } from "@formbricks/api-v3-schemas";
 import { type TCustomCssInput, type TCustomCssScope } from "@formbricks/types/custom-css";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { validateCustomCss } from "../lib/api-client";

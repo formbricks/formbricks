@@ -100,15 +100,19 @@ const Alert = React.forwardRef<
 });
 Alert.displayName = "Alert";
 
-const AlertTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>(
-  ({ className, children, ...props }, ref) => {
+interface AlertTitleProps extends React.HTMLAttributes<HTMLHeadingElement> {
+  readonly as?: "h3" | "h5";
+}
+
+const AlertTitle = React.forwardRef<HTMLHeadingElement, AlertTitleProps>(
+  ({ className, children, as: Heading = "h5", ...props }, ref) => {
     const { size } = useAlertContext();
 
     // eslint-disable-next-line typescript/prefer-nullish-coalescing -- empty or false children show the hidden label too
     const headingContent = children || <span className="sr-only">Alert</span>;
 
     return (
-      <h5
+      <Heading
         ref={ref}
         className={cn(
           "col-start-1 row-start-1 tracking-tight",
@@ -117,7 +121,7 @@ const AlertTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<H
         )}
         {...props}>
         {headingContent}
-      </h5>
+      </Heading>
     );
   }
 );

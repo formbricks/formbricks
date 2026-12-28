@@ -56,21 +56,21 @@ vi.mock("@/lib/jwt", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/jwt")>()),
   createEmailToken: mocks.createEmailToken,
 }));
-vi.mock("@/modules/email", () => ({ sendVerificationEmail: vi.fn(async () => true) }));
+vi.mock("@/modules/email", () => ({ sendVerificationEmail: vi.fn(() => Promise.resolve(true)) }));
 vi.mock("@/modules/email/lib/account-security-emails", () => ({
-  sendSsoIdentityLinkedEmail: vi.fn(async () => true),
-  sendSsoRecoveryFactorsRemovedEmail: vi.fn(async () => true),
+  sendSsoIdentityLinkedEmail: vi.fn(() => Promise.resolve(true)),
+  sendSsoRecoveryFactorsRemovedEmail: vi.fn(() => Promise.resolve(true)),
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEventBackground: vi.fn() }));
 
 vi.mock("@/lib/cache", () => ({
   cache: {
-    set: vi.fn(async (key: string, value: unknown) => {
+    set: vi.fn((key: string, value: unknown) => {
       mocks.store.set(key, value);
-      return { ok: true, data: undefined };
+      return Promise.resolve({ ok: true, data: undefined });
     }),
-    get: vi.fn(async (key: string) => ({ ok: true, data: mocks.store.get(key) ?? null })),
-    del: vi.fn(async () => ({ ok: true, data: undefined })),
+    get: vi.fn((key: string) => Promise.resolve({ ok: true, data: mocks.store.get(key) ?? null })),
+    del: vi.fn(() => Promise.resolve({ ok: true, data: undefined })),
   },
 }));
 

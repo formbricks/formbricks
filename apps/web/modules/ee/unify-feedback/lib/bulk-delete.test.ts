@@ -11,11 +11,9 @@ const ids = (count: number, prefix = "rec") =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(deleteFeedbackRecords).mockImplementation(async (_workspaceId, chunk) => ({
-    deletedCount: chunk.length,
-    deletedIds: chunk,
-    notDeletedIds: [],
-  }));
+  vi.mocked(deleteFeedbackRecords).mockImplementation((_workspaceId, chunk) =>
+    Promise.resolve({ deletedCount: chunk.length, deletedIds: chunk, notDeletedIds: [] })
+  );
 });
 
 describe("deleteFeedbackRecordsInBatches", () => {
@@ -78,11 +76,13 @@ describe("deleteFeedbackRecordsInBatches", () => {
 
   test("normalizes ids before comparing and returns the caller's original ids", async () => {
     const selected = ["0197F5C8-9D3A-7B2E-8F41-2C6AD0E4B915"];
-    vi.mocked(deleteFeedbackRecords).mockImplementationOnce(async (_workspaceId, chunk) => ({
-      deletedCount: chunk.length,
-      deletedIds: chunk.map((id) => id.toLowerCase()),
-      notDeletedIds: [],
-    }));
+    vi.mocked(deleteFeedbackRecords).mockImplementationOnce((_workspaceId, chunk) =>
+      Promise.resolve({
+        deletedCount: chunk.length,
+        deletedIds: chunk.map((id) => id.toLowerCase()),
+        notDeletedIds: [],
+      })
+    );
 
     const result = await deleteFeedbackRecordsInBatches("ws-1", selected);
 

@@ -71,10 +71,10 @@ Still struggling or something not working as expected? [Join our Github Discussi
     command will look like: <br />
 
     ```json
-      {"scripts": {"go": "next dev --experimental-https -p 3000"}}
+      {"scripts": {"go": "pnpm locales:link-survey && next dev --experimental-https -p 3000 --turbopack"}}
     ```
 
-  * You also need to update the .env file in the `apps/web` directory to include the `WEBAPP_URL` as `https://localhost:3000` instead of `http://localhost:3000`.
+  * You also need to update the `.env` file in the root of the repository to include the `WEBAPP_URL` as `https://localhost:3000` instead of `http://localhost:3000`.
 
   * You also need to run the terminal in admin mode to run the `go` script(to acquire the SSL certificate). You can do this by running the terminal as an administrator or using the `sudo` command in Unix-based systems.
 </Note>

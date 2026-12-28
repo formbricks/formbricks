@@ -1,0 +1,33 @@
+type: object
+description: >-
+  Where the survey the Pop-up holds runs, from its first card to its ending. The survey must be an
+  Intercept survey (`type: app`) of the creative's workspace, visible to the whole workspace, and neither
+  single-use nor PIN-protected (**422** otherwise). `null` while none is chosen; publishing needs one. A
+  Pop-up with a survey item has no `destination`.
+required:
+  - id
+  - type
+  - surveyId
+properties:
+  id:
+    type: string
+    minLength: 1
+    maxLength: 64
+  type:
+    type: string
+    enum:
+      - survey
+  surveyId:
+    type:
+      - string
+      - "null"
+    format: cuid2
+  surveyName:
+    type:
+      - string
+      - "null"
+    readOnly: true
+    description: >-
+      The name of the survey in `surveyId`, `null` while none is chosen. Server-owned: always present in
+      responses, and a value sent back with a write is accepted and ignored.
+additionalProperties: false

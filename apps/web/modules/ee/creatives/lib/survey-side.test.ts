@@ -4,7 +4,8 @@ import {
   type TSurveyLinkedCreative,
   getCreativeOpenedMode,
   getLinkedCreativesBlockers,
-  isDestinationSettingLocked,
+  getPopupsShowingSurvey,
+  getSurveyLinkRole,
   leavesSurveyUnopened,
   planSurveyStatusChange,
   shouldKeepCreativesPaused,
@@ -14,6 +15,8 @@ const NOW = new Date("2026-10-16T12:00:00.000Z");
 
 const creative = (overrides: Partial<TSurveyLinkedCreative> & { id: string }): TSurveyLinkedCreative => ({
   name: overrides.id,
+  type: "feedbackButton",
+  destination: { type: "survey", surveyId: "survey_1", surveyName: "Site visit", opensAs: "popup" },
   status: "inProgress",
   displayStatus: "active",
   displayStatusReason: null,
@@ -160,9 +163,62 @@ describe("getCreativeOpenedMode", () => {
     expect(getCreativeOpenedMode({ triggers: [undefined, null], creatives: linked })).toBe("creativesOnly");
   });
 
+  // A Pop-up with a Survey item holds the survey and has no Destination.
+  const holdingPopup = creative({ id: "popup", type: "popup", destination: null });
+  const buttonPopup = creative({ id: "button-popup", type: "popup" });
+
+  test("a survey a Pop-up shows keeps its recontact settings, with or without actions or other creatives", () => {
+    expect(getCreativeOpenedMode({ triggers: [], creatives: [holdingPopup] })).toBe("shownByPopup");
+    expect(getCreativeOpenedMode({ triggers: [trigger], creatives: [holdingPopup] })).toBe("shownByPopup");
+    expect(getCreativeOpenedMode({ triggers: [], creatives: [...linked, holdingPopup] })).toBe(
+      "shownByPopup"
+    );
+  });
+
+  test("a Pop-up whose Button opens the survey counts as a creative that opens it", () => {
+    expect(getCreativeOpenedMode({ triggers: [], creatives: [buttonPopup] })).toBe("creativesOnly");
+  });
+
   test("a survey no creative opens is left as it is", () => {
     expect(getCreativeOpenedMode({ triggers: [], creatives: [] })).toBeNull();
     expect(getCreativeOpenedMode({ triggers: [trigger], creatives: [] })).toBeNull();
+  });
+});
+
+describe("getSurveyLinkRole", () => {
+  test("a Pop-up with no Destination holds the survey, so it shows it", () => {
+    expect(getSurveyLinkRole({ type: "popup", destination: null })).toBe("shows");
+  });
+
+  test("a feedback button, a banner and a Pop-up's Button open it", () => {
+    const destination = { type: "survey", surveyId: "s", surveyName: "S", opensAs: "popup" } as const;
+    expect(getSurveyLinkRole({ type: "feedbackButton", destination })).toBe("opens");
+    expect(getSurveyLinkRole({ type: "banner", destination })).toBe("opens");
+    expect(getSurveyLinkRole({ type: "popup", destination })).toBe("opens");
+  });
+
+  test("getPopupsShowingSurvey keeps only the Pop-ups that show it, in order", () => {
+    const tab = creative({ id: "tab" });
+    const first = creative({ id: "first", type: "popup", destination: null });
+    const withButton = creative({ id: "button", type: "popup" });
+    const second = creative({ id: "second", type: "popup", destination: null });
+
+    expect(getPopupsShowingSurvey([tab, first, withButton, second])).toEqual([first, second]);
+  });
+});
+
+describe("leavesSurveyUnopened with a Pop-up that shows the survey", () => {
+  const survey = { type: "app", status: "inProgress", triggers: [] } as const;
+  const popup = creative({ id: "popup", type: "popup", destination: null });
+
+  test("a live survey with no trigger stays shown while a Pop-up holds it", () => {
+    expect(
+      leavesSurveyUnopened({ survey, linkedCreatives: [creative({ id: "tab" }), popup], creativeId: "tab" })
+    ).toBe(false);
+  });
+
+  test("removing the last Pop-up that shows it leaves it unshown", () => {
+    expect(leavesSurveyUnopened({ survey, linkedCreatives: [popup], creativeId: "popup" })).toBe(true);
   });
 });
 
@@ -170,7 +226,7 @@ describe("getLinkedCreativesBlockers", () => {
   const refusal = (details: unknown) =>
     new V3ApiError({
       status: 409,
-      detail: "Delete the creatives that open this survey before deleting it",
+      detail: "Delete the creatives that open or show this survey before deleting it",
       code: "survey_has_linked_creatives",
       details,
     });
@@ -199,22 +255,6 @@ describe("getLinkedCreativesBlockers", () => {
 
     expect(getLinkedCreativesBlockers(conflict)).toBeNull();
     expect(getLinkedCreativesBlockers(new Error("survey_has_linked_creatives"))).toBeNull();
-  });
-});
-
-describe("isDestinationSettingLocked", () => {
-  const linked = [creative({ id: "tab" })];
-
-  test("a survey creatives open can't turn on single-use links or a PIN", () => {
-    expect(isDestinationSettingLocked({ creatives: linked, isOn: false })).toBe(true);
-  });
-
-  test("a setting already on can still be turned off", () => {
-    expect(isDestinationSettingLocked({ creatives: linked, isOn: true })).toBe(false);
-  });
-
-  test("a survey no creative opens is free to turn it on", () => {
-    expect(isDestinationSettingLocked({ creatives: [], isOn: false })).toBe(false);
   });
 });
 

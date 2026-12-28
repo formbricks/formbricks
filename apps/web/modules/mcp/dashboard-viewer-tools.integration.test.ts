@@ -27,9 +27,9 @@ vi.mock("@cubejs-client/core", async (importOriginal) =>
 );
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsDashboardsEnabled: vi.fn(async () => true),
-  getIsDashboardViewerRoleEnabled: vi.fn(async () => true),
-  getAccessControlPermission: vi.fn(async () => true),
+  getIsDashboardsEnabled: vi.fn(() => Promise.resolve(true)),
+  getIsDashboardViewerRoleEnabled: vi.fn(() => Promise.resolve(true)),
+  getAccessControlPermission: vi.fn(() => Promise.resolve(true)),
 }));
 
 type TToolHandler = (input: unknown, ctx: unknown) => Promise<CallToolResult>;

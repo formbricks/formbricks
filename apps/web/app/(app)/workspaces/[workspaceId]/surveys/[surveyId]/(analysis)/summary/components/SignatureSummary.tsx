@@ -6,11 +6,11 @@ import { useTranslation } from "react-i18next";
 import { TSurvey, TSurveyElementSummarySignature } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { convertFloatToNDecimal } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/utils";
-import { timeSince } from "@/lib/time";
 import { getClientOrigin } from "@/modules/storage/signature-image";
 import { Button } from "@/modules/ui/components/button";
 import { EmptyState } from "@/modules/ui/components/empty-state";
 import { ProgressBar } from "@/modules/ui/components/progress-bar";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 import { SIGNATURE_SUMMARY_PAGE_SIZE, getSignatureTile } from "../lib/signature-summary";
 import { ElementSummaryHeader } from "./ElementSummaryHeader";
 import { ResponseSampleModal } from "./ResponseSampleModal";
@@ -29,6 +29,7 @@ export const SignatureSummary = ({
   isReadOnly,
 }: Readonly<SignatureSummaryProps>) => {
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
   const [selectedResponseId, setSelectedResponseId] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(SIGNATURE_SUMMARY_PAGE_SIZE);
   const origin = getClientOrigin();

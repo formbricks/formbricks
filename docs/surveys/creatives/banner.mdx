@@ -1,13 +1,13 @@
 ---
 title: "Banner"
-description: "A bar across the top or bottom of your website with a formatted message, an optional button that opens a survey or a link, and an optional close control. Schedule it to the minute."
+description: "A bar across the top or bottom of your website with a formatted message, an optional button that opens a survey, a link or a Pop-up, and an optional close control. Schedule it to the minute."
 icon: "window-maximize"
 ---
 
 A banner is a bar across the top or the bottom of the page. Use it to announce something and invite feedback ("We redesigned online banking. Tell us what you think"), or as a plain notice with no button at all ("Online banking is down for maintenance on Saturday from 02:00 to 04:00"). Your team writes, schedules and removes banners in Formbricks, without a developer and without a deploy.
 
 <Note>
-  Banners are a [Creatives](/surveys/creatives/overview) feature, part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite). You
+  Banners are a [Creatives](/surveys/creatives/overview) feature, part of the [Experience Suite](https://formbricks.com/pricing). You
   have them when your Formbricks Cloud plan or your self-hosted license includes Creatives.
 </Note>
 
@@ -24,12 +24,13 @@ On the **Content** tab:
 
 ### On click
 
-The button opens a survey or a link, exactly like a [feedback button](/surveys/creatives/feedback-button#on-click):
+The button opens a survey, a link or a Pop-up, exactly like a [feedback button](/surveys/creatives/feedback-button#on-click):
 
-- **Open a survey:** an app survey opens as a popup on the page, every time; a link survey opens in a new tab.
+- **Open a survey:** an app survey opens in the website survey card on the page, every time; a link survey opens in a new tab.
 - **Open a link:** a full `https://` or `http://` address, opened in a new tab.
+- **Open a Pop-up:** one of the workspace's [Pop-ups](/surveys/creatives/pop-up#opened-by-a-feedback-button-or-a-banner), on every press. It needs the current website script.
 
-If visitors can close the banner, pressing its button also closes it for the rest of the visit, once the survey or link has opened.
+If visitors can close the banner, pressing its button also closes it for the rest of the visit, once the survey, link or Pop-up has opened.
 
 ## Styling
 
@@ -95,8 +96,8 @@ Formbricks then puts In page banners inside that element. To keep the page from 
   <Step title="Schedule it">
     On the **Settings** tab, under **Schedule**, set **Starts** to Friday 18:00 and **Ends** to Saturday 04:00. See [Schedule](/surveys/creatives/when-it-shows#schedule).
   </Step>
-  <Step title="Publish">
-    Click **Publish** a day or more ahead. The banner reads **Scheduled** until Friday 18:00, then appears and goes away at 04:00, to the minute, for every visitor whose browser has picked it up by then. Returning visitors pick it up within an hour; see [When changes reach your site](/surveys/creatives/when-it-shows#when-changes-reach-your-site).
+  <Step title="Activate">
+    Click **Activate** a day or more ahead. The banner reads **Scheduled** until Friday 18:00, then appears and goes away at 04:00, to the minute, for every visitor whose browser has picked it up by then. Returning visitors pick it up within an hour; see [When changes reach your site](/surveys/creatives/when-it-shows#when-changes-reach-your-site).
   </Step>
 </Steps>
 

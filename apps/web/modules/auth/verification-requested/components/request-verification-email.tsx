@@ -30,7 +30,10 @@ export const RequestVerificationEmail = ({ email, callbackUrl }: RequestVerifica
   }, []);
 
   const requestVerificationEmail = async () => {
-    if (!email) return toast.error(t("auth.verification-requested.no_email_provided"));
+    if (!email) {
+      toast.error(t("auth.verification-requested.no_email_provided"));
+      return;
+    }
     try {
       await resendVerificationEmail({ email, callbackUrl: callbackUrl ?? undefined });
     } catch (error) {

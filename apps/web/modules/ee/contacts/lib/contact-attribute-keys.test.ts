@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { ContactAttributeKey } from "@formbricks/database/prisma";
+import { ContactAttributeKey, Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { findSegmentsUsingAttributeKey } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
@@ -41,18 +41,15 @@ vi.mock("@formbricks/database", () => ({
 vi.mock("react", () => ({ cache: <T>(fn: T) => fn }));
 vi.mock("./contact-directory", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./contact-directory")>();
-  const requireWorkspaceContactDirectory = vi.fn();
+  const requireDirectory = vi.fn();
   return {
     ...actual,
-    requireWorkspaceContactDirectory,
+    requireWorkspaceContactDirectory: requireDirectory,
     // The writes run under the workspace's lock in a transaction; here, on the mocked client, with the
     // directory `requireWorkspaceContactDirectory` answers (or its error).
     withWorkspaceDirectory: vi.fn(
       async (workspaceId: string, write: (tx: unknown, directory: unknown) => Promise<unknown>) =>
-        write(
-          (await import("@formbricks/database")).prisma,
-          await requireWorkspaceContactDirectory(workspaceId)
-        )
+        write((await import("@formbricks/database")).prisma, await requireDirectory(workspaceId))
     ),
   };
 });
@@ -275,7 +272,10 @@ const lockedKey = (row: { key?: string; type: string; updatedAt?: Date } | null)
     .mocked(prisma.$queryRaw)
     .mockResolvedValue(row ? [{ key: "plan", updatedAt: new Date("2026-11-20T14:12:00.000Z"), ...row }] : []);
 
-const lockSql = () => (vi.mocked(prisma.$queryRaw).mock.calls[0][0] as unknown as string[]).join("?");
+const keyLock = () => {
+  const [strings, ...values] = vi.mocked(prisma.$queryRaw).mock.calls[0];
+  return Prisma.sql(strings as TemplateStringsArray, ...values);
+};
 
 describe("updateContactAttributeKey", () => {
   beforeEach(() => {
@@ -292,9 +292,9 @@ describe("updateContactAttributeKey", () => {
     await expect(updateContactAttributeKey("foreign-id", workspaceId, { name: "New" })).rejects.toThrow(
       ResourceNotFoundError
     );
-    expect(lockSql()).toContain('"directoryId" = ?');
-    expect(lockSql()).toContain("FOR UPDATE");
-    expect(vi.mocked(prisma.$queryRaw).mock.calls[0].slice(1)).toEqual(["foreign-id", "directory-1"]);
+    expect(keyLock().sql).toContain('"directoryId" = ?');
+    expect(keyLock().sql).toContain("FOR NO KEY UPDATE");
+    expect(keyLock().values).toEqual(["foreign-id", "directory-1"]);
     expect(prisma.contactAttributeKey.update).not.toHaveBeenCalled();
   });
 

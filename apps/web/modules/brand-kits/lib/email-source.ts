@@ -31,7 +31,11 @@ export const brandKitEmailSourceSelect = {
   email: true,
 } as const;
 
-type TEmailSourceRow = BrandKitGetPayload<{ select: typeof brandKitEmailSourceSelect }>;
+type TEmailSourceRow = Omit<
+  BrandKitGetPayload<{ select: typeof brandKitEmailSourceSelect }>,
+  "styling" | "logo"
+> &
+  Pick<TBrandKitEmailSource, "styling" | "logo">;
 
 export const toBrandKitEmailSource = (row: TEmailSourceRow): TBrandKitEmailSource => ({
   id: row.id,
@@ -90,18 +94,4 @@ export const getWorkspaceDefaultBrandKitEmailSource = async (
   });
   if (!workspace) throw new ResourceNotFoundError("Workspace", workspaceId);
   return toBrandKitEmailSource(workspace.defaultBrandKit);
-};
-
-/**
- * The email source of an organization's Organization default kit (the logo of team emails); `null` for an
- * unknown organization or one without a default kit.
- */
-export const getOrganizationDefaultBrandKitEmailSource = async (
-  organizationId: string
-): Promise<TBrandKitEmailSource | null> => {
-  const organization = await prisma.organization.findUnique({
-    where: { id: organizationId },
-    select: { defaultBrandKit: { select: brandKitEmailSourceSelect } },
-  });
-  return organization?.defaultBrandKit ? toBrandKitEmailSource(organization.defaultBrandKit) : null;
 };

@@ -3,7 +3,7 @@ import { createGatewayServiceTokenResponse } from "@/modules/gateway-auth/lib/to
 
 export const POST = withV3ApiWrapper({
   auth: "session",
-  handler: async ({ authentication }) => {
+  handler: ({ authentication }) => {
     return createGatewayServiceTokenResponse(authentication, "feedbackRecords");
   },
 });

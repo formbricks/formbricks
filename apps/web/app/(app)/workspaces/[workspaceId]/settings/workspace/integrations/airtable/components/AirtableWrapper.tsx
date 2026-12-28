@@ -37,7 +37,7 @@ export const AirtableWrapper = ({
     airtableIntegration ? airtableIntegration.config?.key : false
   );
 
-  const handleAirtableAuthorization = async () => {
+  const handleAirtableAuthorization = () => {
     void authorize(workspaceId, webAppUrl).then((url: string) => {
       if (url) {
         window.location.replace(url);

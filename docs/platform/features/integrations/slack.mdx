@@ -11,11 +11,11 @@ icon: "slack"
 
 ## Formbricks Cloud
 
-1. Click on the `Configuration` tab in the left sidebar and then click on the `Integrations` tab and click on the `connect` button under the `Slack` card.
+1. Go to **Settings → Workspace → Integrations** and click **Connect** on the **Slack** card.
 
 ![Formbricks Integrations Tab](/images/platform/features/integrations/slack/integrations-tab.webp)
 
-1. Now click on the "Connect with Slack" button to authenticate yourself with Slack.
+1. Now click on the **Connect with Slack** button to authenticate yourself with Slack.
 
 ![Connect Formbricks with your Slack Workspace](/images/platform/features/integrations/slack/connect-with-slack.webp)
 
@@ -42,11 +42,11 @@ icon: "slack"
 
 ![Add Formbricks Bot](/images/platform/features/integrations/slack/add-slack-bot-4.webp)
 
-1. Now click on the "Link channel" button to link a Slack channel with Formbricks and a modal will open up.
+1. Now click on the **Link channel** button to link a Slack channel with Formbricks and a modal will open up.
 
 ![Link Formbricks with a Slack Channel](/images/platform/features/integrations/slack/link-survey-with-channel.webp)
 
-1. Select the channel you want to link with Formbricks and the Survey. On doing so, you will be asked to select the questions' responses you want to feed in the Slack channel. Select the questions and click on the "Link Channel" button.
+1. Select the channel you want to link with Formbricks and the Survey. On doing so, you will be asked to select the questions' responses you want to feed in the Slack channel. All questions are selected by default. Click on the **Link channel** button.
 
 ![Select question to link with Slack Channel](/images/platform/features/integrations/slack/link-with-questions.webp)
 
@@ -54,7 +54,7 @@ icon: "slack"
 
 ![List of linked Slack Channels](/images/platform/features/integrations/slack/list-linked-surveys.webp)
 
-Congratulations! You have successfully linked a Slack channel with Formbricks. Now whenever a response is submitted for the linked survey, it will be automatically sent to the linked Slack channel.
+Congratulations! You have successfully linked a Slack channel with Formbricks. Now whenever a response to the linked survey is completed, it will be automatically sent to the linked Slack channel.
 
 <span id="by-now-your-environment-variables-should-include-the-below-ones" />
 
@@ -63,17 +63,25 @@ Congratulations! You have successfully linked a Slack channel with Formbricks. N
 Ask your operator to complete the [Slack OAuth setup](/self-hosting/configuration/integrations/slack).
 Then follow the connection steps above using your instance URL.
 
+## Change what is sent
+
+Besides the answers, you can send the creation date, variables, passed-in fields, metadata and person attributes. See
+[Additional settings](/platform/features/integrations/overview#additional-settings).
+
+To edit or remove one linked survey, or to reconnect, see
+[Manage Airtable, Google Sheets, Notion and Slack](/platform/features/integrations/overview#manage-airtable-google-sheets-notion-and-slack).
+
 ## Remove Integration with Slack Workspace
 
 To remove the integration with Slack Workspace,
 
-1. Visit the Integrations tab in your Formbricks Cloud dashboard.
+1. Go to **Settings → Workspace → Integrations**.
 
-2. Select "Manage" button in the Slack card.
+2. Click **Manage** on the **Slack** card.
 
-3. Click on the "Delete Integration" button.
+3. Click on the **Delete integration** button.
 
-4. It will now ask for a confirmation to remove the integration. Click on the "Delete" button to remove the integration. You can always come back and connect again with the same Slack Workspace.
+4. It will now ask for a confirmation to remove the integration. Click on **Delete integration** to remove the integration. You can always come back and connect again with the same Slack Workspace.
 
 ![Delete Slack Integration with Formbricks](/images/platform/features/integrations/slack/delete-connection.webp)
 

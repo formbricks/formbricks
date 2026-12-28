@@ -63,20 +63,3 @@ envoy:
       enabled: true
 envoyRedis:
   enabled: true
-  architecture: standalone
-  # The upstream Bitnami tag was moved to the archived repository.
-  global:
-    security:
-      allowInsecureImages: true
-  image:
-    repository: bitnamilegacy/redis
-    tag: 7.4.2-debian-12-r4
-  sentinel:
-    enabled: false
-  master:
-    persistence:
-      enabled: false
-  replica:
-    replicaCount: 0
-    persistence:
-      enabled: false

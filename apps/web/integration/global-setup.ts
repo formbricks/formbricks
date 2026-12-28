@@ -3,6 +3,7 @@ import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { HARNESS_REDIS_DB, assertNoRedisDbOverride, assertTestDatabaseName } from "./test-database";
 
 /**
  * Vitest globalSetup for the Better Auth integration harness (ENG-1054).
@@ -19,7 +20,7 @@ import { fileURLToPath } from "node:url";
  */
 // These overrides are interpolated into shell commands below, so validate them — a hostile value
 // (e.g. TEST_DB_CONTAINER="x; rm -rf /") must not be able to inject commands. Container/db names are
-// alphanumerics + _ . - ; the Redis DB index is digits. Anything else aborts the harness loudly.
+// alphanumerics + _ . - ; the Redis database is fixed, never an override. Anything else aborts the harness loudly.
 const safeEnv = (value: string, pattern: RegExp, name: string): string => {
   if (!pattern.test(value)) {
     throw new Error(`Unsafe ${name} for the integration harness: ${JSON.stringify(value)}`);
@@ -33,13 +34,17 @@ const CONTAINER = safeEnv(
   "TEST_DB_CONTAINER"
 );
 const SOURCE_DB = safeEnv(process.env.TEST_DB_SOURCE ?? "formbricks", NAME_PATTERN, "TEST_DB_SOURCE");
-const TEST_DB = safeEnv(process.env.TEST_DB_NAME ?? "formbricks_ba_test", NAME_PATTERN, "TEST_DB_NAME");
+// It is dropped and recreated below, so it must also be a test database by name (ENG-3802).
+const TEST_DB = assertTestDatabaseName(
+  safeEnv(process.env.TEST_DB_NAME ?? "formbricks_ba_test", NAME_PATTERN, "TEST_DB_NAME"),
+  "drop and recreate the integration database"
+);
 const REDIS_CONTAINER = safeEnv(
   process.env.TEST_REDIS_CONTAINER ?? "formbricks-valkey-1",
   NAME_PATTERN,
   "TEST_REDIS_CONTAINER"
 );
-const REDIS_TEST_DB = safeEnv(process.env.TEST_REDIS_DB ?? "15", /^\d+$/, "TEST_REDIS_DB");
+assertNoRedisDbOverride(process.env.TEST_REDIS_DB);
 
 const sh = (cmd: string): string => execSync(cmd, { stdio: "pipe" }).toString();
 
@@ -82,10 +87,10 @@ export default function setup(): void {
 
   // Isolate Better Auth's Redis secondary storage (db 15) from the dev cache (db 0).
   try {
-    sh(`docker exec ${REDIS_CONTAINER} redis-cli -n ${REDIS_TEST_DB} flushdb`);
+    sh(`docker exec ${REDIS_CONTAINER} redis-cli -n ${HARNESS_REDIS_DB} flushdb`);
   } catch (error) {
     // redis-cli may be unavailable under that container name; the DB-backed assertions don't need it,
     // so this is non-fatal — but surface it so a genuinely failing flush isn't silently swallowed.
-    console.warn(`[integration] skipped Redis flush (db ${REDIS_TEST_DB}): ${String(error)}`);
+    console.warn(`[integration] skipped Redis flush (db ${HARNESS_REDIS_DB}): ${String(error)}`);
   }
 }

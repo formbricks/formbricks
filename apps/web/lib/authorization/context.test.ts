@@ -39,7 +39,7 @@ beforeEach(() => {
 describe("authorization request context", () => {
   test("preserves the outer surface across nested wrappers", async () => {
     await withAuthorizationSurface("api_v1", () =>
-      withAuthorizationSurface("api_v3", async () => {
+      withAuthorizationSurface("api_v3", () => {
         expect(getAuthorizationSurface()).toBe("api_v1");
       })
     );
@@ -69,7 +69,7 @@ describe("authorization request context", () => {
   // any non-RSC caller get. It must still work inside the callback and must not leak past it. The
   // request-scoped behaviour is covered in context.rsc.test.ts, which runs React's real `cache`.
   test("page falls back to the async-scoped boundary when there is no request scope", async () => {
-    await withAuthorizationSurface("page", async () => {
+    await withAuthorizationSurface("page", () => {
       expect(getAuthorizationSurface()).toBe("page");
       recordAuthorizationCheckIssued();
       expect(getIssuedAuthorizationCheckCount()).toBe(1);
@@ -88,14 +88,12 @@ describe("authorization request context", () => {
       throw new Error("after is unavailable");
     });
 
-    await expect(withAuthorizationSurface("server_action", async () => "completed")).resolves.toBe(
-      "completed"
-    );
+    await expect(withAuthorizationSurface("server_action", () => "completed")).resolves.toBe("completed");
     expect(afterCallbacks).toHaveLength(0);
   });
 
   test("counts each central operation within a surface", async () => {
-    await withAuthorizationSurface("server_action", async () => {
+    await withAuthorizationSurface("server_action", () => {
       expect(getIssuedAuthorizationCheckCount()).toBe(0);
       recordAuthorizationCheckIssued();
       recordAuthorizationCheckIssued();
@@ -128,7 +126,7 @@ describe("authorization request context", () => {
   });
 
   test("reports the request total after the response", async () => {
-    await withAuthorizationSurface("api_v3", async () => {
+    await withAuthorizationSurface("api_v3", () => {
       recordAuthorizationCheckIssued();
       recordAuthorizationCheckIssued();
     });
@@ -139,7 +137,7 @@ describe("authorization request context", () => {
   });
 
   test("records zero for a request with no authorization decision", async () => {
-    await withAuthorizationSurface("server_action", async () => undefined);
+    await withAuthorizationSurface("server_action", () => undefined);
 
     await afterCallbacks[0]();
     expect(recordAuthorizationChecksPerRequest).toHaveBeenCalledExactlyOnceWith(0, "server_action");
@@ -150,7 +148,7 @@ describe("authorization request context", () => {
       throw new Error("meter provider exploded");
     });
 
-    await withAuthorizationSurface("server_action", async () => undefined);
+    await withAuthorizationSurface("server_action", () => undefined);
     expect(() => afterCallbacks[0]()).not.toThrow();
   });
 });

@@ -28,7 +28,7 @@ import { resetDb } from "@/integration/reset-db";
 const entitlement = vi.hoisted(() => ({ contacts: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => entitlement.contacts),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(entitlement.contacts)),
 }));
 
 type TOrganizationAccess = {

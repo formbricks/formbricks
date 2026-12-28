@@ -264,7 +264,8 @@ describe("organization-billing", () => {
       expect(mocks.subscriptionsCancel).toHaveBeenCalled();
       expect(mocks.loggerError).toHaveBeenCalledWith(
         {
-          error: failure,
+          errName: "Error",
+          errStack: expect.any(String),
           organizationId: "org_1",
           canceledSubscriptionId: "sub_legacy",
           targetPlan: "pro",

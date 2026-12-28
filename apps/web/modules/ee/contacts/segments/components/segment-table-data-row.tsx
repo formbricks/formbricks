@@ -4,14 +4,15 @@ import { UsersIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
-import { TSegment, TSegmentWithSurveyRefs } from "@formbricks/types/segment";
+import { TSegment } from "@formbricks/types/segment";
 import { timeSinceDate } from "@/lib/time";
 import { formatDateForDisplay } from "@/lib/utils/datetime";
+import type { TSegmentToEdit } from "../hooks/use-segment-to-edit";
 import { EditSegmentModal } from "./edit-segment-modal";
 import { TSegmentActivitySummary } from "./segment-activity-utils";
 
 type TSegmentTableDataRowProps = {
-  readonly currentSegment: TSegmentWithSurveyRefs;
+  readonly currentSegment: TSegmentToEdit;
   readonly activitySummary: TSegmentActivitySummary;
   readonly segments: TSegment[];
   readonly contactAttributeKeys: TContactAttributeKey[];

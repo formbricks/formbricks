@@ -6,6 +6,7 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { enqueueSurveyDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
@@ -204,7 +205,10 @@ export const deleteSurvey = async (
     try {
       await drainDeletionCleanups({ ids: drainNowIds });
     } catch (error) {
-      logger.error({ err: error, surveyId }, "Deferred a deleted survey's storage cleanup to the drain job");
+      logger.error(
+        { err: loggableError(error), surveyId },
+        "Deferred a deleted survey's storage cleanup to the drain job"
+      );
     }
 
     // Same reason: the unlink committed with the delete, so a failed report is logged, never thrown.
@@ -212,7 +216,10 @@ export const deleteSurvey = async (
       try {
         await options.onCreativesUnlinked(unlinked.creatives, { organizationId: unlinked.organizationId });
       } catch (error) {
-        logger.error({ err: error, surveyId }, "Failed to report the creatives a survey delete unlinked");
+        logger.error(
+          { err: loggableError(error), surveyId },
+          "Failed to report the creatives a survey delete unlinked"
+        );
       }
     }
 
@@ -224,7 +231,7 @@ export const deleteSurvey = async (
         throw new ResourceNotFoundError("Survey", surveyId);
       }
 
-      logger.error({ error, surveyId }, "Error deleting survey");
+      logger.error({ err: loggableError(error), surveyId }, "Error deleting survey");
       throw new DatabaseError(error.message);
     }
 
@@ -292,7 +299,7 @@ export const archiveSurvey = async (surveyId: string, options?: { tx?: Prisma.Tr
         throw new ResourceNotFoundError("Survey", surveyId);
       }
 
-      logger.error({ error, surveyId }, "Error archiving survey");
+      logger.error({ err: loggableError(error), surveyId }, "Error archiving survey");
       throw new DatabaseError(error.message);
     }
 
@@ -365,7 +372,7 @@ export const restoreSurvey = async (surveyId: string, options?: { restoredById?:
         throw new ResourceNotFoundError("Survey", surveyId);
       }
 
-      logger.error({ error, surveyId }, "Error restoring survey");
+      logger.error({ err: loggableError(error), surveyId }, "Error restoring survey");
       throw new DatabaseError(error.message);
     }
 

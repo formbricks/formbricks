@@ -5,6 +5,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZString } from "@formbricks/types/common";
 import { DatabaseError, UnknownError } from "@formbricks/types/errors";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { TOrganizationWorkspace } from "@/modules/ee/teams/team-list/types/workspace";
 
@@ -29,7 +30,7 @@ export const getWorkspacesByOrganizationId = reactCache(
       }));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error fetching workspaces by organization id");
+        logger.error(loggableError(error), "Error fetching workspaces by organization id");
         throw new DatabaseError(error.message);
       }
 

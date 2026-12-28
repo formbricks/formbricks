@@ -234,7 +234,7 @@ describe("instrumentation-jobs", () => {
 
     await expect(registerRecurringJobs()).rejects.toThrow("schedule failed");
     expect(mockError).toHaveBeenCalledWith(
-      { err: scheduleError },
+      { err: { errName: "Error", errStack: expect.any(String) } },
       "BullMQ recurring job registration failed"
     );
     expect(mockWarn).toHaveBeenCalledWith(

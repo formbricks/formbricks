@@ -102,9 +102,7 @@ describe("executeRecaptcha", () => {
     };
     const result = await executeRecaptcha(mockRecaptchaSiteKey);
     expect(result).toBeNull();
-    expect(loggerMock.debug).toHaveBeenCalledWith(
-      expect.stringContaining("Error during reCAPTCHA execution: Error: fail")
-    );
+    expect(loggerMock.debug).toHaveBeenCalledWith("Error during reCAPTCHA execution: Error");
   });
 
   test("logs and returns null if grecaptcha is not available", async () => {

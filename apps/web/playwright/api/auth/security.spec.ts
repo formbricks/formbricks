@@ -289,3 +289,15 @@ test.describe("Authentication Security Tests - Vulnerability Prevention", () => 
     });
   });
 });
+
+// CI disables rate limiting. A malformed workspace ID gives us a real client error response
+// without creating a workspace or exhausting a shared IP budget.
+test("client API errors expose Retry-After to cross-origin SDKs", async ({ request }) => {
+  const response = await request.get("/api/v2/client/invalid-id/environment", {
+    headers: { Origin: "https://embed.example" },
+  });
+
+  expect(response.status()).toBe(400);
+  expect(response.headers()["access-control-allow-origin"]).toBe("*");
+  expect(response.headers()["access-control-expose-headers"]).toBe("Retry-After");
+});

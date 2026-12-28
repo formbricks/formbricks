@@ -3,6 +3,10 @@
 `container-security.yml` scans the image defaults committed to **main** every day. It renders the
 bundled Helm chart twice (default and optional components), reads every service in both Compose files,
 and includes operator-created SpiceDB and Envoy workloads. No containers or clusters are started.
+The chart is rendered with the Formbricks image tag `latest`, the one Compose uses, not with the
+`appVersion` committed to main: each published chart gets its own release's version, and nothing
+updates main's copy. `formbricks-release.yml` moves `latest` only for the release GitHub marks as
+latest, after its image is verified, so the scan follows releases without a lookup or a version bump.
 Dependency updates are separate daily Dependabot version PRs for Helm, Compose and Dockerfiles;
 review and normal CI remain required. A newer tag is not proof that a CVE is fixed.
 
@@ -14,7 +18,7 @@ SCAN_ENTRY='{"image":"postgres:17-alpine","sources":["manual"]}' \
   node scripts/container-security/scan.mjs /tmp/container-reports/postgres
 GITHUB_REPOSITORY=formbricks/formbricks node scripts/container-security/sync.mjs \
   /tmp/images.json /tmp/container-reports --dry-run
-pnpm test:root -- scripts/container-security/container-security.test.ts
+pnpm test:root scripts/container-security/container-security.test.ts
 ```
 
 The dry run will report an incomplete inventory unless every discovered image has a result. Without a

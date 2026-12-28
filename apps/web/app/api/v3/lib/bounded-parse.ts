@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { expandUnionIssues } from "@formbricks/workflows";
 import { V3_INVALID_PARAMS_MAX } from "./invalid-params";
 
 /**
@@ -742,7 +743,10 @@ export function boundedSchema<TSchema extends z.ZodType>(schema: TSchema): z.Zod
         return value;
       }
 
-      for (const issue of sink.issues) {
+      // Survey creation reports these issues directly through the API wrapper. Give it
+      // the same branch details as survey validation, leaving room for the truncation note.
+      const limit = sink.truncated || onlyUnknownKeys ? sink.max : V3_INVALID_PARAMS_MAX;
+      for (const issue of expandUnionIssues(sink.issues, limit, "body")) {
         ctx.addIssue({ ...issue });
       }
       if (sink.truncated || onlyUnknownKeys) {

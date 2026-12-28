@@ -25,11 +25,14 @@ import { sendToPipeline } from "@/app/lib/pipelines";
 import { inlineSurveyEmbeddedFields } from "@/lib/embedded-data/survey-fields";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
 import { calBookingsForAnswers } from "@/lib/response/cal-bookings";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { connectSurveyLink } from "@/modules/distributions/lib/response-distribution";
 import { whereContactsOfWorkspace } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   evaluateResponseQuotas,
   loadQuotaEvaluationContext,
+  lockQuotaResponseCompletion,
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
@@ -478,6 +481,7 @@ export async function createScopedResponse(input: TV3CreateResponsePersist): Pro
       const created = await tx.response.create({
         data: {
           survey: { connect: { id: survey.id } },
+          ...(await connectSurveyLink(survey.id, tx)),
           // Every `connect` below carries its own scope, not just an id. The checks above already
           // refused a foreign reference with a 422 naming the field, so this is the second layer:
           // it re-states the tenant predicate inside the write, where it reaches the SQL and rolls
@@ -521,15 +525,16 @@ export async function createScopedResponse(input: TV3CreateResponsePersist): Pro
         select: v3QuotaEvaluationSelect,
       });
 
+      const quotaResponse = toQuotaEvaluationRow(created);
       await evaluateResponseQuotas({
         surveyId: survey.id,
         responseId: created.id,
-        data: created.data,
-        variables: created.variables,
+        data: quotaResponse.data,
+        variables: quotaResponse.variables,
         language: language ?? "default",
         responseFinished: created.finished,
         // The row as persisted, so `reserved` quota operands resolve (ENG-1840).
-        response: toQuotaEvaluationRow(created),
+        response: quotaResponse,
         tx,
         quotaContext,
       });
@@ -597,9 +602,10 @@ export async function updateScopedResponse({
         return { ok: false as const, issues };
       }
 
+      const wasFinished = await lockQuotaResponseCompletion(tx, survey.id, responseId, patch.finished);
       // `data` replaces the stored data, so the image of a signature this patch drops or swaps is read off
       // the row as it is inside this transaction, scoped like the update. Skipped without data.
-      const previous =
+      const previous: { data: TResponseData; calBookings: TCalBookingsByQuestionId | null } | null =
         patch.data === undefined
           ? null
           : await tx.response.findFirst({
@@ -657,14 +663,16 @@ export async function updateScopedResponse({
       // Evaluated on every patch, not only on one that finishes the response. For a quota with
       // `countPartialSubmissions: false` the link row is written only once the response is finished,
       // so a create-only evaluation silently under-counts every response that finishes later.
+      const quotaResponse = toQuotaEvaluationRow(updated);
       const quotaResult = await evaluateResponseQuotas({
         surveyId: survey.id,
         responseId: updated.id,
-        data: updated.data,
-        variables: updated.variables,
+        data: quotaResponse.data,
+        variables: quotaResponse.variables,
         language: updated.language ?? "default",
+        wasFinished,
         responseFinished: updated.finished,
-        response: toQuotaEvaluationRow(updated),
+        response: quotaResponse,
         tx,
         quotaContext,
       });
@@ -733,7 +741,7 @@ const drainOutcomeCleanups = async (drainNowIds: string[], workspaceId: string):
   let timer: ReturnType<typeof setTimeout> | undefined;
   const drain = drainDeletionCleanups({ ids: drainNowIds }).catch((error: unknown) => {
     logger.error(
-      { err: error, workspaceId, responseCount: drainNowIds.length },
+      { err: loggableError(error), workspaceId, responseCount: drainNowIds.length },
       "Deferred the Feedback Record cleanup of an outcome change to the drain job"
     );
   });
@@ -905,7 +913,7 @@ export async function dispatchV3ResponsePipeline({
       await sendToPipeline({ event: pipelineEvent, workspaceId, surveyId, response: payload });
     } catch (error) {
       logger.error(
-        { err: error, event: pipelineEvent, surveyId, workspaceId },
+        { err: loggableError(error), event: pipelineEvent, surveyId, workspaceId },
         "V3 response pipeline dispatch failed"
       );
     }

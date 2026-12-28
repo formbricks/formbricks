@@ -183,11 +183,11 @@ describe("resolveV3SurveyLanguageCode", () => {
   test("resolves legacy and canonical selectors to the canonical survey language", () => {
     // Post-migration the survey stores the canonical tag; a client sending the legacy bare code, the
     // canonical tag, or an underscore variant all resolve to the stored code.
-    const languages = [{ code: "hi-IN", enabled: true, alias: null }];
+    const enabledLanguages = [{ code: "hi-IN", enabled: true, alias: null }];
 
-    expect(resolveV3SurveyLanguageCode("hi", languages)).toEqual({ ok: true, code: "hi-IN" });
-    expect(resolveV3SurveyLanguageCode("hi-IN", languages)).toEqual({ ok: true, code: "hi-IN" });
-    expect(resolveV3SurveyLanguageCode("HI_in", languages)).toEqual({ ok: true, code: "hi-IN" });
+    expect(resolveV3SurveyLanguageCode("hi", enabledLanguages)).toEqual({ ok: true, code: "hi-IN" });
+    expect(resolveV3SurveyLanguageCode("hi-IN", enabledLanguages)).toEqual({ ok: true, code: "hi-IN" });
+    expect(resolveV3SurveyLanguageCode("HI_in", enabledLanguages)).toEqual({ ok: true, code: "hi-IN" });
   });
 
   test("resolves legacy/script Chinese selectors to a migrated canonical survey language (ENG-1067)", () => {

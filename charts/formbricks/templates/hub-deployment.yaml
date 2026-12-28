@@ -375,6 +375,10 @@ spec:
               value: {{ .Values.hub.migration.waitForFormbricksMigration.missingJobMaxAttempts | quote }}
             - name: FORMBRICKS_MIGRATION_WAIT_INTERVAL_SECONDS
               value: {{ .Values.hub.migration.waitForFormbricksMigration.intervalSeconds | quote }}
+          {{- with .Values.hub.migration.waitForFormbricksMigration.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- if .Values.migration.resources }}
           resources:
             {{- toYaml .Values.migration.resources | nindent 12 }}
@@ -396,6 +400,10 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ include "formbricks.hubSecretName" . }}
+          {{- with .Values.hub.migration.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
       containers:
         - name: hub
           image: {{ include "formbricks.hubImage" . }}

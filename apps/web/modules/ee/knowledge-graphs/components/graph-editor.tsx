@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NetworkIcon } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -20,15 +20,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
-import { FieldError } from "@/modules/ui/components/field-error";
-import {
-  FormControl,
-  FormDescription,
-  FormError,
-  FormField,
-  FormItem,
-  FormLabel,
-} from "@/modules/ui/components/form";
+import { FieldError, getFieldErrorAria } from "@/modules/ui/components/field-error";
+import { FormControl, FormDescription, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
 import { IdBadge } from "@/modules/ui/components/id-badge";
 import { Input } from "@/modules/ui/components/input";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
@@ -80,6 +73,7 @@ const KnowledgeGraphForm = ({
   onArchive: () => void;
 }>) => {
   const { t } = useTranslation();
+  const nameErrorId = useId();
   const queryClient = useQueryClient();
   // Content and its comparison token are one editing snapshot, even if the query refetches. It advances
   // only on a write this dialog made, so a retry after a partial save diffs against what the server has.
@@ -254,9 +248,14 @@ const KnowledgeGraphForm = ({
               <FormItem>
                 <FormLabel>{t("common.name")}</FormLabel>
                 <FormControl>
-                  <Input maxLength={KNOWLEDGE_GRAPH_LIMITS.nameCharacters} disabled={busy} {...field} />
+                  <Input
+                    maxLength={KNOWLEDGE_GRAPH_LIMITS.nameCharacters}
+                    disabled={busy}
+                    {...field}
+                    {...getFieldErrorAria(nameErrorId, error?.message)}
+                  />
                 </FormControl>
-                {error?.message ? <FormError className="text-left">{error.message}</FormError> : null}
+                <FieldError id={nameErrorId} message={error?.message} />
               </FormItem>
             )}
           />

@@ -47,3 +47,20 @@ describe("parseV3CreativesListQuery cursor", () => {
     });
   });
 });
+
+describe("parseV3CreativesListQuery popupId", () => {
+  test("keeps the creatives that open a Pop-up", () => {
+    const popupId = "clpopup1234567890123456789";
+
+    expect(parseV3CreativesListQuery(new URLSearchParams({ workspaceId, popupId }))).toMatchObject({
+      ok: true,
+      query: { popupId },
+    });
+  });
+
+  test("refuses a popupId that is no id", () => {
+    const result = parseV3CreativesListQuery(new URLSearchParams({ workspaceId, popupId: "not an id" }));
+
+    expect(result).toMatchObject({ ok: false, invalidParams: [{ name: "popupId" }] });
+  });
+});

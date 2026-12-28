@@ -82,6 +82,8 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
   }
 
   const mode = props.mode ?? "modal";
+  // Only an inline survey can sit in a frame of its caller's (ADR 0107); a modal survey is its own frame.
+  const embedded = mode === "inline" && props.embedded === true;
   const hasOverlay = props.overlay && props.overlay !== "none";
   // A modal survey with no overlay appears over a page the user is still working in, often mid-form.
   // Moving the caret into the survey on open would pull them out of the field they are typing in, so
@@ -105,6 +107,7 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
       lang={languageTag}>
       <Survey
         {...props}
+        embedded={embedded}
         onLanguageChange={handleLanguageChange}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- renamed to autoFocusEnabled; focus is imperative
         autoFocus={autoFocus}

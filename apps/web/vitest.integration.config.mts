@@ -16,12 +16,13 @@ const here = dirname(fileURLToPath(import.meta.url));
  * dealing in path order hands neighbours to different shards.
  */
 class PathOrderSequencer extends BaseSequencer {
-  override async shard(files: TestSpecification[]): Promise<TestSpecification[]> {
+  override shard(files: TestSpecification[]): Promise<TestSpecification[]> {
     const { shard } = this.ctx.config;
-    if (!shard) return files;
-    return [...files]
+    if (!shard) return Promise.resolve(files);
+    const assigned = [...files]
       .sort((a, b) => a.moduleId.localeCompare(b.moduleId, "en"))
       .filter((_file, position) => position % shard.count === shard.index - 1);
+    return Promise.resolve(assigned);
   }
 }
 

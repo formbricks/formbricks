@@ -34,5 +34,8 @@ https://formbricks.com/s/your-survey-id?offlineSupport=true&source=Google&lang=d
 ## Limitations
 
 - **File uploads and signatures** are not supported offline. Both are uploaded to storage when the respondent continues, which needs a connection. Offline, the respondent sees an upload error and stays on the question, and a signature stays on the pad so they can select **Next** again once they are back online. Text, choice, number, and other non-file responses are fully queued.
+- **Progress is saved in the browser** each time the respondent selects **Next**, for 24 hours after the last saved change. Someone else who opens the same link in that browser can see and continue unfinished answers, so don't use offline support on shared devices.
+- **Only the latest progress per survey is kept.** A different [single-use link](/surveys/link-surveys/single-use-links) to the same survey starts empty. Once that respondent selects **Next**, the earlier respondent can't continue where they stopped. Answers still waiting to be synced are kept.
+- **In Formbricks 6.3 and earlier**, a different single-use link opened in the same browser also shows the earlier respondent's unfinished answers.
 - **Stale data** is automatically discarded after 24 hours if it was never synced.
 - The alert banner is not shown when the survey is embedded via iframe (`isEmbed` mode).

@@ -4,6 +4,8 @@ import { PluginOption, loadEnv } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 import { configDefaults, defineConfig } from "vitest/config";
 import { FIXTURE_DIR_EXCLUDE } from "@formbricks/config-oxlint/fixture-dirs";
+import { isolateSingleWorker, recycledForks } from "./vitestPool.ts";
+import { ByEnvironmentSequencer } from "./vitestSequencer.ts";
 
 // CI runs the suite in shards (`vitest run --shard=<i>/<n> --reporter=blob`, see
 // .github/workflows/test.yml) and merges them with `vitest run --merge-reports --coverage`. A shard
@@ -11,6 +13,17 @@ import { FIXTURE_DIR_EXCLUDE } from "@formbricks/config-oxlint/fixture-dirs";
 // are discarded anyway: it only records its coverage in the blob report, and the merge writes the
 // reports and checks the thresholds against the whole suite.
 const isShardRun = process.argv.some((arg) => arg.startsWith("--shard"));
+
+/**
+ * Unit tests that run a package which keeps state of its own between files, out of vitestRunner.ts's reach.
+ * Each gets a worker to itself.
+ */
+const OWN_WORKER_TESTS = [
+  // @boxyhq/saml-jackson runs for real here, and keeps its SAML options in the package.
+  "modules/ee/auth/saml/**/*.test.ts",
+  // The real Sentry SDK runs here: it patches fetch and history once per process, for good.
+  "lib/sentry/url-credentials-*.test.ts",
+];
 
 export default defineConfig({
   test: {
@@ -25,10 +38,18 @@ export default defineConfig({
       FIXTURE_DIR_EXCLUDE,
     ],
     setupFiles: ["./vitestSetup.ts"],
+    // Generates the gitignored link-survey locale subsets the language switch imports (ENG-8008).
+    globalSetup: ["./vitestGlobalSetup.ts"],
     env: loadEnv("", process.cwd(), ""),
     // Node 25+ defines its own global localStorage and sessionStorage (undefined without
     // --localstorage-file), and they shadow jsdom's in the component tests. Tests get jsdom's storage.
     execArgv: ["--no-webstorage"],
+    // Node test files share a worker, so node_modules load once per worker and not once per file: that loading took
+    // about twice as long as the tests. vitestRunner.ts clears what one file could leave for the next.
+    isolate: false,
+    pool: recycledForks,
+    runner: "./vitestRunner.ts",
+    sequence: { sequencer: ByEnvironmentSequencer },
     // Environment selection (ENG-1680): Vitest 4 removed `environmentMatchGlobs`, so environments
     // are assigned via projects. *.test.ts run in node; *.test.tsx (component tests) run in jsdom
     // automatically - no `@vitest-environment` pragma needed.
@@ -45,8 +66,13 @@ export default defineConfig({
             "**/*.integration.test.ts",
             "**/*.test.tsx",
             "**/*.rsc.test.ts",
+            ...OWN_WORKER_TESTS,
           ],
         },
+      },
+      {
+        extends: true,
+        test: { name: "own-worker", environment: "node", include: OWN_WORKER_TESTS, isolate: true },
       },
       {
         extends: true,
@@ -108,6 +134,7 @@ export default defineConfig({
         // Test and mock related files
         "**/*.spec.*", // Test files
         "**/*.test.*", // Test files
+        "**/*.bench.*", // Benchmarks (vitest.bench.config.mts)
         "**/*.mock.*", // Mock files
         "**/mocks/**", // Mock directories
         "**/__mocks__/**", // Jest-style mock directories
@@ -195,5 +222,5 @@ export default defineConfig({
           },
     },
   },
-  plugins: [tsconfigPaths(), react() as PluginOption],
+  plugins: [tsconfigPaths(), react() as PluginOption, isolateSingleWorker],
 });

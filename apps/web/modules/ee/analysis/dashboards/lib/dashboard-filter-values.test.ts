@@ -14,7 +14,7 @@ const OTHER: TDashboardFilterState = {
   values: ["x"],
 };
 
-const NO_VALUE = { value: NO_VALUE_PICK, label: "(No value)" };
+const NO_VALUE = { value: NO_VALUE_PICK, label: "(no value)" };
 
 const property = (
   otherFilters: TDashboardFilterState[] = [],
@@ -86,7 +86,7 @@ describe("getDashboardFieldValueProperty", () => {
   });
 });
 
-describe("the (No value) option", () => {
+describe("the (no value) option", () => {
   test("comes first when there is no search, or one its label holds", async () => {
     vi.mocked(listDashboardFilterValues).mockResolvedValue({
       values: [{ value: "Web", count: 3 }],
@@ -119,7 +119,7 @@ describe("getDashboardFieldAvailableValues", () => {
     expect(key.at(-1)).toBe("available");
   });
 
-  test("lists the values that occur, and (No value) with them", async () => {
+  test("lists the values that occur, and (no value) with them", async () => {
     vi.mocked(listDashboardFilterValues).mockResolvedValue({
       values: [{ value: "positive" }],
       hasMore: false,

@@ -24,14 +24,14 @@ export default defineConfig({
     environment: "node",
     globals: true,
     coverage: {
-      exclude: ["src/index.ts"],
+      exclude: ["src/index.ts", "**/__mocks__/**"],
       reporter: ["text", "json", "html", "lcov"],
     },
   },
   plugins: [
     dts({
       include: ["src/**/*"],
-      exclude: ["src/**/*.test.ts"],
+      exclude: ["src/**/*.test.ts", "src/**/__mocks__/**"],
       entryRoot: "src",
       outDir: "dist",
     }),

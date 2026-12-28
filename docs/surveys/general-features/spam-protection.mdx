@@ -21,7 +21,7 @@ Spam protection feature protects your Formbricks instance from spam and automate
 
 <Note>
   Spam protection does <strong>not</strong> work for surveys displayed with the Mobile SDKs(React Native, iOS,
-  or Android SDKs). Enabling this setting in the Survey Editor will break the survey in those environments.
+  or Android SDKs). Enabling this setting will break the survey in those environments.
 </Note>
 
 ## Key Generation
@@ -59,7 +59,31 @@ Allow outbound HTTPS (TCP port 443) traffic to this domain.
 
 ## Steps to Enable Spam Protection
 
-You can enable Google reCAPTCHA v3 spam protection for your survey directly from the Formbricks Survey Editor. This helps prevent automated and spammy responses.
+### Link surveys
+
+A link survey turns spam protection on per [distribution](/surveys/link-surveys/distributions), so one link can be
+stricter than another.
+
+<Steps>
+  <Step title="Open the distribution">
+    Open the survey's **Distributions** tab and edit the distribution.
+  </Step>
+
+  <Step title="Turn on Spam protection">
+    In the **Protection** card, switch on **Spam protection**.
+  </Step>
+
+  <Step title="Set the response threshold">
+    Responses that score below the **Response threshold** are rejected. A lower threshold (e.g., 0.1) is lenient,
+    while a higher threshold (e.g., 0.9) is strict.
+  </Step>
+
+  <Step title="Save">
+    Click **Save changes**, or **Publish** for a draft.
+  </Step>
+</Steps>
+
+### Website & app surveys
 
 <Steps>
   <Step title="Open the Survey Editor">
@@ -68,22 +92,22 @@ You can enable Google reCAPTCHA v3 spam protection for your survey directly from
   </Step>
 
   <Step title="Go to the Settings Tab">
-    Click on the **Settings** tab next to the Questions & Styling tab.
+    Click on the **Settings** tab.
 
   </Step>
 
   <Step title="Find Spam Protection Option">
-    Scroll down to the **Response Options** and find the **Spam Protection** option.
+    Scroll down to the **Response options** and find the **Spam protection** option.
 
   </Step>
 
   <Step title="Enable Spam Protection">
-    Toggle the **Spam Protection** option to activate spam protection for this survey.
+    Toggle the **Spam protection** option to activate spam protection for this survey.
 
   </Step>
 
   <Step title="Set the reCAPTCHA Threshold">
-    Adjust the **response threshold**. This is the score threshold for accepting or rejecting responses. A lower threshold (e.g., 0.1) is lenient, while a higher threshold (e.g., 0.9) is strict.
+    Adjust the **Response threshold**. This is the score threshold for accepting or rejecting responses. A lower threshold (e.g., 0.1) is lenient, while a higher threshold (e.g., 0.9) is strict.
 
 ![Set reCAPTCHA Threshold](/images/surveys/general-features/spam-protection/response-option.webp)
 
@@ -91,10 +115,9 @@ You can enable Google reCAPTCHA v3 spam protection for your survey directly from
 
   <Step title="Save Your Changes">
     Click **Save** to apply spam protection settings to your survey.
-
   </Step>
 </Steps>
 
-Once enabled, all survey responses will be checked using Google reCAPTCHA v3 before being accepted.
+Once enabled, responses will be checked using Google reCAPTCHA v3 before being accepted.
 
 For help, join the conversation on [GitHub Discussions](https://github.com/formbricks/formbricks/discussions).

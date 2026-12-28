@@ -4,7 +4,7 @@ import { UsersIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
-import { TSegment, TSegmentWithSurveyRefs } from "@formbricks/types/segment";
+import { TSegment } from "@formbricks/types/segment";
 import { SegmentSettings } from "@/modules/ee/contacts/segments/components/segment-settings";
 import {
   Dialog,
@@ -14,13 +14,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
+import type { TSegmentToEdit } from "../hooks/use-segment-to-edit";
 import { SegmentActivityTab } from "./segment-activity-tab";
 import { TSegmentActivitySummary } from "./segment-activity-utils";
 
 interface EditSegmentModalProps {
   readonly open: boolean;
   readonly setOpen: (open: boolean) => void;
-  readonly currentSegment: TSegmentWithSurveyRefs;
+  readonly currentSegment: TSegmentToEdit;
   readonly activitySummary: TSegmentActivitySummary;
   readonly segments: TSegment[];
   readonly contactAttributeKeys: TContactAttributeKey[];

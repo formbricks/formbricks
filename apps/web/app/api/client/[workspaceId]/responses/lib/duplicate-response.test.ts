@@ -58,11 +58,11 @@ describe("findRecentDuplicateResponse", () => {
     { case: "an anonymous submission", surveyType: "link", contactId: null, finished: true },
     { case: "an app survey", surveyType: "app", contactId, finished: true },
     { case: "an unfinished submission", surveyType: "link", contactId, finished: false },
-  ] as const)("skips the lookup for $case", async ({ surveyType, contactId, finished }) => {
+  ] as const)("skips the lookup for $case", async ({ surveyType, contactId: respondentId, finished }) => {
     const result = await findRecentDuplicateResponse({
       surveyId,
       surveyType,
-      contactId,
+      contactId: respondentId,
       data: { q1: 5 },
       finished,
     });

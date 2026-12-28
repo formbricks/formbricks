@@ -103,7 +103,6 @@ vi.mock("@/modules/core/rate-limit/helpers", () => ({
 vi.mock("@/app/api/v3/surveys/lib/operations", () => ({
   archiveV3Survey: vi.fn(),
   createV3SurveyResponseFromRawInput: vi.fn(),
-  deleteV3Survey: vi.fn(),
   getV3Survey: vi.fn(),
   listV3Surveys: vi.fn(),
   patchV3SurveyResponse: vi.fn(),

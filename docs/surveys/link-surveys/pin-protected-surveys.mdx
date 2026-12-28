@@ -9,13 +9,20 @@ A PIN keeps a link survey from being answered by anyone who happens to have the 
 
 ## Enabling PIN protection
 
-Open the survey editor, go to the **Settings** tab, and expand **Response Options**. Switch on **Protect survey with a PIN** and type the four digits respondents will need.
+A PIN belongs to one [distribution](/surveys/link-surveys/distributions), so a survey can have an open link and a
+protected one side by side.
 
-![The PIN row of Response Options](/images/surveys/link-surveys/pin-protected-surveys/response-option.webp)
+1. Open the survey's **Distributions** tab and edit the distribution.
+2. In the **Protection** card, switch on **Protect with a PIN** and type the four digits respondents will need.
+3. Click **Save changes**, or **Publish** for a draft.
 
-The PIN can be changed at any time from the same place. Changing it locks out anyone still holding the old one.
+Everyone who can edit the survey sees the PIN there and can change it at any time. Changing it locks out anyone still holding the old one. A
+PIN typed on one link doesn't open another.
 
-A survey that [creatives](/surveys/creatives/overview) open can't get a PIN, because visitors who click a feedback button or a banner have no way to know it. Formbricks names the creatives; delete them or point them at another survey first.
+A Link that takes only invites doesn't use its PIN: the [invite](/surveys/link-surveys/invite-links) is the access.
+
+[Creatives](/surveys/creatives/overview) open the survey's Survey link. Visitors who click a feedback button or a
+banner have no way to know a PIN, so don't put one on the Survey link while creatives open the survey.
 
 ## What the respondent sees
 
@@ -35,6 +42,5 @@ A wrong PIN is rejected and can be retried; the right one opens the survey as us
 
 <Note>
   A PIN gates access, it does not identify anyone. Everyone who has it shares it. If you need to know
-  *which* person answered, use [personal links](/surveys/link-surveys/personal-links) or
-  [single-use links](/surveys/link-surveys/single-use-links) instead.
+  *which* person answered, use [invite links](/surveys/link-surveys/invite-links) instead.
 </Note>

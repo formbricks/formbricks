@@ -15,7 +15,9 @@ import type {
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { useFileUploadLimit } from "@/modules/survey/editor/hooks/use-file-upload-limit";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
+import { FieldError } from "@/modules/ui/components/field-error";
 import { Input } from "@/modules/ui/components/input";
+import { Label } from "@/modules/ui/components/label";
 import { FeatureUpsellInline } from "@/modules/upsell/components/feature-upsell-context";
 
 /**
@@ -91,6 +93,7 @@ export const FileUploadSettings = ({
   const handleMaxSizeInMBToggle = (checked: boolean) => {
     const defaultMaxSizeInMB = isFormbricksCloud ? maxSizeInMBLimit : 1024;
 
+    setIsMaxSizeError(false);
     updateElement(elementIdx, { maxSizeInMB: checked ? defaultMaxSizeInMB : undefined });
   };
 
@@ -113,8 +116,10 @@ export const FileUploadSettings = ({
         description={t("workspace.surveys.edit.limit_the_maximum_file_size")}
         childBorder
         customContainerClass="p-0">
-        <label htmlFor="autoCompleteResponses" className="cursor-pointer bg-slate-50 p-4">
-          <p className="text-sm font-semibold text-slate-700">
+        <div className="bg-slate-50 p-4">
+          <Label
+            htmlFor="fileSizeLimit"
+            className="block cursor-pointer leading-5 font-semibold text-slate-700">
             <Trans
               i18nKey="workspace.surveys.edit.limit_upload_file_size_to_mb"
               components={{
@@ -122,10 +127,14 @@ export const FileUploadSettings = ({
                   <Input
                     type="number"
                     id="fileSizeLimit"
+                    aria-describedby={isMaxSizeError ? "fileSizeLimit-error" : undefined}
                     min={1}
                     value={element.maxSizeInMB}
                     onChange={(e) => {
                       const parsedValue = Number.parseInt(e.target.value, 10);
+                      if (Number.isNaN(parsedValue)) {
+                        return;
+                      }
 
                       if (isFormbricksCloud && parsedValue > maxSizeInMBLimit) {
                         toast.error(
@@ -138,6 +147,7 @@ export const FileUploadSettings = ({
                         return;
                       }
 
+                      setIsMaxSizeError(false);
                       // A file size limit below 1 MB is meaningless, so clamp zero and negative values.
                       updateElement(elementIdx, { maxSizeInMB: Math.max(1, parsedValue) });
                     }}
@@ -146,13 +156,17 @@ export const FileUploadSettings = ({
                 ),
               }}
             />
-          </p>
-          {isMaxSizeError && (
-            <p className="text-xs text-red-500">
-              {t("workspace.surveys.edit.max_file_size_limit_is_mb", { maxSize: maxSizeInMBLimit })}
-            </p>
-          )}
-        </label>
+          </Label>
+          <FieldError
+            id="fileSizeLimit-error"
+            message={
+              isMaxSizeError
+                ? t("workspace.surveys.edit.max_file_size_limit_is_mb", { maxSize: maxSizeInMBLimit })
+                : undefined
+            }
+            className="[&_svg]:hidden [&>p]:mb-0 [&>p]:text-xs [&>p]:text-red-500"
+          />
+        </div>
       </AdvancedOptionToggle>
 
       {/* Files up to 1 GB, while they are for sale (ADR 0103). It renders only for "upsell". */}

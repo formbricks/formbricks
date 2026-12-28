@@ -48,7 +48,7 @@ vi.mock("./transaction", async (importOriginal) => ({
 /**
  * The members policy against a real database (a sign-in or recorded activity moves the clock, someone in
  * another organisation is left alone, the last active owner is never deactivated, sessions and grants
- * end, Reactivate wins a race) is proven in `members-sweeper.integration.test.ts`. These pin the
+ * end, Reactivate wins a race) is proven in `members-sweeper*.integration.test.ts`. These pin the
  * decisions made on what the queries return.
  */
 const statement = (args: unknown[]) => {
@@ -140,19 +140,19 @@ const database = ({
   // owners' lock, once it has read the member, and may see a different number by then.
   let acting = false;
   const tx = {
-    $queryRaw: vi.fn(async (...args: unknown[]) => {
+    $queryRaw: vi.fn((...args: unknown[]) => {
       const { text, values } = statement(args);
-      if (!text.includes('FROM "Membership" m JOIN "User" u')) return [];
+      if (!text.includes('FROM "Membership" m JOIN "User" u')) return Promise.resolve([]);
       const userId = boundAt(text, values, 'AND u."id" = ?');
-      return userId === undefined ? candidates : recheck(userId as string);
+      return Promise.resolve(userId === undefined ? candidates : recheck(userId as string));
     }),
     membership: {
-      findUnique: vi.fn(async ({ where }: { where: { userId_organizationId: { userId: string } } }) => {
+      findUnique: vi.fn(({ where }: { where: { userId_organizationId: { userId: string } } }) => {
         acting = true;
         const [row] = recheck(where.userId_organizationId.userId);
-        return row ? { role: row.role, user: { isActive: true } } : null;
+        return Promise.resolve(row ? { role: row.role, user: { isActive: true } } : null);
       }),
-      count: vi.fn(async () => (acting ? activeOwnersWhenActing : activeOwners)),
+      count: vi.fn(() => Promise.resolve(acting ? activeOwnersWhenActing : activeOwners)),
     },
     user: { update: vi.fn() },
   };
@@ -207,7 +207,6 @@ describe("createMembersSweeper: notices", () => {
     expect(sendMemberRetentionNoticeEmail).toHaveBeenCalledWith({
       email: "alice@example.com",
       locale: "de-DE",
-      organizationId: "clorg",
       organizationName: "Acme",
       deactivateDate: "9. März 2030",
     });

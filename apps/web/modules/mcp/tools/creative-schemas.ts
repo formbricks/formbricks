@@ -8,6 +8,8 @@ import {
   zCreativeType,
   zFeedbackButtonContent,
   zFeedbackButtonStyling,
+  zPopupContent,
+  zPopupStyling,
 } from "@formbricks/api-v3-schemas";
 import {
   ZV3CreateCreativeBody,
@@ -62,7 +64,7 @@ export const ZMcpListCreativesInput = z.strictObject({
         .strictObject({
           in: lengthBoundedArray(zCreativeType, {
             max: MCP_MAX_FILTER_VALUES,
-            description: "Creative types to include: feedbackButton or banner.",
+            description: "Creative types to include: feedbackButton, banner or popup.",
           }).optional(),
         })
         .describe("Filter by creative type.")
@@ -80,7 +82,11 @@ export const ZMcpListCreativesInput = z.strictObject({
     })
     .describe("Optional supported v3 creative filters.")
     .optional(),
-  surveyId: z.cuid2().optional().describe("Only creatives whose Destination is this survey."),
+  surveyId: z
+    .cuid2()
+    .optional()
+    .describe("Only creatives whose Destination is this survey, and Pop-ups whose Survey item holds it."),
+  popupId: z.cuid2().optional().describe("Only creatives whose Destination is this Pop-up."),
   sortBy: z
     .enum(["updatedAt", "createdAt", "name"])
     .optional()
@@ -119,7 +125,7 @@ export const ZMcpCreateCreativeFields = z.strictObject({
     "Internal name, shown in the admin list; visitors never see it."
   ),
   type: zCreateCreativeRequestBase.shape.type.describe(
-    "feedbackButton (a tab on a page edge) or banner (a bar at the top or bottom). It selects the shape of `content` and `styling` and can never change."
+    "feedbackButton (a tab on a page edge), banner (a bar at the top or bottom) or popup (a dialog in the middle of the page, built from sections, holding one survey or one button). It selects the shape of `content` and `styling` and can never change."
   ),
   status: zCreateCreativeRequestBase.shape.status.describe(
     "Created as draft unless set. inProgress publishes it, which needs its Destination and default-language text."
@@ -133,23 +139,26 @@ export const ZMcpCreateCreativeFields = z.strictObject({
       "Locale codes the texts are also written in. Every non-default key used in `content` must be listed.",
   }).optional(),
   destination: zCreateCreativeRequestBase.shape.destination.describe(
-    "What pressing the creative opens: { type: survey, surveyId } or { type: link, url }. A published creative needs one, except a banner without a button."
+    "What pressing the creative opens: { type: survey, surveyId }, { type: link, url } or, for a feedback button or banner, { type: popup, popupId }. A published creative needs one, except a banner without a button and a popup without a button. A popup's survey goes in its survey item, not here."
   ),
   distribution: zCreateCreativeRequestBase.shape.distribution.describe(
-    "Where and to whom it shows: showOn (pageView or action), triggers, Show when conditions and displayPercentage."
+    "Where and to whom it shows: showOn (pageView, action, or creative for a popup only a feedback button or banner opens), triggers, Show when conditions, displayPercentage and, for a popup, delaySeconds."
   ),
   schedule: zCreateCreativeRequestBase.shape.schedule.describe(
     "Optional startAt and endAt, as ISO 8601 instants."
   ),
   content: z
-    .union([zFeedbackButtonContent, zBannerContent])
+    .union([zFeedbackButtonContent, zBannerContent, zPopupContent])
+    .optional()
     .describe(
-      'The texts, keyed by locale code (for example {"en-US": "Feedback"}). Its shape follows `type`.'
+      'The texts, keyed by locale code (for example {"en-US": "Feedback"}). Its shape follows `type`. Required for a feedback button and a banner; omit it for a popup to start with one empty section.'
     ),
   styling: z
-    .union([zFeedbackButtonStyling, zBannerStyling])
+    .union([zFeedbackButtonStyling, zBannerStyling, zPopupStyling])
     .optional()
-    .describe("Placement and theme. Its shape follows `type`; omit it for the defaults."),
+    .describe(
+      "Placement and theme (for a popup: brand kit, width, backdrop and theme). Its shape follows `type`; omit it for the defaults."
+    ),
 });
 
 /**

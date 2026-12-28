@@ -1,7 +1,14 @@
 import type { TFunction } from "i18next";
 import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
 import { getSurveyEmbeddedFields } from "@formbricks/types/embedded-data-resolver";
-import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import type { TI18nString } from "@formbricks/types/i18n";
+import { isSurveyElementType } from "@formbricks/types/surveys/constants";
+import {
+  type TSurveyElement,
+  TSurveyElementTypeEnum,
+  type TSurveyFormFieldsElement,
+} from "@formbricks/types/surveys/elements";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import type { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import {
@@ -25,6 +32,7 @@ import {
   isWorkflowVariablePath,
 } from "@formbricks/workflows";
 import { getLocalizedValue } from "@/lib/i18n/utils";
+import { getFormFieldDisplayCode } from "@/lib/response/form-fields";
 import { extractCompleteRecallIds, replaceRecallInfoWithUnderline } from "@/lib/utils/recall";
 import {
   getWorkflowSurveyDeclaredKeys,
@@ -388,6 +396,21 @@ const getElementTypeHint = (element: TSurveyElement): TWorkflowVariableTypeHint 
   return ELEMENT_TYPE_HINTS[element.type] ?? "text";
 };
 
+const toPlainLabel = (text: TI18nString): string =>
+  replaceRecallInfoWithUnderline(getTextContent(getLocalizedValue(text, DEFAULT_LANGUAGE_CODE)));
+
+/** A Form fields question as one Variable per form field, each named by its own code and label. */
+const getFormFieldOptions = (element: TSurveyFormFieldsElement): TWorkflowVariableOption[] =>
+  element.fields.map((field, index) => ({
+    path: `response.${toFormFieldPath(element.id, field.id)}`,
+    label: formatCodedLabel(field.code && getFormFieldDisplayCode(element, index), toPlainLabel(field.label)),
+    typeHint: field.inputType === "number" ? "number" : "text",
+    isPickable: true,
+    iconKey: element.type,
+    section: "questions",
+    code: field.code ? getFormFieldDisplayCode(element, index) : getElementBadgeText(element),
+  }));
+
 /**
  * The survey's fields as the survey editor's field pickers list them (toSentenceFieldGroups):
  * Questions ("q1 · text", type icon), Hidden fields (links, URL parameters, the SDK) and Embedded Data
@@ -402,21 +425,23 @@ const getResponseOptions = (
 ): TWorkflowVariableOption[] => {
   const questions = getElementsFromBlocks(survey.blocks)
     .filter((element) => !isRecallExcludedElementType(element))
-    .map(
-      (element): TWorkflowVariableOption => ({
-        path: `response.${element.id}`,
-        label: formatCodedLabel(
-          "code" in element ? element.code : undefined,
-          replaceRecallInfoWithUnderline(
-            getTextContent(getLocalizedValue(element.headline, DEFAULT_LANGUAGE_CODE))
-          )
-        ),
-        typeHint: getElementTypeHint(element),
-        isPickable: true,
-        iconKey: element.type,
-        section: "questions",
-        code: getElementBadgeText(element),
-      })
+    .flatMap((element): TWorkflowVariableOption[] =>
+      element.type === TSurveyElementTypeEnum.FormFields
+        ? getFormFieldOptions(element)
+        : [
+            {
+              path: `response.${element.id}`,
+              label: formatCodedLabel(
+                "code" in element ? element.code : undefined,
+                toPlainLabel(element.headline)
+              ),
+              typeHint: getElementTypeHint(element),
+              isPickable: true,
+              iconKey: element.type,
+              section: "questions",
+              code: getElementBadgeText(element),
+            },
+          ]
     );
   const embedded = getSurveyEmbeddedFields(survey).map(
     ({ field, link }): TWorkflowVariableOption => ({
@@ -478,7 +503,7 @@ export const getSurveyVariableRefs = (
                 {
                   kind: "question",
                   label: option.code ?? option.label,
-                  elementType: option.iconKey as TSurveyElementTypeEnum,
+                  elementType: isSurveyElementType(option.iconKey) ? option.iconKey : undefined,
                 },
               ];
             case "hiddenFields":

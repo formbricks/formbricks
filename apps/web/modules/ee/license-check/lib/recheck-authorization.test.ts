@@ -35,7 +35,7 @@ describe("assertCanRecheckLicense", () => {
   // The ENG-1737 behavior change. `billing` and `member` both hold a membership and both fail
   // `organization.manage`; the old check named `member` and so let `billing` through.
   test("refuses a member who cannot manage the organization", async () => {
-    vi.mocked(can).mockImplementation(async (_actor, action) => action === "organization.read");
+    vi.mocked(can).mockImplementation((_actor, action) => Promise.resolve(action === "organization.read"));
 
     await expect(assertCanRecheckLicense(userId, organizationId)).rejects.toThrow(
       new OperationNotAllowedError("Only owners and managers can recheck license")

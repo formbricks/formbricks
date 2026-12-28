@@ -1,6 +1,4 @@
-import type { TLocaleMessages } from "./create-i18n";
-
-const pending = new Map<string, Promise<TLocaleMessages>>();
+import { createMemoisedLocaleLoader } from "./memoised-locale-loader";
 
 /**
  * The message catalogue for one locale, as a promise the `I18nProvider` reads with React's `use()`.
@@ -12,14 +10,4 @@ const pending = new Map<string, Promise<TLocaleMessages>>();
  * Memoised per locale so every render reads the same promise — `use()` needs a stable one, and on the
  * server it spares each request a re-import. A failed load is dropped so the next render retries.
  */
-export const loadLocaleMessages = (locale: string): Promise<TLocaleMessages> => {
-  let messages = pending.get(locale);
-  if (!messages) {
-    messages = import(`../locales/${locale}.json`).then(
-      (module: { default: TLocaleMessages }) => module.default
-    );
-    messages.catch(() => pending.delete(locale));
-    pending.set(locale, messages);
-  }
-  return messages;
-};
+export const loadLocaleMessages = createMemoisedLocaleLoader((locale) => import(`../locales/${locale}.json`));

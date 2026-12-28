@@ -50,6 +50,9 @@ vi.mock("@/modules/ee/license-check/lib/quotas-api", () => ({
   loadQuotaEvaluationContext: vi.fn(),
 }));
 
+vi.mock("@/modules/distributions/lib/response-distribution", () => ({
+  connectSurveyLink: vi.fn().mockResolvedValue({}),
+}));
 vi.mock("@/lib/response/capped-count", () => ({ countResponsesMatching: vi.fn() }));
 
 vi.mock("@formbricks/database", () => ({
@@ -335,8 +338,8 @@ describe("Response Lib", () => {
       const contact = { id: "contactid0000000000000000", attributes: { userId: "user-1" } };
       vi.mocked(loadQuotaEvaluationContext).mockResolvedValue(quotaContext);
       vi.mocked(evaluateResponseQuotas).mockResolvedValue({ shouldEndSurvey: false });
-      vi.mocked(prisma.$transaction).mockImplementation(async (cb: (tx: typeof prisma) => unknown) =>
-        cb(prisma)
+      vi.mocked(prisma.$transaction).mockImplementation((cb: (tx: typeof prisma) => unknown) =>
+        Promise.resolve(cb(prisma))
       );
       vi.mocked(prisma.response.create).mockResolvedValue(response);
       vi.mocked(getContactByUserId).mockResolvedValue(ok(contact));

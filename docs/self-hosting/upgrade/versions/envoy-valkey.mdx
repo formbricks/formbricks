@@ -1,0 +1,129 @@
+---
+title: "6.4: Envoy rate-limit backend moves from Bitnami Redis to Valkey"
+description: "Rewrite your envoyRedis Helm values for the official Valkey chart and point Envoy at the new Service."
+icon: "route"
+---
+
+**Applies to:** the upgrade to 6.4, for Helm deployments with `envoyRedis.enabled: true`. Nothing changes if you
+keep `envoyRedis.enabled: false`, which is the default, or deploy with Docker.
+
+## What changes
+
+- **The bundled backend is the [official Valkey chart](https://github.com/valkey-io/valkey-helm),** version 1.1.1
+  with Valkey 9.2. It replaces Bitnami's Redis chart, whose images (`bitnami/redis`, `bitnami/redis-sentinel`
+  and `bitnami/kubectl`) are no longer published.
+- **The default is one pod without a volume.** The old default was two Redis nodes, each with a Sentinel sidecar
+  and an 8Gi volume. Failover is now something you turn on, and Sentinel runs as three pods of its own.
+- **The Service is `formbricks-envoy-redis`.** The `formbricks-envoy-redis-master` Service is gone. With failover,
+  Envoy uses `formbricks-envoy-redis-haproxy`.
+- **The `envoyRedis` values follow the Valkey chart.** `helm upgrade` stops with a message if it finds a value
+  of the Bitnami chart that the table below maps, a Bitnami image, or a rate-limit URL that still names the
+  `-master` Service. For `replica.persistence` the message comes from the Valkey chart and points at its own
+  upgrade notes. The check knows the Bitnami values listed here, not every one: compare the rest of your
+  `envoyRedis` block with the Valkey chart's [values](https://github.com/valkey-io/valkey-helm/tree/main/valkey),
+  because Helm ignores a key the chart does not define.
+- **A full store evicts and keeps counting.** The bundled Valkey is capped at 192 MB with `allkeys-lru`.
+
+## Before
+
+Rewrite the `envoyRedis` block in your values:
+
+| Bitnami Redis chart | Valkey chart |
+| --- | --- |
+| `architecture: standalone` | the default; remove it |
+| `architecture: replication` | `replica.enabled: true` |
+| `replica.replicaCount` | `replica.replicas`, the number of Valkey pods with the master included: at least 2 with Sentinel |
+| `master.resources`, `replica.resources` | `resources` for every Valkey pod; `sentinel.resources` and `haproxy.resources` for the others |
+| `replica.nodeSelector`, `replica.tolerations` | `nodeSelector`, `tolerations` |
+| `pdb` | `podDisruptionBudget`, `sentinel.podDisruptionBudget`, `haproxy.podDisruptionBudget` |
+| `master.persistence`, `replica.persistence` | `persistence`, with `appendonly yes` added to `extraConfig`. A volume alone keeps nothing: the Bitnami chart wrote an append-only file by default, and the Valkey default writes none |
+| `master.podAntiAffinityPreset`, `master.topologySpreadConstraints` | `affinity`, `topologySpreadConstraints` |
+| `sentinel.enabled: true` | `sentinel.enabled: true`, a Sentinel password, and `haproxy.enabled: true` |
+| `sentinel.masterService` | remove it; `haproxy.enabled: true` provides the Service that follows the master |
+| `sentinel.masterSet` | `sentinel.masterSet` |
+| `commonConfiguration` | `extraConfig`. It replaces the default, so keep its lines (`maxmemory 192mb`, `maxmemory-policy allkeys-lru`, `save ""`) and add yours below them. The old default was `appendonly yes` and `save ""`: if you never set it and keep volumes, add `appendonly yes` |
+| `auth.password`, `auth.existingSecret` | `auth.aclUsers.default`, with the password in `auth.usersExistingSecret`, and `REDIS_AUTH` for Envoy: see [Bundled Valkey](/self-hosting/configuration/envoy#bundled-valkey) |
+| `networkPolicy.enabled: true` | now admits only pods labelled `<fullnameOverride>-client: "true"`, which the chart sets on Envoy's rate-limit pods. If your Envoy Gateway controller runs in another namespace, admit it with `networkPolicy.ingressNSMatchLabels`; `networkPolicy.allowExternal: true` admits every pod, as the Bitnami chart did |
+| `tls.authClients` | `tls.requireClientCertificate` |
+| `image.digest`, `sentinel.image`, `kubectl.image` | remove them |
+| `global.security.allowInsecureImages` under `envoyRedis` | remove it; Helm does not flag this one, since a root `global` reaches every subchart |
+| `image.registry`, `image.repository`, `image.tag` | now name the Valkey image; remove a Bitnami image, and to mirror Valkey keep the digest in `image.tag` as the chart's default does |
+
+Then set `envoy.config.envoyGateway.rateLimit.backend.redis.url`. If you keep failover, set it to
+`<fullnameOverride>-haproxy:6379` even if you never set it before: the default names the plain Service, and the
+chart refuses that with Sentinel. Without failover, change it only if you had overridden it, to
+`<fullnameOverride>:6379`. The
+[gateway setup](/self-hosting/configuration/envoy#bundled-valkey) has a full example of each.
+
+## During
+
+Run the [Kubernetes upgrade](/self-hosting/upgrade/kubernetes) with the rewritten values. Helm removes the Redis
+pods and starts the Valkey ones. The rate-limit counters start from zero, and the Envoy-limited routes are
+unlimited until the new backend is ready. Requests are not rejected in the meantime.
+
+## After
+
+- Check that the backend is running, with `ns` set as in the Kubernetes upgrade guide: `kubectl rollout status -n "$ns" deployment/formbricks-envoy-redis`, or
+  `kubectl rollout status -n "$ns" statefulset/formbricks-envoy-redis` with replication.
+- Check that Envoy counts against the new backend before you reopen traffic. A ready backend is not enough:
+  Envoy lets requests through when it cannot write to it. With the default auth-callback route and policy,
+  forward a local port to the Envoy proxy Service, which Envoy Gateway labels
+  `gateway.envoyproxy.io/owning-gateway-name=formbricks-envoy-gateway`, and send empty `POST` requests to
+  `http://127.0.0.1:<port>/api/auth/callback/token`. The app answers them with 415. The token callback allows
+  10 an hour per client address, so after about 10 requests Envoy answers 429. The first requests after the
+  upgrade can go uncounted while the rate-limit service restarts, and the hour can turn, so send up to 30.
+  If none answers 429, Envoy is not counting: check the logs of the rate-limit deployment in the Envoy Gateway
+  controller's namespace.
+- Helm keeps the old volume claims. Their names start with `redis-data-formbricks-envoy-redis-`
+  (`-node-<n>` on the old default, `-master-0` and `-replicas-<n>` without Sentinel). Once the upgrade is
+  confirmed, delete them. They hold only rate-limit counters, whose keys name client addresses.
+
+## Rolling back
+
+`helm rollback` to the 6.3 chart brings the Redis pods, their Services and the old values back, and the Redis
+pods pick up the old volume claims if you kept them. Three things to know first:
+
+- The Bitnami images are no longer published, so the Redis pods start only where a node or a mirror of yours
+  still has them.
+- The counters start from zero again, and the Envoy-limited routes are unlimited until the Redis pods are
+  ready.
+- With replication, Helm keeps the Valkey claims, `valkey-data-formbricks-envoy-redis-<n>`, for you to delete.
+  Without it, the one claim, `formbricks-envoy-redis`, belongs to the release and the rollback deletes it.
+
+Once the rollback is done, wait for the Redis pods. Their StatefulSet has another name than the Valkey one:
+`kubectl rollout status -n "$ns" statefulset/formbricks-envoy-redis-node` on the old default, or
+`statefulset/formbricks-envoy-redis-master` without Sentinel. Then send the requests from [After](#after) again
+until Envoy answers 429. For the rest of a rollback see
+[If something goes wrong](/self-hosting/upgrade/kubernetes#recovery).
+
+## A controller outside the release
+
+This applies only if `envoy.controller.enabled` is `false` and an Envoy Gateway that another release owns, a
+shared platform controller for example, counts in this release's `envoyRedis`.
+
+That controller keeps the backend's address in its own configuration. The Formbricks chart does not render it,
+so none of its checks run for it, and the upgrade goes through. Afterwards the controller still dials
+`formbricks-envoy-redis-master`, a Service that is gone, and lets every request through. Cut it over with its
+owner, as a step of its own:
+
+1. Before the upgrade, read the address the controller uses. For a controller installed with Envoy's
+   `gateway-helm` chart:
+   `kubectl get configmap envoy-gateway-config -n <controller namespace> -o jsonpath='{.data.envoy-gateway\.yaml}'`.
+   If `rateLimit.backend.redis.url` does not name this release's `-master` Service, there is nothing to do.
+2. Upgrade Formbricks and wait for the backend, as above. From here the routes are unlimited.
+3. In the controller's own release, set `config.envoyGateway.rateLimit.backend.redis.url` to
+   `formbricks-envoy-redis.<namespace>.svc.cluster.local:6379`, or to
+   `formbricks-envoy-redis-haproxy.<namespace>.svc.cluster.local:6379` with failover, and apply it.
+   Then restart the controller, `kubectl rollout restart deployment/envoy-gateway -n <controller namespace>`.
+   In our test with Envoy Gateway 1.8.4 the running controller kept the old address, and the restarted one
+   rolled its rate-limit deployment onto the new one.
+4. Run the check from [After](#after) through that controller's proxy. The routes are limited again when it
+   answers 429, and not before.
+
+With `envoyRedis.networkPolicy.enabled`, admit the controller's namespace with
+`networkPolicy.ingressNSMatchLabels` in the same upgrade: the client label only matches pods in the release's
+namespace.
+
+A rollback needs the same step in the other direction. `helm rollback` to the Bitnami chart brings the
+`-master` Service back and removes the Valkey ones, and the controller does not follow. Set its address back
+to the `-master` Service, restart it and repeat the check. The routes are unlimited in between.

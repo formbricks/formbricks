@@ -1,6 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { toCsvLine } from "@/lib/utils/file-conversion";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { TRetentionExportRow } from "@/modules/ee/data-retention/lib/runs-service";
 
 export const RETENTION_EXPORT_COLUMNS = [
@@ -70,7 +71,7 @@ export const createRetentionExportStream = ({
     try {
       await onFinish({ ...outcome, rows: written });
     } catch (error) {
-      logger.error({ err: error }, "Failed to record the retention export outcome");
+      logger.error({ err: loggableError(error) }, "Failed to record the retention export outcome");
     }
   };
 
@@ -114,7 +115,7 @@ export const createRetentionExportStream = ({
         }
         controller.enqueue(encoder.encode(chunk));
       } catch (error) {
-        logger.error({ err: error }, "Retention export failed while streaming");
+        logger.error({ err: loggableError(error) }, "Retention export failed while streaming");
         // Erroring the body makes the download fail visibly, rather than leaving a file that looks
         // complete but isn't.
         controller.error(error);

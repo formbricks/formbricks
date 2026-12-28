@@ -71,6 +71,9 @@ describe("queueV3AuditLog", () => {
     vi.mocked(queueAuditEvent).mockRejectedValue(error);
 
     await expect(queueV3AuditLog(auditLog(), requestId, log)).resolves.toBeUndefined();
-    expect(logError).toHaveBeenCalledWith({ error }, "Failed to queue V3 audit event");
+    expect(logError).toHaveBeenCalledWith(
+      { error: { errName: "Error", errStack: expect.any(String) } },
+      "Failed to queue V3 audit event"
+    );
   });
 });

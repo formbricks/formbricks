@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   getBrandKitSwatch,
+  getBrandKitUses,
   getDeleteUsageFromRefusal,
   getDeleteUsageFromSummary,
   getInUseLines,
@@ -50,6 +51,8 @@ describe("getInUseLines", () => {
         surveyCount: 3,
         workflows: [{ id: "f1", name: "Thank you", workspaceId: "w2", workspaceName: "Austria" }],
         workflowCount: 25,
+        popups: [],
+        popupCount: 0,
         workspaces: [{ id: "w1", name: "Germany" }],
         isOrganizationDefault: false,
       })
@@ -58,6 +61,8 @@ describe("getInUseLines", () => {
       moreSurveys: 2,
       workflows: ["Thank you (Austria)"],
       moreWorkflows: 24,
+      popups: [],
+      morePopups: 0,
       workspaces: ["Germany"],
       isOrganizationDefault: false,
     });
@@ -70,10 +75,17 @@ describe("delete usage", () => {
       getDeleteUsageFromSummary({
         surveyCount: 4,
         workflowCount: 2,
+        popupCount: 0,
         defaultForWorkspaces: [{ id: "w1", name: "Germany" }],
         isOrganizationDefault: true,
       })
-    ).toEqual({ surveyCount: 4, workflowCount: 2, workspaceNames: ["Germany"], isOrganizationDefault: true });
+    ).toEqual({
+      surveyCount: 4,
+      workflowCount: 2,
+      popupCount: 0,
+      workspaceNames: ["Germany"],
+      isOrganizationDefault: true,
+    });
   });
 
   test("reads a refusal's usage the same way", () => {
@@ -83,23 +95,51 @@ describe("delete usage", () => {
         surveyCount: 400,
         workflows: [],
         workflowCount: 7,
+        popups: [],
+        popupCount: 0,
         workspaces: [{ id: "w1", name: "Germany" }],
         isOrganizationDefault: false,
       })
     ).toEqual({
       surveyCount: 400,
       workflowCount: 7,
+      popupCount: 0,
       workspaceNames: ["Germany"],
       isOrganizationDefault: false,
     });
   });
 
   test.each([
-    [{ surveyCount: 1, workflowCount: 0, workspaceNames: [], isOrganizationDefault: false }, true],
-    [{ surveyCount: 0, workflowCount: 1, workspaceNames: [], isOrganizationDefault: false }, true],
-    [{ surveyCount: 0, workflowCount: 0, workspaceNames: ["Germany"], isOrganizationDefault: false }, true],
-    [{ surveyCount: 0, workflowCount: 0, workspaceNames: [], isOrganizationDefault: true }, true],
-    [{ surveyCount: 0, workflowCount: 0, workspaceNames: [], isOrganizationDefault: false }, false],
+    [
+      { surveyCount: 1, workflowCount: 0, popupCount: 0, workspaceNames: [], isOrganizationDefault: false },
+      true,
+    ],
+    [
+      { surveyCount: 0, workflowCount: 1, popupCount: 0, workspaceNames: [], isOrganizationDefault: false },
+      true,
+    ],
+    [
+      { surveyCount: 0, workflowCount: 0, popupCount: 1, workspaceNames: [], isOrganizationDefault: false },
+      true,
+    ],
+    [
+      {
+        surveyCount: 0,
+        workflowCount: 0,
+        popupCount: 0,
+        workspaceNames: ["Germany"],
+        isOrganizationDefault: false,
+      },
+      true,
+    ],
+    [
+      { surveyCount: 0, workflowCount: 0, popupCount: 0, workspaceNames: [], isOrganizationDefault: true },
+      true,
+    ],
+    [
+      { surveyCount: 0, workflowCount: 0, popupCount: 0, workspaceNames: [], isOrganizationDefault: false },
+      false,
+    ],
   ])("a kit with %j is in use: %s", (usage, expected) => {
     expect(isBrandKitInUse(usage)).toBe(expected);
   });
@@ -109,5 +149,18 @@ describe("delete usage", () => {
     expect(getReplacementOptions(kits, "b")).toEqual([{ id: "a" }, { id: "c" }]);
     expect(getReplacementOptions([{ id: "a" }], "a")).toEqual([]);
     expect(getReplacementOptions(undefined, "a")).toEqual([]);
+  });
+});
+
+describe("getBrandKitUses", () => {
+  test("lists surveys, workflows and Pop-ups that wear the kit, leaving out the kinds at 0", () => {
+    expect(getBrandKitUses({ surveyCount: 0, workflowCount: 0, popupCount: 2 })).toEqual([
+      { kind: "popup", count: 2 },
+    ]);
+    expect(getBrandKitUses({ surveyCount: 3, workflowCount: 1, popupCount: 0 })).toEqual([
+      { kind: "survey", count: 3 },
+      { kind: "workflow", count: 1 },
+    ]);
+    expect(getBrandKitUses({ surveyCount: 0, workflowCount: 0, popupCount: 0 })).toEqual([]);
   });
 });

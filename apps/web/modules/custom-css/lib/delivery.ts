@@ -10,6 +10,7 @@ import type {
   TCustomCssStored,
 } from "@formbricks/types/custom-css";
 import { cache } from "@/lib/cache";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { CUSTOM_CSS_PROCESSOR_VERSION, processCustomCss } from "@/modules/custom-css/processor";
 import { parseStoredCustomCss, toCustomCssSource } from "./service";
 
@@ -45,7 +46,7 @@ const reprocess = (scope: TCustomCssScope, input: TCustomCssInput): TReprocessed
       ? { ok: true, light: result.compiled.light, dark: result.compiled.dark }
       : { ok: false, errors: result.errors };
   } catch (error) {
-    logger.error({ error, scope }, "Reprocessing stored custom CSS threw");
+    logger.error({ err: loggableError(error), scope }, "Reprocessing stored custom CSS threw");
     return {
       ok: false,
       errors: [

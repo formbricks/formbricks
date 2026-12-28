@@ -88,7 +88,6 @@ Integrating Keycloak with your Formbricks instance allows users to log in using 
     OIDC_CLIENT_SECRET=your-client-secret-here
     OIDC_ISSUER=https://your-keycloak-domain.com/realms/your-realm-name
     OIDC_DISPLAY_NAME="Keycloak Login"
-    OIDC_SIGNING_ALGORITHM=RS256
     ```
 
     | Variable | Description |
@@ -97,7 +96,6 @@ Integrating Keycloak with your Formbricks instance allows users to log in using 
     | `OIDC_CLIENT_SECRET` | The client secret from the **Credentials** tab. |
     | `OIDC_ISSUER` | Your Keycloak realm URL (see step above). |
     | `OIDC_DISPLAY_NAME` | The label shown on the Formbricks login button. |
-    | `OIDC_SIGNING_ALGORITHM` | Optional. Keycloak and Formbricks both default to `RS256`. Only set this if your realm uses a different algorithm. |
   </Step>
 
   <Step title="Restart and test">
@@ -128,12 +126,12 @@ AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
 ### Finding Your Team ID
 
 1. Log in to Formbricks as an admin.
-2. Go to **Settings → Organization → Teams**.
-3. Click **Manage Team** on the team you want to use as the default.
+2. Go to **Settings → Organization → Members**.
+3. Click **Manage team** on the team you want to use as the default.
 4. The Team ID is displayed in the modal.
 
 <Note>
-  The Teams feature requires **roles and teams** on your license, part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite). If you don't see the Teams section under **Settings → Organization**, contact [Formbricks support](mailto:support@formbricks.com) to enable it.
+  The Teams feature requires **roles and teams** on your license, part of the [Experience Suite](https://formbricks.com/pricing). If you don't see the Teams section under **Settings → Organization**, contact [Formbricks support](mailto:support@formbricks.com) to enable it.
 </Note>
 
 ### How It Works
@@ -156,7 +154,6 @@ OIDC_CLIENT_ID=formbricks
 OIDC_CLIENT_SECRET=your-client-secret-here
 OIDC_ISSUER=https://login.example.com/realms/production
 OIDC_DISPLAY_NAME="Company Login"
-OIDC_SIGNING_ALGORITHM=RS256
 AUTH_SKIP_INVITE_FOR_SSO=1
 AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
 # Optional: disable email/password login to force Keycloak-only authentication
@@ -166,11 +163,11 @@ AUTH_SSO_DEFAULT_TEAM_ID=your-team-id-here
 ## Troubleshooting
 
 <AccordionGroup>
-  <Accordion title="Users see 'No access to Workspaces' after login">
+  <Accordion title="Users see 'Your account does not have access to any workspaces yet.' after login">
     This means the user was added to the organization but not assigned to a team. Verify that:
     - `AUTH_SSO_DEFAULT_TEAM_ID` is set correctly (the env variable name is `AUTH_SSO_DEFAULT_TEAM_ID`, not `DEFAULT_TEAM_ID`).
     - The Team ID is a valid cuid that exists in your database.
-    - The team is linked to a Workspace via **Workspace Teams** settings.
+    - The team is linked to a Workspace: under **Settings → Organization → Members**, open **Manage team** and check **Workspaces**.
 
     You can verify the team exists by checking your database:
     ```sql

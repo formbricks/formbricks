@@ -267,7 +267,7 @@ export const completeSsoRecovery = async ({
       provider,
     });
   } catch (error) {
-    logger.error(error, "Failed to finalize sign-in after SSO recovery");
+    logger.error(loggableError(error), "Failed to finalize sign-in after SSO recovery");
   }
 
   getSsoRecoveryLogger("sso_recovery_completed").info(

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import "./__mocks__/no-code-action-setup";
 import { Config } from "@/lib/common/config";
 import { trackNoCodeAction } from "@/lib/survey/action";
 import {
@@ -13,22 +14,6 @@ import {
   removeScrollDepthListener,
   setIsHistoryPatched,
 } from "@/lib/survey/no-code-action";
-
-// The listeners outlive the config: `resetConfig()` nulls it while they stay attached, and `get()` then
-// throws this (ENG-6775).
-vi.mock("@/lib/common/config", () => ({
-  Config: {
-    getInstance: vi.fn(() => ({
-      get: vi.fn(() => {
-        throw new Error("config is null, maybe the init function was not called?");
-      }),
-    })),
-  },
-}));
-
-vi.mock("@/lib/common/logger", () => ({
-  Logger: { getInstance: vi.fn(() => ({ debug: vi.fn(), error: vi.fn() })) },
-}));
 
 vi.mock("@/lib/survey/action", () => ({ trackNoCodeAction: vi.fn() }));
 vi.mock("@/lib/survey/widget", () => ({ setIsSurveyRunning: vi.fn() }));
@@ -62,8 +47,20 @@ const fire = async (event: string, payload?: unknown): Promise<unknown[]> => {
   return rejections;
 };
 
-describe("no-code listeners with no config", () => {
+describe.each(["no config", "a status-only config"])("no-code listeners with %s", (state) => {
+  const config = Config.getInstance();
+  const getConfig = vi.mocked(config.get, { partial: true });
+
   beforeEach(() => {
+    vi.mocked(Config.getInstance).mockReturnValue(config);
+    if (state === "no config") {
+      getConfig.mockImplementation(() => {
+        throw new Error("config is null, maybe the init function was not called?");
+      });
+    } else {
+      getConfig.mockReturnValue({ status: { value: "error", expiresAt: new Date() } });
+    }
+
     listeners.clear();
     vi.stubGlobal("window", {
       addEventListener: record,
@@ -98,7 +95,7 @@ describe("no-code listeners with no config", () => {
 
   test("checkPageUrl resolves without tracking instead of rejecting", async () => {
     await expect(checkPageUrl()).resolves.toEqual({ ok: true, data: undefined });
-    expect(Config.getInstance).toHaveBeenCalled();
+    expect(getConfig).toHaveBeenCalled();
     expect(trackNoCodeAction).not.toHaveBeenCalled();
   });
 

@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { UAParser } from "ua-parser-js";
 import { logger } from "@formbricks/logger";
+import { SURVEY_CLOSED_ERROR_CODE } from "@formbricks/types/errors";
 import { TResponseWithQuotaFull } from "@formbricks/types/quota";
 import {
   TClientResponseInput,
@@ -32,6 +33,16 @@ import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { formatValidationErrorsForV1Api, validateResponseData } from "@/modules/api/lib/validation";
 import { verifyResponseRecaptcha } from "@/modules/api/lib/verify-response-recaptcha";
 import {
+  type TWriteDistribution,
+  type TWriteDistributionCheck,
+  checkWriteDistribution,
+  distributionRefusedResponse,
+  getGateLink,
+  inviteOnlyRefusedResponse,
+  isInviteOnlyWithoutInvite,
+  withDistributionGates,
+} from "@/modules/distributions/lib/write-distribution";
+import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   getWorkspaceContactDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
@@ -44,7 +55,7 @@ import { enforceVerifiedEmailGate } from "@/modules/survey/link/lib/verify-email
 import { getContactByUserId } from "./lib/contact";
 import { createResponseWithQuotaEvaluation } from "./lib/response";
 
-export const OPTIONS = async (): Promise<Response> => {
+export const OPTIONS = (): Response => {
   return responses.successResponse(
     {},
     true,
@@ -143,11 +154,15 @@ const getUserIdentificationRefusal = async (
   return null;
 };
 
-/** Why the survey does not take this submission (another workspace, not running, PIN), or null. */
+/**
+ * Why the survey does not take this submission (another workspace, not running, its distribution not open
+ * or invite-only, the distribution's PIN), or null.
+ */
 const getSurveySubmissionRefusal = (
   survey: TSurvey,
   workspaceId: string,
-  pinAuthToken: string | null | undefined
+  pinAuthToken: string | null | undefined,
+  distributionCheck: TWriteDistributionCheck
 ): { response: Response } | null => {
   if (survey.workspaceId !== workspaceId) {
     return {
@@ -165,11 +180,18 @@ const getSurveySubmissionRefusal = (
     return {
       response: responses.forbiddenResponse("Survey is not accepting submissions", true, {
         surveyId: survey.id,
+        code: SURVEY_CLOSED_ERROR_CODE,
       }),
     };
   }
 
-  if (survey.pin && !verifyLinkSurveyPinToken(pinAuthToken, survey.id)) {
+  if (distributionCheck.refused) return { response: distributionRefusedResponse(survey.id) };
+  const { distribution } = distributionCheck;
+  // This version takes no invite token, so an invite-only Link takes nothing here.
+  if (isInviteOnlyWithoutInvite(distribution)) return { response: inviteOnlyRefusedResponse(survey.id) };
+
+  const { pin } = withDistributionGates(survey, distribution);
+  if (pin && !verifyLinkSurveyPinToken(pinAuthToken, survey.id, getGateLink(distribution))) {
     return {
       response: responses.forbiddenResponse("Survey is protected by a PIN", true, { surveyId: survey.id }),
     };
@@ -240,13 +262,16 @@ const buildClientResponseMeta = async ({
 
 /**
  * A single-use link's submission must carry a valid single use id; on success the input carries
- * the canonical one. The refusal, or null.
+ * the canonical one. The refusal, or null. Single-use links made before distributions name the survey:
+ * they belong to its Survey link only.
  */
 const applySingleUseValidation = (
   survey: TSurvey,
   workspaceId: string,
-  responseInputData: ReturnType<(typeof ZClientResponseInput)["parse"]>
+  responseInputData: ReturnType<(typeof ZClientResponseInput)["parse"]>,
+  distribution: TWriteDistribution | null
 ): { response: Response } | null => {
+  if (distribution && !distribution.isSurveyLink) return null;
   const singleUseValidationResult = validateSingleUseResponseInput(survey, workspaceId, responseInputData);
   if (!singleUseValidationResult) return null;
   if ("response" in singleUseValidationResult) {
@@ -298,6 +323,32 @@ const sendResponsePipelineEvents = async (
       response: responseData,
     });
   }
+};
+
+/**
+ * The distribution the response goes through (ADR 0113), refused when it isn't open. Its PIN, email
+ * verification and reCAPTCHA are the ones that apply. Only the checked distribution is stored, never the
+ * browser's claim.
+ */
+const checkSubmissionDistribution = async (
+  survey: TSurvey,
+  workspaceId: string,
+  responseInputData: TClientResponseInput
+): Promise<{ response: Response } | { distribution: TWriteDistribution | null; gatedSurvey: TSurvey }> => {
+  const distributionCheck = await checkWriteDistribution({
+    survey,
+    distributionId: responseInputData.distributionId,
+  });
+  const surveyRefusal = getSurveySubmissionRefusal(
+    survey,
+    workspaceId,
+    responseInputData.pinAuthToken,
+    distributionCheck
+  );
+  if (surveyRefusal) return surveyRefusal;
+  const distribution = distributionCheck.refused ? null : distributionCheck.distribution;
+  responseInputData.distributionId = distribution?.id ?? null;
+  return { distribution, gatedSurvey: withDistributionGates(survey, distribution) };
 };
 
 export const POST = withV1ApiWrapper({
@@ -360,8 +411,9 @@ export const POST = withV1ApiWrapper({
         response: responses.notFoundResponse("Survey", responseInputData.surveyId, true),
       };
     }
-    const surveyRefusal = getSurveySubmissionRefusal(survey, workspaceId, responseInputData.pinAuthToken);
-    if (surveyRefusal) return surveyRefusal;
+    const submission = await checkSubmissionDistribution(survey, workspaceId, responseInputData);
+    if ("response" in submission) return submission;
+    const { distribution, gatedSurvey } = submission;
 
     // The Embedded Data ingest contract (ENG-1845), re-run server-side because this endpoint is
     // public and the renderer's filtering is never trusted. Ahead of validation and quota evaluation
@@ -376,7 +428,8 @@ export const POST = withV1ApiWrapper({
     // this endpoint is public, so a caller could otherwise submit with any `verifiedEmail` they like.
     // Shared with the v2 endpoint so the two versions cannot drift apart.
     const verifiedEmailErrorResponse = enforceVerifiedEmailGate({
-      survey,
+      survey: gatedSurvey,
+      link: getGateLink(distribution),
       responseData: responseInputData.data,
       metaUrl: responseInputData.meta?.url,
     });
@@ -387,7 +440,7 @@ export const POST = withV1ApiWrapper({
     // Same gate the v2 endpoint applies — without it, posting to the v1 URL opts the caller out of the
     // survey's spam protection entirely.
     const recaptchaErrorResponse = await verifyResponseRecaptcha({
-      survey,
+      survey: gatedSurvey,
       workspaceId,
       recaptchaToken: responseInputData.recaptchaToken,
     });
@@ -395,7 +448,7 @@ export const POST = withV1ApiWrapper({
       return { response: recaptchaErrorResponse };
     }
 
-    const singleUseRefusal = applySingleUseValidation(survey, workspaceId, responseInputData);
+    const singleUseRefusal = applySingleUseValidation(survey, workspaceId, responseInputData, distribution);
     if (singleUseRefusal) return singleUseRefusal;
 
     if (

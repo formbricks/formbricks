@@ -1,20 +1,8 @@
-import { monitorEventLoopDelay } from "node:perf_hooks";
-import { describe, expect, test, vi } from "vitest";
+import { countYields } from "./__mocks__/count-yields";
+import { describe, expect, test } from "vitest";
 import { loadQsfFixture } from "./__fixtures__/load-fixture";
 import { readQsf } from "./read-qsf";
 import { sanitizeQsfTexts } from "./sanitize-text";
-
-const yields = vi.hoisted(() => ({ count: 0 }));
-vi.mock("node:timers/promises", async (importOriginal) => {
-  const original = await importOriginal<typeof import("node:timers/promises")>();
-  return {
-    ...original,
-    setImmediate: (...args: Parameters<typeof original.setImmediate>) => {
-      yields.count += 1;
-      return original.setImmediate(...args);
-    },
-  };
-});
 
 describe("sanitizeQsfTexts", () => {
   test("sanitizes every text in every language, with one report line per question and code", async () => {
@@ -58,15 +46,9 @@ describe("sanitizeQsfTexts", () => {
     const survey = readQsf(loadQsfFixture("large-150.qsf"));
     const controller = new AbortController();
     controller.abort();
-    // Make every text costly enough that the loop has to yield, which is where it checks the signal.
-    let costly = 0;
-    for (const text of survey.texts.values()) {
-      if (text.format === "rich" && costly++ < 5) {
-        text.byLanguage.set(survey.defaultLanguage, "<span>x</span>".repeat(250));
-      }
-    }
-
-    await expect(sanitizeQsfTexts(survey, controller.signal)).rejects.toThrow("This operation was aborted");
+    await expect(countYields(() => sanitizeQsfTexts(survey, controller.signal))).rejects.toThrow(
+      "This operation was aborted"
+    );
   });
 
   test(
@@ -79,24 +61,9 @@ describe("sanitizeQsfTexts", () => {
       for (const text of survey.texts.values()) {
         text.byLanguage.set(survey.defaultLanguage, "<span>x</span>".repeat(30));
       }
-      const histogram = monitorEventLoopDelay({ resolution: 1 });
 
-      // The histogram measures between ticks of its own timer, so it needs a tick before the work
-      // starts and one after it, or a block at either end goes unrecorded.
-      const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
-      histogram.enable();
-      await tick();
-      yields.count = 0;
-      await sanitizeQsfTexts(survey, new AbortController().signal);
-      await tick();
-      histogram.disable();
-
-      // Structural: over half a second of work in ~10 ms slices gives the event loop back dozens of
-      // times; a sanitizer that stops yielding gives it back none.
-      expect(yields.count).toBeGreaterThanOrEqual(20);
-      // Coarse: each slice runs ~10 ms plus one small text; a loaded machine stretches it, so this only
-      // catches the whole run held at once.
-      expect(histogram.max / 1e6).toBeLessThan(1_000);
+      const { yields } = await countYields(() => sanitizeQsfTexts(survey, new AbortController().signal));
+      expect(yields).toBe(survey.texts.size);
     }
   );
 });

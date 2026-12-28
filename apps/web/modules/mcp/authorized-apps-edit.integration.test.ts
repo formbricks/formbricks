@@ -32,12 +32,12 @@ import { MCP_PERMISSIONS } from "./permissions";
 const session = vi.hoisted(() => ({ userId: "" }));
 
 vi.mock("@/modules/auth/lib/session", () => ({
-  getSession: vi.fn(async () => (session.userId ? { user: { id: session.userId } } : null)),
+  getSession: vi.fn(() => Promise.resolve(session.userId ? { user: { id: session.userId } } : null)),
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>()),
-  queueAuditEvent: vi.fn(async () => undefined),
-  queueAuditEventBackground: vi.fn(async () => undefined),
+  queueAuditEvent: vi.fn(() => Promise.resolve()),
+  queueAuditEventBackground: vi.fn(() => Promise.resolve()),
 }));
 
 const BLOCKS = [
@@ -109,11 +109,11 @@ const listClients = async () => {
 
 /** The version Edit opens a grant at: the session user's grant to the client, when it was last saved. */
 const openedVersion = async (clientId: string): Promise<string> => {
-  const grant = await prisma.mcpGrant.findFirst({
+  const storedGrant = await prisma.mcpGrant.findFirst({
     where: { clientId, userId: session.userId },
     select: { updatedAt: true },
   });
-  return (grant?.updatedAt ?? new Date(0)).toISOString();
+  return (storedGrant?.updatedAt ?? new Date(0)).toISOString();
 };
 
 /** The origin check's refusal, which a 403 from the grant's own checks must not be. */

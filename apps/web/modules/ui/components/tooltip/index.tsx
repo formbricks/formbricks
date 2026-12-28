@@ -62,6 +62,8 @@ interface TooltipRendererProps {
   readonly className?: string;
   readonly triggerClass?: string;
   readonly shouldRender?: boolean;
+  /** Which edge of a wide trigger the tooltip lines up with. Centered by default. */
+  readonly align?: "start" | "center" | "end";
   /**
    * Puts the trigger in the tab order, for a trigger with nothing focusable inside (a disabled card whose
    * reason is the tooltip), so keyboard users can reach the reason. Leave it off around a button: the
@@ -76,7 +78,15 @@ interface TooltipRendererProps {
  * opens over a disabled button.
  */
 export const TooltipRenderer = (props: TooltipRendererProps) => {
-  const { children, shouldRender = true, tooltipContent, className, triggerClass, focusableTrigger } = props;
+  const {
+    children,
+    shouldRender = true,
+    tooltipContent,
+    className,
+    triggerClass,
+    focusableTrigger,
+    align,
+  } = props;
   if (shouldRender) {
     return (
       <TooltipProvider>
@@ -93,7 +103,9 @@ export const TooltipRenderer = (props: TooltipRendererProps) => {
               {children}
             </span>
           </TooltipTrigger>
-          <TooltipContent className={className}>{tooltipContent}</TooltipContent>
+          <TooltipContent align={align} className={className}>
+            {tooltipContent}
+          </TooltipContent>
         </Tooltip>
       </TooltipProvider>
     );

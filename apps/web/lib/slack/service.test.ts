@@ -9,7 +9,7 @@ vi.mock("../integration/service", () => ({
   deleteIntegration: mocks.deleteIntegration,
 }));
 
-const { getSlackChannels, SLACK_CHANNEL_LIST_TIMEOUT_MS, SLACK_REQUEST_TIMEOUT_MS } =
+const { getSlackChannels, SLACK_CHANNEL_LIST_TIMEOUT_MS, SLACK_REQUEST_TIMEOUT_MS, writeDataToSlack } =
   await import("./service");
 
 const slackIntegration = {
@@ -112,5 +112,23 @@ describe("getSlackChannels", () => {
     mocks.getIntegrationByType.mockRejectedValue(bug);
 
     await expect(getSlackChannels("ws1")).rejects.toBe(bug);
+  });
+});
+
+describe("writeDataToSlack", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  // ENG-3765: the response pipeline posts here, one job at a time; a hung Slack must not hold it for minutes.
+  test("gives up on a post Slack never answers", { timeout: 2_000 }, async () => {
+    const deadline = shortenFetchDeadlines();
+    vi.stubGlobal("fetch", hungFetch());
+
+    await expect(
+      writeDataToSlack({ access_token: "xoxb-token" } as never, "C1", ["yes"], ["Question"], "Survey")
+    ).rejects.toMatchObject({ name: "TimeoutError" });
+    expect(deadline).toHaveBeenCalledWith(SLACK_REQUEST_TIMEOUT_MS);
   });
 });

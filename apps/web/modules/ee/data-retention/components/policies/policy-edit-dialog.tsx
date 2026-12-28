@@ -92,6 +92,7 @@ const getPolicyCopy = (policy: TRetentionPolicyKind, t: TFunction) => {
         activeHelp: t("workspace.settings.data_retention.members_active_help"),
       };
   }
+  throw new Error("Unhandled retention policy", { cause: policy satisfies never });
 };
 
 const getConditionLabel = (condition: TRetentionSurveyCondition, t: TFunction): string => {
@@ -103,6 +104,7 @@ const getConditionLabel = (condition: TRetentionSurveyCondition, t: TFunction): 
     case "createdBefore":
       return t("workspace.settings.data_retention.condition_created_before");
   }
+  throw new Error("Unhandled survey retention condition", { cause: condition satisfies never });
 };
 
 const getUnitLabel = (unit: TRetentionPeriodUnit, t: TFunction): string => {
@@ -114,6 +116,7 @@ const getUnitLabel = (unit: TRetentionPeriodUnit, t: TFunction): string => {
     case "years":
       return t("workspace.settings.data_retention.unit_years");
   }
+  throw new Error("Unhandled retention period unit", { cause: unit satisfies never });
 };
 
 /** `conditions` with `condition` ticked or unticked. */

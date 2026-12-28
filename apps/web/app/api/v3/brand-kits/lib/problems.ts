@@ -104,7 +104,9 @@ export const brandKitErrorToProblem = (
   if (error instanceof BrandKitNameTakenError) {
     return problemConflict(requestId, error.message, instance, { code: "brand_kit_name_taken" });
   }
-  if (error instanceof BrandKitsPlanRequiredError) return problemBrandKitsPlanRequired(requestId, instance);
+  if (error instanceof BrandKitsPlanRequiredError) {
+    return problemBrandKitsPlanRequired(requestId, error.message, instance);
+  }
   if (error instanceof BrandKitLimitReachedError) {
     return problemUnprocessableContent(requestId, error.message, {
       instance,

@@ -6,12 +6,10 @@ import {
   CREATIVE_TYPE_SCHEMAS,
   DEFAULT_CREATIVE_DISTRIBUTION,
   DEFAULT_CREATIVE_STYLING,
-  DESTINATION_SURVEY_ISSUE_REASONS,
   type TCreativeDistribution,
   type TCreativeSchedule,
   type TCreativeState,
   type TCreativeTypedGroups,
-  type TDestinationSurveyIssue,
   needsDestination,
 } from "./creative";
 import {
@@ -20,20 +18,26 @@ import {
   isBlankCreativeText,
   readCreativeTextMap,
 } from "./creative-texts";
+import {
+  DEFAULT_POPUP_CONTENT,
+  type TPopupStyling,
+  getPopupTextMaps,
+  popupHasButton,
+  popupHasSurveyItem,
+} from "./popup";
+import { getPopupContentProblems, getPopupPublishProblems, missingField } from "./popup-write-rules";
 
 /**
  * The rules every creative write follows, as pure functions over `TCreativeState`: what a create
- * builds, how a patch replaces groups, what a state must satisfy (always, and to be published), and
- * what restore and duplicate turn a creative into. The service runs them; nothing here touches storage.
+ * builds, how a patch replaces groups, and what a state must satisfy (always, and to be published). A
+ * Pop-up's own content rules are in `popup-write-rules.ts`; references, restore and duplicate in
+ * `reference-rules.ts`. The service runs them; nothing here touches storage.
  */
 
 export type TCreativeCreateInput = CreateCreativeRequestZodType;
 export type TCreativePatchInput = PatchCreativeRequestZodType;
 
 type TPlanResult = { ok: true; state: TCreativeState } | { ok: false; invalidParams: InvalidParam[] };
-
-const MAX_NAME_LENGTH = 255;
-const COPY_SUFFIX = " (copy)";
 
 const toDate = (value: string | null): Date | null => (value === null ? null : new Date(value));
 
@@ -50,20 +54,38 @@ const toDistribution = (
   triggers: distribution.triggers.map(({ actionClassId }) => ({ actionClassId })),
   conditions: ZShowConditions.parse(distribution.conditions),
   displayPercentage: distribution.displayPercentage,
+  delaySeconds: distribution.delaySeconds,
 });
 
 /** The author's status leaves Draft for the first time: that is the publish. */
 const withPublishedAt = (state: TCreativeState, now: Date): TCreativeState =>
   state.status !== "draft" && state.publishedAt === null ? { ...state, publishedAt: now } : state;
 
-const toTypedGroups = (body: TCreativeCreateInput): TCreativeTypedGroups =>
-  body.type === "feedbackButton"
-    ? {
-        type: "feedbackButton",
-        content: body.content,
-        styling: body.styling ?? DEFAULT_CREATIVE_STYLING.feedbackButton,
-      }
-    : { type: "banner", content: body.content, styling: body.styling ?? DEFAULT_CREATIVE_STYLING.banner };
+/**
+ * The create's `content` and `styling`, or what its type starts from. A Pop-up sent without a kit keeps
+ * `brandKitId` unset here: the service fills in the Workspace default kit inside the write.
+ */
+const toTypedGroups = (body: TCreativeCreateInput): TCreativeTypedGroups => {
+  if (body.type === "feedbackButton") {
+    return {
+      type: "feedbackButton",
+      content: body.content,
+      styling: body.styling ?? DEFAULT_CREATIVE_STYLING.feedbackButton,
+    };
+  }
+  if (body.type === "banner") {
+    return {
+      type: "banner",
+      content: body.content,
+      styling: body.styling ?? DEFAULT_CREATIVE_STYLING.banner,
+    };
+  }
+  return {
+    type: "popup",
+    content: body.content ?? DEFAULT_POPUP_CONTENT,
+    styling: body.styling ?? DEFAULT_CREATIVE_STYLING.popup,
+  };
+};
 
 export const buildCreativeCreateState = (body: TCreativeCreateInput, now: Date): TCreativeState =>
   withPublishedAt(
@@ -117,11 +139,25 @@ const patchTypedGroups = (
     return { ok: true, groups: { type: "feedbackButton", content, styling } };
   }
 
-  const { content: contentSchema, styling: stylingSchema } = CREATIVE_TYPE_SCHEMAS.banner;
+  if (current.type === "banner") {
+    const { content: contentSchema, styling: stylingSchema } = CREATIVE_TYPE_SCHEMAS.banner;
+    const content = parseGroup(contentSchema, patch.content, current.content);
+    const styling = parseGroup(stylingSchema, patch.styling, current.styling);
+    if (content === null || styling === null)
+      return { ok: false, invalidParams: mismatches(content, styling) };
+    return { ok: true, groups: { type: "banner", content, styling } };
+  }
+
+  const { content: contentSchema, styling: stylingSchema } = CREATIVE_TYPE_SCHEMAS.popup;
   const content = parseGroup(contentSchema, patch.content, current.content);
-  const styling = parseGroup(stylingSchema, patch.styling, current.styling);
+  const styling = parseGroup<TPopupStyling>(stylingSchema, patch.styling, current.styling);
   if (content === null || styling === null) return { ok: false, invalidParams: mismatches(content, styling) };
-  return { ok: true, groups: { type: "banner", content, styling } };
+  // A styling sent without its kit keeps the stored one: the kit never changes unless a write names it.
+  const brandKitId = styling.brandKitId ?? current.styling.brandKitId;
+  return {
+    ok: true,
+    groups: { type: "popup", content, styling: brandKitId ? { ...styling, brandKitId } : styling },
+  };
 };
 
 /** Each group the patch sends replaces the stored one as a whole; an omitted group stays as it is. */
@@ -157,10 +193,12 @@ export const applyCreativePatch = (
 type TTextMap = { path: string; keys: string[] };
 
 const getTextMaps = (groups: TCreativeTypedGroups): TTextMap[] =>
-  CREATIVE_TEXTS[groups.type].flatMap((text) => {
-    const map = readCreativeTextMap(groups.content, text);
-    return map ? [{ path: `content.${getCreativeTextPath(text)}`, keys: Object.keys(map) }] : [];
-  });
+  groups.type === "popup"
+    ? getPopupTextMaps(groups.content).map(({ path, map }) => ({ path, keys: Object.keys(map) }))
+    : CREATIVE_TEXTS[groups.type].flatMap((text) => {
+        const map = readCreativeTextMap(groups.content, text);
+        return map ? [{ path: `content.${getCreativeTextPath(text)}`, keys: Object.keys(map) }] : [];
+      });
 
 const getLanguageProblems = (state: TCreativeState): InvalidParam[] => {
   const problems: InvalidParam[] = [];
@@ -196,12 +234,40 @@ const getLanguageProblems = (state: TCreativeState): InvalidParam[] => {
   return problems;
 };
 
-const getDistributionProblems = ({ showOn, triggers }: TCreativeDistribution): InvalidParam[] => {
+const getDistributionProblems = (
+  type: TCreativeState["type"],
+  { showOn, triggers, delaySeconds }: TCreativeDistribution
+): InvalidParam[] => {
   const problems: InvalidParam[] = [];
   if (showOn === "pageView" && triggers.length > 0) {
     problems.push({
       name: "distribution.triggers",
       reason: "Triggers apply only when showOn is action; send an empty list with pageView.",
+    });
+  }
+  if (showOn === "creative") {
+    if (type !== "popup") {
+      problems.push({
+        name: "distribution.showOn",
+        reason: "Only a Pop-up can show only when a creative opens it; use pageView or action.",
+      });
+    }
+    if (triggers.length > 0) {
+      problems.push({
+        name: "distribution.triggers",
+        reason: "A Pop-up a creative opens has no triggers; send an empty list with showOn creative.",
+      });
+    }
+    if (delaySeconds !== 0) {
+      problems.push({
+        name: "distribution.delaySeconds",
+        reason: "A Pop-up a creative opens shows at once; send delaySeconds 0 with showOn creative.",
+      });
+    }
+  } else if (type !== "popup" && delaySeconds !== 0) {
+    problems.push({
+      name: "distribution.delaySeconds",
+      reason: "Only a Pop-up waits before it shows; send delaySeconds 0 for a feedback button or a banner.",
     });
   }
   const seen = new Set<string>();
@@ -222,32 +288,74 @@ const getDistributionProblems = ({ showOn, triggers }: TCreativeDistribution): I
 const getPublishProblems = (state: TCreativeState): InvalidParam[] => {
   const problems: InvalidParam[] = [];
   const language = state.defaultLanguage;
-  const missing = (name: string, reason: string): InvalidParam => ({
-    name,
-    reason,
-    code: "missing_required_field",
-  });
 
   if (needsDestination(state) && state.destination === null) {
-    problems.push(missing("destination", "Publishing needs a Destination: the survey or link this opens."));
+    problems.push(
+      missingField("destination", "Publishing needs a Destination: the survey or link this opens.")
+    );
   }
-  for (const text of CREATIVE_TEXTS[state.type]) {
-    const map = readCreativeTextMap(state.content, text);
-    if (text.publish && map && isBlankCreativeText(map[language])) {
-      problems.push(
-        missing(
-          `content.${getCreativeTextPath(text)}.${language}`,
-          `Publishing needs a ${text.publish.name} in the default language.`
-        )
-      );
+  if (state.type === "popup") {
+    problems.push(...getPopupPublishProblems(state.content, language));
+  } else {
+    for (const text of CREATIVE_TEXTS[state.type]) {
+      const map = readCreativeTextMap(state.content, text);
+      if (text.publish && map && isBlankCreativeText(map[language])) {
+        problems.push(
+          missingField(
+            `content.${getCreativeTextPath(text)}.${language}`,
+            `Publishing needs a ${text.publish.name} in the default language.`
+          )
+        );
+      }
     }
   }
   if (state.distribution.showOn === "action" && state.distribution.triggers.length === 0) {
     problems.push(
-      missing("distribution.triggers", "Publishing a creative that shows on an action needs an action.")
+      missingField("distribution.triggers", "Publishing a creative that shows on an action needs an action.")
     );
   }
   return problems;
+};
+
+/** What a creative's Destination may be, by its type and content; references are the service's. */
+const getDestinationProblems = (state: TCreativeState): InvalidParam[] => {
+  const { destination } = state;
+  if (destination === null) return [];
+  if (state.type === "banner" && state.content.button === null) {
+    return [
+      {
+        name: "destination",
+        reason: "A banner without a button opens nothing: set destination to null, or add a button.",
+      },
+    ];
+  }
+  if (state.type !== "popup") return [];
+  if (destination.type === "popup") {
+    return [
+      {
+        name: "destination.type",
+        reason: "A Pop-up's button opens a survey or a link, never another Pop-up.",
+      },
+    ];
+  }
+  if (popupHasSurveyItem(state.content)) {
+    return [
+      {
+        name: "destination",
+        reason:
+          "A Pop-up that holds a survey opens nothing: set destination to null. The survey goes in the Survey item.",
+      },
+    ];
+  }
+  if (!popupHasButton(state.content)) {
+    return [
+      {
+        name: "destination",
+        reason: "A Pop-up without a button opens nothing: set destination to null, or add a button.",
+      },
+    ];
+  }
+  return [];
 };
 
 /**
@@ -273,14 +381,12 @@ export const validateCreativeState = (
   next: TCreativeState,
   previous: TCreativeState | null = null
 ): InvalidParam[] => {
-  const problems = [...getLanguageProblems(next), ...getDistributionProblems(next.distribution)];
-
-  if (next.type === "banner" && next.content.button === null && next.destination !== null) {
-    problems.push({
-      name: "destination",
-      reason: "A banner without a button opens nothing: set destination to null, or add a button.",
-    });
-  }
+  const problems = [
+    ...getLanguageProblems(next),
+    ...getDistributionProblems(next.type, next.distribution),
+    ...getDestinationProblems(next),
+    ...(next.type === "popup" ? getPopupContentProblems(next.content) : []),
+  ];
   const { startAt, endAt } = next.schedule;
   if (startAt && endAt && endAt <= startAt) {
     problems.push({ name: "schedule.endAt", reason: "The end must be after the start." });
@@ -294,61 +400,3 @@ export const validateCreativeState = (
   if (next.status !== "draft" && !isTakedown(next, previous)) problems.push(...getPublishProblems(next));
   return problems;
 };
-
-/** The references a write's state makes that the database refused, as `invalid_params`. */
-export const getCreativeReferenceProblems = ({
-  state,
-  destinationIssue,
-  missingActionClassIds,
-}: {
-  state: TCreativeState;
-  destinationIssue: TDestinationSurveyIssue | null;
-  missingActionClassIds: ReadonlySet<string>;
-}): InvalidParam[] => {
-  const problems: InvalidParam[] = [];
-  if (destinationIssue) {
-    problems.push({
-      name: "destination.surveyId",
-      reason: DESTINATION_SURVEY_ISSUE_REASONS[destinationIssue],
-      code: "invalid_reference",
-    });
-  }
-  state.distribution.triggers.forEach(({ actionClassId }, index) => {
-    if (missingActionClassIds.has(actionClassId)) {
-      problems.push({
-        name: `distribution.triggers[${index}].actionClassId`,
-        reason: "No action with this id exists in the creative's workspace.",
-        code: "invalid_reference",
-      });
-    }
-  });
-  return problems;
-};
-
-/**
- * An archived creative coming back, always as a Draft, so it never reappears on a site
- * by surprise: its author publishes it again. A survey that can no longer be a Destination is unlinked.
- * `publishedAt` stays: it records when the creative was first published.
- */
-export const planCreativeRestore = (
-  state: TCreativeState,
-  destinationIssue: TDestinationSurveyIssue | null
-): TCreativeState => ({
-  ...state,
-  status: "draft",
-  archivedAt: null,
-  destination: state.destination?.type === "survey" && destinationIssue ? null : state.destination,
-});
-
-/** A copy as a new Draft, never archived; a survey that can no longer be a Destination is left out. */
-export const planCreativeDuplicate = (
-  state: TCreativeState,
-  destinationIssue: TDestinationSurveyIssue | null
-): TCreativeState => ({
-  ...state,
-  name: `${state.name.slice(0, MAX_NAME_LENGTH - COPY_SUFFIX.length)}${COPY_SUFFIX}`,
-  status: "draft",
-  publishedAt: null,
-  archivedAt: null,
-  destination: state.destination?.type === "survey" && destinationIssue ? null : state.destination,
-});

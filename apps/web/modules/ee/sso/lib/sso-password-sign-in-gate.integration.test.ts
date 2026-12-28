@@ -35,8 +35,8 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsSsoEnabled: vi.fn(async () => true),
-  getIsSamlSsoEnabled: vi.fn(async () => true),
+  getIsSsoEnabled: vi.fn().mockResolvedValue(true),
+  getIsSamlSsoEnabled: vi.fn().mockResolvedValue(true),
 }));
 
 // Spied so a test can read the reason the failed-sign-in audit records.

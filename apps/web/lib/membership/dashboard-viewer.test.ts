@@ -2,7 +2,7 @@ import { describe, expect, test, vi } from "vitest";
 import { isOnlyDashboardViewer } from "./dashboard-viewer";
 
 const clientWith = (roles: string[]) => {
-  const findMany = vi.fn(async () => roles.map((role) => ({ role })));
+  const findMany = vi.fn(() => Promise.resolve(roles.map((role) => ({ role }))));
   return { client: { membership: { findMany } } as never, findMany };
 };
 

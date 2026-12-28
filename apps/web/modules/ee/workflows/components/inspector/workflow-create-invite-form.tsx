@@ -15,6 +15,7 @@ import type { TCreateInviteCardProps } from "@/modules/ee/workflows/components/i
 import { CreateInviteContactCard } from "@/modules/ee/workflows/components/inspector/create-invite-contact-card";
 import { CreateInviteEmbeddedDataCard } from "@/modules/ee/workflows/components/inspector/create-invite-embedded-data-card";
 import { CreateInviteExpiryCard } from "@/modules/ee/workflows/components/inspector/create-invite-expiry-card";
+import { CreateInviteLinkCard } from "@/modules/ee/workflows/components/inspector/create-invite-link-card";
 import { CreateInviteLinkParametersCard } from "@/modules/ee/workflows/components/inspector/create-invite-link-parameters-card";
 import { CreateInviteVariablesCard } from "@/modules/ee/workflows/components/inspector/create-invite-variables-card";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
@@ -27,7 +28,10 @@ import { WorkflowSurveySelect } from "@/modules/ee/workflows/components/inspecto
 import { WorkflowVariableInput } from "@/modules/ee/workflows/components/inspector/workflow-variable-input";
 import { useWorkflowVariablePicker } from "@/modules/ee/workflows/components/variable-picker/use-workflow-variable-picker";
 import { useWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/components/workflow-email-authoring-context";
-import { useCreateInviteSurvey } from "@/modules/ee/workflows/hooks/use-create-invite-survey";
+import {
+  useCreateInviteLinks,
+  useCreateInviteSurvey,
+} from "@/modules/ee/workflows/hooks/use-create-invite-survey";
 import { useWorkflowNodeFieldFocus } from "@/modules/ee/workflows/hooks/use-workflow-node-field-focus";
 import {
   getCreateInviteEmbeddedRows,
@@ -44,7 +48,7 @@ interface WorkflowCreateInviteFormProps {
 }
 
 /**
- * The Create invite panel (ADR 0080, ENG-7769 Answer): one card per setting, in the order Survey,
+ * The Create invite panel (ADR 0080, ENG-7769 Answer): one card per setting, in the order Survey, Link,
  * Embedded Data, Contact, External reference, Expires, Extra link parameters, then the Variables the step
  * gives later steps. Built like the HTTP request panel: the same cards, selects, `@` fields and Variable
  * picker. What Enable refuses shows on the field it is about, with the same codes the server uses.
@@ -63,11 +67,19 @@ export const WorkflowCreateInviteForm = ({
   const picker = useWorkflowVariablePicker({ nodeId: node.id });
   const { config } = node;
   const inviteSurvey = useCreateInviteSurvey(config.surveyId);
+  const inviteLinks = useCreateInviteLinks(config.surveyId);
 
+  const [showMissingSurvey, setShowMissingSurvey] = useState(false);
   useWorkflowNodeFieldFocus({
     nodeId: node.id,
-    resolveElement: (field) =>
-      field === "surveyId" ? document.getElementById(`workflow-invite-survey-${node.id}`) : null,
+    onRequest: (field) => {
+      if (field === "surveyId") setShowMissingSurvey(true);
+    },
+    resolveElement: (field) => {
+      if (field === "surveyId") return document.getElementById(`workflow-invite-survey-${node.id}`);
+      if (field === "distributionId") return document.getElementById(`workflow-invite-link-${node.id}`);
+      return null;
+    },
   });
 
   const updateConfig = (next: Partial<TWorkflowCreateInviteActionConfig>) =>
@@ -79,7 +91,8 @@ export const WorkflowCreateInviteForm = ({
     inviteSurvey.survey && inviteSurvey.survey.id === config.surveyId
       ? toInviteSurveyFacts(
           inviteSurvey.survey,
-          isRestrictedSurveyPick(isSurveyVisibilityEnabled, inviteSurvey.survey, [])
+          isRestrictedSurveyPick(isSurveyVisibilityEnabled, inviteSurvey.survey, []),
+          inviteLinks.links
         )
       : null;
   // Before the survey loads nothing is refused but what needs no survey; an unset survey asks for one, and
@@ -90,7 +103,13 @@ export const WorkflowCreateInviteForm = ({
       : new Map<string, TWorkflowCreateInviteProblem>();
   const problemText = (configPath: string): string | null => {
     const problem = problems.get(configPath);
-    if (!problem || (problem.code === "create_invite_survey_missing" && config.surveyId === "")) return null;
+    // An empty Link is a setting not made yet, not a mistake: the label marks it required.
+    if (!problem || problem.code === "create_invite_distribution_missing") return null;
+    if (problem.code === "create_invite_survey_missing" && config.surveyId === "") {
+      return showMissingSurvey
+        ? t("workspace.workflows.validation_problem_create_invite_survey_missing")
+        : null;
+    }
     const name = problem.name ?? "";
     // Literal keys, so the translation scan finds them: the same codes as the server's Enable problems.
     const texts: Record<TWorkflowCreateInviteProblemCode, () => string> = {
@@ -102,6 +121,12 @@ export const WorkflowCreateInviteForm = ({
         t("workspace.workflows.create_invite_problem_create_invite_survey_archived"),
       create_invite_survey_restricted: () =>
         t("workspace.workflows.create_invite_problem_create_invite_survey_restricted"),
+      create_invite_distribution_missing: () =>
+        t("workspace.workflows.create_invite_problem_create_invite_distribution_missing"),
+      create_invite_distribution_unknown: () =>
+        t("workspace.workflows.create_invite_problem_create_invite_distribution_unknown"),
+      create_invite_distribution_archived: () =>
+        t("workspace.workflows.create_invite_problem_create_invite_distribution_archived"),
       create_invite_field_unknown: () =>
         t("workspace.workflows.create_invite_problem_create_invite_field_unknown"),
       create_invite_field_locked: () =>
@@ -152,9 +177,10 @@ export const WorkflowCreateInviteForm = ({
           placeholder={t("workspace.workflows.create_invite_survey_placeholder")}
           emptyText={t("workspace.workflows.create_invite_survey_empty")}
           onValueChange={(surveyId) =>
-            // Fields and questions belong to the previous survey.
+            // Its Link, fields and questions belong to the previous survey.
             updateConfig({
               surveyId,
+              distributionId: "",
               embeddedData: [],
               linkParameters: config.linkParameters.filter(
                 (parameter) => parameter.key !== WORKFLOW_INVITE_PREFILL_KEY
@@ -168,6 +194,14 @@ export const WorkflowCreateInviteForm = ({
           </WorkflowFieldError>
         ) : null}
       </InspectorCard>
+      <CreateInviteLinkCard
+        node={node}
+        isEditable={isEditable}
+        updateConfig={updateConfig}
+        problemText={problemText}
+        links={inviteLinks.links}
+        isLoading={inviteLinks.isLoading}
+      />
       {embedded ? <CreateInviteEmbeddedDataCard {...cardProps} embedded={embedded} /> : null}
       <CreateInviteContactCard {...cardProps} isContactsEnabled={isContactsEnabled} />
 

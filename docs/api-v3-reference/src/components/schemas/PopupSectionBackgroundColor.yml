@@ -1,0 +1,13 @@
+type: object
+description: A colour background, with an optional dark value.
+required:
+  - type
+  - color
+properties:
+  type:
+    type: string
+    enum:
+      - color
+  color:
+    $ref: ./CreativeColor.yml
+additionalProperties: false

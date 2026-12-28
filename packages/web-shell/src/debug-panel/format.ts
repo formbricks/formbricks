@@ -1,4 +1,4 @@
-import type { TDebugSurveyEvent } from "@formbricks/sdk-core/web";
+import type { TDebugPopupEvent, TDebugSurveyEvent } from "@formbricks/sdk-core/web";
 import type {
   TShowConditionGroup,
   TShowConditionSingle,
@@ -52,6 +52,29 @@ export const describeOutcome = (event: TDebugSurveyEvent): string => {
     default:
       return String(event.outcome);
   }
+};
+
+const POPUP_OUTCOME_TEXT: Record<TDebugPopupEvent["outcome"], string> = {
+  creative: "Opens only from a Feedback button or Banner",
+  schedule: "Not shown: outside its schedule",
+  survey: "Not shown: its survey can't open here (not active, or not in the visitor's language)",
+  page: "Not shown: this page doesn't match its Show on and Show when",
+  unknown: "Not shown: this SDK can't draw it (update the SDK)",
+  share: "Not shown: outside its share of visitors",
+  excluded: "Not shown",
+  dismissed: "Not shown: the visitor closed it in this visit",
+  anotherPopup: "Not shown: a newer Pop-up opens on this page view",
+  slotTaken: "Not shown: a survey or another Pop-up was open",
+  fetchFailed: "Not shown: its survey could not be loaded",
+  shown: "Shown",
+};
+
+/** What became of a Pop-up; an outcome this panel doesn't know yet is shown as it came. */
+export const describePopupOutcome = (event: TDebugPopupEvent): string => {
+  const text = (POPUP_OUTCOME_TEXT as Partial<Record<string, string>>)[event.outcome] ?? event.outcome;
+  if (event.outcome !== "excluded") return text;
+  // The held survey's Display options, cooldown or segment keep the Pop-up away too.
+  return `${text} (its survey): ${event.exclusion ? EXCLUSION_TEXT[event.exclusion] : "not eligible"}`;
 };
 
 const OPERAND_TEXT: Record<string, string> = {

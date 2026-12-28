@@ -88,6 +88,17 @@ describe("authenticateApiKeyFromHeaders", () => {
     await expect(authenticateApiKeyFromHeaders(headers)).resolves.toBeNull();
   });
 
+  test("a string in a stored permission flag cannot grant organization access", async () => {
+    mocks.getApiKeyWithPermissions.mockResolvedValue({
+      ...apiKeyData([]),
+      organizationAccess: { accessControl: { read: false, write: "false" } },
+    });
+
+    await expect(
+      authenticateApiKeyFromHeaders(headers, { allowOrganizationOnlyApiKey: true })
+    ).resolves.toBeNull();
+  });
+
   test("accepts an organization-only key when the route opts in", async () => {
     mocks.getApiKeyWithPermissions.mockResolvedValue(apiKeyData([]));
 

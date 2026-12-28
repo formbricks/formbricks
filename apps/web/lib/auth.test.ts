@@ -92,8 +92,8 @@ describe("Organization Access", () => {
   test("isManagerOrOwner should return true for owner role", async () => {
     vi.mocked(can).mockResolvedValue(true);
 
-    const isOwner = await isManagerOrOwner(mockUserId, mockOrgId);
-    expect(isOwner).toBe(true);
+    const canManage = await isManagerOrOwner(mockUserId, mockOrgId);
+    expect(canManage).toBe(true);
   });
 
   test("isManagerOrOwner should return false for member role", async () => {

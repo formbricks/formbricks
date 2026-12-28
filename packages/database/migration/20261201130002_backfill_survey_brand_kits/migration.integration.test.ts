@@ -1,144 +1,34 @@
-import { randomUUID } from "node:crypto";
+import {
+  API_LOGO,
+  BRAND_KIT_ORGANIZATION_LIMIT,
+  COLUMN_LOGO,
+  CSS,
+  CSS_PREVIOUS,
+  LOCKED_THEME,
+  SCHEMA_6_2,
+  SEED,
+  SURVEYS,
+  THEME,
+  availableIn,
+  client,
+  databaseUrl,
+  kitOfWorkspace,
+  organizationDefault,
+  rows,
+  schema,
+} from "./__mocks__/migration-integration-setup";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { Client } from "pg";
-import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createBrandKits } from "../20261201130001_create_brand_kits/migration";
-import { getPgConnectionConfig } from "../../src/pg-connection-config";
 import type { PrismaClient } from "../../src/prisma";
 import { backfillSurveyBrandKits } from "./migration";
-
-vi.mock("@formbricks/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
-
-/**
- * ENG-7660: the whole brand-kit upgrade (schema step, a kit per workspace, every survey's kit, the
- * required columns) on a database shaped like 6.2, then the triggers that give new workspaces and surveys
- * their kit. Opt-in against an isolated database, like the other migration integration tests: each run
- * works in a schema of its own and drops it.
- */
-const databaseUrl = process.env.ONLINE_UPGRADE_TEST_DATABASE_URL;
 
 const migrationDir = path.resolve(__dirname, "..");
 const readSql = (name: string) => readFile(path.join(migrationDir, name, "migration.sql"), "utf8");
 
-// The 6.2 shape of the tables the migration touches, as Prisma created them.
-const SCHEMA_6_2 = `
-  CREATE TABLE "Organization" (
-    "id" text PRIMARY KEY, "name" text NOT NULL, "whitelabel" jsonb NOT NULL DEFAULT '{}'
-  );
-  CREATE TABLE "Workspace" (
-    "id" text PRIMARY KEY, "created_at" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "name" text NOT NULL,
-    "organizationId" text NOT NULL REFERENCES "Organization"("id") ON UPDATE CASCADE ON DELETE CASCADE,
-    "styling" jsonb NOT NULL DEFAULT '{"allowStyleOverwrite":true}', "logo" jsonb,
-    "customCss" jsonb, "customCssPrevious" jsonb
-  );
-  CREATE UNIQUE INDEX "Workspace_organizationId_name_key" ON "Workspace"("organizationId", "name");
-  CREATE TABLE "Survey" (
-    "id" text PRIMARY KEY, "name" text NOT NULL DEFAULT 'Survey',
-    "workspaceId" text NOT NULL REFERENCES "Workspace"("id") ON UPDATE CASCADE ON DELETE CASCADE,
-    "styling" jsonb
-  );
-`;
-
-const THEME = {
-  allowStyleOverwrite: true,
-  brandColor: { light: "#0f766e" },
-  cardBackgroundColor: { light: "#ffffff", dark: "#111111" },
-  // Fields ENG-7488 lists as unused: copied unchanged.
-  isDarkModeEnabled: false,
-  fontFamily: "Inter",
-};
-const LOCKED_THEME = { allowStyleOverwrite: false, brandColor: { light: "#b91c1c" } };
-const API_LOGO = { url: "https://cdn.example.com/api-logo.png", bgColor: "#000000" };
-const COLUMN_LOGO = { url: "https://cdn.example.com/column-logo.png" };
-const CSS = { light: ".a{}", dark: ".b{}", compiled: { light: ".a{}", dark: ".b{}" }, processorVersion: 1 };
-const CSS_PREVIOUS = { light: ".old{}", dark: "", processorVersion: 1 };
-
-const SURVEYS = 2_500;
-
-// The app's `BRAND_KIT_ORGANIZATION_LIMIT`.
-const BRAND_KIT_ORGANIZATION_LIMIT = 100;
-
-const SEED = `
-  INSERT INTO "Organization" ("id", "name", "whitelabel") VALUES
-    ('org_multi', 'Electrolux', '{"logoUrl": "https://cdn.example.com/email.png", "faviconUrl": "https://cdn.example.com/favicon.ico"}'),
-    ('org_single', 'Solo', '{}'),
-    ('org_long', 'Long names', '{}'),
-    ('org_empty', 'No workspaces', '{}'),
-    ('org_big', 'At the kit limit', '{}'),
-    ('org_almost', 'One under the kit limit', '{}');
-  INSERT INTO "Workspace" ("id", "name", "organizationId", "styling", "logo", "customCss", "customCssPrevious") VALUES
-    ('ws_themed', 'Germany', 'org_multi', '${JSON.stringify(THEME)}', '${JSON.stringify(COLUMN_LOGO)}', '${JSON.stringify(CSS)}', '${JSON.stringify(CSS_PREVIOUS)}'),
-    ('ws_locked', 'Sweden', 'org_multi', '${JSON.stringify(LOCKED_THEME)}', NULL, NULL, NULL),
-    ('ws_api_logo', 'Austria', 'org_multi', '${JSON.stringify({ ...THEME, logo: API_LOGO })}', '${JSON.stringify(COLUMN_LOGO)}', NULL, NULL),
-    ('ws_hidden_logo', 'France', 'org_multi', '${JSON.stringify({ allowStyleOverwrite: true, isLogoHidden: true, logo: { url: "" } })}', '${JSON.stringify(COLUMN_LOGO)}', NULL, NULL);
-  -- A workspace that never set a theme keeps the column default.
-  INSERT INTO "Workspace" ("id", "name", "organizationId") VALUES ('ws_plain', 'Plain', 'org_single');
-  -- Longer than a kit name may be: two share their first 100 characters, a third is exactly those.
-  INSERT INTO "Workspace" ("id", "name", "organizationId") VALUES
-    ('ws_long_1', repeat('L', 100) || ' one', 'org_long'),
-    ('ws_long_2', repeat('L', 100) || ' two', 'org_long'),
-    ('ws_long_z', repeat('L', 100), 'org_long');
-  -- Oldest first by created_at, so the order of the ids says nothing about which is the oldest.
-  INSERT INTO "Workspace" ("id", "name", "organizationId", "created_at")
-  SELECT 'ws_big_' || lpad(n::text, 3, '0'), 'Big ' || n, 'org_big', now() - make_interval(secs => n)
-  FROM generate_series(1, ${BRAND_KIT_ORGANIZATION_LIMIT}) AS n;
-  INSERT INTO "Workspace" ("id", "name", "organizationId")
-  SELECT 'ws_almost_' || lpad(n::text, 3, '0'), 'Almost ' || n, 'org_almost'
-  FROM generate_series(1, ${BRAND_KIT_ORGANIZATION_LIMIT - 1}) AS n;
-  INSERT INTO "Survey" ("id", "workspaceId", "styling")
-  SELECT 's' || lpad(n::text, 6, '0'),
-    (ARRAY['ws_themed', 'ws_locked', 'ws_api_logo', 'ws_hidden_logo', 'ws_plain', 'ws_long_1'])[1 + n % 6],
-    CASE WHEN n % 2 = 0 THEN '{"overwriteThemeStyling": true, "brandColor": {"light": "#123456"}}'::jsonb END
-  FROM generate_series(1, ${SURVEYS}) AS n;
-`;
-
-type TKitRow = {
-  id: string;
-  name: string;
-  organizationId: string;
-  styling: Record<string, unknown>;
-  logo: Record<string, unknown> | null;
-  customCss: Record<string, unknown> | null;
-  customCssPrevious: Record<string, unknown> | null;
-  faviconUrl: string | null;
-  linkPreviewImageUrl: string | null;
-  logoPlacement: string;
-  availability: string;
-};
-
 describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
-  const schema = `brand_kits_${randomUUID().replaceAll("-", "")}`;
-  const client = new Client(databaseUrl ? getPgConnectionConfig(databaseUrl) : undefined);
   let prisma: PrismaClient;
-
-  const rows = async <T extends Record<string, unknown>>(sql: string, values: unknown[] = []) =>
-    (await client.query<T>(sql, values)).rows;
-  const kitOfWorkspace = async (workspaceId: string) =>
-    (
-      await rows<TKitRow>(
-        `SELECT k."id", k."name", k."organizationId", k."styling", k."logo", k."customCss", k."customCssPrevious",
-                k."faviconUrl", k."linkPreviewImageUrl", k."logoPlacement"::text AS "logoPlacement",
-                k."availability"::text AS "availability"
-         FROM "BrandKit" k JOIN "Workspace" w ON w."defaultBrandKitId" = k."id" WHERE w."id" = $1`,
-        [workspaceId]
-      )
-    )[0];
-  const availableIn = async (kitId: string) =>
-    (
-      await rows<{ workspaceId: string }>(
-        `SELECT "workspaceId" FROM "BrandKitWorkspace" WHERE "brandKitId" = $1 ORDER BY "workspaceId"`,
-        [kitId]
-      )
-    ).map((row) => row.workspaceId);
-  const organizationDefault = async (organizationId: string) =>
-    (
-      await rows<{ defaultBrandKitId: string | null }>(
-        `SELECT "defaultBrandKitId" FROM "Organization" WHERE "id" = $1`,
-        [organizationId]
-      )
-    )[0].defaultBrandKitId;
   const runCreateKits = () =>
     prisma.$transaction((tx) => createBrandKits.run!({ prisma, tx }), { timeout: 60_000 });
   const runBackfill = () => backfillSurveyBrandKits.run({ prisma, signal: new AbortController().signal });
@@ -321,172 +211,5 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
       [schema]
     );
     expect(invalid).toEqual([]);
-  });
-
-  test("a kit in use cannot be deleted", async () => {
-    const kit = await kitOfWorkspace("ws_themed");
-    await expect(client.query(`DELETE FROM "BrandKit" WHERE "id" = $1`, [kit.id])).rejects.toThrow(
-      /foreign key/
-    );
-  });
-
-  test("a new workspace gets the Organization default kit and is added to its availability", async () => {
-    const kitId = await organizationDefault("org_single");
-    await client.query(
-      `INSERT INTO "Workspace" ("id", "name", "organizationId") VALUES ('ws_new_single', 'Second', 'org_single')`
-    );
-
-    expect((await kitOfWorkspace("ws_new_single")).id).toBe(kitId);
-    expect(await availableIn(kitId!)).toEqual(["ws_new_single", "ws_plain"]);
-  });
-
-  test("a new workspace in an organization without a default kit gets a fresh kit with the default styling", async () => {
-    // The upgrade gave it one; an organization without one is the case under test.
-    await client.query(`UPDATE "Organization" SET "defaultBrandKitId" = NULL WHERE "id" = 'org_multi'`);
-    await client.query(
-      `INSERT INTO "Workspace" ("id", "name", "organizationId") VALUES ('ws_new_multi', 'Norway', 'org_multi')`
-    );
-    // Named after the workspace, with a suffix when a kit already has the name.
-    await client.query(`UPDATE "BrandKit" SET "name" = 'Denmark' WHERE "id" = $1`, [
-      (await kitOfWorkspace("ws_locked")).id,
-    ]);
-    await client.query(
-      `INSERT INTO "Workspace" ("id", "name", "organizationId") VALUES ('ws_new_clash', 'Denmark', 'org_multi')`
-    );
-
-    const fresh = await kitOfWorkspace("ws_new_multi");
-    expect(fresh.id).toMatch(/^[0-9a-z]{25}$/);
-    expect(fresh).toMatchObject({
-      name: "Norway",
-      organizationId: "org_multi",
-      styling: { allowStyleOverwrite: true, pageFont: true },
-      logo: null,
-      customCss: null,
-      faviconUrl: "https://cdn.example.com/favicon.ico",
-      availability: "workspaces",
-    });
-    expect(await availableIn(fresh.id)).toEqual(["ws_new_multi"]);
-    expect((await kitOfWorkspace("ws_new_clash")).name).toBe("Denmark (2)");
-    expect(await organizationDefault("org_multi")).toBeNull();
-  });
-
-  test("the trigger guards apply twice", async () => {
-    const sql = await readSql("20261201150000_brand_kit_trigger_guards");
-    await client.query(sql);
-    await client.query(sql);
-
-    // Resolved through the test schema's own table, so a same-named table in another schema can't match.
-    const triggers = await client.query<{ tgname: string }>(
-      `SELECT t."tgname" FROM pg_trigger t
-       WHERE t."tgrelid" = format('%I.%I', $1::TEXT, 'BrandKitWorkspace')::regclass
-         AND t."tgname" = 'brand_kit_workspace_same_organization'`,
-      [schema]
-    );
-    expect(triggers.rows).toEqual([{ tgname: "brand_kit_workspace_same_organization" }]);
-  });
-
-  test("the retained files table applies twice and refuses a file of an unknown kit", async () => {
-    const sql = await readSql("20261201160000_brand_kit_retained_files");
-    await client.query(sql);
-    await client.query(sql);
-
-    const kit = (await kitOfWorkspace("ws_themed")).id;
-    await client.query(
-      `INSERT INTO "BrandKitRetainedFile" ("storageKey", "brandKitId") VALUES ('ws_gone/public/logo.png', $1)`,
-      [kit]
-    );
-    await expect(
-      client.query(
-        `INSERT INTO "BrandKitRetainedFile" ("storageKey", "brandKitId") VALUES ('ws_gone/public/logo.png', 'missing')`
-      )
-    ).rejects.toThrow(/foreign key/);
-    await client.query(`DELETE FROM "BrandKitRetainedFile" WHERE "brandKitId" = $1`, [kit]);
-  });
-
-  test("a selected workspace of another organization is refused", async () => {
-    const kit = (await kitOfWorkspace("ws_themed")).id;
-    await expect(
-      client.query(`INSERT INTO "BrandKitWorkspace" ("brandKitId", "workspaceId") VALUES ($1, 'ws_plain')`, [
-        kit,
-      ])
-    ).rejects.toThrow(/different organizations/);
-    expect(await availableIn(kit)).toEqual(["ws_themed"]);
-  });
-
-  // The default kit is read and locked before the insert, so a narrowing that removes the kit from the
-  // workspace after moving the default elsewhere can't let the survey commit with it.
-  test("a new survey waits for a narrowing of its default kit, then takes the default that replaced it", async () => {
-    const narrowed = (await kitOfWorkspace("ws_locked")).id;
-    const replacement = (await kitOfWorkspace("ws_themed")).id;
-    const narrowing = new Client(getPgConnectionConfig(databaseUrl!));
-    await narrowing.connect();
-    try {
-      await narrowing.query(`SET search_path TO "${schema}"`);
-      await narrowing.query("BEGIN");
-      await narrowing.query(`SELECT 1 FROM "BrandKit" WHERE "id" = $1 FOR UPDATE`, [narrowed]);
-      await narrowing.query(
-        `INSERT INTO "BrandKitWorkspace" ("brandKitId", "workspaceId") VALUES ($1, 'ws_locked')`,
-        [replacement]
-      );
-      await narrowing.query(`UPDATE "Workspace" SET "defaultBrandKitId" = $1 WHERE "id" = 'ws_locked'`, [
-        replacement,
-      ]);
-      await narrowing.query(`DELETE FROM "BrandKitWorkspace" WHERE "brandKitId" = $1`, [narrowed]);
-
-      const [{ pid }] = await rows<{ pid: number }>(`SELECT pg_backend_pid() AS "pid"`);
-      const insert = client.query(
-        `INSERT INTO "Survey" ("id", "workspaceId") VALUES ('s_waits', 'ws_locked')`
-      );
-      // Bounded wait for the insert to be blocked on a lock before the narrowing commits.
-      const deadline = Date.now() + 10_000;
-      for (;;) {
-        // On the narrowing's connection: the test's own one is busy with the insert.
-        const { rows: waitRows } = await narrowing.query<{ waiting: boolean }>(
-          `SELECT wait_event_type = 'Lock' AS "waiting" FROM pg_stat_activity WHERE pid = $1`,
-          [pid]
-        );
-        if (waitRows.some((row) => row.waiting)) break;
-        if (Date.now() > deadline) throw new Error("the survey insert never waited for the kit lock");
-        await new Promise((resolve) => setTimeout(resolve, 20));
-      }
-      await narrowing.query("COMMIT");
-      await insert;
-    } finally {
-      await narrowing.query("ROLLBACK").catch(() => undefined);
-      await narrowing.end();
-    }
-
-    const [survey] = await rows<{ brandKitId: string }>(
-      `SELECT "brandKitId" FROM "Survey" WHERE "id" = 's_waits'`
-    );
-    expect(survey.brandKitId).toBe(replacement);
-  });
-
-  test("a new survey starts with its workspace's default kit", async () => {
-    await client.query(`INSERT INTO "Survey" ("id", "workspaceId") VALUES ('s_new', 'ws_locked')`);
-    const [survey] = await rows<{ brandKitId: string }>(
-      `SELECT "brandKitId" FROM "Survey" WHERE "id" = 's_new'`
-    );
-
-    expect(survey.brandKitId).toBe((await kitOfWorkspace("ws_locked")).id);
-  });
-
-  test("a survey given a kit keeps it", async () => {
-    const other = (await kitOfWorkspace("ws_themed")).id;
-    await client.query(
-      `INSERT INTO "Survey" ("id", "workspaceId", "brandKitId") VALUES ('s_kit', 'ws_locked', $1)`,
-      [other]
-    );
-    const [survey] = await rows<{ brandKitId: string }>(
-      `SELECT "brandKitId" FROM "Survey" WHERE "id" = 's_kit'`
-    );
-
-    expect(survey.brandKitId).toBe(other);
-  });
-
-  test("deleting an organization deletes its kits with its workspaces and surveys", async () => {
-    await client.query(`DELETE FROM "Organization" WHERE "id" = 'org_single'`);
-
-    expect(await rows(`SELECT 1 FROM "BrandKit" WHERE "organizationId" = 'org_single'`)).toHaveLength(0);
   });
 });

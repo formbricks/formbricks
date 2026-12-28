@@ -39,6 +39,9 @@ rate limiting, response handling, and audit logging paths as the REST routes.
 
 ### OAuth 2.1
 
+Clients register with Dynamic Client Registration or identify themselves with a Client ID Metadata Document
+(CIMD, an allowlisted `https` URL as the `client_id`).
+
 [Read the reference](/development/technical-handbook/mcp-authentication).
 
 ### API-key fallback
@@ -160,7 +163,7 @@ operation owns both — so the MCP surface follows the v3 API rather than growin
     (`validate_survey`); one that resolves references is `write` (`validate_response`).
 
     The permissions a tool declares, each with its access level, are how it joins the grant a user sets
-    on the consent screen and on Authorized apps (see `GLOSSARY.md`, "MCP access"). Pick them from the
+    on the consent screen and on the MCP settings page (see `GLOSSARY.md`, "MCP access"). Pick them from the
     registry in `modules/mcp/permissions.ts`; a permission the registry lacks is added there, in the
     category it belongs to, never inline. Declare every permission whose data the tool returns, not just
     the one it is named after: chart tools that read chart numbers declare Charts and Feedback records.
@@ -170,7 +173,7 @@ operation owns both — so the MCP surface follows the v3 API rather than growin
   <Step title="Test it">
     Next to the tool, in `tools/<resource>.test.ts`: drive the handler with the opposite scope and assert the
     403 detail, and assert the roster of registered names (see `responses.test.ts` and
-    `feedback-records.test.ts`). Add the tool to `tools/tool-permissions.test.ts`, which pins the scopes
+    `feedback-records.create-and-count.test.ts`). Add the tool to `tools/tool-permissions.test.ts`, which pins the scopes
     every tool's permissions map to. Run `pnpm test`; restart the dev server to see the tool in `tools/list`.
   </Step>
   <Step title="Document it">
@@ -190,7 +193,7 @@ Reusing `<resource>:read` / `<resource>:write` needs nothing more. A new resourc
    client asking only for the new scope gets `invalid_scope`, and one asking for it alongside others is
    silently granted less than it asked for. Neither logs.
 2. API-key scopes in `getMcpScopes` (`modules/mcp/auth-api-key.ts`), the new category and its permissions in the
-   permission registry (`modules/mcp/permissions.ts`), which is what the consent screen and Authorized apps
+   permission registry (`modules/mcp/permissions.ts`), which is what the consent screen and the MCP settings page
    show, their labels in `grant-editor-labels.ts` plus the en-US strings (then `pnpm i18n`), and the `anyOf`
    list on `list_workspaces` (derived from the permission registry).
 3. `registerXTools(server)` in `modules/mcp/server.ts`, before the final `instrumentMcpServerWithTracing`.
@@ -230,6 +233,9 @@ Organization followed in the same ticket (write: 20261209140000 and 202612091400
   MCP-only; REST keeps the full resource.
 - **Errors that say what to do next.** Relay the v3 problem document unchanged: `invalid_params` names the
   field, a `409` carries `currentUpdatedAt`. Reject unknown keys instead of dropping them.
+  For API keys, two tools replace only the generic `403 forbidden` detail after the scope check passes.
+  `delete_feedback_record` names Manage on the workspace and `list_contact_directories` names
+  Contact directories: Read on the organization. Specific refusals and OAuth errors keep their detail.
 - **Honest annotations.** `destructiveHint: true` whenever the previous value is unrecoverable from the
   result, including whole-subtree replaces. An irreversible delete confirms first: wrap the handler in
   `runConfirmedDelete` (`modules/mcp/tools/delete-confirmation.ts`), which asks the user through
@@ -302,6 +308,10 @@ The reference is grouped by tool family below.
 
 [Read the reference](/development/technical-handbook/mcp-survey-editing).
 
+### list_survey_collaborator_candidates
+
+[Read the reference](/development/technical-handbook/mcp-survey-editing).
+
 ### set_survey_visibility
 
 [Read the reference](/development/technical-handbook/mcp-survey-editing).
@@ -314,10 +324,6 @@ The reference is grouped by tool family below.
 
 [Read the reference](/development/technical-handbook/mcp-survey-editing).
 
-### delete_survey (deprecated)
-
-[Read the reference](/development/technical-handbook/mcp-survey-editing).
-
 ### Creative tools
 
 [Read the reference](/development/technical-handbook/mcp-creatives).
@@ -325,6 +331,10 @@ The reference is grouped by tool family below.
 ### Survey invite tools
 
 [Read the reference](/development/technical-handbook/mcp-survey-invites).
+
+### Survey distribution tools
+
+[Read the reference](/development/technical-handbook/mcp-survey-distributions).
 
 ### Workflow tools
 

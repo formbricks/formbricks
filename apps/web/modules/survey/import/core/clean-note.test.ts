@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import { SURVEY_IMPORT_MAX_NOTE_CHARS } from "../limits";
-import { cpuMsSince } from "./__fixtures__/cpu-time";
 import { SURVEY_IMPORT_NOTE_URL_PATTERN, cleanNote } from "./clean-note";
 
 describe("cleanNote", () => {
@@ -43,13 +43,11 @@ describe("cleanNote", () => {
   test.each(["a.", "ab.", "a-", `${"a".repeat(63)}.`, "a@", "1."])(
     "scans a long run of %j for links in linear time",
     (unit) => {
-      // 20,000 characters: a quadratic scan of a dotted run took seconds here, a linear one milliseconds.
-      const run = unit.repeat(Math.ceil(20_000 / unit.length));
-      const startedAt = process.cpuUsage();
+      // The small runs, 2,000 characters, are longer than the most the pattern reads from one position.
+      const run = (length: number) => unit.repeat(Math.ceil(length / unit.length));
+      const replaceLinks = (text: string) => text.replaceAll(SURVEY_IMPORT_NOTE_URL_PATTERN, "…");
 
-      run.replaceAll(SURVEY_IMPORT_NOTE_URL_PATTERN, "…");
-
-      expect(cpuMsSince(startedAt)).toBeLessThan(250);
+      expect(costGrowth(run, replaceLinks, 32_000)).toBeLessThan(LINEAR_COST_GROWTH);
     }
   );
 

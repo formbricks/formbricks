@@ -2,7 +2,7 @@ import { TFunction } from "i18next";
 import { ZEditedSegmentFilters } from "@formbricks/types/segment";
 import { TSurvey, TSurveyStatus, getStoredCtaUrlCheck } from "@formbricks/types/surveys/types";
 import { getElementsWithEmptyFallbackValue } from "@/lib/utils/recall";
-import { type TPublishedLockContext, getOptionTextLockIssues } from "./option-text-lock-issues";
+import { type TPublishedLockContext, getPublishedLockIssues } from "./published-lock-issues";
 import { hasValidSurveyClosedMessageHeading, isMissingRequiredTrigger } from "./validation";
 import { getSchemaIssues } from "./validation-issue-mapping";
 import { TEditorIssue, TIssueTab, withKey } from "./validation-issue-types";
@@ -45,6 +45,7 @@ export const getSurveyRuleIssues = (
     const parsedFilters = ZEditedSegmentFilters.safeParse(survey.segment.filters);
     if (!parsedFilters.success) {
       const message =
+        // eslint-disable-next-line typescript/prefer-nullish-coalescing -- An empty validation message must still show the targeting error.
         parsedFilters.error.issues.find((issue) => issue.code === "custom")?.message ||
         t("workspace.surveys.edit.invalid_targeting");
       issues.push(settingsIssue("targeting", message));
@@ -107,7 +108,7 @@ export interface TCollectIssuesContext extends TSurveyRuleContext {
   publishedLock?: TPublishedLockContext;
   /**
    * What the server stores as of the editor's latest successful save, which `publishedLock.storedSurvey`
-   * only catches up with once the refresh that save starts has landed (ENG-7503). Its CTA URLs may stay.
+   * only catches up with once the refresh that save starts has landed (ENG-7503).
    */
   persistedSurvey?: TSurvey;
 }
@@ -138,8 +139,9 @@ export const collectEditorIssues = (context: TCollectIssuesContext, t: TFunction
     ...getSchemaIssues(context.survey, t, context.locale, isStoredCtaUrl),
     ...getSurveyRuleIssues(context, t)
   );
-  if (context.publishedLock) {
-    issues.push(...getOptionTextLockIssues(context.survey, context.publishedLock, t, context.locale));
+  if (context.publishedLock && storedSurvey) {
+    const lock = { ...context.publishedLock, storedSurvey };
+    issues.push(...getPublishedLockIssues(context.survey, lock, t, context.locale));
   }
 
   // The same problem can come up twice (two schema issues on one field).

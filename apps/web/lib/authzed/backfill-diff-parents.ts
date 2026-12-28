@@ -3,11 +3,13 @@ import {
   DASHBOARD_PAGE_DASHBOARD_RELATIONS,
   ORGANIZATION_API_KEY_RELATIONS,
   PARENT_RELATION,
+  SURVEY_TEAM_RELATIONS,
   SURVEY_WORKSPACE_RELATIONS,
 } from "./backfill-diff-resolvers";
 import { type TAuthzedParentEdge } from "./backfill-diff-types";
 import type { TAuthzedRelationship } from "./client";
 import { DASHBOARD_RELATIONS } from "./relationship-map";
+import { WORKSPACE_TEAM_OBJECT_TYPE, parseWorkspaceTeamObjectId } from "./workspace-team-object";
 
 /** The parent edge an observed relationship asserts, if it asserts one. */
 export const toParentEdge = (relationship: TAuthzedRelationship): TAuthzedParentEdge | null => {
@@ -42,6 +44,19 @@ export const toParentEdge = (relationship: TAuthzedRelationship): TAuthzedParent
     SURVEY_WORKSPACE_RELATIONS.has(relation)
   ) {
     return { childId: resource.objectId, childType: "survey", relation, workspaceId: subject.objectId };
+  }
+
+  if (
+    resource.objectType === "survey" &&
+    subject.objectType === WORKSPACE_TEAM_OBJECT_TYPE &&
+    SURVEY_TEAM_RELATIONS.has(relation)
+  ) {
+    // A collaborating team's object names a workspace, and it must be the survey's own: a team object of
+    // another workspace would let that workspace's team read this survey (ADR-0117).
+    const pair = parseWorkspaceTeamObjectId(subject.objectId);
+    return pair === null
+      ? null
+      : { childId: resource.objectId, childType: "survey", relation, workspaceId: pair.workspaceId };
   }
 
   if (

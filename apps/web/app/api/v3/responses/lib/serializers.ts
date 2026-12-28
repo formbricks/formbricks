@@ -1,5 +1,7 @@
-import type { TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
-import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
+import type { Prisma } from "@formbricks/database/prisma";
+import type { TCalBookingsByQuestionId } from "@formbricks/types/cal-booking";
+import type { TStoredEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
+import type { TResponseMeta, TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { buildAnswerPlan, publishedDataValue, serializeAnswers, sumV3DurationSeconds } from "./answers";
@@ -50,18 +52,19 @@ const planKey = (surveyId: string, lookupKey: string): string => `${surveyId} ${
  * / `meta` arrive as Prisma `JsonValue`. This narrows once, at the single point where the two types
  * meet, instead of casting at each of the resolver's call sites.
  */
-const asEmbeddedValueResponse = (row: TV3ResponseRow): TEmbeddedValueResponse => ({
-  id: row.id,
-  surveyId: row.surveyId,
-  createdAt: row.createdAt,
-  updatedAt: row.updatedAt,
-  finished: row.finished,
-  language: row.language,
-  data: row.data,
-  variables: row.variables,
-  ttc: row.ttc,
-  meta: row.meta,
-});
+const asEmbeddedValueResponse = (row: TV3ResponseRow) =>
+  ({
+    id: row.id,
+    surveyId: row.surveyId,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+    finished: row.finished,
+    language: row.language,
+    data: row.data as Prisma.JsonObject,
+    variables: row.variables as Prisma.JsonObject,
+    ttc: row.ttc as TResponseTtc,
+    meta: row.meta as TResponseMeta,
+  }) satisfies TStoredEmbeddedValueResponse;
 
 /**
  * `contact.userId` is an attribute row, not a column, so it arrives as a filtered one-element list.
@@ -70,6 +73,13 @@ const asEmbeddedValueResponse = (row: TV3ResponseRow): TEmbeddedValueResponse =>
  */
 const toContact = (contact: TV3ResponseRow["contact"]): TV3ResponseContact | null =>
   contact ? { id: contact.id, userId: contact.attributes[0]?.value ?? null } : null;
+
+/**
+ * The distribution a response with none stored came through: a link survey's Survey link (ADR 0113),
+ * which covers responses from before distributions and clients that sent none. `null` for an app survey.
+ */
+const surveyLinkIdOf = (survey: Pick<TV3ResponseSurveyRow, "type" | "distributions">): string | null =>
+  survey.type === "link" ? (survey.distributions[0]?.id ?? null) : null;
 
 const toTags = (tags: TV3ResponseRow["tags"]): TV3ResponseTag[] =>
   tags.map(({ tag }) => ({ id: tag.id, name: tag.name }));
@@ -114,13 +124,12 @@ export const createV3ResponseSerializer = (): TV3ResponseSerializer => {
   const toListItem = (row: TV3ResponseRow, survey: TV3ResponseSurveyRow): TV3ResponseListItem => {
     const { lookupKey, labelsLanguage } = resolveV3LabelContext(survey.languages, row.language);
 
-    const answerResult = serializeAnswers(
-      answerPlanFor(survey, lookupKey),
-      (row.data ?? {}) as TResponseData,
-      (row.ttc ?? undefined) as TResponseTtc | undefined,
-      row.calBookings
-    );
-    const embeddedResult = serializeEmbeddedData(embeddedPlanFor(survey), asEmbeddedValueResponse(row));
+    const response = asEmbeddedValueResponse(row);
+    const data = response.data ?? {};
+    const ttc = response.ttc ?? undefined;
+    const calBookings = row.calBookings as TCalBookingsByQuestionId | null;
+    const answerResult = serializeAnswers(answerPlanFor(survey, lookupKey), data, ttc, calBookings);
+    const embeddedResult = serializeEmbeddedData(embeddedPlanFor(survey), response);
 
     // Answers first, then Embedded Data — the order the two collections appear in the payload, so a
     // caller reading `unresolved[]` top to bottom walks the response the same way twice. The two
@@ -131,7 +140,7 @@ export const createV3ResponseSerializer = (): TV3ResponseSerializer => {
       ...embeddedResult.unresolved,
     ];
 
-    const durationSeconds = sumV3DurationSeconds((row.ttc ?? undefined) as TResponseTtc | undefined);
+    const durationSeconds = sumV3DurationSeconds(ttc);
 
     return {
       id: row.id,
@@ -144,7 +153,8 @@ export const createV3ResponseSerializer = (): TV3ResponseSerializer => {
       endingId: row.endingId,
       language: row.language,
       outcome: row.outcome,
-      notShown: row.notShown ?? null,
+      notShown: (row.notShown ?? null) as TV3ResponseListItem["notShown"],
+      distributionId: row.distributionId ?? surveyLinkIdOf(survey),
       ...(durationSeconds === undefined ? {} : { durationSeconds }),
       resolution: {
         labelPolicy: "currentSurveyDefinition",
@@ -176,7 +186,7 @@ export const createV3ResponseSerializer = (): TV3ResponseSerializer => {
   const toResource = (row: TV3ResponseRow, survey: TV3ResponseSurveyRow): TV3ResponseResource => {
     const { lookupKey } = resolveV3LabelContext(survey.languages, row.language);
     const plan = answerPlanFor(survey, lookupKey);
-    const stored = (row.data ?? {}) as TV3ResponseResource["data"];
+    const stored = (row.data ?? {}) as Prisma.JsonObject;
 
     return {
       ...toListItem(row, survey),

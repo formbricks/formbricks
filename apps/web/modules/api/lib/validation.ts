@@ -2,6 +2,7 @@ import "server-only";
 import { validateBlockResponses } from "@formbricks/surveys/validation";
 import { TResponseData } from "@formbricks/types/responses";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TResponseNotShown } from "@formbricks/types/surveys/not-shown";
 import { TValidationErrorMap } from "@formbricks/types/surveys/validation-rules";
 import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
@@ -67,6 +68,10 @@ export const validateResponseData = (
   return Object.keys(errorMap).length === 0 ? null : errorMap;
 };
 
+/** The answer an error is about: `response.data.<question>`, or one form field of it. */
+const getErrorField = (elementId: string, fieldId: string | undefined): string =>
+  `response.data.${fieldId === undefined ? elementId : toFormFieldPath(elementId, fieldId)}`;
+
 /**
  * Converts validation error map to V2 API error response format
  *
@@ -80,12 +85,13 @@ export const formatValidationErrorsForV2Api = (errorMap: TValidationErrorMap) =>
     // Include all error messages for each element
     for (const error of errors) {
       details.push({
-        field: `response.data.${elementId}`,
+        field: getErrorField(elementId, error.fieldId),
         issue: error.message,
         meta: {
           elementId,
           ruleId: error.ruleId,
           ruleType: error.ruleType,
+          ...(error.fieldId === undefined ? {} : { fieldId: error.fieldId }),
         },
       });
     }
@@ -104,9 +110,11 @@ export const formatValidationErrorsForV1Api = (errorMap: TValidationErrorMap): R
   const details: Record<string, string> = {};
 
   for (const [elementId, errors] of Object.entries(errorMap)) {
-    // Combine all error messages for each element
-    const errorMessages = errors.map((error) => error.message).join("; ");
-    details[`response.data.${elementId}`] = errorMessages;
+    // Combine all error messages for each element, or for each form field of a form
+    for (const { fieldId, message } of errors) {
+      const field = getErrorField(elementId, fieldId);
+      details[field] = details[field] === undefined ? message : `${details[field]}; ${message}`;
+    }
   }
 
   return details;

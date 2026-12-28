@@ -11,6 +11,12 @@ const textOf = (key: string) => {
 };
 
 describe("translations locator", () => {
+  test("rejects an unknown field instead of writing an incomplete locator", () => {
+    const text = textOf("element.open.headline");
+    const field = { kind: "section" } as unknown as typeof text.field;
+    expect(() => locatorOf({ ...text, field })).toThrow("Unhandled survey text field");
+  });
+
   test("names every kind of text by the ids that hold it, in survey order", () => {
     expect(locatorOf(textOf("welcomeCard.headline"))).toBe("survey > welcomeCard > headline");
     expect(locatorOf(textOf("block.block-1.buttonLabel"))).toBe("survey > blocks[block-1] > buttonLabel");

@@ -19,6 +19,11 @@ export interface TWorkflowInviteSurveyFacts {
   fields: { name: string; settable: boolean }[];
   /** The ids of the survey's questions, which a "Prefill answer" may name. */
   questionIds: string[];
+  /**
+   * The survey's Links (distributions of type `link`) and their status, or null while they aren't known
+   * (the step's panel before they load). Only a Link takes invites (ADR 0116).
+   */
+  links: { id: string; status: "draft" | "active" | "paused" | "archived" }[] | null;
 }
 
 export const WORKFLOW_CREATE_INVITE_PROBLEM_CODES = [
@@ -26,6 +31,9 @@ export const WORKFLOW_CREATE_INVITE_PROBLEM_CODES = [
   "create_invite_survey_not_link",
   "create_invite_survey_archived",
   "create_invite_survey_restricted",
+  "create_invite_distribution_missing",
+  "create_invite_distribution_unknown",
+  "create_invite_distribution_archived",
   "create_invite_field_unknown",
   "create_invite_field_locked",
   "create_invite_prefill_question_unknown",
@@ -54,6 +62,12 @@ const MESSAGES: Record<TWorkflowCreateInviteProblemCode, (name: string) => strin
     "The survey is archived, and an archived survey takes no new invites. Restore the survey, or pick another one.",
   create_invite_survey_restricted: () =>
     "The survey is restricted. Make it visible to its workspace, or pick another survey.",
+  create_invite_distribution_missing: () =>
+    "The step has no Link. Pick the survey's Link the invites belong to.",
+  create_invite_distribution_unknown: () =>
+    "The Link is not one of this survey's Links, or no longer exists. Pick another Link.",
+  create_invite_distribution_archived: () =>
+    "The Link is archived, and an archived Link takes no new invites. Unarchive it, or pick another Link.",
   create_invite_field_unknown: (name) =>
     `"${name}" is not an Embedded Data field of this survey. Remove its value, or add the field to the survey.`,
   create_invite_field_locked: (name) =>
@@ -116,7 +130,27 @@ export const checkCreateInviteStepSurvey = (
 
   // The invite matches a field case-insensitively, as the invites API does.
   const fields = new Map(survey.fields.map((field) => [field.name.toLowerCase(), field]));
-  return [...problems, ...checkEmbeddedData(config, fields), ...checkLinkParameters(config, survey, fields)];
+  return [
+    ...checkLink(config, survey),
+    ...problems,
+    ...checkEmbeddedData(config, fields),
+    ...checkLinkParameters(config, survey, fields),
+  ];
+};
+
+/**
+ * A step needs one of its survey's Links that isn't archived, as the invites API does. A run of a step
+ * saved before distributions has none and uses the Survey link; only Enable asks for one.
+ */
+const checkLink = (
+  config: TWorkflowCreateInviteActionNode["config"],
+  survey: TWorkflowInviteSurveyFacts
+): TWorkflowCreateInviteProblem[] => {
+  if (config.distributionId === "") return [problem("create_invite_distribution_missing", "distributionId")];
+  if (!survey.links) return [];
+  const link = survey.links.find(({ id }) => id === config.distributionId);
+  if (!link) return [problem("create_invite_distribution_unknown", "distributionId")];
+  return link.status === "archived" ? [problem("create_invite_distribution_archived", "distributionId")] : [];
 };
 
 type TFieldsByName = ReadonlyMap<string, TWorkflowInviteSurveyFacts["fields"][number]>;

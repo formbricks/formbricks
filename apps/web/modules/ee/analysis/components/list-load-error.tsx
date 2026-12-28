@@ -4,12 +4,12 @@ import { useTranslation } from "react-i18next";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 
-/** Something that could not load, with the reason and a way to try again. */
+/** Shows why a load failed and offers Retry when the caller supplies an action. */
 export const ListLoadError = ({
   error,
   onRetry,
   title,
-}: Readonly<{ error: unknown; onRetry: () => unknown; title?: string }>) => {
+}: Readonly<{ error: unknown; onRetry?: () => unknown; title?: string }>) => {
   const { t } = useTranslation();
 
   return (
@@ -18,7 +18,7 @@ export const ListLoadError = ({
       <AlertDescription>
         {getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"))}
       </AlertDescription>
-      <AlertButton onClick={() => onRetry()}>{t("common.retry")}</AlertButton>
+      {onRetry && <AlertButton onClick={() => onRetry()}>{t("common.retry")}</AlertButton>}
     </Alert>
   );
 };

@@ -32,8 +32,8 @@ describe("POST /api/mcp", () => {
       "edit_survey_blocks",
       "set_survey_block_order",
       "get_survey_visibility",
+      "list_survey_collaborator_candidates",
       "set_survey_visibility",
-      "delete_survey",
       "archive_survey",
       "restore_survey",
       "list_workflows",
@@ -90,6 +90,16 @@ describe("POST /api/mcp", () => {
       "update_survey_invite",
       "revoke_survey_invite",
       "delete_survey_invite",
+      "list_survey_distributions",
+      "get_survey_distribution",
+      "create_survey_distribution",
+      "update_survey_distribution",
+      "publish_survey_distribution",
+      "pause_survey_distribution",
+      "resume_survey_distribution",
+      "archive_survey_distribution",
+      "unarchive_survey_distribution",
+      "delete_survey_distribution",
       "list_tags",
       "update_tag",
       "merge_tags",
@@ -235,13 +245,6 @@ describe("POST /api/mcp", () => {
         readOnlyHint: false,
         destructiveHint: true,
         idempotentHint: true,
-      },
-    });
-    expect(message.result.tools.find((tool) => tool.name === "delete_survey")).toMatchObject({
-      annotations: {
-        readOnlyHint: false,
-        destructiveHint: true,
-        idempotentHint: false,
       },
     });
     expect(message.result.tools.find((tool) => tool.name === "archive_survey")).toMatchObject({

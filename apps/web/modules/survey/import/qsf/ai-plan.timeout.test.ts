@@ -217,8 +217,11 @@ describe("planQsfImport with a model that takes time", () => {
       (refs, object) => {
         if (!firstWave || !refs.includes("QID1")) return object;
         firstWave = false;
-        const plan = object as { questions: { ref: string }[] };
-        return { ...plan, questions: plan.questions.filter((entry) => entry.ref !== "QID1") };
+        const generatedPlan = object as { questions: { ref: string }[] };
+        return {
+          ...generatedPlan,
+          questions: generatedPlan.questions.filter((entry) => entry.ref !== "QID1"),
+        };
       }
     );
 

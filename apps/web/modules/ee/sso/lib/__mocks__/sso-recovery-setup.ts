@@ -110,7 +110,7 @@ vi.mock("../account-linking", () => ({
     twoFactorEnabled: true,
   },
   // Links an identity new to the user unless a test says otherwise.
-  syncSsoIdentityForUser: vi.fn(async () => true),
+  syncSsoIdentityForUser: vi.fn(() => Promise.resolve(true)),
 }));
 
 /**
@@ -138,7 +138,7 @@ export const commitTracking: { transactionCommitted: boolean; consumedAfterCommi
 export const txUserUpdate = vi.fn();
 export const txUserUpdateMany = vi.fn();
 // Both legacy writes go through `user.updateMany`, so the stub answers on the FILTER rather than on
-// call order: keyed positionally, reordering the two writes would silently swap what each test below
+// call order: keyed positionally, reordering the two writes would silently swap what each test
 // is asserting, and a case meant to prove one factor was untouched would be reading the other's count.
 export const legacyCleared = { twoFactor: 0, password: 0 };
 export const txTwoFactorDeleteMany = vi.fn();
@@ -188,8 +188,8 @@ export const tx = {
   },
   // The squatter's MCP grants go with its consents (ENG-7149); it held none here.
   mcpGrant: {
-    findMany: vi.fn(async () => []),
-    deleteMany: vi.fn(async () => ({ count: 0 })),
+    findMany: vi.fn(() => Promise.resolve([])),
+    deleteMany: vi.fn(() => Promise.resolve({ count: 0 })),
   },
   apiKey: {
     findMany: txApiKeyFindMany,
@@ -207,8 +207,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   legacyCleared.twoFactor = 0;
   legacyCleared.password = 0; // post-cutover default: neither legacy column holds anything
-  txUserUpdateMany.mockImplementation(async ({ where }: { where: Record<string, unknown> }) =>
-    "password" in where ? { count: legacyCleared.password } : { count: legacyCleared.twoFactor }
+  txUserUpdateMany.mockImplementation(({ where }: { where: Record<string, unknown> }) =>
+    Promise.resolve(
+      "password" in where ? { count: legacyCleared.password } : { count: legacyCleared.twoFactor }
+    )
   );
   txTwoFactorDeleteMany.mockResolvedValue({ count: 1 });
   txAccountUpdateMany.mockResolvedValue({ count: 1 });
@@ -229,9 +231,9 @@ beforeEach(() => {
       return result;
     }
   );
-  mocks.consumeSsoRecoveryIntent.mockImplementation(async () => {
+  mocks.consumeSsoRecoveryIntent.mockImplementation(() => {
     commitTracking.consumedAfterCommit = commitTracking.transactionCommitted;
-    return true;
+    return Promise.resolve(true);
   });
   mocks.releaseClaim.mockResolvedValue(undefined);
   mocks.claimSsoRecoveryIntent.mockResolvedValue({ kind: "claimed", release: mocks.releaseClaim });

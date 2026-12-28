@@ -1,5 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { getReservedFutureDefaultAttributeKeyIssue } from "@/modules/ee/contacts/lib/attribute-key-policy";
 import {
@@ -26,7 +27,8 @@ const invalidValuesIssue = ({ key, dataType, values }: TBulkContactValueIssue): 
 
 /** A refusal of the shared bulk write, as this API has always answered it. */
 const refusalError = (refusal: TBulkContactRefusal): ApiErrorResponseV2 => {
-  switch (refusal.reason) {
+  const { reason } = refusal;
+  switch (reason) {
     case "identity_too_long":
       return {
         type: "bad_request",
@@ -64,6 +66,7 @@ const refusalError = (refusal: TBulkContactRefusal): ApiErrorResponseV2 => {
         ],
       };
   }
+  throw new Error("Unhandled bulk contact refusal", { cause: reason satisfies never });
 };
 
 /**
@@ -100,7 +103,7 @@ export const upsertBulkContacts = async (
     if (error instanceof ContactDirectoryMissingError) {
       return err({ type: "forbidden", details: [{ field: "workspaceId", issue: error.message }] });
     }
-    logger.error({ error }, "Failed to upsert contacts");
+    logger.error(loggableError(error), "Failed to upsert contacts");
 
     return err({
       type: "internal_server_error",

@@ -1,5 +1,6 @@
 import type { TV3InvalidParam, V3ApiError } from "@/modules/api/lib/v3-client";
 import { getAiErrorMessage } from "@/modules/survey/components/template-list/lib/ai-error-messages";
+import { FILE_NAME_MAX_CHARS } from "@/modules/survey/import/core/upload-file-schema";
 
 type TTranslate = (key: string, options?: Record<string, unknown>) => string;
 
@@ -226,6 +227,10 @@ const FIXED_ERROR_MESSAGES = new Map<string, (t: TTranslate) => string>([
   ["idempotency_key_in_use", (t) => t("workspace.surveys.import.errors.still_creating")],
   ["survey_active", (t) => t("workspace.surveys.import.errors.survey_active")],
   ["survey_changed_again", (t) => t("workspace.surveys.import.errors.survey_changed_again")],
+  [
+    "file_name_too_long",
+    (t) => t("workspace.surveys.import.errors.file_name_too_long", { max: FILE_NAME_MAX_CHARS }),
+  ],
   ["file_empty", (t) => t("workspace.surveys.import.errors.empty_file")],
   ["file_too_large", (t) => t("workspace.surveys.import.errors.file_too_large")],
   ["qsf_not_recognized", (t) => t("workspace.surveys.import.errors.not_a_qsf")],

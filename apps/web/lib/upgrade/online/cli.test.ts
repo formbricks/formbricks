@@ -34,20 +34,22 @@ beforeEach(() => {
   targetVersion = "6.1.0";
   kube = new KubernetesUpgrade(config, "fixture", "fixture", new URL("https://kubernetes.default.svc"));
   vi.spyOn(KubernetesUpgrade, "connect").mockResolvedValue(kube);
-  vi.mocked(readFile).mockImplementation(async (file) => {
-    switch (pathOf(file)) {
-      case "/etc/formbricks-online/config.json":
-        return JSON.stringify(config);
-      case "/etc/formbricks-online/deployment.json":
-        return JSON.stringify(template);
-      case "file:///home/nextjs/authzed-cli/source-images.json":
-        return JSON.stringify({ "6.0.2": [releasedDigest] });
-      case "file:///home/nextjs/package.json":
-        return JSON.stringify({ version: targetVersion });
-      default:
-        throw new Error("Unexpected online upgrade file");
-    }
-  });
+  vi.mocked(readFile).mockImplementation((file) =>
+    Promise.try(() => {
+      switch (pathOf(file)) {
+        case "/etc/formbricks-online/config.json":
+          return JSON.stringify(config);
+        case "/etc/formbricks-online/deployment.json":
+          return JSON.stringify(template);
+        case "file:///home/nextjs/authzed-cli/source-images.json":
+          return JSON.stringify({ "6.0.2": [releasedDigest] });
+        case "file:///home/nextjs/package.json":
+          return JSON.stringify({ version: targetVersion });
+        default:
+          throw new Error("Unexpected online upgrade file");
+      }
+    })
+  );
   vi.mocked(runOnlineCommand).mockResolvedValue(summarizeOnlineState(null));
 });
 

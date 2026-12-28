@@ -1,11 +1,12 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test } from "vitest";
+import type { SurveyInviteStatus } from "@formbricks/database/prisma";
 import { listSurveyInvites } from "./list";
 import { type TSurveyInviteStatus, getSurveyInviteStatus } from "./status";
 
 /**
- * Listing a survey's invites (spec 5.2). There is no status column, so the status filter is a set of
- * column conditions that must pick exactly the invites `getSurveyInviteStatus` names that status (ADR 0092).
+ * Listing a survey's invites (spec 5.2). The status filter reads the stored status and the expiry, and must
+ * pick exactly the invites `getSurveyInviteStatus` names that status (ADR 0115).
  * The where clauses are read back from the query and evaluated against rows here, so a condition that drifts
  * from the status function, or a cursor that skips or repeats a row, fails.
  */
@@ -20,11 +21,9 @@ type TRow = {
   externalReference: string | null;
   contactId: string | null;
   workflowId: string | null;
+  distributionId: string | null;
   createdAt: Date;
-  openedAt: Date | null;
-  startedAt: Date | null;
-  completedAt: Date | null;
-  revokedAt: Date | null;
+  status: SurveyInviteStatus;
   expiresAt: Date | null;
 };
 
@@ -34,11 +33,9 @@ const row = (overrides: Partial<TRow> = {}): TRow => ({
   externalReference: null,
   contactId: null,
   workflowId: null,
+  distributionId: "link1",
   createdAt: PAST,
-  openedAt: null,
-  startedAt: null,
-  completedAt: null,
-  revokedAt: null,
+  status: "created",
   expiresAt: null,
   ...overrides,
 });
@@ -104,18 +101,15 @@ const list = async (
   };
 };
 
-// Every combination of the five timestamps, the expiry as none, passed or still ahead.
-const everyTimestampCombination = (): TRow[] => {
+// Every stored status with the expiry as none, passed or still ahead.
+const everyStatusAndExpiry = (): TRow[] => {
   const rows: TRow[] = [];
   let n = 0;
   for (const expiresAt of [null, PAST, FUTURE])
-    for (const openedAt of [null, PAST])
-      for (const startedAt of [null, PAST])
-        for (const completedAt of [null, PAST])
-          for (const revokedAt of [null, PAST]) {
-            n += 1;
-            rows.push(row({ id: `invite${n}`, expiresAt, openedAt, startedAt, completedAt, revokedAt }));
-          }
+    for (const status of ["created", "opened", "started", "completed", "revoked"] as const) {
+      n += 1;
+      rows.push(row({ id: `invite${n}`, expiresAt, status }));
+    }
   return rows;
 };
 
@@ -128,7 +122,7 @@ beforeEach(() => {
 describe("the status filter", () => {
   test.each(STATUSES)("'%s' selects exactly the invites whose status reads as it", async (status) => {
     const { where } = await list({ filter: { statuses: [status] } });
-    const rows = everyTimestampCombination();
+    const rows = everyStatusAndExpiry();
 
     const selected = rows.filter((candidate) => matches(candidate, where)).map((candidate) => candidate.id);
     const expected = rows
@@ -150,7 +144,7 @@ describe("the status filter", () => {
   test("several statuses select the invites of any of them", async () => {
     const { where } = await list({ filter: { statuses: ["opened", "revoked"] } });
 
-    const selected = everyTimestampCombination().filter((candidate) => matches(candidate, where));
+    const selected = everyStatusAndExpiry().filter((candidate) => matches(candidate, where));
 
     expect(new Set(selected.map((candidate) => getSurveyInviteStatus(candidate, NOW)))).toEqual(
       new Set(["opened", "revoked"])
@@ -166,9 +160,14 @@ describe("the other filters", () => {
     expect(matches(row({ surveyId: "survey2" }), where)).toBe(false);
   });
 
-  test("external references, contact and workflow narrow the list", async () => {
+  test("external references, distributions, contact and workflow narrow the list", async () => {
     const { where } = await list({
-      filter: { externalReferences: ["order-1", "order-2"], contactId: "contact1", workflowId: "workflow1" },
+      filter: {
+        externalReferences: ["order-1", "order-2"],
+        distributionId: "link1",
+        contactId: "contact1",
+        workflowId: "workflow1",
+      },
     });
     const wanted = row({ externalReference: "order-2", contactId: "contact1", workflowId: "workflow1" });
 
@@ -177,6 +176,7 @@ describe("the other filters", () => {
     expect(matches({ ...wanted, externalReference: null }, where)).toBe(false);
     expect(matches({ ...wanted, contactId: "contact2" }, where)).toBe(false);
     expect(matches({ ...wanted, workflowId: null }, where)).toBe(false);
+    expect(matches({ ...wanted, distributionId: "link2" }, where)).toBe(false);
   });
 
   test("the creation window honours inclusive and exclusive bounds", async () => {
@@ -230,7 +230,7 @@ describe("pages", () => {
       after: { createdAt: FUTURE, id: "x" },
     });
 
-    expect(matches(row({ revokedAt: PAST }), where)).toBe(true);
+    expect(matches(row({ status: "revoked" }), where)).toBe(true);
     expect(matches(row(), where)).toBe(false);
   });
 
@@ -254,7 +254,7 @@ describe("pages", () => {
     const { where } = prisma.surveyInvite.count.mock.calls[0][0] as { where: Record<string, unknown> };
     expect(result.totalCount).toBe(4);
     expect(matches(row({ createdAt: FUTURE }), where)).toBe(true);
-    expect(matches(row({ openedAt: PAST }), where)).toBe(false);
+    expect(matches(row({ status: "opened" }), where)).toBe(false);
   });
 
   test("without a request for the total, none is counted", async () => {

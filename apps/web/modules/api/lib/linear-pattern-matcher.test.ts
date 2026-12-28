@@ -124,17 +124,17 @@ describe("createLinearPatternMatcher", () => {
 
     // Counts the `test` path only; a `y` rule runs through `lookingAt()`, under the same budget check.
     let work = 0;
-    const test = vi.spyOn(RE2JS.prototype, "test");
-    test.mockImplementation(function (this: RE2JS, input: Parameters<RE2JS["test"]>[0]) {
+    const testSpy = vi.spyOn(RE2JS.prototype, "test");
+    testSpy.mockImplementation(function (this: RE2JS, input: Parameters<RE2JS["test"]>[0]) {
       work += this.programSize() * input.length;
       return false;
     });
     try {
       const results = Array.from({ length: 50 }, () => run(pattern, undefined, value));
-      expect(test).toHaveBeenCalled();
+      expect(testSpy).toHaveBeenCalled();
       expect(results).toContain(undefined);
     } finally {
-      test.mockRestore();
+      testSpy.mockRestore();
     }
     expect(work).toBeLessThanOrEqual(MAX_PATTERN_WORK_PER_RUN);
   });

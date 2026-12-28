@@ -92,7 +92,7 @@ describe("handleApiError", () => {
       const body = await result.response.json();
       expect(body.code).toBe("conflict");
       expect(body.message).toBe(
-        `This survey can't be deleted while creatives open this survey: "Feedback tab" (clcr1234567890123456789012). Delete them first.`
+        `This survey can't be deleted while creatives open or show it: "Feedback tab" (clcr1234567890123456789012). Delete them first.`
       );
     });
 
@@ -145,9 +145,10 @@ describe("handleApiError", () => {
     });
 
     test("TooManyRequestsError -> 429, message surfaced, not threaded for reporting", async () => {
-      const result = handleApiError(new TooManyRequestsError("Rate limit exceeded"));
+      const result = handleApiError(new TooManyRequestsError("Rate limit exceeded", 23));
 
       expect(result.response.status).toBe(429);
+      expect(result.response.headers.get("Retry-After")).toBe("23");
       // Expected error → must NOT be threaded (no false Sentry report on the 4xx path).
       expect(result.error).toBeUndefined();
       const body = await result.response.json();

@@ -1,5 +1,5 @@
 name: Stage CI helpers
-description: Preserve the workflow revision's helpers before checking out an older PR head
+description: Copy the CI helper scripts to $RUNNER_TEMP/formbricks-ci, where the later steps run them
 runs:
   using: composite
   steps:

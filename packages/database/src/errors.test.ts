@@ -142,6 +142,23 @@ describe("isTransactionConflictError", () => {
     ).toBe(false);
   });
 
+  test.each([
+    ["40001", true],
+    ["40P01", true],
+    ["55P03", false],
+    ["57014", false],
+  ])(
+    "classifies SQLSTATE %s from Prisma's raw-query error as a conflict only after a conflict rollback",
+    (code, expected) => {
+      const error = new Prisma.PrismaClientKnownRequestError("Raw query failed", {
+        code: "P2010",
+        clientVersion: "test",
+        meta: { driverAdapterError: { cause: { originalCode: code } } },
+      });
+      expect(isTransactionConflictError(error)).toBe(expected);
+    }
+  );
+
   test("is false for other errors", () => {
     expect(isTransactionConflictError(uniqueViolation)).toBe(false);
     expect(isTransactionConflictError(new Error("plain"))).toBe(false);

@@ -21,6 +21,11 @@ const embeddedDataNames: TV3ReferenceRosterEntry = {
 };
 
 export const V3_SURVEY_INVITE_BODY_FIELDS: Readonly<Record<string, TV3ReferenceRosterEntry>> = {
+  distributionId: {
+    kind: "fk",
+    resolvedAgainst:
+      "survey-invites service.ts checkInviteLink: Distribution by id and the path survey's id, of type link and not archived",
+  },
   invites: none("the rows; see the entries below"),
   "invites[].externalReference": none("the caller's own ID, unique per survey"),
   "invites[].embeddedData{}": embeddedDataNames,

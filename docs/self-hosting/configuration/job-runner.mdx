@@ -11,8 +11,8 @@ application by default, so a standard self-hosted deployment does not need a sep
 <Note>
   Every Formbricks web process starts one worker with a concurrency of one by default. You can tune these
   values with environment variables after you have measured your workload. Each process also starts one
-  dedicated worker each for AuthZed projection delivery, the AuthZed audits, the data retention sweep and
-  attachment exports, which need no configuration, and one worker for workflow runs, which works on five jobs at
+  dedicated worker each for AuthZed projection delivery, the AuthZed audits, the data retention sweep,
+  attachment exports and taxonomy context delivery, which need no configuration, and one worker for workflow runs, which works on five jobs at
   once by default.
 </Note>
 
@@ -25,13 +25,14 @@ The web application creates jobs and consumes them from shared Redis-backed queu
 
 - Queue names: `background-jobs` for every job except these: AuthZed projection delivery runs on
   `authzed-projection`, the AuthZed relationship audits on `authzed-reconciliation`, the data retention
-  sweep on `data-retention`, attachment exports on `attachment-export`, and workflow runs on `workflow-runs`
+  sweep on `data-retention`, attachment exports on `attachment-export`, taxonomy context
+  delivery on `taxonomy-context`, and workflow runs on `workflow-runs`
 - Redis key prefix: `{formbricks:jobs}`, shared by every queue
 - Worker startup: Next.js server instrumentation
 - Default workers per web process on `background-jobs`: `1`
 - Default concurrent jobs per worker: `1`
-- Workers per web process on `authzed-projection`, `authzed-reconciliation`, `data-retention` and
-  `attachment-export`: always `1` each, with a concurrency of `1`
+- Workers per web process on `authzed-projection`, `authzed-reconciliation`, `data-retention`,
+  `attachment-export` and `taxonomy-context`: always `1` each, with a concurrency of `1`
 - Workers per web process on `workflow-runs`: always `1`, with a concurrency of `WORKFLOW_RUN_WORKER_CONCURRENCY`
   (default `5`). See [Workflow runs queue](#workflow-runs-queue)
 
@@ -50,6 +51,7 @@ another queue, including `background-jobs`. The two audits share one queue and c
 - `attachment-export.process`, which builds a survey's response attachments into one ZIP in your bucket
   and emails the user a download link. A large export takes minutes and up to 5 GB of reads and writes, so each web
   process builds one at a time, apart from everything else.
+- `taxonomy-context.deliver`, which runs every five seconds and sends knowledge graph context to Hub.
 
 None of these workers needs configuration, and `BULLMQ_WORKER_COUNT` and `BULLMQ_WORKER_CONCURRENCY` do not
 change them. Workflow runs have a queue of their own too, with settings of its own: see
@@ -105,6 +107,8 @@ Current workloads on the shared `background-jobs` queue include:
 | Workflows         | `workflow-run.reconcile`, `workflow-run.retention`, `workflows-usage.snapshot` | Recovers stalled runs, deletes run data past its retention, and records workflow usage. |
 | Schedule trigger  | `workflow-schedule.tick`                         | Every minute, starts the runs of workflows with a [Schedule trigger](/workflows/schedule-trigger) that are due. |
 | Attachment exports | `attachment-export.reconcile`                   | Re-dispatches lost exports, fails stuck ones and deletes export ZIPs after 3 months ([versioned buckets](/self-hosting/configuration/file-uploads) need a lifecycle rule). |
+| Feedback imports  | `feedback-source-import.process`                 | Imports existing survey responses into a feedback dataset.                                 |
+| Two-factor sessions | `two-factor-session-revocation.process`        | Retries signing a user out of their other sessions after a two-factor change, if that failed.          |
 
 <Note>
   [Creative](/surveys/creatives/measure-performance) Impressions and Clicks live only in Redis until
@@ -119,8 +123,9 @@ These jobs run on [dedicated queues](#dedicated-queues) of their own instead:
 | ----------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
 | AuthZed delivery  | `authzed-projection.deliver`                           | Copies permission changes to SpiceDB every five seconds.                     |
 | AuthZed audits    | `authzed-reconciliation.audit`, `authzed-survey.audit` | Audits SpiceDB against the database every six hours, and surveys once a day. |
-| Data retention    | `data-retention.sweep`                                 | Sends retention notices and acts on what is due, nightly (Enterprise).       |
+| Data retention    | `data-retention.sweep`                                 | Sends [retention](/platform/features/data-retention) notices and acts on what is due, nightly (Enterprise).|
 | Attachment export | `attachment-export.process`                            | Builds one requested attachments ZIP into the bucket and emails the link.    |
+| Taxonomy context  | `taxonomy-context.deliver`                             | Sends knowledge graph context to Hub every five seconds.                     |
 | Workflow runs     | `workflow-run.process`, `workflow-http-request.deliver` | Executes workflow runs, and sends HTTP requests set to "Don't wait". See [Workflow runs queue](#workflow-runs-queue). |
 
 These are current examples rather than a fixed list. Future Formbricks features can use the same Job Runner for
@@ -332,7 +337,7 @@ REDIS_URL=redis://redis:6379
   remain queued.
 </Warning>
 
-A custom consumer must serve all six queues, under the same `{formbricks:jobs}` prefix:
+A custom consumer must serve all seven queues, under the same `{formbricks:jobs}` prefix:
 
 - `background-jobs`, for every job in the shared table above;
 - `authzed-projection`, for `authzed-projection.deliver`. Undelivered permission revocations make
@@ -341,10 +346,11 @@ A custom consumer must serve all six queues, under the same `{formbricks:jobs}` 
 - `data-retention`, for `data-retention.sweep`;
 - `attachment-export`, for `attachment-export.process`. Unserved, attachment exports stay queued until
   `attachment-export.reconcile` fails them after three hours;
+- `taxonomy-context`, for `taxonomy-context.deliver`;
 - `workflow-runs`, for `workflow-run.process` and `workflow-http-request.deliver`, with the concurrency of
   `WORKFLOW_RUN_WORKER_CONCURRENCY`. Unserved, workflow runs stay queued and fail after 24 hours.
 
-If your consumer was built when everything ran on `background-jobs`, add the other five queues before you
+If your consumer was built when everything ran on `background-jobs`, add the other six queues before you
 upgrade. See [6.3: Workflows](/self-hosting/upgrade/versions/6.3-workflows).
 
 ## Troubleshoot the Job Runner
@@ -353,7 +359,7 @@ Formbricks writes structured logs to stdout and stderr. Search the `msg` field f
 
 | Log message                                                                                        | What to check                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BullMQ runtime started`                                                                           | The worker is connected. Verify its `workerCount`, `workerConcurrency`, `workflowRunsConcurrency`, `queueName`, and `prefix` fields. `dedicatedQueueNames` lists the queues that get one worker of their own (`authzed-projection`, `authzed-reconciliation`, `data-retention`, `attachment-export`).                                                                                                                                                                                                                                            |
+| `BullMQ runtime started`                                                                           | The worker is connected. Verify its `workerCount`, `workerConcurrency`, `workflowRunsConcurrency`, `queueName`, and `prefix` fields. `dedicatedQueueNames` lists the queues that get one worker of their own (`authzed-projection`, `authzed-reconciliation`, `data-retention`, `attachment-export`, `taxonomy-context`).                                                                                                                                                                                                                                            |
 | `BullMQ Redis connection error`                                                                    | Verify `REDIS_URL`, DNS, network access, Redis credentials, and TLS settings.                                                                                                                                                                                                                                                                                                                                                                                          |
 | `BullMQ queue error`                                                                               | The producer queue emitted an error. Review the attached `err` field; usually the same causes as above.                                                                                                                                                                                                                                                                                                                                                                |
 | `Failed to start BullMQ runtime`                                                                   | Review the attached `err` field, then confirm Redis is reachable from the web process.                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -362,12 +368,13 @@ Formbricks writes structured logs to stdout and stderr. Search the `msg` field f
 | `BullMQ recurring job registration failed`                                                         | Recurring schedules could not be registered. Check Redis connectivity.                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `BullMQ recurring job registration retry scheduled`                                                | A recurring-schedule registration retry is pending for 30 seconds.                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `Removed legacy BullMQ schedule from the default queue`                                            | Expected once after upgrading: a schedule moved to its own queue (`queueName`), and the copy left on `background-jobs` was removed. Nothing to do.                                                                                                                                                                                                                                                                                                                     |
-| `BullMQ job failed`                                                                                | Inspect `jobName`, `jobId`, `attemptsMade`, and `err`. The job may retry until all its attempts are used (three by default, five for `webhook-delivery.process`).                                                                                                                                                                                                                                                                                                      |
+| `BullMQ job failed`                                                                                | Inspect `jobName`, `jobId`, `attemptsMade`, and `err`. The job may retry until all its attempts are used (three by default, two for `attachment-export.process`, five for `webhook-delivery.process`, eight for `two-factor-session-revocation.process`).                                                                                                                                                                                                                                                                                                      |
 | `Webhook delivery failed; retry scheduled`                                                         | One webhook delivery attempt failed and BullMQ will retry it. Inspect `webhookId`, `webhookUrlHost`, `statusCode`, `reason`, and `attempt` of `maxAttempts`. Usually the receiver is down or slow; nothing to do unless it keeps failing.                                                                                                                                                                                                                              |
 | `Webhook delivery failed; retries exhausted`                                                       | The last attempt for a webhook delivery failed; the event was not delivered. Same fields as above. Check the receiver, then re-send from the source system if needed — Formbricks does not replay exhausted deliveries.                                                                                                                                                                                                                                                |
 | `Webhook delivery failed permanently`                                                              | The receiver rejected the request (4xx) or the webhook URL failed the SSRF policy, so no retry was attempted. Fix the receiver or the webhook URL; `reason` names the cause.                                                                                                                                                                                                                                                                                           |
 | `Webhook delivery skipped: webhook deleted`                                                        | The webhook was deleted after the event was queued. Expected after deleting a webhook with deliveries in flight.                                                                                                                                                                                                                                                                                                                                                       |
 | `Webhook delivery skipped: webhook no longer subscribed to this event`                             | The webhook's triggers or surveys were changed after the event was queued. Expected after editing a webhook with deliveries in flight.                                                                                                                                                                                                                                                                                                                                 |
+| `Webhook delivery skipped: survey is no longer visible to the whole workspace` | The survey was restricted after the event was queued. Expected after changing a survey's visibility with deliveries in flight. |
 | `Webhook delivery could not load the webhook and will be retried`                                  | The database refused the webhook lookup, so no request was made and the attempt is retried. Check database health and the connection pool; the companion message names pool exhaustion explicitly.                                                                                                                                                                                                                                                                     |
 | `Dropping BullMQ job with no registered processor: its schedule outlived the code that handled it` | A schedule in Redis outlived the build that handles it — typically after a rollback to a version without that feature. The job is completed rather than retried, so it does not accumulate in the failed set. Redeploy the build that owns `jobName`, or remove the stale schedule from Redis.                                                                                                                                                                         |
 | `Dropping BullMQ job with no registered processor` for `webhook-delivery.process`                  | Seen only while upgrading to the first version that fans webhook delivery out into its own job: replicas still on the older build share the queue but do not know the name, so they complete the job **without delivering it** — the event is not retried and cannot be replayed. It stops as soon as every replica runs the new build. Stop all old writers and consumers during the [maintenance upgrade](/self-hosting/advanced/upgrade). A quiet period or one remaining old replica does not prevent job loss. Check the target release notes for the introduction of this job type; this is not a warning about every upgrade. |

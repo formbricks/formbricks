@@ -1,3 +1,4 @@
+import { isValidSurveyUploadFileName } from "@/modules/survey/import/core/upload-file-schema";
 import { SURVEY_IMPORT_MAX_FILE_BYTES } from "@/modules/survey/import/limits";
 
 /** A Formbricks file: `<name>.formbricks.json`, or any `.json` an AI assistant saved it as. */
@@ -31,6 +32,7 @@ export type TSurveyImportFileError =
   | "file_wrong_extension"
   | "file_needs_ai"
   | "file_translations_workbook"
+  | "file_name_too_long"
   | "file_empty"
   | "file_too_large";
 
@@ -61,6 +63,7 @@ export const checkSurveyImportFile = (
   if (!getSurveyImportFileExtensions(isAIAvailable).some((extension) => name.endsWith(extension))) {
     return "file_wrong_extension";
   }
+  if (!isValidSurveyUploadFileName(file.name)) return "file_name_too_long";
   if (file.size === 0) return "file_empty";
   if (file.size > SURVEY_IMPORT_MAX_FILE_BYTES) return "file_too_large";
   return null;

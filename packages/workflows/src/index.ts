@@ -3,6 +3,7 @@ export * from "./contracts";
 export * from "./execution";
 export * from "./recipients";
 export * from "./types";
+export { expandUnionIssues } from "./union-issues";
 export * from "./variables";
 export {
   collectWorkflowSecretIds,

@@ -396,11 +396,11 @@ describe("workflow HTTP request delivery job", () => {
      */
     const shareOneRow = () => {
       const row: FakeRow = structuredClone(sendingRow);
-      logFindFirst.mockImplementation(async () => structuredClone(row));
+      logFindFirst.mockImplementation(() => Promise.resolve(structuredClone(row)));
       logUpdateMany.mockImplementation(
-        async ({
+        ({
           where,
-          data,
+          data: updateData,
         }: {
           where: { status?: string; AND?: PathFilter[] };
           data: Partial<FakeRow>;
@@ -411,9 +411,9 @@ describe("workflow HTTP request delivery job", () => {
               const value = row.output[path[0]];
               return equals === Prisma.DbNull ? value === undefined || value === null : value === equals;
             });
-          if (!matches) return { count: 0 };
-          Object.assign(row, data);
-          return { count: 1 };
+          if (!matches) return Promise.resolve({ count: 0 });
+          Object.assign(row, updateData);
+          return Promise.resolve({ count: 1 });
         }
       );
       return row;

@@ -1,3 +1,4 @@
+import { loggableError } from "@formbricks/logger/loggable-error";
 import { WorkflowForbiddenError, WorkflowInvalidInputError, WorkflowInvalidStateError } from "../errors";
 import type { WorkflowRow, WorkflowRowWithLastRun } from "../services/ports";
 import type { WorkflowsService } from "../services/workflows.service";
@@ -98,6 +99,6 @@ export const recordAuditSafely = async (
   try {
     await ctx.recordAudit?.(detail);
   } catch (error) {
-    ctx.logger.error({ error }, "Failed to record workflow audit detail");
+    ctx.logger.error(loggableError(error), "Failed to record workflow audit detail");
   }
 };

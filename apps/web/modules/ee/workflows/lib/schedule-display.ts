@@ -6,6 +6,7 @@ import {
   type TWorkflowTriggerNode,
   type TWorkflowTriggerRunPayload,
   WORKFLOW_SCHEDULE_DAYS,
+  ZWorkflowSchedule,
   padClockNumber,
 } from "@formbricks/workflows";
 import { formatDateForDisplay, formatDateTimeForDisplay, formatTimeAmount } from "@/lib/utils/datetime";
@@ -52,7 +53,8 @@ export const getScheduleMinuteMarks = (minutes: number): string => {
 
 /** "Every 15 minutes", "Every hour at :05", "Mon, Wed at 09:00", "Every day at 07:30". */
 export const getScheduleSummary = (schedule: TWorkflowSchedule, t: TFunction, locale?: string): string => {
-  switch (schedule.type) {
+  const { type } = schedule;
+  switch (type) {
     case "every_n_minutes":
       return t("workspace.workflows.schedule_summary_every_n_minutes", { minutes: schedule.minutes });
     case "every_hour":
@@ -71,6 +73,7 @@ export const getScheduleSummary = (schedule: TWorkflowSchedule, t: TFunction, lo
       return t("workspace.workflows.schedule_summary_days", { days, time: schedule.time });
     }
   }
+  throw new Error("Unhandled workflow schedule type", { cause: type satisfies never });
 };
 
 /** "Next run" (spec 5.4): when the API says the schedule fires next, on the trigger zone's clock. */
@@ -188,4 +191,13 @@ export const getRunScheduleNote = (
     duration: formatLateBy(startedAt - new Date(run.scheduledAt).getTime(), locale),
     time,
   });
+};
+
+/** Ignore invalid drafts so clearing or partially typing a time never changes the schedule. */
+export const getScheduleWithTime = (
+  schedule: Extract<TWorkflowSchedule, { type: "days_of_week" }>,
+  time: string
+) => {
+  const next = { ...schedule, time };
+  return ZWorkflowSchedule.safeParse(next).success ? next : null;
 };

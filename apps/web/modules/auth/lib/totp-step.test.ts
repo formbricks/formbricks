@@ -53,7 +53,7 @@ describe("findTotpStep", () => {
       expect(results.filter(({ found }) => found !== null).map(({ offset }) => offset)).toEqual(
         results.filter(({ accepted }) => accepted).map(({ offset }) => offset)
       );
-      for (const { offset, found } of results.filter(({ found }) => found !== null)) {
+      for (const { offset, found } of results.filter(({ found: match }) => match !== null)) {
         expect(found).toBe(STEP + offset);
       }
     });

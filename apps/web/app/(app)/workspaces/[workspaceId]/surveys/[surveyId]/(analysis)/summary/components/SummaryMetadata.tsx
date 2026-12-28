@@ -106,7 +106,7 @@ export const SummaryMetadata = ({
         <StatCard
           label={t("workspace.surveys.summary.time_to_complete")}
           percentage={null}
-          value={ttcAverage === 0 ? <span>-</span> : `${formatTime(ttcAverage)}`}
+          value={ttcAverage === 0 ? <span>-</span> : formatTime(ttcAverage)}
           tooltipText={t("workspace.surveys.summary.ttc_survey_tooltip", {
             defaultValue: "Average time to complete the survey.",
           })}

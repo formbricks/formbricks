@@ -16,7 +16,7 @@ import {
  * Builds a survey in the editor: the welcome card and five element types whose editor forms carry
  * something of their own — a description and placeholder (open text), an "Other" option (single
  * select, ranking), uploaded images with alt text (picture selection), rows and columns (matrix).
- * Every other element type is answered on a seeded survey instead (`survey.spec.ts`), so this stays
+ * Every other element type is answered on a seeded survey instead (`survey-flow.spec.ts`), so this stays
  * the editor's journey rather than one form per type. Returns the new survey's id.
  */
 export const createSurvey = async (page: Page, params: CreateSurveyParams): Promise<string> => {

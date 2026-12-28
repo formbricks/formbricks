@@ -16,7 +16,7 @@ vi.mock("@formbricks/database", () => ({
 
 vi.mock("@/lib/utils/validate", () => ({
   validateInputs: vi.fn(),
-  ValidationError: class ValidationError extends Error {
+  ValidationError: class MockValidationError extends Error {
     constructor(message: string) {
       super(message);
       this.name = "ValidationError";

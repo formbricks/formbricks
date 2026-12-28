@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { logger } from "@formbricks/logger";
 import { AUDIT_LOG_ENABLED, AUDIT_LOG_GET_USER_IP } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { deepDiff, redactPII } from "@/lib/utils/logger-helpers";
 import { sanitizeAuditApiUrl } from "@/modules/ee/audit-logs/lib/api-url";
 import {
@@ -47,7 +48,7 @@ type TBuildAuditEventInput = TAuditEventInput & {
  * query parameters, before logging. Every entry point goes through here, so callers pass the raw URL.
  * Every exported entry point checks `getIsAuditLogsEnabled` before building or writing an event.
  */
-const buildAndLogAuditEvent = async ({
+const buildAndLogAuditEvent = ({
   action,
   targetType,
   userId,
@@ -88,9 +89,9 @@ const buildAndLogAuditEvent = async ({
       ...(status === "failure" && eventId ? { eventId } : {}),
     };
 
-    await logAuditEvent(auditEvent);
+    logAuditEvent(auditEvent);
   } catch (logError) {
-    logger.error(logError, "Failed to create audit log event");
+    logger.error(loggableError(logError), "Failed to create audit log event");
   }
 };
 
@@ -99,10 +100,13 @@ const logRequestAuditEvent = async (input: TAuditEventInput, timestamp: string) 
   try {
     if (!(await getIsAuditLogsEnabled())) return;
     const requestMetadata = input.requestMetadata ?? (await getAuditRequestMetadata());
-    await buildAndLogAuditEvent({ ...input, requestMetadata, timestamp });
+    buildAndLogAuditEvent({ ...input, requestMetadata, timestamp });
   } catch (err) {
     const { action, targetType, targetId, eventId } = input;
-    logger.error({ err, action, targetType, targetId, eventId }, "Failed to queue audit event");
+    logger.error(
+      { err: loggableError(err), action, targetType, targetId, eventId },
+      "Failed to queue audit event"
+    );
   }
 };
 
@@ -128,7 +132,7 @@ export const queueAuditEvent = (input: TAuditEventInput): Promise<void> => {
 export const queueAuditEventWithoutRequest = async (input: TAuditEventInput): Promise<void> => {
   const timestamp = new Date().toISOString();
   if (!(await getIsAuditLogsEnabled())) return;
-  await buildAndLogAuditEvent({
+  buildAndLogAuditEvent({
     ...input,
     requestMetadata: input.requestMetadata ?? UNKNOWN_AUDIT_REQUEST_METADATA,
     timestamp,

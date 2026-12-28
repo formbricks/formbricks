@@ -1,0 +1,17 @@
+allOf:
+  - $ref: ./CreativeResourceBase.yml
+  - type: object
+    required:
+      - content
+      - styling
+    properties:
+      type:
+        type: string
+        enum:
+          - popup
+      content:
+        $ref: ./PopupContent.yml
+      styling:
+        $ref: ./PopupStyling.yml
+unevaluatedProperties: false
+description: A Pop-up.

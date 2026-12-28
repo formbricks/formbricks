@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
-import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
+import type { SurveyContainerProps, TSurveyRendererLook } from "@formbricks/types/formbricks-surveys";
 import { resolveSurveyLook } from "./survey-look";
 
 const DEFAULT_KIT_CSS = { light: "@layer fb-workspace { #fbjs { color: red !important } }" };
@@ -13,13 +13,30 @@ const KIT_STYLING = { brandColor: { light: "#00ff00" } };
 const look = (
   survey: Record<string, unknown>,
   customCss?: TRendererCustomCss,
-  styling: unknown = HOST_STYLING
+  styling: unknown = HOST_STYLING,
+  callerLook?: TSurveyRendererLook
 ) =>
   resolveSurveyLook({
     survey: { id: "s1", type: "app", languages: [], ...survey },
     styling,
     customCss,
-  } as unknown as Pick<SurveyContainerProps, "survey" | "styling" | "customCss">);
+    look: callerLook,
+  } as unknown as Pick<SurveyContainerProps, "survey" | "styling" | "customCss" | "look">);
+
+const POPUP_KIT_CSS = { light: "@layer fb-workspace { #fbjs { color: purple !important } }" };
+const POPUP_LOOK: TSurveyRendererLook = {
+  styling: {
+    brandColor: { light: "#ff00ff" },
+    cardArrangement: { linkSurveys: "simple", appSurveys: "casual" },
+  },
+  customCss: POPUP_KIT_CSS,
+};
+// A survey on its own kit, with Survey-level styling and CSS on.
+const SURVEY_ON_OWN_KIT = {
+  resolvedStyling: { ...KIT_STYLING, overwriteThemeStyling: true },
+  brandKitCustomCss: OTHER_KIT_CSS,
+  styling: { brandColor: { light: "#0000ff" }, overwriteThemeStyling: true },
+};
 
 describe("resolveSurveyLook", () => {
   test("prefers the survey's resolvedStyling over the styling the host passed", () => {
@@ -70,5 +87,57 @@ describe("resolveSurveyLook", () => {
 
   test("never reads the survey's own customCss", () => {
     expect(look({ customCss: SURVEY_CSS }).customCss).toBeUndefined();
+  });
+
+  describe("with a look the caller passes (ADR 0107)", () => {
+    test("draws in the caller's styling, not the survey's own kit or Survey-level styling", () => {
+      const result = look(SURVEY_ON_OWN_KIT, { workspace: DEFAULT_KIT_CSS }, KIT_STYLING, POPUP_LOOK);
+
+      expect(result.styling).toEqual(POPUP_LOOK.styling);
+    });
+
+    test("applies only the caller's kit CSS: no survey kit CSS, no host workspace CSS, no survey CSS", () => {
+      const result = look(
+        SURVEY_ON_OWN_KIT,
+        { workspace: DEFAULT_KIT_CSS, survey: SURVEY_CSS },
+        KIT_STYLING,
+        POPUP_LOOK
+      );
+
+      expect(result.customCss).toEqual({ workspace: POPUP_KIT_CSS });
+    });
+
+    test("a look without CSS removes every CSS the survey or the host would have applied", () => {
+      const result = look(
+        SURVEY_ON_OWN_KIT,
+        { workspace: DEFAULT_KIT_CSS, survey: SURVEY_CSS },
+        KIT_STYLING,
+        { ...POPUP_LOOK, customCss: null }
+      );
+
+      expect(result.customCss).toEqual({ workspace: null });
+    });
+
+    test("whether the progress bar shows stays the survey's setting", () => {
+      const hidden = look(
+        { resolvedStyling: { ...KIT_STYLING, hideProgressBar: true } },
+        undefined,
+        HOST_STYLING,
+        { ...POPUP_LOOK, styling: { ...POPUP_LOOK.styling, hideProgressBar: false } }
+      );
+      const shown = look({ resolvedStyling: KIT_STYLING }, undefined, HOST_STYLING, {
+        ...POPUP_LOOK,
+        styling: { ...POPUP_LOOK.styling, hideProgressBar: true },
+      });
+
+      expect(hidden.styling.hideProgressBar).toBe(true);
+      expect(shown.styling.hideProgressBar).toBeFalsy();
+    });
+
+    test("reads the progress bar setting from the host styling when the server sent no resolvedStyling", () => {
+      const result = look({}, undefined, { ...HOST_STYLING, hideProgressBar: true }, POPUP_LOOK);
+
+      expect(result.styling.hideProgressBar).toBe(true);
+    });
   });
 });

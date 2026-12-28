@@ -312,10 +312,10 @@ describe("buildKeysetPage", () => {
 describe("SQL fragments", () => {
   const sortColumn = Prisma.raw('"created_at"');
   const idColumn = Prisma.raw('"id"');
-  const cursor = { value: "2026-08-27T09:14:03.417Z", id: "clrsaaaaaaaaaaaaaaaaaaaa" };
+  const dateCursor = { value: "2026-08-27T09:14:03.417Z", id: "clrsaaaaaaaaaaaaaaaaaaaa" };
 
   test("descending pages backwards, with the tie-breaker in both the predicate and the order", () => {
-    const predicate = keysetPagePredicate({ sortColumn, idColumn, direction: "desc", cursor });
+    const predicate = keysetPagePredicate({ sortColumn, idColumn, direction: "desc", cursor: dateCursor });
     const order = keysetOrderBy({ sortColumn, idColumn, direction: "desc" });
 
     // A row constructor over both columns — not an OR expansion, which would not reach the Index Cond.
@@ -325,7 +325,7 @@ describe("SQL fragments", () => {
   });
 
   test("ascending flips both the comparison and the order together", () => {
-    const predicate = keysetPagePredicate({ sortColumn, idColumn, direction: "asc", cursor });
+    const predicate = keysetPagePredicate({ sortColumn, idColumn, direction: "asc", cursor: dateCursor });
     const order = keysetOrderBy({ sortColumn, idColumn, direction: "asc" });
 
     expect(predicate.sql.replace(/\s+/g, " ")).toBe('("created_at", "id") > (?, ?)');
@@ -334,9 +334,9 @@ describe("SQL fragments", () => {
 
   /** The position must travel as bound parameters, never interpolated into the statement. */
   test("binds the cursor position rather than inlining it", () => {
-    const predicate = keysetPagePredicate({ sortColumn, idColumn, direction: "desc", cursor });
+    const predicate = keysetPagePredicate({ sortColumn, idColumn, direction: "desc", cursor: dateCursor });
 
-    expect(predicate.values).toStrictEqual([new Date(cursor.value), cursor.id]);
-    expect(predicate.sql).not.toContain(cursor.id);
+    expect(predicate.values).toStrictEqual([new Date(dateCursor.value), dateCursor.id]);
+    expect(predicate.sql).not.toContain(dateCursor.id);
   });
 });

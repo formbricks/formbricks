@@ -38,13 +38,15 @@ describe("useFeedbackRecords", () => {
   });
 
   test("merges every directory's page in sort order and sums the counts", async () => {
-    vi.mocked(listDirectoryRecords).mockImplementation(async ({ tenantId }) =>
-      tenantId === "dir_a"
-        ? { records: [record("a1", "2026-01-03"), record("a2", "2026-01-01")], nextCursor: null }
-        : { records: [record("b1", "2026-01-02")], nextCursor: null }
+    vi.mocked(listDirectoryRecords).mockImplementation(({ tenantId }) =>
+      Promise.resolve(
+        tenantId === "dir_a"
+          ? { records: [record("a1", "2026-01-03"), record("a2", "2026-01-01")], nextCursor: null }
+          : { records: [record("b1", "2026-01-02")], nextCursor: null }
+      )
     );
-    vi.mocked(countDirectoryRecords).mockImplementation(async ({ tenantId }) =>
-      tenantId === "dir_a" ? 12 : 30
+    vi.mocked(countDirectoryRecords).mockImplementation(({ tenantId }) =>
+      Promise.resolve(tenantId === "dir_a" ? 12 : 30)
     );
 
     const { result } = renderRecords({ directoryIds: ["dir_a", "dir_b"], query });
@@ -61,11 +63,14 @@ describe("useFeedbackRecords", () => {
 
   test("loads the next page only from directories that still have a cursor", async () => {
     vi.mocked(countDirectoryRecords).mockResolvedValue(1);
-    vi.mocked(listDirectoryRecords).mockImplementation(async ({ tenantId, cursor }) => {
-      if (cursor === "a_next") return { records: [record("a2", "2026-01-01")], nextCursor: null };
-      return tenantId === "dir_a"
-        ? { records: [record("a1", "2026-01-05")], nextCursor: "a_next" }
-        : { records: [record("b1", "2026-01-04")], nextCursor: null };
+    vi.mocked(listDirectoryRecords).mockImplementation(({ tenantId, cursor }) => {
+      if (cursor === "a_next")
+        return Promise.resolve({ records: [record("a2", "2026-01-01")], nextCursor: null });
+      return Promise.resolve(
+        tenantId === "dir_a"
+          ? { records: [record("a1", "2026-01-05")], nextCursor: "a_next" }
+          : { records: [record("b1", "2026-01-04")], nextCursor: null }
+      );
     });
 
     const { result } = renderRecords({ directoryIds: ["dir_a", "dir_b"], query });
@@ -84,7 +89,7 @@ describe("useFeedbackRecords", () => {
     );
   });
 
-  test("a null query requests nothing and reports zero matches", async () => {
+  test("a null query requests nothing and reports zero matches", () => {
     const { result } = renderRecords({ directoryIds: ["dir_a"], query: null });
 
     expect(result.current.matchCount).toBe(0);
@@ -95,7 +100,7 @@ describe("useFeedbackRecords", () => {
     expect(countDirectoryRecords).not.toHaveBeenCalled();
   });
 
-  test("no directories requests nothing", async () => {
+  test("no directories requests nothing", () => {
     const { result } = renderRecords({ directoryIds: [], query });
 
     expect(result.current.isLoading).toBe(false);

@@ -6,11 +6,12 @@ import {
   TFeedbackSourceWithMappings,
 } from "@formbricks/types/feedback-source";
 import { TSurvey } from "@formbricks/types/surveys/types";
+import { loggableError } from "@/lib/utils/loggable-error";
+import { hashString } from "../hash-string";
 import { TResponseCursor } from "../response/pagination";
 import { getResponses } from "../response/service";
 import { isRetryableOnLaterImportRun, reconcileFeedbackRecords } from "./reconcile";
 import { transformResponseToFeedbackRecords } from "./transform";
-import { getErrorMessage } from "./utils";
 
 const IMPORT_BATCH_SIZE = 50;
 
@@ -21,8 +22,7 @@ type TImportPageOutcome = {
   result: TImportResult;
   /**
    * How many of `result.failures` Hub may accept on a re-send: a 5xx, a timeout or a network error. The
-   * request import reports them like any failure; the background job fails its run on them instead, before
-   * the page is checkpointed, so the queue retry imports the page again.
+   * background job fails its run before checkpointing the page so the queue retry imports it again.
    */
   retryableFailures: number;
 };
@@ -52,7 +52,7 @@ const processBatch = async (
       // entire historical import (the live pipeline path already isolates per response). The
       // response yields no records and is counted under `skipped`; the cause is logged.
       logger.error(
-        { surveyId: survey.id, responseId: response.id, error: getErrorMessage(error) },
+        { surveyId: survey.id, responseId: response.id, error: loggableError(error) },
         "Historical import: failed to transform response, skipping"
       );
       return [];
@@ -88,11 +88,30 @@ export type TImportPage = TImportPageOutcome & {
   next: TResponseCursor | null;
 };
 
+/** Re-saving the same mappings can replace their row ids and change their order. */
+export const getFeedbackSourceImportRevision = (
+  source: TFeedbackSourceWithMappings,
+  surveyId: string
+): string => {
+  const mappings = source.formbricksMappings
+    .filter((mapping) => mapping.surveyId === surveyId)
+    .map(({ elementId, hubFieldType, customFieldLabel }) =>
+      JSON.stringify([elementId, hubFieldType, customFieldLabel])
+    )
+    // Use code-unit order so producers and workers agree even with different locales.
+    .sort((a, b) => {
+      if (a === b) return 0;
+      return a < b ? -1 : 1;
+    });
+
+  return hashString(JSON.stringify([source.feedbackDirectoryId, source.importMode, mappings]));
+};
+
 /** Only a source fed by Formbricks surveys has past responses to import. */
 export const isFormbricksSurveySource = (feedbackSource: TFeedbackSourceWithMappings): boolean =>
   feedbackSource.type === "formbricks_survey";
 
-const assertFormbricksSurveySource = (feedbackSource: TFeedbackSourceWithMappings): void => {
+export const assertFormbricksSurveySource = (feedbackSource: TFeedbackSourceWithMappings): void => {
   if (!isFormbricksSurveySource(feedbackSource)) {
     throw new InvalidInputError("Historical import is only supported for Formbricks feedbackSources");
   }
@@ -100,9 +119,7 @@ const assertFormbricksSurveySource = (feedbackSource: TFeedbackSourceWithMapping
 
 /**
  * Imports one page of a survey's past responses into the source, starting after `cursor` (from the newest
- * response without one). The request import and the background import job (ENG-7975) both page through
- * this, so the two can't drift: same mappings, same Low quality filter, same `snapshotAt` guard, same
- * reconcile on conflict.
+ * response without one). The job checkpoints the returned cursor after each successful page.
  *
  * The cursor is also the import's snapshot boundary. It reads each response at or behind the cursor
  * exactly once. A response that sorts ahead of it (one created after the first page was read) is never

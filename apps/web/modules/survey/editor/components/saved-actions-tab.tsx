@@ -50,7 +50,7 @@ export const SavedActionsTab = ({
             availableActions.filter(
               (actionClass) =>
                 actionClass.name.toLowerCase().includes(searchTerm) ||
-                actionClass.description?.toLowerCase().includes(searchTerm) ||
+                Boolean(actionClass.description?.toLowerCase().includes(searchTerm)) ||
                 actionClass.key?.toLowerCase().includes(searchTerm)
             )
           );

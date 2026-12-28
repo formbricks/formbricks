@@ -101,6 +101,16 @@ const getSesHeaders = (emailType: TEmailType) =>
       }
     : {};
 
+/**
+ * Bounds on one SMTP exchange, for every transport (single and pooled). nodemailer's defaults (2 min to
+ * connect, 30 s for the greeting, 10 min of socket idle) let a hung mail server hold the caller for minutes,
+ * and the response pipeline worker sends alert and follow-up emails one job at a time. The socket bound is
+ * idle time, not the whole send, so a large message on a slow but working server still goes through.
+ */
+export const SMTP_CONNECTION_TIMEOUT_MS = 10_000;
+export const SMTP_GREETING_TIMEOUT_MS = 10_000;
+export const SMTP_SOCKET_TIMEOUT_MS = 30_000;
+
 const getSmtpTransportOptions = (): SMTPTransport.Options => ({
   host: SMTP_HOST,
   port: Number.parseInt(SMTP_PORT ?? "", 10),
@@ -108,6 +118,9 @@ const getSmtpTransportOptions = (): SMTPTransport.Options => ({
   requireTLS: SMTP_REQUIRE_TLS && !SMTP_SECURE_ENABLED,
   ...(SMTP_AUTHENTICATED ? { auth: { type: "LOGIN", user: SMTP_USER, pass: SMTP_PASSWORD } } : {}),
   tls: { rejectUnauthorized: SMTP_REJECT_UNAUTHORIZED_TLS },
+  connectionTimeout: SMTP_CONNECTION_TIMEOUT_MS,
+  greetingTimeout: SMTP_GREETING_TIMEOUT_MS,
+  socketTimeout: SMTP_SOCKET_TIMEOUT_MS,
   // SMTP debug output can include message content. Audited sends keep it out of ordinary logs.
   logger: DEBUG && !EMAIL_SEND_AUDIT_ENABLED,
   debug: DEBUG && !EMAIL_SEND_AUDIT_ENABLED,

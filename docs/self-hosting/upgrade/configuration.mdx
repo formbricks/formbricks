@@ -101,8 +101,8 @@ helm show values oci://ghcr.io/formbricks/helm-charts/formbricks \
   --version <target-chart-version> > values.release.yaml
 ```
 
-Replace `<target-chart-version>` with the chart version selected in your plan; it is not necessarily the
-app version. Copy only the new settings required by your version notes into your existing overrides.
+Replace `<target-chart-version>` with the chart version selected in your plan. Since 4.0, each release
+publishes a chart with the same version number as the app. Copy only the new settings required by your version notes into your existing overrides.
 Keep Secrets, PVCs, database credentials and existing operators. Render using your normal release name,
 namespace and values before following the [Kubernetes rollout](/self-hosting/upgrade/kubernetes).
 Store rendered manifests privately because they can contain secrets. A successful render is not a database-connectivity test.

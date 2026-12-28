@@ -224,9 +224,9 @@ export const FlowView = ({
   const [pendingAddLogicBlockId, setPendingAddLogicBlockId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (pendingAddLogicBlockId === null) return;
+    if (pendingAddLogicBlockId === null) return undefined;
     const trigger = document.getElementById(`flow-add-logic-${pendingAddLogicBlockId}`);
-    if (!trigger) return;
+    if (!trigger) return undefined;
     const reduceMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
     trigger.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
     const timer = globalThis.setTimeout(
@@ -405,7 +405,7 @@ export const FlowView = ({
                 elementIcons={elementIcons}
               />
             </span>
-            {(actions.first || actions.jump) && (
+            {(actions.first ?? actions.jump) && (
               <ArrowRightIcon className="size-4 shrink-0 text-slate-400" aria-hidden="true" />
             )}
             {actions.first && (

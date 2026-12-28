@@ -11,7 +11,7 @@ import type { WorkflowStepExecutor } from "./types";
 export const switchStepExecutor: WorkflowStepExecutor<"switch"> = {
   hasEffects: false,
   describeInput: (node) => ({ left: node.config.left, cases: node.config.cases }),
-  execute: async ({ node, context, environment }) => {
+  execute: ({ node, context, environment }) => {
     const readChoiceAnswer = createChoiceAnswerReader(environment.surveyResponse);
     const cases: { id: string; matched: boolean }[] = [];
     let branch = WORKFLOW_SWITCH_DEFAULT_BRANCH;

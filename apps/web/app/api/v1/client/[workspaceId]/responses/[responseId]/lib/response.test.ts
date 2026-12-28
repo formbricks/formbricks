@@ -115,6 +115,7 @@ describe("updateResponseWithQuotaEvaluation", () => {
       data: mockResponse.data,
       variables: mockResponse.variables,
       language: mockResponse.language,
+      wasFinished: false,
       responseFinished: mockResponse.finished,
       // The row just written, so `reserved` quota operands resolve (ENG-1840).
       response: expect.objectContaining({ id: expect.any(String) }),
@@ -145,6 +146,7 @@ describe("updateResponseWithQuotaEvaluation", () => {
       data: mockResponse.data,
       variables: mockResponse.variables,
       language: mockResponse.language,
+      wasFinished: false,
       responseFinished: mockResponse.finished,
       // The row just written, so `reserved` quota operands resolve (ENG-1840).
       response: expect.objectContaining({ id: expect.any(String) }),
@@ -171,6 +173,7 @@ describe("updateResponseWithQuotaEvaluation", () => {
       data: responseWithNullLanguage.data,
       variables: responseWithNullLanguage.variables,
       language: "default",
+      wasFinished: false,
       responseFinished: responseWithNullLanguage.finished,
       // The row just written, so `reserved` quota operands resolve (ENG-1840).
       response: expect.objectContaining({ id: expect.any(String) }),

@@ -345,20 +345,9 @@ export const CreateFeedbackSourceModal = ({
     if (responseCount <= 0) return "skipped";
     setIsImporting(true);
     try {
-      const totals = await importFeedbackSourceResponses(feedbackSourceId, surveyId);
-      // Picks the toast by `failures` rather than by the request resolving. The success toast carries
-      // a link to the feedback records, so a green one on a run that wrote nothing does not just
-      // misreport — it invites the user to go and look for records that are not there.
-      const imported = notifyImportResult(
-        totals,
-        t("workspace.unify.historical_import_complete", {
-          successes: totals.successes,
-          failures: totals.failures,
-          skipped: totals.skipped,
-        }),
-        showFeedbackRecordsSuccessToast
-      );
-      return imported ? "success" : "error";
+      await importFeedbackSourceResponses(feedbackSourceId, surveyId);
+      toast.success(t("workspace.unify.historical_import_started"));
+      return "success";
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong")));
       return "error";
@@ -379,7 +368,6 @@ export const CreateFeedbackSourceModal = ({
       });
 
       if (importResult?.data) {
-        // Same shape as the historical import above: `failures` decides the toast.
         const imported = notifyImportResult(
           importResult.data,
           t("workspace.unify.csv_import_complete", {

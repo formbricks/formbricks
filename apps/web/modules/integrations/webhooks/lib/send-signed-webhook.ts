@@ -2,6 +2,7 @@ import "server-only";
 import { logger } from "@formbricks/logger";
 import { DANGEROUSLY_ALLOW_WEBHOOK_INTERNAL_URLS, WEBHOOK_DELIVERY_TIMEOUT_MS } from "@/lib/constants";
 import { generateStandardWebhookSignature } from "@/lib/crypto";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { fetchWithoutTracing } from "@/lib/utils/outbound-tracing";
 import { createPinnedDispatcher, validateAndResolveWebhookUrl } from "@/lib/utils/validate-webhook-url";
 
@@ -123,7 +124,7 @@ export const sendSignedWebhookRequest = async ({
       await dispatcher?.destroy();
     } catch (cleanupError) {
       logger.warn(
-        { err: cleanupError, webhookUrlHost: getWebhookUrlHost(url) },
+        { err: loggableError(cleanupError), webhookUrlHost: getWebhookUrlHost(url) },
         "Webhook request dispatcher cleanup failed"
       );
     }

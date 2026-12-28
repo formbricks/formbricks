@@ -1,0 +1,25 @@
+type: object
+description: The Pop-up the creative opens.
+required:
+  - type
+  - popupId
+  - popupName
+  - popupDisplayStatus
+properties:
+  type:
+    type: string
+    enum:
+      - popup
+  popupId:
+    type: string
+    format: cuid2
+  popupName:
+    type: string
+    readOnly: true
+  popupDisplayStatus:
+    $ref: ./CreativeDisplayStatus.yml
+    description: >-
+      Whether the Pop-up shows on the website right now, as its own `displayStatus`. While it isn't
+      `active`, the creative that opens it is hidden too (`popupNotActive`).
+    readOnly: true
+additionalProperties: false

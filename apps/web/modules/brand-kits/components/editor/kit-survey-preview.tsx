@@ -49,12 +49,8 @@ export const KitSurveyPreview = ({
 }: Readonly<KitSurveyPreviewProps>) => {
   const { t } = useTranslation();
   const sampleSurvey = previewSurvey(surveyName, t);
-  const linkPreview = getKitLinkPreview({
+  const { faviconUrl, imageUrl, domain } = getKitLinkPreview({
     images,
-    // A kit has no survey title: the share card says where one goes. The sample survey keeps its name,
-    // which the other previews show.
-    surveyTitle: t("workspace.settings.brand_kits.editor.link_preview_sample_title"),
-    brandColor: styling.brandColor?.light ?? undefined,
     isRemoveBrandingAllowed,
     publicDomain,
   });
@@ -63,11 +59,19 @@ export const KitSurveyPreview = ({
     <ThemeStylingPreviewSurvey
       fillContainer
       survey={sampleSurvey}
-      browserTab={{ title: sampleSurvey.name, faviconUrl: linkPreview.faviconUrl }}
+      browserTab={{ title: sampleSurvey.name, faviconUrl }}
       linkPreview={{
         card: {
-          ...linkPreview,
-          description: t("workspace.settings.brand_kits.editor.link_preview_sample_description"),
+          shareCard: { imageUrl },
+          // A kit has no survey title: the share card says where one goes. The sample survey keeps its
+          // name, which the other previews show.
+          fallback: {
+            title: t("workspace.settings.brand_kits.editor.link_preview_sample_title"),
+            description: t("workspace.settings.brand_kits.editor.link_preview_sample_description"),
+          },
+          brandColor: styling.brandColor?.light ?? undefined,
+          domain,
+          faviconUrl,
         },
         onSelect: () => setPreviewType("linkPreview"),
       }}

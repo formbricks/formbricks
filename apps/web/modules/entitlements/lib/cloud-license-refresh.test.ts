@@ -9,25 +9,25 @@ import { getCacheKeys } from "@/modules/ee/license-check/lib/license";
 import { hasOrganizationEntitlementWithLicenseGuard } from "./checks";
 
 const { store, cache } = vi.hoisted(() => {
-  const store = new Map<string, { value: unknown; expiresAt: number }>();
+  const entries = new Map<string, { value: unknown; expiresAt: number }>();
   const read = (key: string) => {
-    const entry = store.get(key);
+    const entry = entries.get(key);
     if (!entry || entry.expiresAt <= Date.now()) return undefined;
     return entry;
   };
-  const cache = {
+  const mockCache = {
     get: (key: string) => Promise.resolve({ ok: true, data: read(key)?.value ?? null }),
     set: (key: string, value: unknown, ttl: number) => {
-      store.set(key, { value, expiresAt: Date.now() + ttl });
+      entries.set(key, { value, expiresAt: Date.now() + ttl });
       return Promise.resolve({ ok: true, data: undefined });
     },
     tryLock: (key: string, value: unknown, ttl: number) => {
       if (read(key)) return Promise.resolve({ ok: true, data: false });
-      store.set(key, { value, expiresAt: Date.now() + ttl });
+      entries.set(key, { value, expiresAt: Date.now() + ttl });
       return Promise.resolve({ ok: true, data: true });
     },
   };
-  return { store, cache };
+  return { store: entries, cache: mockCache };
 });
 
 vi.mock("server-only", () => ({}));

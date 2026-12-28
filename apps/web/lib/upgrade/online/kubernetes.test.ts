@@ -27,7 +27,8 @@ const respond = (
   handler: (path: string, method: string, body?: unknown) => unknown
 ) => {
   kube.call = vi.fn(
-    async <T>(path: string, method = "GET", body?: unknown): Promise<T> => handler(path, method, body) as T
+    <T>(path: string, method = "GET", body?: unknown): Promise<T> =>
+      Promise.try(() => handler(path, method, body) as T)
   ) as typeof kube.call;
 };
 

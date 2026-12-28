@@ -1,6 +1,6 @@
 "use client";
 
-import { CodeIcon, LockIcon } from "lucide-react";
+import { CodeIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 import type { TCustomCssInput } from "@formbricks/types/custom-css";
@@ -32,9 +32,8 @@ export interface TCreativeCustomCssConfig {
 /**
  * The creative's own Custom CSS (ENG-3865): a base field and a dark one, checked live and
  * compiled for the creative's root element, with the survey CSS plan gate. It doesn't offer the survey
- * CSS hints, which name the survey card's parts. The Light / Dark at the top of its body
- * (`appearanceSwitch`, shared with the Colors card and the preview) picks the field, so dark rules are
- * written against the dark creative.
+ * CSS hints, which name the survey card's parts. The preview's Light / Dark picks the field, so dark rules
+ * are written against the dark creative; `appearanceNote` says so while Dark is edited.
  */
 export const CustomCssPanel = ({
   className,
@@ -42,18 +41,18 @@ export const CustomCssPanel = ({
   onChange,
   validation,
   config,
-  disabled,
-  appearanceSwitch,
+  appearanceNote,
+  hint,
 }: Readonly<{
-  /** The CSS a feedback button or a banner targets. */
+  /** The root class the creative's CSS targets. */
   className: string;
   source: TCustomCssInput | null | undefined;
   onChange: (source: TCustomCssInput) => void;
   validation: TCustomCssValidationState;
   config: TCreativeCustomCssConfig;
-  /** Custom styles off: the field dims and locks; `appearanceSwitch` stays usable. */
-  disabled: boolean;
-  appearanceSwitch: ReactNode;
+  appearanceNote: ReactNode;
+  /** A line under the intro, e.g. the classes a Pop-up's CSS can target. */
+  hint?: string;
 }>) => {
   const { t } = useTranslation();
   const appearance = useStylingAppearance();
@@ -67,7 +66,7 @@ export const CustomCssPanel = ({
   const draft: TCustomCssDraft = toCustomCssDraft(source);
   const mode = getCustomCssEditMode({ canEdit: true, planAllowed: config.planAllowed });
   const hasCss = normalizeCustomCssInput(draft) !== null;
-  const canType = mode === "full" && !disabled;
+  const canType = mode === "full";
   const byteLimit = getCustomCssByteLimit(CREATIVE_CSS_SCOPE);
   const byteSize = getCustomCssByteSize(draft);
   const hasFieldError = validation.errors.some(
@@ -97,63 +96,56 @@ export const CustomCssPanel = ({
       description={t("workspace.creatives.editor.custom_css_description", { className })}
       fold={{
         id: "customCss",
-        summary: <CustomCssSummary summary={getCustomCssSummary(source, !disabled)} />,
+        summary: <CustomCssSummary summary={getCustomCssSummary(source)} />,
         attention: getAttention(),
       }}>
-      {appearanceSwitch}
-      {/* Outside the dimmed fieldset, so it reads as the way to unlock the card rather than part of it. */}
-      {disabled && (
-        <p className="flex items-start gap-1.5 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-600">
-          <LockIcon className="mt-px size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-          {t("workspace.creatives.editor.custom_css_off_hint")}
-        </p>
+      {hint && <p className="text-xs text-slate-500">{hint}</p>}
+      {appearanceNote}
+      {mode === "clear-only" && !hasCss ? (
+        <CustomCssPlanNotice hasSavedCss={false} />
+      ) : (
+        <div className="space-y-3">
+          {mode === "clear-only" && <CustomCssPlanNotice hasSavedCss />}
+          <label htmlFor={fieldId} className="block text-sm font-medium text-slate-700">
+            {fieldLabel}
+          </label>
+          <p id={helpId} className="text-xs text-slate-500">
+            {fieldHelp}
+          </p>
+          <CssCodeField
+            id={fieldId}
+            value={draft[appearance]}
+            onChange={canType ? (next) => onChange({ ...draft, [appearance]: next }) : undefined}
+            offersSuggestions={false}
+            wrapLines
+            keyboardHint={{ id: keyboardHintId, text: t("workspace.custom_css.keyboard_hint") }}
+            marks={getCodeLineMarks(appearance, validation.errors, validation.warnings)}
+            invalid={hasFieldError || byteSize > byteLimit}
+            placeholder={canType ? `.${className} { border-width: 2px; }` : undefined}
+            rows={8}
+            aria-label={fieldLabel}
+            aria-describedby={describedBy}
+          />
+          <CustomCssIssues
+            statusId={statusId}
+            issuesId={issuesId}
+            validation={validation}
+            byteSize={byteSize}
+            byteLimit={byteLimit}
+          />
+          {mode === "clear-only" && (
+            // Without the plan the field can't be typed in, so this is the only way to remove the CSS.
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={!hasCss}
+              onClick={() => onChange({ light: "", dark: "" })}>
+              {t("workspace.custom_css.clear_all")}
+            </Button>
+          )}
+        </div>
       )}
-      <fieldset disabled={disabled} className="min-w-0 disabled:opacity-60">
-        {mode === "clear-only" && !hasCss ? (
-          <CustomCssPlanNotice hasSavedCss={false} />
-        ) : (
-          <div className="space-y-3">
-            {mode === "clear-only" && <CustomCssPlanNotice hasSavedCss />}
-            <label htmlFor={fieldId} className="block text-sm font-medium text-slate-700">
-              {fieldLabel}
-            </label>
-            <p id={helpId} className="text-xs text-slate-500">
-              {fieldHelp}
-            </p>
-            <CssCodeField
-              id={fieldId}
-              value={draft[appearance]}
-              onChange={canType ? (next) => onChange({ ...draft, [appearance]: next }) : undefined}
-              offersSuggestions={false}
-              keyboardHint={{ id: keyboardHintId, text: t("workspace.custom_css.keyboard_hint") }}
-              marks={getCodeLineMarks(appearance, validation.errors, validation.warnings)}
-              invalid={hasFieldError || byteSize > byteLimit}
-              placeholder={canType ? `.${className} { border-width: 2px; }` : undefined}
-              rows={8}
-              aria-label={fieldLabel}
-              aria-describedby={describedBy}
-            />
-            <CustomCssIssues
-              statusId={statusId}
-              issuesId={issuesId}
-              validation={validation}
-              byteSize={byteSize}
-              byteLimit={byteLimit}
-            />
-            {mode === "clear-only" && (
-              // Without the plan the field can't be typed in, so this is the only way to remove the CSS.
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={disabled || !hasCss}
-                onClick={() => onChange({ light: "", dark: "" })}>
-                {t("workspace.custom_css.clear_all")}
-              </Button>
-            )}
-          </div>
-        )}
-      </fieldset>
     </EditorPanel>
   );
 };

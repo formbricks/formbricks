@@ -48,7 +48,7 @@ properties:
       - $ref: ./CustomCssInput.yml
       - type: "null"
     description: >-
-      Source only. Adding or editing needs the Scale plan on Formbricks Cloud (**403**
+      Source only. Adding or editing needs Formbricks Pro on Cloud (**403**
       `custom_css_plan_required`); clearing never does. CSS that cannot be processed is a **422**.
       Constructs the processor removes come back as top-level `warnings`.
   faviconUrl:

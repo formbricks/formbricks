@@ -135,6 +135,16 @@ describe("getFormbricksFileRemovals", () => {
     ]);
   });
 
+  test("warns once per form field a kept question loses", () => {
+    const form = (fields: unknown[]) => [{ id: "block1", elements: [{ id: "org", fields }] }];
+    const name = { id: "name", label: { default: "Organization name" } };
+    const site = { id: "site", label: { default: "Website" } };
+
+    expect(getFormbricksFileRemovals(form([name, site]), form([{ id: "name" }]))).toEqual([
+      { code: "option_removed", severity: "warning", questionTag: "org", params: { option: "Website" } },
+    ]);
+  });
+
   test("reads a draft that is not the shape it expects as having none of the survey's content", () => {
     expect(getFormbricksFileRemovals(storedBlocks, "not blocks").map((issue) => issue.questionTag)).toEqual([
       "color",

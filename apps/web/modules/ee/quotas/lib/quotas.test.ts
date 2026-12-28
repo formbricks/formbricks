@@ -1,5 +1,5 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import {
   DatabaseError,
@@ -18,23 +18,6 @@ import {
   syncQuotaMatrixConditions,
   updateQuota,
 } from "./quotas";
-
-// Mock dependencies
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    surveyQuota: {
-      findMany: vi.fn(),
-      create: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      findUnique: vi.fn(),
-      updateMany: vi.fn(),
-    },
-    survey: {
-      findFirst: vi.fn(),
-    },
-  },
-}));
 
 vi.mock("@/lib/utils/validate", () => ({
   validateInputs: vi.fn(),
@@ -61,6 +44,8 @@ describe("Quota Service", () => {
   };
 
   beforeEach(() => {
+    vi.mocked(prisma.$transaction).mockImplementation(async (run) => run(prisma));
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
     vi.mocked(validateInputs).mockImplementation(() => {
       return [];
     });

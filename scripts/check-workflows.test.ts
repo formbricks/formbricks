@@ -1,5 +1,9 @@
+import { spawnSync } from "node:child_process";
+import { cpSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { checkCallerGrants, checkWorkflow } from "./check-workflows.mjs";
+import { fixture, repository } from "./ci-infrastructure-fixtures";
 
 const hardenedJob = `
 permissions:
@@ -192,4 +196,35 @@ jobs:
       })
     ).toEqual([]);
   });
+});
+
+test("the script fails and names the file for a broken workflow and for a caller that grants too little", () => {
+  const { directory } = fixture();
+  const workflows = join(directory, ".github/workflows");
+  mkdirSync(workflows, { recursive: true });
+  mkdirSync(join(directory, "scripts"));
+  for (const script of ["check-workflows.mjs", "compare-code-units.mjs"]) {
+    cpSync(join(repository, "scripts", script), join(directory, "scripts", script));
+  }
+  symlinkSync(join(repository, "node_modules"), join(directory, "node_modules"), "dir");
+  const run = () => spawnSync("node", [join(directory, "scripts/check-workflows.mjs")], { encoding: "utf8" });
+
+  writeFileSync(join(workflows, "check.yml"), hardenedJob);
+  expect(run().status).toBe(0);
+
+  writeFileSync(join(workflows, "check.yml"), hardenedJob.replace("permissions:\n  contents: read\n", ""));
+  writeFileSync(
+    join(workflows, "called.yml"),
+    "permissions:\n  contents: read\njobs:\n  push:\n    runs-on: macos-latest\n    permissions:\n      packages: write\n"
+  );
+  writeFileSync(
+    join(workflows, "caller.yml"),
+    "permissions:\n  contents: read\njobs:\n  build:\n    uses: ./.github/workflows/called.yml\n"
+  );
+  const result = run();
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("check.yml: check: declare an explicit permissions map");
+  expect(result.stderr).toContain(
+    "caller.yml: build: called.yml: grants packages: none, but job push asks for packages: write."
+  );
 });

@@ -96,7 +96,7 @@ describe("wrapAiModelWithTracing", () => {
 
     expect(result).toBe(model);
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
-      { error, feature: AI_TRACING_FEATURE.Translation },
+      { error: { errName: "Error", errStack: expect.any(String) }, feature: AI_TRACING_FEATURE.Translation },
       "Failed to wrap AI model with PostHog tracing"
     );
   });

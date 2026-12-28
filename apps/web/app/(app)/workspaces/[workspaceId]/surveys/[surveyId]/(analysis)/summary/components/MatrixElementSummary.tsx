@@ -48,6 +48,7 @@ export const MatrixElementSummary = ({ elementSummary, survey, setFilter }: Matr
         <table className="mx-auto border-collapse cursor-default text-left">
           <thead>
             <tr>
+              {/* eslint-disable-next-line jsx-a11y/control-has-associated-label -- empty corner above the row labels */}
               <th className="p-4 pt-0 pb-3 font-medium text-slate-400 dark:border-slate-600 dark:text-slate-200"></th>
               {columns.map((column) => (
                 <th key={column} className="text-center font-medium">

@@ -8,7 +8,7 @@ The **Send email** action sends an email each time a run reaches it: to an addre
 response, to a workspace member, or, with a [Webhook trigger](/workflows/webhook-trigger), to an address the
 payload carries.
 
-<Note>Workflows are part of the [Experience Suite](/self-hosting/advanced/license#the-experience-suite).</Note>
+<Note>Workflows are part of the [Experience Suite](https://formbricks.com/pricing).</Note>
 
 ## Configure the email
 
@@ -28,7 +28,8 @@ The panel's cards go in the order you fill them: who gets the email, how it look
 The **Send to** options are grouped:
 
 - **Questions**: the verified email address, when email verification is enabled for the survey, an Open Text
-  question configured for email input, and the email field of a Contact Info question.
+  question configured for email input, the email field of a Contact Info question,
+  and a field of type Email in a Form fields question.
 - **Embedded Data**: a field passed in with the response, by a link, a URL parameter or the SDK.
 - **Members**: a workspace member, including yourself.
 - **Expected payload**: with a Webhook trigger, an address from the payload. See
@@ -45,7 +46,7 @@ Type `@` in the **Body** editor to insert a value:
   fields; see [Recall Data](/surveys/general-features/recall)), and the outputs of earlier steps, such as an HTTP
   request's response or a Create survey invite step's link.
 - **Webhook and Schedule workflows** insert [Variables](/workflows/variables), such as a payload value or a Create
-  invite step's link.
+  survey invite step's link.
 
 When the recipient comes from a Variable, the body is fixed: see
 [Why the message is fixed](#why-the-message-is-fixed).

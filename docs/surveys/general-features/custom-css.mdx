@@ -434,17 +434,17 @@ Formbricks checks your CSS when you preview and when you save.
 
 | What | Warning |
 | --- | --- |
-| `@import`, wherever it sits in the file | Import removed |
-| `@font-face` | Font face removed |
+| `@import`, wherever it sits in the file | @import removed |
+| `@font-face` | @font-face removed |
 | `url()`, `image()`, `image-set()` and any other external resource, including `data:` and relative URLs, also inside variables | External resource removed |
-| At-rules other than `@media`, `@supports`, `@container` and `@keyframes` (for example `@layer`, `@property`, `@page`, `@namespace`, `@scope`), and `@supports` conditions that name `url()`, `image-set()` or another resource function | Unsupported at-rule removed |
-| `behavior`, `-moz-binding` and similar script-capable properties | Unsafe property removed |
-| Properties that use page-wide names: anchor positioning (`anchor-name`, `anchor-scope`, `position-anchor`, `position-area`, `position-try` and its longhands) and scroll-driven timelines (`scroll-timeline`, `view-timeline`, their `-name` longhands, `timeline-scope`) | Unsafe property removed |
-| `attr()`, `expression()`, `anchor()`, `anchor-size()` and similar unsafe values | Unsafe value removed |
-| `position: fixed` | Fixed position removed |
-| `pointer-events`, which decides which parts of the survey take clicks from the page | Unsafe property removed |
-| `all` set to anything other than `initial`, `unset`, `revert` or `revert-layer` (for example `all: inherit`, which could copy `position: fixed` from the page) | Unsafe value removed |
-| Selectors that reach outside the survey (`#fbjs + .x`, `#fbjs ~ .x`, `:root:has(~ .x)`, `:host`, `:scope`) | Unsafe selector removed |
+| At-rules other than `@media`, `@supports`, `@container` and `@keyframes` (for example `@layer`, `@property`, `@page`, `@namespace`, `@scope`), and `@supports` conditions that name `url()`, `image-set()` or another resource function | At-rule removed |
+| `behavior`, `-moz-binding` and similar script-capable properties | Property removed |
+| Properties that use page-wide names: view transitions (`view-transition-name`, `view-transition-class`), anchor positioning (`anchor-name`, `anchor-scope`, `position-anchor`, `position-area`, `position-try` and its longhands) and scroll-driven timelines (`scroll-timeline`, `view-timeline`, their `-name` longhands, `timeline-scope`) | Property removed |
+| `attr()`, `expression()`, `anchor()`, `anchor-size()` and similar unsafe values | Value removed |
+| `position: fixed` | Fixed positioning removed |
+| `pointer-events`, which decides which parts of the survey take clicks from the page | Property removed |
+| `all` set to anything other than `initial`, `unset`, `revert` or `revert-layer` (for example `all: inherit`, which could copy `position: fixed` from the page) | Value removed |
+| Selectors that reach outside the survey (`#fbjs + .x`, `#fbjs ~ .x`, `:root:has(~ .x)`, `:host`, `:scope`) | Selector removed |
 
 Define `@keyframes` in the same field as the rules that use them.
 
@@ -467,7 +467,7 @@ Define `@keyframes` in the same field as the rules that use them.
 | Parts in one selector, such as `.a .b > .c` (3) | 20 | 20 |
 | Universal selectors (`*`) in one selector | 2 | 2 |
 
-Sizes are counted in bytes of UTF-8 text, so most characters count as one byte. The processed output adds scoping to every selector, so CSS close to the size limit that consists of many short rules can exceed the output limit. At most 50 warnings are listed per check; anything beyond that is still removed.
+Sizes are counted in bytes of UTF-8 text, so most characters count as one byte. The processed output adds scoping to every selector, so CSS close to the size limit that consists of many short rules can exceed the output limit. At most 100 warnings are listed per check; anything beyond that is still removed.
 
 The editor only mentions sizes when CSS goes over a limit, with the size it counted and the limit.
 
@@ -509,7 +509,6 @@ The [Management API v3](/api-v3-reference/introduction) reads and writes Custom 
 
 - Check the warnings under the field. The rule may have been removed.
 - Make sure it targets a hook, a state or a variable from this page, not a generated class name.
-- For headlines and descriptions, set the typography variables instead of `font-size` or `color` directly.
 
 **Dark mode looks wrong**
 

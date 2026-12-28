@@ -222,6 +222,7 @@ export const getEmbeddedFieldErrorMessage = (
     case TValidateIdErrorCode.NotSafeIdentifier:
       return t("workspace.embedded_data.field_error_not_safe_identifier", { label });
   }
+  throw new Error("Unhandled ID validation error", { cause: error.code satisfies never });
 };
 
 /**

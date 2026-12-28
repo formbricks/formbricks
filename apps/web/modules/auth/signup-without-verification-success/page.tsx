@@ -1,6 +1,7 @@
 import { logger } from "@formbricks/logger";
 import { WEBAPP_URL } from "@/lib/constants";
 import { getEmailFromEmailToken } from "@/lib/jwt";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getTranslate } from "@/lingodotdev/server";
 import { BackToLoginButton } from "@/modules/auth/components/back-to-login-button";
 import { FormWrapper } from "@/modules/auth/components/form-wrapper";
@@ -30,7 +31,7 @@ export const SignupWithoutVerificationSuccessPage = async ({
 
     email = getEmailFromEmailToken(token);
   } catch (error) {
-    logger.warn({ err: error }, "Invalid signup success token");
+    logger.warn({ err: loggableError(error) }, "Invalid signup success token");
     return (
       <FormWrapper>
         <p className="text-center">{t("auth.verification-requested.invalid_token")}</p>

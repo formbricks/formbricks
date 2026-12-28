@@ -41,6 +41,20 @@ describe("useImportSurvey", () => {
     expect(result.current.report).toEqual(report);
   });
 
+  test("Stop returns a Qualtrics import to file selection without a review", async () => {
+    streamWith([{ type: "progress", stage: "ai" }]);
+    const { result } = renderImport();
+    const file = qsfFile();
+
+    await act(async () => result.current.selectFile(file));
+    expect(result.current.status).toBe("generating");
+    act(() => result.current.handleStop());
+
+    expect(result.current.status).toBe("idle");
+    expect(result.current.file?.name).toBe(file.name);
+    expect(result.current.report).toBeNull();
+  });
+
   test("refuses a file by its name or size without uploading it", async () => {
     const { result } = renderImport();
 

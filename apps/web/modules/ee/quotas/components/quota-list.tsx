@@ -50,6 +50,7 @@ export const QuotaList = ({ quotas, onEdit, deleteQuota, duplicateQuota }: Quota
           <div className="flex items-center gap-2">
             <TooltipRenderer tooltipContent={t("common.delete")}>
               <Button
+                aria-label={t("common.delete")}
                 variant="ghost"
                 size="sm"
                 onClick={(e) => {
@@ -62,6 +63,7 @@ export const QuotaList = ({ quotas, onEdit, deleteQuota, duplicateQuota }: Quota
             </TooltipRenderer>
             <TooltipRenderer tooltipContent={t("common.duplicate")}>
               <Button
+                aria-label={t("common.duplicate")}
                 variant="ghost"
                 size="sm"
                 onClick={(e) => {

@@ -67,7 +67,54 @@ export const V3_CREATIVE_BODY_FIELDS: Readonly<Record<string, TV3CreativeReferen
   "content.button.label{}": localeKeys,
   "content.dismissible": none(),
   "content.accessibleName{}": localeKeys,
+  // A Pop-up's content (`PopupContent`).
+  "content.sections[].id": none(
+    "a Section id the client chooses, unique within the creative (popup-write-rules.ts)"
+  ),
+  "content.sections[].background.type": none(),
+  "content.sections[].background.color.light": none(),
+  "content.sections[].background.color.dark": none(),
+  "content.sections[].background.url": {
+    kind: "fk",
+    resolvedAgainst:
+      "service.assertCreativeReferences: isWorkspaceUploadUrl, a public storage file of the creative's workspace; findUploadsOfWrongType, an image of its extension's type by its bytes",
+  },
+  "content.sections[].contentPosition": none(),
+  "content.sections[].contentBackground.light": none(),
+  "content.sections[].contentBackground.dark": none(),
+  "content.sections[].items[].id": none(
+    "a content item id the client chooses, unique within the creative (popup-write-rules.ts)"
+  ),
+  "content.sections[].items[].type": none(),
+  "content.sections[].items[].source": none(),
+  "content.sections[].items[].url": {
+    kind: "fk",
+    resolvedAgainst:
+      "service.assertCreativeReferences: isWorkspaceUploadUrl, a public storage file of the creative's workspace; findUploadsOfWrongType, an image of its extension's type by its bytes",
+  },
+  "content.sections[].items[].width": none(),
+  "content.sections[].items[].alt{}": localeKeys,
+  "content.sections[].items[].text{}": localeKeys,
+  "content.sections[].items[].text{}[].text": none(),
+  "content.sections[].items[].text{}[].bold": none(),
+  "content.sections[].items[].text{}[].italic": none(),
+  "content.sections[].items[].text{}[].underline": none(),
+  "content.sections[].items[].text{}[].href": none("an outbound link, opened by the visitor"),
+  "content.sections[].items[].surveyId": {
+    kind: "fk",
+    resolvedAgainst:
+      "service.assertCreativeReferences: lockDestinationSurvey scoped by { id, workspaceId }, then getHeldSurveyIssue",
+  },
+  "content.sections[].items[].surveyName": none(
+    "server-owned: accepted and ignored (popup.ts toStoredPopupContent drops it); the response names Creative.surveyId's survey"
+  ),
+  "content.sections[].items[].label{}": localeKeys,
   styling: presentation,
+  "styling.brandKitId": {
+    kind: "fk",
+    resolvedAgainst:
+      "service.assertCreativeReferences: lockBrandKitsForUse, a kit of the workspace's organization available in it",
+  },
   "destination.type": none(),
   "destination.surveyId": {
     kind: "fk",
@@ -75,6 +122,11 @@ export const V3_CREATIVE_BODY_FIELDS: Readonly<Record<string, TV3CreativeReferen
       "service.assertCreativeReferences: lockDestinationSurvey scoped by { id, workspaceId }, then getDestinationSurveyIssue",
   },
   "destination.url": none("an outbound link, opened in a new tab"),
+  "destination.popupId": {
+    kind: "fk",
+    resolvedAgainst:
+      "service.assertCreativeReferences: lockDestinationPopup scoped by { id, workspaceId }, then a Pop-up, not archived, not itself",
+  },
   "distribution.showOn": none(),
   "distribution.triggers[].actionClassId": {
     kind: "fk",
@@ -89,6 +141,7 @@ export const V3_CREATIVE_BODY_FIELDS: Readonly<Record<string, TV3CreativeReferen
     "a condition id the client chooses, local to the conditions"
   ),
   "distribution.displayPercentage": none(),
+  "distribution.delaySeconds": none(),
   "schedule.startAt": none(),
   "schedule.endAt": none(),
   expectedUpdatedAt: none("a precondition compared with the creative's own updatedAt"),

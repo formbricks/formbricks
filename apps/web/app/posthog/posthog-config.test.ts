@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import posthog, { type CaptureResult } from "posthog-js";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { maskWebhookNetworkRequests } from "./mask-webhook-network-requests";
 import { getPostHogConfig } from "./posthog-config";
 
@@ -28,7 +28,11 @@ describe("getPostHogConfig", () => {
 });
 
 describe("autocapture payload with the real posthog-js", () => {
+  afterEach(() => vi.useRealTimers());
+
   test("a click on a respondent's email carries no element text or attributes", () => {
+    // Discard PostHog's deferred pageview and scroll callbacks before jsdom closes.
+    vi.useFakeTimers();
     const events: CaptureResult[] = [];
     posthog.init("phc_dummy_test_key", {
       ...getPostHogConfig(false),

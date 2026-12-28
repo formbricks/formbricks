@@ -54,13 +54,14 @@ describe("can() — per-request memoization (ENG-7991)", () => {
 
   test("different actors, actions or resources never share an answer", async () => {
     enterRequestScope();
-    evaluatorCan.mockImplementation(
-      async (actor, action, resource) =>
+    evaluatorCan.mockImplementation((actor, action, resource) =>
+      Promise.resolve(
         actor.type === "user" &&
-        actor.id === "alice" &&
-        action === "workspace.read" &&
-        "id" in resource &&
-        resource.id === "workspace1"
+          actor.id === "alice" &&
+          action === "workspace.read" &&
+          "id" in resource &&
+          resource.id === "workspace1"
+      )
     );
 
     await expect(can(ALICE, "workspace.read", WORKSPACE)).resolves.toBe(true);
@@ -77,8 +78,8 @@ describe("can() — per-request memoization (ENG-7991)", () => {
 
   test("resources identified by more than an id are keyed on every field", async () => {
     enterRequestScope();
-    evaluatorCan.mockImplementation(
-      async (_actor, _action, resource) => "workspaceId" in resource && resource.workspaceId === "workspace1"
+    evaluatorCan.mockImplementation((_actor, _action, resource) =>
+      Promise.resolve("workspaceId" in resource && resource.workspaceId === "workspace1")
     );
 
     const assignment = (workspaceId: string) =>
@@ -164,8 +165,8 @@ describe("a user without access is still denied on every gate a workspace hard l
   };
 
   beforeEach(() => {
-    evaluatorCan.mockImplementation(async (actor, action, resource) =>
-      grants(actor.id, action, "id" in resource ? resource.id : "")
+    evaluatorCan.mockImplementation((actor, action, resource) =>
+      Promise.resolve(grants(actor.id, action, "id" in resource ? resource.id : ""))
     );
   });
 

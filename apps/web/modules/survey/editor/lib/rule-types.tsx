@@ -66,6 +66,7 @@ export const getRuleTypeLabel = (type: TFlowRuleType, t: TFunction): string => {
     case "preselectAnswer":
       return t("workspace.surveys.edit.flow.preselect_answer");
   }
+  throw new Error("Unhandled rule type", { cause: type satisfies never });
 };
 
 /** The type's icon, uncoloured: the row's tile colours it. */

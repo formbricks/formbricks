@@ -66,7 +66,7 @@ describe("sendToPipeline", () => {
 
     expect(logger.error).toHaveBeenCalledWith(
       {
-        error: testError,
+        error: { errName: "Error", errStack: expect.any(String) },
         event: testData.event,
         surveyId: testData.surveyId,
         workspaceId: testData.workspaceId,

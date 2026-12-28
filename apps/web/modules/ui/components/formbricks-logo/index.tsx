@@ -1,10 +1,19 @@
+"use client";
+
+import { useTranslation } from "react-i18next";
+
 interface FormbricksLogoProps {
   readonly className?: string;
 }
 
 export const FormbricksLogo = ({ className }: FormbricksLogoProps) => {
+  const { t } = useTranslation();
+
   return (
     <svg
+      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- an inline svg cannot be an <img>
+      role="img"
+      aria-label={t("workspace.formbricks_logo")}
       width="220"
       height="220"
       viewBox="0 0 220 220"

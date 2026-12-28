@@ -13,7 +13,8 @@ scripts (plus `build` where there is a compile step). Lint is not per package: o
 repo in one run from the root (the `//#lint:code` Turbo task), checking each file against the nearest
 `oxlint.config.ts`, so a new workspace needs that file rather than a script. The task depends on the
 builds whose published types the type-aware rules read (at least every build `@formbricks/web#typecheck`
-depends on, which `scripts/lint-builds.test.ts` checks), and is not cached. The pre-commit hook builds
+depends on, which `scripts/lint-builds.test.ts` checks), and is not cached. The script sets `GOMEMLIMIT`,
+because without it the type checker can use up the 16 GB of CI's runner. The pre-commit hook builds
 nothing first: in a fresh clone it can fail on types it could not resolve, and then names the missing
 builds. Deliberate exceptions:
 `config-*` packages hold only config files (no scripts beyond `clean`); `api-v3-schemas`, `creatives`,
@@ -25,6 +26,9 @@ The same skip catches test files that sit outside every workspace. Tests for rep
 (`scripts/`, `.github/actions/`) run in the root `//#test:root` Turbo task, which `pnpm test` invokes
 and `vitest.root.config.mts` scopes. A new `*.test.ts` anywhere else outside `apps/*`, `packages/*`
 and `docker/` needs that config's `include` widened, or it never runs.
+
+Turbo cancels the other packages' tasks at the first failure. `pnpm test --continue` lets each one finish, so
+one run shows every failing package.
 
 `types` is mostly declarations, but `validation.ts` is runtime logic and is tested like any other
 package — it is in Sonar's scope (ENG-2432), so treat it as covered code, not as a types-only

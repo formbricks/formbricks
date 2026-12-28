@@ -4,12 +4,28 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import type { TCreativeState } from "./creative";
+import { CreativeChangedError, CreativeInvalidError } from "./creative-errors";
+import {
+  type TCheckedUploads,
+  assertCreativeReferences,
+  getDestinationPopupIssue,
+  linkedPopupId,
+  uploadNotRead,
+} from "./creative-references";
+import {
+  PopupLinkedCreativesError,
+  type TLinkedCreative,
+  findPopupOpeners,
+  unlinkArchivedPopupOpeners,
+} from "./linked-creatives";
 import {
   getCreativeLanguageRequests,
-  getDestinationSurveyIssue,
+  getLinkedSurveyId,
+  getLinkedSurveyIssue,
   toCreativeRowData,
   toCreativeState,
 } from "./record";
+import { type TDestinationPopupIssue, planCreativeDuplicate, planCreativeRestore } from "./reference-rules";
 import {
   type TCreativeLifecycleColumns,
   type TCreativeRecord,
@@ -17,20 +33,21 @@ import {
   type TDestinationSurveyFacts,
   deleteCreativeRecord,
   ensureCreativeLanguages,
-  findWorkspaceActionClassIds,
+  findWorkspaceDefaultBrandKitId,
   insertCreativeRecord,
   lockCreativeRecord,
+  lockDestinationPopup,
   lockDestinationSurvey,
+  lockPopupForDelete,
   pauseSurveyCreativeRecords,
   replaceCreativeRecord,
   runInCreativeTransaction,
   updateCreativeLifecycleColumns,
 } from "./repository";
-import { getCreativeReferenceProblems, planCreativeDuplicate, planCreativeRestore } from "./write-rules";
 
 /**
  * Creative writes (ENG-3993). Each one runs the pure rules in `write-rules.ts` against the stored facts
- * they need, inside the write's transaction: a survey being linked is locked the way a Restrict locks it,
+ * they need (`creative-references.ts`), inside the write's transaction: a survey being linked is locked the way a Restrict locks it,
  * so the two can't interleave. Callers authorize first (`authorization.ts`).
  *
  * A write to an existing creative reads it under its row lock (`lockCreativeRecord`) and plans from that
@@ -39,36 +56,6 @@ import { getCreativeReferenceProblems, planCreativeDuplicate, planCreativeRestor
  * survey a write links comes first, then the creative's row, the order a survey-side change takes them
  * (its survey's lock, then the rows of the creatives it unlinks), so the two never deadlock.
  */
-
-/** The write's resulting creative is invalid, or archived and read-only: a 422 with these params. */
-export class CreativeInvalidError extends Error {
-  constructor(
-    readonly invalidParams: InvalidParam[],
-    message = "The creative failed validation"
-  ) {
-    super(message);
-    this.name = "CreativeInvalidError";
-  }
-}
-
-/** A reference in the write that the database refused: an ineligible survey, an unknown action. */
-export class CreativeReferenceError extends CreativeInvalidError {
-  constructor(invalidParams: InvalidParam[]) {
-    super(invalidParams, "Creative references failed validation");
-    this.name = "CreativeReferenceError";
-  }
-}
-
-/** The creative changed since the `updatedAt` the caller read (its precondition): nothing was written. */
-export class CreativeChangedError extends Error {
-  constructor(
-    readonly expectedUpdatedAt: Date,
-    readonly currentUpdatedAt: Date
-  ) {
-    super("The creative changed since it was last read");
-    this.name = "CreativeChangedError";
-  }
-}
 
 const ARCHIVED_PARAM: InvalidParam = {
   name: "archivedAt",
@@ -89,32 +76,19 @@ export const assertCreativeEditable = (
   if (record.archivedAt) throw new CreativeInvalidError([ARCHIVED_PARAM], "Creative is archived");
 };
 
-const linkedSurveyId = (state: Pick<TCreativeState, "destination">): string | null =>
-  state.destination?.type === "survey" ? state.destination.surveyId : null;
-
 /**
- * Checks the survey a write newly links and every action it shows on. A survey already linked is not
- * checked again: an unrelated edit must not fail because of it, and the `destinationNotAllowed` warning
- * already says what's wrong.
+ * A Pop-up created without a kit starts with the Workspace default kit (ADR 0109); it never follows that
+ * default afterwards. The operation resolves it before the write, to check the caller may use it; the
+ * create resolves it again inside its transaction should a caller not have.
  */
-const assertCreativeReferences = async (
-  tx: TCreativeTx,
+export const withDefaultBrandKit = async (
   workspaceId: string,
   state: TCreativeState,
-  previousSurveyId: string | null
-): Promise<void> => {
-  const surveyId = linkedSurveyId(state);
-  const destinationIssue =
-    surveyId && surveyId !== previousSurveyId
-      ? getDestinationSurveyIssue(await lockDestinationSurvey(tx, surveyId, workspaceId))
-      : null;
-
-  const actionClassIds = state.distribution.triggers.map(({ actionClassId }) => actionClassId);
-  const found = new Set(await findWorkspaceActionClassIds(tx, workspaceId, actionClassIds));
-  const missingActionClassIds = new Set(actionClassIds.filter((id) => !found.has(id)));
-
-  const problems = getCreativeReferenceProblems({ state, destinationIssue, missingActionClassIds });
-  if (problems.length > 0) throw new CreativeReferenceError(problems);
+  tx?: TCreativeTx
+): Promise<TCreativeState> => {
+  if (state.type !== "popup" || state.styling.brandKitId) return state;
+  const brandKitId = await findWorkspaceDefaultBrandKitId(workspaceId, tx);
+  return brandKitId ? { ...state, styling: { ...state.styling, brandKitId } } : state;
 };
 
 const actionClassIdsOf = (state: TCreativeState): string[] =>
@@ -124,20 +98,29 @@ export const createCreative = async ({
   workspaceId,
   createdBy,
   state,
+  checkedUploads,
 }: {
   workspaceId: string;
   createdBy: string | null;
   state: TCreativeState;
+  checkedUploads?: TCheckedUploads;
 }): Promise<TCreativeRecord> =>
   runInCreativeTransaction(async (tx) => {
-    await assertCreativeReferences(tx, workspaceId, state, null);
+    const created = await withDefaultBrandKit(workspaceId, state, tx);
+    await assertCreativeReferences(tx, {
+      workspaceId,
+      creativeId: null,
+      state: created,
+      previous: null,
+      checkedUploads,
+    });
     return insertCreativeRecord(tx, {
       workspaceId,
-      type: state.type,
+      type: created.type,
       createdBy,
-      row: toCreativeRowData(state),
-      actionClassIds: actionClassIdsOf(state),
-      languages: await ensureCreativeLanguages(tx, workspaceId, getCreativeLanguageRequests(state)),
+      row: toCreativeRowData(created),
+      actionClassIds: actionClassIdsOf(created),
+      languages: await ensureCreativeLanguages(tx, workspaceId, getCreativeLanguageRequests(created)),
     });
   });
 
@@ -172,25 +155,45 @@ export const updateCreative = async ({
   workspaceId,
   expectedUpdatedAt,
   surveyIdToLink,
+  popupIdToLink = null,
   plan,
+  checkedUploads,
 }: {
   creativeId: string;
   workspaceId: string;
   expectedUpdatedAt?: Date;
   surveyIdToLink: string | null;
+  /** The Pop-up the change may link as a Destination, locked before the creative like a survey. */
+  popupIdToLink?: string | null;
   plan: TCreativeChangePlan;
+  /** Read against the creative as the operation loaded it (`updatedAt`); refused as changed if it moved. */
+  checkedUploads?: TCheckedUploads & { readAgainstUpdatedAt: Date };
 }): Promise<TCreativeChange> =>
   runInCreativeTransaction(async (tx) => {
-    // Its facts are read again under this same lock by `assertCreativeReferences`, if it links it.
+    // Their facts are read again under these same locks by `assertCreativeReferences`, if it links them.
     if (surveyIdToLink) await lockDestinationSurvey(tx, surveyIdToLink, workspaceId);
+    if (popupIdToLink && popupIdToLink !== creativeId) {
+      await lockDestinationPopup(tx, popupIdToLink, workspaceId);
+    }
     const before = await lockCreativeRecord(tx, creativeId, workspaceId);
     if (!before) throw new ResourceNotFoundError("creative", creativeId);
     assertCreativeEditable(before, expectedUpdatedAt);
 
     const previous = toCreativeState(before);
     const next = await plan(previous);
-    // Rechecked against the stored link, so relinking a survey a Restrict unlinked meanwhile is refused.
-    await assertCreativeReferences(tx, workspaceId, next, linkedSurveyId(previous));
+    // Rechecked against the stored links, so relinking a survey a Restrict unlinked meanwhile is refused.
+    await assertCreativeReferences(tx, {
+      workspaceId,
+      creativeId,
+      state: next,
+      previous,
+      checkedUploads,
+      // Read against the creative as loaded before the write; it changed since, so the caller re-reads.
+      uncheckedError: () =>
+        checkedUploads?.readAgainstUpdatedAt
+          ? new CreativeChangedError(checkedUploads.readAgainstUpdatedAt, before.updatedAt)
+          : uploadNotRead(),
+    });
     const after = await replaceCreativeRecord(tx, creativeId, workspaceId, {
       row: toCreativeRowData(next),
       actionClassIds: actionClassIdsOf(next),
@@ -213,21 +216,31 @@ export const archiveCreative = async (
     return { before, after };
   }).catch(rethrowGone(creativeId));
 
-/** The columns a restore writes: always status and `archivedAt`, the survey only when it unlinks it. */
-const getRestoreColumns = (record: TCreativeRecord, survey: TDestinationSurveyFacts | null) => {
+/**
+ * The columns a restore writes: always status and `archivedAt`, the survey or the Pop-up only when it
+ * unlinks it.
+ */
+const getRestoreColumns = (
+  record: TCreativeRecord,
+  survey: TDestinationSurveyFacts | null,
+  popupIssue: TDestinationPopupIssue | null
+) => {
+  const state = toCreativeState(record);
   const restored = planCreativeRestore(
-    toCreativeState(record),
-    record.surveyId ? getDestinationSurveyIssue(survey) : null
+    state,
+    record.surveyId ? getLinkedSurveyIssue(state, survey) : null,
+    popupIssue
   );
   const columns: TCreativeLifecycleColumns = { status: restored.status, archivedAt: restored.archivedAt };
-  if (record.surveyId && restored.destination === null) columns.surveyId = null;
+  if (record.surveyId && getLinkedSurveyId(restored) === null) columns.surveyId = null;
+  if (record.popupId && restored.destination === null) columns.popupId = null;
   return columns;
 };
 
-/** How many times a restore re-reads a creative relinked to another survey before its lock was taken. */
+/** How many times a restore re-reads a creative relinked to another survey or Pop-up before its lock was taken. */
 const RESTORE_ATTEMPTS = 2;
 
-type TRelinked = { relinkedTo: string };
+type TRelinked = { relinkedTo: { surveyId: string | null; popupId: string | null } };
 
 /**
  * Restores an archived creative (a restored one is returned as it is). Its survey is re-checked under
@@ -235,31 +248,42 @@ type TRelinked = { relinkedTo: string };
  * brings back as Draft a creative left without the Destination it needs.
  *
  * The survey is locked before the creative (see the lock order above), so it is the one `surveyId` names,
- * read before the transaction. A creative relinked to another survey before the row lock was taken is
- * restored again against that survey; anything that keeps moving after that is not a state a restore
- * can explain.
+ * read before the transaction. The Pop-up an opener opens is locked before the creative too, and unlinked
+ * when it is archived or gone. A creative relinked to another survey or Pop-up before the row lock was
+ * taken is restored again against that one; anything that keeps moving after that is not a state a
+ * restore can explain.
  */
 export const restoreCreative = async (
   creativeId: string,
   workspaceId: string,
-  surveyId: string | null
+  surveyId: string | null,
+  popupId: string | null = null
 ): Promise<TCreativeChange> => {
   let surveyToLock = surveyId;
+  let popupToCheck = popupId;
   for (let attempt = 1; attempt <= RESTORE_ATTEMPTS; attempt++) {
     const restored = await runInCreativeTransaction(async (tx): Promise<TCreativeChange | TRelinked> => {
       const survey = surveyToLock ? await lockDestinationSurvey(tx, surveyToLock, workspaceId) : null;
+      const popupIssue = popupToCheck
+        ? await getDestinationPopupIssue(tx, popupToCheck, { workspaceId, creativeId })
+        : null;
       const before = await lockCreativeRecord(tx, creativeId, workspaceId);
       if (!before) throw new ResourceNotFoundError("creative", creativeId);
       if (!before.archivedAt) return { before, after: before };
-      if (before.surveyId && before.surveyId !== surveyToLock) return { relinkedTo: before.surveyId };
+      const surveyMoved = before.surveyId !== null && before.surveyId !== surveyToLock;
+      const popupMoved = before.popupId !== null && before.popupId !== popupToCheck;
+      if (surveyMoved || popupMoved) {
+        return { relinkedTo: { surveyId: before.surveyId, popupId: before.popupId } };
+      }
 
-      const columns = getRestoreColumns(before, survey);
+      const columns = getRestoreColumns(before, survey, popupIssue);
       return { before, after: await updateCreativeLifecycleColumns(tx, creativeId, workspaceId, columns) };
     }).catch(rethrowGone(creativeId));
     if ("after" in restored) return restored;
-    surveyToLock = restored.relinkedTo;
+    surveyToLock = restored.relinkedTo.surveyId;
+    popupToCheck = restored.relinkedTo.popupId;
   }
-  throw new Error(`Creative ${creativeId} kept changing its survey while it was being restored`);
+  throw new Error(`Creative ${creativeId} kept changing its Destination while it was being restored`);
 };
 
 /**
@@ -286,15 +310,24 @@ export const duplicateCreative = async ({
   createdBy: string | null;
 }): Promise<TCreativeRecord> => {
   const state = toCreativeState(record);
-  const surveyId = linkedSurveyId(state);
+  const surveyId = getLinkedSurveyId(state);
 
   return runInCreativeTransaction(async (tx) => {
     const destinationIssue = surveyId
-      ? getDestinationSurveyIssue(await lockDestinationSurvey(tx, surveyId, record.workspaceId))
+      ? getLinkedSurveyIssue(state, await lockDestinationSurvey(tx, surveyId, record.workspaceId))
       : null;
-    const copy = planCreativeDuplicate(state, destinationIssue);
+    const popupId = linkedPopupId(state);
+    const popupIssue = popupId
+      ? await getDestinationPopupIssue(tx, popupId, { workspaceId: record.workspaceId, creativeId: null })
+      : null;
+    const copy = planCreativeDuplicate(state, destinationIssue, popupIssue);
     // The copy links nothing new, so only its actions are checked again.
-    await assertCreativeReferences(tx, record.workspaceId, copy, linkedSurveyId(copy));
+    await assertCreativeReferences(tx, {
+      workspaceId: record.workspaceId,
+      creativeId: null,
+      state: copy,
+      previous: copy,
+    });
     return insertCreativeRecord(tx, {
       workspaceId: record.workspaceId,
       type: copy.type,
@@ -306,5 +339,30 @@ export const duplicateCreative = async ({
   });
 };
 
-export const deleteCreative = (creativeId: string, workspaceId: string): Promise<void> =>
-  deleteCreativeRecord(creativeId, workspaceId).catch(rethrowGone(creativeId));
+/**
+ * Deletes the creative and returns the archived openers a Pop-up's delete unlinked, for their audit
+ * entries. A Pop-up that non-archived feedback buttons or banners open is refused with
+ * `PopupLinkedCreativesError` (409), checked under the Pop-up's row lock (ADR 0012); its archived openers
+ * are unlinked in the same transaction, so the NO ACTION foreign key never fires.
+ */
+export const deleteCreative = async (
+  creativeId: string,
+  workspaceId: string,
+  type: TCreativeRecord["type"]
+): Promise<TLinkedCreative[]> => {
+  if (type !== "popup") {
+    await deleteCreativeRecord(creativeId, workspaceId).catch(rethrowGone(creativeId));
+    return [];
+  }
+  return runInCreativeTransaction(async (tx) => {
+    if (!(await lockPopupForDelete(tx, creativeId, workspaceId))) {
+      throw new ResourceNotFoundError("creative", creativeId);
+    }
+    const ref = { popupId: creativeId, workspaceId };
+    const openers = await findPopupOpeners(tx, ref);
+    if (openers.length > 0) throw new PopupLinkedCreativesError(openers);
+    const unlinked = await unlinkArchivedPopupOpeners(tx, ref);
+    await deleteCreativeRecord(creativeId, workspaceId, tx);
+    return unlinked;
+  }).catch(rethrowGone(creativeId));
+};

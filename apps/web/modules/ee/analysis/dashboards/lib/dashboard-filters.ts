@@ -60,7 +60,7 @@ export const dashboardFilterTakesValues = (operator: TDashboardFilterOperator): 
   !NO_VALUE_OPERATORS.has(operator);
 
 /**
- * The value a list filter's "(No value)" option stands for: a record without a value for the field. A
+ * The value a list filter's "(no value)" option stands for: a record without a value for the field. A
  * control character starts it, so no stored value can be it, and it never reaches Cube: picked with
  * values, "is" matches any of them or no value, "is not" a value that is none of them
  * (`toPickRule`). Only list filters take it (`findPickIssues`).

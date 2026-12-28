@@ -11,7 +11,7 @@ vi.mock("./constants", () => ({
   SURVEY_SCHEDULING_RECONCILIATION_BATCH_SIZE: 250,
 }));
 
-// The editor stores a picked day as noon UTC (`toDateOnlySelection`).
+// Older editors sent a picked day as noon UTC.
 const day = (isoDate: string) => new Date(`${isoDate}T12:00:00.000Z`);
 
 describe("normalizeSurveyScheduling", () => {

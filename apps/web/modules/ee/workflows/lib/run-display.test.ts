@@ -1,5 +1,29 @@
+import { compile } from "tailwindcss";
 import { describe, expect, test } from "vitest";
-import { MAX_RUN_JSON_CHARS, formatStepDuration, hasKeys, stringifyRunJson } from "./run-display";
+import {
+  MAX_RUN_JSON_CHARS,
+  formatStepDuration,
+  getRunValueClassName,
+  hasKeys,
+  stringifyRunJson,
+} from "./run-display";
+
+describe("getRunValueClassName", () => {
+  const wrappingCss = async (kind: Parameters<typeof getRunValueClassName>[0]) => {
+    const compiler = await compile("@tailwind utilities;");
+    return compiler.build(getRunValueClassName(kind).split(" "));
+  };
+
+  test("keeps words together unless a single word would overflow", async () => {
+    const css = await wrappingCss("text");
+    expect(css).toContain("overflow-wrap: anywhere");
+    expect(css).not.toContain("word-break: break-all");
+  });
+
+  test.each(["id", "link"] as const)("allows a long %s to break anywhere", async (kind) => {
+    expect(await wrappingCss(kind)).toContain("word-break: break-all");
+  });
+});
 
 describe("formatStepDuration", () => {
   test("returns null when startedAt is missing", () => {

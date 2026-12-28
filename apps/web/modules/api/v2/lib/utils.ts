@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { TApiAuditLog } from "@/app/lib/api/with-api-logging";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { responses } from "@/modules/api/v2/lib/response";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { queueAuditEvent } from "@/modules/ee/license-check/lib/audit-logs-api";
@@ -101,6 +102,8 @@ const logAuditLog = (request: Request, auditLog?: TApiAuditLog): void => {
     queueAuditEvent({
       ...auditLog,
       eventId: correlationId,
-    }).catch((err) => logger.error({ err, correlationId }, "Failed to queue audit event from logApiError"));
+    }).catch((err) =>
+      logger.error({ err: loggableError(err), correlationId }, "Failed to queue audit event from logApiError")
+    );
   }
 };

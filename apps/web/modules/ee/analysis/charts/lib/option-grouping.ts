@@ -77,7 +77,7 @@ const createSurveyLoader = (workspaceId: string): TSurveyLoader => {
     const missing = [...new Set(surveyIds)].filter((surveyId) => !cache.has(surveyId));
     if (missing.length === 0) return cache;
 
-    const surveys = await prisma.survey.findMany({
+    const surveys: Pick<TSurvey, "id" | "name" | "blocks" | "endings">[] = await prisma.survey.findMany({
       where: { id: { in: missing }, workspaceId },
       select: { id: true, name: true, blocks: true, endings: true },
     });

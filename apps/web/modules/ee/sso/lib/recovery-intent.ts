@@ -359,6 +359,6 @@ export const refreshSsoRecoveryIntent = async (stateId: string, ttlSeconds: numb
     // value, so there is no path by which a stale copy read moments earlier gets written back.
     await cache.runRedisOperation((client) => client.expire(getIntentCacheKey(stateIdHash), ttlSeconds));
   } catch (error) {
-    logger.error({ error, stateIdHash }, "Failed to refresh the SSO recovery intent");
+    logger.error({ ...loggableError(error), stateIdHash }, "Failed to refresh the SSO recovery intent");
   }
 };

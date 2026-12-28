@@ -22,13 +22,15 @@ granted read access never holds a working entry to a survey. The create and read
 that a link lets its holder answer once in the invitee's place and see and change the answers of an unfinished
 response. The consent screen shows the same hint under the permission.
 
-- `list_survey_invites` — `{ surveyId, limit?, cursor?, status?, externalReference?, contactId?, workflowId?,
+- `list_survey_invites` — `{ surveyId, limit?, cursor?, status?, externalReference?, distributionId?, contactId?, workflowId?,
   createdAtGte?, createdAtLte?, sortBy?, includeTotalCount? }`. 20 by default, 50 at most. `includeTotalCount`
   answers "how many" without paging; there is no count tool.
 - `get_survey_invite` — `{ surveyId, inviteId }`.
-- `create_survey_invites` — `{ surveyId, invites, onContactNotFound? }`. At most **100** rows (a 422 names the
-  limit; REST takes 1,000). All or nothing, as over REST. A row whose external reference already has an invite
-  returns it unchanged with `created: false`. Draws from the same 600 calls / 60,000 invites a minute as the REST
+- `create_survey_invites` — `{ surveyId, distributionId, invites, onContactNotFound? }`. Every invite belongs to
+  the Link `distributionId` names: a draft, active or paused Link of the survey (`422` for any other distribution,
+  `409 distribution_archived` for an archived Link, ADR 0116). At most **100** rows (a 422 names the limit; REST
+  takes 1,000). All or nothing, as over REST. A row whose external reference already has an invite on the same
+  Link returns it unchanged with `created: false`; one on another Link of the survey is refused. Draws from the same 600 calls / 60,000 invites a minute as the REST
   route. Audited as `created` on `surveyInvite`, with the counts and never the values.
 - `update_survey_invite` — `{ surveyId, inviteId, embeddedData?, expiresAt? }`. Embedded Data merges, and only while
   the invite was never opened; the expiry changes until it is completed or revoked. Anything else is `409
@@ -40,6 +42,7 @@ response. The consent screen shows the same hint under the permission.
 
 ```json
 {
+  "distributionId": "cldi1234567890123456789012",
   "invites": [{ "embeddedData": { "agent": "Dana" }, "externalReference": "order-10442" }],
   "surveyId": "clsv1234567890123456789012"
 }

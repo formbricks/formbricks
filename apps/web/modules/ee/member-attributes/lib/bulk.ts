@@ -22,7 +22,8 @@ export type TBulkRowOutcome =
 
 const describeValuesProblem = (key: string, problem: TMemberAttributeValuesProblem): TBulkRowProblem => {
   const name = `attributes.${key}`;
-  switch (problem.code) {
+  const { code } = problem;
+  switch (code) {
     case "too_many_values":
       return { name, code: "limit_exceeded", reason: `at most ${problem.limit} values per attribute` };
     case "value_too_long":
@@ -30,6 +31,7 @@ const describeValuesProblem = (key: string, problem: TMemberAttributeValuesProbl
     case "invalid_character":
       return { name, code: "unsupported_field", reason: "a value may not contain a NUL character" };
   }
+  throw new Error("Unhandled member attribute problem", { cause: code satisfies never });
 };
 
 /**

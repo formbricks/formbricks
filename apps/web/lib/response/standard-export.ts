@@ -121,8 +121,9 @@ const fixedSetOf = async (
  * differ from `responseCount` and the header in both directions: a response that comes to match meanwhile is
  * in the rows, with the columns settled without its contact attribute keys (its cell for such a key is left
  * out); one that stops matching leaves a `person.*` column that no row fills.
- * Each row batch also reads the survey again, so a survey deleted or edited meanwhile ends or changes the rows
- * after the header was written; the warning below fires for the deleted case.
+ * Every row batch filters and writes with the survey as it was when the export opened, the one the header row
+ * was settled from, so an edit made meanwhile changes neither. A survey deleted meanwhile takes its responses
+ * with it, which ends the rows early; the warning below fires for that case.
  *
  * `signal` stops the reading, as in the Analysis export: an aborted request throws
  * `ExportCancelledError` before the next query.
@@ -212,6 +213,8 @@ export const openStandardExport = async ({
             withContactAvailability: true,
             withInviteId: true,
             within,
+            // The survey the header row was settled from, not a fresh read per batch (ENG-3802).
+            survey,
           }),
         ROW_BATCH_SIZE,
         signal

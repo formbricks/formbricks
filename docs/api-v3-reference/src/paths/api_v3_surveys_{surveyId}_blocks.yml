@@ -145,7 +145,8 @@ patch:
         generates one), `immutable_identifier` (`block.id` contradicting the op's `id`),
         `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`,
         `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a
-        question type or option text of a published survey, or delete an option that existed at
+        question type or option text of a published survey, assign a new `q<number>` at or below
+        its saved maximum (omit the code for automatic assignment), or delete an option that existed at
         launch), `immutable_date_format` (an op that would change the order of a date question once
         the survey has responses),
         and `stored_survey_invalid` when the stored survey itself fails the document contract.

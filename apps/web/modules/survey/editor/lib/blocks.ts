@@ -4,7 +4,7 @@ import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { TI18nString } from "@formbricks/types/i18n";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { collectDeclaredFieldNames } from "@formbricks/types/surveys/declared-field-guard";
-import { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { fillMissingCodes } from "@formbricks/types/surveys/fill-missing-codes";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { createI18nString } from "@/lib/i18n/utils";
@@ -20,13 +20,14 @@ import { createI18nString } from "@/lib/i18n/utils";
  */
 export const withFilledCodes = (survey: TSurvey): TSurvey => ({
   ...survey,
-  blocks: fillMissingCodes(survey.blocks, collectDeclaredFieldNames(survey)),
+  blocks: fillMissingCodes(survey.blocks, collectDeclaredFieldNames(survey), survey),
 });
 
 /** A copy of an element with its question code dropped, so the next fill gives the copy its own. */
-const withoutQuestionCode = (element: TSurveyElement): TSurveyElement => {
+export const withoutQuestionCode = (element: TSurveyElement): TSurveyElement => {
   const { code: _code, ...rest } = element as TSurveyElement & { code?: string };
-  return rest;
+  if (rest.type !== TSurveyElementTypeEnum.FormFields) return rest;
+  return { ...rest, fields: rest.fields.map(({ code: _fieldCode, ...field }) => field) };
 };
 
 /**
@@ -134,7 +135,7 @@ export const renumberAutoNamedBlocks = (blocks: TSurveyBlock[]): TSurveyBlock[] 
  * @param index - Optional index to insert the block at (appends if not provided)
  * @returns Result with updated survey or Error
  */
-export const addBlock = (
+export const addBlockWithoutFillingCodes = (
   t: TFunction,
   survey: TSurvey,
   block: Omit<Partial<TSurveyBlock>, "id">,
@@ -146,10 +147,11 @@ export const addBlock = (
   const newBlock: TSurveyBlock = {
     ...block,
     id: createId(),
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- An empty name also gets the automatic block name.
     name: block.name || getAutoBlockName(index ?? blocks.length),
-    elements: block.elements || [],
-    buttonLabel: createI18nString(block.buttonLabel || t("templates.next"), []),
-    backButtonLabel: createI18nString(block.backButtonLabel || t("templates.back"), []),
+    elements: block.elements ?? [],
+    buttonLabel: createI18nString(block.buttonLabel ?? t("templates.next"), []),
+    backButtonLabel: createI18nString(block.backButtonLabel ?? t("templates.back"), []),
   };
 
   if (index === undefined) {
@@ -163,7 +165,13 @@ export const addBlock = (
   }
 
   updatedSurvey.blocks = renumberAutoNamedBlocks(blocks);
-  return ok(withFilledCodes(updatedSurvey));
+  return ok(updatedSurvey);
+};
+
+/** Editor additions get defaults immediately. A sheet fills them once all its question codes are known. */
+export const addBlock = (...args: Parameters<typeof addBlockWithoutFillingCodes>): Result<TSurvey> => {
+  const added = addBlockWithoutFillingCodes(...args);
+  return added.ok ? ok(withFilledCodes(added.data)) : added;
 };
 
 /**

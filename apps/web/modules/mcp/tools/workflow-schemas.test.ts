@@ -1,7 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { ZCreateWorkflowInput } from "@formbricks/workflows";
-import { ZMcpCreateWorkflowInput, ZMcpPatchWorkflowInput } from "./workflow-schemas";
+import {
+  ZMcpCreateWorkflowInput,
+  ZMcpDuplicateWorkflowInput,
+  ZMcpPatchWorkflowInput,
+} from "./workflow-schemas";
 
 const definition = {
   schemaVersion: 1,
@@ -44,6 +48,12 @@ const createInput = (workflowDefinition: unknown) => ({
 const patchInput = (workflowDefinition: unknown) => ({
   workflowId: "wf1234567890123456789012ab",
   data: { definition: workflowDefinition },
+});
+
+test("duplicate_workflow accepts an omitted name but rejects a blank override", () => {
+  const input = { workflowId: "wf1234567890123456789012ab" };
+  expect(ZMcpDuplicateWorkflowInput.parse(input)).toEqual(input);
+  expect(ZMcpDuplicateWorkflowInput.safeParse({ ...input, name: "   " }).success).toBe(false);
 });
 
 describe("unknown keys inside a workflow definition (ENG-2437)", () => {

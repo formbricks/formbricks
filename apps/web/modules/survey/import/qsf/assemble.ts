@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { ZEndingCardUrl } from "@formbricks/types/common";
 import { toSafeIdentifier } from "@formbricks/types/safe-identifier";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import type { TSurveyLanguage } from "@formbricks/types/surveys/types";
 import { getTextContent, validateId } from "@formbricks/types/surveys/validation";
 import { disambiguateLabels } from "../core/choice-labels";
@@ -142,6 +143,8 @@ class QsfAssembler {
   private readonly missingCounts = new Map<string, number>();
   private readonly elementIdByRef = new Map<string, string>();
   private readonly blockIndexByRef = new Map<string, number>();
+  /** The form field each choice of a Form fields question became, by its text key. */
+  private readonly formFieldIdByKey = new Map<TQsfTextKey, string>();
   private hiddenFieldIdByName = new Map<string, string>();
   /** What the file says about each element's codes, by element id. */
   private readonly codeSources = new Map<string, TImportCodeSource>();
@@ -295,6 +298,7 @@ class QsfAssembler {
 
   /** Left-out options as a report line names them: their default-language text, a few, each short. */
   private optionNames(keys: TQsfTextKey[]): string {
+    // eslint-disable-next-line typescript/prefer-nullish-coalescing -- Show a placeholder for empty option text too.
     return joinOptionNames(keys.map((key) => this.params.texts.plainDefault.get(key) || "…"));
   }
 
@@ -331,13 +335,23 @@ class QsfAssembler {
   private recallContext(blockIndex: number): TPipedTextContext {
     return {
       // Only an element of an earlier block: its answer exists by the time this text shows.
-      recallElement: (ref) =>
+      recallElement: (ref, choiceId) =>
         (this.blockIndexByRef.get(ref) ?? Number.POSITIVE_INFINITY) < blockIndex
-          ? (this.elementIdByRef.get(ref) ?? null)
+          ? this.recallId(ref, choiceId)
           : null,
       hiddenField: (name) => this.hiddenFieldIdByName.get(name) ?? null,
       cutQuestion: (ref) => this.isCut(ref),
     };
+  }
+
+  /** What a pipe to the question recalls: its element, or one field of it when it became a form. */
+  private recallId(ref: string, choiceId: string | undefined): string | null {
+    const elementId = this.elementIdByRef.get(ref);
+    if (elementId === undefined) return null;
+    if (this.params.plan.questions.get(ref)?.type !== "formFields") return elementId;
+    const key = choiceId && this.params.survey.questions.get(ref)?.formChoiceKeys?.get(choiceId);
+    const fieldId = key ? this.formFieldIdByKey.get(key) : undefined;
+    return fieldId ? toFormFieldPath(elementId, fieldId) : null;
   }
 
   /** For a text that does not render recall (a label): no pipe is recalled, a cut one shows the fallback. */
@@ -555,6 +569,21 @@ class QsfAssembler {
           ? ({ ...base, type: "address", ...fields } as TSurveyImportDraftElement)
           : ({ ...base, type: "contactInfo", ...fields } as TSurveyImportDraftElement);
       }
+      case "formFields":
+        return {
+          ...base,
+          type: "formFields",
+          fields: planned.formFields.map(({ key, inputType }, index) => {
+            const id = createId();
+            this.formFieldIdByKey.set(key, id);
+            return {
+              id,
+              label: this.filled(this.localize(key, this.labelContext(), piped), String(index + 1)).text,
+              required: planned.required,
+              inputType,
+            };
+          }),
+        };
       case "consent":
         return {
           ...base,
@@ -567,6 +596,7 @@ class QsfAssembler {
       case "cta":
         return { ...base, type: "cta", required: false, buttonExternal: false };
     }
+    throw new Error("Unhandled planned question type", { cause: planned.type satisfies never });
   }
 
   /**

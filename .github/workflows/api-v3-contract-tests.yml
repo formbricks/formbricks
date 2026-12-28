@@ -33,7 +33,9 @@ jobs:
     name: v3 OpenAPI contract tests
     # The deployment-check browser uses Playwright 1.60.0, which is only verified on Ubuntu 24.04.
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    # Both limits only stop a hang. The build usually takes 8 to 13 minutes and the rest of the job up to 7, but
+    # a GitHub-hosted runner can be half as fast, so the build may take 25 and hit its own deadline first.
+    timeout-minutes: 35
     services:
       # Same pinned images as e2e.yml so both jobs exercise the same engine versions.
       postgres:
@@ -55,13 +57,13 @@ jobs:
           - 6379:6379
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: false # no later step needs git auth (dangerous-git-checkout re-auths)
+          persist-credentials: false # no later step needs git auth
       - name: Restore test services after runner hardening
         uses: ./.github/actions/restore-test-services
         with:
@@ -69,11 +71,8 @@ jobs:
           cache: ${{ job.services.valkey.id }}
 
       - uses: ./.github/actions/stage-ci-network
-      - uses: ./.github/actions/dangerous-git-checkout
 
-      # This workflow is resolved from the base branch but tests the PR head, so branches cut before
-      # this landed do not contain the harness. Detect it and skip instead of failing every open PR —
-      # same pattern, and same reason, as integration-tests.yml.
+      # Skip the suite when the checked-out commit has no harness, as integration-tests.yml does.
       - name: Detect contract-test harness
         id: harness
         shell: bash
@@ -82,7 +81,7 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::v3 contract-test harness absent on this ref (branch predates ENG-2191) — skipping."
+            echo "::notice::v3 contract-test harness absent on this ref — skipping."
           fi
 
       - name: Install pnpm
@@ -128,7 +127,7 @@ jobs:
 
       - name: Build App
         if: steps.harness.outputs.present == 'true'
-        timeout-minutes: 15
+        timeout-minutes: 25
         env:
           # Turborepo hashes its own process environment, not the `.env` file, and next.config.mjs
           # reads this at build time — so setting it only in `.env` would let a cached non-E2E build

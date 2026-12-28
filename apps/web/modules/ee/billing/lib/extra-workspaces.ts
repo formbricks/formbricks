@@ -127,7 +127,7 @@ const addExtraWorkspacesNow = async (input: {
         idempotencyKey: idempotencyKey ? `${idempotencyKey}:restore` : undefined,
       }).catch((restoreError: unknown) => {
         logger.error(
-          { error: restoreError, organizationId, subscriptionId: subscription.id },
+          { ...loggableError(restoreError), organizationId, subscriptionId: subscription.id },
           "Could not put back the scheduled extra-workspace reduction after a failed addition"
         );
       });
@@ -280,7 +280,8 @@ export const changeExtraWorkspaces = async (input: {
     minimumQuantity: getMinimumExtraWorkspaces({ includedWorkspaces, workspacesInUse }),
   });
 
-  switch (change.type) {
+  const { type } = change;
+  switch (type) {
     case "refused":
       throw new OperationNotAllowedError(change.reason);
     case "add":
@@ -308,4 +309,5 @@ export const changeExtraWorkspaces = async (input: {
       await releaseSubscriptionSchedule(subscription, idempotencyKey);
       return { mode: "kept", effectiveAt: null };
   }
+  throw new Error("Unhandled extra workspace change", { cause: type satisfies never });
 };

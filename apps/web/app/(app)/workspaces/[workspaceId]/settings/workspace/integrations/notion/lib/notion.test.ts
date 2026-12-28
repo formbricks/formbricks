@@ -27,7 +27,7 @@ describe("authorize", () => {
     const mockAuthUrl = "https://api.notion.com/v1/oauth/authorize?...";
     mockFetch.mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ data: { authUrl: mockAuthUrl } }),
+      json: () => Promise.resolve({ data: { authUrl: mockAuthUrl } }),
     });
 
     const authUrl = await authorize(workspaceId, apiHost);
@@ -44,7 +44,7 @@ describe("authorize", () => {
     const errorText = "Failed to fetch";
     mockFetch.mockResolvedValueOnce({
       ok: false,
-      text: async () => errorText,
+      text: () => Promise.resolve(errorText),
     });
 
     await expect(authorize(workspaceId, apiHost)).rejects.toThrow("Could not create response");

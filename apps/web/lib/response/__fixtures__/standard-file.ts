@@ -1,13 +1,8 @@
-import type { Readable } from "node:stream";
+import { buffer as readStream } from "node:stream/consumers";
 import type { TStandardExport, TStandardRows } from "../standard-export";
 import { standardCsvStream, standardXlsxStream } from "../standard-export-files";
 
-/** Reads a stream to the end. */
-export const readStream = async (stream: Readable): Promise<Buffer> => {
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
-  return Buffer.concat(chunks);
-};
+export { readStream };
 
 /** Rows in the batches an export would hand over; `size` rows each. */
 export async function* inBatches(

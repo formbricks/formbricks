@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { callsOf } from "@/lib/__fixtures__/work";
 import {
   isEmptyResponseValue,
   isSubmissionTimeMoreThan5Minutes,
@@ -94,14 +95,14 @@ describe("splitRecallHighlights", () => {
 
   test("stays linear where the regex was quadratic", () => {
     // `#/` repeated with no closing `\#`: the regex expands to the end from every opener.
-    const pathological = "#/".repeat(100000);
+    const pathological = "#/".repeat(1_000);
 
-    const startedAt = performance.now();
-    const parts = splitRecallHighlights(pathological);
-    const elapsedMs = performance.now() - startedAt;
+    const looks = callsOf(String.prototype, "startsWith", () => {
+      expect(splitRecallHighlights(pathological)).toEqual([pathological]);
+    });
 
-    expect(parts).toEqual([pathological]);
-    expect(elapsedMs).toBeLessThan(500);
+    // The closing `\#` is looked for once at each position after the first opener, not from every opener.
+    expect(looks).toHaveLength(pathological.length - "#/".length);
   });
 });
 

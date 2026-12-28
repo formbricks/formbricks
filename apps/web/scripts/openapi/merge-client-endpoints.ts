@@ -313,6 +313,20 @@ const v1ClientEndpoints = {
           },
           description: "OK",
         },
+        "409": {
+          description:
+            "A concurrent write blocked the identify update, or contact data changed during it. Earlier write phases may have committed. Reconcile with current contact state before resubmitting.",
+          content: {
+            "application/json": {
+              example: {
+                code: "conflict",
+                details: {},
+                message: "Contact data is busy or changed during the identify update.",
+              },
+              schema: { type: "object" },
+            },
+          },
+        },
       },
       summary: "Create or Identify User",
       tags: ["Client API - User"],
@@ -480,7 +494,7 @@ const v1ClientEndpoints = {
 const openapiContent = fs.readFileSync(0, "utf8");
 
 // Parse the YAML content
-const openapiDoc = yaml.parse(openapiContent);
+const openapiDoc = yaml.parse(openapiContent) as { paths: Record<string, unknown> };
 
 // Merge the v1 client endpoints into the parsed content
 openapiDoc.paths = {

@@ -20,6 +20,23 @@ const log = (row: Partial<WorkflowRunLogRow> & Pick<WorkflowRunLogRow, "stepId" 
 });
 
 describe("describeWorkflowRunSteps", () => {
+  test("a failed Create invite step still shows the survey it tried to invite to", () => {
+    const [step] = describeWorkflowRunSteps(
+      [
+        log({
+          stepId: "invite",
+          stepType: "create_invite",
+          status: "failed",
+          input: { surveyId: "srv_1" },
+          error: "No contact matched",
+        }),
+      ],
+      undefined
+    );
+
+    expect(step.detail).toMatchObject({ surveyId: "srv_1", inviteId: null, created: null });
+  });
+
   test("shows what a Create invite step filled in, with its link masked as stored", () => {
     const [step] = describeWorkflowRunSteps(
       [

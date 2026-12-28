@@ -154,6 +154,7 @@ export const writeDataToSlack = async (
 
     const response = await fetch("https://slack.com/api/chat.postMessage", {
       method: "POST",
+      signal: AbortSignal.timeout(SLACK_REQUEST_TIMEOUT_MS),
       headers: {
         Authorization: `Bearer ${credentials.access_token}`,
         "Content-Type": "application/json",
@@ -168,7 +169,7 @@ export const writeDataToSlack = async (
       throw new Error("Network response was not ok");
     }
 
-    const data = await response.json();
+    const data = (await response.json()) as { ok: true } | { ok: false; error: string };
 
     if (!data.ok) {
       throw new Error(data.error);

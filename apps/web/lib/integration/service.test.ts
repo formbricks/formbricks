@@ -1,3 +1,4 @@
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { IntegrationType, Prisma } from "@formbricks/database/prisma";
@@ -22,7 +23,9 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 }));
 
 // Survey visibility (ENG-3282) is not enforced here: the readiness marker is off, not read from a database.
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn(),
@@ -142,8 +145,7 @@ describe("Integration Service", () => {
           create: vi.fn().mockResolvedValue({ id: "int_new" }),
         },
       };
-      vi.mocked(prisma.$transaction).mockImplementation(((run: (client: typeof tx) => unknown) =>
-        run(tx)) as never);
+      mockedPrisma(prisma).$transaction.mockImplementation((run) => run(tx));
       return tx;
     };
 
@@ -323,7 +325,7 @@ describe("Integration Service", () => {
           refresh_token: symmetricEncrypt("encrypted-refresh", ENCRYPTION_KEY),
         },
       };
-      vi.mocked(prisma.integration.findMany).mockResolvedValue([
+      mockedPrisma(prisma).integration.findMany.mockResolvedValue([
         {
           id: "enc",
           workspaceId: mockWorkspaceId,
@@ -336,7 +338,7 @@ describe("Integration Service", () => {
           type: IntegrationType.googleSheets,
           config: mockIntegrationConfig,
         },
-      ] as never);
+      ]);
 
       const [encrypted, legacy] = await getIntegrations(mockWorkspaceId);
 
@@ -359,7 +361,7 @@ describe("Integration Service", () => {
         ...mockIntegrationConfig,
         key: { ...mockIntegrationConfig.key, access_token: symmetricEncrypt("current", ENCRYPTION_KEY) },
       };
-      vi.mocked(prisma.integration.findMany).mockResolvedValue([
+      mockedPrisma(prisma).integration.findMany.mockResolvedValue([
         { id: "broken", workspaceId: mockWorkspaceId, type: IntegrationType.slack, config: foreignKeyConfig },
         {
           id: "healthy",
@@ -367,7 +369,7 @@ describe("Integration Service", () => {
           type: IntegrationType.googleSheets,
           config: healthyConfig,
         },
-      ] as never);
+      ]);
 
       const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
 

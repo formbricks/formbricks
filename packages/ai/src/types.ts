@@ -108,7 +108,10 @@ export type TStreamObjectOptions<T = unknown> = Omit<
   Parameters<typeof streamText>[0],
   "model" | "output" | "experimental_output"
 > &
-  TObjectOutputFields<T>;
+  TObjectOutputFields<T> & {
+    /** Provider-requested wait in seconds, cleared when the SDK starts its next attempt. */
+    onQuotaWait?: (seconds: number | null) => void;
+  };
 
 export interface TStreamObjectResult<T = unknown> {
   /**

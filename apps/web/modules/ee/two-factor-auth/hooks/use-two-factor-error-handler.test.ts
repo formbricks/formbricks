@@ -11,7 +11,7 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
-const renderHandler = <TField extends TTwoFactorField>(toFormField: (field: TTwoFactorField) => TField) => {
+const renderHandler = (toFormField: (field: TTwoFactorField) => TTwoFactorField) => {
   const form = { setValue: vi.fn(), setError: vi.fn(), setFocus: vi.fn() };
   const onBanner = vi.fn();
   const { result, rerender } = renderHook(

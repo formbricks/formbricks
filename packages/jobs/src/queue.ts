@@ -28,6 +28,7 @@ import {
 } from "@/src/schedules";
 import {
   type TAttachmentExportJobData,
+  type TFeedbackSourceImportJobData,
   type TResponsePipelineJobData,
   type TTestLogJobData,
   type TTwoFactorSessionRevocationJobData,
@@ -79,7 +80,7 @@ export const createJobsQueue = ({
   // runtime.ts). Without one, an emitted 'error' is an unhandled EventEmitter error and takes the
   // process down.
   queue.on("error", (error) => {
-    logger.error({ err: error, queueName, prefix }, "BullMQ queue error");
+    logger.error({ ...loggableError(error), queueName, prefix }, "BullMQ queue error");
   });
 
   return queue;
@@ -103,7 +104,7 @@ const closeJobsQueues = async (queues: Readonly<Record<TJobsQueueName, Queue>>):
       try {
         await queue.close();
       } catch (error) {
-        logger.error({ err: error, queueName }, "Failed to close BullMQ producer queue");
+        logger.error({ ...loggableError(error), queueName }, "Failed to close BullMQ producer queue");
       }
     })
   );
@@ -172,11 +173,7 @@ const toEnqueuedJob = (
   };
 };
 
-const enqueueBackgroundJob = async <TData>(
-  jobName: string,
-  data: TData,
-  options?: JobsOptions
-): Promise<Job> => {
+const enqueueBackgroundJob = async (jobName: string, data: unknown, options?: JobsOptions): Promise<Job> => {
   const definition = getBackgroundJobDefinition(jobName);
 
   if (!definition) {
@@ -188,21 +185,21 @@ const enqueueBackgroundJob = async <TData>(
   return await queue.add(definition.name, parsedData, options);
 };
 
-const scheduleBackgroundJobAt = async <TData>(
+const scheduleBackgroundJobAt = async (
   jobName: string,
   schedule: TRunAtBackgroundJobSchedule,
-  data: TData
+  data: unknown
 ): Promise<Job> => {
   const delay = getDelayForRunAtSchedule(schedule);
 
   return await enqueueBackgroundJob(jobName, data, { delay });
 };
 
-const upsertRecurringBackgroundJobSchedule = async <TData>(
+const upsertRecurringBackgroundJobSchedule = async (
   jobName: string,
   identity: TBackgroundJobScheduleIdentity,
   schedule: TRecurringBackgroundJobSchedule,
-  data: TData
+  data: unknown
 ): Promise<Job> => {
   const definition = getBackgroundJobDefinition(jobName);
 
@@ -282,7 +279,10 @@ export const enqueueTestLogJob = async (data: TTestLogJobData): Promise<Job> => 
   try {
     return await enqueueBackgroundJob(JOB_NAMES.testLog, data);
   } catch (error) {
-    logger.error({ err: error, jobName: JOB_NAMES.testLog }, "Failed to enqueue BullMQ test log job");
+    logger.error(
+      { ...loggableError(error), jobName: JOB_NAMES.testLog },
+      "Failed to enqueue BullMQ test log job"
+    );
     throw error;
   }
 };
@@ -292,11 +292,24 @@ export const enqueueResponsePipelineJob = async (data: TResponsePipelineJobData)
     return await enqueueBackgroundJob(JOB_NAMES.responsePipeline, data);
   } catch (error) {
     logger.error(
-      { err: error, jobName: JOB_NAMES.responsePipeline },
+      { ...loggableError(error), jobName: JOB_NAMES.responsePipeline },
       "Failed to enqueue BullMQ response pipeline job"
     );
     throw error;
   }
+};
+
+export const enqueueFeedbackSourceImportJob = async (
+  data: TFeedbackSourceImportJobData
+): Promise<EnqueuedJob> => {
+  // BullMQ releases this key on completion or failure. A later run needs a fresh job id because a
+  // failed import's checkpoint can outlive the job.
+  const job = await enqueueBackgroundJob(JOB_NAMES.feedbackSourceImport, data, {
+    deduplication: {
+      id: `feedback-source-import-${data.feedbackSourceId}-${data.surveyId}-${data.configRevision}`,
+    },
+  });
+  return toEnqueuedJob(job);
 };
 
 export const enqueueAttachmentExportJob = async (
@@ -314,7 +327,11 @@ export const enqueueAttachmentExportJob = async (
     });
   } catch (error) {
     logger.error(
-      { err: error, jobName: JOB_NAMES.attachmentExport, attachmentExportId: data.attachmentExportId },
+      {
+        ...loggableError(error),
+        jobName: JOB_NAMES.attachmentExport,
+        attachmentExportId: data.attachmentExportId,
+      },
       "Failed to enqueue BullMQ attachment export job"
     );
     throw error;
@@ -363,7 +380,7 @@ export const enqueueWorkflowRunJob = async (
     });
   } catch (error) {
     logger.error(
-      { err: error, jobName: JOB_NAMES.workflowRun, workflowRunId: data.workflowRunId },
+      { ...loggableError(error), jobName: JOB_NAMES.workflowRun, workflowRunId: data.workflowRunId },
       "Failed to enqueue BullMQ workflow run job"
     );
     throw error;
@@ -385,7 +402,11 @@ export const enqueueWorkflowHttpRequestDeliveryJob = async (
     });
   } catch (error) {
     logger.error(
-      { err: error, jobName: JOB_NAMES.workflowHttpRequestDelivery, workflowRunId: data.workflowRunId },
+      {
+        ...loggableError(error),
+        jobName: JOB_NAMES.workflowHttpRequestDelivery,
+        workflowRunId: data.workflowRunId,
+      },
       "Failed to enqueue BullMQ workflow HTTP request delivery job"
     );
     throw error;
@@ -408,7 +429,7 @@ export const enqueueWebhookDeliveryJob = async (
   } catch (error) {
     logger.error(
       {
-        err: error,
+        ...loggableError(error),
         event: data.event,
         jobName: JOB_NAMES.webhookDelivery,
         responseId: data.response.id,
@@ -429,7 +450,7 @@ export const scheduleTestLogJobAt = async (
     return await scheduleBackgroundJobAt(JOB_NAMES.testLog, schedule, data);
   } catch (error) {
     logger.error(
-      { err: error, jobName: JOB_NAMES.testLog, schedule },
+      { ...loggableError(error), jobName: JOB_NAMES.testLog, schedule },
       "Failed to schedule BullMQ test log job"
     );
     throw error;
@@ -451,7 +472,7 @@ export const upsertRecurringTestLogJobSchedule = async (
   } catch (error) {
     logger.error(
       {
-        err: error,
+        ...loggableError(error),
         jobName: JOB_NAMES.testLog,
         schedule,
         scheduleId: identity.scheduleId,
@@ -488,7 +509,10 @@ const toRecurringJobHandle = (descriptor: RecurringJobDescriptor): RecurringJobH
       try {
         return await removeRecurringBackgroundJobSchedule(descriptor.name, identity);
       } catch (error) {
-        logger.error({ ...logContext, err: error }, `Failed to remove BullMQ ${descriptor.label} schedule`);
+        logger.error(
+          { ...logContext, ...loggableError(error) },
+          `Failed to remove BullMQ ${descriptor.label} schedule`
+        );
         throw error;
       }
     },
@@ -502,7 +526,7 @@ const toRecurringJobHandle = (descriptor: RecurringJobDescriptor): RecurringJobH
         );
       } catch (error) {
         logger.error(
-          { ...logContext, err: error, schedule },
+          { ...logContext, ...loggableError(error), schedule },
           `Failed to upsert BullMQ ${descriptor.label} schedule`
         );
         throw error;
@@ -558,6 +582,6 @@ export const resetJobsQueueFactory = async (): Promise<void> => {
   try {
     await closeRedisConnection(producer.connection);
   } catch (error) {
-    logger.error({ err: error }, "Failed to close BullMQ producer connection during reset");
+    logger.error(loggableError(error), "Failed to close BullMQ producer connection during reset");
   }
 };

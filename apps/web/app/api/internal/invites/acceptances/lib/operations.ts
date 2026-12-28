@@ -18,6 +18,7 @@ import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspac
 import { verifyInviteToken } from "@/lib/jwt";
 import { createMembership } from "@/lib/membership/service";
 import { getUser, updateUser } from "@/lib/user/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getInvite } from "@/modules/auth/invite/lib/invite";
 import { createTeamMembership } from "@/modules/auth/signup/lib/team";
 import {
@@ -153,7 +154,7 @@ const notifyAcceptance = async (invite: TInvite, user: TInviteUser): Promise<voi
       invite.organizationId
     );
   } catch (error) {
-    logger.error({ err: error }, "Failed to send invite accepted email");
+    logger.error({ err: loggableError(error) }, "Failed to send invite accepted email");
   }
 
   try {
@@ -173,7 +174,10 @@ const notifyAcceptance = async (invite: TInvite, user: TInviteUser): Promise<voi
       },
     });
   } catch (error) {
-    logger.error({ err: error, userId: user.id }, "Failed to update notification settings after invite");
+    logger.error(
+      { err: loggableError(error), userId: user.id },
+      "Failed to update notification settings after invite"
+    );
   }
 };
 

@@ -21,7 +21,7 @@ describe("authorize", () => {
   test("should return authUrl on successful fetch", async () => {
     vi.mocked(fetch).mockResolvedValueOnce({
       ok: true,
-      json: async () => ({ data: { authUrl: expectedAuthUrl } }),
+      json: () => Promise.resolve({ data: { authUrl: expectedAuthUrl } }),
     } as Response);
 
     const authUrl = await authorize(workspaceId, apiHost);
@@ -37,7 +37,7 @@ describe("authorize", () => {
     const errorText = "Failed to fetch";
     vi.mocked(fetch).mockResolvedValueOnce({
       ok: false,
-      text: async () => errorText,
+      text: () => Promise.resolve(errorText),
     } as Response);
 
     await expect(authorize(workspaceId, apiHost)).rejects.toThrow("Could not create response");

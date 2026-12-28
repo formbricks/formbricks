@@ -38,7 +38,7 @@ Attio [Workflows](https://attio.com/help/reference/automations/workflows/overvie
     In Attio, go to **Workflows** → **Create workflow** and choose **Webhook received** as the trigger. Copy the generated URL.
   </Step>
   <Step title="Add the Webhook in Formbricks">
-    Go to **Configuration** → **Integrations** → **Manage Webhooks** → **Add Webhook**. Paste the Attio URL, select **Response Finished**, and choose your survey.
+    Go to **Settings → Workspace → Integrations** → **Manage webhooks** → **Add webhook**. Paste the Attio URL, select **Response finished**, and choose your survey.
 
     ![Integrations Tab](/images/platform/features/integrations/webhooks/integrations-tab.webp)
   </Step>
@@ -87,14 +87,12 @@ Attio [Workflows](https://attio.com/help/reference/automations/workflows/overvie
 ## Method 3: n8n
 
 <Note>
-  The Formbricks and Attio nodes are community nodes for self-hosted n8n. On n8n Cloud, use a **Webhook** node as the trigger (with a Formbricks webhook pointing at it) and an **HTTP Request** node with the API call from Method 4. The Webhook node nests the request under `body`, so use `$json.body.data.dataByQuestionCode.*` in place of `$json.data.dataByQuestionCode.*`.
+  Use n8n's built-in **Webhook** node as the trigger. The Formbricks community node 1.0.2 can't register its webhook with current Formbricks releases. The Attio node is a community node for self-hosted n8n. On n8n Cloud, use an **HTTP Request** node with the API call from Method 4 instead.
 </Note>
 
 <Steps>
   <Step title="Add the Formbricks Trigger">
-    Install `@formbricks/n8n-nodes-formbricks` via **Settings** → **Community Nodes**. Then add the **Formbricks** trigger node, connect your API key and host, select **Response Finished**, and choose your survey.
-
-    ![Add Formbricks Trigger](/images/platform/features/integrations/n8n/add-formbricks-trigger.webp)
+    Add n8n's built-in **Webhook** node as the trigger, set the method to **POST** and copy its URL. Then create a Formbricks webhook that points at it: go to **Settings → Workspace → Integrations** → **Manage webhooks** → **Add webhook**, paste the URL, select **Response finished**, and choose your survey. See [n8n](/platform/features/integrations/n8n) for the test and production URLs.
   </Step>
   <Step title="Add the Attio Node">
     Install `n8n-nodes-attio` via **Settings** → **Community Nodes**, add it with the **Assert Record** operation, and authenticate with your access token.
@@ -105,18 +103,18 @@ Attio [Workflows](https://attio.com/help/reference/automations/workflows/overvie
     ```json
     {
       "values": {
-        "email_addresses": ["{{ $json.data.dataByQuestionCode.email }}"],
+        "email_addresses": ["{{ $json.body.data.dataByQuestionCode.email }}"],
         "name": [{
-          "first_name": "{{ $json.data.dataByQuestionCode.first_name }}",
-          "last_name": "{{ $json.data.dataByQuestionCode.last_name }}",
-          "full_name": "{{ $json.data.dataByQuestionCode.first_name }} {{ $json.data.dataByQuestionCode.last_name }}"
+          "first_name": "{{ $json.body.data.dataByQuestionCode.first_name }}",
+          "last_name": "{{ $json.body.data.dataByQuestionCode.last_name }}",
+          "full_name": "{{ $json.body.data.dataByQuestionCode.first_name }} {{ $json.body.data.dataByQuestionCode.last_name }}"
         }]
       }
     }
     ```
   </Step>
   <Step title="Test and Activate">
-    Click **Listen for event**, submit a test response, confirm the record in Attio, and activate the workflow.
+    Click **Listen for test event**, submit a test response, confirm the record in Attio, and activate the workflow.
   </Step>
 </Steps>
 
@@ -126,7 +124,7 @@ Attio [Workflows](https://attio.com/help/reference/automations/workflows/overvie
 
 <Steps>
   <Step title="Create a Formbricks Webhook">
-    Go to **Configuration** → **Integrations** → **Manage Webhooks** → **Add Webhook**, enter your endpoint URL, select **Response Finished**, and choose your surveys.
+    Go to **Settings → Workspace → Integrations** → **Manage webhooks** → **Add webhook**, enter your endpoint URL, select **Response finished**, and choose your surveys.
   </Step>
   <Step title="Build the Handler">
     Read the answers from `data.dataByQuestionCode` (keyed by question code; `data.data` holds the same answers keyed by Question ID) and call Attio's [Assert Record endpoint](https://docs.attio.com/rest-api/endpoint-reference/records/assert-a-record), which creates or updates in one call:
@@ -165,7 +163,7 @@ Attio [Workflows](https://attio.com/help/reference/automations/workflows/overvie
 - Use a create-or-update action (or the Assert endpoint) matching People on email and Companies on domain.
 
 **Webhook not firing**
-- Check the URL is public, **Response Finished** is selected, and the survey is linked.
+- Check the URL is public, **Response finished** is selected, and the survey is linked.
 
 ---
 

@@ -6,6 +6,8 @@ import { type Ref, useId, useImperativeHandle, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { chartFieldCatalogQuery } from "@/modules/ee/analysis/charts/hooks/chart-field-catalog-query";
+import { toEmbeddedFields } from "@/modules/ee/analysis/charts/lib/catalog-embedded-fields";
 import { getTranslatedFieldLabel } from "@/modules/ee/analysis/lib/schema-definition";
 import {
   type TDatasetViewerAccessResource,
@@ -19,10 +21,12 @@ import {
   VIEWER_ACCESS_MAX_CONDITIONS,
   VIEWER_ACCESS_RECORD_FIELDS,
   findRepeatedViewerConditions,
+  getEmbeddedKeyWarning,
   getViewerAccessEmbeddedKey,
 } from "@/modules/ee/dashboard-access/lib/viewer-access-fields";
 import { listMemberAttributeKeys } from "@/modules/ee/member-attributes/lib/api-client";
 import { memberAttributeKeys } from "@/modules/ee/member-attributes/lib/query";
+import { Alert } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
@@ -81,6 +85,7 @@ export type TDashboardViewerAccessHandle = {
 
 interface DashboardViewerAccessSectionProps {
   datasetId: string;
+  workspaceId?: string;
   organizationId: string;
   /** Owners and Managers, decided on the server. */
   canEdit: boolean;
@@ -95,6 +100,7 @@ interface DashboardViewerAccessSectionProps {
  */
 export const DashboardViewerAccessSection = ({
   datasetId,
+  workspaceId,
   organizationId,
   canEdit,
   ref,
@@ -117,6 +123,13 @@ export const DashboardViewerAccessSection = ({
   const saved = useMemo(() => (accessQuery.data ? toDraft(accessQuery.data) : null), [accessQuery.data]);
   const current = draft ?? saved;
   const isDirty = draft !== null && saved !== null && !sameDraft(draft, saved);
+  const hasEmbeddedCondition = current?.conditions.some(
+    ({ field }) => getViewerAccessEmbeddedKey(field) !== null
+  );
+  const { data: knownKeys } = useQuery({
+    ...chartFieldCatalogQuery(workspaceId ?? "", datasetId, Boolean(workspaceId && hasEmbeddedCondition)),
+    select: ({ fields }) => toEmbeddedFields(fields).map(({ key }) => key),
+  });
 
   const save = useMutation({
     mutationFn: (value: TDraft) =>
@@ -251,6 +264,8 @@ export const DashboardViewerAccessSection = ({
       <ul className="space-y-2">
         {current?.conditions.map((condition) => {
           const embeddedKey = getViewerAccessEmbeddedKey(condition.field);
+          const warning = getEmbeddedKeyWarning(embeddedKey, knownKeys);
+          const warningId = `${sectionId}-embedded-key-${condition.id}`;
           return (
             <li key={condition.id} className="flex flex-wrap items-center gap-2">
               <Select
@@ -283,6 +298,7 @@ export const DashboardViewerAccessSection = ({
                 <Input
                   className="h-9 w-36"
                   value={embeddedKey}
+                  aria-describedby={warning ? warningId : undefined}
                   maxLength={255}
                   onChange={(event) =>
                     updateCondition(condition.id, {
@@ -344,6 +360,22 @@ export const DashboardViewerAccessSection = ({
                     <TrashIcon className="size-4" />
                   </Button>
                 </TooltipRenderer>
+              )}
+              {warning && (
+                <Alert
+                  id={warningId}
+                  variant="warning"
+                  size="small"
+                  alertRole="status"
+                  className="wrap-anywhere">
+                  {warning.suggestion
+                    ? t("workspace.settings.feedback_directories.dashboard_viewer_access_embedded_key_case", {
+                        suggestion: warning.suggestion,
+                      })
+                    : t(
+                        "workspace.settings.feedback_directories.dashboard_viewer_access_embedded_key_unknown"
+                      )}
+                </Alert>
               )}
               {repeatedIds.has(condition.id) && (
                 <Muted className="block w-full text-amber-700">

@@ -1,0 +1,59 @@
+---
+title: "Form fields"
+description: "The Form fields question asks for several short answers on one card. You name each field, choose its input type and decide which ones are required."
+icon: "rectangle-list"
+---
+
+Use Form fields when a few short answers belong together, for example **Organization name** and **Website**, or the name, department and phone number on an intake form. Each field has its own label, and its answer is stored, exported and used on its own.
+
+To ask only for a person's name, email, phone and company, or for a postal address, use [Contact Info](/surveys/question-type/contact-info) or [Address](/surveys/question-type/address): their fields come ready-made.
+
+## Elements
+
+### Title
+
+Add a clear title that says what the fields are about.
+
+### Description
+
+Provide an optional description to give additional context.
+
+### Fields
+
+A new question starts with two empty fields. Click **Add field** for more: a question can have up to 20. Drag a field to change its place.
+
+Each field has:
+
+- **Label**: what the respondent should enter. It is shown above the input and can be translated.
+- **Placeholder**: an optional hint inside the empty input. It can be translated too.
+- **Type**: Text, Email, URL, Phone or Number. Every type but Text checks the format of the answer.
+- **Required**: whether the respondent has to fill the field. The question is required as soon as one of its fields is.
+
+## Settings
+
+- **Long answer** gives a Text field several lines. Turn it on, then switch on the fields that need it.
+- **Validation rules** are set per field: turn them on, then pick the field each rule is for. Each field takes the rules a [free text question](/surveys/general-features/validation-rules#free-text-questions) of the same input type has. When a field has several rules, choose whether all or any of them must be true.
+- **Recode** holds the **field code** of each field.
+
+## Field codes
+
+A **field code** is the short name of one field, such as `q5_1`. It defaults to the [question code](/surveys/general-features/recoding) plus the field's position. You can change it, for example to `org_name`, until you publish the survey. Then it is locked, like a question code.
+
+The field code names the field's column in [exports](/surveys/analysis/export-responses), its key in [webhooks and integrations](/platform/features/integrations/webhooks#reading-answers-by-question-code) and its parameter in [prefill links](/surveys/link-surveys/data-prefilling#form-fields-question). The Responses table and the workflow Variable picker show a default code with a dot, `q5.1`, but the code itself stays `q5_1`.
+
+## Use the answer to one field
+
+- **Logic and show-if:** pick a field as the source of a condition and compare it as you would a free text answer. Pick the whole question to test whether it was submitted or skipped.
+- **Recall:** type `@` in a later question and choose the field. Its answer is inserted, not the whole form's.
+- **Follow-ups and workflows:** send an email to the address entered in a field of type Email.
+- **Prefilling:** a link can fill one field, some of them or all.
+
+Fields a respondent leaves empty are not stored.
+
+## Import
+
+A Qualtrics text entry form becomes a Form fields question when its fields are more than contact details or parts of an address. See [Import from Qualtrics](/surveys/import-export/qualtrics). A text question with several named blanks in a [Word, Excel, CSV or Markdown questionnaire](/surveys/import-export/overview#import-a-document) becomes one too.
+
+## While upgrading a self-hosted instance
+
+During a rolling upgrade, the pods still on the previous release don't know this question type. They reject a survey that has a Form fields question wherever they validate it until the upgrade ends. Wait until every pod runs the new release before you add one.

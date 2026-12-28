@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { TWorkflowDefinition } from "@formbricks/workflows";
 import type { TRunDetailRow } from "./run-detail-rows";
 import {
+  formatStartedAt,
   getRunCanvasBadges,
   getTestInputKind,
   getWorkflowRunsPath,
@@ -96,6 +97,13 @@ describe("getTestInputKind for a Schedule workflow", () => {
 });
 
 describe("pickRunGraph", () => {
+  test("withholds the draft while the selected run's graph is loading or failed to load", () => {
+    expect(pickRunGraph({ runDefinition: null, source: null, draft })).toEqual({
+      definition: null,
+      isCurrentDraft: false,
+    });
+  });
+
   test("draws a run on the graph it ran when that is known", () => {
     expect(pickRunGraph({ runDefinition: definition, source: "test_run", draft })).toEqual({
       definition,
@@ -135,5 +143,15 @@ describe("getTestInputKind", () => {
       "none"
     );
     expect(getTestInputKind(null)).toBeNull();
+  });
+});
+
+describe("formatStartedAt", () => {
+  test("shows the same run start in each organization's reporting time zone and names it", () => {
+    const startedAt = "2026-12-14T23:50:24.000Z";
+    expect(formatStartedAt(startedAt, "en-US", "Europe/Berlin")).toBe("Dec 15, 12:50:24 AM (Europe/Berlin)");
+    expect(formatStartedAt(startedAt, "en-US", "America/New_York")).toBe(
+      "Dec 14, 06:50:24 PM (America/New_York)"
+    );
   });
 });

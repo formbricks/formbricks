@@ -29,6 +29,7 @@ const invite: TSurveyInviteForLink = {
   workspaceId: "workspace00000000000001",
   embeddedData: { plan: "pro" },
   contactId: null,
+  distributionId: null,
   expiresAt: null,
   openedAt: null,
   startedAt: null,

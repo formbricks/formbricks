@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TBaseFilters, TSegmentAttributeFilter, TSegmentCreateInput } from "@formbricks/types/segment";
-import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   createWorkspaceOnContactDirectory,
   createWorkspaceWithContactDirectory,
@@ -319,7 +318,7 @@ describe("a workspace with no contact directory", () => {
       select: { id: true },
     });
     const load = async () =>
-      transformPrismaSurvey<TSurvey>(
+      transformPrismaSurvey(
         await prisma.survey.findUniqueOrThrow({ where: { id: survey.id }, select: selectSurvey })
       );
 

@@ -64,6 +64,7 @@ describe("brand kit settings", () => {
         isAvailable: false,
         defaultBrandKit: { id: await kitOf(austria.id), name: "Austria" },
         surveyCount: 0,
+        popupCount: 0,
         workflowCount: 0,
       },
       {
@@ -72,6 +73,7 @@ describe("brand kit settings", () => {
         isAvailable: true,
         defaultBrandKit: { id: await kitOf(germany.id), name: "Germany" },
         surveyCount: 0,
+        popupCount: 0,
         workflowCount: 0,
       },
     ]);
@@ -103,6 +105,8 @@ describe("brand kit settings", () => {
       surveyCount: 1,
       workflows: [],
       workflowCount: 0,
+      popups: [],
+      popupCount: 0,
       workspaces: [{ id: sweden.id, name: "Sweden" }],
       isOrganizationDefault: false,
     });
@@ -148,6 +152,7 @@ describe("brand kit settings", () => {
         isAvailable: true,
         defaultBrandKit: { id: aeg, name: "Germany" },
         surveyCount: 2,
+        popupCount: 0,
         workflowCount: 0,
       },
     ]);

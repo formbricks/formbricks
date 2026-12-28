@@ -123,7 +123,8 @@ export const getReadableTextColor = (
 
 // Nudges `preferred` toward black (on light surfaces) or white (on dark surfaces) just far
 // enough to clear `minRatio` against `surface`, preserving as much of the original hue as
-// possible. Falls back to the pure pole, which always clears AA on a near-white/near-black surface.
+// possible. On a mid-tone surface where that pole can't reach `minRatio` (white on #00cc00),
+// the other pole is tried the same way; when neither can, the higher-contrast pole is returned.
 export const ensureReadable = (
   preferred: string,
   surface: string,
@@ -131,10 +132,14 @@ export const ensureReadable = (
 ): string => {
   if (getContrastRatio(preferred, surface) >= minRatio) return preferred;
 
-  const pole = isLight(surface) ? "#000000" : "#ffffff";
-  for (let weight = 0.1; weight < 1; weight += 0.1) {
-    const candidate = mixColor(preferred, pole, weight);
-    if (getContrastRatio(candidate, surface) >= minRatio) return candidate;
+  const poles = isLight(surface) ? ["#000000", "#ffffff"] : ["#ffffff", "#000000"];
+  for (const pole of poles) {
+    if (getContrastRatio(pole, surface) < minRatio) continue;
+    for (let weight = 0.1; weight < 1; weight += 0.1) {
+      const candidate = mixColor(preferred, pole, weight);
+      if (getContrastRatio(candidate, surface) >= minRatio) return candidate;
+    }
+    return pole;
   }
-  return pole;
+  return getContrastRatio("#000000", surface) >= getContrastRatio("#ffffff", surface) ? "#000000" : "#ffffff";
 };

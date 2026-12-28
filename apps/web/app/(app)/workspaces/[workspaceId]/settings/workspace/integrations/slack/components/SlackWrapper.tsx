@@ -55,7 +55,7 @@ export const SlackWrapper = ({
     void getSlackChannels();
   }, [getSlackChannels]);
 
-  const handleSlackAuthorization = async () => {
+  const handleSlackAuthorization = () => {
     void authorize(workspaceId, webAppUrl).then((url: string) => {
       if (url) {
         window.location.replace(url);

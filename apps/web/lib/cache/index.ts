@@ -2,6 +2,7 @@ import "server-only";
 import type { RedisClientType } from "redis";
 import { ErrorCode, getCacheService } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 type CacheResult<T, E = { code: ErrorCode }> = { ok: true; data: T } | { ok: false; error: E };
 
@@ -48,7 +49,7 @@ export const cache = new Proxy({} as AsyncCacheService, {
           const cacheService = cacheServiceResult.data as CacheService;
           return cacheService.withCache(fn, ...rest);
         } catch (error) {
-          logger.warn({ error }, "Cache unavailable; executing function directly");
+          logger.warn({ error: loggableError(error) }, "Cache unavailable; executing function directly");
           return await fn();
         }
       };
@@ -69,7 +70,7 @@ export const cache = new Proxy({} as AsyncCacheService, {
           const cacheService = cacheServiceResult.data as CacheService;
           return cacheService.withCacheNullable(fn, ...rest);
         } catch (error) {
-          logger.warn({ error }, "Cache unavailable; executing function directly");
+          logger.warn({ error: loggableError(error) }, "Cache unavailable; executing function directly");
           return await fn();
         }
       };

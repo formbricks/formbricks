@@ -138,7 +138,7 @@ const EXPECTED_REPORTS: Record<TImportableQsfFixture, TExpectedReport> = {
       "code_not_kept:taken",
       "ending_added",
       ...Array(6).fill("field_renamed"),
-      "language_skipped",
+      ...Array(3).fill("language_skipped"),
       "question_skipped:invalid_id",
       "question_skipped:invalid_id",
       "translation_missing",

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { LINEAR_COST_GROWTH, costGrowth } from "@/lib/__fixtures__/work";
 import {
   SSO_RECOVERY_COMPLETION_PATH,
   SSO_RECOVERY_CONFIRM_PATH,
@@ -112,12 +113,12 @@ describe("isSsoRecoveryInternalCallbackUrl", () => {
     // from every start position, hits the trailing `b`, fails the anchor and backtracks: measured
     // 34ms at 10k slashes, 2.9s at 100k, 313s at 1M. Trailing slashes would NOT catch this — the old
     // regex matched those on the first attempt — so the run has to end in a non-slash to bind.
-    const adversarial = `${WEBAPP_URL}/a${"/".repeat(100_000)}b`;
-    const started = Date.now();
+    const adversarial = (slashes: number) => `${WEBAPP_URL}/a${"/".repeat(slashes)}b`;
 
-    expect(isSsoRecoveryInternalCallbackUrl(adversarial)).toBe(false);
-
-    expect(Date.now() - started).toBeLessThan(1000);
+    expect(isSsoRecoveryInternalCallbackUrl(adversarial(100_000))).toBe(false);
+    expect(costGrowth(adversarial, isSsoRecoveryInternalCallbackUrl, 32_000)).toBeLessThan(
+      LINEAR_COST_GROWTH
+    );
   });
 });
 

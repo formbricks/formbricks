@@ -183,15 +183,17 @@ describe("Exemptions hooks", () => {
       expect.objectContaining({ method: "POST" })
     );
 
-    await act(async () => {
+    await act(() => {
       rejectRevoke(problem(422, "retention_exemption_not_active"));
+      return Promise.resolve();
     });
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     expect(list.result.current.exemptions.map((e) => e.id)).toEqual(["exm_2", "exm_1"]);
 
-    await act(async () => {
+    await act(() => {
       answerRefetch(page(["exm_9"], null));
+      return Promise.resolve();
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
     await waitFor(() => expect(list.result.current.exemptions.map((e) => e.id)).toEqual(["exm_9"]));

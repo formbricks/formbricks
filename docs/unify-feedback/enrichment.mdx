@@ -23,10 +23,25 @@ Enrichment is **automatic and per-record**. Individual records are never trigger
 Only records with open text receive AI enrichment. Records that only carry a rating, NPS score, or categorical choice have no text to analyze. Categorical answers are still consolidated across languages through their **Value ID**, which is not AI enrichment. See [Consolidating the same option across languages](#consolidating-the-same-option-across-languages).
 
 <Note>
-  Enrichment fields are read-only. Editing a record's `value_text` clears its
-  enrichment and re-queues it for processing. Editing a record's `language`
-  re-runs only the translation.
+  Enrichment fields are read-only. Changing a record's `value_text` through the
+  API clears its enrichment and re-queues it for processing. Changing a
+  record's `language` re-runs only the translation.
 </Note>
+
+## Enrichment status
+
+While enrichment has work left, a banner above the table in **Analyze → Feedback data → Feedback Records** shows how far
+it is. It has one bar each for **Translation**, **Sentiment** and **Emotions**, with the number of finished records out
+of all records that qualify. An enrichment that is turned off has no bar.
+
+| What you see | What it means | What to do |
+| --- | --- | --- |
+| **Enriching feedback…** with a spinner | Records are being enriched. The numbers update every few seconds. | Nothing. |
+| **Enriching feedback…** with a **Refresh** button | The number of pending records hasn't changed for about two minutes, so the page stopped checking. | Click **Refresh** to check again. Records that existed before an enrichment was turned on can stay pending. |
+| **Some feedback could not be enriched** | Nothing is pending, but some records failed for good, for example because the AI model refused the text. | The records stay in the dataset without that enrichment. |
+| No banner | Everything is enriched, or the status can't be loaded right now. | Nothing. |
+
+Failed records are counted in red next to the enrichment they failed, also while others are still pending.
 
 ## Sentiment enrichment
 
@@ -48,8 +63,8 @@ Sentiment classifies each text answer on a polarity scale and assigns a signed s
 Where you see it:
 
 - **Record detail drawer**, under the **AI enrichment** section, e.g. `Positive (0.82)`.
-- **Topics & Subtopics**, as a colored sentiment badge on each record card.
-- **Charts**, where you can group by **Sentiment** or chart the average **Sentiment Score**. Records that haven't been enriched yet fall into a **Not enriched** bucket.
+- **Topics & Subtopics** and the [Comment explorer](/unify-feedback/comment-explorer), as a colored sentiment badge on each record card.
+- **Charts**, where you can group by **Sentiment** or chart the average **Sentiment score**. Records that haven't been enriched yet fall into a **Not enriched** bucket.
 
 ## Emotion enrichment
 
@@ -84,21 +99,21 @@ Feedback often arrives in many languages, which makes it hard to read and analyz
 Every open-text answer is translated into your organization's configured target language and stored alongside the original:
 
 - The **translated text** is shown throughout Unify Feedback in place of the original, with a **Translated to {language}** chip. The original text is always available in the tooltip and in the record detail drawer.
-- In **Topics & Subtopics**, a **Comment language** toggle lets you switch between the original and the translated text.
+- In **Topics & Subtopics**, a language dropdown above the comments lets you switch between the original and the translated text.
 
 This means an analyst working in English can read, cluster, and chart feedback that was originally submitted in German, French, Spanish, and more, all consolidated into one comparable language.
 
 <Note>
   The target language is set at the service level for your organization. On
   Formbricks Cloud it is managed for you; self-hosted instances configure it in
-  the Hub service. See [Formbricks Hub](/unify-feedback/formbricks-hub).
+  the Hub service. See [Hub enrichment](/self-hosting/configuration/environment-variables#hub-enrichment).
 </Note>
 
 ### Consolidating the same option across languages
 
 For multiple-choice answers, Formbricks also carries a stable **Value ID**, the option's identifier from the source system (for example, a survey choice id). This lets charts group the **same option** together even when its label was captured in different languages or later edited, instead of splitting it into a separate category per localized label.
 
-When charting choice questions, group by **Value (Option)** rather than the raw text value to keep categories consolidated across languages.
+When charting choice questions, group by **Value (option)** rather than the raw text value to keep categories consolidated across languages.
 
 ## Using enrichment in charts
 
@@ -110,6 +125,5 @@ All enrichment fields are available in [Dashboards & Charts](/unify-feedback/das
 - Enrichment runs on the Formbricks Hub. No local AI provider configuration is required to read enrichment fields.
 
 <Note>
-  Unify Feedback is an enterprise feature. Enable it on Formbricks Cloud with a
-  paid plan, or self-host with a license.
+  Unify Feedback is part of the [Experience Suite](https://formbricks.com/pricing). You have it when your Cloud plan or your self-hosted license includes it.
 </Note>

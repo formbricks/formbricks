@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { logger } from "@formbricks/logger";
 import type { TWorkspace } from "@formbricks/types/workspace";
 import { FORMBRICKS_WORKSPACE_ID_COOKIE } from "@/lib/localStorage";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getWorkspaces } from "@/lib/workspace/service";
 import {
   TPostWorkspaceDeletionDestination,
@@ -61,7 +62,10 @@ export const resolvePostWorkspaceDeletionDestination = async (
     });
   } catch (error) {
     // "/" re-resolves a landing workspace on its own.
-    logger.error({ error, workspaceId, organizationId }, "Post-deletion destination resolution failed");
+    logger.error(
+      { err: loggableError(error), workspaceId, organizationId },
+      "Post-deletion destination resolution failed"
+    );
   }
 
   try {
@@ -69,7 +73,10 @@ export const resolvePostWorkspaceDeletionDestination = async (
     // fallback that means clearing it, rather than leaving it naming the workspace just deleted.
     await rememberActiveWorkspace(destination.workspaceId);
   } catch (error) {
-    logger.error({ error, workspaceId, organizationId }, "Post-deletion active workspace update failed");
+    logger.error(
+      { err: loggableError(error), workspaceId, organizationId },
+      "Post-deletion active workspace update failed"
+    );
   }
 
   return destination;

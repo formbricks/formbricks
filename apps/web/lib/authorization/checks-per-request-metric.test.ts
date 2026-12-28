@@ -56,7 +56,7 @@ const recordRequestWithChecks = async (
 
   const { recordAuthorizationCheckIssued, withAuthorizationSurface } = await import("./context");
 
-  await withAuthorizationSurface(surface, async () => {
+  await withAuthorizationSurface(surface, () => {
     for (let index = 0; index < checkCount; index += 1) recordAuthorizationCheckIssued();
   });
   await afterCallbacks[0]();

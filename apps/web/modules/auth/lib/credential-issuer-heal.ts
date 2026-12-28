@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { PASSWORD_SIGN_IN_PATH } from "./better-auth-paths";
 
@@ -50,6 +51,9 @@ export const healCredentialAccountIssuerBeforeHandler = async (ctx: AuthHookCont
       logger.warn({ path: ctx.path, count }, "Healed a credential Account row with a NULL issuer");
     }
   } catch (error) {
-    logger.error({ error, path: ctx.path }, "Could not heal a credential Account row with a NULL issuer");
+    logger.error(
+      { err: loggableError(error), path: ctx.path },
+      "Could not heal a credential Account row with a NULL issuer"
+    );
   }
 };

@@ -73,8 +73,11 @@ const ZEmbeddedDataName = z
   .refine((value) => value.trim().length > 0, "Name must not be blank")
   .refine(hasNoNullByte, `Name ${NULL_BYTE_MESSAGE}`);
 
-/** A `date` default is stored as a string, so pin it to ISO 8601 — either a date or a datetime. */
-const ZIsoDateOrDateTime = z.union([z.iso.date(), z.iso.datetime()]);
+/**
+ * A `date` default is stored as a string, so pin it to ISO 8601 — either a date or a datetime. The read
+ * side applies the same rule without zod (`./iso-date`); `iso-date.test.ts` keeps the two equal.
+ */
+export const ZIsoDateOrDateTime = z.union([z.iso.date(), z.iso.datetime()]);
 
 /** Runtime type each non-date `dataType` expects its default value to have. */
 const DEFAULT_VALUE_TYPE_BY_DATA_TYPE = {
@@ -323,7 +326,7 @@ export type TSurveyEmbeddedData = z.infer<typeof ZSurveyEmbeddedData>;
  * `TResolvableEmbeddedField`, plus `name`, plus the two addresses below — never the row's owning
  * survey, workspace or timestamps: this shape ships to public survey payloads, so anything extra
  * would be a leak rather than an unused field. A type-level assignability test in
- * embedded-data-resolver.test.ts keeps the two definitions in step.
+ * embedded-data-resolver.survey-fields.test.ts keeps the two definitions in step.
  *
  * **One shape for read and write** (ENG-3228). The survey write path accepts these same pairs, so
  * `id` and `key` have to survive the read or the editor could never hand a shared link back: a

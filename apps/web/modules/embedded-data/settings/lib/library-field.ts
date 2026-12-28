@@ -133,6 +133,7 @@ export const parseDefaultValueDraft = (
     case "date":
       return draft;
   }
+  throw new Error("Unhandled embedded data type", { cause: dataType satisfies never });
 };
 
 /** The inverse of {@link parseDefaultValueDraft}: what a control shows for a stored default. */

@@ -14,6 +14,7 @@ vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("
 const SURVEY_ID = "clsurvey0000000000000000a";
 const CONTACT_ID = "clcontact000000000000000a";
 const WORKFLOW_ID = "clworkflow00000000000000a";
+const DISTRIBUTION_ID = "cldistribution00000000000";
 
 const parse = (query: string | [string, string][]) =>
   parseV3SurveyInvitesListQuery(SURVEY_ID, new URLSearchParams(query));
@@ -55,6 +56,7 @@ describe("parseV3SurveyInvitesListQuery", () => {
       ["filter[status][in]", "opened"],
       ["filter[externalReference][in]", "crm-1"],
       ["filter[externalReference][in]", "crm-2"],
+      ["distributionId", DISTRIBUTION_ID],
       ["contactId", CONTACT_ID],
       ["workflowId", WORKFLOW_ID],
       ["filter[createdAt][gte]", "2026-01-01T00:00:00Z"],
@@ -68,6 +70,7 @@ describe("parseV3SurveyInvitesListQuery", () => {
       surveyId: SURVEY_ID,
       statuses: ["opened", "started"],
       externalReferences: ["crm-1", "crm-2"],
+      distributionId: DISTRIBUTION_ID,
       contactId: CONTACT_ID,
       workflowId: WORKFLOW_ID,
       createdAtGte: new Date("2026-01-01T00:00:00Z"),
@@ -126,6 +129,7 @@ describe("parseV3SurveyInvitesListQuery", () => {
     ["limit=251", "limit"],
     ["limit=ten", "limit"],
     ["filter[status][in]=pending", "filter[status][in].0"],
+    ["distributionId=not-a-cuid", "distributionId"],
     ["contactId=not-a-cuid", "contactId"],
     ["workflowId=not-a-cuid", "workflowId"],
     ["filter[createdAt][gte]=yesterday", "filter[createdAt][gte]"],

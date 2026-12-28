@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
  * Backwards compatibility layer for the environment → workspace rename in API v1 responses.
@@ -58,7 +59,7 @@ export const addLegacyEnvironmentIdBestEffort = async <T extends { workspaceId: 
     return await addLegacyEnvironmentId(entity);
   } catch (error) {
     logger.error(
-      { error, workspaceId: entity.workspaceId },
+      { error: loggableError(error), workspaceId: entity.workspaceId },
       "Failed to resolve legacy environmentId for a committed write"
     );
     return entity;

@@ -49,9 +49,12 @@
             "platform/features/user-management/organizations-and-roles",
             "platform/features/user-management/teams-and-roles",
             "platform/features/user-management/invite-members",
-            "platform/features/user-management/two-factor-auth"
+            "platform/features/user-management/two-factor-auth",
+            "platform/features/user-management/account-settings",
+            "platform/features/user-management/usage"
           ]
         },
+        "platform/features/data-retention",
         "platform/features/styling-theme",
         "platform/features/email-branding"
       ]

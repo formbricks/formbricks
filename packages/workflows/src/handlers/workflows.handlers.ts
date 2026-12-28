@@ -1,3 +1,4 @@
+import { loggableError } from "@formbricks/logger/loggable-error";
 import {
   summarizeWorkflowDefinition,
   summarizeWorkflowDefinitionOptions,
@@ -85,7 +86,10 @@ const recordSecretHeaderChangesSafely = async (
   try {
     await ctx.recordSecretHeaderChanges({ ...scope, changes });
   } catch (error) {
-    ctx.logger.error({ error, workflowId: scope.workflowId }, "Failed to record workflow secret audit");
+    ctx.logger.error(
+      { ...loggableError(error), workflowId: scope.workflowId },
+      "Failed to record workflow secret audit"
+    );
   }
 };
 
@@ -106,7 +110,10 @@ const deleteUnreferencedSecretsSafely = async (
       referencedSecretIds: collectWorkflowSecretIds(definition),
     });
   } catch (error) {
-    ctx.logger.warn({ error, workflowId: row.id }, "Failed to delete unreferenced workflow secrets");
+    ctx.logger.warn(
+      { ...loggableError(error), workflowId: row.id },
+      "Failed to delete unreferenced workflow secrets"
+    );
   }
 };
 
@@ -147,7 +154,7 @@ const recordAnalyticsSafely = async (
   try {
     await ctx.recordAnalytics?.(detail);
   } catch (error) {
-    ctx.logger.error({ error }, "Failed to record workflow analytics detail");
+    ctx.logger.error(loggableError(error), "Failed to record workflow analytics detail");
   }
 };
 

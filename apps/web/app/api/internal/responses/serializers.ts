@@ -4,8 +4,9 @@ import type { TTag } from "@formbricks/types/tags";
 type TJsonTag = Omit<TTag, "createdAt" | "updatedAt"> & { createdAt: string; updatedAt: string };
 
 /**
- * A response as the response card renders it: its answers, metadata, tags, screened-in quotas and what the
- * respondent was not shown. Timestamps travel as ISO strings; the card's API client revives them.
+ * A response as the response card renders it: its answers, metadata, tags, screened-in quotas, what the
+ * respondent was not shown and the distribution it came through. Timestamps travel as ISO strings; the card's
+ * API client revives them.
  */
 export type TResponseCardResource = Omit<TResponseWithQuotas, "createdAt" | "updatedAt" | "tags"> & {
   createdAt: string;
@@ -42,6 +43,7 @@ export const serializeResponseCard = (response: TResponseWithQuotas): TResponseC
   quotas: response.quotas?.map((quota) => ({ id: quota.id, name: quota.name })),
   notShown: response.notShown,
   inviteId: response.inviteId,
+  distribution: response.distribution,
 });
 
 /** A tag on a response. */

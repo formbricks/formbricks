@@ -274,6 +274,7 @@ describe("instrumentation-jobs", () => {
     expect(mockProcessTwoFactorSessionRevocationJob).toHaveBeenCalledWith(revocation, revocationContext);
 
     const historicalImport = {
+      configRevision: "a".repeat(64),
       feedbackSourceId: "fs_123",
       surveyId: "survey_123",
       workspaceId: "ws_123",
@@ -371,7 +372,10 @@ describe("instrumentation-jobs", () => {
     const { registerJobsWorker } = await import("./instrumentation-jobs");
 
     await expect(registerJobsWorker()).rejects.toThrow("startup failed");
-    expect(mockError).toHaveBeenCalledWith({ err: startupError }, "BullMQ worker registration failed");
+    expect(mockError).toHaveBeenCalledWith(
+      { err: { errName: "Error", errStack: expect.any(String) } },
+      "BullMQ worker registration failed"
+    );
     expect(mockWarn).toHaveBeenCalledWith(
       { retryDelayMs: 30_000 },
       "BullMQ worker registration retry scheduled"
@@ -461,7 +465,7 @@ describe("instrumentation-jobs", () => {
 
     expect(mockStartJobsRuntime).toHaveBeenCalledTimes(2);
     expect(mockError).toHaveBeenCalledWith(
-      { err: expect.any(Error) },
+      { err: { errName: "Error", errStack: expect.any(String) } },
       "BullMQ worker test reset close failed"
     );
   });

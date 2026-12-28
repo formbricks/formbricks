@@ -104,7 +104,7 @@ async function getIsV3QuotasEnabled(workspaceId: string, organizationId: string 
 /**
  * ENG-3641: survey CSS through the shared custom CSS service. The merged document carries the stored
  * source when the patch omits `customCss`, so an unrelated patch is `unchanged` — no plan check, no
- * processing, no write — and only a real addition or edit needs Scale and spends the caller's custom
+ * processing, no write — and only a real addition or edit needs plan access and spends the caller's custom
  * CSS budget. Removal needs neither.
  */
 export async function resolveV3SurveyPatchCustomCss(
@@ -219,5 +219,5 @@ export async function reconcilePersistedV3SurveyPatch({
     throw new ResourceNotFoundError("Survey", survey.id);
   }
 
-  return transformPrismaSurvey<TSurvey>(reconciledSurvey);
+  return transformPrismaSurvey(reconciledSurvey);
 }

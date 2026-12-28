@@ -1,4 +1,5 @@
 import { mockSurvey } from "@/app/api/(internal)/pipeline/lib/__mocks__/survey-follow-up.mock";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 
 export const SAVED_SURVEY_ID = "clsurvey11111111111111111";
@@ -33,7 +34,7 @@ export const buildSavedSurvey = (overrides: Partial<TSurvey> = {}): TSurvey => (
       elements: [
         {
           id: "feedback",
-          type: "openText",
+          type: TSurveyElementTypeEnum.OpenText,
           headline: { default: "What do you think?" },
           required: true,
           inputType: "text",

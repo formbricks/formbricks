@@ -14,6 +14,7 @@ import {
   recallToHeadline,
   replaceRecallInfoWithUnderline,
 } from "@/lib/utils/recall";
+import { createReservedFieldLabeler } from "@/modules/embedded-data/lib/field-display";
 import { FallbackInput } from "@/modules/survey/components/element-form-input/components/fallback-input";
 import { RecallItemSelect } from "@/modules/survey/components/element-form-input/components/recall-item-select";
 import {
@@ -59,7 +60,9 @@ export const RecallWrapper = ({
   const [showRecallItemSelect, setShowRecallItemSelect] = useState(false);
   const [showFallbackInput, setShowFallbackInput] = useState(false);
   const [recallItems, setRecallItems] = useState<TSurveyRecallItem[]>(
-    value?.includes("#recall:") ? getRecallItems(value, localSurvey, usedLanguageCode) : []
+    value?.includes("#recall:")
+      ? getRecallItems(value, localSurvey, usedLanguageCode, createReservedFieldLabeler(t))
+      : []
   );
   const [fallbacks, setFallbacks] = useState<{ [id: string]: string }>(
     value?.includes("/fallback:") ? getFallbackValues(value) : {}
@@ -75,10 +78,15 @@ export const RecallWrapper = ({
   // Update recall items when value changes
   useEffect(() => {
     if (value?.includes("#recall:")) {
-      const newRecallItems = getRecallItems(value, localSurvey, usedLanguageCode);
+      const newRecallItems = getRecallItems(
+        value,
+        localSurvey,
+        usedLanguageCode,
+        createReservedFieldLabeler(t)
+      );
       setRecallItems(newRecallItems);
     }
-  }, [value, localSurvey, usedLanguageCode]);
+  }, [value, localSurvey, usedLanguageCode, t]);
 
   const checkForRecallSymbol = useCallback((str: string) => {
     // Get cursor position by finding last character
@@ -94,7 +102,13 @@ export const RecallWrapper = ({
         [usedLanguageCode]: newVal,
       };
 
-      const val = recallToHeadline(updatedText, localSurvey, false, usedLanguageCode)[usedLanguageCode];
+      const val = recallToHeadline(
+        updatedText,
+        localSurvey,
+        false,
+        usedLanguageCode,
+        createReservedFieldLabeler(t)
+      )[usedLanguageCode];
 
       setInternalValue(newVal);
 
@@ -104,7 +118,16 @@ export const RecallWrapper = ({
 
       onChange(newVal, recallItems, fallbacks);
     },
-    [checkForRecallSymbol, isRecallAllowed, localSurvey, onChange, recallItems, fallbacks, usedLanguageCode]
+    [
+      checkForRecallSymbol,
+      isRecallAllowed,
+      localSurvey,
+      onChange,
+      recallItems,
+      fallbacks,
+      usedLanguageCode,
+      t,
+    ]
   );
 
   const addRecallItem = useCallback(
@@ -187,14 +210,16 @@ export const RecallWrapper = ({
     [fallbacks, internalValue, onChange, recallItems]
   );
 
-  useEffect(() => {
-    const renderedHeadline = recallToHeadline(
-      { [usedLanguageCode]: internalValue },
-      localSurvey,
-      false,
-      usedLanguageCode
-    )[usedLanguageCode];
+  // The input and its highlight layer must use the same labels when matching chips.
+  const renderedHeadline = recallToHeadline(
+    { [usedLanguageCode]: internalValue },
+    localSurvey,
+    false,
+    usedLanguageCode,
+    createReservedFieldLabeler(t)
+  )[usedLanguageCode];
 
+  useEffect(() => {
     filterRecallItems(renderedHeadline);
 
     setRenderedText(
@@ -215,13 +240,13 @@ export const RecallWrapper = ({
         )
       )
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-render only on text/recall changes; `filterRecallItems` mutates internalValue/recallItems and would loop, localSurvey/usedLanguageCode are captured via those
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-render only on text/recall changes; `filterRecallItems` mutates internalValue/recallItems and would loop, the translated labels refresh with recallItems
   }, [internalValue, recallItems]);
 
   return (
     <div className="relative">
       {render({
-        value: internalValue,
+        value: renderedHeadline,
         onChange: handleInputChange,
         highlightedJSX: renderedText,
         isRecallSelectVisible: showRecallItemSelect,

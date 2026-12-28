@@ -381,6 +381,8 @@ function getImmutableElementIdIssues(
 const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
   question_code_changed: "immutable_question_code",
   answer_code_changed: "immutable_answer_code",
+  // A field code is the question code of one form field.
+  field_code_changed: "immutable_question_code",
   question_type_changed: "immutable_question_type",
   option_text_changed: "immutable_option_text",
   option_text_emptied: "immutable_option_text",
@@ -396,7 +398,7 @@ const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
  * moved elements, and it covers codes, question types and option text, not just element ids.
  */
 export function getPublishedLockIssues(
-  currentDocument: TV3SurveyDocument,
+  currentDocument: TV3SurveyDocument & Pick<TInternalSurvey, "highestQuestionNumber">,
   patchedDocument: TV3SurveyDocument,
   unlockedOptionTexts: readonly TUnlockedOptionText[] = [],
   allowedLanguageCodes?: readonly string[],
@@ -817,7 +819,7 @@ export function prepareV3SurveyPatchInput(
   }
 
   const publishedLockIssues = getPublishedLockIssues(
-    currentDocument.document,
+    { ...currentDocument.document, highestQuestionNumber: survey.highestQuestionNumber },
     patchedDocument,
     unlockedOptionTexts,
     allowedLanguageCodes,

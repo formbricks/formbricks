@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import {
   asSafeMediaUrl,
   checkForLoomUrl,
@@ -268,19 +268,24 @@ describe("extractYoutubeId — stored-value denial of service (ENG-2789)", () =>
   // The pattern list this replaced used `youtube\\.com.*v=(…)`, whose `.*` backtracks once per
   // `youtube.com`. `ZStorageUrl` is an unbounded `z.string()`, so a value this long persists and
   // reaches the RESPONDENT renderer, where `element-media.tsx` converts it twice per render.
-  test("a long repeated-host URL resolves fast instead of blocking the thread", () => {
-    const stored = `https://youtube.com/${"youtube.com/".repeat(25_600)}`; // 307,220 characters
+  test("a long repeated-host URL is scanned once instead of blocking the thread", () => {
+    const stored = `https://youtube.com/${"youtube.com/".repeat(1_000)}`;
 
-    const startedAt = performance.now();
-    const result = convertToEmbedUrl(stored);
-    const elapsedMs = performance.now() - startedAt;
+    const startsWith = vi.spyOn(String.prototype, "startsWith");
+    let result: string | undefined;
+    let looks: number;
+    try {
+      result = convertToEmbedUrl(stored);
+      looks = startsWith.mock.calls.length;
+    } finally {
+      startsWith.mockRestore();
+    }
 
     expect(result).toBeUndefined();
-    // Budget chosen from measurements, not a round number: the scan costs 6ms uninstrumented but
-    // ~330ms under the coverage run CI uses, which slows tight character loops far more than it
-    // slows a native regex. The pattern this replaced takes ~3300ms on the same input either way,
-    // so 2000ms sits above the instrumented pass and below the regression it guards against.
-    expect(elapsedMs).toBeLessThan(2000);
+    // Each of the two markers (`v=`, `embed/`) is looked for once at each position after the first host.
+    // From every host instead, as the old pattern did, it would be 1,000 times as often.
+    expect(looks).toBeGreaterThan(stored.length);
+    expect(looks).toBeLessThanOrEqual(2 * stored.length);
   });
 
   // Greedy `.*` took the LAST marker on the line and backtracked to an earlier one when the last

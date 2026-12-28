@@ -94,8 +94,7 @@ async function authorizeOrganizationAction(
   }
 
   const log = logger.withContext({ requestId, organizationId });
-  const forbidden = () =>
-    problemForbidden(requestId, "You are not authorized to access this resource", instance);
+  const forbidden = () => problemForbidden(requestId, undefined, instance);
 
   let actor: TAuthorizationActor;
   let action: TOrganizationAction;

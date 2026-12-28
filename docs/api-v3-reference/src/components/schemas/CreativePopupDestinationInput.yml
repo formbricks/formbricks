@@ -1,0 +1,17 @@
+type: object
+description: >-
+  Open a Pop-up. Only a feedback button or a banner can open one; it must be a Pop-up of the creative's
+  workspace, not archived and not the creative itself (**422** otherwise). A press always opens it,
+  whatever its own show rules say.
+required:
+  - type
+  - popupId
+properties:
+  type:
+    type: string
+    enum:
+      - popup
+  popupId:
+    type: string
+    format: cuid2
+additionalProperties: false

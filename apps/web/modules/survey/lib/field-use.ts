@@ -2,8 +2,9 @@ import { getIngestedEmbeddedFields } from "@formbricks/types/embedded-data-field
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
 import { TI18nString } from "@formbricks/types/i18n";
 import { TSurveyBlock, TSurveyBlockLogic, TSurveyBlockLogicAction } from "@formbricks/types/surveys/blocks";
-import { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { expressionReferences } from "@formbricks/types/surveys/expressions";
+import { getConditionFieldId } from "@formbricks/types/surveys/form-fields";
 import {
   TConditionGroup,
   TLeftOperand,
@@ -33,10 +34,20 @@ export const isUsedInLeftOperand = (
 ): boolean => leftOperand.type === type && leftOperand.value === id;
 
 export const isUsedInRightOperand = (
-  rightOperand: TRightOperand,
+  rightOperand: TRightOperand | undefined,
   type: "element" | "hiddenField" | "variable" | "reserved",
   id: string
-): boolean => rightOperand.type === type && rightOperand.value === id;
+): boolean => rightOperand?.type === type && rightOperand.value === id;
+
+/** Whether a condition tests this form field of this Form fields element. */
+export const isFormFieldCondition = (
+  { leftOperand }: TSingleCondition,
+  elementId: string,
+  fieldId: string
+): boolean =>
+  leftOperand.type === "element" &&
+  leftOperand.value === elementId &&
+  getConditionFieldId(leftOperand.meta) === fieldId;
 
 /**
  * The first element whose show-if, or whose block's show-if, matches `isUsedInGroup`, or -1
@@ -158,9 +169,17 @@ const checkEndingCardsForRecall = (endings: TSurveyEndings | undefined, recallPa
   });
 };
 
+/** Where the text of a question, a form field path or an Embedded Data field is recalled. */
 export const isUsedInRecall = (survey: TSurvey, id: string): number => {
-  const recallPattern = `#recall:${id}/fallback:`;
+  const inId = findRecallPattern(survey, `#recall:${id}/fallback:`);
+  // A form is recalled one field at a time (`<element id>.<field id>`), so its own id is looked up as a prefix.
+  const isForm = getElementsFromBlocks(survey.blocks).some(
+    (element) => element.id === id && element.type === TSurveyElementTypeEnum.FormFields
+  );
+  return inId === -1 && isForm ? findRecallPattern(survey, `#recall:${id}.`) : inId;
+};
 
+const findRecallPattern = (survey: TSurvey, recallPattern: string): number => {
   // Check welcome card
   if (checkWelcomeCardForRecall(survey.welcomeCard, recallPattern)) {
     return -2; // Special index for welcome card
@@ -217,7 +236,7 @@ const findFieldUse = (
     }
 
     return (
-      (condition.rightOperand && isUsedInRightOperand(condition.rightOperand, type, id)) ||
+      isUsedInRightOperand(condition.rightOperand, type, id) ||
       isUsedInLeftOperand(condition.leftOperand, type, id)
     );
   };
@@ -248,6 +267,22 @@ const findFieldUse = (
         "showIf",
         findElementIndexByShowIf(survey, (group) => isUsedInCondition(group))
       )
+  );
+};
+
+/** Where a rule, a rule before the first question or a show-if tests one form field. */
+export const findFormFieldUse = (survey: TSurvey, elementId: string, fieldId: string): TUse | null => {
+  const isUsedInCondition = (condition: TSingleCondition | TConditionGroup): boolean =>
+    isConditionGroup(condition)
+      ? condition.conditions.some(isUsedInCondition)
+      : isFormFieldCondition(condition, elementId, fieldId);
+  const isUsedInRule = (rule: TSurveyBlockLogic): boolean => isUsedInCondition(rule.conditions);
+
+  return firstUse(
+    firstUse(usageAt("logic", findElementIndexByBlockLogic(survey, isUsedInRule)), () =>
+      startLogicUse(survey, isUsedInRule)
+    ),
+    () => usageAt("showIf", findElementIndexByShowIf(survey, isUsedInCondition))
   );
 };
 

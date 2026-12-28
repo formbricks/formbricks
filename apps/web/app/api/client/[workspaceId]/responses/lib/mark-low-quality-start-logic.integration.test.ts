@@ -18,12 +18,12 @@ import { resetDb } from "@/integration/reset-db";
  * integrations), the inline Hub drain and the audit log are stubbed; the routes and the database are
  * real.
  */
-vi.mock("@/app/lib/pipelines", () => ({ sendToPipeline: vi.fn(async () => undefined) }));
+vi.mock("@/app/lib/pipelines", () => ({ sendToPipeline: vi.fn(() => Promise.resolve()) }));
 vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({
-  drainDeletionCleanups: vi.fn(async () => ({ done: 0, again: 0, failed: 0 })),
+  drainDeletionCleanups: vi.fn(() => Promise.resolve({ done: 0, again: 0, failed: 0 })),
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
-  queueAuditEvent: vi.fn(async () => undefined),
+  queueAuditEvent: vi.fn(() => Promise.resolve()),
 }));
 
 beforeEach(async () => {

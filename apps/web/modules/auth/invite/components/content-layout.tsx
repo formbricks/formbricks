@@ -4,14 +4,18 @@ interface ContentLayoutProps {
   children?: React.ReactNode;
 }
 
+/**
+ * What an invite screen says and offers, inside the auth card. The page renders the card (`FormWrapper`)
+ * around it: that is a server component, and the accept step that also uses this one runs in the browser.
+ */
 export const ContentLayout = ({ headline, description, children }: Readonly<ContentLayoutProps>) => {
   return (
-    <div className="flex min-h-dvh w-full items-center justify-center bg-auth-backdrop px-4 py-8">
-      <main className="flex w-full max-w-md flex-col gap-6 text-center text-slate-700 sm:gap-7">
-        <h1 className="text-2xl font-bold text-balance sm:text-3xl">{headline}</h1>
-        <p className="text-lg text-pretty sm:text-2xl">{description}</p>
-        <div className="flex flex-wrap justify-center gap-3 text-xs sm:gap-5">{children}</div>
-      </main>
-    </div>
+    <>
+      <h1 className="mb-4 text-center text-lg leading-7 font-semibold text-balance text-slate-900">
+        {headline}
+      </h1>
+      <p className="text-center text-sm text-pretty text-slate-700">{description}</p>
+      {children && <div className="mt-6 space-y-2">{children}</div>}
+    </>
   );
 };

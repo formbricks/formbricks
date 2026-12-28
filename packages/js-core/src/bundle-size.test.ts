@@ -36,16 +36,38 @@ import { build } from "vite";
  * Raised from 21 700 for ENG-3777 (~21.72 KB): the stored config is parsed once and written only when it
  * changed, the user state's 60 s expiry tick is kept in memory and written on `pagehide`, and logout
  * forces its write (~81 B).
+ * Unchanged by Pop-ups (ADR 0108; ~21.75 KB): the old script gains only the rule that skips a creative
+ * whose type, Destination kind or way of opening a survey it doesn't know (~35 B), never the Pop-up's
+ * drawing code (checked below).
  */
 const JS_CORE_MAX_GZIP_BYTES = 21_750;
 
 /**
  * The creatives renderer on its own: `resolve`, `render` and their helpers (about 6 KB gz).
  * Raised from 6 000 for the ENG-3926 evaluator it shares with surveys (~0.3 KB; ~6.15 KB).
+ * Raised from 6 250 for Pop-ups (~9.8 KB; at most 10 250 for the project): `renderPopup` with its
+ * stylesheet, focus handling and survey slot, `resolvePopups` and `loadPopupImages` (~3.5 KB). Only the web
+ * shell and the editor preview carry them.
+ * Raised to 10 200 for creatives that open a Pop-up (~10.1 KB, still within the project's 10 250):
+ * `resolvePopupOpeners`, which decides which of them show and whether their Pop-up can open (~0.3 KB).
+ * Only the web shell carries it; the old script gains nothing (checked above).
+ * Raised to the project's 10 250 by the first QA round's fixes (~10.24 KB).
+ *
+ * Re-scoped to the creatives code every page loads (~7.13 KB), lowered to 7 200 (same 40 B margin, to the
+ * next 100). The project's 10 250 was set while the Pop-up's drawing code (`renderPopup` with its
+ * stylesheet and focus handling, and `loadPopupImages`) came with every page's script. Since ADR 0110 it
+ * loads from `web-popup.js` only on a page that shows a Pop-up, and the web shell's size test holds that
+ * file to its own budget. So this measures the renderer without those two modules, and the project's
+ * 10 250 still caps it.
+ * Raised to 7 300 by the Pop-up UX review (~7.26 KB with main merged, same margin, to the next 100):
+ * `resolvePopups` names why it leaves each Pop-up out, for the debug panel (~130 B).
  */
-const CREATIVES_MAX_GZIP_BYTES = 6_250;
+const CREATIVES_MAX_GZIP_BYTES = 7_300;
 
-const gzippedSize = async (entry: string): Promise<number> => {
+/** The Pop-up's drawing code, which loads on its own (ADR 0110): left out of the renderer's budget. */
+const POPUP_DRAWING_MODULES = /[/\\]popup-(?:render|images)(?:\.ts)?$/;
+
+const buildBundle = async (entry: string, external?: RegExp): Promise<string> => {
   const output = await build({
     configFile: false,
     logLevel: "silent",
@@ -53,14 +75,15 @@ const gzippedSize = async (entry: string): Promise<number> => {
     build: {
       write: false,
       lib: { entry, name: "bundle", formats: ["umd"], fileName: "bundle" },
-      rollupOptions: { output: { inlineDynamicImports: true } },
+      rollupOptions: { external, output: { inlineDynamicImports: true } },
     },
   });
   const [result] = Array.isArray(output) ? output : [output];
   if (!("output" in result)) throw new Error("expected a finished build, not a watcher");
-  const code = result.output.map((chunk) => (chunk.type === "chunk" ? chunk.code : "")).join("");
-  return gzipSync(code).length;
+  return result.output.map((chunk) => (chunk.type === "chunk" ? chunk.code : "")).join("");
 };
+
+const gzippedSize = async (entry: string): Promise<number> => gzipSync(await buildBundle(entry)).length;
 
 describe("bundle size", () => {
   test("js-core stays within its budget", async () => {
@@ -69,8 +92,19 @@ describe("bundle size", () => {
     );
   }, 60_000);
 
-  test("the creatives renderer stays within its budget", async () => {
+  test("js-core carries none of the Pop-up's drawing code (ADR 0108)", async () => {
+    const code = await buildBundle(resolve(import.meta.dirname, "index.ts"));
+
+    // The Pop-up's stylesheet names its root class; the old script draws no Pop-up.
+    expect(code).not.toContain("fb-creative-popup");
+  }, 60_000);
+
+  test("the creatives renderer every page loads stays within its budget", async () => {
     const creativesEntry = resolve(import.meta.dirname, "../../creatives/src/index.ts");
-    expect(await gzippedSize(creativesEntry)).toBeLessThanOrEqual(CREATIVES_MAX_GZIP_BYTES);
+    const code = await buildBundle(creativesEntry, POPUP_DRAWING_MODULES);
+
+    // The drawing code really is left out, so the budget can't silently measure it again.
+    expect(code).not.toContain("fb-creative-popup-fade");
+    expect(gzipSync(code).length).toBeLessThanOrEqual(CREATIVES_MAX_GZIP_BYTES);
   }, 60_000);
 });

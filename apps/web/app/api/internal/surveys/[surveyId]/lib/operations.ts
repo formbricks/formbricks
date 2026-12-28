@@ -193,6 +193,7 @@ const writeOptions = async ({ userId, organizationId }: TSaveScope) => ({
   actor: { type: "user", id: userId } as const,
   customCssPrincipal: userId,
   targetingActor: await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
+  keepsSurveyLinkSettings: true,
 });
 
 /**
@@ -280,7 +281,10 @@ export async function saveSurveyOperation({
     if (scope instanceof Response) return scope;
     const { userId, organizationId, oldSurvey } = scope;
 
-    const saved = await updateSurvey(body, { ...(await writeOptions(scope)), unlockedOptionTexts });
+    const saved = await updateSurvey(body, {
+      ...(await writeOptions(scope)),
+      unlockedOptionTexts,
+    });
     if (context.auditLog) {
       context.auditLog.oldObject = oldSurvey;
       context.auditLog.newObject = saved;

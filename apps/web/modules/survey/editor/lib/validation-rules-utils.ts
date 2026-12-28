@@ -226,9 +226,19 @@ export const describeRelativeDateRule = (
     : sentence;
 };
 
+/** Whether an element's rules follow an input type: free text, and one field of a Form fields question. */
+export const hasInputTypeRules = (elementType: TSurveyElementTypeEnum): boolean =>
+  elementType === TSurveyElementTypeEnum.OpenText || elementType === TSurveyElementTypeEnum.FormFields;
+
+/** The rules an input type allows: a rule about length means nothing for a number, and so on. */
+export const filterRulesForInputType = (
+  rules: TValidationRule[],
+  inputType: TSurveyOpenTextElementInputType
+): TValidationRule[] => rules.filter((rule) => RULES_BY_INPUT_TYPE[inputType].includes(rule.type));
+
 /**
  * Get available rule types for an element type, excluding already added rules
- * For OpenText elements, filters rules based on inputType
+ * For OpenText elements and form fields, filters rules based on inputType
  * For Address/ContactInfo elements, filters rules based on field
  */
 export const getAvailableRuleTypes = (
@@ -239,8 +249,8 @@ export const getAvailableRuleTypes = (
 ): TValidationRuleType[] => {
   const elementTypeKey = elementType.toString();
 
-  // For OpenText, use input-type-based filtering
-  if (elementType === TSurveyElementTypeEnum.OpenText && inputType) {
+  // For OpenText and a form field, use input-type-based filtering
+  if (hasInputTypeRules(elementType) && inputType) {
     const applicable = RULES_BY_INPUT_TYPE[inputType] ?? [];
     const existingTypes = new Set(existingRules.map((r) => r.type));
     return applicable.filter((ruleType) => !existingTypes.has(ruleType));
@@ -328,9 +338,19 @@ const createMinParams = (value?: number | string, defaultValue = 0) => ({
   min: Number(value) || defaultValue,
 });
 
-const createMaxParams = (value?: number | string, defaultValue = 100) => ({
-  max: Number(value) || defaultValue,
-});
+const createMaxParams = (
+  ruleType: TValidationRuleType,
+  value?: number | string
+): TValidationRule["params"] => {
+  const max = Number(value);
+  const defaultValue = ruleType === "maxSelections" || ruleType === "maxRanked" ? 3 : 100;
+  if (ruleType === "maxRanked") {
+    // A cleared field has no maximum. Keep zero and fractions for the inline warning.
+    if (value === "") return {};
+    return { max: Number.isFinite(max) ? max : defaultValue };
+  }
+  return { max: max || defaultValue };
+};
 
 const createDateParams = (value?: number | string) => ({
   date: value === undefined || value === null ? "" : String(value),
@@ -408,8 +428,7 @@ export const createRuleParams = (
     ruleType === "maxSelections" ||
     ruleType === "maxRanked"
   ) {
-    const defaultValue = ruleType === "maxSelections" || ruleType === "maxRanked" ? 3 : 100;
-    return createMaxParams(value, defaultValue);
+    return createMaxParams(ruleType, value);
   }
 
   // Rules that use date params
@@ -461,4 +480,5 @@ export const getMaxRankedRuleMessage = (
     case "aboveOptionCount":
       return t("workspace.surveys.edit.validation.max_ranked_above_option_count", { count: optionCount });
   }
+  throw new Error("Unhandled max ranked issue", { cause: found.issue satisfies never });
 };

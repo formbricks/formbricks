@@ -81,7 +81,7 @@ Three things have to exist, in this order. Skipping the first is the most common
   </Step>
 
   <Step title="Connect a Feedback Source">
-    A source is what turns incoming data into records. Go to **Analyze → Feedback Data → Feedback Sources** and click
+    A source is what turns incoming data into records. Go to **Analyze → Feedback data → Feedback sources** and click
     **Add feedback source**.
 
     <Frame>
@@ -104,28 +104,29 @@ Three things have to exist, in this order. Skipping the first is the most common
   </Step>
 </Steps>
 
-Once a source is live, the Feedback Sources page tells you which dataset it writes into. Several sources can feed the
+Once a source is live, the Feedback sources page tells you which dataset it writes into. Several sources can feed the
 same dataset - that is the point.
 
 <Frame>
   <img
     src="/images/unify-feedback/dashboards-charts/feedback-sources.webp"
-    alt="Feedback Sources list with two survey connectors, both live-syncing into the Voice of Customer dataset"
+    alt="Feedback sources list with two survey connectors, both live-syncing into the Voice of Customer dataset"
   />
 </Frame>
 
 ## Use case 1: An NPS program you can read at a glance
 
-The most common starting point. Create a survey from the **NPS Survey** template (**Surveys → New Survey**, search
+The most common starting point. Create a survey from the **NPS survey** template (**Surveys → New survey**, search
 for "NPS"), activate it, collect some responses, and connect it as a source using the steps above.
 
-Now open **Analyze → Analysis → Charts** and click **Create chart**. You can describe the chart in natural language
-or build it by hand; the three charts below are built by hand so you can see exactly which controls do what.
+Now open **Analyze → Analysis → Charts** and click **New chart**. You can describe the chart in natural language,
+start from a ready-made metric, or choose **Blank chart** to build it by hand. The three charts below are built by hand
+so you can see exactly which controls do what.
 
 <Frame>
   <img
     src="/images/unify-feedback/dashboards-charts/create-chart.webp"
-    alt="Create chart dialog with the AI prompt box and the five chart types"
+    alt="Create chart dialog with four ready-made NPS and CSAT charts, Blank chart and Describe it"
   />
 </Frame>
 
@@ -138,34 +139,36 @@ or build it by hand; the three charts below are built by hand so you can see exa
 
 Your headline number. One value, no dimensions.
 
-- **Chart type:** Big Number
+- **Chart type:** Big number
 - **Measure:** `NPS: Score`
 
 <Frame>
   <img
     src="/images/unify-feedback/dashboards-charts/chart-overall-nps.webp"
-    alt="Big Number chart showing an overall NPS score of 25.83"
+    alt="Big number chart showing an overall NPS score of 14"
   />
 </Frame>
 
 `NPS: Score` is the standard calculation - `((promoters − detractors) / NPS responses) × 100` - so the number is
 comparable to whatever your team quotes today.
 
+To check the values behind any chart, switch from **Chart** to **Data** above the preview.
+
 ### Chart 2: NPS over time
 
 A single score tells you where you are. The trend tells you whether what you did last quarter worked.
 
-- **Chart type:** Line Chart
+- **Chart type:** Area / line, with **Display as** set to **Line**
 - **Measure:** `NPS: Score`
 - **Add time-based grouping:** on
-  - **Field:** Collected At
+  - **Field:** Collected at
   - **Granularity:** Month
-  - **Date Range:** This year
+  - **Date range:** This year
 
 <Frame>
   <img
     src="/images/unify-feedback/dashboards-charts/chart-nps-over-time.webp"
-    alt="Line chart of NPS: Score by month, rising from below zero in January to the mid-fifties in August"
+    alt="Line chart of NPS: Score by month, rising from below zero in January to 40 in November"
   />
 </Frame>
 
@@ -179,20 +182,20 @@ A single score tells you where you are. The trend tells you whether what you did
 The score hides the shape of your base. A ten-point NPS made of loud promoters and loud detractors is a different
 business problem from one made of shrugs.
 
-- **Chart type:** Bar Chart
+- **Chart type:** Bar
 - **Measures:** `NPS: Promoters`, `NPS: Passives`, `NPS: Detractors`
 
 <Frame>
   <img
     src="/images/unify-feedback/dashboards-charts/chart-promoters.webp"
-    alt="Bar chart comparing 113 promoters, 76 passives and 51 detractors"
+    alt="Bar chart comparing 112 promoters, 50 passives and 78 detractors"
   />
 </Frame>
 
 ### Put them on a dashboard
 
-Go to **Analyze → Analysis → Dashboards**, click **Create dashboard**, then **Add charts** and pick the three charts
-you just built. Drag and resize the widgets into the layout you want; a dashboard-level **Date range** filter sits
+Go to **Analyze → Analysis → Overview**, click **New dashboard** and give it a name. Then edit the dashboard, select
+**Add → Chart** and pick the three charts you just built. Drag and resize the widgets into the layout you want; a dashboard-level **Date range** filter sits
 above the grid.
 
 <Frame>
@@ -208,10 +211,10 @@ The NPS template asks a follow-up question - "can you describe the reason(s) for
 land as `text` records. Enrichment scores each one for sentiment as it arrives, so you can chart the *reasons*
 without reading them all.
 
-- **Chart type:** Pie Chart
-- **Measure:** `Responses`
+- **Chart type:** Pie
+- **Measure:** `Feedback Records`
 - **Filter data:** `Question` equals your follow-up question
-- **Group data → Group By:** `Sentiment`
+- **Group data → Group by:** `Sentiment`
 
 <Frame>
   <img
@@ -223,7 +226,7 @@ without reading them all.
 The filter matters. Without it the chart also counts the NPS number records, which have no sentiment, and roughly
 half of your pie becomes a "Not enriched" slice.
 
-From here, open **Analyze → Feedback Data → Feedback Records**, filter to the negative comments and read the
+From here, open **Analyze → Feedback data → Feedback Records**, filter to the negative comments and read the
 verbatims behind the slice. See [Enrichment](/unify-feedback/enrichment) for what else is scored.
 
 ## Use case 3: One dashboard across surveys
@@ -232,9 +235,9 @@ This is where records earn their keep. Add a second survey - a CSAT survey after
 interaction - and connect it as a **second source into the same dataset**. Both surveys now produce records on the
 same time axis, so they can share a chart.
 
-- **Chart type:** Line Chart
+- **Chart type:** Area / line, with **Display as** set to **Line**
 - **Measures:** `NPS: Score`, `CSAT: Score`
-- **Add time-based grouping:** Collected At, Month, This year
+- **Add time-based grouping:** Collected at, Month, This year
 
 <Frame>
   <img
@@ -257,12 +260,12 @@ transactional CSAT diverge, that gap is usually the interesting part.
 
 <Accordion title="The dataset exists but there are no records">
   No source is writing into it yet, or the source was created with **Import historical responses** switched off.
-  Check **Analyze → Feedback Data → Feedback Sources**, and confirm the banner under the table names the dataset you
+  Check **Analyze → Feedback data → Feedback sources**, and confirm the banner under the table names the dataset you
   expect.
 </Accordion>
 
 <Accordion title="The chart shows one point, or nothing at all">
-  Widen the **Date Range**. It defaults to **Last 30 days**, and a trend chart at **Month** granularity over 30 days
+  Widen the **Date range**. It defaults to **Last 30 days**, and a trend chart at **Month** granularity over 30 days
   has almost nothing to draw.
 </Accordion>
 

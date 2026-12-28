@@ -3,6 +3,7 @@ import {
   getV3ContactDirectory,
   listV3ContactDirectories,
 } from "@/app/api/v3/contact-directories/lib/operations";
+import { problemForbidden } from "@/app/api/v3/lib/response";
 import {
   DIRECTORY_WRITES,
   HOSTILE_DIRECTORY,
@@ -15,6 +16,7 @@ import {
   organizationId,
   resetContactDirectoryMocks,
   textOf,
+  workspaceId,
 } from "@/modules/mcp/tools/__fixtures__/contact-directories";
 import {
   ZMcpContactDirectoryListOutput,
@@ -166,6 +168,47 @@ describe.each(Object.entries(READ_TOOLS))("%s", (name, { input, operation, expec
 });
 
 describe("list_contact_directories", () => {
+  test("names Contact directories: Read when an API key has only workspace Read", async () => {
+    vi.mocked(listV3ContactDirectories).mockResolvedValueOnce(problemForbidden("req_tool"));
+    const authInfo = {
+      token: "key_1",
+      clientId: "key_1",
+      scopes: ["organization:read"],
+      extra: {
+        requestId: "req_tool",
+        authMethod: "apiKey",
+        formbricksAuthentication: {
+          apiKeyId: "key_1",
+          organizationId,
+          organizationAccess: {},
+          workspacePermissions: [{ workspaceId, permission: "read" }],
+        },
+      },
+    };
+
+    const result = await createToolServer()
+      .get("list_contact_directories")!
+      .handler({ organizationId }, { http: { authInfo } });
+
+    expect(result.structuredContent).toMatchObject({
+      error: {
+        status: 403,
+        code: "forbidden",
+        detail: "Not permitted: this API key needs Contact directories: Read on the organization.",
+      },
+    });
+  });
+
+  test("keeps a generic organization refusal for an OAuth caller", async () => {
+    vi.mocked(listV3ContactDirectories).mockResolvedValueOnce(problemForbidden("req_tool"));
+
+    const result = await call("list_contact_directories", { organizationId });
+
+    expect(result.structuredContent).toMatchObject({
+      error: { status: 403, detail: "You are not authorized to access this resource" },
+    });
+  });
+
   test("maps limit and cursor onto the list query", async () => {
     await call("list_contact_directories", { organizationId, limit: 5, cursor: "next" });
     expect(vi.mocked(listV3ContactDirectories).mock.calls[0][0].query).toEqual({

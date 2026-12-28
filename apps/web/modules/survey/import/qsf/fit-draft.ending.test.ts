@@ -45,12 +45,12 @@ const prepare = (languages: string[], message?: string) => {
 test.each([undefined, "Thanks!"])(
   "reserves room for the default ending with EOSMessage %s",
   async (message) => {
-    const { survey } = prepare(["DE"], message);
-    const texts = await sanitizeQsfTexts(survey, new AbortController().signal);
-    expect(survey.endMessageKey === null).toBe(message === undefined);
+    const { survey: draftSurvey } = prepare(["DE"], message);
+    const texts = await sanitizeQsfTexts(draftSurvey, new AbortController().signal);
+    expect(draftSurvey.endMessageKey === null).toBe(message === undefined);
 
     // Both languages would fit in 1,270 bytes if only the file's own message counted.
-    const { issues } = fitQsfSurveyToCreateLimit(survey, texts, 1_270);
+    const { issues } = fitQsfSurveyToCreateLimit(draftSurvey, texts, 1_270);
     expect(issues).toMatchObject([
       { code: "language_skipped", params: { code: "de-DE", cause: "draft_too_large" } },
     ]);

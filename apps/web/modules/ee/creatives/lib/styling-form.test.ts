@@ -1,12 +1,18 @@
 import { describe, expect, test } from "vitest";
 import type { BannerThemeZodType } from "@formbricks/api-v3-schemas";
 import { DEFAULT_CREATIVE_STYLING } from "./creative";
+import { DEFAULT_POPUP_STYLING } from "./popup";
 import {
   getDevicePlacement,
   getOwnColor,
+  offersCloseOnClickOutside,
   toBannerPlacement,
+  toStylingBody,
   withColorValue,
+  withCustomStylesOn,
   withDevicePlacement,
+  withPopupPadding,
+  withPopupTheme,
 } from "./styling-form";
 
 const theme = (colors: Partial<BannerThemeZodType> = {}): BannerThemeZodType => ({
@@ -98,4 +104,45 @@ describe("phone position", () => {
 
     expect(moved).toEqual({ desktop: { edge: "left", offset: 20 }, phone: { edge: "bottom", offset: 90 } });
   });
+});
+
+describe("a Pop-up's styling", () => {
+  const customTheme = { ...DEFAULT_POPUP_STYLING.theme, padding: { desktop: 32, phone: null } };
+
+  test("padding is set per device; phone goes back to desktop, desktop to the kit", () => {
+    expect(withPopupPadding(customTheme, "phone", 12)).toEqual({ padding: { desktop: 32, phone: 12 } });
+    expect(withPopupPadding(customTheme, "desktop", null)).toEqual({
+      padding: { desktop: null, phone: null },
+    });
+  });
+
+  test("closing on a click outside is offered only with a backdrop", () => {
+    expect(offersCloseOnClickOutside({ overlay: "none" })).toBe(false);
+    expect(offersCloseOnClickOutside({ overlay: "light" })).toBe(true);
+  });
+
+  test("a colour a Pop-up sets keeps its light value when its dark one is set", () => {
+    const own = { ...customTheme, backgroundColor: { light: "#fef3c7" } };
+    expect(withColorValue(own, "backgroundColor", "dark", "#1e293b", "#ffffff")).toEqual({
+      backgroundColor: { light: "#fef3c7", dark: "#1e293b" },
+    });
+  });
+
+  test("the save sends a Pop-up's styling as the Styling tab left it, its kit included", () => {
+    const form = { type: "popup" as const, brandKitId: "clkit", ...DEFAULT_POPUP_STYLING, width: 640 };
+    expect(toStylingBody(withPopupTheme(form, { customStyles: true }))).toEqual({
+      brandKitId: "clkit",
+      ...DEFAULT_POPUP_STYLING,
+      width: 640,
+      theme: { ...DEFAULT_POPUP_STYLING.theme, customStyles: true },
+    });
+  });
+});
+
+test("turning custom styles on keeps every value set while they were off", () => {
+  const styling = { type: "popup" as const, brandKitId: "kit-1", ...DEFAULT_POPUP_STYLING };
+  const off = withPopupTheme(styling, { borderRadius: 12, customStyles: false });
+
+  expect(withCustomStylesOn(off)).toEqual(withPopupTheme(off, { customStyles: true }));
+  expect(withCustomStylesOn(off).theme.borderRadius).toBe(12);
 });

@@ -53,6 +53,7 @@ model Workspace {
   dashboards                  Dashboard[]
   embeddedFieldLabels         EmbeddedFieldLabel[]
   creatives                   Creative[]
+  distributions               Distribution[]
   attachmentExports           AttachmentExport[]
   contactDirectory            ContactDirectory?            @relation(fields: [contactDirectoryId], references: [id], onDelete: SetNull)
   contactDirectoryId          String?
@@ -173,6 +174,8 @@ model WorkspaceTeam {
   teamId      String
   team        Team                    @relation(fields: [teamId], references: [id], onDelete: Cascade)
   permission  WorkspaceTeamPermission @default(read)
+
+  surveyCollaborators SurveyTeamCollaborator[]
 
   @@id([workspaceId, teamId])
   @@index([teamId])

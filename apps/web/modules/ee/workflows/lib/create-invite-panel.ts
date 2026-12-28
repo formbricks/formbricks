@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { TSurveyVisibility } from "@formbricks/types/surveys/types";
 import {
   type TWorkflowCreateInviteActionConfig,
@@ -13,6 +14,7 @@ import {
 } from "@formbricks/workflows";
 import { DATE_DISPLAY_OPTIONS, formatDateTimeForDisplay } from "@/lib/utils/datetime";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
+import type { TRunDetailCreateInviteRow } from "./run-detail-rows";
 
 /**
  * The Create invite panel's logic (spec 5.3), kept out of the component: the survey as the step's checks
@@ -32,14 +34,51 @@ export interface TV3InviteSurvey {
   questionIds: string[];
 }
 
+/** A Link the step's invite may belong to, as the Link picker lists it. */
+export interface TInviteLinkOption {
+  id: string;
+  name: string;
+  status: NonNullable<TWorkflowInviteSurveyFacts["links"]>[number]["status"];
+  isSurveyLink: boolean;
+}
+
+const LINK_STATUSES = new Set<unknown>(["draft", "active", "paused", "archived"]);
+
 /**
- * The survey's facts for `checkCreateInviteStepSurvey`, as the browser can know them. A field an invite
+ * The Links of a page of `GET /api/v3/surveys/{id}/distributions`. Read item by item, so a field the
+ * panel doesn't use can change without breaking the picker; an item without the four it does use is left out.
+ */
+export const toInviteLinkOptions = (data: unknown): TInviteLinkOption[] =>
+  (Array.isArray(data) ? data : []).flatMap((item: unknown): TInviteLinkOption[] => {
+    const value = item as Record<string, unknown> | null;
+    if (
+      value?.type !== "link" ||
+      typeof value.id !== "string" ||
+      typeof value.name !== "string" ||
+      !LINK_STATUSES.has(value.status)
+    ) {
+      return [];
+    }
+    return [
+      {
+        id: value.id,
+        name: value.name,
+        status: value.status as TInviteLinkOption["status"],
+        isSurveyLink: value.isSurveyLink === true,
+      },
+    ];
+  });
+
+/**
+ * The survey's facts for `checkCreateInviteStepSurvey`, as the browser can know them. `links` is null
+ * until the survey's Links load, which only lets the check ask for a missing one. A field an invite
  * can set is an ingested, unlocked field that no question owns; Enable checks it again on the server with
  * the invites module's own rule.
  */
 export const toInviteSurveyFacts = (
   survey: TV3InviteSurvey,
-  isRestricted: boolean
+  isRestricted: boolean,
+  links: TInviteLinkOption[] | null = null
 ): TWorkflowInviteSurveyFacts => {
   const questionIds = new Set(survey.questionIds);
   let status: TWorkflowInviteSurveyFacts["status"] = "ok";
@@ -54,6 +93,7 @@ export const toInviteSurveyFacts = (
       settable: field.source === "ingested" && !field.locked && !questionIds.has(field.storageKey),
     })),
     questionIds: survey.questionIds,
+    links: links?.map((link) => ({ id: link.id, status: link.status })) ?? null,
   };
 };
 
@@ -186,6 +226,35 @@ export const formatInviteExpiresAt = (expiresAt: string, locale: string, timeZon
     minute: "2-digit",
     timeZone,
   })} (${timeZone})`;
+
+export const getInviteRunResult = (
+  row: TRunDetailCreateInviteRow,
+  t: TFunction,
+  locale: string,
+  timeZone: string
+): { created: string | null; expires: string; note: string } | null => {
+  // A successful Test run can have no ID, and a reused invite has created=false.
+  if (row.inviteId === null && row.created === null) return null;
+
+  const isTestRun = row.badge === "would_create";
+  let created: string | null = null;
+  if (row.created === true) {
+    created = isTestRun
+      ? t("workspace.workflows.run_invite_would_create")
+      : t("workspace.workflows.run_invite_created_by_run");
+  } else if (row.created === false) {
+    created = t("workspace.workflows.run_invite_existed");
+  }
+  return {
+    created,
+    expires: row.expiresAt
+      ? formatInviteExpiresAt(row.expiresAt, locale, timeZone)
+      : t("workspace.workflows.create_invite_expires_never"),
+    note: isTestRun
+      ? t("workspace.workflows.run_invite_test_run_note")
+      : t("workspace.workflows.run_invite_link_note"),
+  };
+};
 
 /**
  * The canvas's Valid badge for Create invite steps: a step whose survey checks fail (a field removed or

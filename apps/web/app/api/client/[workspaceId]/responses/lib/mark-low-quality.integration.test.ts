@@ -18,14 +18,14 @@ import { UNKNOWN_AUDIT_REQUEST_METADATA } from "@/modules/ee/audit-logs/lib/requ
  * Only the pipeline (webhooks, integrations) is stubbed; the routes, the outcome write and the queue are
  * real. The drain that works the queue is covered by `response-outcome-cleanup.integration.test.ts`.
  */
-vi.mock("@/app/lib/pipelines", () => ({ sendToPipeline: vi.fn(async () => undefined) }));
+vi.mock("@/app/lib/pipelines", () => ({ sendToPipeline: vi.fn(() => Promise.resolve()) }));
 // The v3 restore drains its row inline; the Hub itself is not part of this test.
 vi.mock("@/modules/deletion-cleanup/lib/drain", () => ({
-  drainDeletionCleanups: vi.fn(async () => ({ done: 0, again: 0, failed: 0 })),
+  drainDeletionCleanups: vi.fn(() => Promise.resolve({ done: 0, again: 0, failed: 0 })),
 }));
 // The audit entry the mark files after commit; the audit log's own storage is not part of this test.
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
-  queueAuditEvent: vi.fn(async () => undefined),
+  queueAuditEvent: vi.fn(() => Promise.resolve()),
 }));
 
 beforeEach(async () => {

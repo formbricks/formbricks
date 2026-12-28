@@ -23,7 +23,20 @@ describe("resolveVerifiedEmailFromResponseMeta", () => {
 
     expect(email).toBe("respondent@example.com");
     // The survey id is passed through so the token stays bound to this survey.
-    expect(verifyTokenForLinkSurveyMock).toHaveBeenCalledWith("tok123", SURVEY_ID);
+    expect(verifyTokenForLinkSurveyMock).toHaveBeenCalledWith("tok123", SURVEY_ID, undefined);
+  });
+
+  test("passes the response's Link, so an email verified on one Link doesn't hold on another", () => {
+    verifyTokenForLinkSurveyMock.mockReturnValue(null);
+    const link = { id: "link0000000000000000001", isSurveyLink: false };
+
+    resolveVerifiedEmailFromResponseMeta(
+      SURVEY_ID,
+      `https://app.example.com/s/${link.id}?verify=tok123`,
+      link
+    );
+
+    expect(verifyTokenForLinkSurveyMock).toHaveBeenCalledWith("tok123", SURVEY_ID, link);
   });
 
   test("returns null when the token does not verify", () => {

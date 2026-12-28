@@ -19,7 +19,7 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
 // route would send it.
 vi.mock("./recovery-authorize", () => ({ getSsoRecoveryConfirmation: vi.fn() }));
 
-const anonymous = async () => ({});
+const anonymous = () => Promise.resolve({});
 
 describe("resolveSsoRecoveryConfirmView (ENG-7395)", () => {
   beforeEach(() => {
@@ -34,7 +34,7 @@ describe("resolveSsoRecoveryConfirmView (ENG-7395)", () => {
 
     const view = await resolveSsoRecoveryConfirmView({
       state: "state-id",
-      readBrowser: async () => ({ recoveryProof: "proof-value", sessionUserId: "user_1" }),
+      readBrowser: () => Promise.resolve({ recoveryProof: "proof-value", sessionUserId: "user_1" }),
     });
 
     expect(getSsoRecoveryConfirmation).toHaveBeenCalledWith({
@@ -67,7 +67,7 @@ describe("resolveSsoRecoveryConfirmView (ENG-7395)", () => {
 
     const view = await resolveSsoRecoveryConfirmView({
       state: "state-id",
-      readBrowser: async () => ({ sessionUserId: "user_1" }),
+      readBrowser: () => Promise.resolve({ sessionUserId: "user_1" }),
     });
 
     expect(view).toMatchObject({ kind: "refused" });

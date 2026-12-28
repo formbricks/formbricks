@@ -156,10 +156,10 @@ export const getSurveyUploadElementIds = (survey: {
 };
 
 /** A percent-encoded `/`, `\` or `.`: the characters a key's segments are split on or stepped out of by. */
-const hasEncodedPathSeparator = (value: string): boolean => /%(?:2f|5c|2e)/i.test(value);
+export const hasEncodedPathSeparator = (value: string): boolean => /%(?:2f|5c|2e)/i.test(value);
 
 /** A literal `.` or `..` path segment, which an absolute URL's parser would silently resolve away. */
-const hasDotSegment = (value: string): boolean =>
+export const hasDotSegment = (value: string): boolean =>
   value
     .split(/[?#]/)[0]
     .split("/")

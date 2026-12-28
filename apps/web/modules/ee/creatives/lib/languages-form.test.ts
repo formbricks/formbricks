@@ -5,6 +5,7 @@ import {
   applyAutoSelectLanguageRule,
   canAutoSelectLanguage,
   getLanguagesMissingFromSurvey,
+  getSurveyLanguagesToAdd,
   getTranslationProgress,
   makeDefaultLanguage,
   removeCreativeLanguage,
@@ -95,6 +96,29 @@ describe("languages in the Language tab", () => {
     const named = bannerForm();
     if (named.content.type === "banner") named.content.accessibleName = "Service notice";
     expect(getTranslationProgress(named, "de-DE")).toEqual({ translated: 1, total: 3 });
+  });
+
+  test("a Pop-up's progress counts the texts of its items, each written in its own map", () => {
+    const popup: Pick<TCreativeEditorForm, "content" | "languages"> = {
+      languages: { ...buttonForm().languages },
+      content: {
+        type: "popup",
+        accessibleName: null,
+        sections: [
+          {
+            id: "s1",
+            background: { type: "none" },
+            contentPosition: "middle",
+            contentBackground: null,
+            items: [
+              { id: "h1", type: "headline", text: { "en-US": "Join", "de-DE": "Mach mit" } },
+              { id: "b1", type: "button", label: { "en-US": "Go" } },
+            ],
+          },
+        ],
+      },
+    };
+    expect(getTranslationProgress(popup, "de-DE")).toEqual({ translated: 1, total: 2 });
   });
 });
 
@@ -220,5 +244,26 @@ describe("getLanguagesMissingFromSurvey", () => {
   test("says nothing when the survey's languages are unknown or it was never translated", () => {
     expect(getLanguagesMissingFromSurvey(englishGerman, null)).toBeNull();
     expect(getLanguagesMissingFromSurvey(englishGerman, { type: "app", languages: [] })).toBeNull();
+  });
+});
+
+describe("getSurveyLanguagesToAdd", () => {
+  const surveyLanguage = (code: string, { isDefault = false, enabled = true } = {}) => ({
+    language: { code, alias: null },
+    default: isDefault,
+    enabled,
+  });
+
+  test("offers the survey's shown languages the creative can still add, in the survey's order", () => {
+    const survey = [
+      surveyLanguage("en-US", { isDefault: true }),
+      surveyLanguage("fr-FR"),
+      surveyLanguage("de-DE"),
+      surveyLanguage("es-ES", { enabled: false }),
+    ];
+
+    // en-US is already the creative's; es-ES is hidden in the survey; ja-JP is addable but not the survey's.
+    expect(getSurveyLanguagesToAdd(survey, ["de-DE", "fr-FR", "es-ES", "ja-JP"])).toEqual(["fr-FR", "de-DE"]);
+    expect(getSurveyLanguagesToAdd(undefined, ["de-DE"])).toEqual([]);
   });
 });

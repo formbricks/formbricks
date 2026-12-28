@@ -1,5 +1,6 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { posthogServerClient } from "./server";
 
 // Arrays are allowed: PostHog stores them as list properties and can break down on their elements
@@ -39,7 +40,7 @@ export function capturePostHogEvent(
       groups: buildGroups(groupContext),
     });
   } catch (error) {
-    logger.warn({ error, eventName }, "Failed to capture PostHog event");
+    logger.warn({ error: loggableError(error), eventName }, "Failed to capture PostHog event");
   }
 }
 
@@ -49,7 +50,7 @@ export function identifyPostHogPerson(distinctId: string, properties?: PostHogEv
   try {
     posthogServerClient.identify({ distinctId, properties });
   } catch (error) {
-    logger.warn({ error }, "Failed to identify PostHog person");
+    logger.warn({ error: loggableError(error) }, "Failed to identify PostHog person");
   }
 }
 
@@ -77,6 +78,6 @@ export function groupIdentifyPostHog(
       properties,
     });
   } catch (error) {
-    logger.warn({ error, groupType, groupKey }, "Failed to identify PostHog group");
+    logger.warn({ error: loggableError(error), groupType, groupKey }, "Failed to identify PostHog group");
   }
 }

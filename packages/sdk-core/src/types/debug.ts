@@ -1,3 +1,4 @@
+import type { TPopupSkipReason } from "@formbricks/creatives";
 import type { TDeviceInfo, TShowConditions, TVisitSnapshot } from "@formbricks/types/show-conditions";
 import type { TShowConditionsEvaluation } from "@formbricks/types/show-conditions-evaluate";
 
@@ -56,4 +57,27 @@ export interface TDebugVisitEvent {
   device: TDeviceInfo;
 }
 
-export type TDebugEvent = TDebugSurveyEvent | TDebugVisitEvent;
+/**
+ * What became of a Pop-up on this page view: left out by its own rules (`TPopupSkipReason`), left out by
+ * its survey's Display options, cooldown or segment (`excluded`, with `exclusion`), closed by the visitor
+ * in this visit, skipped for a newer Pop-up or because the survey slot was taken, its survey's fetch
+ * failed, or shown. The SDK sends one on each decision, so the panel drops a repeat.
+ */
+export type TDebugPopupOutcome =
+  | TPopupSkipReason
+  | "excluded"
+  | "dismissed"
+  | "anotherPopup"
+  | "slotTaken"
+  | "fetchFailed"
+  | "shown";
+
+export interface TDebugPopupEvent {
+  type: "popup";
+  at: number;
+  popupId: string;
+  outcome: TDebugPopupOutcome;
+  exclusion?: TDebugSurveyExclusion;
+}
+
+export type TDebugEvent = TDebugSurveyEvent | TDebugVisitEvent | TDebugPopupEvent;

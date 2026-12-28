@@ -17,6 +17,7 @@ export interface TIso639Language {
     "sv-SE": string;
     "ru-RU": string;
     "hu-HU": string;
+    "id-ID"?: string;
     "tr-TR": string;
   };
 }
@@ -4388,6 +4389,9 @@ export type Iso639Code = (typeof iso639Languages)[number]["code"];
  * keep the first contributing source's label — catalog order puts the script entry first, so
  * Simplified/Traditional retain their script labels rather than a region label.
  */
+// The static catalogue predates Indonesian. Localize the source tag before canonicalization so
+// bare labels stay short and regional variants remain distinguishable.
+const indonesianNames = new Intl.DisplayNames("id-ID", { type: "language", fallback: "none" });
 const supportedLanguagesByCanonicalCode = new Map<string, TIso639Language>();
 const canonicalCodesWithBareLabel = new Set<string>();
 for (const language of iso639Languages) {
@@ -4396,7 +4400,13 @@ for (const language of iso639Languages) {
   const isBareSource = !language.code.includes("-");
   const existing = supportedLanguagesByCanonicalCode.get(canonicalCode);
   if (!existing || (isBareSource && !canonicalCodesWithBareLabel.has(canonicalCode))) {
-    supportedLanguagesByCanonicalCode.set(canonicalCode, { code: canonicalCode, label: language.label });
+    supportedLanguagesByCanonicalCode.set(canonicalCode, {
+      code: canonicalCode,
+      label: {
+        ...language.label,
+        "id-ID": indonesianNames.of(language.code) ?? language.label["en-US"],
+      },
+    });
     if (isBareSource) canonicalCodesWithBareLabel.add(canonicalCode);
   }
 }

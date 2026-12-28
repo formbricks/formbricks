@@ -1,6 +1,9 @@
 import { type ReactNode } from "react";
 import { ContactsQueryClientProvider } from "@/modules/ee/contacts/components/contacts-query-client-provider";
+import { workspaceFeatureMetadata } from "@/modules/entitlements/lib/feature-metadata";
 import { notFoundWhenFeatureHidden } from "@/modules/entitlements/lib/hidden-feature";
+
+export const generateMetadata = workspaceFeatureMetadata("contacts");
 
 /**
  * Contacts, Segments and Attributes answer not found when the organization has Contacts Hidden

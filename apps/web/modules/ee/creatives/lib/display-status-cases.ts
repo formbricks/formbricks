@@ -175,6 +175,42 @@ export const DISPLAY_STATUS_CASES: readonly TDisplayStatusCase[] = [
     input: { ...live, startAt: hoursFromNow(1), deliveryGap: "actionMissing" },
     expected: { status: "paused", reason: "actionMissing" },
   },
+  // A feedback button or banner that opens a Pop-up shows only while that Pop-up is Active.
+  {
+    name: "an opener whose Pop-up is active is active",
+    input: { ...live, destinationSurvey: null, destinationPopupStatus: "active" },
+    expected: { status: "active", reason: null },
+  },
+  {
+    name: "a paused Pop-up pauses its opener with the reason",
+    input: { ...live, destinationSurvey: null, destinationPopupStatus: "paused" },
+    expected: { status: "paused", reason: "popupNotActive" },
+  },
+  {
+    name: "a draft Pop-up pauses its opener with the reason",
+    input: { ...live, destinationSurvey: null, destinationPopupStatus: "draft" },
+    expected: { status: "paused", reason: "popupNotActive" },
+  },
+  {
+    name: "a scheduled Pop-up pauses its opener with the reason: it can't open yet",
+    input: { ...live, destinationSurvey: null, destinationPopupStatus: "scheduled" },
+    expected: { status: "paused", reason: "popupNotActive" },
+  },
+  {
+    name: "an archived Pop-up pauses its opener with the reason",
+    input: { ...live, destinationSurvey: null, destinationPopupStatus: "archived" },
+    expected: { status: "paused", reason: "popupNotActive" },
+  },
+  {
+    name: "the opener's own pause outranks its Pop-up's, and keeps no reason",
+    input: { ...live, status: "paused", destinationSurvey: null, destinationPopupStatus: "paused" },
+    expected: { status: "paused", reason: null },
+  },
+  {
+    name: "the opener's own schedule outranks its Pop-up's status",
+    input: { ...live, startAt: hoursFromNow(1), destinationSurvey: null, destinationPopupStatus: "paused" },
+    expected: { status: "scheduled", reason: null },
+  },
   {
     name: "a missing action outranks a paused survey: the creative's own fix comes first",
     input: {

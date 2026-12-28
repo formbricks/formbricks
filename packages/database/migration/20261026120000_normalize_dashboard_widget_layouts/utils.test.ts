@@ -80,15 +80,33 @@ describe("repairLayouts", () => {
   });
 
   test("repairs thousands of identical layouts in linear time, stacking them in saved order", () => {
-    const planted = Array.from({ length: 5000 }, (_, index) =>
-      widget(`w${index}`, { x: 0, y: 0, w: 12, h: 1 }, index)
-    );
+    const plant = (length: number) =>
+      Array.from({ length }, (_, index) => widget(`w${index}`, { x: 0, y: 0, w: 12, h: 1 }, index));
+    const planted = plant(16_000);
 
-    const started = performance.now();
     const repaired = repairLayouts(planted);
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(repaired).toHaveLength(15_999);
+    expect(repaired[repaired.length - 1]).toEqual({ id: "w15999", layout: { x: 0, y: 15_999, w: 12, h: 1 } });
 
-    expect(repaired).toHaveLength(4999);
-    expect(repaired[repaired.length - 1]).toEqual({ id: "w4999", layout: { x: 0, y: 4999, w: 12, h: 1 } });
+    // One dashboard of 16,000 against 16 of 1,000: as long when linear, 16 times as long when quadratic.
+    // Both run here in turns and the fastest round counts. While the ratio looks too high, more rounds follow,
+    // because a busy runner may leave no quiet one in five; a quadratic repair stays at 16.
+    const small = plant(1000);
+    const time = (widgets: typeof planted, times: number) => {
+      const started = performance.now();
+      for (let call = 0; call < times; call += 1) repairLayouts(widgets);
+      return performance.now() - started;
+    };
+    const fastest = { large: Infinity, small: Infinity };
+    const until = performance.now() + 1000;
+    for (
+      let round = 0;
+      round < 5 || (fastest.large / fastest.small >= 4 && performance.now() < until);
+      round += 1
+    ) {
+      fastest.large = Math.min(fastest.large, time(planted, 1));
+      fastest.small = Math.min(fastest.small, time(small, 16));
+    }
+    expect(fastest.large / fastest.small).toBeLessThan(4);
   });
 });

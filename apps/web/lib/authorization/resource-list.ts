@@ -292,6 +292,8 @@ const filterReadableDashboardNodeIds = async (
   }
 };
 
+const SURVEY_BULK_PERMISSIONS = { "survey.read": "read_v2", "survey.write": "write_v2" } as const;
+
 /**
  * ENG-3282: of the survey IDs a list page is about to return, the ones the graph also lets `actor`
  * read — one `CheckBulkPermissions` call per page. Defence in depth behind the SQL visibility
@@ -300,15 +302,30 @@ const filterReadableDashboardNodeIds = async (
 export const filterReadableSurveyIds = async (
   actor: TAuthorizationActor,
   surveyIds: ReadonlyArray<string>
+): Promise<ReadonlySet<string>> =>
+  // Callers already applied workspace authorization and the stored SQL visibility predicate.
+  (await isSurveyVisibilityReady()) ? filterSurveyIds(actor, "survey.read", surveyIds) : new Set(surveyIds);
+
+/**
+ * Of the surveys a list page shares with `actor`, the ones they may change: a rendering hint (ENG-8433).
+ * None while the graph isn't ready: the page only established that they may read them.
+ */
+export const filterWritableSurveyIds = async (
+  actor: TAuthorizationActor,
+  surveyIds: ReadonlyArray<string>
+): Promise<ReadonlySet<string>> =>
+  (await isSurveyVisibilityReady()) ? filterSurveyIds(actor, "survey.write", surveyIds) : new Set();
+
+const filterSurveyIds = async (
+  actor: TAuthorizationActor,
+  action: keyof typeof SURVEY_BULK_PERMISSIONS,
+  surveyIds: ReadonlyArray<string>
 ): Promise<ReadonlySet<string>> => {
   if (surveyIds.length === 0) return new Set();
-  // Callers already applied workspace authorization and the stored SQL visibility predicate.
-  if (!(await isSurveyVisibilityReady())) return new Set(surveyIds);
-
   recordAuthorizationCheckIssued();
   const startedAt = performance.now();
   const metric = {
-    action: "survey.read",
+    action,
     actorType: actor.type,
     resourceType: "survey",
     surface: getAuthorizationSurface(),
@@ -317,7 +334,7 @@ export const filterReadableSurveyIds = async (
   try {
     await assertAuthzedProjectionFreshness();
     const allowed = await getAuthzedClient().checkBulkPermissions({
-      permission: "read_v2",
+      permission: SURVEY_BULK_PERMISSIONS[action],
       resourceIds: surveyIds,
       resourceType: getSpicedbObjectType("survey"),
       subject: { objectId: actor.id, objectType: getSpicedbObjectType(actor.type) },

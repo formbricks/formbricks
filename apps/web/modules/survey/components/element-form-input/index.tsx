@@ -6,7 +6,11 @@ import { type Dispatch, type SetStateAction, useCallback, useMemo, useRef, useSt
 import { useTranslation } from "react-i18next";
 import { type TI18nString } from "@formbricks/types/i18n";
 import { IMAGE_FILE_EXTENSIONS } from "@formbricks/types/storage";
-import { TSurveyElement, TSurveyElementChoice } from "@formbricks/types/surveys/elements";
+import {
+  TSurveyElement,
+  TSurveyElementChoice,
+  TSurveyElementTypeEnum,
+} from "@formbricks/types/surveys/elements";
 import {
   TSurvey,
   TSurveyEndScreenCard,
@@ -56,10 +60,14 @@ interface ElementFormInputProps {
   readonly isInvalid: boolean;
   readonly selectedLanguageCode?: string;
   readonly label: string;
+  /** Names the one-line input for assistive technology when it has no visible `label`. */
+  readonly ariaLabel?: string;
   readonly maxLength?: number;
   readonly placeholder?: string;
   readonly onBlur?: React.FocusEventHandler<HTMLInputElement>;
   readonly className?: string;
+  /** One-line inputs only: shows the error under the input instead of above it. */
+  readonly isErrorBelow?: boolean;
   readonly locale: TUserLocale;
   readonly onKeyDown?: React.KeyboardEventHandler<HTMLInputElement>;
   readonly isStorageConfigured: boolean;
@@ -86,11 +94,13 @@ export const ElementFormInput = ({
   updateMatrixLabel,
   isInvalid,
   label,
+  ariaLabel,
   selectedLanguageCode = "default",
   maxLength,
   placeholder,
   onBlur,
   className,
+  isErrorBelow,
   locale,
   onKeyDown,
   isStorageConfigured,
@@ -172,7 +182,7 @@ export const ElementFormInput = ({
                 | undefined
             )?.[id.split(".")[1]]
           : // Original behavior
-            (currentElement[id as keyof TSurveyElement] as TI18nString))) ||
+            (currentElement[id as keyof TSurveyElement] as TI18nString))) ??
       createI18nString("", surveyLanguageCodes)
     );
   }, [
@@ -286,8 +296,9 @@ export const ElementFormInput = ({
   const getFileUrl = (): string | undefined => {
     if (isWelcomeCard) return localSurvey.welcomeCard.fileUrl;
     if (isEndingCard) {
-      if (endingCard?.type === "endScreen") return endingCard.imageUrl;
-    } else return currentElement.imageUrl;
+      return endingCard?.type === "endScreen" ? endingCard.imageUrl : undefined;
+    }
+    return currentElement.imageUrl;
   };
 
   const getImageAltText = (): TI18nString | undefined => {
@@ -298,8 +309,9 @@ export const ElementFormInput = ({
   const getVideoUrl = (): string | undefined => {
     if (isWelcomeCard) return localSurvey.welcomeCard.videoUrl;
     if (isEndingCard) {
-      if (endingCard?.type === "endScreen") return endingCard.videoUrl;
-    } else return currentElement.videoUrl;
+      return endingCard?.type === "endScreen" ? endingCard.videoUrl : undefined;
+    }
+    return currentElement.videoUrl;
   };
 
   const [animationParent] = useAutoAnimate();
@@ -331,21 +343,25 @@ export const ElementFormInput = ({
         {label && (
           <div className={cn("mt-3 mb-2 flex items-center justify-between", labelClassName)}>
             <Label htmlFor={id}>{label}</Label>
-            {id === "headline" && currentElement && updateElement && (
-              <div className="flex items-center gap-x-2">
-                <Label htmlFor="required-toggle" className="text-sm">
-                  {t("workspace.surveys.edit.required")}
-                </Label>
-                <Switch
-                  id="required-toggle"
-                  checked={currentElement.required}
-                  disabled={isRequiredToggleDisabled(currentElement)}
-                  onCheckedChange={(checked) => {
-                    updateElement(elementIdx, { required: checked });
-                  }}
-                />
-              </div>
-            )}
+            {/* A Form fields question has no Required of its own: it follows from its fields. */}
+            {id === "headline" &&
+              currentElement &&
+              currentElement.type !== TSurveyElementTypeEnum.FormFields &&
+              updateElement && (
+                <div className="flex items-center gap-x-2">
+                  <Label htmlFor="required-toggle" className="text-sm">
+                    {t("workspace.surveys.edit.required")}
+                  </Label>
+                  <Switch
+                    id="required-toggle"
+                    checked={currentElement.required}
+                    disabled={isRequiredToggleDisabled(currentElement)}
+                    onCheckedChange={(checked) => {
+                      updateElement(elementIdx, { required: checked });
+                    }}
+                  />
+                </div>
+              )}
           </div>
         )}
         <FieldError id={errorId} message={fieldIssue?.message} />
@@ -509,12 +525,14 @@ export const ElementFormInput = ({
       errorId={errorId}
       issueFieldAttribute={issueFieldAttribute}
       label={label}
+      ariaLabel={ariaLabel}
       labelClassName={labelClassName}
       placeholder={placeholder}
       maxLength={maxLength}
       onBlur={onBlur}
       onKeyDown={onKeyDown}
       className={className}
+      isErrorBelow={isErrorBelow}
       disabled={disabled}
     />
   );

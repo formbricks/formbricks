@@ -48,9 +48,9 @@ interface TurboJson {
   tasks: Record<string, { dependsOn?: string[] }>;
 }
 
-const readJson = <T>(filePath: string): T => JSON.parse(fs.readFileSync(filePath, "utf-8")) as T;
+const readJson = (filePath: string): unknown => JSON.parse(fs.readFileSync(filePath, "utf-8"));
 
-const turboJson = readJson<TurboJson>(rootTurboJsonPath);
+const turboJson = readJson(rootTurboJsonPath) as TurboJson;
 
 const consumers = fs
   .readdirSync(packagesRoot, { withFileTypes: true })
@@ -59,7 +59,7 @@ const consumers = fs
   .filter((dir) => fs.existsSync(path.join(dir, "package.json")))
   .map((dir) => ({
     dir,
-    manifest: readJson<PackageManifest>(path.join(dir, "package.json")),
+    manifest: readJson(path.join(dir, "package.json")) as PackageManifest,
     references: fs
       .readdirSync(dir)
       .filter((file) => BUILD_CONFIG_FILE.test(file))
@@ -77,7 +77,7 @@ type Consumer = (typeof consumers)[number];
 const resolvedDependsOn = (consumer: Consumer, task: string): string[] => {
   const packageTurboJsonPath = path.join(consumer.dir, "turbo.json");
   if (fs.existsSync(packageTurboJsonPath)) {
-    const packageTask = readJson<TurboJson>(packageTurboJsonPath).tasks?.[task];
+    const packageTask = (readJson(packageTurboJsonPath) as TurboJson).tasks?.[task];
     if (packageTask) return packageTask.dependsOn ?? turboJson.tasks[task]?.dependsOn ?? [];
   }
   return (

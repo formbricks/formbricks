@@ -6,6 +6,7 @@ import {
   getDarkReadableColors,
   resolveDarkColors,
 } from "@formbricks/types/dark-palette";
+import { getScrollbarCss } from "@formbricks/types/scrollbar";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import { type TSurveyStyling } from "@formbricks/types/surveys/types";
 import { type TWorkspaceStyling } from "@formbricks/types/workspace";
@@ -52,7 +53,8 @@ export const addStylesToDom = () => {
     }
 
     // Include survey-ui CSS variables before other styles
-    styleElement.textContent = preflight + global + editorCss + surveyUiCss;
+    styleElement.textContent =
+      preflight + global + getScrollbarCss("#fbjs *", "var(--fb-brand-color)") + editorCss + surveyUiCss;
     document.head.appendChild(styleElement);
   } else {
     // If style element already exists, update its nonce if needed

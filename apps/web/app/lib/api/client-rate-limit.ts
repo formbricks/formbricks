@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
+import { rateLimitErrorResponse } from "@/app/lib/api/handle-api-error";
 import { responses } from "@/app/lib/api/response";
 import { ENVOY_RATE_LIMITING_ENABLED } from "@/lib/constants";
 import { getApiKeyHeader } from "@/modules/api/lib/api-key-header";
@@ -42,7 +43,7 @@ export const getRateLimitErrorResponse = ({
   cors?: boolean;
 }): Response => {
   if (isTooManyRequestsError(error)) {
-    return responses.tooManyRequestsResponse(rateLimitMessage, cors);
+    return rateLimitErrorResponse(error, rateLimitMessage, cors);
   }
 
   const response = responses.internalServerErrorResponse(unexpectedErrorMessage, cors);

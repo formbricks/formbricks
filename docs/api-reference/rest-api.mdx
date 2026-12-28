@@ -16,31 +16,41 @@ Formbricks offers two types of APIs: the **Public Client API** and the **Managem
 
 The **Public Client API** is used by our SDKs and doesn’t require authentication, making it ideal for client-side interactions without exposing sensitive data.
 
-We currently have the following Client API methods exposed and below is their documentation attached in Postman:
+The Client API has these methods:
 
 - [Displays API](/api-reference/client-api--display/create-display) - Mark a survey as displayed or link a display to a response for a person.
 
 - [Responses API](/api-reference/client-api--response/create-response) - Create & Update a Response for a Survey.
 
+- [Workspace state API](/api-reference/client-api--environment/get-workspace-state) - Get the surveys and settings of a workspace that the SDKs need.
+
+- [User API](/api-reference/client-api--user/create-or-identify-user) - Create or identify a user.
+
+- [Creatives API](/api-reference/client-api--creatives/count-creative-events) - Count Impressions and Clicks of creatives.
+
 ## Management API
 
 The **Management API** uses an API key scoped to specific permissions and workspaces. It does not grant unrestricted account access. [Create a key](/api-reference/generate-key) with the scopes each endpoint requires.
 
-We currently have the following Management API methods exposed and below is their documentation attached in Postman:
+The Management API has these methods:
 
-- [Action Class API](/api-reference/management-api--action-class/get-all-action-classes) - Create, List, and Delete Action Classes
+- [Action Class API](/api-reference/management-api--action-class/get-all-action-classes) - List, Get, Create, and Delete Action Classes
 
-- [Contact Attribute Keys API](/api-reference/management-api--contact-attribute-keys/get-all-contact-attribute-keys) - List Contact Attribute Keys
+- [Contact Attribute Keys API](/api-reference/management-api--contact-attribute-keys/get-all-contact-attribute-keys) - List and Get Contact Attribute Keys
 
-- [Contacts API](/api-reference/management-api--contacts/get-all-contacts) - List Contacts
+- [Contact Attributes API](/api-reference/management-api--contact-attributes/get-all-contact-attributes) - List Contact Attributes
+
+- [Contacts API](/api-reference/management-api--contacts/get-all-contacts) - List and Get Contacts
 
 - [Me API](/api-reference/management-api--me/me) - Retrieve Account Information
 
-- [Response API](/api-reference/management-api--response/get-survey-responses) - List, List by Survey, Update, and Delete Responses
+- [Response API](/api-reference/management-api--response/get-survey-responses) - List, List by Survey, Get, Create, Update, and Delete Responses
 
-- [Survey API](/api-reference/management-api--survey/get-all-surveys) - List, Create, Update, generate multiple suId, and Delete Surveys
+- [Storage API](/api-reference/management-api--storage/upload-public-file) - Upload public files
 
-- [Webhook API](/api-reference/management-api--webhook/get-all-webhooks) - List, Create, and Delete Webhooks
+- [Survey API](/api-reference/management-api--survey/get-all-surveys) - List, Get, Create, Update, generate multiple suId, and Delete Surveys
+
+- [Webhook API](/api-reference/management-api--webhook/get-all-webhooks) - List, Get, Create, and Delete Webhooks
 
 
 

@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-resolver";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurveyFollowUp } from "@formbricks/types/surveys/follow-up";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
@@ -74,6 +75,12 @@ export const FollowUpItem = ({
     const questions = getElementsFromBlocks(localSurvey.blocks);
 
     const matchedQuestion = questions.find((question) => {
+      if (question.type === TSurveyElementTypeEnum.FormFields) {
+        return question.fields.some(
+          (field) => field.inputType === "email" && toFormFieldPath(question.id, field.id) === to
+        );
+      }
+
       if (question.id !== to) {
         return false;
       }
@@ -203,7 +210,7 @@ export const FollowUpItem = ({
             <Button
               variant="ghost"
               size="icon"
-              onClick={async (e) => {
+              onClick={(e) => {
                 e.stopPropagation();
                 setDeleteFollowUpModalOpen(true);
               }}
@@ -217,7 +224,7 @@ export const FollowUpItem = ({
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={async (e) => {
+                onClick={(e) => {
                   e.stopPropagation();
                   duplicateFollowUp();
                 }}
@@ -259,7 +266,7 @@ export const FollowUpItem = ({
         open={deleteFollowUpModalOpen}
         setOpen={setDeleteFollowUpModalOpen}
         buttonText={t("common.delete_what", { deleteWhat: t("common.mid_sentence.follow_up") })}
-        onConfirm={async () => {
+        onConfirm={() => {
           setLocalSurvey((prev) => {
             return {
               ...prev,

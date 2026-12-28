@@ -13,8 +13,8 @@ const makeTx = (rows: { id: string; displayId: string | null; data: unknown; sur
     deleteMany: vi.fn().mockResolvedValue({ count: rows.length }),
   },
   survey: {
-    findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
-      where.id.in.map((id) => ({ id, blocks: [], questions: [] }))
+    findMany: vi.fn(({ where }: { where: { id: { in: string[] } } }) =>
+      Promise.resolve(where.id.in.map((id) => ({ id, blocks: [], questions: [] })))
     ),
   },
   display: { deleteMany: vi.fn() },

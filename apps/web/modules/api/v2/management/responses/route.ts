@@ -1,11 +1,13 @@
 import { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
+import type { TResponseData } from "@formbricks/types/responses";
 import { sendToPipeline } from "@/app/lib/pipelines";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
 import { keepCountryCode } from "@/lib/response/country";
 import { API_KEY_SURVEY_ACTOR, canApiKeyReachSurveyResource } from "@/lib/survey/visibility/api-key";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
 import { formatValidationErrorsForV2Api, validateResponseData } from "@/modules/api/lib/validation";
 import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
@@ -46,7 +48,7 @@ export const GET = async (request: NextRequest) =>
       }
 
       return responses.successResponse({
-        data: res.data.data.map((r) => ({ ...r, data: resolveStorageUrlsInObject(r.data) })),
+        data: res.data.data.map((r) => ({ ...r, data: resolveStorageUrlsInObject(r.data as TResponseData) })),
         meta: res.data.meta,
       });
     },
@@ -205,7 +207,7 @@ export const POST = async (request: Request) =>
         .then((createdResponseForPipeline) => {
           if (!createdResponseForPipeline.ok) {
             logger.error(
-              { ...pipelineLogContext, error: createdResponseForPipeline.error },
+              { ...pipelineLogContext, error: { type: createdResponseForPipeline.error.type } },
               "Response pipeline skipped: could not load the created response"
             );
             return;
@@ -218,7 +220,7 @@ export const POST = async (request: Request) =>
             response: createdResponseForPipeline.data,
           }).catch((error: unknown) => {
             logger.error(
-              { ...pipelineLogContext, err: error, event: "responseCreated" },
+              { ...pipelineLogContext, err: loggableError(error), event: "responseCreated" },
               "Response pipeline enqueue failed"
             );
           });
@@ -231,7 +233,7 @@ export const POST = async (request: Request) =>
               response: createdResponseForPipeline.data,
             }).catch((error: unknown) => {
               logger.error(
-                { ...pipelineLogContext, err: error, event: "responseFinished" },
+                { ...pipelineLogContext, err: loggableError(error), event: "responseFinished" },
                 "Response pipeline enqueue failed"
               );
             });
@@ -239,7 +241,7 @@ export const POST = async (request: Request) =>
         })
         .catch((error: unknown) => {
           logger.error(
-            { ...pipelineLogContext, err: error },
+            { ...pipelineLogContext, err: loggableError(error) },
             "Response pipeline skipped: could not load the created response"
           );
         });

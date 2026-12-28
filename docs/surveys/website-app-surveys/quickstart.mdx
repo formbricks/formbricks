@@ -1,5 +1,5 @@
 ---
-title: "Setup Web & Mobile SDK connection"
+title: "Setup Web & mobile SDK connection"
 description: "App surveys deliver 6–10x higher conversion rates compared to email surveys. If you are new to Formbricks, follow the steps in this guide to launch a survey in your web or mobile app (React Native) within 10–15 minutes."
 icon: "rocket"
 sidebarTitle: "SDK Setup"
@@ -10,10 +10,10 @@ sidebarTitle: "SDK Setup"
     While you can [self-host](/self-hosting/overview) Formbricks, the quickest and easiest way to get started is with the free Cloud plan. Just [sign up here](https://app.formbricks.com/auth/signup) and click through the onboarding.
   </Step>
 
-  <Step title="Open Web & Mobile SDK">
-    In your workspace, go to **Settings** and open **Web & Mobile SDK** under **Workspace**. **Workspace details** holds the two values the SDK needs — your **Workspace ID** and your **SDK Connection URL** — and the **Connection status** card tells you whether Formbricks has heard from your app yet.
+  <Step title="Open Web & mobile SDK">
+    In your workspace, go to **Settings** and open **Web & mobile SDK** under **Workspace**. **Workspace details** holds the two values the SDK needs — your **Workspace ID** and your **SDK connection URL** — and the **Connection status** card tells you whether Formbricks has heard from your app yet.
 
-    ![The Web & Mobile SDK settings page with a grey Connection status card reading "Formbricks SDK is not yet connected", the Workspace details card and the How to install card](/images/surveys/website-app-surveys/quickstart/web-and-mobile-sdk.webp)
+    ![The Web & mobile SDK settings page with a grey Connection status card reading "Formbricks SDK is not yet connected", the Workspace details card and the How to install card](/images/surveys/website-app-surveys/quickstart/web-and-mobile-sdk.webp)
 
     <Note>
       Not the person who will add the SDK? The banner at the top of the page invites a technical team member into the organization so they can do this step for you.
@@ -30,7 +30,7 @@ sidebarTitle: "SDK Setup"
     | **Google Tag Manager** | Any website, without touching its code |
     | **WordPress** | WordPress sites, via the official plugin |
 
-    Each method gives you a handful of numbered steps and a snippet that already carries your Workspace ID and SDK Connection URL, so there is nothing left to fill in. For plain HTML, paste the snippet into the `<head>` of every page of your website.
+    Each method gives you a handful of numbered steps and a snippet that already carries your Workspace ID and SDK connection URL, so there is nothing left to fill in. For plain HTML, paste the snippet into the `<head>` of every page of your website.
 
     ![The How to install card with the Website method expanded, showing the HTML, React.js, Next.js and Vue.js tabs and the pre-filled HTML snippet](/images/surveys/website-app-surveys/quickstart/how-to-install.webp)
 
@@ -38,7 +38,7 @@ sidebarTitle: "SDK Setup"
   </Step>
 
   <Step title="Confirm the connection">
-    Open the website or launch the app you added the SDK to, then come back to **Web & Mobile SDK** and hit **Re-check**. Once Formbricks has the first data point, the **Connection status** card turns green:
+    Open the website or launch the app you added the SDK to, then come back to **Web & mobile SDK** and hit **Re-check**. Once Formbricks has the first data point, the **Connection status** card turns green:
 
     ![The Connection status card, green, reading "Receiving data" and "Formbricks SDK is connected"](/images/surveys/website-app-surveys/quickstart/connection-status.webp)
 
@@ -48,21 +48,21 @@ sidebarTitle: "SDK Setup"
   </Step>
 
   <Step title="Create your first survey">
-    Head back to **Surveys**, click **New Survey** and pick a template. Then open the **Settings** tab of the editor and set **Survey Type** to **Website & App Survey** — that is what makes the survey run inside your app instead of on a shareable link.
+    Head back to **Surveys**, click **New survey** and pick a template. Then open the **Settings** tab of the editor and set **Survey type** to **Website & app survey** — that is what makes the survey run inside your app instead of on a shareable link.
 
-    ![The Survey Type section of the survey settings, with Website & App Survey selected](/images/surveys/website-app-surveys/quickstart/survey-type.webp)
+    ![The Survey type section of the survey settings, with Website & app survey selected](/images/surveys/website-app-surveys/quickstart/survey-type.webp)
   </Step>
 
   <Step title="Create trigger to show survey">
-    Still in the **Settings** tab, scroll to **Survey Trigger** and click **Add action**. On the **Capture new action** tab, name the action, choose **Page View** and click **Create action**. The survey now appears whenever the Formbricks widget detects a page load.
+    Still in the **Settings** tab, scroll to **Survey trigger** and click **Add action**. On the **Capture new action** tab, name the action, choose **Page view** and click **Create action**. The survey now appears whenever the Formbricks widget detects a page load.
 
-    ![The Add action dialog on the Capture new action tab, with the No code action type and Page View selected](/images/surveys/website-app-surveys/quickstart/page-view-action.webp)
+    ![The Add action dialog on the Capture new action tab, with the No code action type and Page view selected](/images/surveys/website-app-surveys/quickstart/page-view-action.webp)
   </Step>
 
   <Step title="Set Recontact Options right">
-    A common hiccup is users seeing one survey but it doesn't appear again. This is due to the default settings we chose to avoid survey fatigue. While setting up, open **Display & Recontact** and choose **Ignore Cooldown Period** and **Keep showing while conditions match**:
+    A common hiccup is users seeing one survey but it doesn't appear again. This is due to the default settings we chose to avoid survey fatigue. While setting up, open **Display & recontact** and choose **Ignore cooldown period** and **Keep showing while conditions match**:
 
-    ![The Display & Recontact section with Ignore Cooldown Period and Keep showing while conditions match selected](/images/surveys/website-app-surveys/quickstart/recontact-options.webp)
+    ![The Display & recontact section with Ignore cooldown period and Keep showing while conditions match selected](/images/surveys/website-app-surveys/quickstart/recontact-options.webp)
 
     <Note>
       Please change this setting after testing your survey to avoid user fatigue.

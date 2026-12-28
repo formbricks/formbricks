@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { getBannerLabels, toLabelLocale } from "./visitor-labels";
+import { getBannerLabels, getPopupLabels, toLabelLocale } from "./visitor-labels";
 
 vi.mock("server-only", () => ({}));
 
@@ -38,6 +38,14 @@ describe("getBannerLabels", () => {
         "de-AT": "de-DE|workspace.creatives.visitor_dismiss",
         "it-IT": "en-US|workspace.creatives.visitor_dismiss",
       },
+    });
+  });
+});
+
+describe("getPopupLabels", () => {
+  test("names the X in each of the Pop-up's languages with the app's own Close", async () => {
+    expect(await getPopupLabels(["de-AT", "it-IT"])).toEqual({
+      close: { "de-AT": "de-DE|common.close", "it-IT": "en-US|common.close" },
     });
   });
 });

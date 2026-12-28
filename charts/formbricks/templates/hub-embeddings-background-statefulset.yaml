@@ -67,7 +67,7 @@ spec:
       {{- end }}
       containers:
         - name: hub-embeddings-background
-          image: "{{ .Values.hub.embeddings.image.repository }}:{{ .Values.hub.embeddings.image.tag }}"
+          image: {{ include "formbricks.hubEmbeddingsImage" . | quote }}
           imagePullPolicy: {{ .Values.hub.embeddings.image.pullPolicy }}
           {{- with .Values.hub.embeddings.command }}
           command:

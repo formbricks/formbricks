@@ -413,10 +413,9 @@ export interface WorkflowsDb {
 
 /**
  * Minimal structural logger port. Satisfied by a request-bound `@formbricks/logger` child
- * (`logger.withContext({ requestId })`). The package never imports the logger package directly.
- *
- * Log a caught error under `error` or `err`: the adapter (`apps/web` `toWorkflowsLogger`) reduces it to
- * name and frames, since a message can quote a definition, a payload or a stored value.
+ * (`logger.withContext({ requestId })`). Handlers use `loggableError` for their own logs.
+ * The problem mapper still passes errors under `error` or `err`. Adapters must sanitize both
+ * keys before logging, as `toWorkflowsLogger` does in apps/web.
  */
 export interface WorkflowsLogger {
   warn: (obj: object, msg?: string) => void;

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/__mocks__/database";
+import { mockedPrisma } from "@/lib/__mocks__/mocked-prisma";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError } from "@formbricks/types/errors";
@@ -71,7 +72,7 @@ describe("getIsEligibleFirstOrganizationOwner (ENG-7313)", () => {
   const bootstrapAdminLookup = { where: { isBootstrapAdmin: { not: null } }, select: { id: true } };
 
   test("only the bootstrap administrator qualifies while that account exists", async () => {
-    prisma.user.findFirst.mockResolvedValue({ id: "admin" } as never);
+    mockedPrisma(prisma).user.findFirst.mockResolvedValue({ id: "admin" });
 
     expect(await getIsEligibleFirstOrganizationOwner("admin")).toBe(true);
     expect(await getIsEligibleFirstOrganizationOwner("other")).toBe(false);
@@ -80,8 +81,9 @@ describe("getIsEligibleFirstOrganizationOwner (ENG-7313)", () => {
   });
 
   test("without a bootstrap administrator, the earliest-created user qualifies and no one else", async () => {
-    prisma.user.findFirst.mockImplementation((async (args: { where?: unknown }) =>
-      args.where ? null : { id: "first" }) as never);
+    mockedPrisma(prisma).user.findFirst.mockImplementation((args) =>
+      Promise.resolve(args.where ? null : { id: "first" })
+    );
 
     expect(await getIsEligibleFirstOrganizationOwner("first")).toBe(true);
     expect(await getIsEligibleFirstOrganizationOwner("later")).toBe(false);

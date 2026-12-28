@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
 import type {
   TWorkflowRunSummary,
+  TWorkflowSchedule,
   TWorkflowTriggerNode,
   TWorkflowTriggerRunPayload,
 } from "@formbricks/workflows";
@@ -12,6 +13,7 @@ import {
   getScheduleMinuteMarks,
   getScheduleSummary,
   getScheduleTriggerSummary,
+  getScheduleWithTime,
   getWeekdayOptions,
 } from "./schedule-display";
 
@@ -273,5 +275,16 @@ describe("getRunScheduleNote", () => {
     expect(getRunScheduleNote(skipped, "long", t, "en-US")).toBe(
       'workspace.workflows.run_skipped_not_running_detail {"count":2,"first":"Dec 4, 7:10 AM","last":"Dec 4, 7:20 AM"}'
     );
+  });
+});
+
+describe("getScheduleWithTime", () => {
+  const schedule = { type: "days_of_week", days: ["mon"], time: "09:00" } satisfies TWorkflowSchedule;
+
+  test("keeps the last time when a typed entry is empty, incomplete or outside the 24-hour clock", () => {
+    expect(getScheduleWithTime(schedule, "17:30")).toEqual({ ...schedule, time: "17:30" });
+    for (const time of ["", "17:", "09:00 AM", "24:00", "17:60"]) {
+      expect(getScheduleWithTime(schedule, time), time).toBeNull();
+    }
   });
 });

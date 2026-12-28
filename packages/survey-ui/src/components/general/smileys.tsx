@@ -2,7 +2,7 @@ import type { FunctionComponent } from "react";
 
 export const TiredFace: FunctionComponent<React.SVGProps<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -64,7 +64,7 @@ export const TiredFace: FunctionComponent<React.SVGProps<SVGCircleElement>> = (p
 
 export const WearyFace: FunctionComponent<React.SVGProps<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -126,7 +126,7 @@ export const WearyFace: FunctionComponent<React.SVGProps<SVGCircleElement>> = (p
 
 export const PerseveringFace: FunctionComponent<React.SVGProps<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -196,7 +196,7 @@ export const PerseveringFace: FunctionComponent<React.SVGProps<SVGCircleElement>
 
 export const FrowningFace: FunctionComponent<React.SVGProps<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -234,7 +234,7 @@ export const FrowningFace: FunctionComponent<React.SVGProps<SVGCircleElement>> =
 
 export const ConfusedFace: FunctionComponent<React.SVGProps<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -271,7 +271,7 @@ export const ConfusedFace: FunctionComponent<React.SVGProps<SVGCircleElement>> =
 
 export const NeutralFace: FunctionComponent<React.SVGProps<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -312,7 +312,7 @@ export const NeutralFace: FunctionComponent<React.SVGProps<SVGCircleElement>> = 
 
 export const SlightlySmilingFace: FunctionComponent<React.SVGProps<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -350,7 +350,7 @@ export const SlightlySmilingFace: FunctionComponent<React.SVGProps<SVGCircleElem
 
 export const SmilingFaceWithSmilingEyes: FunctionComponent<React.SVGProps<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -394,7 +394,7 @@ export const SmilingFaceWithSmilingEyes: FunctionComponent<React.SVGProps<SVGCir
 
 export const GrinningFaceWithSmilingEyes: FunctionComponent<React.SVGProps<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -446,7 +446,7 @@ export const GrinningFaceWithSmilingEyes: FunctionComponent<React.SVGProps<SVGCi
 
 export const GrinningSquintingFace: FunctionComponent<React.SVGProps<SVGCircleElement>> = (props) => {
   return (
-    <svg viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
+    <svg aria-hidden="true" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg">
       <g id="line">
         <circle
           cx="36"
@@ -497,4 +497,6 @@ export const GrinningSquintingFace: FunctionComponent<React.SVGProps<SVGCircleEl
   );
 };
 
-export const icons = [<svg key="smiley" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg" />];
+export const icons = [
+  <svg aria-hidden="true" key="smiley" viewBox="0 0 72 72" xmlns="http://www.w3.org/2000/svg" />,
+];

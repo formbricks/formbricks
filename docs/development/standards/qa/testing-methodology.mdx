@@ -15,7 +15,6 @@ At Formbricks, we maintain a rigorous testing strategy to ensure high-quality co
 We use Vitest as our primary testing framework. All unit tests follow these conventions:
 
 1. **File Location and Naming**
-
    - Test files are co-located with the source files they test
    - Test files use the `.test.ts` extension (e.g., `utils.test.ts` tests `utils.ts`)
 
@@ -92,10 +91,10 @@ A/B flag evaluates to false and onboarding takes the same path on every run.
 Two optional repository variables (Settings → Secrets and variables → Actions → Variables) override the
 defaults without a code change:
 
-| Variable      | Effect                                                                 | Default                        |
-| ------------- | ---------------------------------------------------------------------- | ------------------------------ |
-| `E2E_RUNNER`   | The `runs-on` label for non-fork runs; fork PRs always use `ubuntu-24.04`. | `blacksmith-8vcpu-ubuntu-2404`   |
-| `E2E_WORKERS`  | Playwright worker count. Unset, it is one worker per CPU on the runner.  | one per CPU                    |
+| Variable      | Effect                                                                     | Default                        |
+| ------------- | -------------------------------------------------------------------------- | ------------------------------ |
+| `E2E_RUNNER`  | The `runs-on` label for non-fork runs; fork PRs always use `ubuntu-24.04`. | `blacksmith-8vcpu-ubuntu-2404` |
+| `E2E_WORKERS` | Playwright worker count. Unset, it is one worker per CPU on the runner.    | one per CPU                    |
 
 The `@timing` test (`security.spec.ts`) runs in its own `chromium-timing` Playwright project, after the main
 suite, so it has the machine to itself. Playwright runs a project's dependencies first and ignores CLI
@@ -120,8 +119,12 @@ The web app's Vitest configuration (`apps/web/vite.config.mts`) includes:
 
 ```typescript
 test: {
-  exclude: ["playwright/**", "node_modules/**", ".next/**", "**/*.integration.test.ts"],
+  exclude: ["playwright/**", "node_modules/**", ".next/**", "**/*.integration.test.ts", FIXTURE_DIR_EXCLUDE],
   setupFiles: ["./vitestSetup.ts"],
+  isolate: false,
+  pool: recycledForks,
+  runner: "./vitestRunner.ts",
+  sequence: { sequencer: ByEnvironmentSequencer },
   coverage: {
     provider: "v8",
     reporter: ["text", "html", "lcov"],
@@ -129,6 +132,18 @@ test: {
   },
 }
 ```
+
+Up to 50 unit test files that run in Node share a worker (`apps/web/vitestPool.ts`), so packages load once and
+not once per file. Component tests, other jsdom files and `*.rsc.test.ts` files get a worker each, and so does
+every file when Vitest runs a single worker.
+
+Before each file, `apps/web/vitestRunner.ts` clears modules, mocks, stubs, fake timers, environment variables
+and globals. It leaves alone the globals that loaded packages own (`PACKAGE_GLOBALS` and names that start with
+`__`) and cannot clear state inside a package from `node_modules`. A test that runs such a package for real goes
+into `OWN_WORKER_TESTS` in `apps/web/vite.config.mts`.
+
+If a test fails only next to other files, run the same files with `--isolate`. When that passes, a file is
+leaving state behind. `--sequence.seed=<n>` runs the suite in another order.
 
 ### Test Utilities
 
@@ -154,7 +169,6 @@ Common test utilities are available in `vitestSetup.ts`:
    ```
 
 2. **Mocking**
-
    - Use Vitest's built-in mocking utilities
    - Mock external dependencies and services
    - Example:
@@ -183,7 +197,6 @@ Common test utilities are available in `vitestSetup.ts`:
 ## Quality Assurance Process
 
 1. **Continuous Integration**
-
    - Automated test suite execution on pull requests
    - Coverage reports generation
    - Test results reporting

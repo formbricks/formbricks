@@ -5,8 +5,8 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
 /*
  * apps/web runs the type-aware half of typescript-eslint's recommendedTypeChecked (ENG-7329). The rules
  * enforced there sit at zero, so a clean lint run cannot show they still report; one failing fixture
- * each, linted with type information through apps/web's real config, does. The rules still carrying a
- * backlog are `off` in apps/web/oxlint.config.ts and have no fixture here.
+ * each, linted with type information through apps/web's real config, does. Fixtures cover rules
+ * enforced in source files, including those still disabled in tests and Playwright.
  */
 
 const webDir = fileURLToPath(new URL("../apps/web/", import.meta.url));
@@ -21,8 +21,11 @@ const fixtures: Record<string, string> = {
   "typescript/no-implied-eval": 'export function f() {\n  setTimeout("alert(1)", 1);\n}\n',
   "typescript/no-redundant-type-constituents": "export type A = unknown | string;\n",
   "typescript/no-unnecessary-type-assertion": "export const f = (a: string) => a as string;\n",
+  "typescript/no-unsafe-member-access":
+    "export const f = (input: string): unknown => JSON.parse(input).id;\n",
   "typescript/no-unsafe-unary-minus": "export const f = (a: string) => -(a as unknown as {});\n",
   "typescript/only-throw-error": 'export function f() {\n  throw "boom";\n}\n',
+  "typescript/require-await": "export async function f() {\n  return 1;\n}\n",
   "typescript/restrict-plus-operands": "export const f = (a: string, b: { x: 1 }) => a + b;\n",
   "typescript/restrict-template-expressions": "export const f = (a: { x: 1 }) => `${a}`;\n",
   "typescript/unbound-method":
@@ -31,6 +34,22 @@ const fixtures: Record<string, string> = {
 
 const fileFor = (rule: string) => `modules/next-type-aware/${rule.split("/")[1]}.ts`;
 const TEST_FILE = "modules/next-type-aware/unbound-method.test.ts";
+const ASYNC_MOCK_FILE = "modules/next-type-aware/require-await.test.ts";
+const REQUIRE_AWAIT_TEST_FILES = [
+  "modules/account",
+  "modules/ai",
+  "modules/analysis",
+  "modules/auth",
+  "modules/billing",
+  "modules/ee/audit-logs",
+  "modules/ee/teams",
+  "modules/email",
+  "modules/survey/link",
+  "app/api/internal/charts",
+  "app/(app)/workspaces",
+  "app/api/v3/contacts",
+  "app/api/v3/surveys",
+].map((directory) => `${directory}/require-await.test.ts`);
 
 let results: Record<string, FixtureDiagnostic[]>;
 
@@ -41,6 +60,10 @@ describe("apps/web enforces the type-aware recommended rules", () => {
       {
         ...Object.fromEntries(Object.entries(fixtures).map(([rule, source]) => [fileFor(rule), source])),
         [TEST_FILE]: fixtures["typescript/unbound-method"],
+        [ASYNC_MOCK_FILE]: fixtures["typescript/require-await"],
+        ...Object.fromEntries(
+          REQUIRE_AWAIT_TEST_FILES.map((file) => [file, fixtures["typescript/require-await"]])
+        ),
       },
       { typeAware: true }
     );
@@ -56,5 +79,15 @@ describe("apps/web enforces the type-aware recommended rules", () => {
 
   test("unbound-method stays off in tests, where `expect(mock.fn)` passes methods unbound", () => {
     expect(results[TEST_FILE].map((d) => d.ruleId)).not.toContain("typescript/unbound-method");
+  });
+
+  test.each(REQUIRE_AWAIT_TEST_FILES)("require-await also applies in %s", (file) => {
+    expect(results[file]).toContainEqual(
+      expect.objectContaining({ ruleId: "typescript/require-await", severity: "error" })
+    );
+  });
+
+  test("require-await stays off in tests outside the enabled directories", () => {
+    expect(results[ASYNC_MOCK_FILE].map((d) => d.ruleId)).not.toContain("typescript/require-await");
   });
 });

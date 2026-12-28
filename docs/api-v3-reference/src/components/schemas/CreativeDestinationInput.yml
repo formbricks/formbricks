@@ -1,11 +1,14 @@
 oneOf:
   - $ref: ./CreativeSurveyDestinationInput.yml
   - $ref: ./CreativeLinkDestinationInput.yml
+  - $ref: ./CreativePopupDestinationInput.yml
 discriminator:
   propertyName: type
   mapping:
     survey: ./CreativeSurveyDestinationInput.yml
     link: ./CreativeLinkDestinationInput.yml
+    popup: ./CreativePopupDestinationInput.yml
 description: >-
-  What the creative opens when pressed: a survey or a link. A creative opens exactly one Destination;
-  many creatives may open the same survey.
+  What the creative opens when pressed: a survey, a link or, for a feedback button or a banner, a
+  Pop-up. A creative opens exactly one Destination; many creatives may open the same survey or Pop-up.
+  A Pop-up's Destination is what its button opens: a survey or a link, never a Pop-up.

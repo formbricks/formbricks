@@ -1,0 +1,70 @@
+---
+title: "6.4: Survey collaborators"
+description: "The permission schema change that lets a restricted survey be shared with teams and people, and the maintenance-window upgrade it needs."
+icon: "user-group"
+---
+
+**Applies to:** the upgrade to 6.4, for every self-hosted installation.
+**Upgrade impact: Action required.** The permission schema changes, and the upgrade needs a maintenance window.
+There is no rolling upgrade to 6.4.
+
+## What changes
+
+- A restricted survey can be shared with teams and people of its workspace, at Read or Write. See
+  [Survey visibility](/surveys/general-features/visibility). No survey has collaborators after the upgrade, so
+  **access is unchanged** until someone adds them.
+- The permission schema (`authzed/schema.zed`) changes. SpiceDB gets one object for each team with access to a
+  workspace, which caps what that team can do on a survey shared with it. Permission preparation creates these
+  objects for the teams you already have.
+- A database migration adds the tables for collaborators, and the triggers that remove a collaborator who loses
+  all access to the workspace.
+- `POST /api/v3/surveys/{surveyId}/visibility` and the MCP tool `set_survey_visibility` accept an optional
+  `collaborators` list. Calls without it work as before.
+- In the API and MCP, `access.via` can be `collaborator`. A client that checks it against a fixed list must accept
+  the new value.
+
+## Before you upgrade
+
+| Who | What to do |
+| --- | --- |
+| Everyone | Plan a maintenance window. Because the schema changes, permission preparation needs the current schema digest. See [schema changes](/self-hosting/upgrade/prepare#schema-changes). |
+| Kubernetes with `upgrade.mode: online` | Online mode doesn't support this upgrade. Set `upgrade.mode: maintenance` for it. |
+
+## Upgrade
+
+1. **Stop every writer.** Stop the Formbricks app, its job workers and everything else that writes to the
+   database, as listed in [prepare permissions](/self-hosting/upgrade/prepare#before-the-maintenance-window).
+   Nothing of the previous version may run until the upgrade is done.
+2. **Run the database migrations** from the new image.
+3. **Run permission preparation** from the new image: `formbricks-authzed upgrade prepare` with
+   `--expected-current-digest <remoteDigest>`. It applies the new schema, writes the teams' workspace access to
+   SpiceDB in its new form, and audits the result. It must report `status: prepared` and exit `0`.
+4. **Start the new version**, then run `formbricks-authzed upgrade check` in one of its containers. It must
+   report `status: ready` and exit `0`.
+
+The [Kubernetes](/self-hosting/upgrade/kubernetes) and [Docker Compose](/self-hosting/upgrade/docker) runbooks do
+steps 2 and 3 in one command, `formbricks-authzed-prepare`. On one-click, `./formbricks.sh update` stops with a
+schema drift (exit `2`) if preparation hasn't run; nothing has been stopped or migrated at that point, so run the
+preparation step and then the update again.
+
+If you use survey visibility, repair and check its data once the new version runs:
+
+```bash
+formbricks-authzed backfill --scope=survey --apply --mark-ready
+```
+
+Run it inside an app container, as described for
+[6.1](/self-hosting/upgrade/versions/6.1-visibility#open-a-shell-in-the-upgraded-app). It exits `0` when two checks in
+a row find nothing to repair.
+
+## Check it worked
+
+- Members see the surveys they saw before.
+- The survey owner can add a team to a restricted survey under **Collaborate**, and someone in that team can
+  open it.
+
+## If something goes wrong
+
+The previous version doesn't know collaborators and can't run on the new permission schema. To go back, keep the
+writers stopped and restore the PostgreSQL and SpiceDB backups you took before step 2, as described in
+[backup and restore](/self-hosting/operate/backup-restore). Anything changed since the upgrade is lost.

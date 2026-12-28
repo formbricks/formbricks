@@ -9,9 +9,9 @@ import * as Setup from "@/lib/common/setup";
 import { getIsSetup } from "@/lib/common/status";
 import * as Action from "@/lib/survey/action";
 import { EmbeddedDataStore, type TEmbeddedDataInput } from "@/lib/survey/embedded-data";
-import { updateOpenSurveyAppearance } from "@/lib/survey/widget";
+import { updateOpenSurveyAppearance } from "@/lib/survey/show";
 import * as Attribute from "@/lib/user/attribute";
-import { UpdateQueue } from "@/lib/user/update-queue";
+import type { TFlushOutcome } from "@/lib/user/update-queue";
 import * as User from "@/lib/user/user";
 import { type TConfigInput } from "@/types/config";
 import { type Result, err, okVoid } from "@/types/error";
@@ -51,14 +51,26 @@ const toAttributes = (
     ])
   );
 
-/**
- * A command that queued a user update answers once that update has gone out: the queue coalesces a
- * burst of them into one `/user` call, so this waits outside the command queue. A failed command queued
- * nothing, so it answers at once.
- */
-const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult> => {
-  if (result.ok) await UpdateQueue.getInstance().whenSettled();
-  return result;
+const USER_UPDATE_ERRORS = {
+  conflict: { code: "network_error", status: 409, message: "Contact data changed or is busy." },
+  forbidden: { code: "forbidden", status: 403, message: "The server refused the contact update." },
+  unconfirmed: { code: "network_error", message: "The user update could not be confirmed." },
+  cancelled: { code: "network_error", message: "The user update was cancelled before sending." },
+};
+
+/** Capture the batch in the queue, then wait outside it so later commands can join the debounce. */
+const runUserCommand = async <T>(
+  command: (input: T) => Promise<TFlushOutcome> | undefined,
+  input: T
+): Promise<TCommandResult> => {
+  let settlement: Promise<TFlushOutcome> | undefined;
+  const result = await queue().add(() => {
+    settlement = command(input);
+    return okVoid();
+  }, CommandType.UserAction);
+  if (!result.ok || !settlement) return result;
+  const outcome = await settlement;
+  return outcome === "sent" || outcome === "dropped" ? result : err(USER_UPDATE_ERRORS[outcome]);
 };
 
 const queue = (): CommandQueue => CommandQueue.getInstance();
@@ -102,23 +114,19 @@ const handlers: Record<Exclude<TCommandName, TMobileCommandName>, TCommandHandle
     } as TConfigInput;
     return queue().add(Setup.setup, CommandType.Setup, false, configInput);
   },
-  setUserId: async (args) => {
+  setUserId: (args) => {
     if (typeof args.userId !== "string") return invalidInput("setUserId needs a string `userId`");
-    return afterUserUpdates(await queue().add(User.setUserId, CommandType.UserAction, true, args.userId));
+    return runUserCommand(User.setUserId, args.userId);
   },
-  setAttributes: async (args) => {
+  setAttributes: (args) => {
     if (!isAttributeRecord(args.attributes)) {
       return invalidInput("setAttributes needs `attributes` with string, number or boolean values");
     }
-    return afterUserUpdates(
-      await queue().add(Attribute.setAttributes, CommandType.UserAction, true, toAttributes(args.attributes))
-    );
+    return runUserCommand(Attribute.setAttributes, toAttributes(args.attributes));
   },
-  setLanguage: async (args) => {
+  setLanguage: (args) => {
     if (typeof args.language !== "string") return invalidInput("setLanguage needs a string `language`");
-    return afterUserUpdates(
-      await queue().add(Attribute.setAttributes, CommandType.UserAction, true, { language: args.language })
-    );
+    return runUserCommand(Attribute.setAttributes, { language: args.language });
   },
   // Not queued, so it works before setup, and an open survey switches in place.
   setAppearance: (args) => {
@@ -176,11 +184,15 @@ const ERROR_CODES: Readonly<Record<string, TCommandErrorCode>> = {
   forbidden: "forbidden",
 };
 
-export const toCommandError = (error: unknown): { code: TCommandErrorCode; message: string } => {
-  const { code, message, field } =
+export const toCommandError = (
+  error: unknown
+): { code: TCommandErrorCode; message: string; status?: number } => {
+  const { code, message, field, status } =
     isRecord(error) || error instanceof Error ? (error as Record<string, unknown>) : {};
   const errorCode = (typeof code === "string" ? ERROR_CODES[code] : undefined) ?? "network_error";
-  if (typeof message === "string") return { code: errorCode, message };
+  if (typeof message === "string") {
+    return { code: errorCode, message, ...(typeof status === "number" && { status }) };
+  }
   return {
     code: errorCode,
     message: typeof field === "string" ? `Missing ${field}` : "Something went wrong",

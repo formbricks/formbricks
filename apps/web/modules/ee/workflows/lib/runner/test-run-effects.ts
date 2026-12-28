@@ -41,8 +41,8 @@ const fromSample = (sample: TWorkflowSampleData | undefined): WorkflowRunHttpRes
 export const createTestRunEffects = (
   samplesByStepId: ReadonlyMap<string, TWorkflowSampleData>
 ): WorkflowRunEffects => ({
-  sendEmail: async () => true,
-  sendHttpRequest: async (_call, { stepId }) => fromSample(samplesByStepId.get(stepId)),
+  sendEmail: () => Promise.resolve(true),
+  sendHttpRequest: (_call, { stepId }) => Promise.resolve(fromSample(samplesByStepId.get(stepId))),
   enqueueHttpRequestDelivery: null,
   // A Test run makes no invite (ADR 0049): a test with a real external reference would take it.
   createSurveyInvite: checkWorkflowInvite,

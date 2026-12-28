@@ -62,7 +62,8 @@ const withCustomCssRelease = (
 
 export const renderSurvey = (hostProps: SurveyContainerProps) => {
   // The survey's own brand kit look wins over what the host picked from the workspace settings, so a
-  // survey on a non-default kit renders right in SDKs that never learned about kits.
+  // survey on a non-default kit renders right in SDKs that never learned about kits. A `look` the caller
+  // passes (a Pop-up's kit, ADR 0107) wins over both.
   const renderProps: SurveyContainerProps = { ...hostProps, ...resolveSurveyLook(hostProps) };
   // render SurveyNew
   // if survey type is link, we don't pass the placement, overlay, clickOutside, onClose
@@ -205,6 +206,15 @@ export const setNonce = (nonce: string | undefined): void => {
  */
 export { removeCustomCss };
 
+/**
+ * Unmounts the survey drawn into `container` (an inline survey's), so its effects clean up, window
+ * listeners included, before the host removes the container: for a host that replaces a survey in place,
+ * such as the editor's Pop-up preview.
+ */
+export const unmountSurvey = (container: HTMLElement): void => {
+  render(null, container);
+};
+
 export const onFilePick = (files: { name: string; type: string; base64: string }[]) => {
   const fileUploadEvent = new CustomEvent(FILE_PICK_EVENT, { detail: files });
   globalThis.dispatchEvent(fileUploadEvent);
@@ -220,6 +230,7 @@ if (globalThis.window !== undefined) {
     setNonce,
     setAppearance,
     removeCustomCss,
+    unmountSurvey,
     // The SDK resolves an app survey's display language through this, so js-core stays free of the
     // canonical language table this bundle already carries for the renderer. `satisfies` keeps what
     // is assigned here in step with the declared global (./vite-env.d.ts).

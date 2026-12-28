@@ -98,6 +98,8 @@ export interface TSurveyProps {
   pageFont?: boolean;
   recaptchaSiteKey?: string;
   isSpamProtectionEnabled?: boolean;
+  /** `true` for a survey a creative's press opened: it takes the focus, overlay or not. */
+  autoFocus?: boolean;
 }
 
 // Shell → SDK Core (`sdkCore.receive`).
@@ -164,7 +166,11 @@ export type TToShell =
       timeoutMs: number;
     }
   | { type: "command.result"; id: string; ok: true }
-  | { type: "command.result"; id: string; error: { code: TCommandErrorCode; message: string } }
+  | {
+      type: "command.result";
+      id: string;
+      error: { code: TCommandErrorCode; message: string; status?: number };
+    }
   | { type: "survey.show"; id: string; props: TSurveyProps }
   | { type: "survey.update"; id: string; appearance: string }
   | { type: "survey.close"; id: string }

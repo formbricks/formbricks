@@ -4,7 +4,7 @@ import type { TWorkflowScheduleSkip } from "@formbricks/workflows";
 import { runWorkflowScheduleTick, toScheduleIdempotencyKey } from "./schedule-tick";
 
 const { db, tx, recordMeter, markDispatched, logger } = vi.hoisted(() => {
-  const tx = {
+  const transaction = {
     workflowSchedule: { updateMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
     workflowRun: {
       create:
@@ -16,10 +16,10 @@ const { db, tx, recordMeter, markDispatched, logger } = vi.hoisted(() => {
     },
   };
   return {
-    tx,
+    tx: transaction,
     db: {
       workflowSchedule: { findMany: vi.fn(), deleteMany: vi.fn(), updateMany: vi.fn() },
-      $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+      $transaction: vi.fn(async (fn: (client: typeof transaction) => Promise<unknown>) => fn(transaction)),
     },
     recordMeter: vi.fn(),
     markDispatched: vi.fn(),
@@ -74,7 +74,7 @@ const dueSchedule = ({
 
 const dispatch =
   vi.fn<(input: { workflowRunId: string; workflowId: string; workspaceId: string }) => Promise<void>>();
-const licensed = vi.fn(async (_organizationId: string) => true);
+const licensed = vi.fn((_organizationId: string) => Promise.resolve(true));
 
 const tick = (now: Date, overrides: Partial<Parameters<typeof runWorkflowScheduleTick>[0]> = {}) =>
   runWorkflowScheduleTick({ now, dispatch, isWorkflowsEnabled: licensed, ...overrides });
@@ -87,10 +87,12 @@ beforeEach(() => {
   db.workflowSchedule.findMany.mockResolvedValue([]);
   tx.workflowSchedule.updateMany.mockResolvedValue({ count: 1 });
   tx.workflowSchedule.findUnique.mockResolvedValue({ lastRun: null });
-  tx.workflowRun.create.mockImplementation(async ({ data }) => ({
-    id: `run_${data.idempotencyKey}`,
-    createdAt: at("2026-12-04T09:00:31.000Z"),
-  }));
+  tx.workflowRun.create.mockImplementation(({ data }) =>
+    Promise.resolve({
+      id: `run_${data.idempotencyKey}`,
+      createdAt: at("2026-12-04T09:00:31.000Z"),
+    })
+  );
   dispatch.mockResolvedValue(undefined);
   licensed.mockResolvedValue(true);
 });

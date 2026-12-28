@@ -67,7 +67,7 @@ export async function requireSessionWorkspaceAccess(
     if (err instanceof ResourceNotFoundError || err instanceof AuthorizationError) {
       const message = err instanceof ResourceNotFoundError ? "Workspace not found" : "Forbidden";
       log.warn({ statusCode: 403, errorCode: err.name }, message);
-      return problemForbidden(requestId, "You are not authorized to access this resource", instance);
+      return problemForbidden(requestId, undefined, instance);
     }
     throw err;
   }
@@ -103,14 +103,14 @@ export async function requireV3WorkspaceAccess(
 
       if (!allowed) {
         log.warn({ statusCode: 403 }, "API key not allowed for workspace");
-        return problemForbidden(requestId, "You are not authorized to access this resource", instance);
+        return problemForbidden(requestId, undefined, instance);
       }
 
       return context;
     } catch (error) {
       if (error instanceof ResourceNotFoundError) {
         log.warn({ statusCode: 403, errorCode: error.name }, "Workspace not found");
-        return problemForbidden(requestId, "You are not authorized to access this resource", instance);
+        return problemForbidden(requestId, undefined, instance);
       }
 
       throw error;

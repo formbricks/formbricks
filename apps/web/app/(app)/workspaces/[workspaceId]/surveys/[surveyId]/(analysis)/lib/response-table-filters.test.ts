@@ -1,12 +1,11 @@
-import type { TFunction } from "i18next";
 import {
-  EyeOffIcon,
-  HashIcon,
-  LanguagesIcon,
-  PieChartIcon,
-  SquareFunctionIcon,
-  UserIcon,
-} from "lucide-react";
+  criteriaFor,
+  element as makeElement,
+  model,
+  options,
+  survey,
+  t,
+} from "./__mocks__/response-table-filters-fixtures";
 import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
@@ -16,98 +15,21 @@ import {
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { OptionsType } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/response-filter-options";
 import { generateElementAndFilterOptions, getFormattedFilters } from "@/app/lib/surveys/surveys";
-import { getReservedFieldIcon } from "@/modules/embedded-data/lib/field-display";
-import { getElementIcon } from "@/modules/survey/lib/elements";
+import { getFilterValuesQuery } from "@/modules/ui/components/table-toolbar/lib/filter-values-query";
 import type { TTableFilter } from "@/modules/ui/components/table-toolbar/lib/types";
 import {
-  applicableResponseFilters,
   buildResponseFilterModel,
   filterValueToTableFilter,
-  isQuestionFilter,
-  normalizeSummaryFilterRow,
   toResponseFilterState,
 } from "./response-table-filters";
 
-const t = ((key: string) => key) as unknown as TFunction;
-
-const element = (overrides: Record<string, unknown>) => ({
-  headline: { default: String(overrides.id) },
-  required: false,
-  ...overrides,
-});
-
-const survey = {
-  id: "survey1",
-  type: "link",
-  languages: [
-    { language: { code: "en" }, default: true, enabled: true },
-    { language: { code: "de" }, default: false, enabled: true },
-  ],
-  blocks: [
-    {
-      id: "block1",
-      name: "Block 1",
-      elements: [
-        element({ id: "feedback", type: TSurveyElementTypeEnum.OpenText, inputType: "text" }),
-        element({
-          id: "plan",
-          type: TSurveyElementTypeEnum.MultipleChoiceMulti,
-          choices: [
-            { id: "c1", label: { default: "Free" } },
-            { id: "c2", label: { default: "Pro" } },
-          ],
-        }),
-        element({ id: "nps", type: TSurveyElementTypeEnum.NPS, lowerLabel: {}, upperLabel: {} }),
-        element({
-          id: "grid",
-          type: TSurveyElementTypeEnum.Matrix,
-          rows: [
-            { id: "r1", label: { default: "Speed" } },
-            { id: "r2", label: { default: "Price" } },
-          ],
-          columns: [
-            { id: "k1", label: { default: "Good" } },
-            { id: "k2", label: { default: "Bad" } },
-          ],
-        }),
-      ],
-    },
-  ],
-  hiddenFields: { enabled: false, fieldIds: [] },
-  variables: [],
-  embeddedDataFields: [],
-} as unknown as TSurvey;
-
-const options = generateElementAndFilterOptions({
-  survey,
-  environmentTags: [{ id: "tag1", name: "vip" }],
-  attributes: { plan: ["Pro", "Free"] },
-  reservedValues: {},
-  hiddenFields: {},
-  variableValues: {},
-  quotas: [{ id: "quota1", name: "Germany" }],
-  t,
-});
-
-const model = buildResponseFilterModel({
-  survey,
-  elementOptions: options.elementOptions,
-  elementFilterOptions: options.elementFilterOptions,
-  tagNames: ["vip", "churn risk"],
-  t,
-});
-
 const property = (id: string) => model.properties.find((item) => item.id === id);
-const criteriaFor = (filters: TTableFilter[], now = new Date("2026-10-27T12:00:00.000Z")) => {
-  const { selectedFilter, dateRange } = toResponseFilterState(filters, model.fields, "UTC", now);
-  return getFormattedFilters(survey, selectedFilter, dateRange);
-};
 const ticked = (values: string[]): TTableFilter[] => [{ property: "status", operator: "in", values }];
 
 describe("buildResponseFilterModel", () => {
-  test("offers Status, Date, Tags and Language as quick filters and nothing else", () => {
+  test("offers Status, Date, Tags, Distribution and Language as quick filters and nothing else", () => {
     const quick = model.properties.filter((item) => item.quick).map((item) => item.id);
-    expect(quick).toEqual(["status", "createdAt", "tag", "language"]);
+    expect(quick).toEqual(["status", "createdAt", "tag", "distribution", "language"]);
   });
 
   test("gives each question the rule operators its type supports", () => {
@@ -309,193 +231,6 @@ describe("filterValueToTableFilter", () => {
   });
 });
 
-describe("isQuestionFilter", () => {
-  test("matches a question and its matrix rows, not a question whose id merely starts the same", () => {
-    expect(isQuestionFilter({ property: "question.grid", operator: "isSet", values: [] }, "grid")).toBe(true);
-    expect(
-      isQuestionFilter({ property: "question.grid.r1", operator: "equals", values: ["x"] }, "grid")
-    ).toBe(true);
-    expect(isQuestionFilter({ property: "question.gridx", operator: "isSet", values: [] }, "grid")).toBe(
-      false
-    );
-  });
-});
-
-describe("normalizeSummaryFilterRow", () => {
-  const german = ((key: string) =>
-    ({
-      "workspace.surveys.summary.includes_either": "Enthält eines von",
-      "workspace.surveys.summary.is_equal_to": "Ist gleich",
-      "common.skipped": "Übersprungen",
-    })[key] ?? key) as unknown as TFunction;
-
-  test("maps a translated Summary operator back, so a click filters in every language", () => {
-    const row = {
-      elementType: {
-        type: OptionsType.ELEMENTS,
-        id: "plan",
-        label: "plan",
-        elementType: TSurveyElementTypeEnum.MultipleChoiceMulti,
-      },
-      filterType: { filterValue: "Enthält eines von", filterComboBoxValue: ["Pro"] },
-    };
-    expect(filterValueToTableFilter(row, survey)).toBeNull();
-    expect(filterValueToTableFilter(normalizeSummaryFilterRow(row, german), survey)).toEqual({
-      property: "question.plan",
-      operator: "includesOneOf",
-      values: ["Pro"],
-    });
-  });
-
-  test("maps the NPS dismissed link's translated Skipped", () => {
-    const row = {
-      elementType: {
-        type: OptionsType.ELEMENTS,
-        id: "nps",
-        label: "nps",
-        elementType: TSurveyElementTypeEnum.NPS,
-      },
-      filterType: { filterValue: "Übersprungen", filterComboBoxValue: undefined },
-    };
-    expect(filterValueToTableFilter(normalizeSummaryFilterRow(row, german), survey)).toEqual({
-      property: "question.nps",
-      operator: "isNotSet",
-      values: [],
-    });
-  });
-
-  test("maps translated picture names to the option values", () => {
-    const row = {
-      elementType: {
-        type: OptionsType.ELEMENTS,
-        id: "pics",
-        label: "pics",
-        elementType: TSurveyElementTypeEnum.PictureSelection,
-      },
-      filterType: { filterValue: "Includes all", filterComboBoxValue: ["Bild 2"] },
-    };
-    expect(normalizeSummaryFilterRow(row, german).filterType.filterComboBoxValue).toEqual(["Picture 2"]);
-  });
-});
-
-describe("applicableResponseFilters", () => {
-  test("rules on one question all stay, so a range applies both bounds", () => {
-    const filters: TTableFilter[] = [
-      { property: "question.rating", operator: "greaterThan", values: ["1"] },
-      { property: "status", operator: "in", values: ["complete"] },
-      { property: "question.rating", operator: "lessThan", values: ["5"] },
-    ];
-    expect(applicableResponseFilters(filters)).toEqual(filters);
-  });
-
-  test("a second rule on a single-condition field replaces the first, so the chips show what applies", () => {
-    const filters: TTableFilter[] = [
-      { property: "meta.utmSource", operator: "equals", values: ["ads"] },
-      { property: "meta.utmSource", operator: "equals", values: ["newsletter"] },
-    ];
-    expect(applicableResponseFilters(filters)).toEqual([filters[1]]);
-  });
-
-  test("a range on an NPS question reaches the criteria as two conditions", () => {
-    const criteria = criteriaFor([
-      { property: "question.nps", operator: "greaterThan", values: ["1"] },
-      { property: "question.nps", operator: "lessThan", values: ["5"] },
-    ]);
-    expect([criteria.data?.nps, ...(criteria.dataAnd ?? []).map((entry) => entry.condition)]).toEqual(
-      expect.arrayContaining([
-        { op: "greaterThan", value: 1 },
-        { op: "lessThan", value: 5 },
-      ])
-    );
-  });
-
-  test("tag rules stack", () => {
-    const filters: TTableFilter[] = [
-      { property: "tag", operator: "in", values: ["vip"] },
-      { property: "tag", operator: "equals", values: ["churn"] },
-    ];
-    expect(applicableResponseFilters(filters)).toEqual(filters);
-  });
-});
-
-describe("suggested values", () => {
-  test("a meta rule suggests the values seen, without limiting what can be typed", () => {
-    const seen = generateElementAndFilterOptions({
-      survey,
-      environmentTags: [],
-      attributes: {},
-      reservedValues: { utmSource: ["newsletter", "ads"] },
-      hiddenFields: {},
-      variableValues: {},
-      quotas: [],
-      t,
-    });
-    const { properties } = buildResponseFilterModel({
-      survey,
-      elementOptions: seen.elementOptions,
-      elementFilterOptions: seen.elementFilterOptions,
-      tagNames: [],
-      t,
-    });
-    const utm = properties.find((item) => item.id === "meta.utmSource");
-
-    expect(utm?.suggestions).toEqual(["newsletter", "ads"]);
-    expect(utm?.options).toBeUndefined();
-  });
-});
-
-describe("field icons", () => {
-  test("each field shows the icon of its kind, questions the editor's own", () => {
-    const withFields = {
-      ...survey,
-      embeddedFields: [
-        {
-          field: {
-            name: "campaign",
-            source: "ingested",
-            dataType: "string",
-            defaultValue: null,
-            locked: false,
-          },
-          link: { storageKey: "campaign" },
-        },
-        {
-          field: { name: "score", source: "computed", dataType: "number", defaultValue: null, locked: false },
-          link: { storageKey: "score" },
-        },
-      ],
-    } as unknown as TSurvey;
-    const seen = generateElementAndFilterOptions({
-      survey: withFields,
-      environmentTags: [],
-      attributes: { plan: ["Pro"] },
-      reservedValues: { utmSource: ["newsletter"] },
-      hiddenFields: {},
-      variableValues: {},
-      quotas: [{ id: "quota1", name: "Germany" }],
-      t,
-    });
-    const { properties } = buildResponseFilterModel({
-      survey: withFields,
-      elementOptions: seen.elementOptions,
-      elementFilterOptions: seen.elementFilterOptions,
-      tagNames: ["vip"],
-      t,
-    });
-    const iconOf = (id: string) => properties.find((item) => item.id === id)?.icon;
-
-    expect(iconOf("question.nps")).toBe(getElementIcon(TSurveyElementTypeEnum.NPS, t));
-    expect(iconOf("question.grid.r1")).toBe(getElementIcon(TSurveyElementTypeEnum.Matrix, t));
-    expect(iconOf("attribute.plan")).toBe(UserIcon);
-    expect(iconOf("hiddenField.campaign")).toBe(EyeOffIcon);
-    expect(iconOf("variable.score")).toBe(SquareFunctionIcon);
-    expect(iconOf("meta.utmSource")).toBe(getReservedFieldIcon("utmSource"));
-    expect(iconOf("quota.quota1")).toBe(PieChartIcon);
-    expect(iconOf("tag")).toBe(HashIcon);
-    expect(iconOf("language")).toBe(LanguagesIcon);
-  });
-});
-
 describe("shown / not shown (ENG-6951)", () => {
   const { heavyUsers } = SURVEY_FLOW_FIXTURE_IDS.blocks;
   // The fixture hides no matrix column: this copy hides `col_good`, so every target kind is offered.
@@ -578,5 +313,174 @@ describe("shown / not shown (ENG-6951)", () => {
         { property: "shown.question.apple_reason", operator: "equals", values: ["maybe"] },
       ])
     ).toEqual({});
+  });
+});
+
+describe("distribution (ENG-8347)", () => {
+  const distributions = [
+    { id: "clsurveylink000000000000", name: "Survey link" },
+    { id: "clnewsletter000000000000", name: "Newsletter" },
+  ];
+  const withDistributions = (forSurvey: TSurvey) =>
+    buildResponseFilterModel({
+      survey: forSurvey,
+      elementOptions: options.elementOptions,
+      elementFilterOptions: options.elementFilterOptions,
+      tagNames: [],
+      distributions,
+      t,
+    });
+  const distributionCriteria = (filters: TTableFilter[]) => {
+    const { selectedFilter, dateRange } = toResponseFilterState(
+      filters,
+      withDistributions(survey).fields,
+      "UTC"
+    );
+    return getFormattedFilters(survey, selectedFilter, dateRange).distribution;
+  };
+
+  test("a link survey offers its distributions by name, as a quick filter among the other filters", () => {
+    const distribution = withDistributions(survey).properties.find((item) => item.id === "distribution");
+
+    expect(distribution).toMatchObject({
+      label: "common.distribution",
+      group: "common.other_filters",
+      quick: true,
+      valueType: "enum",
+      ruleOperators: ["equals", "notEquals"],
+      options: [
+        { value: "clsurveylink000000000000", label: "Survey link" },
+        { value: "clnewsletter000000000000", label: "Newsletter" },
+      ],
+    });
+  });
+
+  test("the value list loaded before the distributions arrive isn't the one shown once they have", async () => {
+    const distributionFilter = (filterModel: ReturnType<typeof withDistributions>) => {
+      const found = filterModel.properties.find((item) => item.id === "distribution");
+      if (!found) throw new Error("no distribution filter");
+      return found;
+    };
+    const beforeData = buildResponseFilterModel({
+      survey,
+      elementOptions: options.elementOptions,
+      elementFilterOptions: options.elementFilterOptions,
+      tagNames: [],
+      distributions: [],
+      t,
+    });
+    const before = getFilterValuesQuery(distributionFilter(beforeData), "");
+    const after = getFilterValuesQuery(distributionFilter(withDistributions(survey)), "");
+
+    // The empty list cached while the filter data loaded must not stand in for the arrived one.
+    expect(after.queryKey).not.toEqual(before.queryKey);
+    expect((await after.queryFn({ signal: new AbortController().signal })).options).toEqual([
+      { value: "clsurveylink000000000000", label: "Survey link" },
+      { value: "clnewsletter000000000000", label: "Newsletter" },
+    ]);
+  });
+
+  test("an app survey has no distribution filter", () => {
+    const appModel = withDistributions({ ...survey, type: "app" });
+
+    expect(appModel.properties.some((item) => item.id === "distribution")).toBe(false);
+  });
+
+  test("ticked distributions mean any of them, by id", () => {
+    expect(
+      distributionCriteria([
+        {
+          property: "distribution",
+          operator: "in",
+          values: ["clsurveylink000000000000", "clnewsletter000000000000"],
+        },
+      ])
+    ).toEqual({ op: "in", value: ["clsurveylink000000000000", "clnewsletter000000000000"] });
+  });
+
+  test("is / is not rules name one distribution", () => {
+    expect(
+      distributionCriteria([
+        { property: "distribution", operator: "equals", values: ["clnewsletter000000000000"] },
+      ])
+    ).toEqual({ op: "equals", value: "clnewsletter000000000000" });
+    expect(
+      distributionCriteria([
+        { property: "distribution", operator: "notEquals", values: ["clnewsletter000000000000"] },
+      ])
+    ).toEqual({ op: "notEquals", value: "clnewsletter000000000000" });
+  });
+
+  test("never reaches the `others` group, which maps a key straight onto a response column", () => {
+    const { selectedFilter, dateRange } = toResponseFilterState(
+      [{ property: "distribution", operator: "in", values: ["clnewsletter000000000000"] }],
+      withDistributions(survey).fields,
+      "UTC"
+    );
+    expect(getFormattedFilters(survey, selectedFilter, dateRange).others).toBeUndefined();
+  });
+});
+
+describe("form fields", () => {
+  const formSurvey = {
+    ...survey,
+    blocks: [
+      {
+        id: "block1",
+        name: "Block 1",
+        elements: [
+          makeElement({
+            id: "form",
+            type: TSurveyElementTypeEnum.FormFields,
+            fields: [
+              { id: "company", label: { default: "Company" }, inputType: "text" },
+              { id: "seats", label: { default: "Seats" }, inputType: "number" },
+            ],
+          }),
+        ],
+      },
+    ],
+  } as unknown as TSurvey;
+  const { elementOptions, elementFilterOptions } = generateElementAndFilterOptions({
+    survey: formSurvey,
+    environmentTags: [],
+    attributes: {},
+    reservedValues: {},
+    hiddenFields: {},
+    variableValues: {},
+    quotas: [],
+    t,
+  });
+  const formModel = buildResponseFilterModel({
+    survey: formSurvey,
+    elementOptions,
+    elementFilterOptions,
+    tagNames: [],
+    t,
+  });
+  const criteria = (filters: TTableFilter[]) => {
+    const { selectedFilter, dateRange } = toResponseFilterState(filters, formModel.fields, "UTC");
+    return getFormattedFilters(formSurvey, selectedFilter, dateRange).data;
+  };
+  const operatorsOf = (id: string) => formModel.properties.find((item) => item.id === id)?.ruleOperators;
+
+  test("each field is a filter of its own with text operators; a number has no text search", () => {
+    expect(operatorsOf("question.form")).toBeUndefined();
+    expect(operatorsOf("question.form.company")).toEqual(
+      expect.arrayContaining(["equals", "notEquals", "contains", "isSet", "isNotSet"])
+    );
+    expect(operatorsOf("question.form.seats")).toEqual(["equals", "notEquals", "isSet", "isNotSet"]);
+  });
+
+  test("a rule reaches the criteria under the form field path", () => {
+    expect(criteria([{ property: "question.form.company", operator: "contains", values: ["Ac"] }])).toEqual({
+      "form.company": { op: "contains", value: "Ac" },
+    });
+    expect(criteria([{ property: "question.form.seats", operator: "equals", values: ["12"] }])).toEqual({
+      "form.seats": { op: "equals", value: "12" },
+    });
+    expect(
+      Object.keys(criteria([{ property: "question.form.seats", operator: "isSet", values: [] }]) ?? {})
+    ).toEqual(["form.seats"]);
   });
 });

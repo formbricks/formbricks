@@ -19,6 +19,8 @@ const surveyA = {
   singleUse: null,
   visibility: "workspace" as const,
   owner: { name: "Test User" },
+  collaborators: null,
+  collaboratorPermission: null,
   access: { via: "workspace" as const, canManageVisibility: false },
 };
 

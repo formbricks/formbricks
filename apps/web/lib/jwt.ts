@@ -4,6 +4,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { AUTH_SECRET, ENCRYPTION_KEY } from "@/lib/constants";
 import { constantTimeEqual, symmetricDecrypt, symmetricEncrypt } from "@/lib/crypto";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { TGatewayAuthService, getGatewayAuthServiceTokenPurpose } from "@/modules/gateway-auth/lib/service";
 
 const FEEDBACK_RECORDS_GATEWAY_TOKEN_TTL_SECONDS = 60 * 10;
@@ -146,7 +147,12 @@ export const createFeedbackRecordsGatewayToken = (
   return createGatewayServiceToken(userId, "feedbackRecords");
 };
 
-export const createTokenForLinkSurvey = (surveyId: string, userEmail: string): string => {
+export const createTokenForLinkSurvey = (
+  surveyId: string,
+  userEmail: string,
+  /** The Link the email was verified on: a verified email holds only there. */
+  distributionId?: string
+): string => {
   const authSecret = requireAuthSecret();
 
   if (!ENCRYPTION_KEY) {
@@ -155,7 +161,7 @@ export const createTokenForLinkSurvey = (surveyId: string, userEmail: string): s
 
   const encryptedEmail = symmetricEncrypt(userEmail, ENCRYPTION_KEY);
   return jwt.sign(
-    { email: encryptedEmail, surveyId, purpose: LINK_SURVEY_EMAIL_VERIFICATION_PURPOSE },
+    { email: encryptedEmail, surveyId, distributionId, purpose: LINK_SURVEY_EMAIL_VERIFICATION_PURPOSE },
     authSecret,
     { expiresIn: LINK_SURVEY_TOKEN_TTL }
   );
@@ -393,14 +399,23 @@ export const createInviteToken = (inviteId: string, email: string, options = {})
   );
 };
 
-export const verifyTokenForLinkSurvey = (token: string, surveyId: string): string | null => {
+/**
+ * The verified email the token carries for this survey, or `null`. With `link`, the token must also have
+ * been made on that Link: a token that names none was made before distributions and holds only on the
+ * Survey link.
+ */
+export const verifyTokenForLinkSurvey = (
+  token: string,
+  surveyId: string,
+  link?: { id: string; isSurveyLink: boolean }
+): string | null => {
   const authSecret = AUTH_SECRET;
   if (!authSecret) {
     return null;
   }
 
   try {
-    let payload: JwtPayload & { email: string; surveyId?: string; purpose?: string };
+    let payload: JwtPayload & { email: string; surveyId?: string; distributionId?: string; purpose?: string };
     // Legacy tokens carry no `surveyId` claim; they are bound to one survey by their signing key
     // (auth secret + `surveyId`) instead, so that path needs no claim check.
     let isBoundBySigningKey = false;
@@ -413,7 +428,7 @@ export const verifyTokenForLinkSurvey = (token: string, surveyId: string): strin
       };
     } catch (primaryError) {
       // Expected for every legacy token, and for any junk an anonymous caller sends: not an error.
-      logger.debug({ err: primaryError }, "Token verification failed with primary method");
+      logger.debug({ err: loggableError(primaryError) }, "Token verification failed with primary method");
 
       // Fallback to legacy method (surveyId-based secret)
       try {
@@ -422,7 +437,7 @@ export const verifyTokenForLinkSurvey = (token: string, surveyId: string): strin
         };
         isBoundBySigningKey = true;
       } catch (legacyError) {
-        logger.debug({ err: legacyError }, "Token verification failed with legacy method");
+        logger.debug({ err: loggableError(legacyError) }, "Token verification failed with legacy method");
         throw new Error("Invalid token", { cause: legacyError });
       }
     }
@@ -440,6 +455,10 @@ export const verifyTokenForLinkSurvey = (token: string, surveyId: string): strin
       return null;
     }
 
+    if (link && (payload.distributionId ? payload.distributionId !== link.id : !link.isSurveyLink)) {
+      return null;
+    }
+
     const { email } = payload;
     if (!email) {
       return null;
@@ -453,7 +472,7 @@ export const verifyTokenForLinkSurvey = (token: string, surveyId: string): strin
     return decryptWithFallback(email, ENCRYPTION_KEY);
   } catch (error) {
     // Public survey routes feed attacker-supplied tokens in here; a rejected token is routine.
-    logger.warn({ err: error }, "Survey link token verification failed");
+    logger.warn({ err: loggableError(error) }, "Survey link token verification failed");
     return null;
   }
 };
@@ -514,7 +533,7 @@ export const verifyToken = async (token: string): Promise<TVerifyTokenPayload> =
       id: string;
     };
   } catch (newMethodError) {
-    logger.debug({ err: newMethodError }, "Token verification failed with new method");
+    logger.debug({ err: loggableError(newMethodError) }, "Token verification failed with new method");
 
     // Get user email for legacy verification
     userData = await getUserEmailForLegacyVerification(token);
@@ -527,7 +546,7 @@ export const verifyToken = async (token: string): Promise<TVerifyTokenPayload> =
         id: string;
       };
     } catch (legacyMethodError) {
-      logger.warn({ err: legacyMethodError }, "Token verification failed with legacy method");
+      logger.warn({ err: loggableError(legacyMethodError) }, "Token verification failed with legacy method");
       throw new Error("Invalid token", { cause: legacyMethodError });
     }
   }
@@ -588,7 +607,7 @@ export const verifyInviteToken = (token: string): { inviteId: string; email: str
   } catch (error) {
     // Reachable with an arbitrary `?token=` from anonymous callers, so a bad token is a warning, not an
     // error: junk must not fill the error log and Sentry.
-    logger.warn({ err: error }, "Error verifying invite token");
+    logger.warn({ err: loggableError(error) }, "Error verifying invite token");
     throw new Error("Invalid or expired invite token", { cause: error });
   }
 };

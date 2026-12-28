@@ -9,6 +9,7 @@ import { logger } from "@formbricks/logger";
 import { TResponse } from "@formbricks/types/responses";
 import { TTag } from "@formbricks/types/tags";
 import { TUserLocale } from "@formbricks/types/user";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { surveyAnalysisKeys } from "@/modules/analysis/lib/query";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { IdBadge } from "@/modules/ui/components/id-badge";
@@ -59,8 +60,7 @@ export const ResponseTagsWrapper: React.FC<ResponseTagsWrapperProps> = ({
       await removeResponseTag(responseId, tagId);
       updateFetchedResponses();
     } catch (error) {
-      const errorMessage = getV3ApiErrorMessage(error, "");
-      logger.error({ errorMessage }, "Error deleting tag");
+      logger.error({ err: loggableError(error) }, "Error deleting tag");
       toast.error(t("workspace.surveys.responses.an_error_occurred_deleting_the_tag"));
     }
     setIsLoadingTagOperation(false);
@@ -109,7 +109,7 @@ export const ResponseTagsWrapper: React.FC<ResponseTagsWrapperProps> = ({
       setOpen(false);
     } catch (error) {
       const errorMessage = getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again"));
-      logger.error({ errorMessage });
+      logger.error({ err: loggableError(error) });
       toast.error(errorMessage);
     }
     setIsLoadingTagOperation(false);
@@ -132,7 +132,7 @@ export const ResponseTagsWrapper: React.FC<ResponseTagsWrapperProps> = ({
       setOpen(false);
     } catch (error) {
       toast.error(t("workspace.surveys.responses.an_error_occurred_adding_the_tag"));
-      console.error("Error adding tag:", error);
+      console.error("Error adding tag:", loggableError(error));
       // Revert the tag if the action failed
       setTagsState((prevTags) => prevTags.filter((tag) => tag.tagId !== tagId));
     } finally {
