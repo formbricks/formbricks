@@ -86,7 +86,7 @@ const seedSurvey = async (dataType: "boolean" | "date"): Promise<TSurvey> => {
   });
 
   const row = await prisma.survey.findUniqueOrThrow({ where: { id: survey.id }, select: selectSurvey });
-  return transformPrismaSurvey<TSurvey>(row);
+  return transformPrismaSurvey(row);
 };
 
 /** The criteria the response table sends for one `Hidden Fields` row the author filled in. */

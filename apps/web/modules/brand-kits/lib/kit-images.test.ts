@@ -8,74 +8,31 @@ describe("getKitLinkPreview", () => {
   };
   const publicDomain = "https://surveys.electrolux.com";
 
-  test("shows the kit's favicon and image with the survey title, as a link survey would", () => {
-    expect(
-      getKitLinkPreview({
-        images,
-        surveyTitle: "Customer survey",
-        brandColor: "#ff0000",
-        isRemoveBrandingAllowed: true,
-        publicDomain,
-      })
-    ).toEqual({
-      title: "Customer survey",
+  test("shows the kit's favicon and image, as a link survey would", () => {
+    expect(getKitLinkPreview({ images, isRemoveBrandingAllowed: true, publicDomain })).toEqual({
       faviconUrl: "/storage/ws/public/aeg.ico",
       imageUrl: "/storage/ws/public/aeg.png",
-      imageSrc: "/storage/ws/public/aeg.png",
       domain: "surveys.electrolux.com",
-      brandColor: "#ff0000",
     });
   });
 
   test("falls back to Formbricks' favicon and the generated card without remove-branding", () => {
-    expect(
-      getKitLinkPreview({
-        images,
-        surveyTitle: "Customer survey",
-        isRemoveBrandingAllowed: false,
-        publicDomain,
-      })
-    ).toMatchObject({ faviconUrl: null, imageUrl: null });
+    expect(getKitLinkPreview({ images, isRemoveBrandingAllowed: false, publicDomain })).toMatchObject({
+      faviconUrl: null,
+      imageUrl: null,
+    });
   });
 
   test("shows a public domain that isn't a URL as it is", () => {
     expect(
-      getKitLinkPreview({
-        images,
-        surveyTitle: "Customer survey",
-        isRemoveBrandingAllowed: true,
-        publicDomain: "surveys.electrolux.com",
-      })
+      getKitLinkPreview({ images, isRemoveBrandingAllowed: true, publicDomain: "surveys.electrolux.com" })
     ).toMatchObject({ domain: "surveys.electrolux.com" });
-  });
-
-  test("without an image the card shows the generated image a link gets, in the kit's brand color", () => {
-    expect(
-      getKitLinkPreview({
-        images: { faviconUrl: null, linkPreviewImageUrl: null },
-        surveyTitle: "AEG Service & Repair",
-        brandColor: "#cc0000",
-        isRemoveBrandingAllowed: true,
-        publicDomain,
-      }).imageSrc
-    ).toBe("/api/v1/client/og?brandColor=%23cc0000&name=AEG%20Service%20%26%20Repair");
-  });
-
-  test("the generated image falls back to the default brand color, as the link metadata does", () => {
-    expect(
-      getKitLinkPreview({ images, surveyTitle: "Survey", isRemoveBrandingAllowed: false, publicDomain })
-        .imageSrc
-    ).toBe("/api/v1/client/og?brandColor=%231e40af&name=Survey");
   });
 
   test("the domain is the host of the instance's survey domain, port included", () => {
     expect(
-      getKitLinkPreview({
-        images,
-        surveyTitle: "Survey",
-        isRemoveBrandingAllowed: true,
-        publicDomain: "http://localhost:3000/",
-      }).domain
+      getKitLinkPreview({ images, isRemoveBrandingAllowed: true, publicDomain: "http://localhost:3000/" })
+        .domain
     ).toBe("localhost:3000");
   });
 });

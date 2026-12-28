@@ -1,6 +1,8 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
+import type { TSurveyStatus } from "@formbricks/types/surveys/types";
 import {
+  type TSurveyStatusAction,
   getSurveyBadgeStatus,
   getSurveyStatusActionLabel,
   getSurveyStatusActions,
@@ -79,5 +81,26 @@ describe("getSurveyStatusToast", () => {
   test("says nothing when the status did not change", () => {
     expect(getSurveyStatusToast("inProgress", { status: "inProgress", publishOn: null }, t)).toBeUndefined();
     expect(getSurveyStatusToast("paused", { status: "paused", publishOn: null }, t)).toBeUndefined();
+  });
+});
+
+describe("status values outside the survey schema", () => {
+  const status = "retired" as TSurveyStatus;
+
+  test("refuses to display an unknown status or offer transitions from it", () => {
+    expect(() => getSurveyBadgeStatus({ status })).toThrow("Unhandled survey status");
+    expect(() => getSurveyStatusActions(status)).toThrow("Unhandled survey status");
+  });
+
+  test("refuses to label an unknown transition", () => {
+    expect(() => getSurveyStatusActionLabel("archive" as TSurveyStatusAction, t)).toThrow(
+      "Unhandled survey status action"
+    );
+  });
+
+  test("does not silently suppress a toast for an unknown resulting status", () => {
+    expect(() => getSurveyStatusToast("paused", { status, publishOn: null }, t)).toThrow(
+      "Unhandled survey status"
+    );
   });
 });

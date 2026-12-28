@@ -12,15 +12,12 @@ import { getSession } from "@/modules/auth/lib/session";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
 
-const Page = async (props: Readonly<{ searchParams: Promise<Record<string, string>> }>) => {
-  const searchParams = await props.searchParams;
+const Page = async () => {
   const t = await getTranslate();
   const session = await getSession();
   if (!session) {
     throw new AuthenticationError(t("common.not_authenticated"));
   }
-  const autoDisableNotificationType = searchParams["type"];
-  const autoDisableNotificationElementId = searchParams["elementId"];
 
   // Read through the same function `/api/internal/users/me/notification-settings` answers with, and handed
   // to the client cache: the switches read and write through that route from here on.
@@ -39,11 +36,7 @@ const Page = async (props: Readonly<{ searchParams: Promise<Record<string, strin
         description={t("workspace.settings.notifications.set_up_an_alert_to_get_an_email_on_new_responses")}>
         <ApiQueryClientProvider>
           <HydrationBoundary state={dehydrate(queryClient)}>
-            <EditAlerts
-              memberships={view.memberships}
-              autoDisableNotificationType={autoDisableNotificationType}
-              autoDisableNotificationElementId={autoDisableNotificationElementId}
-            />
+            <EditAlerts memberships={view.memberships} />
           </HydrationBoundary>
         </ApiQueryClientProvider>
       </SettingsCard>

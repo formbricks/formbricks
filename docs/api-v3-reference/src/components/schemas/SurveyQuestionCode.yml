@@ -8,3 +8,7 @@ description: >-
   `ne`, `not`, `or`, `to`, `with`) or an export column name (`response_id`, `language`, `outcome`, ...),
   and must be unique among the survey's question codes, Embedded Data names and the Question IDs of
   other questions, ignoring case. CTA elements have no code.
+  On a published survey, a newly assigned `q<number>` must exceed the highest question number
+  saved for that survey, even across gaps and deletions. Leading zeroes do not change the number.
+  Omit the code to keep an existing question's code or assign the next available number to a new one.
+  The survey tracks numbers through 1000000000.

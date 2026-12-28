@@ -101,6 +101,7 @@ const getItemText = (item: TDemoItem): string => {
     case "button":
       return item.label;
   }
+  throw new Error("Unhandled demo item", { cause: item satisfies never });
 };
 
 const withItemText = (item: TDemoItem, value: string): TDemoItem => {
@@ -115,6 +116,7 @@ const withItemText = (item: TDemoItem, value: string): TDemoItem => {
     case "button":
       return { ...item, label: value };
   }
+  throw new Error("Unhandled demo item", { cause: item satisfies never });
 };
 
 const withSectionItemText = (section: TDemoSection, itemId: string, value: string): TDemoSection => ({

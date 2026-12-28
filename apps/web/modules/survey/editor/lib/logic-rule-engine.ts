@@ -213,6 +213,10 @@ export const getLogicRules = (t: TFunction) => {
       [TSurveyElementTypeEnum.ContactInfo]: {
         options: [...getSubmissionOptions(t)],
       },
+      // The whole form. One field of it compares like a free text question of its input type.
+      [TSurveyElementTypeEnum.FormFields]: {
+        options: [...getSubmissionOptions(t)],
+      },
     },
     ["variable.text"]: { options: textOperatorOptions },
     ["variable.number"]: { options: numberComparisonOptions },

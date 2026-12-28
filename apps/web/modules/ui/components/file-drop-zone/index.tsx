@@ -82,7 +82,7 @@ export const FileDropZone = ({
   return (
     <div
       className={cn(
-        "rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 transition-colors",
+        "rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-2",
         // The same light slate as the editor's file uploader on hover; a file held over it also
         // darkens the dashed edge, so the zone says it will take the drop.
         canDrop && "hover:bg-slate-100",
@@ -116,7 +116,7 @@ export const FileDropZone = ({
               <span className="font-semibold">{primaryText}</span>
               {secondaryText ? ` ${secondaryText}` : null}
             </p>
-            {helpText ? <p className="mt-1 text-xs text-slate-400">{helpText}</p> : null}
+            {helpText ? <p className="mt-1 text-xs text-slate-600">{helpText}</p> : null}
           </>
         )}
         {/* sr-only (not `hidden`) keeps the input in the tab order so keyboard users can focus it

@@ -5,6 +5,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { ZId, ZString } from "@formbricks/types/common";
 import { DatabaseError, UnknownError } from "@formbricks/types/errors";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { TTeamRole } from "@/modules/ee/teams/team-list/types/team";
 import { TTeamPermission } from "@/modules/ee/teams/workspace-teams/types/team";
@@ -47,7 +48,7 @@ export const getWorkspacePermissionByUserId = reactCache(
       return highestPermission;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error fetching workspace permission by user id");
+        logger.error(loggableError(error), "Error fetching workspace permission by user id");
         throw new DatabaseError(error.message);
       }
 

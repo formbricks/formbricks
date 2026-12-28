@@ -1,0 +1,9 @@
+type: string
+enum:
+  - read
+  - write
+description:
+  "`read`: view the survey, its responses and its results. `write`: also edit, archive and delete the survey.
+  Neither may change the survey's visibility or its collaborators. A collaborator never gets more than their
+  access to the workspace: a team is capped by that team's own workspace access, a person added by name by
+  theirs."

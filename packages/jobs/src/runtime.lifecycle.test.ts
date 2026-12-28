@@ -18,13 +18,16 @@ import {
   JOB_NAMES,
   WORKFLOW_RUNS_QUEUE_NAME,
 } from "./constants";
-import { startJobsRuntime } from "./runtime";
+import type { JobHandler } from "./contracts";
+import { type JobsRuntimeWorkerEventHooks, startJobsRuntime } from "./runtime";
+
+type GetJob = (jobId: string) => Promise<{ name: string } | undefined>;
 
 describe("@formbricks/jobs runtime", () => {
   beforeEach(resetRuntimeMocks);
 
   test("passes handler overrides into the processor bridge", async () => {
-    const overrideHandler = vi.fn().mockResolvedValue(undefined);
+    const overrideHandler = vi.fn<JobHandler<unknown>>().mockResolvedValue(undefined);
     const runtime = await startJobsRuntime({
       redisUrl: "redis://localhost:6379",
       jobHandlerOverrides: {
@@ -32,7 +35,7 @@ describe("@formbricks/jobs runtime", () => {
       },
     });
 
-    const processor = mockWorkerConstructor.mock.calls[0]?.[1] as (job: unknown) => Promise<void>;
+    const processor = mockWorkerConstructor.mock.calls[0][1];
     const job = {
       attemptsMade: 0,
       id: "job-override",
@@ -81,7 +84,7 @@ describe("@formbricks/jobs runtime", () => {
     };
 
     test("every completed or failed job reports its worker's queue to the host, never the job", async () => {
-      const onJobFinished = vi.fn();
+      const onJobFinished = vi.fn<NonNullable<JobsRuntimeWorkerEventHooks["onJobFinished"]>>();
       const runtime = await startJobsRuntime({
         redisUrl: "redis://localhost:6379",
         workerEventHooks: { onJobFinished },
@@ -102,8 +105,8 @@ describe("@formbricks/jobs runtime", () => {
     });
 
     test("a stalled job is reported to the host and logged with its id, name and queue", async () => {
-      const onJobStalled = vi.fn();
-      const getJob = vi.fn().mockResolvedValue({ name: JOB_NAMES.workflowRun });
+      const onJobStalled = vi.fn<NonNullable<JobsRuntimeWorkerEventHooks["onJobStalled"]>>();
+      const getJob = vi.fn<GetJob>().mockResolvedValue({ name: JOB_NAMES.workflowRun });
       Object.assign(workflowRunsQueueMock, { getJob });
       const runtime = await startJobsRuntime({
         redisUrl: "redis://localhost:6379",
@@ -131,7 +134,7 @@ describe("@formbricks/jobs runtime", () => {
 
     test("a stalled job whose name can't be read is still logged", async () => {
       Object.assign(workflowRunsQueueMock, {
-        getJob: vi.fn().mockRejectedValue(new Error("Connection is closed.")),
+        getJob: vi.fn<GetJob>().mockRejectedValue(new Error("Connection is closed.")),
       });
       const runtime = await startJobsRuntime({ redisUrl: "redis://localhost:6379" });
 
@@ -148,10 +151,10 @@ describe("@formbricks/jobs runtime", () => {
     });
 
     test("a hook that throws never reaches the worker", async () => {
-      const throwing = vi.fn(() => {
+      const throwing = vi.fn<NonNullable<JobsRuntimeWorkerEventHooks["onJobFinished"]>>(() => {
         throw new Error("exporter down");
       });
-      Object.assign(workflowRunsQueueMock, { getJob: vi.fn().mockResolvedValue(null) });
+      Object.assign(workflowRunsQueueMock, { getJob: vi.fn<GetJob>().mockResolvedValue(undefined) });
       const runtime = await startJobsRuntime({
         redisUrl: "redis://localhost:6379",
         workerEventHooks: { onJobFinished: throwing, onJobStalled: throwing },
@@ -205,7 +208,12 @@ describe("@formbricks/jobs runtime", () => {
     expect(retentionQueueMock.close).toHaveBeenCalledTimes(1);
     expect(mockCloseRedisConnection).toHaveBeenCalledTimes(4 + DEDICATED_JOBS_QUEUE_NAMES.length);
     expect(mockLogger.error).toHaveBeenCalledWith(
-      { err: startupError, queueName: JOBS_QUEUE_NAME, prefix: JOBS_PREFIX },
+      {
+        errName: "Error",
+        errStack: expect.any(String) as string,
+        queueName: JOBS_QUEUE_NAME,
+        prefix: JOBS_PREFIX,
+      },
       "Failed to start BullMQ runtime"
     );
   });
@@ -223,6 +231,29 @@ describe("@formbricks/jobs runtime", () => {
     expect(mockCloseRedisConnection).toHaveBeenCalledTimes(3 + DEDICATED_JOBS_QUEUE_NAMES.length);
   });
 
+  test("continues shutdown after worker and queue failures without logging their payloads", async () => {
+    const runtime = await startJobsRuntime({ redisUrl: "redis://localhost:6379" });
+    workerMocks[0].close.mockRejectedValueOnce(new Error("private job data"));
+    queueMock.close.mockRejectedValueOnce({ message: "private queue data" });
+
+    await runtime.close();
+
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      {
+        queueName: JOBS_QUEUE_NAME,
+        workerNumber: 1,
+        errName: "Error",
+        errStack: expect.not.stringContaining("private job data") as string,
+      },
+      "Failed to close BullMQ worker cleanly"
+    );
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      { queueName: JOBS_QUEUE_NAME, errType: "object" },
+      "Failed to close BullMQ queue cleanly"
+    );
+    expect(mockCloseRedisConnection).toHaveBeenCalled();
+  });
+
   test("logs signal shutdown failures", async () => {
     const processOnceSpy = vi.spyOn(process, "once");
     const processExitSpy = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
@@ -238,13 +269,10 @@ describe("@formbricks/jobs runtime", () => {
     sigtermRegistration?.[1]();
 
     await vi.waitFor(() => {
-      const shutdownFailureCall = mockLogger.error.mock.calls.find(
-        (call) => call[1] === "Failed to close BullMQ Redis connection cleanly"
-      ) as [unknown, string] | undefined;
-
-      expect(shutdownFailureCall).toBeDefined();
-      const shutdownFailureContext = shutdownFailureCall?.[0] as { err?: unknown } | undefined;
-      expect(shutdownFailureContext?.err).toBeInstanceOf(Error);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        { errName: "Error", errStack: expect.any(String) as string, connectionName: "producer" },
+        "Failed to close BullMQ Redis connection cleanly"
+      );
     });
 
     expect(processExitSpy).toHaveBeenCalledWith(0);

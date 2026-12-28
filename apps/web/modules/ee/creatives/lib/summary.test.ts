@@ -3,7 +3,6 @@ import {
   buildCreativeStatsSearchParams,
   canChangeCreativeStatus,
   formatClickRate,
-  formatStatsRange,
   getClickMeaning,
   getRowStatusActions,
   getStatusChangeMessage,
@@ -94,16 +93,6 @@ describe("formatClickRate", () => {
 
   test("follows the viewer's language", () => {
     expect(formatClickRate(0.025, "de-DE")).toBe("2,5\u00a0%");
-  });
-});
-
-describe("formatStatsRange", () => {
-  test("names the first and last UTC day of the range", () => {
-    expect(formatStatsRange({ from: "2026-09-17", to: "2026-10-16" }, "en-US")).toBe("Sep 17 – Oct 16");
-  });
-
-  test("names a one-day range once", () => {
-    expect(formatStatsRange({ from: "2026-10-16", to: "2026-10-16" }, "en-US")).toBe("Oct 16");
   });
 });
 

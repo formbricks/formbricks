@@ -81,13 +81,13 @@ describe("openRetentionRuns", () => {
     policies = { surveys: [policyRow()] } as Record<string, unknown[]>,
     previous = null as ReturnType<typeof previousRun> | null,
   } = {}) => {
-    tx.$queryRaw.mockImplementation(async (...args: unknown[]) => {
+    tx.$queryRaw.mockImplementation((...args: unknown[]) => {
       const { text, values } = statement(args);
-      if (text.includes("pg_try_advisory_xact_lock")) return [{ locked }];
-      return policies[values[1] as string] ?? [];
+      if (text.includes("pg_try_advisory_xact_lock")) return Promise.resolve([{ locked }]);
+      return Promise.resolve(policies[values[1] as string] ?? []);
     });
-    tx.retentionRun.findFirst.mockImplementation(async ({ where }: { where: Record<string, unknown> }) =>
-      "finishedAt" in where ? held : previous
+    tx.retentionRun.findFirst.mockImplementation(({ where }: { where: Record<string, unknown> }) =>
+      Promise.resolve("finishedAt" in where ? held : previous)
     );
   };
 

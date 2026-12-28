@@ -18,7 +18,7 @@ describe("CacheService", () => {
   test("bounds a raw Redis operation before discarding a stalled client", async () => {
     vi.useFakeTimers();
     try {
-      const onTimeout = vi.fn();
+      const onTimeout = vi.fn<() => void>();
       cacheService = new CacheService(mockRedis as unknown as RedisClient, onTimeout);
       mockRedis.get.mockReturnValue(new Promise<string>(() => {}));
 
@@ -67,13 +67,7 @@ describe("CacheService", () => {
 
       expect(result).toEqual({ ok: false, error: { code: ErrorCode.CacheCorruptionError } });
       expect(logger.warn).toHaveBeenCalledWith(
-        expect.objectContaining({
-          key,
-          parseError: expect.objectContaining({
-            name: "SyntaxError",
-            message: expect.stringContaining("JSON") as string,
-          }) as Error,
-        }),
+        { key, errName: "SyntaxError", errStack: expect.not.stringContaining("invalid") as string },
         "Corrupted cache data detected, treating as cache miss"
       );
     });
@@ -102,7 +96,7 @@ describe("CacheService", () => {
 
       expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
-        { error: expect.any(Error), key }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
+        { errName: "Error", errStack: expect.any(String) as string, key },
         "Cache get operation failed"
       );
     });
@@ -184,7 +178,7 @@ describe("CacheService", () => {
 
       expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
-        { error: expect.any(Error), key }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
+        { errName: "Error", errStack: expect.any(String) as string, key },
         "Cache exists operation failed"
       );
     });
@@ -281,7 +275,7 @@ describe("CacheService", () => {
 
       expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
-        { error: expect.any(Error), key, ttlMs }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
+        { errName: "Error", errStack: expect.any(String) as string, key, ttlMs },
         "Cache set operation failed"
       );
     });
@@ -369,7 +363,7 @@ describe("CacheService", () => {
 
       expect(result).toEqual({ ok: false, error: { code: ErrorCode.RedisOperationError } });
       expect(logger.error).toHaveBeenCalledWith(
-        { error: expect.any(Error), keys }, // eslint-disable-line @typescript-eslint/no-unsafe-assignment -- Testing error handling with any Error type
+        { errName: "Error", errStack: expect.any(String) as string, keys },
         "Cache delete operation failed"
       );
     });

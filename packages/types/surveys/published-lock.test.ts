@@ -18,6 +18,20 @@ import { copyOptionsFrom } from "./copied-options";
 import { getPublishedLockViolations } from "./published-lock";
 
 describe("getPublishedLockViolations: when the lock applies", () => {
+  test("a replacement cannot claim a retired number, even with leading zeroes or an older gap", () => {
+    const stored = { ...survey("inProgress", single()), highestQuestionNumber: 5 };
+    const next = survey(
+      "inProgress",
+      single(),
+      single({ id: "replacement", code: "q05" }),
+      single({ id: "other", code: "q3" })
+    );
+    expect(getPublishedLockViolations(stored, next)).toMatchObject([
+      { kind: "question_code_changed", elementId: "replacement", path: ["blocks", 0, "elements", 1, "code"] },
+      { kind: "question_code_changed", elementId: "other" },
+    ]);
+  });
+
   test("a draft stays fully editable", () => {
     const stored = survey("draft", single());
     const next = survey(

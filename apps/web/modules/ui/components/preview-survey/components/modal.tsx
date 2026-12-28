@@ -57,6 +57,7 @@ export const Modal = ({
 
       return () => window.removeEventListener("resize", handleResize);
     }
+    return undefined;
   }, []);
 
   const calculateScaling = () => {
@@ -97,7 +98,7 @@ export const Modal = ({
   const scalingClasses = calculateScaling();
 
   useEffect(() => {
-    if (!clickOutsideClose) return;
+    if (!clickOutsideClose) return undefined;
     const handleClickOutside = (e: MouseEvent) => {
       const previewBase = document.getElementById("preview-survey-base");
 

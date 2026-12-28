@@ -23,7 +23,7 @@ vi.mock("@/modules/survey/lib/permission", () => ({
 }));
 vi.mock("@/lingodotdev/server", async () => {
   const { createIcuTranslate } = await import("@/modules/survey/excel-export/__fixtures__/translate");
-  return { getTranslate: async (locale: string) => createIcuTranslate(locale) };
+  return { getTranslate: (locale: string) => Promise.resolve(createIcuTranslate(locale)) };
 });
 vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => mocks.log) },

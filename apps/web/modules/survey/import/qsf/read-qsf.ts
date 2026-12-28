@@ -80,6 +80,8 @@ const MESSAGE_REF_PATTERN = /^MS_[A-Za-z0-9]+$/;
 type TOptionList =
   | { mapKey: "Choices"; orderKey: "ChoiceOrder"; keyPrefix: "c" }
   | { mapKey: "Answers"; orderKey: "AnswerOrder"; keyPrefix: "a" };
+/** A text entry question of several labelled boxes. */
+const FORM_SELECTOR = "FORM";
 const CHOICE_LIST: TOptionList = { mapKey: "Choices", orderKey: "ChoiceOrder", keyPrefix: "c" };
 const ANSWER_LIST: TOptionList = { mapKey: "Answers", orderKey: "AnswerOrder", keyPrefix: "a" };
 
@@ -466,7 +468,7 @@ class QsfReader {
       // QC, STAT, RS, SCO, PROJ, Notes and anything newer carry nothing the import uses.
     });
 
-    return { questions, blocks: blocks ?? new Map(), flow, options };
+    return { questions, blocks: blocks ?? new Map<string, TRawBlock>(), flow, options };
   }
 
   /** One `SQ` element: kept under its question id when the id is one, reported otherwise. */
@@ -799,6 +801,7 @@ class QsfReader {
       forceResponse: force === "ON" || force === "OFF" || force === "REQUEST" ? force : null,
       contentType: token(own(settings, "ContentType")),
       dateFormat: token(own(settings, "ValidDateType")),
+      ...(token(own(payload, "Selector")) === FORM_SELECTOR ? { formChoiceKeys: choiceKeys } : {}),
       slider: this.readSlider(payload),
       randomized: randomizationType !== null && randomizationType !== "None",
       logic: [],

@@ -139,8 +139,6 @@ export default defineConfig(
         rules: {
           // runtime-only env read in integration/gen-boolean-client.mjs; hashing it in turbo.json is tracked separately (ENG-1682)
           "turbo/no-undeclared-env-vars": ["error", { allowList: ["PATH"] }],
-          // Web tests opt in by path below (ENG-7405).
-          "vitest/no-conditional-expect": "off",
           /*
            * React Compiler-era react-hooks rules (ENG-2366), implemented natively by oxlint under
            * `react/`. Each carries the strongest severity its remaining violation count allows, on the
@@ -171,10 +169,6 @@ export default defineConfig(
           // there with `useWatch`, and start a table child with the `"use no memo"` directive.
           "react/incompatible-library": "off",
 
-          // On in every other workspace, and in apps/web outside `modules/` through an override below
-          // (ENG-7872). `modules/` keeps it off until ENG-7871 fixes its sites.
-          "typescript/consistent-return": "off",
-
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
           // it fails lint (ENG-7329). A deliberate omission carries an inline disable with its reason.
           "react/exhaustive-deps": "error",
@@ -200,33 +194,17 @@ export default defineConfig(
             // Enforce require-await in module tests as each group reaches zero (ENG-8005).
             files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
               (pattern) =>
-                `modules/{brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations}/${pattern}`
+                `modules/{api,brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp}/${pattern}`
             ),
             rules: { "typescript/require-await": "error" },
           },
           {
-            // Enforce require-await in module tests (ENG-8006). workspaces and survey/formbricks-file remain.
+            // Enforce require-await in module tests (ENG-8006).
             files: ["**/*.test.{ts,tsx}", "**/__tests__/**", "**/__mocks__/**"].map(
               (pattern) =>
-                `modules/{organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui}/${pattern}`
+                `modules/{organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui,workspaces}/${pattern}`
             ),
-            excludeFiles: ["modules/survey/formbricks-file/**"],
             rules: { "typescript/require-await": "error" },
-          },
-          {
-            files: TEST_FILES,
-            excludeFiles: ["modules/**"],
-            rules: { "vitest/no-conditional-expect": "error" },
-          },
-          {
-            // Tests in selected modules (ENG-7986, ENG-7987, ENG-7988, ENG-7989, ENG-7992).
-            files: TEST_FILES.flatMap((pattern) => [
-              `modules/{account,ai,analysis,api,auth,billing,brand-kits,core,custom-css,deletion-cleanup,email,embedded-data,entitlements,envoy-auth,gateway-auth,hub,integrations,mcp,organization,response-pipeline,settings,setup,show-conditions,storage,survey,survey-invites,traefik-auth,ui,workspaces}/${pattern}`,
-              `modules/ee/{ai-translation,analysis,audit-logs,auth,billing,contacts,creatives}/${pattern}`,
-              `modules/ee/{dashboard-access,data-retention,feedback-directory,license-check,mailing,member-attributes,quotas,role-management,sso,teams,two-factor-auth,unify-feedback,whitelabel,workflows}/${pattern}`,
-            ]),
-            excludeFiles: ["modules/api/v2/{organizations,roles}/**"],
-            rules: { "vitest/no-conditional-expect": "error" },
           },
           {
             // `expect(mock.fn).toHaveBeenCalled()` passes a method unbound by design. typescript-eslint

@@ -75,6 +75,11 @@ describe("SurveyState", () => {
       expect(copiedState.responseAcc.variables).toBe(surveyState.responseAcc.variables);
     });
 
+    test("keeps the distribution, so an offline snapshot still sends it (ADR 0113)", () => {
+      const state = new SurveyState("survey1", { distributionId: "link0000000000000000001" });
+      expect(state.copy().distributionId).toBe("link0000000000000000001");
+    });
+
     test("should correctly copy when optional IDs are null", () => {
       // surveyState is in its initial state from beforeEach,
       // where singleUseId, responseId, userId, contactId are null.

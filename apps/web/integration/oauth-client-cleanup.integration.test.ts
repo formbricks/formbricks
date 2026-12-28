@@ -87,6 +87,31 @@ describe("deleteStaleAnonymousOauthClients (ENG-7314)", () => {
     expect(await prisma.oauthAccessToken.count({ where: { clientId: liveAccess } })).toBe(1);
   });
 
+  test("treats an unconsented Client ID Metadata Document client like an anonymous one (ENG-2395)", async () => {
+    // A CIMD row has no owner. It is re-resolved from its URL on the next authorization, so deleting it loses nothing.
+    const cimdStale = "https://claude.ai/oauth/mcp-oauth-client-metadata";
+    const cimdConsented = "https://chatgpt.com/oauth/client.json";
+    for (const clientId of [cimdStale, cimdConsented]) {
+      await prisma.oauthClient.create({
+        data: {
+          clientId,
+          clientDiscoveryId: "cimd",
+          redirectUris: ["https://claude.ai/api/mcp/auth_callback"],
+          scopes: [],
+          createdAt: OLD,
+        },
+      });
+    }
+    await prisma.oauthConsent.create({
+      data: { clientId: cimdConsented, userId: userIdRef.id, scopes: [], createdAt: OLD, updatedAt: OLD },
+    });
+
+    await expect(deleteStaleAnonymousOauthClients(NOW)).resolves.toBe(1);
+
+    expect(await exists(cimdStale)).toBe(false);
+    expect(await exists(cimdConsented)).toBe(true);
+  });
+
   test("is idempotent", async () => {
     await seedClient(OLD);
 

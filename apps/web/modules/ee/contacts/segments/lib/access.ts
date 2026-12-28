@@ -5,7 +5,6 @@ import type { TSegment } from "@formbricks/types/segment";
 import { can } from "@/lib/authorization";
 import { getOrganization } from "@/lib/organization/service";
 import { type TSurveyActorContext, resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
-import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
   assertNoAddedRestrictedSurveyReferences,
   assertSegmentSurveyFiltersVisible,
@@ -99,10 +98,7 @@ export const getSegmentPermissions = async (
   if (actor.kind !== "user") return { canEdit: false, canCopy: false };
   const [canWriteWorkspace, hasUnwritableSurveys, canCopyRules] = await Promise.all([
     can({ type: "user", id: actor.userId }, "workspace.write", { type: "workspace", id: workspaceId }),
-    hasUnwritableTargetedSurveys(segment.surveys, {
-      workspaceScope: workspaceId,
-      visibleSurveyWhere: buildVisibleSurveyWhere(actor),
-    }),
+    hasUnwritableTargetedSurveys(segment.surveys, { workspaceScope: workspaceId, actor }),
     canCopySegmentRules(segment, workspaceId),
   ]);
   return { canEdit: canWriteWorkspace && !hasUnwritableSurveys, canCopy: canWriteWorkspace && canCopyRules };

@@ -9,7 +9,9 @@ import { fixture, repository } from "./ci-infrastructure-fixtures";
 type Step = { name?: string; uses?: string; run?: string; with?: Record<string, unknown> };
 type Workflow = { jobs: Record<string, { uses?: string; steps?: Step[] }> };
 
-const load = <T>(path: string) => yaml.load(readFileSync(join(repository, path), "utf8")) as T;
+const load = (path: string) => yaml.load(readFileSync(join(repository, path), "utf8"));
+const loadWorkflow = (path: string) => load(path) as Workflow;
+const loadAction = (path: string) => load(path) as { runs: { steps: Step[] } };
 
 /** Every actions/checkout step a workflow runs, through the local workflows and actions it calls. */
 const checkouts = (path: string): { path: string; step: Step }[] => {
@@ -18,9 +20,9 @@ const checkouts = (path: string): { path: string; step: Step }[] => {
       if (step.uses?.startsWith("actions/checkout@")) return [{ path: source, step }];
       if (!step.uses?.startsWith("./")) return [];
       const action = join(step.uses, "action.yml");
-      return fromSteps(action, load<{ runs: { steps?: Step[] } }>(action).runs.steps);
+      return fromSteps(action, loadAction(action).runs.steps);
     });
-  return Object.values(load<Workflow>(path).jobs).flatMap((job) =>
+  return Object.values(loadWorkflow(path).jobs).flatMap((job) =>
     job.uses?.startsWith("./") ? checkouts(join(job.uses)) : fromSteps(path, job.steps)
   );
 };
@@ -39,7 +41,7 @@ describe("the PR workflow checks one commit", () => {
   });
 
   test("Sonar files a pull request's analysis under the PR head, not the merge commit it scans", () => {
-    const scan = load<{ runs: { steps: Step[] } }>(".github/actions/sonarqube-scan/action.yml").runs.steps;
+    const scan = loadAction(".github/actions/sonarqube-scan/action.yml").runs.steps;
     const step = scan.find(({ uses }) => uses?.startsWith("SonarSource/sonarqube-scan-action@"));
     const expressions = [...String(step?.with?.args).matchAll(/\$\{\{(.+?)\}\}/g)].map(([, body]) => body);
     const expression = expressions.find((body) => body.includes("sonar.scm.revision")) ?? "undefined";
@@ -96,7 +98,7 @@ describe("the migration lint step", () => {
     commit(migration("epic_after"));
     git("merge", "--quiet", "--no-ff", "-m", "Merge feature into epic", "feature");
 
-    const step = load<Workflow>(".github/workflows/lint.yml").jobs.build.steps?.find(
+    const step = loadWorkflow(".github/workflows/lint.yml").jobs.build.steps?.find(
       ({ name }) => name === "Lint changed database migrations"
     ) as Step & { env: Record<string, string> };
     // A pull request's event carries `base.sha`, which can be older than the base the merge used.

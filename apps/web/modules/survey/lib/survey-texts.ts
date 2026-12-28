@@ -47,7 +47,8 @@ export type TSurveyTextField =
   | { kind: "choice"; choiceId: string; index: number; property: "label" | "imageAltText" }
   | { kind: "matrixRow"; rowId: string; index: number }
   | { kind: "matrixColumn"; columnId: string; index: number }
-  | { kind: "subField"; subField: TSurveyTextSubField };
+  | { kind: "subField"; subField: TSurveyTextSubField }
+  | { kind: "formField"; fieldId: string; index: number; property: "label" | "placeholder" };
 
 /** What holds a text. Indexes are 0-based positions in the survey. */
 export type TSurveyTextOwner =
@@ -107,6 +108,7 @@ const ownerKey = (owner: TSurveyTextOwner): string => {
     case "ending":
       return keyOf("ending", encodeKeySegment(owner.endingId));
   }
+  throw new Error("Unhandled survey text owner", { cause: owner satisfies never });
 };
 
 const fieldKey = (field: TSurveyTextField): string => {
@@ -121,7 +123,10 @@ const fieldKey = (field: TSurveyTextField): string => {
       return keyOf("column", encodeKeySegment(field.columnId), "label");
     case "subField":
       return keyOf(field.subField, "placeholder");
+    case "formField":
+      return keyOf("field", encodeKeySegment(field.fieldId), field.property);
   }
+  throw new Error("Unhandled survey text field", { cause: field satisfies never });
 };
 
 /** Whether a text holds anything a respondent would read in the default language. */
@@ -190,6 +195,11 @@ class SurveyTextCollector {
     this.push(field, `${kind === "matrixRow" ? "rows" : "columns"}.${index}.label`, value, false);
   }
 
+  formField(fieldId: string, index: number, property: "label" | "placeholder", value: unknown) {
+    if (!isI18nObject(value)) return;
+    this.push({ kind: "formField", fieldId, index, property }, `fields.${index}.${property}`, value, false);
+  }
+
   subField(subField: TSurveyTextSubField, config: { placeholder?: unknown } | undefined) {
     if (!isI18nObject(config?.placeholder)) return;
     this.push({ kind: "subField", subField }, `${subField}.placeholder`, config.placeholder, false);
@@ -243,6 +253,12 @@ const walkElement = (element: TSurveyElement, collect: SurveyTextCollector) => {
       break;
     case TSurveyElementTypeEnum.ContactInfo:
       CONTACT_INFO_SUB_FIELDS.forEach((subField) => collect.subField(subField, element[subField]));
+      break;
+    case TSurveyElementTypeEnum.FormFields:
+      element.fields.forEach((field, index) => {
+        collect.formField(field.id, index, "label", field.label);
+        collect.formField(field.id, index, "placeholder", field.placeholder);
+      });
       break;
     case TSurveyElementTypeEnum.FileUpload:
     case TSurveyElementTypeEnum.Signature:
@@ -314,9 +330,14 @@ export const getSurveyTextFieldLabel = (field: TSurveyTextField, t: TFunction): 
       return t("common.column_n", { n: field.index + 1 });
     case "subField":
       return t("common.field_placeholder", { field: getSubFieldLabel(field.subField, t) });
+    case "formField":
+      return field.property === "label"
+        ? t("common.form_field_n", { n: field.index + 1 })
+        : t("common.field_placeholder", { field: t("common.form_field_n", { n: field.index + 1 }) });
     case "property":
       return getPropertyLabel(field.property, t);
   }
+  throw new Error("Unhandled survey text field", { cause: field satisfies never });
 };
 
 /** An address or contact info field's name, as the editor's element forms label it. */
@@ -345,6 +366,7 @@ const getSubFieldLabel = (subField: TSurveyTextSubField, t: TFunction): string =
     case "company":
       return t("workspace.surveys.edit.company");
   }
+  throw new Error("Unhandled survey text subfield", { cause: subField satisfies never });
 };
 
 const getPropertyLabel = (property: TSurveyTextProperty, t: TFunction): string => {
@@ -374,4 +396,5 @@ const getPropertyLabel = (property: TSurveyTextProperty, t: TFunction): string =
     case "otherOptionPlaceholder":
       return t("common.other_placeholder");
   }
+  throw new Error("Unhandled survey text property", { cause: property satisfies never });
 };

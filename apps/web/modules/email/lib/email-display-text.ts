@@ -35,12 +35,8 @@ const NON_HOST_CHARACTERS = /[^\p{L}\p{N}.-]+/u;
 
 // RFC 2606 reserves these for documentation and tests. Mail clients still linkify them, so they are stripped
 // like a real top-level domain even though the public suffix list does not carry them.
-const RESERVED_TOP_LEVEL_DOMAINS: Record<string, true> = {
-  example: true,
-  invalid: true,
-  localhost: true,
-  test: true,
-};
+// A Set, not an object: an object lookup would also find inherited keys such as `constructor`.
+const RESERVED_TOP_LEVEL_DOMAINS: ReadonlySet<string> = new Set(["example", "invalid", "localhost", "test"]);
 
 const isDomainLike = (piece: string): boolean => {
   // Trailing dots trimmed by hand: `/\.+$/` retries from every dot and is quadratic on a run of them.
@@ -58,7 +54,7 @@ const isDomainLike = (piece: string): boolean => {
   if (parse(candidate.toLowerCase(), { allowPrivateDomains: false }).isIcann) {
     return true;
   }
-  return RESERVED_TOP_LEVEL_DOMAINS[(labels.at(-1) ?? "").toLowerCase()] === true;
+  return RESERVED_TOP_LEVEL_DOMAINS.has((labels.at(-1) ?? "").toLowerCase());
 };
 
 // Bare domains such as `spam.example`, `(spam.example)` or `Anna,spam.example/offer`, which most mail clients

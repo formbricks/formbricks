@@ -2,6 +2,7 @@ import "server-only";
 import { PostHogMCPAnalyticsProperty, instrument } from "@posthog/mcp";
 import type { MCPAnalyticsOptions, McpAnalytics } from "@posthog/mcp";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { posthogTracingClient } from "./server";
 
 // Raw PostHog properties @posthog/mcp writes that aren't part of its own
@@ -89,7 +90,7 @@ export function instrumentMcpServerWithTracing(
       enableExceptionAutocapture: false,
     });
   } catch (error) {
-    logger.warn({ error }, "Failed to instrument MCP server with PostHog tracing");
+    logger.warn({ error: loggableError(error) }, "Failed to instrument MCP server with PostHog tracing");
     return undefined;
   }
 }

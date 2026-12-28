@@ -29,12 +29,12 @@ export const setReadableBy = (userIds: string[]) => {
   readable = new Set(userIds);
 };
 
-export const canRead = async (actor: { id: string }, surveyIds: ReadonlyArray<string>) =>
-  new Set(surveyIds.filter(() => readable === null || readable.has(actor.id)));
+export const canRead = (actor: { id: string }, surveyIds: ReadonlyArray<string>) =>
+  Promise.resolve(new Set(surveyIds.filter(() => readable === null || readable.has(actor.id))));
 
 export const sweep = () =>
   runDataRetentionSweep({
-    checkLicence: async () => true,
+    checkLicence: () => Promise.resolve(true),
     sweepers: { responses: createResponsesSweeper(canRead) },
   });
 

@@ -114,8 +114,20 @@ describe("getOptionCodeLists", () => {
 
 describe("code updates", () => {
   test("setElementCode clears the code for an empty value", () => {
-    expect(setElementCode("q1")).toEqual({ code: "q1" });
-    expect(setElementCode("")).toEqual({ code: undefined });
+    const element = mc("a", "q1") as never;
+    expect(setElementCode(element, "q2")).toEqual({ code: "q2" });
+    expect(setElementCode(element, "")).toEqual({ code: undefined });
+  });
+
+  test("setElementCode renames the default field codes and keeps typed ones", () => {
+    const typed = `q1_${"9".repeat(37)}`;
+    const fields = ["q1_1", typed, "seats"].map((code, i) => ({ id: `f${i}`, code }));
+    const form = { id: "form", type: "formFields", code: "q1", fields };
+    expect(setElementCode(form as never, "contact").fields?.map(({ code }) => code)).toEqual([
+      "contact_1",
+      typed,
+      "seats",
+    ]);
   });
 
   test("setOptionCode changes one option and keeps the rest", () => {
@@ -131,6 +143,11 @@ describe("code updates", () => {
     expect(update.code).toBeUndefined();
     expect(update.choices).toHaveLength(2);
     expect(update.choices?.every((c) => c.code === undefined)).toBe(true);
+  });
+
+  test("resetElementCodes clears the field codes of a form with its question code", () => {
+    const form = { id: "a", type: "formFields", code: "q1", fields: [{ id: "f1", code: "q1_1" }] };
+    expect(resetElementCodes(form as never)).toEqual({ code: undefined, fields: [{ id: "f1" }] });
   });
 });
 

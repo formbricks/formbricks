@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import { isDebugEnabled } from "@/bridge/host";
 import { ApiClient } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
@@ -176,7 +177,7 @@ export const sendUpdates = async ({
 
     return ok({ hasWarnings: Boolean(errors?.length) });
   } catch (e) {
-    logger.error(`error in sending updates: ${e instanceof Error ? e.message : String(e)}`);
+    logger.error(`error in sending updates: ${errorName(e)}`);
 
     if ("code" in (e as ApiErrorResponse)) {
       const errorTyped = e as ApiErrorResponse;

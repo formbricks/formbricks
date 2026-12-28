@@ -95,7 +95,7 @@ export const useStepClipboardShortcuts = () => {
   const { cut, copy, paste, canPasteAt } = useStepClipboard();
 
   useEffect(() => {
-    if (!canMutate) return;
+    if (!canMutate) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
       if (event.key === "Escape") {

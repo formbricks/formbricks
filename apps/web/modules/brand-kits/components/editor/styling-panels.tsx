@@ -113,7 +113,7 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
   const clearFocusKey = useCallback(() => setFocusKey(null), []);
   // A request no field picks up (its field is not shown) must not steal focus later.
   useEffect(() => {
-    if (!focusKey) return;
+    if (!focusKey) return undefined;
     const timeout = setTimeout(clearFocusKey, FOCUS_REQUEST_MS);
     return () => clearTimeout(timeout);
   }, [focusKey, clearFocusKey]);

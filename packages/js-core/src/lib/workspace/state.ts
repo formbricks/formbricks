@@ -1,4 +1,5 @@
 import { getClockOffset } from "@formbricks/creatives";
+import { errorName } from "@formbricks/types/error-handlers";
 import { ApiClient } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
@@ -110,23 +111,21 @@ export const addWorkspaceStateExpiryCheckListener = (): void => {
 
           // Creative writes reach a visitor here, without waiting for the next page view.
           reconcileCreatives();
-        } else {
-          throw new Error(
-            `Error fetching workspace state: ${workspace.error.code} - ${workspace.error.responseMessage ?? workspace.error.message}`
-          );
+          return;
         }
+        logger.error(`Error during expiry check: ${workspace.error.code}`);
       } catch (e) {
-        console.error(`Error during expiry check: `, e);
-        logger.debug("Extending config and try again later.");
-        const existingConfig = appConfig.get();
-        appConfig.update({
-          ...existingConfig,
-          workspace: {
-            ...existingConfig.workspace,
-            expiresAt: new Date(new Date().getTime() + 1000 * 60 * 30), // 30 minutes
-          },
-        });
+        logger.error(`Error during expiry check: ${errorName(e)}`);
       }
+      logger.debug("Extending config and try again later.");
+      const existingConfig = appConfig.get();
+      appConfig.update({
+        ...existingConfig,
+        workspace: {
+          ...existingConfig.workspace,
+          expiresAt: new Date(new Date().getTime() + 1000 * 60 * 30), // 30 minutes
+        },
+      });
     };
 
     workspaceSyncIntervalId = window.setInterval(() => void intervalHandler(), updateInterval);

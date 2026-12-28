@@ -10,6 +10,7 @@ import { getWorkspaceState } from "@/app/api/v1/client/[workspaceId]/environment
 import { forOldSdk, readSdkClient } from "@/app/api/v1/client/[workspaceId]/environment/lib/sdk-client";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 export const OPTIONS = (): Response => {
   return responses.successResponse(
@@ -113,7 +114,7 @@ export const GET = withV1ApiWrapper({
 
       logger.error(
         {
-          error,
+          error: loggableError(err),
           url: req.url,
           workspaceId: params.workspaceId,
         },

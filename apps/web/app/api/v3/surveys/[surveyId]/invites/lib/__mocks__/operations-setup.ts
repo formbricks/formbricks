@@ -70,7 +70,10 @@ const SURVEY: TSurveyInviteSurvey = {
   archived: false,
   embeddedFields: [],
   elementIds: new Set(),
+  surveyLinkId: "clsurveylink000000000000a",
 };
+
+export const LINK_ID = "cllink0000000000000000000";
 
 export const invite = (overrides: Partial<TSurveyInviteRecord> = {}): TSurveyInviteRecord => ({
   id: INVITE_ID,
@@ -84,6 +87,8 @@ export const invite = (overrides: Partial<TSurveyInviteRecord> = {}): TSurveyInv
   startedAt: null,
   completedAt: null,
   revokedAt: null,
+  status: "created",
+  distributionId: LINK_ID,
   source: "api",
   workflowId: null,
   createdAt: new Date("2026-05-01T08:00:00.000Z"),

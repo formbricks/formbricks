@@ -1,4 +1,4 @@
-import type IORedis from "ioredis";
+import { type default as IORedis, type RedisOptions } from "ioredis";
 import { rootCertificates } from "node:tls";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createMockLogger, createMockRedisConnection } from "../test/boundary-mocks";
@@ -12,13 +12,15 @@ import {
 
 const mockRedisConnection = createMockRedisConnection();
 const mockLogger = createMockLogger();
-const MockIORedis = vi.fn(function MockRedis(_redisUrl?: string, _options?: unknown) {
-  return mockRedisConnection;
-});
+const MockIORedis = vi.fn<(redisUrl: string, options: RedisOptions) => typeof mockRedisConnection>(
+  function MockRedis() {
+    return mockRedisConnection;
+  }
+);
 
 vi.mock("ioredis", () => ({
-  default: function MockRedis(redisUrl?: string, options?: unknown) {
-    return MockIORedis(redisUrl, options);
+  default: function MockRedis(...args: Parameters<typeof MockIORedis>) {
+    return MockIORedis(...args);
   },
 }));
 
@@ -83,6 +85,22 @@ describe("@formbricks/jobs connection helpers", () => {
       })
     );
     expect(mockRedisConnection.on).toHaveBeenCalledWith("error", expect.any(Function));
+  });
+
+  test("identifies the worker connection without logging Redis error details", () => {
+    createWorkerConnection({ redisUrl: "redis://localhost:6379" });
+    const listener = mockRedisConnection.on.mock.calls.find(([event]) => event === "error")?.[1];
+
+    listener?.(new Error("private connection detail"));
+
+    expect(mockLogger.error).toHaveBeenCalledWith(
+      {
+        label: "worker",
+        errName: "Error",
+        errStack: expect.not.stringContaining("private connection detail") as string,
+      },
+      "BullMQ Redis connection error"
+    );
   });
 
   describe("producer idle heartbeat", () => {
@@ -163,7 +181,7 @@ describe("@formbricks/jobs connection helpers", () => {
       await vi.advanceTimersByTimeAsync(1000);
 
       expect(mockLogger.warn).toHaveBeenCalledWith(
-        { err: pingError, label: "producer" },
+        { errName: "Error", errStack: expect.any(String) as string, label: "producer" },
         "BullMQ Redis heartbeat failed"
       );
     });

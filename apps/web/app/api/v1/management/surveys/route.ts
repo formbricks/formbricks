@@ -4,7 +4,6 @@ import { ZSurveyCreateInputWithWorkspaceId } from "@formbricks/types/surveys/typ
 import { parseV1Pagination } from "@/app/api/v1/management/lib/pagination";
 import { resolveBodyIds } from "@/app/api/v1/management/lib/workspace-resolver";
 import { checkSurveyWritePermissions } from "@/app/api/v1/management/surveys/lib/utils";
-import { loggableError } from "@/app/api/v3/lib/loggable-error";
 import {
   addLegacyProjectOverwrites,
   addLegacyProjectOverwritesToList,
@@ -34,6 +33,7 @@ import { getApiKeyVisibleSurveyWhere } from "@/lib/survey/visibility/api-key";
 import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { WorkspaceSurveyLimitError, assertWorkspaceSurveyLimit } from "@/lib/survey/visibility/limit";
 import { SurveyWriteAfterCommitError } from "@/lib/survey/write-transaction";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { resolveStorageUrlsInObject } from "@/modules/storage/utils";
 import { getSurveys } from "./lib/surveys";
 
@@ -84,7 +84,7 @@ const parseSurveyBody = async (
       return { response: responses.payloadTooLargeResponse("Payload Too Large", { error: error.message }) };
     }
 
-    logger.error({ error, url: req.url }, "Error parsing JSON");
+    logger.error({ error: loggableError(error), url: req.url }, "Error parsing JSON");
     return { response: responses.badRequestResponse("Malformed JSON input, please check your request body") };
   }
 };

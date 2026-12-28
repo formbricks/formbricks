@@ -208,7 +208,7 @@ describe("survey link routes are never redirected", () => {
   });
 });
 
-describe("the public client API lets browsers cache its CORS preflight (ENG-3775)", () => {
+describe("the public client API lets browsers cache preflights and read Retry-After", () => {
   // Without Access-Control-Max-Age a browser keeps a preflight result for ~5 s, so every SDK call
   // a few seconds after the last one paid an extra OPTIONS round trip.
   test.each([
@@ -217,5 +217,6 @@ describe("the public client API lets browsers cache its CORS preflight (ENG-3775
     "/api/v2/client/workspace-id/user",
   ])("%s", async (pathname) => {
     expect(await effectiveHeader(pathname, "Access-Control-Max-Age")).toBe("7200");
+    expect(await effectiveHeader(pathname, "Access-Control-Expose-Headers")).toBe("Retry-After");
   });
 });

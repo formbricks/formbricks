@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
-import { getSurveyBySlug } from "@/modules/survey/lib/slug";
-import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
+import { getLinkPathForSlug } from "@/modules/survey/link/lib/link-entry";
 
 interface PrettyUrlPageProps {
   params: Promise<{ slug: string }>;
@@ -16,10 +15,10 @@ export default async function PrettyUrlPage(props: PrettyUrlPageProps) {
     return notFound();
   }
 
-  const survey = await getSurveyBySlug(slug);
-  // A survey /s/<id> would 404 (draft, archived, non-link) 404s here too, so the slug doesn't give away its
-  // id (ENG-4032).
-  if (!survey || !isLinkSurveyServable(survey)) {
+  // The address of the Link that owns the slug (ADR 0114). A survey /s/<id> would 404 (draft, archived,
+  // non-link) 404s here too, so the slug doesn't give away its id (ENG-4032).
+  const linkPath = await getLinkPathForSlug(slug);
+  if (!linkPath) {
     return notFound();
   }
 
@@ -28,8 +27,7 @@ export default async function PrettyUrlPage(props: PrettyUrlPageProps) {
     Object.entries(searchParams).filter(([_, v]) => v !== undefined) as [string, string][]
   ).toString();
 
-  const baseUrl = `/s/${survey.id}`;
-  const redirectUrl = queryString ? `${baseUrl}?${queryString}` : baseUrl;
+  const redirectUrl = queryString ? `${linkPath}?${queryString}` : linkPath;
 
   return redirect(redirectUrl);
 }

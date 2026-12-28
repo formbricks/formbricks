@@ -17,7 +17,7 @@ import {
   scheduleTestLogJobAt,
   upsertRecurringTestLogJobSchedule,
 } from "./queue";
-import { startJobsRuntime } from "./runtime";
+import { type JobsRuntimeHandle, startJobsRuntime } from "./runtime";
 import { getRecurringJobSchedulerId } from "./schedules";
 
 /**
@@ -34,46 +34,14 @@ const getPendingJobIdsForScheduler = async (queue: Queue, schedulerId: string): 
     .filter((jobId): jobId is string => jobId !== undefined && jobId.startsWith(`repeat:${schedulerId}:`));
 };
 
-let redisUrl: string | undefined;
-let runtime: Awaited<ReturnType<typeof startJobsRuntime>> | null = null;
-let queueEvents: QueueEvents | null = null;
-let queueEventsConnection: IORedis | null = null;
-let isRedisAvailable = false;
+const redisUrl = process.env.REDIS_URL ?? "";
 
-async function isQueueReady(url: string): Promise<boolean> {
-  let probe: Awaited<ReturnType<typeof startJobsRuntime>> | null = null;
+describe.runIf(redisUrl)("BullMQ integration tests", () => {
+  let runtime: JobsRuntimeHandle | undefined;
+  let queueEvents: QueueEvents | undefined;
+  let queueEventsConnection: IORedis | undefined;
 
-  try {
-    probe = await startJobsRuntime({ redisUrl: url });
-    return true;
-  } catch (error) {
-    logger.info({ error }, "BullMQ integration tests skipped because Redis is not available");
-    return false;
-  } finally {
-    if (probe) {
-      try {
-        await probe.close();
-      } catch (error) {
-        logger.warn({ err: error }, "Failed to close BullMQ runtime probe cleanly");
-      }
-    }
-  }
-}
-
-describe("BullMQ integration tests", () => {
   beforeAll(async () => {
-    redisUrl = process.env.REDIS_URL;
-
-    if (!redisUrl) {
-      logger.info("BullMQ integration tests skipped because REDIS_URL is not configured");
-      return;
-    }
-
-    isRedisAvailable = await isQueueReady(redisUrl);
-    if (!isRedisAvailable) {
-      return;
-    }
-
     runtime = await startJobsRuntime({ redisUrl });
     queueEventsConnection = new IORedis(redisUrl, {
       connectionName: "formbricks-jobs-queue-events",
@@ -87,47 +55,28 @@ describe("BullMQ integration tests", () => {
   });
 
   afterAll(async () => {
-    if (queueEvents) {
-      await queueEvents.close();
-    }
-
-    if (queueEventsConnection) {
-      await queueEventsConnection.quit();
-    }
-
-    if (runtime) {
-      await runtime.close();
-    }
-
+    await queueEvents?.close();
+    await queueEventsConnection?.quit();
+    await runtime?.close();
     await resetJobsQueueFactory();
   });
 
   test("processes the test log job end-to-end", async () => {
-    if (!isRedisAvailable || !queueEvents) {
-      logger.info("Skipping BullMQ integration test: Redis not available");
-      return;
-    }
-
     const job = await enqueueTestLogJob({ message: "integration success" });
 
     // `null`, not `undefined`: BullMQ round-trips the processor's return value through JSON, so a
     // handler returning nothing reads back as null.
-    await expect(job.waitUntilFinished(queueEvents)).resolves.toBeNull();
+    await expect(job.waitUntilFinished(queueEvents!)).resolves.toBeNull();
     expect(job.name).toBe(JOB_NAMES.testLog);
     expect(job.opts.attempts).toBe(JOBS_DEFAULT_JOB_OPTIONS.attempts);
     expect(job.opts.backoff).toEqual(JOBS_DEFAULT_JOB_OPTIONS.backoff);
   }, 15000);
 
   test("retries and fails the test log job when instructed", async () => {
-    if (!isRedisAvailable || !queueEvents) {
-      logger.info("Skipping BullMQ integration test: Redis not available");
-      return;
-    }
-
     const errorSpy = vi.spyOn(logger, "error");
     const job = await enqueueTestLogJob({ message: "integration failure", shouldFail: true });
 
-    await expect(job.waitUntilFinished(queueEvents)).rejects.toThrow(
+    await expect(job.waitUntilFinished(queueEvents!)).rejects.toThrow(
       "Test log job failed intentionally: integration failure"
     );
 
@@ -149,11 +98,6 @@ describe("BullMQ integration tests", () => {
   }, 35000);
 
   test("processes delayed jobs after their scheduled time", async () => {
-    if (!isRedisAvailable || !queueEvents) {
-      logger.info("Skipping BullMQ integration test: Redis not available");
-      return;
-    }
-
     const startedAt = Date.now();
     const scheduledFor = startedAt + 500;
     const job = await scheduleTestLogJobAt(
@@ -161,17 +105,12 @@ describe("BullMQ integration tests", () => {
       { message: "integration delayed success" }
     );
 
-    await expect(job.waitUntilFinished(queueEvents)).resolves.toBeNull();
+    await expect(job.waitUntilFinished(queueEvents!)).resolves.toBeNull();
     expect(Date.now()).toBeGreaterThanOrEqual(scheduledFor);
   }, 15000);
 
   test("upserts a recurring schedule that actually produces jobs", async () => {
-    if (!isRedisAvailable || !runtime) {
-      logger.info("Skipping BullMQ integration test: Redis not available");
-      return;
-    }
-
-    const { queue } = runtime;
+    const { queue } = runtime!;
     const debugSpy = vi.spyOn(logger, "debug");
     const scope = "integration-tests";
     const message = `integration recurring ${Date.now().toString()}`;
@@ -209,11 +148,6 @@ describe("BullMQ integration tests", () => {
    * rather than a sleep, so the assertions run while it provably still owns the only default slot.
    */
   test("delivers the AuthZed projection while a long job holds the only default-queue slot", async () => {
-    if (!isRedisAvailable || !redisUrl) {
-      logger.info("Skipping BullMQ integration test: Redis not available");
-      return;
-    }
-
     let markLongJobStarted: () => void = () => undefined;
     let releaseLongJob: () => void = () => undefined;
     const longJobStarted = new Promise<void>((resolve) => {
@@ -275,11 +209,6 @@ describe("BullMQ integration tests", () => {
    * it. Held open by a promise, it must leave both the default queue and delivery free to run.
    */
   test("runs default-queue jobs and AuthZed delivery while an AuthZed audit holds its own queue", async () => {
-    if (!isRedisAvailable || !redisUrl) {
-      logger.info("Skipping BullMQ integration test: Redis not available");
-      return;
-    }
-
     let markAuditStarted: () => void = () => undefined;
     let releaseAudit: () => void = () => undefined;
     const auditStarted = new Promise<void>((resolve) => {
@@ -346,11 +275,6 @@ describe("BullMQ integration tests", () => {
    * The PostgreSQL safety net in apps/web covers the case where it still does not.
    */
   test("resumes recurring AuthZed delivery on its own after a Redis outage", async () => {
-    if (!isRedisAvailable || !redisUrl) {
-      logger.info("Skipping BullMQ integration test: Redis not available");
-      return;
-    }
-
     const proxy = await startRedisProxy(new URL(redisUrl));
     // The outage is the point of the test; its connection errors are expected, not output.
     const errorLog = vi.spyOn(logger, "error").mockImplementation(() => undefined);
@@ -394,12 +318,7 @@ describe("BullMQ integration tests", () => {
   }, 30_000);
 
   test("keeps producing work when a scheduler's repeat options change", async () => {
-    if (!isRedisAvailable || !runtime) {
-      logger.info("Skipping BullMQ integration test: Redis not available");
-      return;
-    }
-
-    const { queue } = runtime;
+    const { queue } = runtime!;
     const scope = "integration-tests";
     const scheduleId = `integration-reupsert-${Date.now().toString()}`;
     const schedulerId = getRecurringJobSchedulerId(JOB_NAMES.testLog, { scheduleId, scope });

@@ -1,8 +1,22 @@
 import { describe, expect, test } from "vitest";
+import type { TIntegrationType } from "@formbricks/types/integration";
 import { getIntegrationDetails } from "./utils";
 
 describe("getIntegrationDetails", () => {
   const mockT = (key: string) => key;
+
+  test("n8n has no in-app connection details", () => {
+    expect(
+      getIntegrationDetails("n8n", mockT as Parameters<typeof getIntegrationDetails>[1])
+    ).toBeUndefined();
+  });
+
+  test("rejects unrecognized integrations instead of treating them like n8n", () => {
+    const type = "unsupported" as TIntegrationType;
+    expect(() => getIntegrationDetails(type, mockT as Parameters<typeof getIntegrationDetails>[1])).toThrow(
+      "Unhandled integration type"
+    );
+  });
 
   test("returns correct details for googleSheets integration", () => {
     const details = getIntegrationDetails(

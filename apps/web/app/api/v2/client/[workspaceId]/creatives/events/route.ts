@@ -1,5 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { responses } from "@/app/lib/api/response";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { countCreativeEvents } from "@/modules/ee/creatives/lib/client-events";
 
 /**
@@ -24,7 +25,7 @@ export const POST = async (request: Request, context: Context): Promise<Response
     await countCreativeEvents(request, workspaceId);
   } catch (error) {
     // Redis is down or refuses writes (Valkey runs `noeviction`): these counts are lost, the page isn't.
-    logger.warn({ error, url: request.url }, "Creative events could not be counted");
+    logger.warn({ error: loggableError(error), url: request.url }, "Creative events could not be counted");
   }
   return responses.noContentResponse(true);
 };

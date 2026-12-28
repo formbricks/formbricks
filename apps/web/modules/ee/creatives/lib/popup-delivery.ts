@@ -162,7 +162,8 @@ const toPopupPayload = async (
   // The same look the editor preview computes (`popup-look.ts`), so the site matches the preview.
   const { style, surveyStyling } = getPopupLook({
     styling,
-    kitStyling: row.brandKit?.styling ?? defaultKitStyling ?? {},
+    kitStyling:
+      (row.brandKit?.styling as TCreativeDeliveryContext["defaultKitStyling"]) ?? defaultKitStyling ?? {},
     sections,
     customCss: await compileAppliedCustomCss("popup", styling.theme),
     logoBackground: getKitLogoBackground(row.brandKit?.logo),

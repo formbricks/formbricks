@@ -3,8 +3,10 @@ import { cache as reactCache } from "react";
 import type { Prisma } from "@formbricks/database/prisma";
 import { can } from "@/lib/authorization";
 import type { TAuthorizationActor } from "@/lib/authorization";
-import { ignoringMcpReachDenials } from "@/lib/authorization/context";
-import { buildVisibleSurveyWhere } from "./predicate";
+import { getMcpGrantForActor, ignoringMcpReachDenials } from "@/lib/authorization/context";
+import { isSurveyVisibilityReady } from "@/lib/authzed/scope-readiness";
+import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
+import { buildVisibleSurveyWhere, buildWritableSurveyWhere } from "./predicate";
 
 /**
  * Who is asking, in the terms the visibility predicate needs (ENG-3282). Resolved once per request and
@@ -13,7 +15,22 @@ import { buildVisibleSurveyWhere } from "./predicate";
  * Visibility predicates always enforce stored facts, regardless of graph readiness.
  */
 export type TSurveyActorContext =
-  | Readonly<{ enforced: boolean; isOrganizationAdmin: boolean; kind: "user"; userId: string }>
+  | Readonly<{
+      enforced: boolean;
+      isOrganizationAdmin: boolean;
+      kind: "user";
+      userId: string;
+      /**
+       * Set while graph readiness is cleared: `can()` then decides from the stored owner and role alone, so
+       * no survey may be listed to its collaborators either.
+       */
+      collaboratorsLockedOut?: true;
+      /**
+       * Set for an organization owner or manager whose MCP grant stops short of the organization, which
+       * `isOrganizationAdmin` leaves out. It only explains their access (`access.via`), never widens it.
+       */
+      hasRoleBeyondMcpGrant?: true;
+    }>
   | Readonly<{ enforced: boolean; kind: "apiKey" }>;
 
 const resolveSurveyActorContextCached = reactCache(
@@ -23,15 +40,26 @@ const resolveSurveyActorContextCached = reactCache(
 
     // A probe that shapes the predicate, not access to what was asked for: under an MCP grant limited to
     // workspaces it is denied on the organization, and that must not make the call's answer not found.
+    const actor = { id: actorId, type: "user" } as const;
     const isOrganizationAdmin =
       enforced &&
       (await ignoringMcpReachDenials(() =>
-        can({ id: actorId, type: "user" }, "organization.manage", {
-          id: organizationId,
-          type: "organization",
-        })
+        can(actor, "organization.manage", { id: organizationId, type: "organization" })
       ));
-    return { enforced, isOrganizationAdmin, kind: "user", userId: actorId } as const;
+    const context = { enforced, isOrganizationAdmin, kind: "user", userId: actorId } as const;
+    if (isOrganizationAdmin) return context;
+
+    const [isReady, membership] = await Promise.all([
+      isSurveyVisibilityReady(),
+      getMcpGrantForActor(actor) ? getMembershipByUserIdOrganizationId(actorId, organizationId) : null,
+    ]);
+    return {
+      ...context,
+      ...(!isReady && { collaboratorsLockedOut: true as const }),
+      ...((membership?.role === "owner" || membership?.role === "manager") && {
+        hasRoleBeyondMcpGrant: true as const,
+      }),
+    };
   }
 );
 
@@ -46,3 +74,10 @@ export const getUserVisibleSurveyWhere = async (
   organizationId: string
 ): Promise<Prisma.SurveyWhereInput> =>
   buildVisibleSurveyWhere(await resolveSurveyActorContext({ id: userId, type: "user" }, organizationId));
+
+/** Of those, the ones the user may change, given that they hold write on the survey's workspace. */
+export const getUserWritableSurveyWhere = async (
+  userId: string,
+  organizationId: string
+): Promise<Prisma.SurveyWhereInput> =>
+  buildWritableSurveyWhere(await resolveSurveyActorContext({ id: userId, type: "user" }, organizationId));

@@ -4,6 +4,7 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { readDatabaseClock } from "@/lib/utils/database-clock";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
  * The archive purge's entries in data retention History (ENG-3614): when the purge deletes a survey the
@@ -81,7 +82,7 @@ export const createRetentionPurgeHistory = () => {
         } catch (error) {
           // The deletions themselves are recorded; only the run's totals are missing.
           logger.error(
-            { err: error, organizationId, runId },
+            { err: loggableError(error), organizationId, runId },
             "Could not close the archive purge's History run"
           );
         }

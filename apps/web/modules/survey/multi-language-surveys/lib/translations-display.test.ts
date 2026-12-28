@@ -45,9 +45,9 @@ describe("describeSurveyText", () => {
     const single = survey.blocks[0].elements.find(({ id }) => id === "single") as unknown as {
       headline: Record<string, string>;
     };
-    single.headline.default = "Why #recall:open/fallback:that#?";
+    single.headline.default = "Why #recall:open/fallback:that# on #recall:url/fallback:home#?";
     expect(describeSurveyText(textAt("element.single.headline", survey), survey, t)).toBe(
-      "Why @What should we improve??"
+      "Why @What should we improve? on @URL?"
     );
   });
 
@@ -63,14 +63,15 @@ describe("describeSurveyText", () => {
 
 describe("toDisplayText", () => {
   test("shows rich text as its words and recalls as @Label", () => {
-    expect(toDisplayText("<p>Be <b>honest</b></p>", SURVEY, true)).toBe("Be honest");
-    expect(toDisplayText("Hi #recall:open/fallback:friend#", SURVEY, false)).toBe(
+    expect(toDisplayText("#recall:responseId/fallback:none#", SURVEY, false, t)).toBe("@Response ID");
+    expect(toDisplayText("<p>Be <b>honest</b></p>", SURVEY, true, t)).toBe("Be honest");
+    expect(toDisplayText("Hi #recall:open/fallback:friend#", SURVEY, false, t)).toBe(
       "Hi @What should we improve?"
     );
   });
 
   test("keeps a plain field's markup as the characters it holds", () => {
-    expect(toDisplayText("<b>x</b>", SURVEY, false)).toBe("<b>x</b>");
+    expect(toDisplayText("<b>x</b>", SURVEY, false, t)).toBe("<b>x</b>");
   });
 });
 

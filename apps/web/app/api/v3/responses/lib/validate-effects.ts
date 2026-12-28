@@ -5,6 +5,7 @@ import type { TEmbeddedValueResponse } from "@formbricks/types/embedded-data-res
 import type { TResponseData, TResponseMeta, TResponseTtc } from "@formbricks/types/responses";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getOrganization } from "@/lib/organization/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { screenResponseQuotas } from "@/modules/ee/quotas/lib/evaluation-service";
 import type { TV3ResponseRow } from "./service";
 import type { TV3VariableWrites } from "./write-plan";
@@ -135,7 +136,7 @@ const withoutFailing = async <T>(
   try {
     return await work();
   } catch (error) {
-    logger.warn({ err: error, requestId }, `Response validation could not compute ${context}`);
+    logger.warn({ err: loggableError(error), requestId }, `Response validation could not compute ${context}`);
     return fallback;
   }
 };

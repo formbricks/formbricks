@@ -136,18 +136,18 @@ test.describe("Survey authoring", () => {
       await page.getByRole("button", { name: "Save" }).click();
     });
 
-    await test.step("publish it as a link survey and share its German link", async () => {
+    // ENG-8354: a published link survey lands on its Distributions tab, whose Survey link is its address.
+    await test.step("publish it as a link survey and copy its Survey link", async () => {
       await page.getByRole("button", { name: "Settings", exact: true }).click();
       await page.locator("#howToSendCardTrigger").click();
       await page.locator("#howToSendCardOption-link").click();
       await helper.publishSurvey(page);
+      await expect(page).toHaveURL(new RegExp(`/surveys/${surveyId}/distributions(\\?.*)?$`));
 
-      await page.getByLabel("Select language").click();
-      await page.getByText("German").click();
-      await page.getByLabel("Copy survey link to clipboard").click();
-      const germanSurveyUrl = new URL((await page.evaluate("navigator.clipboard.readText()")) as string);
-      expect(germanSurveyUrl.pathname).toBe(`/s/${surveyId}`);
-      expect(germanSurveyUrl.searchParams.get("lang")).toMatch(/^de/);
+      await page.getByRole("button", { name: "Copy link" }).click();
+      await expect(page.getByText("Copied to clipboard")).toBeVisible();
+      const surveyUrl = new URL((await page.evaluate("navigator.clipboard.readText()")) as string);
+      expect(surveyUrl.pathname).toBe(`/s/${surveyId}`);
     });
 
     await test.step("the saved survey has what was built", async () => {

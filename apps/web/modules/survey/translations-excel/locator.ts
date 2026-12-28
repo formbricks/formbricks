@@ -13,6 +13,7 @@ import { isRichTextProperty, walkSurveyTexts } from "@/modules/survey/lib/survey
  *   survey > elements[single] > choices[no] > label
  *   survey > elements[matrix] > rows[row-price] > label
  *   survey > elements[address] > addressLine1 > placeholder
+ *   survey > elements[form] > fields[field-name] > label
  *   survey > endings[ending-thanks] > headline
  *
  * `>` separates segments and `[id]` selects by id. Spaces around `>` are optional; the canonical form
@@ -55,7 +56,10 @@ const fieldLocator = (field: TSurveyText["field"]): TLocatorSegment[] => {
       return [locatorSegment("columns", field.columnId), locatorSegment("label")];
     case "subField":
       return [locatorSegment(field.subField), locatorSegment("placeholder")];
+    case "formField":
+      return [locatorSegment("fields", field.fieldId), locatorSegment(field.property)];
   }
+  throw new Error("Unhandled survey text field", { cause: field satisfies never });
 };
 
 /** The visible locator of one walked text, in canonical form. */
@@ -98,7 +102,7 @@ const parseSegment = (raw: string): TLocatorSegment | null => {
   return { name, id: encodeId(id) };
 };
 
-const COLLECTION_SEGMENTS = new Set(["choices", "rows", "columns"]);
+const COLLECTION_SEGMENTS = new Set(["choices", "rows", "columns", "fields"]);
 
 const isFieldSegment = (segment: TLocatorSegment | undefined): boolean => segment?.id === null;
 

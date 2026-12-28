@@ -5,10 +5,19 @@ import {
 import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc, TResponseVariables } from "@formbricks/types/responses";
+import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import { ApiClient } from "@/lib/api-client";
-import { type SerializedSurveyState, getSurveyProgress } from "@/lib/offline-storage";
+import { type ProgressOwner, type SerializedSurveyState, getSurveyProgress } from "@/lib/offline-storage";
 import { isFinishedBlockId } from "@/lib/survey-navigation";
 import { SurveyState } from "@/lib/survey-state";
+
+/**
+ * Whether a saved response ID, or one later recovered from the saved display, must stay off the
+ * ending: marked unproven, or saved before ownership was tracked (ENG-6864).
+ */
+const isSnapshotOwnerUnproven = (snapshot: SerializedSurveyState): boolean =>
+  snapshot.ownerUnproven === true ||
+  ((Boolean(snapshot.responseId) || Boolean(snapshot.displayId)) && snapshot.ownerTracked !== true);
 
 export const restoreSurveyStateFromSnapshot = (
   surveyState: SurveyState,
@@ -21,6 +30,7 @@ export const restoreSurveyStateFromSnapshot = (
 ): void => {
   surveyState.restoredFromProgress = true;
   if (snapshot.responseId) surveyState.updateResponseId(snapshot.responseId);
+  if (isSnapshotOwnerUnproven(snapshot)) surveyState.responseOwnerUnproven = true;
   if (snapshot.displayId) surveyState.updateDisplayId(snapshot.displayId);
   if (snapshot.userId) surveyState.updateUserId(snapshot.userId);
   if (snapshot.contactId) surveyState.updateContactId(snapshot.contactId);
@@ -50,7 +60,7 @@ export const isFinishedProgress = (
   progress: TSurveyProgress
 ): boolean =>
   isFinishedBlockId(localSurvey, progress.blockId) ||
-  progress.surveyStateSnapshot?.responseAcc?.finished === true;
+  isStoredFlagEnabled(progress.surveyStateSnapshot?.responseAcc?.finished);
 
 /** Whether the saved blockId still exists in the current survey. */
 export const progressBlockExists = (localSurvey: TJsWorkspaceStateSurvey, blockId: string): boolean =>
@@ -67,7 +77,10 @@ export const recoverResponseIdFromDisplay = async (
   surveyState: SurveyState,
   displayId: string | null | undefined,
   apiClient: ApiClient | null,
-  persistSurveyStateSnapshot: (snapshotPatch: Partial<SerializedSurveyState>) => Promise<void>
+  persistSurveyStateSnapshot: (
+    snapshotPatch: Partial<SerializedSurveyState>,
+    owner?: ProgressOwner
+  ) => Promise<void>
 ): Promise<void> => {
   if (!displayId || !apiClient) {
     surveyState.enableBootstrapResponseCreate();
@@ -78,13 +91,14 @@ export const recoverResponseIdFromDisplay = async (
 
   if (responseLookup.ok && responseLookup.data.responseId) {
     surveyState.updateResponseId(responseLookup.data.responseId);
-    await persistSurveyStateSnapshot({ responseId: responseLookup.data.responseId });
+    // Only on this display's progress: another run may have saved newer progress meanwhile (ENG-6864).
+    await persistSurveyStateSnapshot({ responseId: responseLookup.data.responseId }, { displayId });
   } else if (responseLookup.ok) {
     surveyState.enableBootstrapResponseCreate();
   } else if (responseLookup.error.status === 404) {
     surveyState.updateDisplayId(null);
     surveyState.enableBootstrapResponseCreate();
-    await persistSurveyStateSnapshot({ displayId: null });
+    await persistSurveyStateSnapshot({ displayId: null }, { displayId });
   } else {
     console.error("Formbricks: Failed to recover responseId from displayId", {
       displayId,

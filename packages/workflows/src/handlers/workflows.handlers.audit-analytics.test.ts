@@ -203,7 +203,9 @@ describe("recordAudit (audit-sink port)", () => {
 
   test("a throwing sink is swallowed: the already-successful mutation still returns success", async () => {
     service.createWorkflow.mockResolvedValue(makeRow());
-    const throwingSink = vi.fn().mockRejectedValue(new Error("audit backend down"));
+    const throwingSink = vi
+      .fn<NonNullable<WorkflowApiContext["recordAudit"]>>()
+      .mockRejectedValue(new Error("audit backend down"));
 
     const res = await handlers.create({
       req: postRequest({ workspaceId, name: "Notify team", definition }),
@@ -212,7 +214,10 @@ describe("recordAudit (audit-sink port)", () => {
 
     expect(res.status).toBe(201);
     expect(throwingSink).toHaveBeenCalledTimes(1);
-    expect(logger.error).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.not.stringContaining("backend down") as string },
+      "Failed to record workflow audit detail"
+    );
   });
 });
 
@@ -374,7 +379,9 @@ describe("recordAnalytics (analytics-sink port)", () => {
 
   test("a throwing sink is swallowed: the already-successful mutation still returns success", async () => {
     service.createWorkflow.mockResolvedValue(makeRow());
-    const throwingSink = vi.fn().mockRejectedValue(new Error("analytics backend down"));
+    const throwingSink = vi
+      .fn<NonNullable<WorkflowApiContext["recordAnalytics"]>>()
+      .mockRejectedValue(new Error("analytics backend down"));
 
     const res = await handlers.create({
       req: postRequest({ workspaceId, name: "Notify team", definition }),
@@ -383,6 +390,9 @@ describe("recordAnalytics (analytics-sink port)", () => {
 
     expect(res.status).toBe(201);
     expect(throwingSink).toHaveBeenCalledTimes(1);
-    expect(logger.error).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.not.stringContaining("backend down") as string },
+      "Failed to record workflow analytics detail"
+    );
   });
 });

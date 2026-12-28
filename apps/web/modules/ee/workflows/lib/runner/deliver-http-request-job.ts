@@ -195,7 +195,7 @@ export const createWorkflowHttpRequestDeliveryJobHandler =
     });
     if (!run) {
       logger.error(logContext, "Workflow run for HTTP request delivery not found; dropping job");
-      return;
+      return undefined;
     }
 
     const row = await prisma.workflowRunLog.findFirst({
@@ -205,11 +205,11 @@ export const createWorkflowHttpRequestDeliveryJobHandler =
     const output = toJsonRecord(row?.output);
     if (row?.status !== "running" || output.delivery !== "sending" || !isRequestRecord(output.request)) {
       logger.info(logContext, "Workflow HTTP request is no longer sending; skipping delivery");
-      return;
+      return undefined;
     }
     if (output.deliveryStartedAt !== undefined) {
       logger.warn(logContext, "Workflow HTTP request was already picked up by its job; not sending it again");
-      return;
+      return undefined;
     }
     const request = output.request;
 
@@ -234,7 +234,7 @@ export const createWorkflowHttpRequestDeliveryJobHandler =
     const node = findHttpRequestNode(run.workflowVersion?.definition ?? run.workflow.definition, data.stepId);
     if (!node) {
       await finish("failed", "The HTTP request step no longer exists", null);
-      return;
+      return undefined;
     }
     const secretIds = node.config.headers.flatMap((header) =>
       header.secret === true && header.secretId ? [header.secretId] : []
@@ -248,12 +248,12 @@ export const createWorkflowHttpRequestDeliveryJobHandler =
     const links = await putBackInviteLinks(request, output.maskedInviteIds, data.workspaceId);
     if ("error" in links) {
       await finish("failed", links.error, null);
-      return;
+      return undefined;
     }
     const rebuilt = rebuildCall(links.request, node, secretValues);
     if ("error" in rebuilt) {
       await finish("failed", rebuilt.error, null);
-      return;
+      return undefined;
     }
 
     // The claim and the slot: only one delivery of this job can take a row without a stamp, and only
@@ -273,11 +273,11 @@ export const createWorkflowHttpRequestDeliveryJobHandler =
     }
     if (admission.kind === "waited_too_long") {
       await finish("failed", WORKFLOW_HTTP_REQUEST_WAITED_TOO_LONG_ERROR, null);
-      return;
+      return undefined;
     }
     if (admission.kind === "not_claimable") {
       logger.warn(logContext, "Workflow HTTP request was already picked up by its job; not sending it again");
-      return;
+      return undefined;
     }
 
     const result = await send(rebuilt.call, { isStopping: context.isStopping ?? (() => false) });
@@ -289,6 +289,7 @@ export const createWorkflowHttpRequestDeliveryJobHandler =
     ]);
     if (error)
       logger.warn({ ...logContext, attempts: result.attempts }, "Workflow HTTP request delivery failed");
+    return undefined;
   };
 
 export const processWorkflowHttpRequestDeliveryJob = createWorkflowHttpRequestDeliveryJobHandler();

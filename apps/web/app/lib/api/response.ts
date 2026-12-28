@@ -316,11 +316,13 @@ const workspaceSurveyLimitResponse = (limit: number, count: number, cache: strin
 const tooManyRequestsResponse = (
   message: string,
   cors: boolean = false,
-  cache: string = "private, no-store"
+  cache: string = "private, no-store",
+  retryAfterSeconds?: number
 ) => {
   const headers = {
     ...(cors && corsHeaders),
     "Cache-Control": cache,
+    ...(retryAfterSeconds === undefined ? {} : { "Retry-After": String(retryAfterSeconds) }),
   };
 
   return Response.json(

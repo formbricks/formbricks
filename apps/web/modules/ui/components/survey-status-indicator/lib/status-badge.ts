@@ -1,10 +1,10 @@
 import type { TFunction } from "i18next";
 
 // One map from status to badge (word and colour), for every list and header that shows where a survey,
-// creative, workflow or response stands. Each feature names its own statuses as one of the statuses
+// creative, workflow, response or survey invite stands. Each feature names its own statuses as one of the statuses
 // below, so the same status reads and looks the same on every screen.
 
-export type TStatusBadgeColor = "success" | "warning" | "gray";
+export type TStatusBadgeColor = "success" | "warning" | "error" | "gray";
 
 export interface TStatusBadge {
   label: string;
@@ -23,9 +23,18 @@ export type TStatusBadgeStatus =
   | "disabled"
   | "complete"
   | "notCompleted"
-  | "lowQuality";
+  | "lowQuality"
+  | "inviteCreated"
+  | "inviteOpened"
+  | "inviteStarted"
+  | "inviteCompleted"
+  | "inviteExpired"
+  | "inviteRevoked";
 
-/** Live is green; paused stands out in amber from closed, which is done; the rest are gray. */
+/**
+ * Live is green; paused stands out in amber from closed, which is done; the rest are gray. An invite in use
+ * (opened, started) is amber like a response in progress, and a revoked one red: its link was taken back.
+ */
 const STATUS_COLORS: Record<TStatusBadgeStatus, TStatusBadgeColor> = {
   active: "success",
   scheduled: "gray",
@@ -38,6 +47,12 @@ const STATUS_COLORS: Record<TStatusBadgeStatus, TStatusBadgeColor> = {
   complete: "success",
   notCompleted: "gray",
   lowQuality: "warning",
+  inviteCreated: "gray",
+  inviteOpened: "warning",
+  inviteStarted: "warning",
+  inviteCompleted: "success",
+  inviteExpired: "gray",
+  inviteRevoked: "error",
 };
 
 // Literal `t()` calls, so the translation scan sees every key.
@@ -65,7 +80,20 @@ const getStatusLabel = (status: TStatusBadgeStatus, t: TFunction): string => {
       return t("workspace.surveys.responses.status_not_completed");
     case "lowQuality":
       return t("workspace.surveys.responses.low_quality");
+    case "inviteCreated":
+      return t("common.created");
+    case "inviteOpened":
+      return t("common.opened");
+    case "inviteStarted":
+      return t("common.started");
+    case "inviteCompleted":
+      return t("common.completed");
+    case "inviteExpired":
+      return t("common.expired");
+    case "inviteRevoked":
+      return t("common.revoked");
   }
+  throw new Error("Unhandled status badge status", { cause: status satisfies never });
 };
 
 export const getStatusBadge = (status: TStatusBadgeStatus, t: TFunction): TStatusBadge => ({

@@ -68,6 +68,11 @@ export interface SurveyClientWrapperProps {
   readonly customCss?: TRendererCustomCss;
   /** The creative that opened this survey, already checked server-side from `?creativeId=` (ENG-4001). */
   readonly creativeId?: string;
+  /**
+   * The distribution whose link opened this survey (ADR 0113), sent with the display and every save. The
+   * server checks it on each and refuses them once it isn't open.
+   */
+  readonly distributionId?: string;
   /** The app's release version, which the survey renderer is loaded under. */
   readonly rendererVersion?: string;
 }
@@ -101,6 +106,7 @@ export const SurveyClientWrapper = ({
   continuedResponse,
   customCss,
   creativeId,
+  distributionId,
   rendererVersion,
 }: SurveyClientWrapperProps) => {
   const { t } = useTranslation();
@@ -321,6 +327,7 @@ export const SurveyClientWrapper = ({
           styling={styling}
           customCss={customCss}
           creativeId={creativeId}
+          distributionId={distributionId}
           rendererVersion={rendererVersion}
           languageCode={languageCode}
           onLanguageChange={setCurrentLanguageCode}

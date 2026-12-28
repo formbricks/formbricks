@@ -9,6 +9,7 @@ import {
   lookupAuthorizedOrganizationIds,
   lookupAuthorizedWorkspaceIds,
 } from "@/lib/authorization/resource-list";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { TWorkspaceWithLanguages } from "@/modules/survey/list/types/surveys";
 import { TUserWorkspace } from "@/modules/survey/list/types/workspaces";
@@ -45,7 +46,7 @@ export const getWorkspace = reactCache(async (workspaceId: string): Promise<{ id
     return workspace;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error fetching workspace");
+      logger.error({ err: loggableError(error) }, "Error fetching workspace");
       throw new DatabaseError(error.message);
     }
 
@@ -69,7 +70,7 @@ export const getWorkspaceWithLanguages = reactCache(
       return workspacePrisma;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error getting workspace with languages");
+        logger.error({ err: loggableError(error) }, "Error getting workspace with languages");
         throw new DatabaseError(error.message);
       }
       throw error;

@@ -23,9 +23,12 @@ beforeEach(() => {
 
 /** The resolver's reads, as this test reaches them: the workspace has none of the references yet. */
 const emptyReader = () => ({
-  actionClass: { findMany: vi.fn(async () => []) },
-  contactAttributeKey: { findMany: vi.fn(async () => []), count: vi.fn(async () => 0) },
-  language: { findMany: vi.fn(async () => []) },
+  actionClass: { findMany: vi.fn(() => Promise.resolve([])) },
+  contactAttributeKey: {
+    findMany: vi.fn<() => Promise<{ key: string }[]>>(() => Promise.resolve([])),
+    count: vi.fn(() => Promise.resolve(0)),
+  },
+  language: { findMany: vi.fn(() => Promise.resolve([])) },
   embeddedData: {},
   $queryRaw: vi.fn(),
 });
@@ -161,7 +164,7 @@ describe("planFormbricksFileReferences", () => {
 
   test("links a key the workspace already has, whatever it is called", async () => {
     const reader = emptyReader();
-    reader.contactAttributeKey.findMany = vi.fn(async () => [{ key: "userId" }]) as never;
+    reader.contactAttributeKey.findMany.mockResolvedValue([{ key: "userId" }]);
 
     const plan = await planFormbricksFileReferences(reader as never, {
       workspaceId: WORKSPACE_ID,
@@ -196,11 +199,13 @@ describe("applyFormbricksFileReferences", () => {
     const tx = {
       actionClass: {
         // The insert skipped: another transaction took the name or the key after this one's plan.
-        createManyAndReturn: vi.fn(async () => []),
-        findMany: vi.fn(async () => [
-          { id: "action_other", type: "noCode", key: null, noCodeConfig: { type: "click" } },
-          { id: "action_same", type: "code", key: "pricing", noCodeConfig: null },
-        ]),
+        createManyAndReturn: vi.fn(() => Promise.resolve([])),
+        findMany: vi.fn(() =>
+          Promise.resolve([
+            { id: "action_other", type: "noCode", key: null, noCodeConfig: { type: "click" } },
+            { id: "action_same", type: "code", key: "pricing", noCodeConfig: null },
+          ])
+        ),
       },
     } as never;
 
@@ -218,10 +223,12 @@ describe("applyFormbricksFileReferences", () => {
   test("refuses, rather than link, when only a same-named action class of another identity took the name", async () => {
     const tx = {
       actionClass: {
-        createManyAndReturn: vi.fn(async () => []),
-        findMany: vi.fn(async () => [
-          { id: "action_other", type: "noCode", key: null, noCodeConfig: { type: "click" } },
-        ]),
+        createManyAndReturn: vi.fn(() => Promise.resolve([])),
+        findMany: vi.fn(() =>
+          Promise.resolve([
+            { id: "action_other", type: "noCode", key: null, noCodeConfig: { type: "click" } },
+          ])
+        ),
       },
     } as never;
 
@@ -237,11 +244,13 @@ describe("applyFormbricksFileReferences", () => {
   test("keeps a keyless code action and a no-code action distinct when both were skipped", async () => {
     const tx = {
       actionClass: {
-        createManyAndReturn: vi.fn(async () => []),
-        findMany: vi.fn(async () => [
-          { id: "code_row", type: "code", key: null, noCodeConfig: null },
-          { id: "nocode_row", type: "noCode", key: null, noCodeConfig: null },
-        ]),
+        createManyAndReturn: vi.fn(() => Promise.resolve([])),
+        findMany: vi.fn(() =>
+          Promise.resolve([
+            { id: "code_row", type: "code", key: null, noCodeConfig: null },
+            { id: "nocode_row", type: "noCode", key: null, noCodeConfig: null },
+          ])
+        ),
       },
     } as never;
 
@@ -275,15 +284,18 @@ describe("applyFormbricksFileReferences", () => {
   });
 
   test("names an attribute key the file gives no name after its key, as the other create paths do", async () => {
-    const createManyAndReturn = vi.fn(async () => [{ key: "plan_tier" }]);
+    const createManyAndReturn = vi.fn(() => Promise.resolve([{ key: "plan_tier" }]));
     const tx = {
-      $executeRaw: vi.fn(async () => 0),
+      $executeRaw: vi.fn(() => Promise.resolve(0)),
       workspace: {
-        findUnique: vi.fn(async () => ({ contactDirectory: { id: "dir-1", matchingKey: "email" } })),
+        findUnique: vi.fn(() => Promise.resolve({ contactDirectory: { id: "dir-1", matchingKey: "email" } })),
       },
-      actionClass: { createManyAndReturn: vi.fn(async () => []), findMany: vi.fn(async () => []) },
-      contactAttributeKey: { count: vi.fn(async () => 0), createManyAndReturn },
-      language: { createManyAndReturn: vi.fn(async () => []) },
+      actionClass: {
+        createManyAndReturn: vi.fn(() => Promise.resolve([])),
+        findMany: vi.fn(() => Promise.resolve([])),
+      },
+      contactAttributeKey: { count: vi.fn(() => Promise.resolve(0)), createManyAndReturn },
+      language: { createManyAndReturn: vi.fn(() => Promise.resolve([])) },
     } as never;
 
     await applyFormbricksFileReferences(tx, WORKSPACE_ID, {
@@ -302,17 +314,20 @@ describe("applyFormbricksFileReferences", () => {
   // Keys belong to the workspace's contact directory, with the workspace as their origin; the cap and
   // its lock are the directory's, which every workspace on it shares.
   test("creates attribute keys in the workspace's directory and caps them per directory", async () => {
-    const createManyAndReturn = vi.fn(async () => [{ key: "plan" }]);
-    const count = vi.fn(async () => 0);
-    const executeRaw = vi.fn(async () => 0);
+    const createManyAndReturn = vi.fn(() => Promise.resolve([{ key: "plan" }]));
+    const count = vi.fn(() => Promise.resolve(0));
+    const executeRaw = vi.fn(() => Promise.resolve(0));
     const tx = {
       $executeRaw: executeRaw,
       workspace: {
-        findUnique: vi.fn(async () => ({ contactDirectory: { id: "dir-1", matchingKey: "email" } })),
+        findUnique: vi.fn(() => Promise.resolve({ contactDirectory: { id: "dir-1", matchingKey: "email" } })),
       },
-      actionClass: { createManyAndReturn: vi.fn(async () => []), findMany: vi.fn(async () => []) },
+      actionClass: {
+        createManyAndReturn: vi.fn(() => Promise.resolve([])),
+        findMany: vi.fn(() => Promise.resolve([])),
+      },
       contactAttributeKey: { count, createManyAndReturn },
-      language: { createManyAndReturn: vi.fn(async () => []) },
+      language: { createManyAndReturn: vi.fn(() => Promise.resolve([])) },
     } as never;
 
     await applyFormbricksFileReferences(tx, WORKSPACE_ID, {
@@ -334,14 +349,17 @@ describe("applyFormbricksFileReferences", () => {
   });
 
   test("creates no attribute key once the workspace has no directory", async () => {
-    const createManyAndReturn = vi.fn(async () => []);
+    const createManyAndReturn = vi.fn(() => Promise.resolve([]));
     const tx = {
-      $executeRaw: vi.fn(async () => 0),
+      $executeRaw: vi.fn(() => Promise.resolve(0)),
       // The workspace was removed from its directory after the plan.
-      workspace: { findUnique: vi.fn(async () => ({ contactDirectory: null })) },
-      actionClass: { createManyAndReturn: vi.fn(async () => []), findMany: vi.fn(async () => []) },
-      contactAttributeKey: { count: vi.fn(async () => 0), createManyAndReturn },
-      language: { createManyAndReturn: vi.fn(async () => []) },
+      workspace: { findUnique: vi.fn(() => Promise.resolve({ contactDirectory: null })) },
+      actionClass: {
+        createManyAndReturn: vi.fn(() => Promise.resolve([])),
+        findMany: vi.fn(() => Promise.resolve([])),
+      },
+      contactAttributeKey: { count: vi.fn(() => Promise.resolve(0)), createManyAndReturn },
+      language: { createManyAndReturn: vi.fn(() => Promise.resolve([])) },
     } as never;
 
     await expect(
@@ -357,15 +375,18 @@ describe("applyFormbricksFileReferences", () => {
   });
 
   test("refuses when the workspace moved to another directory after the plan", async () => {
-    const createManyAndReturn = vi.fn(async () => []);
+    const createManyAndReturn = vi.fn(() => Promise.resolve([]));
     const tx = {
-      $executeRaw: vi.fn(async () => 0),
+      $executeRaw: vi.fn(() => Promise.resolve(0)),
       workspace: {
-        findUnique: vi.fn(async () => ({ contactDirectory: { id: "dir-2", matchingKey: "email" } })),
+        findUnique: vi.fn(() => Promise.resolve({ contactDirectory: { id: "dir-2", matchingKey: "email" } })),
       },
-      actionClass: { createManyAndReturn: vi.fn(async () => []), findMany: vi.fn(async () => []) },
-      contactAttributeKey: { count: vi.fn(async () => 0), createManyAndReturn },
-      language: { createManyAndReturn: vi.fn(async () => []) },
+      actionClass: {
+        createManyAndReturn: vi.fn(() => Promise.resolve([])),
+        findMany: vi.fn(() => Promise.resolve([])),
+      },
+      contactAttributeKey: { count: vi.fn(() => Promise.resolve(0)), createManyAndReturn },
+      language: { createManyAndReturn: vi.fn(() => Promise.resolve([])) },
     } as never;
 
     // The plan matched "plan" in dir-1 and creates nothing; the survey's filter still needs it.
@@ -382,17 +403,20 @@ describe("applyFormbricksFileReferences", () => {
   });
 
   test("holds the directory's attribute key cap again inside the transaction, under a lock", async () => {
-    const executeRaw = vi.fn(async () => 0);
-    const createManyAndReturn = vi.fn(async () => []);
+    const executeRaw = vi.fn(() => Promise.resolve(0));
+    const createManyAndReturn = vi.fn(() => Promise.resolve([]));
     const tx = {
       $executeRaw: executeRaw,
       workspace: {
-        findUnique: vi.fn(async () => ({ contactDirectory: { id: "dir-1", matchingKey: "email" } })),
+        findUnique: vi.fn(() => Promise.resolve({ contactDirectory: { id: "dir-1", matchingKey: "email" } })),
       },
-      actionClass: { createManyAndReturn: vi.fn(async () => []), findMany: vi.fn(async () => []) },
+      actionClass: {
+        createManyAndReturn: vi.fn(() => Promise.resolve([])),
+        findMany: vi.fn(() => Promise.resolve([])),
+      },
       // Another import filled the workspace between this one's plan and its write.
-      contactAttributeKey: { count: vi.fn(async () => 150), createManyAndReturn },
-      language: { createManyAndReturn: vi.fn(async () => []) },
+      contactAttributeKey: { count: vi.fn(() => Promise.resolve(150)), createManyAndReturn },
+      language: { createManyAndReturn: vi.fn(() => Promise.resolve([])) },
     } as never;
 
     const refusal = await applyFormbricksFileReferences(tx, WORKSPACE_ID, {
@@ -410,17 +434,20 @@ describe("applyFormbricksFileReferences", () => {
 
   test("reports only the attribute keys and languages this transaction inserted", async () => {
     const tx = {
-      actionClass: { createManyAndReturn: vi.fn(async () => []), findMany: vi.fn(async () => []) },
+      actionClass: {
+        createManyAndReturn: vi.fn(() => Promise.resolve([])),
+        findMany: vi.fn(() => Promise.resolve([])),
+      },
       // One of each was skipped: another import inserted it first.
-      $executeRaw: vi.fn(async () => 0),
+      $executeRaw: vi.fn(() => Promise.resolve(0)),
       workspace: {
-        findUnique: vi.fn(async () => ({ contactDirectory: { id: "dir-1", matchingKey: "email" } })),
+        findUnique: vi.fn(() => Promise.resolve({ contactDirectory: { id: "dir-1", matchingKey: "email" } })),
       },
       contactAttributeKey: {
-        count: vi.fn(async () => 0),
-        createManyAndReturn: vi.fn(async () => [{ key: "plan" }]),
+        count: vi.fn(() => Promise.resolve(0)),
+        createManyAndReturn: vi.fn(() => Promise.resolve([{ key: "plan" }])),
       },
-      language: { createManyAndReturn: vi.fn(async () => [{ code: "de-DE" }]) },
+      language: { createManyAndReturn: vi.fn(() => Promise.resolve([{ code: "de-DE" }])) },
     } as never;
 
     const applied = await applyFormbricksFileReferences(tx, WORKSPACE_ID, {

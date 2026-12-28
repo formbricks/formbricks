@@ -4,6 +4,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError } from "@formbricks/types/errors";
 import type { TSurveyLanguage } from "@formbricks/types/surveys/types";
+import { loggableError } from "@/lib/utils/loggable-error";
 import type { TV3SurveyDocument } from "./schemas";
 
 export type TV3SurveyLanguageRequest = {
@@ -90,7 +91,7 @@ export async function ensureV3WorkspaceLanguages(
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      log.error({ error }, "Error creating workspace languages for v3 survey write");
+      log.error({ error: loggableError(error) }, "Error creating workspace languages for v3 survey write");
       throw new DatabaseError(error.message);
     }
 

@@ -2,6 +2,7 @@ import { logger } from "@formbricks/logger";
 import { ZUploadPrivateFileRequest } from "@formbricks/types/storage";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import { validateSingleUseResponseInput } from "@/app/api/client/[workspaceId]/responses/lib/single-use";
+import { rateLimitErrorResponse } from "@/app/lib/api/handle-api-error";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
@@ -12,6 +13,15 @@ import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import {
+  type TWriteDistributionCheck,
+  checkWriteDistribution,
+  distributionRefusedResponse,
+  getGateLink,
+  inviteOnlyRefusedResponse,
+  isInviteOnlyWithoutInvite,
+  withDistributionGates,
+} from "@/modules/distributions/lib/write-distribution";
 import { isFeatureOn } from "@/modules/entitlements/lib/feature-access";
 import { getSignedUrlForUpload } from "@/modules/storage/service";
 import { getSurveyUploadElementMaxFileSize } from "@/modules/storage/survey-upload-elements";
@@ -57,12 +67,15 @@ const getUploadSurveyRefusal = (
     singleUseId,
     url,
     viaSurveyInvite,
+    distributionCheck,
   }: {
     pinAuthToken?: string | null;
     singleUseId?: string | null;
     url?: string | null;
     /** The gate let the call's invite token through: the PIN and single-use link don't apply (ADR 0094). */
     viaSurveyInvite: boolean;
+    /** The distribution the survey runs on (ADR 0113); its PIN applies. */
+    distributionCheck: TWriteDistributionCheck;
   }
 ): { response: Response } | null => {
   if (survey.workspaceId !== workspaceId) {
@@ -91,12 +104,21 @@ const getUploadSurveyRefusal = (
   if (viaSurveyInvite) return null;
 
   // Same gates the client response APIs apply: an upload URL is only useful to someone who could
-  // go on to submit, so a caller without the PIN token or a valid single-use link gets neither.
-  if (survey.pin && !verifyLinkSurveyPinToken(pinAuthToken, survey.id)) {
+  // go on to submit, so a caller without an open distribution, the PIN token or a valid single-use link
+  // gets none.
+  if (distributionCheck.refused) return { response: distributionRefusedResponse(survey.id) };
+  const { distribution } = distributionCheck;
+  if (isInviteOnlyWithoutInvite(distribution)) return { response: inviteOnlyRefusedResponse(survey.id) };
+
+  const { pin } = withDistributionGates(survey, distribution);
+  if (pin && !verifyLinkSurveyPinToken(pinAuthToken, survey.id, getGateLink(distribution))) {
     return {
       response: responses.forbiddenResponse("Survey is protected by a PIN", true, { surveyId: survey.id }),
     };
   }
+
+  // Single-use links made before distributions belong to the survey's Survey link only.
+  if (distribution && !distribution.isSurveyLink) return null;
 
   const singleUseValidation = validateSingleUseResponseInput(survey, workspaceId, {
     singleUseId: singleUseId ?? undefined,
@@ -130,6 +152,16 @@ const getUploadSurveyInviteRefusal = async (
   });
   return "response" in checked ? { response: checked.response } : null;
 };
+
+/** An invite's upload is gated by its invite; its response's writes check the invite's distribution. */
+const checkUploadDistribution = async (
+  survey: TSurvey,
+  viaSurveyInvite: boolean,
+  distributionId: string | null | undefined
+): Promise<TWriteDistributionCheck> =>
+  viaSurveyInvite
+    ? { refused: false, distribution: null }
+    : checkWriteDistribution({ survey, distributionId });
 
 /** The largest file this element takes: the plan's limit, or the element's own when lower. */
 const getMaxFileUploadSize = async (organizationId: string, survey: TSurvey, elementId: string) => {
@@ -175,7 +207,7 @@ export const POST = withV1ApiWrapper({
 
     if ("response" in parsedInputResult) {
       logger.error(
-        { error: parsedInputResult.details, url: req.url },
+        { error: parsedInputResult.logError ?? parsedInputResult.details, url: req.url },
         parsedInputResult.issue === "invalid_json"
           ? "Error parsing JSON input"
           : "Fields are missing or incorrectly formatted"
@@ -186,7 +218,7 @@ export const POST = withV1ApiWrapper({
       };
     }
 
-    const { fileName, surveyId, elementId, pinAuthToken, singleUseId, url, inviteToken } =
+    const { fileName, surveyId, elementId, pinAuthToken, singleUseId, url, inviteToken, distributionId } =
       parsedInputResult.data;
 
     const [survey, organizationId] = await Promise.all([
@@ -210,11 +242,13 @@ export const POST = withV1ApiWrapper({
     const inviteRefusal = await getUploadSurveyInviteRefusal(inviteToken, survey, workspaceId, singleUseId);
     if (inviteRefusal) return inviteRefusal;
 
+    const viaSurveyInvite = inviteToken != null;
     const surveyRefusal = getUploadSurveyRefusal(survey, workspaceId, {
       pinAuthToken,
       singleUseId,
       url,
-      viaSurveyInvite: inviteToken != null,
+      viaSurveyInvite,
+      distributionCheck: await checkUploadDistribution(survey, viaSurveyInvite, distributionId),
     });
     if (surveyRefusal) return surveyRefusal;
 
@@ -222,7 +256,8 @@ export const POST = withV1ApiWrapper({
       await applyRateLimit(rateLimitConfigs.storage.uploadPerWorkspace, workspaceId);
     } catch (error) {
       return {
-        response: responses.tooManyRequestsResponse(
+        response: rateLimitErrorResponse(
+          error,
           error instanceof Error ? error.message : "Rate limit exceeded",
           true
         ),

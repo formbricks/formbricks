@@ -139,6 +139,13 @@ export default defineConfig(
             // The MCP resource identifier is built with a nested template literal (ENG-7329).
             rules: { "sonarjs/no-nested-template-literals": "off" },
           },
+          {
+            files: [
+              "migration/20251118032116_migrate_questions_to_blocks/migration.ts",
+              "migration/20260119123112_migrate_legacy_validation_to_rules/migration.ts",
+            ],
+            rules: { "formbricks/loggable-error": "off" },
+          },
         ],
       }
     )

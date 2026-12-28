@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
-import type { TSurveyFileUploadElement, TSurveySignatureElement } from "@formbricks/types/surveys/elements";
+import {
+  TSurveyElementTypeEnum,
+  type TSurveyFileUploadElement,
+  type TSurveySignatureElement,
+} from "@formbricks/types/surveys/elements";
 import {
   createEmptyUploadElementIds,
   getSurveyUploadElementConfigs,
@@ -111,7 +115,7 @@ describe("survey upload elements", () => {
 
   describe("getUploadElementAllowedExtensions", () => {
     test("is the fixed png for a Signature element, whatever else the element holds", () => {
-      const signature = { id: "sig1", type: "signature" } as TSurveySignatureElement;
+      const signature = { id: "sig1", type: TSurveyElementTypeEnum.Signature } as TSurveySignatureElement;
       const withStrayConfig = {
         ...signature,
         allowedFileExtensions: ["pdf"],
@@ -124,7 +128,7 @@ describe("survey upload elements", () => {
     test("is the element's own allowedFileExtensions for a File upload element", () => {
       const fileUpload = {
         id: "file1",
-        type: "fileUpload",
+        type: TSurveyElementTypeEnum.FileUpload,
         allowedFileExtensions: ["pdf", "docx"],
       } as TSurveyFileUploadElement;
 
@@ -132,7 +136,7 @@ describe("survey upload elements", () => {
     });
 
     test("is undefined for a File upload element with no restriction", () => {
-      const fileUpload = { id: "file1", type: "fileUpload" } as TSurveyFileUploadElement;
+      const fileUpload = { id: "file1", type: TSurveyElementTypeEnum.FileUpload } as TSurveyFileUploadElement;
 
       expect(getUploadElementAllowedExtensions(fileUpload)).toBeUndefined();
     });

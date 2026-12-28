@@ -711,7 +711,6 @@ export const SurveyEditor = ({
         onWritePendingChange={setIsSurveyWritePending}
         onManualSave={handleManualSave}
         surveyAccess={surveyAccess}
-        ownerName={ownerName}
         customCssValidationStatus={surveyCustomCssValidation.status}
         isOpenedByCreative={linkedCreatives.length > 0}
         sharedSegmentEdit={sharedSegmentEdit}
@@ -844,6 +843,9 @@ export const SurveyEditor = ({
               linkedCreatives={linkedCreatives}
               sharedSegmentEdit={sharedSegmentEdit}
               setSharedSegmentEdit={setSharedSegmentEdit}
+              isFormbricksCloud={isFormbricksCloud}
+              workspaceHeadScripts={localWorkspace.customHeadScripts ?? null}
+              canManageWorkspace={canManageWorkspace}
             />
           )}
 

@@ -5,9 +5,10 @@ import { findMatchingLocale, getAcceptedLanguages } from "@/lib/utils/locale";
 import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
 import { getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
+import { verifyDraftPreviewToken } from "@/modules/survey/link/lib/draft-preview-token";
+import { getLinkPageEntry } from "@/modules/survey/link/lib/link-entry";
 import { getLinkSurveyResponseCount } from "@/modules/survey/link/lib/response-count";
-import { getServableLinkSurvey } from "@/modules/survey/link/lib/servable-survey";
-import { getLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-link";
+import { singleSearchParamValue } from "@/modules/survey/link/lib/single-use-link";
 import type { TLinkSurveySearchParams } from "@/modules/survey/link/lib/types";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { getMetadataForLinkSurvey } from "@/modules/survey/link/metadata";
@@ -31,7 +32,7 @@ export const generateMetadata = async (props: LinkSurveyPageProps): Promise<Meta
   const languageCode = typeof searchParams.lang === "string" ? searchParams.lang : undefined;
 
   return getMetadataForLinkSurvey({
-    surveyId: params.surveyId,
+    linkId: params.surveyId,
     languageCode,
     acceptedLanguages: await getAcceptedLanguages(),
     suId: searchParams.suId,
@@ -57,7 +58,7 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
    * Each sequential database call adds ~100-300ms for users far from servers.
    *
    * Fetch stages:
-   * Stage 1: Survey (required first - provides config for all other fetches)
+   * Stage 1: The link entry decision: distribution and survey (required first - provides config for all other fetches)
    * Stage 2: Parallel fetch of environment context, locale, and conditional single-use response
    *
    * This reduces waterfall from 4-5 levels to 2 levels:
@@ -66,30 +67,44 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
    * - Improvement: 50-60% latency reduction
    *
    * CACHING NOTE:
-   * getSurveyWithMetadata is wrapped in React's cache(), so the call from
+   * getLinkPageEntry is wrapped in React's cache(), so the call from
    * generateMetadata and this page component are automatically deduplicated.
    */
 
-  // Stage 1: Fetch survey first (required for all subsequent logic). Only a survey this page may serve
-  // comes back, so the single-use screen below can't confirm a non-public one exists (ENG-4032).
-  const survey = await getServableLinkSurvey(params.surveyId);
-  if (!survey) {
+  // Stage 1: the link entry decision (ADR 0114): the distribution the ID names, its survey with the
+  // distribution's link settings, and what the link may show. Only a survey this page may serve comes back,
+  // so no screen below can confirm a non-public one exists (ENG-4032).
+  const entry = await getLinkPageEntry(
+    params.surveyId,
+    singleSearchParamValue(searchParams.suId),
+    singleSearchParamValue(searchParams.suToken)
+  );
+  if (entry.decision === "not_found") {
     return notFound();
   }
+  const { distribution } = entry;
+  const isDraftPreview =
+    isPreview &&
+    entry.decision === "inactive" &&
+    entry.pauseReason === "draft" &&
+    verifyDraftPreviewToken(singleSearchParamValue(searchParams.previewToken), distribution.id);
+  // The PIN route refuses a draft, so its preview would be stuck on the PIN screen.
+  const survey = isDraftPreview ? { ...entry.survey, pin: null } : entry.survey;
 
-  // Validate the single-use link early (no I/O, just validation)
-  const singleUse = getLinkSurveySingleUseAccess({
-    survey,
-    suId: searchParams.suId,
-    suToken: searchParams.suToken,
-    surface: "link_page",
-  });
-  if (!singleUse.allowed) {
-    // Need to fetch workspace for error page - fetch environmentContext for it
+  if (entry.decision !== "allow" && !isDraftPreview) {
     const environmentContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
-    return <SurveyInactive status="link invalid" workspace={environmentContext.workspace} />;
+    return entry.decision === "inactive" ? (
+      <SurveyInactive
+        status={entry.status}
+        pauseReason={entry.pauseReason}
+        surveyClosedMessage={survey.surveyClosedMessage}
+        workspace={environmentContext.workspace}
+      />
+    ) : (
+      <SurveyInactive status="link invalid" workspace={environmentContext.workspace} />
+    );
   }
-  const { singleUseId } = singleUse;
+  const singleUseId = entry.decision === "allow" ? entry.singleUseId : undefined;
 
   // Stage 2: Parallel fetch of all remaining data
   const [workspaceContext, locale, acceptedLanguages, singleUseResponse, responseCount] = await Promise.all([
@@ -109,6 +124,7 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
   // Pass all pre-fetched data to renderer
   return renderSurvey({
     survey,
+    distribution,
     searchParams,
     singleUseId,
     singleUseResponse: singleUseResponseSummary,

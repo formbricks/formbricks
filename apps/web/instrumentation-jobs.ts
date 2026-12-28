@@ -6,6 +6,7 @@ import { getJobsQueueingConfig, getJobsWorkerBootstrapConfig } from "@/lib/jobs/
 import { jobsWorkerMetricHooks, observeJobsQueueStatus } from "@/lib/jobs/metrics";
 import { RECURRING_JOB_REGISTRATIONS, getJobHandlerOverrides } from "@/lib/jobs/recurring-registrations";
 import { isNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 const WORKER_STARTUP_RETRY_DELAY_MS = 30_000;
 
@@ -129,7 +130,7 @@ export const registerRecurringJobs = async (): Promise<void> => {
     return await globalForJobsRuntime.formbricksJobsRecurringRegistration;
   } catch (error) {
     globalForJobsRuntime.formbricksJobsRecurringRegistration = undefined;
-    logger.error({ err: error }, "BullMQ recurring job registration failed");
+    logger.error({ err: loggableError(error) }, "BullMQ recurring job registration failed");
     scheduleRecurringJobsRetry();
     throw error;
   }
@@ -189,7 +190,7 @@ export const registerJobsWorker = async (): Promise<JobsRuntimeHandle | null> =>
     return await globalForJobsRuntime.formbricksJobsRuntimeInitializing;
   } catch (error) {
     globalForJobsRuntime.formbricksJobsRuntimeInitializing = undefined;
-    logger.error({ err: error }, "BullMQ worker registration failed");
+    logger.error({ err: loggableError(error) }, "BullMQ worker registration failed");
     scheduleJobsWorkerRetry();
     throw error;
   }
@@ -233,7 +234,7 @@ export const resetJobsWorkerRegistrationForTests = async (): Promise<void> => {
       try {
         await runtimeHandle.close();
       } catch (error) {
-        logger.error({ err: error }, "BullMQ worker test reset close failed");
+        logger.error({ err: loggableError(error) }, "BullMQ worker test reset close failed");
       }
     })
   );

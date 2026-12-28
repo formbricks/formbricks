@@ -12,6 +12,7 @@ import {
 } from "@/lib/oauth/integration-state";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { canUserWriteWorkspaceIntegrations } from "@/lib/workspace/auth";
 
 const getEmail = async (token: string) => {
@@ -21,21 +22,16 @@ const getEmail = async (token: string) => {
     },
   });
 
-  const res_ = await req_.json();
+  const res_ = (await req_.json()) as { email?: unknown } | null;
 
   return z.string().parse(res_?.email);
 };
 
 const getSanitizedAirtableOAuthError = (error: unknown) => {
-  if (!(error instanceof Error)) {
-    return { message: "Unknown Airtable OAuth callback error" };
-  }
-
-  const status = (error as { status?: unknown }).status;
+  const status = error instanceof Error && "status" in error ? error.status : undefined;
 
   return {
-    message: error.message,
-    name: error.name,
+    ...loggableError(error),
     ...(typeof status === "number" ? { status } : {}),
   };
 };
@@ -70,7 +66,10 @@ const captureAirtableConnectedEvent = async (userId: string, workspaceId: string
       { organizationId, workspaceId }
     );
   } catch (err) {
-    logger.error({ error: err }, "Failed to capture PostHog integration_connected event for airtable");
+    logger.error(
+      { error: loggableError(err) },
+      "Failed to capture PostHog integration_connected event for airtable"
+    );
   }
 };
 

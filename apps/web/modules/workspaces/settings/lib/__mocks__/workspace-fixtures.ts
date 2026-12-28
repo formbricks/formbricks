@@ -60,13 +60,13 @@ const baseWorkspace = {
  * The database row of a workspace: its theme and logo live on its Workspace default kit (ADR-0067), its
  * branding on its organization, and the services put them back where `TWorkspace` keeps them.
  */
-const toRow = <T extends Partial<TWorkspace>>({
+const toRow = ({
   styling,
   logo,
   linkSurveyBranding,
   inAppSurveyBranding,
   ...workspace
-}: T) =>
+}: Partial<TWorkspace>) =>
   ({
     ...workspace,
     defaultBrandKitId: baseWorkspace.defaultBrandKitId,
@@ -132,7 +132,7 @@ vi.mock("@/lib/authzed/team-workspace", () => ({
 // modules/brand-kits/lib/workspace-deletion.integration.test.ts.
 vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({
   deleteBrandKitFilesBestEffort: vi.fn(),
-  retainKitReferencedFiles: vi.fn(async () => new Set(["ws/public/kept.png"])),
+  retainKitReferencedFiles: vi.fn(() => Promise.resolve(new Set(["ws/public/kept.png"]))),
 }));
 
 vi.mock("@/lib/authzed/brand-kit", () => ({

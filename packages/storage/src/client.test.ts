@@ -1,24 +1,11 @@
-import { S3Client, type S3ClientConfig } from "@aws-sdk/client-s3";
+import "./__mocks__/logger";
+import { S3Client } from "@aws-sdk/client-s3";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-
-vi.mock("@formbricks/logger", () => ({
-  logger: {
-    error: vi.fn(),
-    warn: vi.fn(),
-    info: vi.fn(),
-    debug: vi.fn(),
-  },
-}));
+import { logger } from "@formbricks/logger";
 
 // Mock the AWS SDK S3Client
 vi.mock("@aws-sdk/client-s3", () => ({
-  S3Client: vi.fn(function MockS3Client(
-    this: { config: S3ClientConfig; send: ReturnType<typeof vi.fn> },
-    config: S3ClientConfig
-  ) {
-    this.config = config;
-    this.send = vi.fn();
-  }),
+  S3Client: vi.fn<typeof S3Client>(),
 }));
 
 const mockS3Client = vi.mocked(S3Client);
@@ -280,7 +267,7 @@ describe("client.ts", () => {
       }));
 
       // Make the mocked S3Client throw on construction for this test only
-      mockS3Client.mockImplementationOnce((..._args: [S3ClientConfig] | []): S3Client => {
+      mockS3Client.mockImplementationOnce(function FailingS3Client() {
         throw new Error("constructor failed");
       });
 
@@ -289,6 +276,10 @@ describe("client.ts", () => {
       const result = createS3ClientFromEnv();
 
       expect(result).toEqual({ ok: false, error: { code: "unknown" } });
+      expect(logger.error).toHaveBeenCalledWith(
+        { errName: "Error", errStack: expect.not.stringContaining("constructor failed") as string },
+        "Error creating S3 client from environment variables"
+      );
     });
   });
 

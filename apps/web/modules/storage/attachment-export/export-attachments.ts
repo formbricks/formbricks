@@ -5,6 +5,7 @@ import { logger } from "@formbricks/logger";
 import { StorageErrorCode } from "@formbricks/storage";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { buildAttachmentContentDisposition } from "@/lib/utils/content-disposition";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { type TAttachmentEntry } from "@/modules/storage/lib/collect-response-attachments";
 import { getFileStreamForDownload } from "@/modules/storage/service";
 import { MAX_ATTACHMENT_BYTES } from "./constants";
@@ -85,7 +86,10 @@ const appendEntry = (
 /** Discards a storage body the archive will not read, so the S3 connection is not left open. */
 const discardBody = (body: ReadableStream<Uint8Array>): void => {
   void body.cancel().catch((error: unknown) => {
-    logger.warn({ error }, "Attachment export: failed to cancel an unused storage stream");
+    logger.warn(
+      { err: loggableError(error) },
+      "Attachment export: failed to cancel an unused storage stream"
+    );
   });
 };
 
@@ -209,7 +213,7 @@ export const createAttachmentArchive = (): AttachmentArchive => {
   };
 
   archive.on("warning", (warning: ArchiverError) => {
-    logger.warn({ warning }, "Attachment export: archiver warning");
+    logger.warn({ warning: loggableError(warning) }, "Attachment export: archiver warning");
   });
 
   // A cancelled consumer closes the archive without draining what was appended to it, so the storage
@@ -233,7 +237,7 @@ export const streamAttachmentsAsZip = ({
 
   // Not awaited: the Response must be returned before the archive drains, or no bytes ever flow.
   void writeAttachmentArchive(entries, archive, activeSource).catch((error: unknown) => {
-    logger.error({ error, surveyId: survey.id }, "Attachment export failed mid-stream");
+    logger.error({ err: loggableError(error), surveyId: survey.id }, "Attachment export failed mid-stream");
     destroyActiveSource();
     archive.abort();
   });

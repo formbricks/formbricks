@@ -1,6 +1,7 @@
 import { type Job, type Queue, Worker } from "bullmq";
 import type IORedis from "ioredis";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import { closeRedisConnection, createProducerConnection, createWorkerConnection } from "@/src/connection";
 import {
   DEDICATED_JOBS_QUEUE_NAMES,
@@ -128,13 +129,13 @@ const registerWorkerLogging = (
   hooks: JobsRuntimeWorkerEventHooks | undefined
 ): void => {
   worker.on("error", (error) => {
-    logger.error({ err: error, queueName, workerNumber }, "BullMQ worker error");
+    logger.error({ ...loggableError(error), queueName, workerNumber }, "BullMQ worker error");
   });
 
   worker.on("failed", (job, error) => {
     logger.error(
       {
-        err: error,
+        ...loggableError(error),
         attemptsMade: job?.attemptsMade,
         jobId: job?.id,
         jobName: job?.name,
@@ -211,7 +212,10 @@ export const startJobsRuntime = async ({
         try {
           await closeRedisConnection(connection);
         } catch (error) {
-          logger.error({ err: error, connectionName }, "Failed to close BullMQ Redis connection cleanly");
+          logger.error(
+            { ...loggableError(error), connectionName },
+            "Failed to close BullMQ Redis connection cleanly"
+          );
         }
       };
 
@@ -223,7 +227,10 @@ export const startJobsRuntime = async ({
         try {
           await worker.close();
         } catch (error) {
-          logger.error({ err: error, queueName, workerNumber }, "Failed to close BullMQ worker cleanly");
+          logger.error(
+            { ...loggableError(error), queueName, workerNumber },
+            "Failed to close BullMQ worker cleanly"
+          );
         }
       };
 
@@ -241,7 +248,7 @@ export const startJobsRuntime = async ({
             try {
               await queue.close();
             } catch (error) {
-              logger.error({ err: error, queueName }, "Failed to close BullMQ queue cleanly");
+              logger.error({ ...loggableError(error), queueName }, "Failed to close BullMQ queue cleanly");
             }
           })
         );
@@ -261,7 +268,7 @@ export const startJobsRuntime = async ({
   const handleSigterm = (): void => {
     void closeRuntime()
       .catch((error: unknown) => {
-        logger.error({ err: error }, "BullMQ shutdown failed in closeRuntime after SIGTERM");
+        logger.error(loggableError(error), "BullMQ shutdown failed in closeRuntime after SIGTERM");
       })
       .finally(() => {
         process.exit(0);
@@ -271,7 +278,7 @@ export const startJobsRuntime = async ({
   const handleSigint = (): void => {
     void closeRuntime()
       .catch((error: unknown) => {
-        logger.error({ err: error }, "BullMQ shutdown failed in closeRuntime after SIGINT");
+        logger.error(loggableError(error), "BullMQ shutdown failed in closeRuntime after SIGINT");
       })
       .finally(() => {
         process.exit(0);
@@ -364,7 +371,10 @@ export const startJobsRuntime = async ({
       close: closeRuntime,
     };
   } catch (error) {
-    logger.error({ err: error, queueName: JOBS_QUEUE_NAME, prefix }, "Failed to start BullMQ runtime");
+    logger.error(
+      { ...loggableError(error), queueName: JOBS_QUEUE_NAME, prefix },
+      "Failed to start BullMQ runtime"
+    );
     await closeRuntime();
     throw error;
   }

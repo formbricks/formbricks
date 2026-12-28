@@ -1,5 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
 import { TAuditStatus, UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
 
@@ -7,7 +8,7 @@ const getOrgId = async (workspaceId: string): Promise<string> => {
   try {
     return await getOrganizationIdFromWorkspaceId(workspaceId);
   } catch (error) {
-    logger.error({ error }, "Failed to get organization ID for workspace");
+    logger.error({ error: loggableError(error) }, "Failed to get organization ID for workspace");
     return UNKNOWN_DATA;
   }
 };
@@ -50,6 +51,6 @@ export const logFileDeletion = async ({
       apiUrl,
     });
   } catch (auditError) {
-    logger.error({ error: auditError }, "Failed to log file deletion audit event");
+    logger.error({ error: loggableError(auditError) }, "Failed to log file deletion audit event");
   }
 };

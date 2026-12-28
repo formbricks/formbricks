@@ -125,7 +125,7 @@ describe.runIf(databaseUrl)("matrix condition id backfill against PostgreSQL", (
     const needsIds = await readSurvey("s1_needs_ids");
     expect(conditionOf(needsIds)).toEqual(withIds());
     // Raw SQL: the migration leaves `updated_at` alone, so a v3 caller's precondition stays valid.
-    expect(needsIds.updatedAt).toBe(`${UPDATED_AT}`);
+    expect(needsIds.updatedAt).toBe(UPDATED_AT);
 
     // The compare-and-set: the old pod's save is not overwritten; the row is re-read and synced.
     const oldPod = await readSurvey("s2_old_pod");

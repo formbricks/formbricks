@@ -222,7 +222,10 @@ describe("storage utils", () => {
       ],
       [
         "a literal dot-segment in an absolute URL",
-        `${resolveStorageUrl(ownUrl, "private").replace(`/elements/${elementId}/`, `/elements/other/../${elementId}/`)}`,
+        resolveStorageUrl(ownUrl, "private").replace(
+          `/elements/${elementId}/`,
+          `/elements/other/../${elementId}/`
+        ),
       ],
     ])("should reject %s", (_label, url) => {
       expect(validate({ [elementId]: url })).toBe(false);

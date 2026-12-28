@@ -15,7 +15,6 @@ import { describe, expect, test } from "vitest";
 const KNOWN_OFFENDERS: Record<string, number> = {
   "app/(app)/workspaces/[workspaceId]/settings/account/notifications/components/NotificationSwitch.tsx": 1,
   "app/(app)/workspaces/[workspaceId]/settings/account/profile/components/password-confirmation-modal.tsx": 1,
-  "modules/analysis/components/ShareSurveyLink/components/SurveyLinkDisplay.tsx": 1,
   "modules/organization/settings/teams/components/invite-member/share-invite-modal.tsx": 1,
   "modules/survey/editor/components/create-new-action-tab.tsx": 1,
   "modules/survey/editor/components/element-option-choice.tsx": 1,

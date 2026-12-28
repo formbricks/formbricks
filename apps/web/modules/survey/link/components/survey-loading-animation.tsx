@@ -35,7 +35,7 @@ export const SurveyLoadingAnimation = ({
   }, [cardId]);
 
   useEffect(() => {
-    if (!isSurveyPackageLoaded) return;
+    if (!isSurveyPackageLoaded) return undefined;
 
     // eslint-disable-next-line react/set-state-in-effect -- reads the load state of the survey's images, which exist only in the mounted DOM
     checkMediaLoaded();
@@ -83,6 +83,7 @@ export const SurveyLoadingAnimation = ({
         clearTimeout(hideTimer);
       };
     }
+    return undefined;
   }, [isMediaLoaded, minTimePassed]);
 
   useEffect(() => {

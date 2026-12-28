@@ -1,6 +1,5 @@
 import { beforeEach, expect, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import type { TSurvey } from "@formbricks/types/surveys/types";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import {
   createDefaultAttributeKeys,
@@ -115,7 +114,7 @@ const seed = async () => {
 };
 
 const loadSurvey = async (surveyId: string) =>
-  transformPrismaSurvey<TSurvey>(
+  transformPrismaSurvey(
     await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: selectSurvey })
   );
 

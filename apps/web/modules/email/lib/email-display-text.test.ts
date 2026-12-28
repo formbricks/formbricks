@@ -25,6 +25,11 @@ describe("toEmailDisplayText", () => {
     expect(toEmailDisplayText("spam.example", "Anonymous")).toBe("Anonymous");
   });
 
+  // The reserved-domain lookup must not match keys every object inherits.
+  test.each(["Anna.constructor", "dr.CONSTRUCTOR"])("keeps %s, which is no domain", (text) => {
+    expect(toEmailDisplayText(text, "Anonymous")).toBe(text);
+  });
+
   test.each([
     "(spam.example)",
     "Anna,spam.example",

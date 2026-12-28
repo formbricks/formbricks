@@ -1,6 +1,19 @@
 import type { TResponseData } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { listFormFieldAnswers } from "@formbricks/types/surveys/form-fields";
 import { type TPreselections, resolvePreselectedAnswer } from "@formbricks/types/surveys/preselect-answer";
+import { validateElementResponse } from "@/lib/validation/evaluator";
+
+/**
+ * A link can fill some fields of a form only, or fill one with text its rules refuse: the page then stays
+ * open for the respondent to complete it.
+ */
+const isPrefilled = (element: TSurveyBlock["elements"][number], answer: TResponseData[string] | undefined) =>
+  element.type === TSurveyElementTypeEnum.FormFields
+    ? listFormFieldAnswers(element, answer).every(({ value }) => value !== undefined) &&
+      validateElementResponse(element, answer, "default").valid
+    : answer !== undefined;
 
 /**
  * What a page does with URL prefill when it mounts: the prefilled answers it applies, and whether
@@ -9,20 +22,27 @@ import { type TPreselections, resolvePreselectedAnswer } from "@formbricks/types
  * It reads the block's every element, not only those shown on the first render: a show-if hides a
  * follow-up until its answer is in, so a prefill that would reveal a required follow-up must keep the
  * page open for it rather than submit past it.
+ *
+ * A form the respondent already answered (they came Back to it) keeps that answer: the link may fill some of
+ * its fields only, and applying it again would drop what they typed into the others.
  */
 export const getBlockPrefill = (
   { elements }: Pick<TSurveyBlock, "elements">,
   prefilledResponseData: TResponseData | undefined,
-  skipPrefilled: boolean | undefined
+  skipPrefilled: boolean | undefined,
+  answers: TResponseData
 ): { data: TResponseData; autoSubmit: boolean } => {
   const data: TResponseData = {};
   if (!prefilledResponseData) return { data, autoSubmit: false };
 
   for (const element of elements) {
-    if (prefilledResponseData[element.id] !== undefined) data[element.id] = prefilledResponseData[element.id];
+    const prefilled = prefilledResponseData[element.id];
+    if (prefilled === undefined) continue;
+    const given = element.type === TSurveyElementTypeEnum.FormFields ? answers[element.id] : undefined;
+    data[element.id] = given ?? prefilled;
   }
   const hasAny = Object.keys(data).length > 0;
-  const allPrefilled = elements.every((element) => prefilledResponseData[element.id] !== undefined);
+  const allPrefilled = elements.every((element) => isPrefilled(element, data[element.id]));
 
   return { data, autoSubmit: Boolean(skipPrefilled) && hasAny && allPrefilled };
 };

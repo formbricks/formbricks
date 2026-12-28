@@ -1,5 +1,6 @@
 import { SAMPLE_PAYLOAD, emailNode, webhookTrigger } from "./__mocks__/variable-picker-fixtures";
 import { describe, expect, test } from "vitest";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { type TWorkflowDefinition, detectWebhookVariables } from "@formbricks/workflows";
 import {
@@ -7,6 +8,7 @@ import {
   getCreateInviteVariables,
   getInviteLinkVariableGroups,
   getSurveyVariableLabels,
+  getSurveyVariableRefs,
   getTriggerOwnVariableGroups,
   getWorkflowInviteLinkTargets,
   getWorkflowVariableLabel,
@@ -28,13 +30,17 @@ describe("buildWorkflowVariableGroups for a Response completed workflow", () => 
         elements: [
           {
             id: "name",
-            type: "openText",
+            type: TSurveyElementTypeEnum.OpenText,
             inputType: "text",
             headline: { default: "<p>What is your name?</p>" },
           },
-          { id: "score", type: "rating", headline: { default: "How likely?" } },
-          { id: "tools", type: "multipleChoiceMulti", headline: { default: "Which tools?" } },
-          { id: "cta", type: "cta", headline: { default: "Book a call" } },
+          { id: "score", type: TSurveyElementTypeEnum.Rating, headline: { default: "How likely?" } },
+          {
+            id: "tools",
+            type: TSurveyElementTypeEnum.MultipleChoiceMulti,
+            headline: { default: "Which tools?" },
+          },
+          { id: "cta", type: TSurveyElementTypeEnum.CTA, headline: { default: "Book a call" } },
         ],
       },
     ],
@@ -116,6 +122,19 @@ describe("buildWorkflowVariableGroups for a Response completed workflow", () => 
       expect.arrayContaining(["response.url", "response.language", "response.utmSource"])
     );
     expect(surveyInfo.options.find((option) => option.path === "response.url")?.iconKey).toBe("reserved:url");
+  });
+
+  test("canvas chips draw a question with its type icon, and a field without one", () => {
+    const refs = getSurveyVariableRefs(survey);
+
+    expect(refs.get("response.name")).toEqual({
+      kind: "question",
+      label: "name",
+      elementType: TSurveyElementTypeEnum.OpenText,
+    });
+    expect(refs.get("response.score")).toMatchObject({ elementType: TSurveyElementTypeEnum.Rating });
+    expect(refs.get("response.plan")).toEqual({ kind: "hiddenField", label: "Plan" });
+    expect(refs.get("response.url")).toEqual({ kind: "reserved", label: "url" });
   });
 
   const surveyInfoOptions = (input: { survey?: TSurvey; isContactsEnabled?: boolean }) => {
@@ -223,6 +242,7 @@ describe("a Create invite step's link in an email", () => {
     label,
     config: {
       surveyId: "",
+      distributionId: "",
       embeddedData: [],
       contact: null,
       onContactNotFound: "reject" as const,

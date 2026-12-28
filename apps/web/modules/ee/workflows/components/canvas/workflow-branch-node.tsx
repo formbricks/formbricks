@@ -115,7 +115,7 @@ export const WorkflowBranchNode = memo(
     const nodeRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
       const card = nodeRef.current?.firstElementChild;
-      if (!card || typeof ResizeObserver === "undefined") return;
+      if (!card || typeof ResizeObserver === "undefined") return undefined;
       const observer = new ResizeObserver(() => updateNodeInternals(id));
       observer.observe(card);
       return () => observer.disconnect();

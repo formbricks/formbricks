@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { InvalidInputError } from "@formbricks/types/errors";
-import { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { TSegment } from "@formbricks/types/segment";
 import {
   TSurvey,
@@ -43,7 +42,7 @@ describe("transformPrismaSurvey", () => {
       },
     };
 
-    const result = transformPrismaSurvey<TSurvey>(surveyPrisma);
+    const result = transformPrismaSurvey(surveyPrisma);
 
     expect(result).toEqual({
       id: "survey1",
@@ -65,7 +64,7 @@ describe("transformPrismaSurvey", () => {
       displayPercentage: "invalid",
     };
 
-    const result = transformPrismaSurvey<TJsWorkspaceStateSurvey>(surveyPrisma);
+    const result = transformPrismaSurvey(surveyPrisma);
 
     expect(result).toEqual({
       id: "survey1",
@@ -101,7 +100,7 @@ describe("transformPrismaSurvey", () => {
       background: { bgType: "color", bg: "url(https://example.com/x.png)" },
     };
 
-    const { styling } = transformPrismaSurvey<TSurvey>({ id: "survey1", styling: storedStyling });
+    const { styling } = transformPrismaSurvey({ id: "survey1", styling: storedStyling });
 
     expect(ZSurveyStyling.parse(styling)).toMatchObject({
       brandColor: { light: "#64748b" },
@@ -115,7 +114,7 @@ describe("transformPrismaSurvey", () => {
 
   test("leaves a survey read without its styling column without one", () => {
     expect(transformPrismaSurvey({ id: "survey1" })).not.toHaveProperty("styling");
-    expect(transformPrismaSurvey<TSurvey>({ id: "survey1", styling: null }).styling).toBeNull();
+    expect(transformPrismaSurvey({ id: "survey1", styling: null }).styling).toBeNull();
   });
 });
 

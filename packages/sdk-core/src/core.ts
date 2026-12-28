@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import { runCommand } from "@/bridge/commands";
 import {
   connectHost,
@@ -128,7 +129,7 @@ export const createSdkCore = (host: THost): TSdkCore => {
         handleMessage(message as Record<string, unknown>);
       } catch (error) {
         Logger.getInstance().error(
-          `Could not handle a "${String((message as { type?: unknown }).type)}" message: ${error instanceof Error ? error.message : String(error)}`
+          `Could not handle a "${String((message as { type?: unknown }).type)}" message: ${errorName(error)}`
         );
       }
     },

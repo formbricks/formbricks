@@ -129,6 +129,7 @@ const createFirstAction = (
         ? createEmptyFormulaAction(createId(), variableId)
         : createEmptySetValueAction(createId(), variableId);
   }
+  throw new Error("Unhandled rule kind", { cause: kind satisfies never });
 };
 
 /** A new Set value or Pre-select answer step runs for everyone until a condition is added (ADR 0031). */

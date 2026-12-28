@@ -316,7 +316,7 @@ describe("utils", () => {
         correlationId: "123",
         method: "POST",
         path: "/api/v2/management/surveys",
-        error,
+        error: { errType: "object" },
         status: 500,
       });
 
@@ -349,7 +349,7 @@ describe("utils", () => {
         correlationId: "",
         method: "GET",
         path: "/api/v2/test",
-        error,
+        error: { errType: "object" },
         status: 500,
       });
 
@@ -382,7 +382,7 @@ describe("utils", () => {
         correlationId: "123",
         method: "DELETE",
         path: "/api/v2/management/surveys",
-        error,
+        error: { errType: "object" },
         status: 500,
       });
 

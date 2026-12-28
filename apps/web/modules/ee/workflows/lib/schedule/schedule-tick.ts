@@ -4,6 +4,8 @@ import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import {
   type TScheduleTriggerConfig,
+  type TWorkflowExecutableDefinition,
+  type TWorkflowRunStatus,
   type TWorkflowScheduleSkip,
   type TWorkflowTriggerRunPayload,
   WORKFLOW_SCHEDULE_BLOCKING_RUN_STATUSES,
@@ -119,7 +121,8 @@ const fireSchedule = (
       where: { id: schedule.id },
       select: { lastRun: { select: { status: true, triggerPayload: true } } },
     });
-    const lastRun = current?.lastRun ?? null;
+    const lastRun: { status: TWorkflowRunStatus; triggerPayload: TWorkflowTriggerRunPayload } | null =
+      current?.lastRun ?? null;
     const isBlocked = lastRun !== null && UNFINISHED_RUN_STATUSES.has(lastRun.status);
 
     const firing = toScheduleVariables(dueAt, config.timeZone);
@@ -228,7 +231,8 @@ const tickSchedule = async (
   isWorkflowsEnabled: (organizationId: string) => Promise<boolean>
 ): Promise<{ started: number; skipped: number }> => {
   const logContext = { workflowId: schedule.workflowId, workspaceId: schedule.workspaceId };
-  const version = schedule.workflow.versions[0];
+  const version: { id: string; definition: TWorkflowExecutableDefinition } | undefined =
+    schedule.workflow.versions[0];
   const trigger = version?.definition.trigger;
   if (schedule.workflow.status !== "enabled" || trigger?.triggerType !== WORKFLOW_TRIGGERS.SCHEDULE) {
     // Enable, disable and archive keep the row in step; one that isn't belongs to nothing that fires.

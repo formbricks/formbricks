@@ -1,7 +1,12 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { ZOrganizationBillingPlanLimits, ZOrganizationStripeBilling } from "@formbricks/types/organizations";
-import { type TWorkflowStatus, ZWorkflowStatus, summarizeWorkflowDefinition } from "@formbricks/workflows";
+import {
+  type TWorkflowDefinition,
+  type TWorkflowStatus,
+  ZWorkflowStatus,
+  summarizeWorkflowDefinition,
+} from "@formbricks/workflows";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { capturePostHogEvent, groupIdentifyPostHog } from "@/lib/posthog";
 import { CLOUD_STRIPE_FEATURE_LOOKUP_KEYS } from "@/modules/billing/lib/stripe-catalog";
@@ -97,7 +102,9 @@ const toOrganizationContext = (
 };
 
 type WorkspaceRow = Awaited<ReturnType<typeof fetchWorkspaces>>[number];
-type WorkflowDefinitionRow = Awaited<ReturnType<typeof fetchDefinitionPage>>[number];
+type WorkflowDefinitionRow = Omit<Awaited<ReturnType<typeof fetchDefinitionPage>>[number], "definition"> & {
+  definition: TWorkflowDefinition;
+};
 type CountRow = { workspaceId: string; status: string; _count: { _all: number } };
 
 const fetchWorkspaces = (workspaceIds: string[]) =>
@@ -163,7 +170,8 @@ const addRunRow = (usage: OrganizationWorkflowUsage, row: CountRow): void => {
 
 /** Node-type mix, counting workflows (not nodes): a workflow with two emails is one send_email user. */
 const addDefinition = (usage: OrganizationWorkflowUsage, workflow: WorkflowDefinitionRow): void => {
-  const summary = summarizeWorkflowDefinition(workflow.definition);
+  const definition = workflow.definition;
+  const summary = summarizeWorkflowDefinition(definition);
   const seen: Array<[string, NodeKind]> = [
     ...(summary.triggerType ? [[summary.triggerType, "trigger"] as [string, NodeKind]] : []),
     ...summary.actionTypes.map((type) => [type, "action"] as [string, NodeKind]),

@@ -11,6 +11,7 @@ import {
   ZIntegrationAirtableTablesWithFields,
   ZIntegrationAirtableTokenSchema,
 } from "@formbricks/types/integration/airtable";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { AIRTABLE_CLIENT_ID, AIRTABLE_MESSAGE_LIMIT } from "../constants";
 import { matchLabelsToColumns } from "../integration/match-columns";
 import { createOrUpdateIntegration, getIntegrationByType } from "../integration/service";
@@ -36,7 +37,7 @@ export const getBases = async (key: string) => {
     throw new Error(`Airtable API error fetching bases: ${req.status} ${req.statusText} ${body}`);
   }
 
-  const res = await req.json();
+  const res: unknown = await req.json();
   return ZIntegrationAirtableBases.parse(res);
 };
 
@@ -142,7 +143,7 @@ export const getAirtableToken = async (workspaceId: string) => {
     logger.error(
       {
         workspaceId,
-        error,
+        error: loggableError(error),
       },
       "Failed to get Airtable token"
     );
@@ -208,7 +209,7 @@ const addField = async (
   });
 
   // Airtable answers a refused field with an `error` object; the caller only checks for it.
-  const res: { error?: unknown } | null = await req.json();
+  const res = (await req.json()) as { error?: unknown } | null;
   return res;
 };
 

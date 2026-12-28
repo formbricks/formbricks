@@ -1,0 +1,10 @@
+type: string
+enum:
+  - link
+  - qr_code
+  - social_post
+  - website_embed
+  - email_embed
+description: >-
+  The kind of distribution. Every kind has its own link, `/s/{id}`. Only a `link` holds survey invites
+  and can be set to take answers only from people with an invite. The type can't change after create.

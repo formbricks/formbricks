@@ -1,3 +1,7 @@
+---
+status: partly superseded by ADR-0115 (status column)
+---
+
 # An invite's status is read from its timestamps
 
 A survey invite has no status column. Its status is read from `completedAt`, `revokedAt`, `expiresAt`, `startedAt` and `openedAt`, and when several are set the first of Completed, Revoked, Expired, Started, Opened and Created is the status. The status answers one question: does this link open right now, and if not, why.

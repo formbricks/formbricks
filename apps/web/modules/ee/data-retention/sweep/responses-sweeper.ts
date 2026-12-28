@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { queueAuditEventWithoutRequest } from "@/modules/ee/audit-logs/lib/handler";
@@ -151,7 +152,10 @@ const auditDeletion = async (
       },
     });
   } catch (error) {
-    logger.error({ err: error, surveyId: survey.id }, "Data retention response deletion audit failed");
+    logger.error(
+      { err: loggableError(error), surveyId: survey.id },
+      "Data retention response deletion audit failed"
+    );
   }
 };
 
@@ -238,7 +242,7 @@ export const deleteDueResponses = async (
       await drainDeletionCleanups({ ids: batch.drainNowIds });
     } catch (error) {
       logger.error(
-        { err: error, surveyId: survey.id },
+        { err: loggableError(error), surveyId: survey.id },
         "Deferred deleted responses' storage cleanup to the drain job"
       );
     }

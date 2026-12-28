@@ -55,6 +55,9 @@ export const ZAuditTarget = z.enum([
   "surveyInvite",
   // An organization's brand kit (ENG-7662): created, edited and deleted in organization settings.
   "brandKit",
+  // One way a link survey is shared (ENG-8345), changed through the Distributions API or its MCP tools.
+  // Publish, pause and resume are `updated` with the status before and after; unarchive is `restored`.
+  "distribution",
 ]);
 export const ZAuditAction = z.enum([
   "created",

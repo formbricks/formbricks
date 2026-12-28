@@ -58,6 +58,7 @@ const toLinkValue = (raw: string | undefined, dataType: TEmbeddedDataType): stri
       return day && toTestDateValue(day) === raw ? raw : undefined;
     }
   }
+  throw new Error("Unhandled embedded data type", { cause: dataType satisfies never });
 };
 
 /**

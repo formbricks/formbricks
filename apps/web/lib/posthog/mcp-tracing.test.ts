@@ -63,7 +63,7 @@ describe("instrumentMcpServerWithTracing", () => {
 
     expect(result).toBeUndefined();
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
-      { error },
+      { error: { errName: "Error", errStack: expect.any(String) } },
       "Failed to instrument MCP server with PostHog tracing"
     );
   });

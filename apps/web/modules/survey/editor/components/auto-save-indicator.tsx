@@ -51,6 +51,7 @@ export const AutoSaveIndicator = ({
       }, 3000);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [lastSaved]);
 
   const badge = getAutoSaveBadge({ isDraft, isScheduled, failure, showSaved, canSaveManually });

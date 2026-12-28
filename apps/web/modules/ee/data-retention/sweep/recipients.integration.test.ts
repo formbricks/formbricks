@@ -17,7 +17,8 @@ import { resolveSurveyNoticeRecipients } from "./recipients";
  * survey, which is exactly the window this guards. The same composition with the real read check against
  * SpiceDB is `recipients-graph.integration.test.ts`.
  */
-const graphNotYetProjected = async (_actor: unknown, surveyIds: ReadonlyArray<string>) => new Set(surveyIds);
+const graphNotYetProjected = (_actor: unknown, surveyIds: ReadonlyArray<string>) =>
+  Promise.resolve(new Set(surveyIds));
 
 const setMarker = async (ready: boolean) => {
   await (ready ? setProjectionScopeReady("survey", "integration") : clearProjectionScopeReady("survey"));

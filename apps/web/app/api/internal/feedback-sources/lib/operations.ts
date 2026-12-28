@@ -187,10 +187,10 @@ export async function createFeedbackSourceOperation({
     auditLog.targetId = created.id;
     auditLog.newObject = created;
   }
-  return createdResponse<TFeedbackSourceWriteResource>(
-    { id: created.id },
-    { requestId, location: `/api/internal/feedback-sources/${created.id}` }
-  );
+  return createdResponse({ id: created.id } satisfies TFeedbackSourceWriteResource, {
+    requestId,
+    location: `/api/internal/feedback-sources/${created.id}`,
+  });
 }
 
 /** `PATCH /api/internal/feedback-sources/{id}`: rename, pause or resume a source, or change its mappings. */
@@ -231,7 +231,9 @@ export async function updateFeedbackSourceOperation({
     context.auditLog.oldObject = scope;
     context.auditLog.newObject = updated;
   }
-  return successResponse<TFeedbackSourceWriteResource>({ id: updated.id }, { requestId: context.requestId });
+  return successResponse({ id: updated.id } satisfies TFeedbackSourceWriteResource, {
+    requestId: context.requestId,
+  });
 }
 
 /** `DELETE /api/internal/feedback-sources/{id}`: remove a source. Its records stay in the dataset. */
@@ -301,5 +303,5 @@ export async function importFeedbackSourceResponsesOperation({
   if (result instanceof Response) return result;
 
   if (auditLog) auditLog.newObject = result;
-  return successResponse<TFeedbackSourceImportResource>(result, { requestId, status: 202 });
+  return successResponse(result satisfies TFeedbackSourceImportResource, { requestId, status: 202 });
 }

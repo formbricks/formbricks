@@ -1,6 +1,7 @@
+import type { Prisma } from "@formbricks/database/prisma";
 import { type TCalBookingsByQuestionId, sanitizeCalBooking } from "@formbricks/types/cal-booking";
 import { listReadableFields } from "@formbricks/types/embedded-data-resolver";
-import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
+import type { TResponseTtc } from "@formbricks/types/responses";
 import { MAX_RESPONSE_TTC } from "@formbricks/types/responses";
 import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
@@ -395,6 +396,48 @@ const serializeMatrix = (
 };
 
 /**
+ * `formFields`: keyed by form field id, so each entry names its field whatever the order is now. Entries
+ * under an id the form no longer has are kept, last, as `unmatched`: a stored value is never dropped, not
+ * even a blank one, so a client can rebuild the stored answer from this list.
+ */
+const serializeFormFields = (
+  element: Extract<TSurveyElement, { type: "formFields" }>,
+  raw: unknown,
+  base: TSerializeBase,
+  lookupKey: string
+): Serialized => {
+  if (!isStringRecord(raw)) return { reason: "valueShapeMismatch" as const };
+
+  const currentIds = new Set(element.fields.map(({ id }) => id));
+  return {
+    answer: {
+      ...base,
+      elementType: "formFields",
+      fields: [
+        ...element.fields
+          .filter(({ id }) => Object.hasOwn(raw, id))
+          .map(({ id, code, label }) => ({
+            fieldId: id,
+            fieldCode: code ?? null,
+            fieldLabel: localizeSurveyString(label, lookupKey) || id,
+            valueText: raw[id],
+            match: "exact" as const,
+          })),
+        ...Object.entries(raw)
+          .filter(([fieldId]) => !currentIds.has(fieldId))
+          .map(([fieldId, valueText]) => ({
+            fieldId,
+            fieldCode: null,
+            fieldLabel: fieldId,
+            valueText,
+            match: "unmatched" as const,
+          })),
+      ],
+    },
+  };
+};
+
+/**
  * The four element types whose answer is one or more choices.
  *
  * Grouped out of `serializeOne` because they differ only in arity and in whether position carries
@@ -576,6 +619,9 @@ const serializeOne = (
     case TSurveyElementTypeEnum.Matrix:
       return serializeMatrix(element, raw, base, lookupKey);
 
+    case TSurveyElementTypeEnum.FormFields:
+      return serializeFormFields(element, raw, base, lookupKey);
+
     case TSurveyElementTypeEnum.MultipleChoiceSingle:
     case TSurveyElementTypeEnum.MultipleChoiceMulti:
     case TSurveyElementTypeEnum.PictureSelection:
@@ -627,7 +673,7 @@ export const publishedDataValue = (plan: TV3AnswerPlan, key: string, raw: unknow
 const serializeStoredValue = (
   plan: TV3AnswerPlan,
   key: string,
-  raw: TResponseData[string] | null,
+  raw: unknown,
   ttc: TResponseTtc | undefined,
   calBookings?: TCalBookingsByQuestionId | null
 ): { answer: TV3ResponseAnswer } | { unresolved: TV3ResponseUnresolvedEntry } | undefined => {
@@ -722,7 +768,7 @@ const serializeStoredValue = (
  */
 export const serializeAnswers = (
   plan: TV3AnswerPlan,
-  data: TResponseData,
+  data: Prisma.JsonObject,
   ttc: TResponseTtc | undefined,
   calBookings?: TCalBookingsByQuestionId | null
 ): { answers: TV3ResponseAnswer[]; unresolved: TV3ResponseUnresolvedEntry[] } => {

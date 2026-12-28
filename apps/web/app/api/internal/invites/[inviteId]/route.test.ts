@@ -10,7 +10,7 @@ import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { PATCH } from "./route";
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
   applyRateLimit: vi.fn(),
   getInvite: vi.fn(),
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
   checkRoleManagementPermission: vi.fn(),
   getIsDashboardViewerRoleEnabled: vi.fn(),
   updateInvite: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   isFormbricksCloud: true,
 }));
 

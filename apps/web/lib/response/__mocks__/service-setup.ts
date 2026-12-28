@@ -76,11 +76,11 @@ export const mockResponseId = "response-123";
  * `vi.mocked(prisma.response.findUnique)` types `mockResolvedValue` against the method's default
  * instantiation, so the `select` at the call site is invisible to it and it asks for the **whole**
  * `Response` model — every scalar, not just the fourteen `responseSelection` names. That is what the
- * `as any` casts here were hiding, and it is why this is spelled as the selection plus the four
+ * `as any` casts here were hiding, and it is why this is spelled as the selection plus the six
  * scalars it deliberately leaves out: `contactId`, `ingestFlags` and `calBookings`, which only
  * `updateResponse`'s pre-read selects (keeping them off every response the module returns), and
- * `notShown` (ENG-6936), read only by the app's results, and `inviteId` (ENG-7789), which no response
- * read publishes yet. Together those are all nineteen columns,
+ * `notShown` (ENG-6936), read only by the app's results, and `inviteId` (ENG-7789) and `distributionId`
+ * (ENG-8344), which no response read publishes yet. Together those are all twenty columns,
  * and `responseSelection` carries the `contact` and `tags` relations the code under test reads.
  *
  * Worth the indirection because it makes the fixture track the schema: add a column to the model and
@@ -93,6 +93,7 @@ type MockCurrentResponse = Prisma.ResponseGetPayload<{
     calBookings: true;
     notShown: true;
     inviteId: true;
+    distributionId: true;
   };
 }>;
 
@@ -121,6 +122,7 @@ export const createMockCurrentResponse = (
   calBookings: null,
   notShown: null,
   inviteId: null,
+  distributionId: null,
   ...overrides,
 });
 

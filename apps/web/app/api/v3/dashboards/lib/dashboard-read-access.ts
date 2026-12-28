@@ -8,7 +8,7 @@ import {
   filterReadableDashboardIdsInWorkspace,
   filterReadablePageIds,
 } from "@/modules/ee/dashboard-access/lib/spicedb-access";
-import { getDashboardReadPrincipal, withCachedDashboardDecision } from "./read-decision-cache";
+import { getDashboardReadPrincipal, withCachedPageDecisions } from "./read-decision-cache";
 import { listDashboardPageScopeRows } from "./service";
 
 /**
@@ -64,19 +64,9 @@ export const getReadablePageIdsCached = async (
   const subject = getDashboardReadSubject(context.authentication, access);
   if (!subject) return new Set();
   const principal = getDashboardReadPrincipal(context);
-  const decided = await Promise.all(
-    ids.map(async (pageId) => {
-      const decision = await withCachedDashboardDecision(
-        { dashboard, principal, decision: `page:${pageId}` },
-        async () =>
-          (await filterReadablePageIds(subject, [pageId])).has(pageId)
-            ? { allowed: true as const }
-            : problemForbidden(context.requestId, undefined, context.instance)
-      );
-      return decision instanceof Response ? null : pageId;
-    })
+  return withCachedPageDecisions({ dashboard, principal }, ids, (misses) =>
+    filterReadablePageIds(subject, misses)
   );
-  return new Set(decided.filter((pageId): pageId is string => pageId !== null));
 };
 
 /**

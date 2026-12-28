@@ -219,5 +219,5 @@ export async function reconcilePersistedV3SurveyPatch({
     throw new ResourceNotFoundError("Survey", survey.id);
   }
 
-  return transformPrismaSurvey<TSurvey>(reconciledSurvey);
+  return transformPrismaSurvey(reconciledSurvey);
 }

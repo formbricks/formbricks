@@ -1,5 +1,6 @@
 import type { Declaration } from "lightningcss";
 import type { TCustomCssWarningCode } from "@formbricks/types/custom-css";
+import { isUnknownArray } from "@/lib/utils/object";
 import {
   ALLOWED_ALL_KEYWORDS,
   ALLOWED_POSITION_KEYWORDS,
@@ -196,7 +197,7 @@ export const hasResourceInSupportsCondition = (condition: unknown): boolean => {
     const node = stack.pop();
     if (typeof node === "string") {
       if (RESOURCE_FUNCTION_PATTERN.test(decodeCssEscapes(node))) return true;
-    } else if (Array.isArray(node)) {
+    } else if (isUnknownArray(node)) {
       stack.push(...node);
     } else if (isRecord(node)) {
       stack.push(...Object.values(node));

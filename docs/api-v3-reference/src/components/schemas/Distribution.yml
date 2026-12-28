@@ -1,0 +1,76 @@
+type: object
+description: >
+  One way a link survey is shared, with its own link, settings and numbers. Every link survey has one
+  Survey link (`isSurveyLink`), made with the survey: it keeps the address `/s/{surveyId}`, can be renamed,
+  changed and paused, and can never be archived or deleted.
+
+
+  A PIN is never returned: `hasPin` says whether one is set.
+required:
+  - id
+  - surveyId
+  - name
+  - type
+  - status
+  - isSurveyLink
+  - link
+  - access
+  - hasPin
+  - isVerifyEmailEnabled
+  - recaptcha
+  - shareCard
+  - slug
+  - stats
+  - createdAt
+  - updatedAt
+properties:
+  id:
+    type: string
+    format: cuid2
+  surveyId:
+    type: string
+    format: cuid2
+  name:
+    type: string
+  type:
+    $ref: ./DistributionType.yml
+  status:
+    $ref: ./DistributionStatus.yml
+  isSurveyLink:
+    type: boolean
+    description: Whether this is the survey's Survey link.
+  link:
+    type: string
+    format: uri
+    description: >-
+      The distribution's address, `<public domain>/s/<id>`; the Survey link's is `<public domain>/s/<surveyId>`.
+      Built each time it is returned, never stored. Append link parameters (`lang`, `source`, UTM values)
+      as an ordinary query string yourself.
+  access:
+    $ref: ./DistributionAccess.yml
+  hasPin:
+    type: boolean
+    description: Whether the link asks for a PIN. Invite links skip it.
+  isVerifyEmailEnabled:
+    type: boolean
+    description: Whether the link asks for an email address and sends a verification link first. Invite links skip it.
+  recaptcha:
+    anyOf:
+      - $ref: ./DistributionRecaptcha.yml
+      - type: "null"
+  shareCard:
+    $ref: ./DistributionShareCard.yml
+  slug:
+    type:
+      - string
+      - "null"
+    description: The pretty URL, `<public domain>/p/<slug>`, of a `link` distribution. Self-hosted instances only.
+  stats:
+    $ref: ./DistributionStats.yml
+  createdAt:
+    type: string
+    format: date-time
+  updatedAt:
+    type: string
+    format: date-time
+additionalProperties: false

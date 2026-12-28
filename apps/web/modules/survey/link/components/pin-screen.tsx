@@ -19,6 +19,8 @@ import { OTPInput } from "@/modules/ui/components/otp-input";
 
 interface PinScreenProps {
   surveyId: string;
+  /** The Link the page is on, whose PIN is checked; without it, the Survey link. */
+  distributionId?: string;
   workspace: Pick<Workspace, "customHeadScripts"> & { linkSurveyBranding: boolean } & TKitLookFields;
   singleUseId?: string;
   /** The single-use link as it appears in the URL, which the PIN check checks again. */
@@ -49,6 +51,7 @@ interface PinScreenProps {
 export const PinScreen = (props: Readonly<PinScreenProps>) => {
   const {
     surveyId,
+    distributionId,
     workspace,
     publicDomain,
     singleUseId,
@@ -100,6 +103,7 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
         clearTimeout(timeout);
       };
     }
+    return undefined;
   }, [error, resetState]);
 
   useEffect(() => {
@@ -109,7 +113,13 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
       if (isValidPin) {
         setLoading(true);
         try {
-          const result = await verifyLinkSurveyPin({ surveyId, pin: localPinEntry, suId, suToken });
+          const result = await verifyLinkSurveyPin({
+            surveyId,
+            distributionId,
+            pin: localPinEntry,
+            suId,
+            suToken,
+          });
           setSurvey(result.survey);
           setPinAuthToken(result.pinAuthToken);
           setCustomCss(result.customCss);
@@ -130,7 +140,7 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
     };
 
     void validateSurveyPin();
-  }, [localPinEntry, router, surveyId, suId, suToken]);
+  }, [localPinEntry, router, surveyId, distributionId, suId, suToken]);
 
   if (!survey) {
     // The gate is nothing but translated chrome, so it waits for its locale instead of asking for the
@@ -184,6 +194,7 @@ export const PinScreen = (props: Readonly<PinScreenProps>) => {
       TERMS_URL={TERMS_URL}
       IS_FORMBRICKS_CLOUD={IS_FORMBRICKS_CLOUD}
       pinAuthToken={pinAuthToken}
+      distributionId={distributionId}
       customCss={customCss}
       rendererVersion={rendererVersion}
     />

@@ -248,6 +248,38 @@ describe("generateExampleResponseDataset", () => {
     expect(mocks.generateOrganizationAIObject).not.toHaveBeenCalled();
   });
 
+  test("fills each form field with text of its input type", async () => {
+    const survey = makeSurvey([
+      {
+        ...baseQuestion,
+        id: "q_form",
+        type: TSurveyElementTypeEnum.FormFields,
+        fields: ["text", "email", "url", "number", "phone"].map((inputType) => ({
+          id: inputType,
+          label: i18n(inputType),
+          required: true,
+          inputType,
+        })),
+      },
+    ] as unknown as TSurvey["questions"]);
+
+    const result = await generateExampleResponseDataset({
+      survey,
+      organizationId: "org_1",
+      workspaceId: "workspace_1",
+      userId: "user_1",
+    });
+
+    expect(result.responses.find(({ finished }) => finished)?.data.q_form).toEqual({
+      text: expect.stringMatching(/^\S+ \S+$/),
+      email: expect.stringContaining("@example.com"),
+      url: "https://example.com",
+      number: expect.stringMatching(/^\d$/),
+      phone: expect.any(String),
+    });
+    expect(mocks.generateOrganizationAIObject).not.toHaveBeenCalled();
+  });
+
   test("emits the new dataset contract for drop-offs, metadata, timestamps, displays, and tag", async () => {
     const survey = makeSurvey([
       { ...baseQuestion, id: "q_text", type: TSurveyElementTypeEnum.OpenText },

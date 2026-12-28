@@ -111,7 +111,7 @@ describe("widget-file", () => {
 
       // renderWidget catches the error internally — it resolves, not rejects
       await renderPromise;
-      expect(consoleSpy).toHaveBeenCalledWith("Failed to load Formbricks Surveys library:", "Network error");
+      expect(consoleSpy).toHaveBeenCalledWith("Failed to load Formbricks Surveys library:", "string");
 
       consoleSpy.mockRestore();
     });
@@ -167,10 +167,7 @@ describe("widget-file", () => {
       await renderPromise;
 
       vi.useRealTimers();
-      expect(consoleSpy).toHaveBeenCalledWith(
-        "Failed to load Formbricks Surveys library:",
-        expect.any(Error)
-      );
+      expect(consoleSpy).toHaveBeenCalledWith("Failed to load Formbricks Surveys library:", "Error");
       consoleSpy.mockRestore();
     });
 

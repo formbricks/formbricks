@@ -7,7 +7,7 @@ import { resetDb } from "@/integration/reset-db";
 import { FORMBRICKS_WORKSPACE_ID_COOKIE } from "@/lib/localStorage";
 
 const cookieStore = vi.hoisted(() => ({ set: vi.fn(), delete: vi.fn() }));
-vi.mock("next/headers", () => ({ cookies: async () => cookieStore }));
+vi.mock("next/headers", () => ({ cookies: () => Promise.resolve(cookieStore) }));
 
 /**
  * Where the dashboard goes after a workspace is deleted, through the operation the settings page's Delete

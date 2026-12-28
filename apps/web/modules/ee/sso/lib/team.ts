@@ -7,6 +7,7 @@ import { logger } from "@formbricks/logger";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { DEFAULT_TEAM_ID } from "@/lib/constants";
 import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { createTeamMembership } from "@/modules/auth/signup/lib/team";
 
@@ -36,7 +37,7 @@ export const getOrganizationByTeamId = reactCache(async (teamId: string): Promis
     }
     return team.organization;
   } catch (error) {
-    logger.error(error, `Error getting organization by team id ${teamId}`);
+    logger.error(loggableError(error), `Error getting organization by team id ${teamId}`);
     return null;
   }
 });
@@ -55,7 +56,7 @@ const getTeam = reactCache(async (teamId: string): Promise<Team> => {
 
     return team;
   } catch (error) {
-    logger.error(error, `Team not found ${teamId}`);
+    logger.error(loggableError(error), `Team not found ${teamId}`);
     throw error;
   }
 });
@@ -107,9 +108,6 @@ export const createDefaultTeamMembership = async (userId: string, options?: TDef
       options
     );
   } catch (error) {
-    logger.error(
-      error instanceof Error ? error : new Error(String(error)),
-      "Error creating default team membership"
-    );
+    logger.error(loggableError(error), "Error creating default team membership");
   }
 };

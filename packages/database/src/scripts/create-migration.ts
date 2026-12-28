@@ -5,6 +5,7 @@ import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import { applyMigrations } from "./migration-runner";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -115,7 +116,7 @@ async function main(): Promise<void> {
   try {
     await applyMigrations();
   } catch (err) {
-    logger.fatal(err, "Error applying migrations: ");
+    logger.fatal(loggableError(err), "Error applying migrations: ");
     // delete the created migration directories:
     await fs.rm(destPath, { recursive: true, force: true });
     process.exit(1);
@@ -123,6 +124,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-  logger.fatal(error, "Migration creation failed");
+  logger.fatal(loggableError(error), "Migration creation failed");
   process.exit(1);
 });

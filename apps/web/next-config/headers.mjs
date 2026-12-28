@@ -107,6 +107,7 @@ export async function getHeaders() {
       source: "/api/(v1|v2)/client/:path*",
       headers: [
         { key: "Access-Control-Allow-Origin", value: "*" },
+        { key: "Access-Control-Expose-Headers", value: "Retry-After" },
         { key: "Access-Control-Allow-Methods", value: "GET,OPTIONS,PATCH,DELETE,POST,PUT" },
         {
           key: "Access-Control-Allow-Headers",

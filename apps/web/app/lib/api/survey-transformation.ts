@@ -563,6 +563,7 @@ const INTERNAL_SURVEY_PROJECTION_KEYS = [
   // to describe. The v1 write paths refuse it, so echoing it here would only invite a round trip they reject.
   "customCss",
   "embeddedFields",
+  "highestQuestionNumber",
   "ownerId",
   "visibility",
   "visibilityChangedAt",

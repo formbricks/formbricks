@@ -1429,7 +1429,7 @@ paths:
       summary: List surveys
       description: |
         Returns the surveys in the workspace **that the caller may read**. A restricted survey is listed only
-        to its owner and to the organisation's owners and managers; to everyone else, API keys included, it
+        to its owner, its collaborators and the organisation's owners and managers; to everyone else, API keys included, it
         does not exist here. `meta.totalCount` and `meta.workspaceSurveyCount` count that same readable set,
         so neither number reveals a restricted survey to someone who cannot see it. The visibility predicate
         is applied in the query and the cursor, never after the fact: `limit` keeps its meaning and
@@ -1516,7 +1516,7 @@ paths:
               $ref: '#/components/schemas/SurveyVisibility'
           style: form
           explode: true
-          description: 'Keep only surveys with one of these visibilities, as each item reports it (a survey with a change in flight counts as `restricted`). Same repeat-or-comma rules as `filter[status][in]`; unknown values → **400**. Filters within the readable set: a workspace member asking for `restricted` gets their own restricted surveys, an organisation manager gets everyone''s.'
+          description: 'Keep only surveys with one of these visibilities, as each item reports it (a survey with a change in flight counts as `restricted`). Same repeat-or-comma rules as `filter[status][in]`; unknown values → **400**. Filters within the readable set: a workspace member asking for `restricted` gets their own and the ones shared with them, an organisation manager gets everyone''s.'
         - in: query
           name: filter[owner][in]
           schema:
@@ -2688,7 +2688,7 @@ paths:
           description: |-
             Unprocessable Content — the request cannot be processed against stored state. Five cases:
             1. The target survey is archived (soft-deleted) and therefore read-only; restore it before editing. The `invalid_params` entry reports `name: archivedAt` with the reason `This survey is archived. Restore it before editing.`
-            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the order of a date question once the survey has responses (`immutable_date_format`), a dangling logic/jump reference, an invalid media URL, a CTA `buttonUrl` that is not a properly formatted `http(s)`, `mailto:` or `tel:` URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a saved segment that is sent `targeting.filters` leaves that segment for a private segment of its own holding those filters; the saved segment is never changed, so this is refused at `name: targeting.filters` only when the survey's own private segment is used by another survey or nested in another segment. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. `targeting` with both `filters` and `segmentId` is refused at `name: targeting`. A `targeting.segmentId` that names no saved segment of the survey's contact directory (another directory's, or one that doesn't exist), a private segment (another survey's own targeting), or a segment whose filters read a survey you can't see is refused with `code: invalid_reference` at `name: targeting.segmentId`. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
+            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a new `q<number>` at or below a published survey's saved maximum (omit the code to assign it automatically), a change to a question code, answer code, question type or option text, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a change to the order of a date question once the survey has responses (`immutable_date_format`), a dangling logic/jump reference, an invalid media URL, a CTA `buttonUrl` that is not a properly formatted `http(s)`, `mailto:` or `tel:` URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a saved segment that is sent `targeting.filters` leaves that segment for a private segment of its own holding those filters; the saved segment is never changed, so this is refused at `name: targeting.filters` only when the survey's own private segment is used by another survey or nested in another segment. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. `targeting` with both `filters` and `segmentId` is refused at `name: targeting`. A `targeting.segmentId` that names no saved segment of the survey's contact directory (another directory's, or one that doesn't exist), a private segment (another survey's own targeting), or a segment whose filters read a survey you can't see is refused with `code: invalid_reference` at `name: targeting.segmentId`. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
 
             3. A server-owned field was echoed back with a different value — `code: read_only_field`, with the submitted value in `identifier`. Sending the value `GET` returned is always a no-op.
 
@@ -2900,7 +2900,7 @@ paths:
           description: |
             The request is well-formed but could not be applied. `invalid_params[].name` points at the operation that failed — `ops.<i>.…` — including for problems found while validating the resulting document. The one exception is a block the request did not touch: those are reported at `blocks.<i>`, where `<i>` is the block's index in the stored survey — the same index `GET` returns, even when an earlier operation inserted or removed blocks before it — because the problem is in the stored survey rather than in any operation. A `stored_survey_invalid` response uses stored-survey paths throughout for the same reason.
 
-            Common codes: `dangling_reference` (an id that is not on the survey), `duplicate_identifier` (inserting an id that already exists), `missing_required_field` (an inserted block whose `id` is present but empty — omitting `id` entirely is fine, the server generates one), `immutable_identifier` (`block.id` contradicting the op's `id`), `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a question type or option text of a published survey, or delete an option that existed at launch), `immutable_date_format` (an op that would change the order of a date question once the survey has responses), and `stored_survey_invalid` when the stored survey itself fails the document contract. The edit is also refused when it newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — reported at the `logic` of each block a new looping step leaves. A survey that already loops stays editable.
+            Common codes: `dangling_reference` (an id that is not on the survey), `duplicate_identifier` (inserting an id that already exists), `missing_required_field` (an inserted block whose `id` is present but empty — omitting `id` entirely is fine, the server generates one), `immutable_identifier` (`block.id` contradicting the op's `id`), `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` (an op that would change a code, a question type or option text of a published survey, assign a new `q<number>` at or below its saved maximum (omit the code for automatic assignment), or delete an option that existed at launch), `immutable_date_format` (an op that would change the order of a date question once the survey has responses), and `stored_survey_invalid` when the stored survey itself fails the document contract. The edit is also refused when it newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — reported at the `logic` of each block a new looping step leaves. A survey that already loops stays editable.
           content:
             application/problem+json:
               schema:
@@ -3230,13 +3230,15 @@ paths:
   /api/v3/surveys/{surveyId}/visibility:
     get:
       operationId: getSurveyVisibilityV3
-      summary: Read a survey's visibility and the impact of changing it
+      summary: Read a survey's visibility, its collaborators and the impact of a change
       description: |
-        Returns the survey's enforced visibility, its owner, the caller's access, and what a change would do: `blockers[]` lists the outbound connections that currently make `restricted` refusable (webhooks, integrations, active feedback sources, draft or enabled workflows, and non-archived creatives that open it), `impact` carries the numbers the confirmation dialogues show, `allowedTargets[]` the values a `POST` would act on right now, and `pending` / `version` describe a change still in flight. Read this before offering "Make restricted"; the `POST` answers **409** while `blockers[]` is non-empty.
+        Returns the survey's enforced visibility, its owner, its collaborators, the caller's access, and what a change would do: `blockers[]` lists the outbound connections that currently make `restricted` refusable (webhooks, integrations, active feedback sources, draft or enabled workflows, and non-archived creatives that open it), `impact` carries the numbers the confirmation dialogues show, `allowedTargets[]` the values a `POST` would act on right now, and `pending` / `version` describe a change still in flight. Read this before offering "Make restricted"; the `POST` answers **409** while `blockers[]` is non-empty.
 
-        Requires `survey.change_visibility`, the same permission as the `POST`: the survey's owner while they still hold read access to the workspace, or an organisation owner/manager, with the feature enabled. Everyone else — read or write members, team-level managers, every API key, and anyone who cannot see the survey at all — answers **403** with the same body as an unknown id. Connection names and ids are configuration, not survey content, and only the people who may act on them get to read them.
+        Requires `survey.change_visibility`, the same permission as the `POST`: the survey's owner while they still hold read access to the workspace, or an organisation owner/manager, with the feature enabled. Everyone else — read or write members, collaborators, team-level managers, every API key, and anyone who cannot see the survey at all — answers **403** with the same body as an unknown id. Connection names and ids are configuration, not survey content, and only the people who may act on them get to read them. The same goes for the collaborators' names and email addresses.
 
-        While `pending` is non-null the survey is restricted for everyone but its owner (within their workspace access: read to view, write to edit) and the organisation's owners and managers, whichever direction is queued — the application fails closed until the graph acknowledges the change — so `visibility` reads `restricted` in that state and `allowedTargets` includes the value that cancels the pending change.
+        `collaborators[]` lists the teams and people the survey is shared with. `permission` is the level someone chose, `effectivePermission` the one in effect: a collaborator never gets more than their access to the workspace. A team that loses the workspace, or a person who loses their last way into it, is removed from the list for good.
+
+        While `pending` is non-null the survey is restricted for everyone but its owner (within their workspace access: read to view, write to edit) and the organisation's owners and managers, whichever direction is queued — the application fails closed, collaborators included, until the graph acknowledges the change — so `visibility` reads `restricted` in that state and `allowedTargets` includes the value that cancels the pending change.
       tags:
         - V3 Surveys
       parameters:
@@ -3284,6 +3286,8 @@ paths:
                       access:
                         via: workspace
                         canManageVisibility: true
+                      callerIsOwner: true
+                      collaborators: []
                       blockers:
                         - type: webhook
                           id: clwh1234567890123456789012
@@ -3298,7 +3302,7 @@ paths:
                       version: 2
                       allowedTargets: []
                 privateDraft:
-                  summary: Restricted draft seen by its owner
+                  summary: Restricted draft shared with a team and one person, seen by its owner
                   value:
                     data:
                       id: clsv2234567890123456789012
@@ -3308,6 +3312,22 @@ paths:
                       access:
                         via: owner
                         canManageVisibility: true
+                      callerIsOwner: true
+                      collaborators:
+                        - type: team
+                          id: cltm1234567890123456789012
+                          name: Research
+                          memberCount: 6
+                          workspaceAccess: read
+                          permission: write
+                          effectivePermission: read
+                        - type: user
+                          id: clus4234567890123456789012
+                          name: Dave Example
+                          email: dave@example.com
+                          workspaceAccess: write
+                          permission: write
+                          effectivePermission: write
                       blockers: []
                       impact:
                         memberCount: 7
@@ -3327,6 +3347,8 @@ paths:
                       access:
                         via: owner
                         canManageVisibility: true
+                      callerIsOwner: true
+                      collaborators: []
                       blockers: []
                       impact:
                         memberCount: 7
@@ -3346,6 +3368,8 @@ paths:
                       access:
                         via: organizationRole
                         canManageVisibility: true
+                      callerIsOwner: false
+                      collaborators: []
                       blockers: []
                       impact:
                         memberCount: 7
@@ -3370,25 +3394,27 @@ paths:
         - bearerAuth: []
     post:
       operationId: changeSurveyVisibilityV3
-      summary: Change a survey's visibility
+      summary: Change a survey's visibility and collaborators
       description: |
-        Sets the survey to `restricted` or `workspace`.
+        Sets the survey to `restricted` or `workspace`, and with `collaborators` also the teams and people a restricted survey is shared with.
 
-        **Restrictions take effect at once.** A `workspace → restricted` request stores the flag, a new `version` and a pending marker in one transaction. From that instant the survey is restricted on every path — single reads, lists and counts, responses, exports — for everyone but the owner and the organisation's owners and managers, whether or not the graph has caught up (fail closed). The owner keeps only the access their workspace role gives them — read to view, write to edit; an owner who loses workspace access loses the survey too. The relationships are then projected; the answer is **200** either way, with `pending: null` when the graph acknowledged this `version` inside the request and `pending: "restricted"` when the outbox will finish it.
+        **Collaborators.** `collaborators` replaces the whole list and is saved together with the visibility, or neither is. Send the `version` you read as `expectedVersion`: if anything changed since, the answer is **409** `survey_visibility_changed` and nothing is saved. A collaborator who loses the workspace is taken off the list and changes `version` too; a Restricted survey then shows `pending` until the graph has caught up. Repeat the stored `visibility` to change only the list. Teams and people need access to the survey's workspace; find them with `GET /api/v3/surveys/{surveyId}/collaborator-candidates`. Removing someone, or lowering them to Read, has taken effect when the answer arrives, whether or not the rest is still pending; if it can't, the request fails and nothing is stored. Someone it was about to remove can then be without access for a moment, until a queued repair restores it. A new collaborator, or one raised to Write, may have to wait for the graph, like a grant. A copy of a survey starts without collaborators, and publishing adds none.
 
-        **Grants take effect when enforced.** A `restricted → workspace` request answers **200** only once the graph has acknowledged this exact `version`; until then the survey stays restricted. If the in-request projection fails, the answer is **503** `projection_pending`: the change is stored and queued, `GET …/visibility` shows `pending: "workspace"`, and retrying is safe.
+        **Restrictions take effect at once.** A `workspace → restricted` request stores the flag, a new `version` and a pending marker in one transaction. From that instant the survey is restricted on every path — single reads, lists and counts, responses, exports — for everyone but the owner and the organisation's owners and managers, whether or not the graph has caught up (fail closed). Collaborators get in once it has. The owner keeps only the access their workspace role gives them — read to view, write to edit; an owner who loses workspace access loses the survey too. The relationships are then projected; unless the request also gives a collaborator more access (see grants below), the answer is **200** either way, with `pending: null` when the graph acknowledged this `version` inside the request and `pending: "restricted"` when the outbox will finish it.
+
+        **Grants take effect when enforced.** A `restricted → workspace` request, or one that gives a collaborator more access, answers **200** only once the graph has acknowledged this exact `version`; until then the survey stays restricted. If the in-request projection fails, the answer is **503** `projection_pending`: the change is stored and queued, `GET …/visibility` shows it as `pending`, and retrying without `collaborators` is safe.
 
         **Fencing.** Every accepted change increments the survey's `version`. Projection work carries the version it was issued for, and a projector holding an older version never writes, so a worker leased before a newer change cannot overtake it — including one that crashed before its verification pass. A **200** for a grant means the graph holds this exact version.
 
-        **No-ops and cancellation.** Requesting the value the survey already enforces, with nothing pending, is a **200** no-op: nothing is written or audited and `changedAt` / `changedBy` are unchanged. Requesting the enforced value while the *opposite* is pending **cancels** the pending change: a new version is stored, the queued work is superseded, and the answer is **200** with `pending: null`. Requesting the pending value again re-attempts the projection (200 or 503).
+        **No-ops and cancellation.** Requesting the value the survey already enforces, with nothing pending and `collaborators` omitted or unchanged, is a **200** no-op: nothing is written or audited and `changedAt` / `changedBy` are unchanged. Requesting the enforced value while the *opposite* is pending **cancels** the pending change: a new version is stored, the queued work is superseded, and the answer is **200** with `pending: null`, unless the request also gives a collaborator more access (see grants above). Requesting the pending value again re-attempts the projection (200 or 503).
 
         When `restricted` is refused for two reasons at once — no owner **and** outbound connections — the **422** wins: the missing owner cannot be fixed, so listing connections to remove would send the caller down a dead end.
 
-        Allowed for the survey's owner (while they still hold read access to the workspace) and for the organisation's owners and managers. **Not** for workspace members with write or team-level manage rights, and never for API keys. Every successful change is audit-logged with the actor.
+        Allowed for the survey's owner (while they still hold read access to the workspace) and for the organisation's owners and managers. **Not** for workspace members with write or team-level manage rights, not for collaborators, and never for API keys. Every successful change is audit-logged with the actor.
 
         Going `workspace → restricted` is refused with **409** while any outbound connection depends on the survey; resolve them first. Archived creatives don't block it: a restriction unlinks them (each unlink is audited as an update of that creative), so restoring one later needs a new Destination. It is refused with **422** when the survey has no owner, because "restricted" would then mean "administrators only" — duplicate the survey for a restricted copy. Going `restricted → workspace` has no preconditions.
 
-        This is the only way to change visibility: `PATCH /api/v3/surveys/{surveyId}` accepts `visibility`, `owner` and `access` only as the exact values `GET` returned (so a fetched survey round-trips), and rejects any other value as an unsupported field. Publishing does not change visibility; the publish dialogue chains this call before the status change.
+        This is the only way to change visibility and collaborators: `PATCH /api/v3/surveys/{surveyId}` accepts `visibility`, `owner` and `access` only as the exact values `GET` returned (so a fetched survey round-trips), and rejects any other value as an unsupported field. Publishing does not change visibility; the publish dialogue chains this call before the status change.
       tags:
         - V3 Surveys
       parameters:
@@ -3414,6 +3440,18 @@ paths:
                 summary: Hide from the workspace
                 value:
                   visibility: restricted
+              share:
+                summary: Restrict to a team and one person
+                value:
+                  visibility: restricted
+                  collaborators:
+                    - type: team
+                      id: cltm1234567890123456789012
+                      permission: write
+                    - type: user
+                      id: clus4234567890123456789012
+                      permission: read
+                  expectedVersion: 2
       responses:
         '200':
           description: Visibility changed, or already at the requested value
@@ -3496,6 +3534,799 @@ paths:
         - sessionAuth: []
         - apiKeyAuth: []
         - bearerAuth: []
+  /api/v3/surveys/{surveyId}/collaborator-candidates:
+    get:
+      operationId: listSurveyCollaboratorCandidatesV3
+      summary: List the teams and people a survey can be shared with
+      description: |
+        Returns the teams with access to the survey's workspace, then the active members of those teams, each group
+        by name: what `collaborators` on `POST /api/v3/surveys/{surveyId}/visibility` accepts. Organisation owners and
+        managers see every survey already and are not listed. The survey's owner can be, but can't be a collaborator.
+
+        Not paginated: `limit` bounds the teams and, separately, the people, and `meta.truncated` says whether more
+        match, so a picker can ask the user to narrow the search.
+
+        Allowed for whoever may change the survey's visibility: its owner while they can read the workspace, and
+        the organisation's owners and managers, with the feature enabled. Everyone else, every API key included,
+        answers **403**, because the result names colleagues and their email addresses.
+      tags:
+        - V3 Surveys
+      parameters:
+        - in: path
+          name: surveyId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Survey identifier.
+        - in: query
+          name: filter[name][contains]
+          schema:
+            type: string
+            maxLength: 255
+          description: Case-insensitive substring of a team's name, or of a person's name or email address.
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          description: Most teams, and separately most people, to return (max 100). Not paginated.
+      responses:
+        '200':
+          description: Candidates retrieved
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SurveyCollaboratorCandidate'
+                  meta:
+                    type: object
+                    required:
+                      - limit
+                      - truncated
+                    properties:
+                      limit:
+                        type: integer
+                        minimum: 1
+                        description: The limit applied to each group.
+                      truncated:
+                        type: boolean
+                        description: True when more teams or people match than were returned.
+                    additionalProperties: false
+                additionalProperties: false
+              example:
+                data:
+                  - type: team
+                    id: cltm1234567890123456789012
+                    name: Research
+                    memberCount: 6
+                    workspaceAccess: read
+                  - type: user
+                    id: clus4234567890123456789012
+                    name: Dave Example
+                    email: dave@example.com
+                    workspaceAccess: write
+                    isSurveyOwner: false
+                meta:
+                  limit: 50
+                  truncated: false
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3VisibilityForbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions:
+    get:
+      operationId: getSurveyDistributionsV3
+      summary: List distributions
+      description: |
+        Lists a link survey's distributions, oldest first, so the Survey link comes first. Each carries its link and its numbers. Archived distributions are listed too; filter them out with `filter[status][in]`. An app survey has none. Needs read on the workspace and on the survey.
+
+        **Pagination is keyset** on the creation time and `id`. The `cursor` is opaque and bound to the sort order and the filters it was issued for; changing either answers **400**. `meta.nextCursor` being `null` is the only end-of-collection signal. `includeTotalCount=true` adds the total in `meta.totalCount`; it is off by default.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 250
+            default: 50
+          description: Page size. A value above the maximum is rejected with **400**.
+        - $ref: '#/components/parameters/CursorQuery'
+        - in: query
+          name: filter[status][in]
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/DistributionStatus'
+          style: form
+          explode: true
+          description: Statuses to include. Repeat the parameter or use comma-separated values.
+        - in: query
+          name: filter[type][in]
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/DistributionType'
+          style: form
+          explode: true
+          description: Types to include. Repeat the parameter or use comma-separated values.
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            enum:
+              - createdAt
+              - -createdAt
+            default: createdAt
+          description: '`createdAt` oldest first, `-createdAt` newest first. The `cursor` is bound to it.'
+        - in: query
+          name: includeTotalCount
+          schema:
+            type: boolean
+            default: false
+          description: Adds the number of distributions matching the filters, across all pages, as `meta.totalCount`.
+      responses:
+        '200':
+          description: Distributions retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Distribution'
+                  meta:
+                    $ref: '#/components/schemas/CountedListMeta'
+              examples:
+                page:
+                  summary: A survey with its Survey link only
+                  value:
+                    data:
+                      - id: cldi1234567890123456789012
+                        surveyId: clsv1234567890123456789012
+                        name: Survey link
+                        type: link
+                        status: active
+                        isSurveyLink: true
+                        link: https://app.formbricks.com/s/clsv1234567890123456789012
+                        access: anyone
+                        hasPin: false
+                        isVerifyEmailEnabled: false
+                        recaptcha:
+                          enabled: false
+                          threshold: 0.1
+                        shareCard: {}
+                        slug: null
+                        stats:
+                          opens: 120
+                          responses: 48
+                          completedResponses: 36
+                          completionRate: 30
+                          invites: 0
+                        createdAt: '2026-12-04T09:00:00.000Z'
+                        updatedAt: '2026-12-04T09:00:00.000Z'
+                    meta:
+                      limit: 50
+                      nextCursor: null
+                      totalCount: null
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createSurveyDistributionV3
+      summary: Create a distribution
+      description: |
+        Adds a distribution to a link survey, as a `draft`: its link shows the survey as not open yet until you publish it. The Survey link is made with the survey and can't be made here.
+
+        **Survey.** Only link surveys have distributions: an app survey answers **422**, an archived survey **409** `survey_archived`. A survey holds at most **250** distributions, its Survey link included; one more answers **422** with `limit_exceeded` on `surveyId`.
+
+        **Checks.** `access: invite_only` and `slug` are for a `link` distribution only (**422**). A slug another survey or distribution uses answers **409** `distribution_slug_taken`; pretty URLs exist on self-hosted instances only (**403** `pretty_urls_not_available`). Turning reCAPTCHA on needs spam protection (**403** `spam_protection_not_enabled`). `shareCard` maps are keyed by the survey's language codes and must hold the default language (**422**). Needs write on the workspace and edit access to the survey.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDistributionRequest'
+            examples:
+              newsletter:
+                summary: A Link for a newsletter
+                value:
+                  name: Newsletter
+                  type: link
+      responses:
+        '201':
+          description: Distribution created
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: Conflict — the survey is archived (`survey_archived`), or the slug is taken (`distribution_slug_taken`). Nothing was made.
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large — the request body exceeds the 2 MB limit.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}:
+    get:
+      operationId: getSurveyDistributionV3
+      summary: Get a distribution
+      description: Reads one distribution of the survey, with its link and its numbers. Needs read on the workspace and on the survey.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: Distribution retrieved successfully
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+              examples:
+                draft:
+                  summary: A Link for a newsletter, not published yet
+                  value:
+                    data:
+                      id: cldi1234567890123456789012
+                      surveyId: clsv1234567890123456789012
+                      name: Newsletter
+                      type: link
+                      status: draft
+                      isSurveyLink: false
+                      link: https://app.formbricks.com/s/cldi1234567890123456789012
+                      access: anyone
+                      hasPin: false
+                      isVerifyEmailEnabled: false
+                      recaptcha: null
+                      shareCard: {}
+                      slug: null
+                      stats:
+                        opens: 0
+                        responses: 0
+                        completedResponses: 0
+                        completionRate: 0
+                        invites: 0
+                      createdAt: '2026-12-04T09:00:00.000Z'
+                      updatedAt: '2026-12-04T09:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: updateSurveyDistributionV3
+      summary: Update a distribution
+      description: |
+        Renames a distribution or changes its link settings. Any distribution can be renamed, the Survey link included. A change to an active distribution applies to its link at once.
+
+        **Checks.** `access: invite_only` and `slug` are for a `link` distribution only (**422**). A slug another survey or distribution uses answers **409** `distribution_slug_taken`; pretty URLs exist on self-hosted instances only (**403** `pretty_urls_not_available`). Turning reCAPTCHA on needs spam protection (**403** `spam_protection_not_enabled`). `shareCard` maps are keyed by the survey's language codes and must hold the default language (**422**).
+
+        **The Survey link.** Its settings are also written to the survey's own link settings, so they stay the same wherever the survey is read. Needs write on the workspace and edit access to the survey.
+
+        **Concurrent changes.** Send `expectedUpdatedAt` (the `updatedAt` you last read) to have the change refused with **409** `conflict` when the distribution changed since your read. Each change moves `updatedAt`.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchDistributionRequest'
+            examples:
+              pin:
+                summary: Ask for a PIN on an event's Link
+                value:
+                  pin: '4821'
+      responses:
+        '200':
+          description: Distribution updated
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: 'Conflict. `distribution_slug_taken`: another survey or distribution uses the slug. `conflict`: `expectedUpdatedAt` did not match, so the distribution changed since your read (`details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`). Nothing was written.'
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: The distribution changed since it was last read; updatedAt is now 2026-12-22T09:45:00.000Z. Re-read the distribution and retry.
+                code: conflict
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                details:
+                  expectedUpdatedAt: '2026-12-22T09:30:00.000Z'
+                  currentUpdatedAt: '2026-12-22T09:45:00.000Z'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: deleteSurveyDistributionV3
+      summary: Delete a distribution
+      description: 'Deletes a distribution that has no responses, in any status. Its invites are deleted with it, and their links stop working; displays stay and lose their distribution. A distribution with responses answers **409** `distribution_has_responses`: archive or pause it instead. The Survey link is never deleted (**409** `survey_link_not_removable`). Needs write on the workspace and edit access to the survey.'
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '204':
+          description: Distribution deleted
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/publish:
+    post:
+      operationId: publishSurveyDistributionV3
+      summary: Publish a distribution
+      description: 'Moves a `draft` to `active`: its link starts taking responses. Any other status answers **409** `invalid_distribution_state`; publishing an active distribution again changes nothing. Takes no body. Needs write on the workspace and edit access to the survey.'
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: The distribution after the move
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/pause:
+    post:
+      operationId: pauseSurveyDistributionV3
+      summary: Pause a distribution
+      description: 'Moves an `active` distribution to `paused`: its link shows the survey as paused, and a respondent halfway through is stopped at their next save. The survey''s other distributions keep working. Any other status answers **409** `invalid_distribution_state`; pausing a paused distribution again changes nothing. Takes no body. Needs write on the workspace and edit access to the survey.'
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: The distribution after the move
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/resume:
+    post:
+      operationId: resumeSurveyDistributionV3
+      summary: Resume a distribution
+      description: Moves a `paused` distribution back to `active`. Any other status answers **409** `invalid_distribution_state`; resuming an active distribution changes nothing. Takes no body. Needs write on the workspace and edit access to the survey.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: The distribution after the move
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/archive:
+    post:
+      operationId: archiveSurveyDistributionV3
+      summary: Archive a distribution
+      description: 'Moves an `active` or `paused` distribution to `archived`: its link stops like a paused one, and its responses keep their distribution. A draft can''t be archived (delete it instead), and the Survey link never is (**409** `survey_link_not_removable`). Archiving an archived distribution again changes nothing. Takes no body. Needs write on the workspace and edit access to the survey.'
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: The distribution after the move
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/distributions/{distributionId}/unarchive:
+    post:
+      operationId: unarchiveSurveyDistributionV3
+      summary: Unarchive a distribution
+      description: Moves an `archived` distribution to `paused`, so you decide when it goes live again. Any other status answers **409** `invalid_distribution_state`. Takes no body. Needs write on the workspace and edit access to the survey.
+      tags:
+        - V3 Distributions
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/DistributionIdPath'
+      responses:
+        '200':
+          description: The distribution after the move
+          headers:
+            X-Request-Id:
+              required: true
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              required: true
+              schema:
+                type: string
+                enum:
+                  - private, no-store
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidDistributionState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/surveys/{surveyId}/invites:
     get:
       operationId: getSurveyInvitesV3
@@ -3503,7 +4334,7 @@ paths:
       description: |
         Lists a survey's invites, newest first. Needs what reading the survey's responses needs. `link` is returned only to a caller who can write (see `SurveyInvite`); a caller who can only read gets `link: null`.
 
-        **Filters.** `filter[status][in]` takes one or more statuses; `expired` depends on the current time, so an invite can change status between two pages. `filter[externalReference][in]` takes up to **100** exact, case-sensitive values (**422** over it); repeat the parameter for each value, because a reference may itself contain a comma. `contactId` and `workflowId` take one ID each. After a workflow is deleted, the `workflowId` filter no longer finds its invites.
+        **Filters.** `filter[status][in]` takes one or more statuses; `expired` depends on the current time, so an invite can change status between two pages. `filter[externalReference][in]` takes up to **100** exact, case-sensitive values (**422** over it); repeat the parameter for each value, because a reference may itself contain a comma. `distributionId`, `contactId` and `workflowId` take one ID each. After a workflow is deleted, the `workflowId` filter no longer finds its invites.
 
         **Pagination is keyset** on the creation time and `id`. The `cursor` is opaque and bound to the sort order and the filters it was issued for; changing either answers **400**. `meta.nextCursor` being `null` is the only end-of-collection signal. `includeTotalCount=true` adds the total in `meta.totalCount`; it is off by default.
       tags:
@@ -3537,6 +4368,12 @@ paths:
           style: form
           explode: true
           description: External references to include, matched exactly. Repeat the parameter for each value; commas are part of the value. At most 100 values (**422** over it).
+        - in: query
+          name: distributionId
+          schema:
+            type: string
+            format: cuid2
+          description: Only the invites of this Link distribution.
         - in: query
           name: contactId
           schema:
@@ -3605,6 +4442,7 @@ paths:
                     data:
                       - id: clin1234567890123456789012
                         surveyId: clsv1234567890123456789012
+                        distributionId: cldi1234567890123456789012
                         status: opened
                         link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
                         externalReference: order-10442
@@ -3647,7 +4485,11 @@ paths:
       description: |
         Makes 1 to 1,000 invites for a link survey, each with its own link, in one transaction: every row is checked before any is written, and one bad row refuses the call with **422**, names each bad row by its position (at most 50 are named) and makes nothing. Making an invite sends nothing; deliver each `link` yourself. Needs write on the workspace and on the survey.
 
-        **The same external reference again.** A survey has at most one invite per `externalReference`. When a row's reference already has an invite, that invite comes back unchanged and the row's other values are ignored; `created` says which rows this call made. The call answers **201** when it made at least one invite and **200** when every row already existed, also when two calls with the same reference arrive together. A revoked invite keeps its reference. A row without a reference always makes a new invite. No `Idempotency-Key` header is read.
+        **Link.** Every invite of the call belongs to the Link distribution `distributionId` names. A draft, active or paused Link of the survey takes invites, whoever its own address lets answer. A distribution that isn't a Link of this survey (a QR code, Social post or embed, or another survey's) answers **422**; an archived Link answers **409** `distribution_archived`.
+
+        **Breaking change after 6.3.** `distributionId` is required. In 6.3 the body had no such field and every invite belonged to the survey; a call without it now answers **400**. To make invites as before, send the ID of the survey's Survey link: the distribution with `isSurveyLink: true` in `GET /api/v3/surveys/{surveyId}/distributions`.
+
+        **The same external reference again.** A survey has at most one invite per `externalReference`, across all its Links. When a row's reference already has an invite on the same Link, that invite comes back unchanged and the row's other values are ignored; `created` says which rows this call made. When it has one on another Link, the row is refused with **422**. The call answers **201** when it made at least one invite and **200** when every row already existed, also when two calls with the same reference arrive together. A revoked invite keeps its reference. A row without a reference always makes a new invite. No `Idempotency-Key` header is read.
 
         **Survey.** Only link surveys take invites: an app survey answers **422**. A draft, in progress, paused or completed survey takes them; an archived one answers **409** `survey_archived`.
 
@@ -3668,6 +4510,7 @@ paths:
               oneOrder:
                 summary: One invite for one delivered order
                 value:
+                  distributionId: cldi1234567890123456789012
                   invites:
                     - externalReference: order-10442
                       embeddedData:
@@ -3734,6 +4577,7 @@ paths:
                     data:
                       - id: clin1234567890123456789012
                         surveyId: clsv1234567890123456789012
+                        distributionId: cldi1234567890123456789012
                         status: created
                         link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
                         externalReference: order-10442
@@ -3758,7 +4602,7 @@ paths:
         '403':
           $ref: '#/components/responses/V3Forbidden'
         '409':
-          description: Conflict — the survey is archived (`survey_archived`). Nothing was made.
+          description: Conflict — the survey is archived (`survey_archived`), or the Link is (`distribution_archived`). Nothing was made.
           headers:
             X-Request-Id:
               required: true
@@ -3834,6 +4678,7 @@ paths:
                     data:
                       id: clin1234567890123456789012
                       surveyId: clsv1234567890123456789012
+                      distributionId: cldi1234567890123456789012
                       status: completed
                       link: null
                       externalReference: order-10442
@@ -4157,6 +5002,7 @@ paths:
                         language: de
                         outcome: null
                         notShown: null
+                        distributionId: cldist1234567890123456789012
                         durationSeconds: 107.9
                         resolution:
                           labelPolicy: currentSurveyDefinition
@@ -4870,6 +5716,7 @@ paths:
                       language: de
                       outcome: null
                       notShown: null
+                      distributionId: cldist1234567890123456789012
                       durationSeconds: 8.2
                       resolution:
                         labelPolicy: currentSurveyDefinition
@@ -5013,6 +5860,7 @@ paths:
                       language: null
                       outcome: null
                       notShown: null
+                      distributionId: cldist1234567890123456789012
                       resolution:
                         labelPolicy: currentSurveyDefinition
                         labelsLanguage: null
@@ -10913,7 +11761,7 @@ paths:
       description: |
         Unlinks a workspace from the contact directory, which only clears the link (ADR 0063): the contacts, attribute keys and segments stay in the directory, and the workspace's surveys keep their segments, so linking the workspace again restores its contacts and targeting. Surveys paused with `targetedSurveys=pause` stay paused and scheduled ones lose their publish date, so resume or reschedule them. Unlinking a workspace the directory doesn't have changes nothing and answers **204**, so a retry is safe. A directory left with no workspace stays active; archive it with **POST …/archive**.
 
-        Once unlinked, the workspace can identify no one, so its in-progress or scheduled app surveys whose segment has filters reach nobody. While it has such surveys, say what happens to them with `targetedSurveys`: `pause` pauses them in the same write, `keep` leaves them as they are. `pause` answers **403** and changes nothing while one of them is a survey you can't change (an API key can't change a member's restricted survey); `keep` it, or have someone who can change it unlink. Without it the request answers **409** `contact_directory_workspace_has_targeted_surveys` and nothing changes; `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`, `hiddenCount`). Only surveys you could read anyway are named; a restricted survey you don't own (an API key never sees one) is counted in `hiddenCount` instead. **GET …/targeted-surveys** lists them beforehand.
+        Once unlinked, the workspace can identify no one, so its in-progress or scheduled app surveys whose segment has filters reach nobody. While it has such surveys, say what happens to them with `targetedSurveys`: `pause` pauses them in the same write, `keep` leaves them as they are. `pause` answers **403** and changes nothing while one of them is a survey you can't change (an API key can't change a member's restricted survey); `keep` it, or have someone who can change it unlink. Without it the request answers **409** `contact_directory_workspace_has_targeted_surveys` and nothing changes; `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`, `hiddenCount`). Only surveys you could read anyway are named; a restricted survey not shared with you (an API key never sees one) is counted in `hiddenCount` instead. **GET …/targeted-surveys** lists them beforehand.
 
         Needs the Contact directories permission (write) in the directory's organization, and manage on the workspace. An unknown or unreachable directory, a workspace you can't manage, and a workspace of another organization all answer **403**, as does an organization without Contacts on its plan. Takes no body.
       tags:
@@ -10992,7 +11840,7 @@ paths:
       description: |
         Lists, for each workspace linked to the contact directory, the surveys that would stop reaching anyone if that workspace were unlinked: app surveys, not archived, in progress or scheduled, whose segment (saved or their own) has at least one filter. Each workspace lists its first 100 such surveys by name and counts them all. Read it before **DELETE …/workspaces/{workspaceId}** to choose `pause` or `keep`.
 
-        Only surveys you could read anyway are listed: ones in a linked workspace you have read access to, and, of those, the ones survey visibility shows you (a restricted survey only to its owner and the organization's Owners and Managers; an API key never sees one). The others are counted, per workspace, in `hiddenCount`, never named.
+        Only surveys you could read anyway are listed: ones in a linked workspace you have read access to, and, of those, the ones survey visibility shows you (a restricted survey only to its owner, its collaborators and the organization's Owners and Managers; an API key never sees one). The others are counted, per workspace, in `hiddenCount`, never named.
 
         Needs the Contact directories permission (read) in the directory's organization. An unknown or unreachable directory answers **403**, as does an organization without Contacts on its plan. Takes no query parameters: any query parameter answers **400**.
       tags:
@@ -14767,7 +15615,7 @@ components:
 
             This is the shared error shape every v3 operation returns, so it lists what the API can emit today and nothing more — `INVALID_PARAM_CODES` in `app/api/v3/lib/response.ts` is the registry, and a code absent from it is dropped before the response is built. Categories for operations that do not exist yet are added with the code that emits them, not ahead of it.
 
-            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
+            `immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text` and `immutable_option_deletion` come from the published-survey lock: once a survey has left `draft` (`inProgress`, `paused` or `completed`; a scheduled survey is `paused`), question codes, form field codes (refused as `immutable_question_code`), answer codes, question types and option text in every language are locked, and an option, matrix row or matrix column that existed when the survey was published cannot be deleted. `name` points at the offending field (at the option list for a deletion) and `identifier` is the option id, or the element id when the option is not the subject. Adding questions and options is still allowed. `immutable_question_code` also covers a new `q<number>` at or below the saved maximum, including gaps. Omit the code for automatic assignment. An option text listed in the PATCH body's `unlockedOptionTexts` may change.
 
             `reused_option_text`: on a published survey, an option was given a text that another option of the same list has, or had before it was changed, in that language. Answers are stored as the text the respondent saw, so one answer would match both options. `name` points at the text and `identifier` is the option id.
 
@@ -14868,8 +15716,12 @@ components:
             - custom_css_plan_required
             - dashboard_access_plan_required
             - dashboards_plan_required
+            - distribution_archived
+            - distribution_has_responses
+            - distribution_slug_taken
             - forbidden
             - internal_server_error
+            - invalid_distribution_state
             - invalid_invite_state
             - invalid_workflow_state
             - member_attribute_key_in_use
@@ -14878,14 +15730,20 @@ components:
             - not_found
             - payload_too_large
             - popup_has_linked_creatives
+            - pretty_urls_not_available
             - projection_pending
             - segment_in_use
             - segment_title_taken
             - service_unavailable
+            - spam_protection_not_enabled
             - stored_survey_invalid
             - survey_archived
+            - survey_collaborator_limit_reached
+            - survey_collaborators_refused
             - survey_has_linked_creatives
+            - survey_link_not_removable
             - survey_not_workspace_visible
+            - survey_visibility_changed
             - too_many_requests
             - unprocessable_content
             - unsupported_media_type
@@ -15419,7 +16277,7 @@ components:
       enum:
         - restricted
         - workspace
-      description: '`restricted`: readable by the owner and the organisation''s owners and managers only. The owner''s access is conditional on their workspace access, level for level: they read the survey only while they can read the workspace, and edit it only while they can write to it — being the owner grants nothing the workspace does not. `workspace`: readable by everyone with access to the workspace — today''s behaviour.'
+      description: '`restricted`: readable by the owner, its collaborators and the organisation''s owners and managers only. The owner''s access is conditional on their workspace access, level for level: they read the survey only while they can read the workspace, and edit it only while they can write to it — being the owner grants nothing the workspace does not. `workspace`: readable by everyone with access to the workspace — today''s behaviour.'
     SurveyOwner:
       type: object
       description: 'The authorization owner — the person whose restricted surveys these are. Distinct from `creator`, which is attribution only and is never rewritten. Display only, like `creator`: no user id is exposed, because `access.via === "owner"` already answers "is this mine" and `filter[owner][in]=me` filters server-side. Ownership transfer can add an identifier later, additively. Durable source: `Survey.ownerId` in PostgreSQL, projected to `survey#owner@user`; the graph never holds ownership alone, so a rebuild from an empty graph restores it.'
@@ -15438,10 +16296,11 @@ components:
       properties:
         via:
           type: string
-          description: 'Why this caller can see the survey. Known values today: `workspace` (the survey is workspace-visible and the caller has workspace read — always the value for API keys), `owner` (restricted, the caller owns it), `organizationRole` (restricted, the caller reaches it only as an organisation owner or manager — the case that shows the admin banner). **Open set, deliberately not an enum**: named person and team sharing will add values, so clients treat an unknown string as "some other access path" and never branch exhaustively. Explanatory metadata, not authorization truth — the server re-authorises every call.'
+          description: 'Why this caller can see the survey. Known values today: `workspace` (the survey is workspace-visible and the caller has workspace read — always the value for API keys), `owner` (restricted, the caller owns it), `collaborator` (restricted, shared with the caller by name or through a team), `organizationRole` (restricted, the caller reaches it as an organisation owner or manager, also when it is shared with them — the case that shows the admin banner). **Open set, deliberately not an enum**, so clients treat an unknown string as "some other access path" and never branch exhaustively. Explanatory metadata, not authorization truth — the server re-authorises every call.'
           examples:
             - workspace
             - owner
+            - collaborator
             - organizationRole
         canManageVisibility:
           type: boolean
@@ -15486,6 +16345,8 @@ components:
             - responseCount
             - completedResponseCount
             - creator
+            - collaborators
+            - collaboratorPermission
           properties:
             id:
               type: string
@@ -15542,6 +16403,33 @@ components:
                 name:
                   type: string
               additionalProperties: false
+            collaborators:
+              type:
+                - object
+                - 'null'
+              description: 'Who a restricted survey is shared with, in short: the first three collaborators by name, teams first, and how many there are. `null` for a survey visible to the workspace. The whole list, with levels, is in `GET /api/v3/surveys/{surveyId}/visibility`.'
+              required:
+                - names
+                - total
+              properties:
+                names:
+                  type: array
+                  maxItems: 3
+                  items:
+                    type: string
+                total:
+                  type: integer
+                  minimum: 0
+              additionalProperties: false
+            collaboratorPermission:
+              type:
+                - string
+                - 'null'
+              enum:
+                - read
+                - write
+                - null
+              description: 'What this caller can do with a restricted survey shared with them (`access.via` is `collaborator`): the level in effect, which can be lower than their access to the workspace. `null` for every other survey. A rendering hint: every call is authorized again.'
         - $ref: '#/components/schemas/SurveyVisibilityFields'
     TranslatableTextMap:
       type: object
@@ -15643,7 +16531,10 @@ components:
           description: Element id, variable id, hidden field id, or — for `reserved` — the name of an Embedded Data field-catalog entry (`country`, `deviceType`, `utmSource`, …). Reserved names are checked for non-emptiness only, deliberately not against the catalog, so a survey authored against a newer catalog still parses on an older self-hosted deployment.
         meta:
           type: object
-          description: 'On a matrix row condition: `row`, the 0-based position of the row, and `rowId`, its id. The id is read first and wins when the two disagree, so the condition survives reordering; it must be a row of the matrix. Either may be sent alone: the other is filled in on write. Positions stay for the previous release, which reads them only.'
+          description: |
+            On a matrix row condition: `row`, the 0-based position of the row, and `rowId`, its id. The id is read first and wins when the two disagree, so the condition survives reordering; it must be a row of the matrix. Either may be sent alone: the other is filled in on write. Positions stay for the previous release, which reads them only.
+
+            On a condition about a `formFields` element: `fieldId`, the id of the one form field it reads. That field then takes the operators of an `openText` element of its `inputType`. Without it, the condition is about the whole form, which only takes `isSubmitted` and `isSkipped`.
           additionalProperties:
             type: string
       additionalProperties: false
@@ -15786,6 +16677,7 @@ components:
             - ranking
             - contactInfo
             - signature
+            - formFields
         headline:
           $ref: '#/components/schemas/TranslatableText'
         subheader:
@@ -15811,7 +16703,7 @@ components:
       type: string
       maxLength: 30
       pattern: ^[a-z][a-z0-9_]*$
-      description: Question code, the name the question carries in exports, webhooks and links. Optional. Starts with a lowercase letter, then lowercase letters, digits and `_`; no `__`, no trailing `_`, at most 30 characters. It must not be an SPSS reserved word (`all`, `and`, `by`, `eq`, `ge`, `gt`, `le`, `lt`, `ne`, `not`, `or`, `to`, `with`) or an export column name (`response_id`, `language`, `outcome`, ...), and must be unique among the survey's question codes, Embedded Data names and the Question IDs of other questions, ignoring case. CTA elements have no code.
+      description: Question code, the name the question carries in exports, webhooks and links. Optional. Starts with a lowercase letter, then lowercase letters, digits and `_`; no `__`, no trailing `_`, at most 30 characters. It must not be an SPSS reserved word (`all`, `and`, `by`, `eq`, `ge`, `gt`, `le`, `lt`, `ne`, `not`, `or`, `to`, `with`) or an export column name (`response_id`, `language`, `outcome`, ...), and must be unique among the survey's question codes, Embedded Data names and the Question IDs of other questions, ignoring case. CTA elements have no code. On a published survey, a newly assigned `q<number>` must exceed the highest question number saved for that survey, even across gaps and deletions. Leading zeroes do not change the number. Omit the code to keep an existing question's code or assign the next available number to a new one. The survey tracks numbers through 1000000000.
     SurveyCharLimit:
       type: object
       description: Optional `openText` character limit configuration.
@@ -16500,6 +17392,74 @@ components:
               description: Whether the respondent may type their name instead of drawing. The signature is stored as a single PNG image either way.
       unevaluatedProperties: false
       description: Signature element. The respondent draws their signature, or types their name when `allowTypedSignature` is on.
+    SurveyFieldCode:
+      type: string
+      maxLength: 40
+      pattern: ^[a-z][a-z0-9_]*$
+      description: 'Field code, the column name the field carries in exports and its key in webhooks and integrations. Optional: filled in on write from the question code and the field''s position (`q5_1`). Same format as a question code, at most 40 characters, and unique among the survey''s field codes, question codes, Embedded Data names, Question IDs and the export columns other questions derive, ignoring case. Locked once the survey is published.'
+    SurveyFormField:
+      type: object
+      description: One labelled text input inside a `formFields` element. Conditions name a field with the element's id in `value` and the field's id in `meta.fieldId`; recall tokens and link parameters name it by its path, `<element id>.<field id>`.
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9_-]+$
+          description: Stable field id, unique within the element. Answers are keyed by it. Generated when omitted on create and in an inserted block.
+        label:
+          $ref: '#/components/schemas/TranslatableText'
+        placeholder:
+          $ref: '#/components/schemas/TranslatableText'
+        required:
+          type: boolean
+          default: false
+        inputType:
+          type: string
+          enum:
+            - text
+            - email
+            - url
+            - number
+            - phone
+          default: text
+          description: Decides the keyboard, the built-in format check and which logic operators the field takes.
+        longAnswer:
+          type: boolean
+          description: Several lines instead of one. Only applies to `text` fields.
+        code:
+          $ref: '#/components/schemas/SurveyFieldCode'
+        validation:
+          allOf:
+            - $ref: '#/components/schemas/SurveyValidation'
+          description: The field's own rules, joined by its own `logic`. Takes the rules an `openText` element of the same `inputType` takes. The form is valid when every field is.
+      additionalProperties: false
+    SurveyFormFieldsElement:
+      allOf:
+        - $ref: '#/components/schemas/SurveyElementBase'
+        - type: object
+          required:
+            - fields
+          properties:
+            code:
+              $ref: '#/components/schemas/SurveyQuestionCode'
+            type:
+              type: string
+              enum:
+                - formFields
+            required:
+              type: boolean
+              description: 'Derived: `true` when any field is required. The server sets it from `fields` on every write, whatever the request sends.'
+            fields:
+              type: array
+              minItems: 1
+              maxItems: 20
+              description: The form fields, in the order the respondent sees them on one card. Each field's answer is stored, exported and read on its own.
+              items:
+                $ref: '#/components/schemas/SurveyFormField'
+      unevaluatedProperties: false
     SurveyElement:
       oneOf:
         - $ref: '#/components/schemas/SurveyOpenTextElement'
@@ -16520,6 +17480,7 @@ components:
         - $ref: '#/components/schemas/SurveyCsatElement'
         - $ref: '#/components/schemas/SurveyCesElement'
         - $ref: '#/components/schemas/SurveySignatureElement'
+        - $ref: '#/components/schemas/SurveyFormFieldsElement'
       discriminator:
         propertyName: type
         mapping:
@@ -16541,6 +17502,7 @@ components:
           csat: '#/components/schemas/SurveyCsatElement'
           ces: '#/components/schemas/SurveyCesElement'
           signature: '#/components/schemas/SurveySignatureElement'
+          formFields: '#/components/schemas/SurveyFormFieldsElement'
       description: |
         Survey element/question inside a block. Element ids are stable public identifiers used by
         logic, recall strings, response data, quotas, integrations, and analysis. `type` selects the
@@ -18347,7 +19309,7 @@ components:
           $ref: '#/components/schemas/AISurveyGenerationLocaleCode'
           description: |
             Preferred survey language. Session clients should send the logged-in user's language.
-            The generator writes the draft in the language of the prompt, detected among the dashboard locales plus this language, and uses this one only when the prompt language is ambiguous or not one of those. To get a draft in any other supported survey language, name it here or in `surveyLanguage`.
+            The generator detects the prompt language from the list in the response description plus this preferred language. If detection is ambiguous or the language is outside that set, the generator uses the preferred language. To require a language, set `surveyLanguage` instead.
         surveyLanguage:
           $ref: '#/components/schemas/AISurveyGenerationLocaleCode'
           description: |
@@ -18398,7 +19360,7 @@ components:
       properties:
         language:
           $ref: '#/components/schemas/AISurveyGenerationLocaleCode'
-          description: Survey language used for the AI-created survey content and create payload language maps. Always one of the dashboard locales (`de-DE`, `en-US`, `es-ES`, `fr-FR`, `hu-HU`, `ja-JP`, `nl-NL`, `pt-BR`, `pt-PT`, `ro-RO`, `ru-RU`, `sv-SE`, `tr-TR`, `zh-Hans-CN`, `zh-Hant-TW`) unless the request named another code in `language` or `surveyLanguage`, so existing callers never receive a code they did not ask for.
+          description: Survey language used for the AI-created survey content and create payload language maps. Automatic detection returns one of `de-DE`, `en-US`, `es-ES`, `fr-FR`, `hu-HU`, `ja-JP`, `nl-NL`, `pt-BR`, `pt-PT`, `ro-RO`, `ru-RU`, `sv-SE`, `tr-TR`, `zh-Hans-CN`, or `zh-Hant-TW` unless the request named another code in `language` or `surveyLanguage`, so existing callers never receive a code they did not ask for.
         payload:
           allOf:
             - $ref: '#/components/schemas/CreateSurveyRequest'
@@ -19076,6 +20038,81 @@ components:
           format: date-time
           description: |
             Optimistic-concurrency precondition: the survey's `updatedAt` from your last read. If the survey changed since, the write is rejected with **409**.
+    SurveyCollaboratorPermission:
+      type: string
+      enum:
+        - read
+        - write
+      description: '`read`: view the survey, its responses and its results. `write`: also edit, archive and delete the survey. Neither may change the survey''s visibility or its collaborators. A collaborator never gets more than their access to the workspace: a team is capped by that team''s own workspace access, a person added by name by theirs.'
+    SurveyCollaborator:
+      description: A team or person the survey is shared with, and the level they have.
+      oneOf:
+        - type: object
+          required:
+            - type
+            - id
+            - name
+            - memberCount
+            - workspaceAccess
+            - permission
+            - effectivePermission
+          properties:
+            type:
+              type: string
+              const: team
+            id:
+              type: string
+            name:
+              type: string
+            memberCount:
+              type: integer
+              minimum: 0
+              description: People in the team. The team counts as one collaborator.
+            workspaceAccess:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The highest level this team's access to the workspace allows.
+            permission:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The level that was chosen. Kept while a lower workspace access caps it.
+            effectivePermission:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: 'The level in effect: `permission`, capped by `workspaceAccess`.'
+          additionalProperties: false
+        - type: object
+          required:
+            - type
+            - id
+            - name
+            - email
+            - workspaceAccess
+            - permission
+            - effectivePermission
+          properties:
+            type:
+              type: string
+              const: user
+            id:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+            workspaceAccess:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The highest level this person's access to the workspace allows.
+            permission:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The level that was chosen. Kept while a lower workspace access caps it.
+            effectivePermission:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: 'The level in effect: `permission`, capped by `workspaceAccess`.'
+          additionalProperties: false
     SurveyVisibilityBlocker:
       type: object
       description: |-
@@ -19112,7 +20149,7 @@ components:
         memberCount:
           type: integer
           minimum: 0
-          description: People other than the owner and the organisation's owners/managers who can see the survey now (if workspace-visible) or would gain access (if restricted).
+          description: People other than the owner, the stored collaborators and the organisation's owners/managers who can see the survey now (if workspace-visible) or would gain access (if restricted).
         responseCount:
           type: integer
           minimum: 0
@@ -19130,9 +20167,20 @@ components:
         - $ref: '#/components/schemas/SurveyVisibilityFields'
         - type: object
           required:
+            - callerIsOwner
+            - collaborators
             - blockers
             - impact
           properties:
+            callerIsOwner:
+              type: boolean
+              description: Whether **this caller** owns the survey, whatever its visibility. `access.via` answers `workspace` for everyone while the survey is workspace-visible, its owner included.
+            collaborators:
+              type: array
+              maxItems: 100
+              items:
+                $ref: '#/components/schemas/SurveyCollaborator'
+              description: Everyone the survey is shared with, teams first, each group by name. Listed whatever the visibility; they take effect while the survey is `restricted`.
             blockers:
               type: array
               items:
@@ -19150,17 +20198,37 @@ components:
               anyOf:
                 - $ref: '#/components/schemas/SurveyVisibility'
                 - type: 'null'
-              description: The value a `POST` stored that the graph has not yet acknowledged. While non-null the survey is restricted for everyone but the owner (for as long as they keep the workspace access the action needs — read to view, write to edit) and the organisation's owners and managers, whichever value is pending — `visibility` reads `restricted`. Always `null` for a survey just created or copied whose visibility has not been changed yet — its stored value is in effect at once. `"restricted"` means the restriction is already enforced and only the graph is catching up; `"workspace"` means the grant is not yet in effect. `null` normally. Clears when the outbox delivers (within 60 seconds, or the deployment fails closed), or when a later `POST` cancels or supersedes it.
+              description: The value a `POST` stored that the graph has not yet acknowledged. While non-null the survey is restricted for everyone but the owner (for as long as they keep the workspace access the action needs — read to view, write to edit) and the organisation's owners and managers, whichever value is pending — `visibility` reads `restricted`, and its collaborators are locked out until the graph has caught up. Always `null` for a survey just created or copied whose visibility has not been changed yet — its stored value is in effect at once. `"restricted"` means the restriction is already enforced and only the graph is catching up; `"workspace"` means the grant is not yet in effect. `null` normally. Clears when the outbox delivers (within 60 seconds, or the deployment fails closed), or when a later `POST` cancels or supersedes it.
             version:
               type: integer
               minimum: 0
-              description: 'Monotonic per survey; incremented by every accepted `POST`, including cancellations. Projection work is fenced on it: a projector holding an older version never writes. `0` for a survey whose visibility was never changed through this endpoint.'
+              description: 'Monotonic per survey; incremented by every accepted `POST`, including cancellations and a new list of collaborators. Send it as `expectedVersion`. Projection work is fenced on it: a projector holding an older version never writes. `0` for a survey whose visibility was never changed through this endpoint.'
             allowedTargets:
               type: array
               items:
                 $ref: '#/components/schemas/SurveyVisibility'
               uniqueItems: true
               description: Values a `POST …/visibility` by this caller would act on right now. Never the enforced value — **except** when a different value is pending, in which case the enforced value is listed because requesting it cancels the pending change. Never `restricted` while `blockers[]` is non-empty or `owner` is `null`. Empty when nothing would happen. Drives the row menu and the editor control.
+    SurveyCollaboratorInput:
+      type: object
+      description: One team or person to share the survey with.
+      required:
+        - type
+        - id
+        - permission
+      properties:
+        type:
+          type: string
+          enum:
+            - team
+            - user
+        id:
+          type: string
+          format: cuid2
+          description: The team's or user's identifier. It must have access to the survey's workspace and must not be the survey's owner.
+        permission:
+          $ref: '#/components/schemas/SurveyCollaboratorPermission'
+      additionalProperties: false
     SurveyVisibilityChangeRequest:
       type: object
       required:
@@ -19168,6 +20236,19 @@ components:
       properties:
         visibility:
           $ref: '#/components/schemas/SurveyVisibility'
+        collaborators:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/SurveyCollaboratorInput'
+          description: The complete list of teams and people the survey is shared with. It replaces the stored list; `[]` removes everyone, and leaving it out keeps the list as it is. At most 100, a team counting as one (**422** `survey_collaborator_limit_reached`). An entry listed twice is a **400**. Collaborators are stored whatever the visibility and take effect while the survey is `restricted`.
+        expectedVersion:
+          type: integer
+          minimum: 0
+          description: The `version` the caller read from `GET …/visibility`. Required with `collaborators`, optional without. When the survey has another version by now, nothing is saved and the answer is **409** `survey_visibility_changed`.
+      dependentRequired:
+        collaborators:
+          - expectedVersion
       additionalProperties: false
     SurveyVisibilityActor:
       type: object
@@ -19241,6 +20322,318 @@ components:
                   items:
                     $ref: '#/components/schemas/SurveyVisibilityBlocker'
                   description: The same list `GET …/visibility` returns as `blockers[]`.
+    SurveyCollaboratorCandidate:
+      description: A team or person the survey can be shared with.
+      oneOf:
+        - type: object
+          required:
+            - type
+            - id
+            - name
+            - memberCount
+            - workspaceAccess
+          properties:
+            type:
+              type: string
+              const: team
+            id:
+              type: string
+            name:
+              type: string
+            memberCount:
+              type: integer
+              minimum: 0
+              description: People in the team. The team counts as one collaborator.
+            workspaceAccess:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The highest level this team's access to the workspace allows.
+          additionalProperties: false
+        - type: object
+          required:
+            - type
+            - id
+            - name
+            - email
+            - workspaceAccess
+            - isSurveyOwner
+          properties:
+            type:
+              type: string
+              const: user
+            id:
+              type: string
+            name:
+              type: string
+            email:
+              type: string
+            workspaceAccess:
+              allOf:
+                - $ref: '#/components/schemas/SurveyCollaboratorPermission'
+              description: The highest level this person's access to the workspace allows.
+            isSurveyOwner:
+              type: boolean
+              description: The survey's owner is listed, but has access already and can't be added.
+          additionalProperties: false
+    DistributionStatus:
+      type: string
+      enum:
+        - draft
+        - active
+        - paused
+        - archived
+      description: |
+        Only an `active` distribution's link takes responses. A `draft` link shows the survey as not open yet; a `paused` one shows it as paused, and an `archived` one says the link is no longer in use.
+
+        Moves: publish (`draft` → `active`), pause (`active` → `paused`), resume (`paused` → `active`), archive (`active` or `paused` → `archived`) and unarchive (`archived` → `paused`). A draft is deleted, not archived. The survey's own status still wins: a paused or completed survey stops every distribution.
+    DistributionType:
+      type: string
+      enum:
+        - link
+        - qr_code
+        - social_post
+        - website_embed
+        - email_embed
+      description: The kind of distribution. Every kind has its own link, `/s/{id}`. Only a `link` holds survey invites and can be set to take answers only from people with an invite. The type can't change after create.
+    DistributionAccess:
+      type: string
+      enum:
+        - anyone
+        - invite_only
+      description: 'Who may answer through the distribution''s own link: `anyone` with the link, or `invite_only`, where the link itself takes no responses and only the Link''s invite links do. `invite_only` is for a `link` distribution only.'
+    DistributionRecaptcha:
+      type: object
+      description: Spam protection with reCAPTCHA v3 on this distribution's link. Turning it on needs spam protection on the organization's plan and reCAPTCHA keys on the instance (**403** `spam_protection_not_enabled`).
+      required:
+        - enabled
+        - threshold
+      properties:
+        enabled:
+          type: boolean
+        threshold:
+          type: number
+          minimum: 0.1
+          maximum: 0.9
+          description: Responses scoring below it are refused. In steps of 0.1 (**422** otherwise).
+      additionalProperties: false
+    DistributionShareCard:
+      type: object
+      description: How the distribution's link looks when it is shared (its link preview). `title` and `description` are maps keyed by the survey's language codes, like the survey's own text; a key that isn't one of the survey's languages answers **422**, and the default language's key is required whenever a map is sent. A field left out falls back to the survey's name and description.
+      properties:
+        title:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 200
+          description: The preview's title per language code, at most 200 characters each.
+        description:
+          type: object
+          additionalProperties:
+            type: string
+            maxLength: 500
+          description: The preview's description per language code, at most 500 characters each.
+        ogImage:
+          type: string
+          maxLength: 2048
+          description: The preview's image, an `http(s)` URL or a `/storage/` path of an uploaded file.
+      additionalProperties: false
+      examples:
+        - title:
+            en-US: Tell us about your visit
+          description:
+            en-US: Two minutes, five questions.
+    DistributionStats:
+      type: object
+      description: The distribution's numbers since it was made. The Survey link's also count displays, responses and invites stored before distributions existed, and any that name no distribution.
+      required:
+        - opens
+        - responses
+        - completedResponses
+        - completionRate
+        - invites
+      properties:
+        opens:
+          type: integer
+          minimum: 0
+          description: How many times the survey was shown through this distribution (displays).
+        responses:
+          type: integer
+          minimum: 0
+          description: Responses started through this distribution, finished or not.
+        completedResponses:
+          type: integer
+          minimum: 0
+          description: Responses finished through this distribution.
+        completionRate:
+          type: number
+          minimum: 0
+          description: '`completedResponses` as a percentage of `opens`, rounded to two decimals; `0` with no opens. It can pass 100 when responses arrive without a display, as from an older embed.'
+        invites:
+          type: integer
+          minimum: 0
+          description: Survey invites on this distribution, whatever their status. Only a Link holds invites; deleting it deletes them, so this is how many go with it.
+      additionalProperties: false
+    Distribution:
+      type: object
+      description: |
+        One way a link survey is shared, with its own link, settings and numbers. Every link survey has one Survey link (`isSurveyLink`), made with the survey: it keeps the address `/s/{surveyId}`, can be renamed, changed and paused, and can never be archived or deleted.
+
+        A PIN is never returned: `hasPin` says whether one is set.
+      required:
+        - id
+        - surveyId
+        - name
+        - type
+        - status
+        - isSurveyLink
+        - link
+        - access
+        - hasPin
+        - isVerifyEmailEnabled
+        - recaptcha
+        - shareCard
+        - slug
+        - stats
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        surveyId:
+          type: string
+          format: cuid2
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/DistributionType'
+        status:
+          $ref: '#/components/schemas/DistributionStatus'
+        isSurveyLink:
+          type: boolean
+          description: Whether this is the survey's Survey link.
+        link:
+          type: string
+          format: uri
+          description: The distribution's address, `<public domain>/s/<id>`; the Survey link's is `<public domain>/s/<surveyId>`. Built each time it is returned, never stored. Append link parameters (`lang`, `source`, UTM values) as an ordinary query string yourself.
+        access:
+          $ref: '#/components/schemas/DistributionAccess'
+        hasPin:
+          type: boolean
+          description: Whether the link asks for a PIN. Invite links skip it.
+        isVerifyEmailEnabled:
+          type: boolean
+          description: Whether the link asks for an email address and sends a verification link first. Invite links skip it.
+        recaptcha:
+          anyOf:
+            - $ref: '#/components/schemas/DistributionRecaptcha'
+            - type: 'null'
+        shareCard:
+          $ref: '#/components/schemas/DistributionShareCard'
+        slug:
+          type:
+            - string
+            - 'null'
+          description: The pretty URL, `<public domain>/p/<slug>`, of a `link` distribution. Self-hosted instances only.
+        stats:
+          $ref: '#/components/schemas/DistributionStats'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      additionalProperties: false
+    CountedListMeta:
+      allOf:
+        - $ref: '#/components/schemas/ListPaginationMeta'
+        - type: object
+          required:
+            - totalCount
+          properties:
+            totalCount:
+              type:
+                - integer
+                - 'null'
+              minimum: 0
+              description: Total number of items matching the current filters (and search) across all pages. `null` when the request did not ask for it — see the operation's `includeTotalCount` parameter, whose default differs per collection.
+      unevaluatedProperties: false
+      description: A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
+    CreateDistributionRequest:
+      type: object
+      description: |
+        A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, the survey's own share card, no pretty URL.
+      required:
+        - name
+        - type
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Shown in the app's list. Not blank; at most 100 characters.
+        type:
+          $ref: '#/components/schemas/DistributionType'
+        access:
+          $ref: '#/components/schemas/DistributionAccess'
+        pin:
+          type:
+            - string
+            - 'null'
+          pattern: ^[0-9]{4}$
+          description: A four-digit PIN the link asks for, or `null` for none.
+        isVerifyEmailEnabled:
+          type: boolean
+        recaptcha:
+          anyOf:
+            - $ref: '#/components/schemas/DistributionRecaptcha'
+            - type: 'null'
+        shareCard:
+          $ref: '#/components/schemas/DistributionShareCard'
+        slug:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 100
+          pattern: ^[a-z0-9-]+$
+          description: 'A pretty URL for a `link` distribution: lowercase letters, digits and hyphens, unique on the instance (**409** `distribution_slug_taken`). Self-hosted instances only (**403** `pretty_urls_not_available`).'
+      additionalProperties: false
+    PatchDistributionRequest:
+      type: object
+      description: 'What to change; a field left out stays as it is, and `shareCard` is replaced as a whole. Changes to an active distribution apply to its link at once. The type and the status don''t change here: the status moves through the publish, pause, resume, archive and unarchive actions.'
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        access:
+          $ref: '#/components/schemas/DistributionAccess'
+        pin:
+          type:
+            - string
+            - 'null'
+          pattern: ^[0-9]{4}$
+        isVerifyEmailEnabled:
+          type: boolean
+        recaptcha:
+          anyOf:
+            - $ref: '#/components/schemas/DistributionRecaptcha'
+            - type: 'null'
+        shareCard:
+          $ref: '#/components/schemas/DistributionShareCard'
+        slug:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 100
+          pattern: ^[a-z0-9-]+$
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: 'Optimistic-concurrency precondition: the distribution''s `updatedAt` from your last read. The change is applied only if the distribution hasn''t changed since; otherwise nothing is written and the request answers **409** `conflict`. Omit it to apply the change to the distribution as it is stored when the request runs.'
+      additionalProperties: false
     SurveyInviteStatus:
       type: string
       enum:
@@ -19251,7 +20644,7 @@ components:
         - expired
         - revoked
       description: |
-        Read from the invite's timestamps; when several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
+        Stored with the invite and changed together with the timestamp that changes it, except `expired`, which is read from `expiresAt`: a `created`, `opened` or `started` invite whose expiry has passed is `expired`. When several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
     SurveyInviteEmbeddedData:
       type: object
       description: |
@@ -19269,6 +20662,7 @@ components:
       required:
         - id
         - surveyId
+        - distributionId
         - status
         - link
         - externalReference
@@ -19290,6 +20684,10 @@ components:
         surveyId:
           type: string
           format: cuid2
+        distributionId:
+          type: string
+          format: cuid2
+          description: The Link distribution of the survey the invite belongs to. An invite made before distributions belongs to the survey's Survey link.
         status:
           $ref: '#/components/schemas/SurveyInviteStatus'
         link:
@@ -19364,21 +20762,6 @@ components:
         - $ref: '#/components/schemas/SurveyInviteBase'
       unevaluatedProperties: false
       description: 'A survey invite: one entry to a link survey that is answered once, made for one recipient and one occasion. Making it sends nothing; the caller delivers `link` itself. Never carries the token''s hash or the workspace. There is no `responseId`.'
-    CountedListMeta:
-      allOf:
-        - $ref: '#/components/schemas/ListPaginationMeta'
-        - type: object
-          required:
-            - totalCount
-          properties:
-            totalCount:
-              type:
-                - integer
-                - 'null'
-              minimum: 0
-              description: Total number of items matching the current filters (and search) across all pages. `null` when the request did not ask for it — see the operation's `includeTotalCount` parameter, whose default differs per collection.
-      unevaluatedProperties: false
-      description: A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
     SurveyInviteContact:
       description: 'The contact the invite''s response is tied to, named by exactly one of its ID, email or user ID. Email and user ID are looked up in the workspace''s contact directory. Needs the contacts licence: a call in which any row names a contact answers **403** without it.'
       oneOf:
@@ -19434,9 +20817,14 @@ components:
 
         **Limits.** At most **1,000** rows (**422** over it; 100 over MCP). The body is at most **8 MB** (**413** over it), and that limit binds first: 1,000 rows with 16 KB of Embedded Data each are about 16 MB, so send rows that large in smaller batches.
       required:
+        - distributionId
         - invites
       additionalProperties: false
       properties:
+        distributionId:
+          type: string
+          format: cuid2
+          description: 'The Link distribution of the survey every invite of the call belongs to. A draft, active or paused Link takes invites. A QR code, Social post or embed, an archived Link, and another survey''s distribution are refused: **422** for a distribution that isn''t a Link of this survey, **409** `distribution_archived` for an archived one.'
         invites:
           type: array
           minItems: 1
@@ -19590,6 +20978,7 @@ components:
             - ranking
             - contactInfo
             - signature
+            - formFields
           description: The element's type in the current survey definition. Matches the `type` of the corresponding `SurveyElement`.
         elementLabel:
           type: string
@@ -19985,6 +21374,48 @@ components:
                 additionalProperties: false
       unevaluatedProperties: false
       description: Composite answer whose value is a set of labelled sub-fields. Covers `address` and `contactInfo`. Stored as a positional array of strings, which is why every slot is reported.
+    ResponseAnswerFormFields:
+      allOf:
+        - $ref: '#/components/schemas/ResponseAnswerBase'
+        - type: object
+          required:
+            - fields
+          properties:
+            elementType:
+              type: string
+              enum:
+                - formFields
+            fields:
+              type: array
+              description: 'One entry per form field the respondent filled in, in the order of the current definition. A field left empty has no entry, as it has none in the stored map. Values under a field id the element no longer has come last, with `match: unmatched`.'
+              items:
+                type: object
+                required:
+                  - fieldId
+                  - fieldCode
+                  - fieldLabel
+                  - valueText
+                  - match
+                properties:
+                  fieldId:
+                    type: string
+                    description: 'The stored key, verbatim: the form field''s id. Rebuild the stored value as an object of `fieldId` to `valueText`.'
+                  fieldCode:
+                    type:
+                      - string
+                      - 'null'
+                    description: The field code, the name of the field's export column and webhook key. `null` when the field has none or no longer exists.
+                  fieldLabel:
+                    type: string
+                    description: Field label in the resolved language. Falls back to `fieldId` when the field no longer exists.
+                  valueText:
+                    type: string
+                    description: The submitted text, verbatim, including for a `number` field.
+                  match:
+                    $ref: '#/components/schemas/ResponseValueMatch'
+                additionalProperties: false
+      unevaluatedProperties: false
+      description: Answer to a `formFields` element. Stored as an object keyed by form field id, so reordering or relabelling a field never moves an answer. `match` is `exact` or `unmatched`.
     ResponseAnswer:
       oneOf:
         - $ref: '#/components/schemas/ResponseAnswerText'
@@ -19997,6 +21428,7 @@ components:
         - $ref: '#/components/schemas/ResponseAnswerBooking'
         - $ref: '#/components/schemas/ResponseAnswerMatrix'
         - $ref: '#/components/schemas/ResponseAnswerComposite'
+        - $ref: '#/components/schemas/ResponseAnswerFormFields'
       discriminator:
         propertyName: elementType
         mapping:
@@ -20018,12 +21450,13 @@ components:
           matrix: '#/components/schemas/ResponseAnswerMatrix'
           address: '#/components/schemas/ResponseAnswerComposite'
           contactInfo: '#/components/schemas/ResponseAnswerComposite'
+          formFields: '#/components/schemas/ResponseAnswerFormFields'
       description: |
         One answer, carrying the element's id, its label, its type and its value. `elementType` selects the shape: switch on it rather than probing for which value field is present.
 
         Answers are a **typed array**, not a map keyed by element id, because a consumer holding only a response would otherwise see bare ids and have to fetch the survey and join to learn what was asked — a join that is easy to get wrong and that agent clients cannot make cheaply. The array also separates answers from hidden fields and variables, which the stored representation mixes into one flat map. Non-answer data lives in `embeddedData[]`.
 
-        Several element types share a value shape and therefore a schema — the four numeric scales, the four choice styles, the two composites. All eighteen element types are covered.
+        Several element types share a value shape and therefore a schema — the four numeric scales, the four choice styles, the two composites. All nineteen element types are covered.
 
         Only elements the respondent actually reached appear here. Data whose element has since been deleted appears in `unresolved[]` instead.
     ResponseEmbeddedDatum:
@@ -20187,6 +21620,7 @@ components:
         - language
         - outcome
         - notShown
+        - distributionId
         - resolution
         - answers
         - embeddedData
@@ -20249,6 +21683,13 @@ components:
             - $ref: '#/components/schemas/ResponseNotShown'
             - type: 'null'
           description: 'What the respondent was not shown, as the survey recorded it while they answered. `null` when unknown: responses from before the record existed, or from an older cached survey. Read-only: only the survey writes it.'
+        distributionId:
+          readOnly: true
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: The distribution of the survey this response came through. A link survey's response stored without one, from before distributions or from a client that sent none, came through the survey's Survey link and carries its ID. `null` for an app survey. Read the distribution with `GET /api/v3/surveys/{surveyId}/distributions/{distributionId}`.
         durationSeconds:
           readOnly: true
           type: number
@@ -21287,7 +22728,7 @@ components:
           minLength: 1
           maxLength: 512
           description: |
-            Variable path holding the address: `payload.<path>`, `steps.<stepId>.<path>` or `response.<name>` (a question's answer, an Embedded Data field or a built-in value of the response). Segments `__proto__`, `prototype` and `constructor` are refused.
+            Variable path holding the address: `payload.<path>`, `steps.<stepId>.<path>` or `response.<name>` (a question's answer, a form field as `response.<questionId>.<fieldId>`, an Embedded Data field or a built-in value of the response). Segments `__proto__`, `prototype` and `constructor` are refused.
           example: payload.customer.email
       additionalProperties: false
     WorkflowSendEmailActionConfig:
@@ -21530,15 +22971,19 @@ components:
       description: |-
         Create survey invite action. Runs the invites API's create operation with one row, so every rule of `POST /surveys/{surveyId}/invites` holds. Text settings take Variables (`#recall:<path>/fallback:<text>#`), filled in when the step runs. Only `surveyId` is required.
 
-        Enabling (**422** `workflow_not_executable`) needs a survey of this workspace that is a link survey, not archived and visible to the whole workspace; Embedded Data rows for fields the survey declares and an invite can set (not locked, reserved or computed); prefills of questions the survey has; a picked expiry date that has not passed; the contacts licence when a contact is set; and Variables that exist at this step. A draft, paused or completed survey doesn't stop enabling.
+        Enabling (**422** `workflow_not_executable`) needs a survey of this workspace that is a link survey, not archived and visible to the whole workspace; one of its Links that isn't archived; Embedded Data rows for fields the survey declares and an invite can set (not locked, reserved or computed); prefills of questions the survey has; a picked expiry date that has not passed; the contacts licence when a contact is set; and Variables that exist at this step. A draft, paused or completed survey doesn't stop enabling.
 
-        At run time the operation checks again, and any refusal fails the step and the run without a retry, naming the field or the Variable, never the value: a field removed or locked since, an archived survey, a contact that isn't found (unless `onContactNotFound` is `createWithoutContact`), a lapsed contacts licence, an external reference that fills in empty or invalid (1 to 255 characters), an expiry that is not later than now or a bare date, Embedded Data over 16 KB, or a finished link over 2 KB. A Test run makes no invite: it runs the checks, looks the contact up and hands later steps a placeholder link, `<public domain>/i/TEST-RUN`.
+        At run time the operation checks again, and any refusal fails the step and the run without a retry, naming the field or the Variable, never the value: a field removed or locked since, an archived survey or Link, a contact that isn't found (unless `onContactNotFound` is `createWithoutContact`), a lapsed contacts licence, an external reference that fills in empty or invalid (1 to 255 characters), an expiry that is not later than now or a bare date, Embedded Data over 16 KB, or a finished link over 2 KB. A Test run makes no invite: it runs the checks, looks the contact up and hands later steps a placeholder link, `<public domain>/i/TEST-RUN`.
       required:
         - surveyId
       properties:
         surveyId:
           type: string
           description: A link survey of this workflow's workspace, picked from a list; never a Variable. Empty in a draft.
+        distributionId:
+          type: string
+          default: ''
+          description: The survey's Link the invite belongs to (a distribution of type `link`), picked from a list; never a Variable. Empty in a draft. A step saved before distributions has none and makes its invites on the survey's Survey link.
         embeddedData:
           type: array
           maxItems: 100
@@ -21730,7 +23175,7 @@ components:
       additionalProperties: false
     WorkflowDataRef:
       type: object
-      description: 'Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose first segment says where the value comes from: `payload.<path>` (Webhook trigger payload), `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request''s answer) or `response.<name>` (on a Response completed run: a question''s answer, an Embedded Data field, or a built-in value of the response: `responseId`, `surveyId`, `responseLink`, `contactId`, `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`, `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info fields; timestamps are in UTC, the duration is a number, `contactId` needs the contacts licence, and a survey''s own field with a built-in name wins), or `schedule.scheduledAt` and `schedule.date` (on a Schedule run: the scheduled time with the trigger zone''s offset, and that day''s date in the zone). Saving any other path is refused with **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a list resolve as missing. A workflow saved before these rules may still return an older path.'
+      description: 'Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose first segment says where the value comes from: `payload.<path>` (Webhook trigger payload), `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request''s answer) or `response.<name>` (on a Response completed run: a question''s answer, one field of a Form fields question as `response.<questionId>.<fieldId>`, an Embedded Data field, or a built-in value of the response: `responseId`, `surveyId`, `responseLink`, `contactId`, `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`, `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info fields; timestamps are in UTC, the duration is a number, `contactId` needs the contacts licence, and a survey''s own field with a built-in name wins), or `schedule.scheduledAt` and `schedule.date` (on a Schedule run: the scheduled time with the trigger zone''s offset, and that day''s date in the zone). Saving any other path is refused with **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a list resolve as missing. A workflow saved before these rules may still return an older path.'
       required:
         - path
       properties:
@@ -22964,6 +24409,9 @@ components:
                   - create_invite_survey_not_link
                   - create_invite_survey_archived
                   - create_invite_survey_restricted
+                  - create_invite_distribution_missing
+                  - create_invite_distribution_unknown
+                  - create_invite_distribution_archived
                   - create_invite_field_unknown
                   - create_invite_field_locked
                   - create_invite_prefill_question_unknown
@@ -27726,7 +29174,7 @@ components:
     ContactDirectoryWorkspaceTargetedSurveys:
       type: object
       additionalProperties: false
-      description: 'One linked workspace''s surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can''t read elsewhere (in a workspace you have no read access to, or a restricted survey you don''t own) is never listed or named; it is only counted, in `hiddenCount`.'
+      description: 'One linked workspace''s surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can''t read elsewhere (in a workspace you have no read access to, or a restricted survey not shared with you) is never listed or named; it is only counted, in `hiddenCount`.'
       required:
         - workspaceId
         - surveys
@@ -27749,7 +29197,7 @@ components:
         hiddenCount:
           type: integer
           minimum: 0
-          description: 'How many of them you can''t read, so they are counted but never listed: surveys of a workspace you have no read access to, or restricted surveys you don''t own. Always 0 for an organization Owner or Manager.'
+          description: 'How many of them you can''t read, so they are counted but never listed: surveys of a workspace you have no read access to, or restricted surveys not shared with you. Always 0 for an organization Owner or Manager.'
     ContactDirectoryTargetedSurveys:
       type: object
       additionalProperties: false
@@ -29774,7 +31222,7 @@ components:
                 - id: clcr1234567890123456789012
                   name: Feedback tab
     V3VisibilityForbidden:
-      description: 'Forbidden, one of two codes. `forbidden`: the caller cannot see the survey, **or** sees it but may not change its visibility — workspace members without ownership, team-level managers, and every API key — with the same body as any unreadable survey. `visibility_not_enabled`: the organisation lacks the RBAC / access-control entitlement, or the deployment''s readiness marker for survey visibility is not set; this answer does not depend on the survey.'
+      description: 'Forbidden, one of two codes. `forbidden`: the caller cannot see the survey, **or** sees it but may not change its visibility — workspace members without ownership, collaborators whatever their level, team-level managers, and every API key — with the same body as any unreadable survey. `visibility_not_enabled`: the organisation lacks the RBAC / access-control entitlement, or the deployment''s readiness marker for survey visibility is not set; this answer does not depend on the survey.'
       headers:
         X-Request-Id:
           required: true
@@ -29809,7 +31257,7 @@ components:
                 code: visibility_not_enabled
                 requestId: req_01j8z4
     V3VisibilityBlocked:
-      description: Conflict — `restricted` was requested while outbound connections depend on the survey. Remove or re-point them, then retry. `details.blockers` matches `blockers[]` from the `GET`.
+      description: 'Conflict, one of two codes; nothing was saved. `visibility_blocked_by_connections`: `restricted` was requested while outbound connections depend on the survey. Remove or re-point them, then retry; `details.blockers` matches `blockers[]` from the `GET`. `survey_visibility_changed`: the survey''s visibility or collaborators changed since the `expectedVersion` was read. Read the state again and decide on top of it; `details.currentVersion` is the stored version.'
       headers:
         X-Request-Id:
           required: true
@@ -29825,23 +31273,38 @@ components:
       content:
         application/problem+json:
           schema:
-            $ref: '#/components/schemas/VisibilityBlockedProblem'
-          example:
-            title: Conflict
-            status: 409
-            detail: Make this survey visible to the workspace to keep using it in 2 connections, or remove them before restricting it.
-            code: visibility_blocked_by_connections
-            requestId: req_01j8z5
-            details:
-              blockers:
-                - type: webhook
-                  id: clwh1234567890123456789012
-                  name: Zapier — new responses
-                - type: workflow
-                  id: clwf1234567890123456789012
-                  name: 'Notify #product on completion'
+            anyOf:
+              - $ref: '#/components/schemas/VisibilityBlockedProblem'
+              - $ref: '#/components/schemas/Problem'
+          examples:
+            blockedByConnections:
+              summary: Connections still use the survey
+              value:
+                title: Conflict
+                status: 409
+                detail: Make this survey visible to the workspace to keep using it in 2 connections, or remove them before restricting it.
+                code: visibility_blocked_by_connections
+                requestId: req_01j8z5
+                details:
+                  blockers:
+                    - type: webhook
+                      id: clwh1234567890123456789012
+                      name: Zapier — new responses
+                    - type: workflow
+                      id: clwf1234567890123456789012
+                      name: 'Notify #product on completion'
+            changedSinceRead:
+              summary: Someone else saved first
+              value:
+                title: Conflict
+                status: 409
+                detail: Someone else changed who can see this survey. Read its visibility again, then repeat your change.
+                code: survey_visibility_changed
+                requestId: req_01j8z8
+                details:
+                  currentVersion: 4
     V3VisibilityNotAllowed:
-      description: 'Unprocessable — `restricted` was requested on a survey with no owner (`owner: null`). Restricted means "the owner and the organisation''s administrators"; with no owner it would mean administrators only, which is not a state the product offers. Duplicate the survey to get a restricted copy you own.'
+      description: 'Unprocessable, one of three codes; nothing was saved. `visibility_change_not_allowed`: `restricted` was requested on a survey with no owner (`owner: null`). Restricted means the owner, the people the owner shares it with and the organisation''s administrators; without an owner it is not a state the product offers. Duplicate the survey to get a restricted copy you own. `survey_collaborator_limit_reached`: more collaborators than `details.limit`. `survey_collaborators_refused`: `invalid_params` names the entries without access to the survey''s workspace, unknown ids included, or the survey''s owner.'
       headers:
         X-Request-Id:
           required: true
@@ -29858,14 +31321,38 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-          example:
-            title: Unprocessable Content
-            status: 422
-            detail: This survey has no author and can't be restricted. Duplicate it to get a restricted copy you own.
-            code: visibility_change_not_allowed
-            requestId: req_01j8z6
+          examples:
+            noOwner:
+              summary: The survey has no owner
+              value:
+                title: Unprocessable Content
+                status: 422
+                detail: This survey has no author and can't be restricted. Duplicate it to get a restricted copy you own.
+                code: visibility_change_not_allowed
+                requestId: req_01j8z6
+            tooManyCollaborators:
+              summary: More than 100 collaborators
+              value:
+                title: Unprocessable Content
+                status: 422
+                detail: A survey can have at most 100 collaborators. A team counts as one.
+                code: survey_collaborator_limit_reached
+                requestId: req_01j8z9
+                details:
+                  limit: 100
+            collaboratorsRefused:
+              summary: A team without access to the workspace
+              value:
+                title: Unprocessable Content
+                status: 422
+                detail: Collaborators must be teams or people with access to the survey's workspace, other than its owner
+                code: survey_collaborators_refused
+                requestId: req_01j8za
+                invalid_params:
+                  - name: collaborators.1.id
+                    reason: This team or person has no access to the survey's workspace
     V3ProjectionPending:
-      description: 'Service Unavailable — only for a **grant** (`restricted → workspace`): the flag and a new `version` were stored, but the graph did not acknowledge the projection within the request. The survey stays restricted meanwhile (fail closed); the change is queued durably and lands within 60 seconds or the deployment fails closed. `GET …/visibility` shows `pending: "workspace"`. Retrying the `POST` is safe: it re-attempts the projection and answers **200** only when the graph holds this exact version. A `POST` for `restricted` cancels the pending grant. A restriction never answers 503 — it is enforced the moment it is stored. Chosen over **202 Accepted** so the pending state stays an exception, not the normal path every client must poll.'
+      description: 'Service Unavailable — only for a **grant** (`restricted → workspace`, a new collaborator, or one raised to Write): the change and a new `version` were stored, but the graph did not acknowledge the projection within the request. The survey stays restricted meanwhile, and closed to its collaborators (fail closed); the change is queued durably and lands within 60 seconds or the deployment fails closed. `GET …/visibility` shows `pending`. Retrying the `POST` without `collaborators` is safe: it re-attempts the projection and answers **200** only when the graph holds this exact version. A `POST` for `restricted` cancels a pending `workspace` grant. It keeps collaborators: to undo a new one, send the earlier list with the current `version`. A restriction that adds nobody is enforced the moment it is stored and answers 200; only repeating it while its collaborators still wait can answer 503. Chosen over **202 Accepted** so the pending state stays an exception, not the normal path every client must poll.'
       headers:
         Retry-After:
           schema:
@@ -29892,6 +31379,34 @@ components:
             detail: The visibility change is queued but not yet enforced. Re-read the survey's visibility.
             code: projection_pending
             requestId: req_01j8z7
+    V3InvalidDistributionState:
+      description: 'Conflict — the distribution can''t make this move or be deleted. `code` says why: `invalid_distribution_state` (its status doesn''t allow the move; `details.status` is its status and `details.action` the move), `survey_link_not_removable` (the Survey link is never archived or deleted) or `distribution_has_responses` (a distribution with responses can''t be deleted; archive or pause it). Nothing was written.'
+      headers:
+        X-Request-Id:
+          required: true
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          required: true
+          schema:
+            type: string
+            enum:
+              - private, no-store
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Conflict
+            status: 409
+            detail: A draft can't be paused. Publish it first.
+            code: invalid_distribution_state
+            requestId: req_123
+            details:
+              status: draft
+              action: pause
     V3InvalidInviteState:
       description: Conflict — the invite's status doesn't allow this change (`invalid_invite_state`). `details.status` is the invite's status and `details.field` what can't change (`embeddedData`, `expiresAt`, `revoke` or `delete`). Nothing was written.
       headers:
@@ -30600,6 +32115,14 @@ components:
       schema:
         type: string
       description: Opaque cursor returned as `meta.nextCursor` from the previous page. Omit on the first request.
+    DistributionIdPath:
+      in: path
+      name: distributionId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Distribution identifier. A distribution of another survey, and an id that does not exist, answer **403** like a survey the caller can't see.
     CreatedAtGteQuery:
       in: query
       name: filter[createdAt][gte]

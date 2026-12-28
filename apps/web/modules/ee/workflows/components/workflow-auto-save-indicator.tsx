@@ -58,7 +58,7 @@ export const WorkflowAutoSaveIndicator = () => {
   }
 
   useEffect(() => {
-    if (!lastSavedAt) return;
+    if (!lastSavedAt) return undefined;
     const timer = setTimeout(() => setShowSaved(false), SAVED_FLASH_MS);
     return () => clearTimeout(timer);
   }, [lastSavedAt]);

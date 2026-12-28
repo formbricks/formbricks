@@ -121,7 +121,9 @@ describe("sendTelemetryEvents", () => {
     // A rejected update is a failure, not a send: the timestamp stays put so the next run retries.
     expect(mockCacheService.set).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ message: "Usage update endpoint responded with status 503" }),
+      expect.objectContaining({
+        error: { errName: "Error", errStack: expect.not.stringContaining("status 503") },
+      }),
       "Failed to send usage update to the license server - applying 1h cooldown"
     );
     expect(mockCacheService.del).toHaveBeenCalledWith(["telemetry_lock"]);

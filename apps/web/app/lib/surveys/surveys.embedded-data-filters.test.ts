@@ -61,11 +61,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Variables", label: "score", id: "var_score" },
+            elementType: { type: OptionsType.VARIABLES, label: "score", id: "var_score" },
             filterType: { filterValue: "Is less than", filterComboBoxValue: "5" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -83,19 +83,19 @@ describe("surveys", () => {
           responseStatuses: [],
           filter: [
             {
-              elementType: { type: "Hidden Fields", label: "is_pro", id: "is_pro" },
+              elementType: { type: OptionsType.HIDDEN_FIELDS, label: "is_pro", id: "is_pro" },
               filterType: { filterValue: "Equals", filterComboBoxValue: "true" },
             },
             {
-              elementType: { type: "Hidden Fields", label: "signup_date", id: "signup_date" },
+              elementType: { type: OptionsType.HIDDEN_FIELDS, label: "signup_date", id: "signup_date" },
               filterType: { filterValue: "Is before", filterComboBoxValue: "2026-01-01" },
             },
             {
-              elementType: { type: "Variables", label: "score", id: "var_score" },
+              elementType: { type: OptionsType.VARIABLES, label: "score", id: "var_score" },
               filterType: { filterValue: "Is less than", filterComboBoxValue: "abc" },
             },
           ],
-        } as Parameters<typeof getFormattedFilters>[1],
+        },
         {} as Parameters<typeof getFormattedFilters>[2]
       );
 
@@ -200,11 +200,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Hidden Fields", label: "plan", id: "plan" },
+            elementType: { type: OptionsType.HIDDEN_FIELDS, label: "plan", id: "plan" },
             filterType: { filterValue: "Is not set", filterComboBoxValue: undefined },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -221,7 +221,7 @@ describe("surveys", () => {
         filter: [
           {
             elementType: {
-              type: "Elements",
+              type: OptionsType.ELEMENTS,
               label: "NPS",
               id: "npsQ",
               elementType: TSurveyElementTypeEnum.NPS,
@@ -229,11 +229,11 @@ describe("surveys", () => {
             filterType: { filterValue: "Is more than", filterComboBoxValue: "7" },
           },
           {
-            elementType: { type: "Tags", label: "Tag 1", id: "tag1" },
+            elementType: { type: OptionsType.TAGS, label: "Tag 1", id: "tag1" },
             filterType: { filterValue: undefined, filterComboBoxValue: "Applied" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(survey, selectedFilter, dateRange);
 
@@ -248,11 +248,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Meta", label: "url", id: "url" },
+            elementType: { type: OptionsType.META, label: "url", id: "url" },
             filterType: { filterValue: "Contains", filterComboBoxValue: "example.com" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(survey, selectedFilter, dateRange);
 
@@ -276,11 +276,11 @@ describe("surveys", () => {
           responseStatuses: [],
           filter: [
             {
-              elementType: { type: "Meta", label: "url", id: "url" },
+              elementType: { type: OptionsType.META, label: "url", id: "url" },
               filterType: { filterValue, filterComboBoxValue: expected.value },
             },
           ],
-        } as SelectedFilterValue;
+        };
 
         const result = getFormattedFilters(survey, selectedFilter, dateRange);
         expect(result.reserved?.url).toEqual(expected);
@@ -292,11 +292,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Meta", label: "url", id: "url" },
+            elementType: { type: OptionsType.META, label: "url", id: "url" },
             filterType: { filterValue: "Contains", filterComboBoxValue: "" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(survey, selectedFilter, dateRange);
 
@@ -308,11 +308,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Meta", label: "url", id: "url" },
+            elementType: { type: OptionsType.META, label: "url", id: "url" },
             filterType: { filterValue: "Contains", filterComboBoxValue: "   " },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(survey, selectedFilter, dateRange);
 
@@ -325,11 +325,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Meta", label: "source", id: "source" },
+            elementType: { type: OptionsType.META, label: "source", id: "source" },
             filterType: { filterValue: "Equals", filterComboBoxValue: ["google"] },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(survey, selectedFilter, dateRange);
 
@@ -341,15 +341,15 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Meta", label: "url", id: "url" },
+            elementType: { type: OptionsType.META, label: "url", id: "url" },
             filterType: { filterValue: "Contains", filterComboBoxValue: "formbricks.com" },
           },
           {
-            elementType: { type: "Meta", label: "source", id: "source" },
+            elementType: { type: OptionsType.META, label: "source", id: "source" },
             filterType: { filterValue: "Equals", filterComboBoxValue: ["newsletter"] },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(survey, selectedFilter, dateRange);
 
@@ -366,11 +366,11 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Quotas", label: "Quota 1", id: "quota1" },
+            elementType: { type: OptionsType.QUOTAS, label: "Quota 1", id: "quota1" },
             filterType: { filterValue: undefined, filterComboBoxValue },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,
@@ -386,15 +386,15 @@ describe("surveys", () => {
         responseStatuses: [],
         filter: [
           {
-            elementType: { type: "Quotas", label: "Quota 1", id: "quota1" },
+            elementType: { type: OptionsType.QUOTAS, label: "Quota 1", id: "quota1" },
             filterType: { filterValue: undefined, filterComboBoxValue: "Screened in" },
           },
           {
-            elementType: { type: "Quotas", label: "Quota 2", id: "quota2" },
+            elementType: { type: OptionsType.QUOTAS, label: "Quota 2", id: "quota2" },
             filterType: { filterValue: undefined, filterComboBoxValue: "Not in quota" },
           },
         ],
-      } as SelectedFilterValue;
+      };
 
       const result = getFormattedFilters(
         survey,

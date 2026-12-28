@@ -161,8 +161,8 @@ describe("registerSurveyTools", () => {
         { id: "b2", name: "Two", elements: [] },
       ],
     };
-    vi.mocked(getV3Survey).mockImplementation(async () =>
-      successResponse(fullSurvey, { requestId: "req_tool" })
+    vi.mocked(getV3Survey).mockImplementation(() =>
+      Promise.resolve(successResponse(fullSurvey, { requestId: "req_tool" }))
     );
     const handler = tools.get("get_survey")!.handler;
     const surveyId = "clxx1234567890123456789012";
@@ -182,8 +182,10 @@ describe("registerSurveyTools", () => {
       requestId: "req_tool",
     });
     // A filtered survey is still redacted for a caller without Segments and Contact attributes: Read.
-    vi.mocked(getV3Survey).mockImplementation(async () =>
-      successResponse({ ...fullSurvey, targeting: { filters: [] } }, { requestId: "req_tool" })
+    vi.mocked(getV3Survey).mockImplementation(() =>
+      Promise.resolve(
+        successResponse({ ...fullSurvey, targeting: { filters: [] } }, { requestId: "req_tool" })
+      )
     );
     const redacted = await handler({ surveyId, blockIds: ["b1"] }, { http: { authInfo } });
     expect(redacted.structuredContent.data).not.toHaveProperty("targeting");

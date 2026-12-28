@@ -12,6 +12,7 @@ import {
   TSurveyConsentElement,
   TSurveyContactInfoElement,
   TSurveyElement,
+  TSurveyFormFieldsElement,
   TSurveyMatrixElement,
   TSurveyMultipleChoiceElement,
   TSurveyOpenTextElement,
@@ -119,6 +120,13 @@ export const validationRules = {
       languages.length > 1
       ? isLabelValidForAllLanguages(element.placeholder, languages)
       : true;
+  },
+  formFields: (element: TSurveyFormFieldsElement, languages: TSurveyLanguage[]) => {
+    return element.fields.every(
+      (field) =>
+        isLabelValidForAllLanguages(field.label, languages) &&
+        isOptionalLabelValid(field.placeholder, languages)
+    );
   },
   multipleChoiceMulti: (element: TSurveyMultipleChoiceElement, languages: TSurveyLanguage[]) => {
     return handleI18nCheckForMultipleChoice(element, languages);
@@ -294,6 +302,7 @@ export const NUMBERED_COLLECTION_LABEL_KEYS: Record<string, string> = {
   rows: "common.row_n",
   columns: "common.column_n",
   choices: "common.choice_n",
+  fields: "common.form_field_n",
 };
 
 // Element fields whose schema name is not what the author sees in the editor. A function with literal
@@ -390,4 +399,5 @@ export const getValidateIdErrorMessage = (error: TValidateIdError, t: TFunction)
     case TValidateIdErrorCode.NotSafeIdentifier:
       return t("workspace.surveys.edit.validate_id_not_safe_identifier");
   }
+  throw new Error("Unhandled ID validation error", { cause: error.code satisfies never });
 };

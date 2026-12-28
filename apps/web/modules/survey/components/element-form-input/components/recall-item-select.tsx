@@ -12,16 +12,13 @@ import {
   Rows3Icon,
   SmilePlusIcon,
   StarIcon,
+  TextCursorInputIcon,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  RESERVED_FIELD_CATALOG,
-  getSurveyEmbeddedFields,
-  listMidSurveyReservedEntries,
-  listReadableFields,
-} from "@formbricks/types/embedded-data-resolver";
-import { TSurveyElementId } from "@formbricks/types/surveys/elements";
+import { getSurveyEmbeddedFields, listReadableFields } from "@formbricks/types/embedded-data-resolver";
+import { TSurveyElementId, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getRecallItemDisplayLabel } from "@/lib/utils/recall-item-display-label";
@@ -30,7 +27,10 @@ import {
   getReservedFieldIcon,
   getReservedFieldLabel,
 } from "@/modules/embedded-data/lib/field-display";
-import { isRecallExcludedElementType } from "@/modules/survey/components/element-form-input/utils";
+import {
+  isRecallExcludedElementType,
+  listRecallPickerReservedEntries,
+} from "@/modules/survey/components/element-form-input/utils";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import {
   DropdownMenu,
@@ -42,6 +42,7 @@ import { Input } from "@/modules/ui/components/input";
 
 export const elementIconMapping = {
   openText: MessageSquareTextIcon,
+  formFields: TextCursorInputIcon,
   multipleChoiceSingle: Rows3Icon,
   multipleChoiceMulti: ListIcon,
   rating: StarIcon,
@@ -155,16 +156,18 @@ export const RecallItemSelect = ({
   );
 
   /**
-   * Reserved fields (ENG-1840). `listMidSurveyReservedEntries` applies both gates: it drops
+   * Reserved fields (ENG-1840). `listRecallPickerReservedEntries` applies both gates: it drops
    * server-derived entries — recall renders while the respondent is still answering, so `country` or
    * `durationSeconds` could only ever render as their fallback text — and it drops any entry this
    * survey already declares under the same name, which would otherwise show twice with no way to
-   * tell the rows apart. Labels come from `getReservedFieldLabel` (ENG-1853), the same helper the
-   * response table and the response filter use, so this picker offers `URL` where they show `URL`
-   * rather than the `Url` a title-case of the catalog name produces.
+   * tell the rows apart. On an ending it also offers Response ID (ENG-6864), which the renderer
+   * resolves from the id the server acknowledged, or the fallback while it has none. Labels come
+   * from `getReservedFieldLabel` (ENG-1853), the same helper the response table and the response
+   * filter use, so this picker offers `URL` where they show `URL` rather than the `Url` a title-case
+   * of the catalog name produces.
    */
   const reservedRecallItems: TRecallOption[] = useMemo(() => {
-    const entries = listMidSurveyReservedEntries(RESERVED_FIELD_CATALOG, [
+    const entries = listRecallPickerReservedEntries(localSurvey, elementId, [
       ...embeddedFieldEntries.map(({ key }) => key),
       // Element ids shadow reserved entries too: an element answered under the id `country` writes
       // `responseData.country`, which the merged value map spreads over the reserved projection.
@@ -179,7 +182,7 @@ export const RecallItemSelect = ({
         type: "reserved" as const,
         icon: getReservedFieldIcon(entry.name),
       }));
-  }, [embeddedFieldEntries, elements, recallItemIds, t]);
+  }, [localSurvey, elementId, embeddedFieldEntries, elements, recallItemIds, t]);
 
   const surveyElementRecallItems: TRecallOption[] = useMemo(() => {
     const isWelcomeCard = elementId === "start";
@@ -195,12 +198,21 @@ export const RecallItemSelect = ({
         const notAllowed = isRecallExcludedElementType(element);
         return !recallItemIds.includes(element.id) && !notAllowed && element.id !== elementId && idx > index;
       })
-      .map((element) => ({
-        id: element.id,
-        label: element.headline[selectedLanguageCode],
-        type: "element" as const,
-        icon: elementIconMapping[element.type as keyof typeof elementIconMapping] ?? null,
-      }));
+      .flatMap((element): TRecallOption[] => {
+        const icon = elementIconMapping[element.type as keyof typeof elementIconMapping] ?? null;
+        if (element.type !== TSurveyElementTypeEnum.FormFields) {
+          return [{ id: element.id, label: element.headline[selectedLanguageCode], type: "element", icon }];
+        }
+        // A form is recalled one field at a time. A field without a label yet has no `@Label` to show.
+        return element.fields
+          .map((field) => ({
+            id: toFormFieldPath(element.id, field.id),
+            label: field.label[selectedLanguageCode] ?? "",
+            type: "element" as const,
+            icon,
+          }))
+          .filter(({ id, label }) => getTextContent(label).trim() !== "" && !recallItemIds.includes(id));
+      });
   }, [elementId, elements, recallItemIds, selectedLanguageCode]);
 
   /**

@@ -50,7 +50,7 @@ const seed = async () => {
   const { workspaceId } = await createWorkspaceWithContactDirectory(organization.id, "ENG-3722 workspace");
   const workspace = { id: workspaceId };
   const survey = await prisma.survey.create({
-    data: { name: "ENG-3722 survey", workspaceId: workspace.id, status: "inProgress" },
+    data: { name: "ENG-3722 survey", type: "link", workspaceId: workspace.id, status: "inProgress" },
   });
   // Empty logic matches every response, so the only way this quota goes unscreened is if evaluation
   // never runs. Counting partial submissions lets an unfinished create be screened.
@@ -78,9 +78,13 @@ const seed = async () => {
 };
 
 const expectLinkedAndScreened = async (responseId: string, contactId: string, quotaId: string) => {
+  // A link survey's response made through the API is stored under its Survey link (ADR 0113).
   await expect(
-    prisma.response.findUnique({ where: { id: responseId }, select: { contactId: true } })
-  ).resolves.toEqual({ contactId });
+    prisma.response.findUnique({
+      where: { id: responseId },
+      select: { contactId: true, distribution: { select: { isSurveyLink: true } } },
+    })
+  ).resolves.toEqual({ contactId, distribution: { isSurveyLink: true } });
   await expect(
     prisma.responseQuotaLink.findUnique({ where: { responseId_quotaId: { responseId, quotaId } } })
   ).resolves.toMatchObject({ status: "screenedIn" });

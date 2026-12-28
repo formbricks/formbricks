@@ -161,7 +161,7 @@ describe("organization-billing", () => {
       expect(mocks.prismaOrganizationBillingUpdate).toHaveBeenCalled();
       expect(mocks.capturePostHogEvent).not.toHaveBeenCalled();
       expect(mocks.loggerError).toHaveBeenCalledWith(
-        { error: expect.any(Error), organizationId: "org_1" },
+        { errName: "Error", errStack: expect.any(String), organizationId: "org_1" },
         "Failed to emit subscription lifecycle event to PostHog"
       );
     });

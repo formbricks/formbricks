@@ -29,6 +29,26 @@ describe("createLogicRenderer: actions and fallback", () => {
     conditions: [{ id: createId(), leftOperand: onElement("score"), operator: "isSubmitted" }],
   };
 
+  test.each([
+    [{ objective: "sendEmail" }, "Unhandled logic action"],
+    [
+      { objective: "calculate", operator: "power", value: { type: "static", value: 2 } },
+      "Unhandled calculation operator",
+    ],
+    [
+      { objective: "calculate", operator: "assign", value: { type: "response", value: "score" } },
+      "Unhandled logic operand",
+    ],
+  ] as const)("refuses to export unsupported logic %j", (input, error) => {
+    const action = {
+      id: createId(),
+      variableId: VARIABLE_ID,
+      ...input,
+    } as unknown as TSurveyBlockLogicAction;
+    const block = blockWith([{ conditions: always, actions: [action] }]);
+    expect(() => render(block)).toThrow(error);
+  });
+
   // ENG-7437: the options by their labels in the default language, or the value as typed.
   test("states a Pre-select answer with its options' labels, or its value", () => {
     expect(

@@ -1,5 +1,6 @@
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { parseFormFieldPath } from "@formbricks/types/surveys/form-fields";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { extractIds } from "@/lib/utils/recall";
 import { getBlockCodeIssueKey } from "@/modules/survey/editor/lib/element-codes";
@@ -88,7 +89,10 @@ const getCandidateIds = (value: object): readonly string[] => {
   const cached = candidateIdsCache.get(value);
   if (cached) return cached;
   const ids = [...getNestedStrings(value)].flatMap((text) =>
-    text.includes("#recall:") ? extractIds(text) : [text]
+    text.includes("#recall:")
+      ? // A recalled form field (`<element id>.<field id>`) shows its form's label.
+        extractIds(text).map((id) => parseFormFieldPath(id)?.elementId ?? id)
+      : [text]
   );
   candidateIdsCache.set(value, ids);
   return ids;

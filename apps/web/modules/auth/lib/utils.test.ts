@@ -95,7 +95,7 @@ describe("Auth Utils", () => {
 
       // Should log warning with correct signature (Pino format: object first, then message)
       expect(mockLogger.warn).toHaveBeenCalledWith(
-        { error: expect.any(Error) },
+        { error: { errName: "Error", errStack: expect.not.stringContaining("Invalid salt version") } },
         "Secret verification failed due to invalid hash format"
       );
 

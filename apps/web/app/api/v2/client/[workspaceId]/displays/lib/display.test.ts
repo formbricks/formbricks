@@ -13,6 +13,14 @@ import { TDisplayCreateInputV2 } from "../types/display";
 import { doesContactExistInWorkspace } from "./contact";
 import { createDisplay } from "./display";
 
+// The distribution check reads the database; its behaviour is covered by the client write integration tests
+// (`distribution.integration.test.ts`). Here every write goes through no distribution.
+vi.mock("@/modules/distributions/lib/write-distribution", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/distributions/lib/write-distribution")>()),
+  checkWriteDistribution: vi.fn(() => Promise.resolve({ refused: false, distribution: null })),
+  checkStoredResponseDistribution: vi.fn(() => Promise.resolve({ refused: false, distribution: null })),
+}));
+
 vi.mock("@/lib/utils/validate", () => ({
   validateInputs: vi.fn((inputs: [unknown, unknown][]) =>
     inputs.map((input: [unknown, unknown]) => input[0])
@@ -60,6 +68,8 @@ const mockDisplay = {
   surveyId,
   responseId: null,
   creativeId: null,
+  distributionId: null,
+  source: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -70,6 +80,8 @@ const mockDisplayWithoutContact = {
   surveyId,
   responseId: null,
   creativeId: null,
+  distributionId: null,
+  source: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -120,7 +132,7 @@ describe("createDisplay", () => {
     expect(doesContactExistInWorkspace).toHaveBeenCalledWith(contactId, workspaceId);
     expect(prisma.survey.findUnique).toHaveBeenCalledWith({
       where: { id: surveyId, workspaceId },
-      select: { status: true },
+      select: { status: true, type: true },
     });
 
     resolveContactLookup(true);
@@ -218,7 +230,7 @@ describe("createDisplay", () => {
     expect(doesContactExistInWorkspace).toHaveBeenCalledWith(contactId, workspaceId);
     expect(prisma.survey.findUnique).toHaveBeenCalledWith({
       where: { id: surveyId, workspaceId },
-      select: { status: true },
+      select: { status: true, type: true },
     });
     expect(prisma.display.create).not.toHaveBeenCalled();
   });

@@ -4,6 +4,7 @@ import { createCacheKey } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
 import { RATE_LIMITING_DISABLED } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { runRateLimitScript } from "./redis-script";
 import type { TRateLimitConfig } from "./types/rate-limit";
 
@@ -73,7 +74,10 @@ export const acquireInFlightSlot = async (
     );
     return acquired === 1 ? { allowed: true, slot: { key, member, released: false } } : { allowed: false };
   } catch (error) {
-    logger.error({ error, namespace: config.namespace }, "In-flight limit check failed; allowing");
+    logger.error(
+      { err: loggableError(error), namespace: config.namespace },
+      "In-flight limit check failed; allowing"
+    );
     return { allowed: true };
   }
 };
@@ -89,6 +93,9 @@ export const releaseInFlightSlot = async (slot: TInFlightSlot): Promise<void> =>
       await cache.runRedisOperation((client) => client.zRem(slot.key, slot.member));
     }
   } catch (error) {
-    logger.warn({ error }, "In-flight slot release failed; it frees itself when its lease runs out");
+    logger.warn(
+      { err: loggableError(error) },
+      "In-flight slot release failed; it frees itself when its lease runs out"
+    );
   }
 };

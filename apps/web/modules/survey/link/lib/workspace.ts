@@ -8,6 +8,7 @@ import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TOrganizationBilling } from "@formbricks/types/organizations";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { brandKitLookWithCssSelect, withDefaultKitLook } from "@/modules/brand-kits/lib/kit-look";
 import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
@@ -108,13 +109,13 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
         workspace: {
           id: workspace.id,
           name: workspace.name,
-          styling: brandKit.styling,
-          logo: brandKit.logo,
+          styling: brandKit.styling as TWorkspaceStyling,
+          logo: brandKit.logo as TLogo | null,
           logoPlacement: brandKit.logoPlacement,
           linkSurveyBranding: workspace.organization.linkSurveyBranding,
           customHeadScripts: workspace.customHeadScripts,
         },
-        customCss: brandKit.customCss ?? null,
+        customCss: (brandKit.customCss as TCustomCssStored | null) ?? null,
         organizationId: workspace.organizationId,
         organizationBilling: {
           stripeCustomerId: workspace.organization.billing.stripeCustomerId,
@@ -122,7 +123,7 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
           usageCycleAnchor: workspace.organization.billing.usageCycleAnchor,
           ...(workspace.organization.billing.stripe === null
             ? {}
-            : { stripe: workspace.organization.billing.stripe }),
+            : { stripe: workspace.organization.billing.stripe as TOrganizationBilling["stripe"] }),
         },
         brandKitImages: {
           faviconUrl: brandKit.faviconUrl,
@@ -172,7 +173,7 @@ export const getWorkspaceById = reactCache(
       return { ...withDefaultKitLook(workspace), linkSurveyBranding: organization.linkSurveyBranding };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
-        logger.error(error, "Error fetching workspace by id");
+        logger.error({ err: loggableError(error) }, "Error fetching workspace by id");
         throw new DatabaseError(error.message);
       }
       throw error;

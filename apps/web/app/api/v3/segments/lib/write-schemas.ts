@@ -91,7 +91,7 @@ const unrecognizedKeysMessage = (keys: string[]): string => {
  * recursive shape can't be rebuilt strict; so the request's tree is parsed with it, then compared with
  * what it kept, and each stripped key answers 400 `unrecognized_keys` at its object's path.
  */
-const strictFilterTree = <TSchema extends z.ZodType<TBaseFilters>>(schema: TSchema) =>
+const strictFilterTree = (schema: z.ZodType<TBaseFilters>) =>
   z.unknown().transform((raw, ctx): TBaseFilters => {
     const result = schema.safeParse(raw);
     if (!result.success) {

@@ -13,7 +13,8 @@ import { TContactCreateRequest, TContactResponse } from "@/modules/ee/contacts/t
 
 /** A refusal of the shared create, in the error shapes this route has always answered with. */
 const toApiError = (refusal: TDirectoryContactWriteRefusal): ApiErrorResponseV2 => {
-  switch (refusal.reason) {
+  const { reason } = refusal;
+  switch (reason) {
     case "identity_required":
       return {
         type: "bad_request",
@@ -43,6 +44,7 @@ const toApiError = (refusal: TDirectoryContactWriteRefusal): ApiErrorResponseV2 
     case "stale":
       return { type: "internal_server_error", details: [{ field: "contact", issue: refusal.reason }] };
   }
+  throw new Error("Unhandled contact write refusal", { cause: reason satisfies never });
 };
 
 /**

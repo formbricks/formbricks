@@ -2,6 +2,7 @@ import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { TOrganizationBilling } from "@formbricks/types/organizations";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 export const getOrganizationBillingByWorkspaceId = reactCache(
   async (workspaceId: string): Promise<TOrganizationBilling | null> => {
@@ -39,7 +40,7 @@ export const getOrganizationBillingByWorkspaceId = reactCache(
           : { stripe: organization.billing.stripe as TOrganizationBilling["stripe"] }),
       };
     } catch (error) {
-      logger.error(error, "Failed to get organization billing by workspace ID");
+      logger.error(loggableError(error), "Failed to get organization billing by workspace ID");
       return null;
     }
   }

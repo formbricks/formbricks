@@ -64,7 +64,7 @@ export async function recheckLicenseOperation({
   const development = checkDevelopmentLicense({ fresh: true });
   if (development) {
     const { active, status } = await development;
-    return successResponse<TLicenseCheckResource>({ active, status }, { requestId });
+    return successResponse({ active, status } satisfies TLicenseCheckResource, { requestId });
   }
 
   // Clears the main license cache but keeps the previous result for the grace period, so a license
@@ -79,7 +79,9 @@ export async function recheckLicenseOperation({
     // like the regular check's, so a later unreachable check still reports the refusal.
     const refusal = await handleLicenseRejection(error);
     if (refusal) {
-      return successResponse<TLicenseCheckResource>({ active: false, status: refusal }, { requestId });
+      return successResponse({ active: false, status: refusal } satisfies TLicenseCheckResource, {
+        requestId,
+      });
     }
     throw error;
   }
@@ -94,8 +96,8 @@ export async function recheckLicenseOperation({
   );
 
   const licenseState = await computeFreshLicenseState(freshLicense);
-  return successResponse<TLicenseCheckResource>(
-    { active: licenseState.active, status: licenseState.status },
+  return successResponse(
+    { active: licenseState.active, status: licenseState.status } satisfies TLicenseCheckResource,
     { requestId }
   );
 }

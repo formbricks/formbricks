@@ -39,7 +39,7 @@ const ToolbarSearch = ({
   }
 
   useEffect(() => {
-    if (isSameSearch(text, value)) return;
+    if (isSameSearch(text, value)) return undefined;
     const timeout = setTimeout(() => onChange(text), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only a change of the typed text schedules a write

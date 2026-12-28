@@ -84,9 +84,19 @@ describe("assembleDocumentDraft: texts", () => {
     expect(checkImportDraft(document)).toEqual([]);
   });
 
+  test("keeps a translation supplied only for a question's subheader", async () => {
+    const { document } = await assemble(
+      [entry("R1", { subheader: new Map([["de-DE", "Mehrere Antworten möglich"]]) })],
+      { languages: BILINGUAL }
+    );
+
+    expect(elementsOf(document)[0].subheader).toEqual({ "en-US": "", "de-DE": "Mehrere Antworten möglich" });
+  });
+
   test("keeps at most the languages a survey can hold", async () => {
     const codes = Array.from({ length: 52 }, (_, index) => `x${index}`);
-    const { document } = await assemble([entry("R2")], { languages: languagesOf(...codes) });
+    const headline = new Map(codes.map((code) => [code, `Question in ${code}`]));
+    const { document } = await assemble([entry("R2", { headline })], { languages: languagesOf(...codes) });
 
     expect(document.languages).toHaveLength(50);
     expect(document.languages.at(-1)?.code).toBe("x49");
@@ -261,6 +271,61 @@ describe("assembleDocumentDraft: elements", () => {
       firstName: { show: false },
     });
     expect(checkImportDraft(document)).toEqual([]);
+  });
+
+  test("a form of the file's own fields keeps every label, with the input type each names", async () => {
+    const field = (english: string, german: string, name: TDocumentPlannedOption["field"]) => ({
+      ...option(english, { german }),
+      field: name,
+    });
+    const { document } = await assemble(
+      [
+        entry("R1", {
+          kind: "formFields",
+          label: "org",
+          required: true,
+          headline: text("Your organization", "Ihre Organisation"),
+          options: [
+            field("Organization name", "Name der Organisation", "text"),
+            field("Website", "Webseite", "url"),
+            // Not an input type: a text field.
+            field("City", "Stadt", "city"),
+          ],
+        }),
+      ],
+      { languages: BILINGUAL }
+    );
+
+    expect(elementByCode(document, "org")).toMatchObject({
+      type: "formFields",
+      fields: [
+        {
+          label: { "en-US": "Organization name", "de-DE": "Name der Organisation" },
+          inputType: "text",
+          required: true,
+          code: "org_1",
+        },
+        { label: { "en-US": "Website" }, inputType: "url", code: "org_2" },
+        { label: { "en-US": "City" }, inputType: "text", code: "org_3" },
+      ],
+    });
+    expect(checkImportDraft(document)).toEqual([]);
+  });
+
+  test("a form of more than 20 fields keeps the first 20 and names the rest in the report", async () => {
+    const options = Array.from({ length: 20 }, (_, index) => option(`Field ${String(index + 1)}`));
+    options.push(option("Field 21", { german: "Feld 21" }));
+    const { document, issues } = await assemble(
+      [entry("R1", { kind: "formFields", label: "long", options })],
+      { languages: BILINGUAL }
+    );
+    expect(document.languages.map(({ code }) => code)).toEqual(["en-US"]);
+    const form = elementByCode(document, "long");
+
+    expect(form?.type === "formFields" && form.fields).toHaveLength(20);
+    expect(issues).toContainEqual(
+      expect.objectContaining({ code: "options_left_out", params: { count: 1, options: "Field 21" } })
+    );
   });
 
   test("keeps a question's required flag, codes elements by the file's IDs, else by default, ids random", async () => {

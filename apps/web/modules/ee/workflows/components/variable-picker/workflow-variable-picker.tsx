@@ -63,6 +63,7 @@ export const getTypeHintLabel = (hint: TWorkflowVariableTypeHint, t: TFunction):
     case "empty":
       return t("workspace.workflows.variable_type_empty");
   }
+  throw new Error("Unhandled workflow variable type hint", { cause: hint satisfies never });
 };
 
 /**

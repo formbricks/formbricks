@@ -3,7 +3,6 @@ import { prisma } from "@formbricks/database";
 import {
   partitionByOrganization,
   readMcpGrantWorkspaceSelections,
-  surveyProjectionSelect,
   toApiKeyWorkspaceTarget,
   toMcpGrantSelectionRelationship,
   toWorkspaceTeamTarget,
@@ -17,7 +16,8 @@ import {
 import { readDashboardPageProjectionRows, readDashboardProjectionRows } from "./dashboard-source";
 import { getFeedbackDirectoryAssignmentObjectId } from "./feedback-directory-assignment-id";
 import { WORKSPACE_API_KEY_RELATIONS, WORKSPACE_TEAM_RELATIONS } from "./relationship-map";
-import { expectedSurveyRelationships } from "./survey-relationships";
+import { expectedSurveyRelationships, surveyProjectionSelect } from "./survey-relationships";
+import { workspaceTeamObjectRelationship } from "./workspace-team-object";
 
 /**
  * Enumerate the authorization-relevant records attached to one workspace.
@@ -111,11 +111,14 @@ export const readWorkspaceSource = async (workspaceId: string): Promise<TAuthzed
     });
   }
   for (const grant of teamGrants.valid) {
-    expectedRelationships.push({
-      relation: WORKSPACE_TEAM_RELATIONS[grant.permission],
-      resource: { objectId: workspaceId, objectType: "workspace" },
-      subject: { objectId: grant.teamId, objectType: "team", relation: "member" },
-    });
+    expectedRelationships.push(
+      {
+        relation: WORKSPACE_TEAM_RELATIONS[grant.permission],
+        resource: { objectId: workspaceId, objectType: "workspace" },
+        subject: { objectId: grant.teamId, objectType: "team", relation: "member" },
+      },
+      workspaceTeamObjectRelationship(grant, grant.permission)
+    );
   }
   for (const grant of keyGrants.valid) {
     expectedRelationships.push({

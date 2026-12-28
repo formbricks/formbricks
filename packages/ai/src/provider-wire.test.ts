@@ -6,7 +6,7 @@ import { generateObject } from "./object";
 import { resetLanguageModelCache } from "./provider";
 import { streamObject } from "./stream-object";
 import { generateText } from "./text";
-import type { AIEnvironment, TGenerateTextOptions } from "./types";
+import type { AIEnvironment, TGenerateTextOptions, TStreamObjectOptions } from "./types";
 
 const google: AIEnvironment = {
   AI_PROVIDER: "google",
@@ -343,7 +343,7 @@ describe("provider HTTP contracts", () => {
             headers: { "content-type": "text/event-stream" },
           })
         );
-      const onQuotaWait = vi.fn();
+      const onQuotaWait = vi.fn<NonNullable<TStreamObjectOptions["onQuotaWait"]>>();
       const result = await streamObject({ prompt: "Label", schema, onQuotaWait }, compatible);
 
       await vi.advanceTimersByTimeAsync(1_000);
@@ -374,7 +374,7 @@ describe("provider HTTP contracts", () => {
           }
         )
       );
-      const onQuotaWait = vi.fn();
+      const onQuotaWait = vi.fn<NonNullable<TStreamObjectOptions["onQuotaWait"]>>();
       const result = await streamObject(
         { prompt: "Label", schema, maxRetries, timeout, onQuotaWait },
         compatible

@@ -4,6 +4,7 @@ import { CheckIcon, LayoutGridIcon, OctagonMinusIcon } from "lucide-react";
 import { useState } from "react";
 import { Controller, type UseFormReturn, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { isStoredFlagDisabled } from "@formbricks/types/stored-flag";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
@@ -45,7 +46,7 @@ export const SettingsTab = ({
   const [openPanels, setOpenPanels] = useState({ workspaces: true, overrides: true });
   const rowsQuery = useBrandKitWorkspaces({ organizationId, brandKitId: kit.id });
   // useWatch, not watch(): the React Compiler caches a watch() call on a form passed in as a prop.
-  const isLocked = useWatch({ control: form.control, name: "allowStyleOverwrite" }) === false;
+  const isLocked = isStoredFlagDisabled(useWatch({ control: form.control, name: "allowStyleOverwrite" }));
 
   return (
     <>
@@ -102,7 +103,7 @@ export const SettingsTab = ({
           render={({ field }) => (
             <AdvancedOptionToggle
               htmlId="brand-kit-allow-style-overwrite"
-              isChecked={field.value !== false}
+              isChecked={!isStoredFlagDisabled(field.value)}
               onToggle={field.onChange}
               title={t("workspace.look.allow_survey_level_styling")}
               description={t("workspace.look.allow_survey_level_styling_description")}

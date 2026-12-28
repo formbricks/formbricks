@@ -311,7 +311,7 @@ export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
   // default-prevented event. With the dropdown hidden, Escape still reaches the dialog.
   const isDropdownRendered = isDropdownVisible && position !== null;
   React.useEffect(() => {
-    if (!isDropdownRendered) return;
+    if (!isDropdownRendered) return undefined;
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.target !== inputRef.current) return;
       event.preventDefault();
@@ -325,7 +325,7 @@ export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
   React.useEffect(() => {
     if (!open || !containerRef.current) {
       setPosition(null);
-      return;
+      return undefined;
     }
 
     const updatePosition = () => {

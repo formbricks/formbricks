@@ -39,6 +39,7 @@ export const ZMcpListSurveyInvitesInput = z
       max: SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX,
       description: `Only invites with these exact external references (at most ${SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX}).`,
     }).optional(),
+    distributionId: ZId.optional().describe("Only the invites of this Link distribution."),
     contactId: ZId.optional().describe("Only the invites of this contact."),
     workflowId: ZId.optional().describe("Only the invites this workflow made."),
     createdAtGte: z.iso
@@ -77,7 +78,7 @@ export const ZMcpCreateSurveyInvitesInput = zCreateSurveyInvitesRequest
   .extend({
     surveyId,
     invites: zCreateSurveyInvitesRequest.shape.invites.describe(
-      `The invites to make, at most ${SURVEY_INVITES_MAX_ROWS_PER_MCP_CREATE}. Each row may carry externalReference (the caller's ID for the occasion: the same one returns the existing invite unchanged), embeddedData (keyed by the survey's field names), contact (exactly one of id, email or userId) and expiresAt. All or nothing: one bad row makes none.`
+      `The invites to make, at most ${SURVEY_INVITES_MAX_ROWS_PER_MCP_CREATE}, all on the Link distributionId names (a draft, active or paused Link of the survey). Each row may carry externalReference (the caller's ID for the occasion: the same one returns the existing invite unchanged), embeddedData (keyed by the survey's field names), contact (exactly one of id, email or userId) and expiresAt. All or nothing: one bad row makes none.`
     ),
   })
   .strict()

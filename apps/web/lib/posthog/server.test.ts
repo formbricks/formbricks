@@ -250,8 +250,14 @@ describe("server - posthog clients", () => {
     sigTermHandler!();
     await new Promise((resolve) => setTimeout(resolve, 10));
 
-    expect(loggerError).toHaveBeenCalledWith(shutdownError, "Error shutting down PostHog server client");
-    expect(loggerError).toHaveBeenCalledWith(shutdownError, "Error shutting down PostHog tracing client");
+    expect(loggerError).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      "Error shutting down PostHog server client"
+    );
+    expect(loggerError).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      "Error shutting down PostHog tracing client"
+    );
 
     processOnSpy.mockRestore();
     vi.unstubAllEnvs();

@@ -91,7 +91,7 @@ export const useAppLocale = (locale: string): boolean => {
       (requestInFlight === undefined || requestInFlight.locale === locale)
     ) {
       setIsLocaleReady(true);
-      return;
+      return undefined;
     }
 
     let isCurrent = true;

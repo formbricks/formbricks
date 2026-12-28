@@ -49,7 +49,7 @@ describe("updateSurvey accepts embeddedFields (real Postgres)", () => {
   const loadSurvey = async (surveyId: string): Promise<TSurvey> =>
     prisma.survey
       .findUniqueOrThrow({ where: { id: surveyId }, select: selectSurvey })
-      .then((survey) => transformPrismaSurvey<TSurvey>(survey));
+      .then((survey) => transformPrismaSurvey(survey));
 
   /** The legacy shape every read serves, derived from the rows since ENG-2404 dropped its columns. */
   const readLegacyShape = async (surveyId: string) =>

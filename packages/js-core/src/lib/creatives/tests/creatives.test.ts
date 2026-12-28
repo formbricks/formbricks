@@ -24,6 +24,20 @@ describe("reconcileCreatives", () => {
     expect(shownButtons().map((button) => button.textContent)).toEqual(["Feedback"]);
   });
 
+  test("a host rendering failure logs only its kind and allows a later redraw", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(Element.prototype, "attachShadow").mockImplementationOnce(() => {
+      throw new TypeError("private page text");
+    });
+
+    reconcileCreatives();
+
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/Could not show creatives: TypeError$/));
+    expect(shownButtons()).toEqual([]);
+    reconcileCreatives();
+    expect(shownButtons()).toHaveLength(1);
+  });
+
   test("shows nothing before setup", () => {
     setIsSetup(false);
 

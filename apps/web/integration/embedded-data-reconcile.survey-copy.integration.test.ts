@@ -1,7 +1,6 @@
 import { BLOCKS, reconcile } from "./__mocks__/embedded-data-reconcile-integration-setup";
 import { describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
-import { type TSurvey } from "@formbricks/types/surveys/types";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import { selectSurvey } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
@@ -176,7 +175,7 @@ describe("copySurveyToOtherWorkspace carries Embedded Data ownership (real Postg
       expect.objectContaining({ storageKey: "clx000000000000000000001", key: null, isLocalToTheCopy: true }),
       expect.objectContaining({ storageKey: "plan", key: null, isLocalToTheCopy: true }),
     ]);
-    const readBack = transformPrismaSurvey<TSurvey>(
+    const readBack = transformPrismaSurvey(
       await prisma.survey.findUniqueOrThrow({ where: { id: copy.id }, select: selectSurvey })
     );
     expect({ variables: readBack.variables, hiddenFields: readBack.hiddenFields }).toEqual({

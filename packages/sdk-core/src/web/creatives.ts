@@ -11,6 +11,7 @@ import {
   resolveClick,
   resolvePopupOpeners,
 } from "@formbricks/creatives";
+import { errorName } from "@formbricks/types/error-handlers";
 import { getStartInfo } from "@/bridge/host";
 import { type TTimerId, cancelTimer, startTimer } from "@/bridge/timers";
 import { Config } from "@/lib/common/config";
@@ -161,9 +162,7 @@ const drawCreatives = (): void => {
       }));
     } catch (error) {
       // As with Pop-ups below: an opener that can't be decided on never takes the other creatives with it.
-      Logger.getInstance().error(
-        `Could not show Pop-up openers (${error instanceof Error ? error.name : "error"}).`
-      );
+      Logger.getInstance().error(`Could not show Pop-up openers (${errorName(error)}).`);
     }
     showCreatives([...creatives, ...openers].filter(({ id }) => !isDismissed(id)));
     let nextPopupChangeAt: number | null = null;
@@ -177,9 +176,7 @@ const drawCreatives = (): void => {
       });
     } catch (error) {
       // A Pop-up that can't be decided on must never take the banners and feedback buttons with it.
-      Logger.getInstance().error(
-        `Could not show Pop-ups (${error instanceof Error ? error.name : "error"}).`
-      );
+      Logger.getInstance().error(`Could not show Pop-ups (${errorName(error)}).`);
     }
     // With none shown too: a page view with no creatives still ends the last one, so coming back to
     // that page counts its creatives again. An open Pop-up counts on every page view it stays on.
@@ -190,7 +187,7 @@ const drawCreatives = (): void => {
     );
     scheduleNextChange(boundaries.length > 0 ? Math.min(...boundaries) : null, now);
   } catch (error) {
-    Logger.getInstance().error(`Could not show creatives: ${String(error)}`);
+    Logger.getInstance().error(`Could not show creatives: ${errorName(error)}`);
   }
 };
 

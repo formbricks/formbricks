@@ -1,6 +1,6 @@
 import "server-only";
-import { logger } from "@formbricks/logger";
 import { env } from "@/lib/env";
+import { createExactAllowlist } from "./mcp-exact-allowlist";
 
 /**
  * Redirect-URI allowlist for the open Dynamic Client Registration endpoint (ENG-3086, ENG-3471).
@@ -71,32 +71,13 @@ export const isLoopbackRedirectUri = (uri: unknown): boolean => {
   }
 };
 
-/** The exact-match set: the built-in hosted callbacks plus any operator additions. */
-const buildAllowedDcrRedirectUris = (operatorUris: readonly string[] = []): ReadonlySet<string> =>
-  new Set<string>([...HOSTED_MCP_CLIENT_REDIRECT_URIS, ...operatorUris]);
-
-/** Origin and path only: a callback's query string can carry a per-tenant secret, and logs leave the box. */
-const describeRedirectUri = (uri: string): string => {
-  const url = new URL(uri);
-  return `${url.origin}${url.pathname}`;
-};
-
-let allowedDcrRedirectUris: ReadonlySet<string> | undefined;
-
 /** The allowlist this process enforces. Built once; env does not change at runtime. */
-export const getAllowedDcrRedirectUris = (): ReadonlySet<string> => {
-  if (!allowedDcrRedirectUris) {
-    const operatorUris = env.MCP_DCR_ALLOWED_REDIRECT_URIS ?? [];
-    if (operatorUris.length > 0) {
-      logger.info(
-        { redirectUris: operatorUris.map(describeRedirectUri) },
-        "MCP_DCR_ALLOWED_REDIRECT_URIS adds redirect URIs to anonymous OAuth client registration"
-      );
-    }
-    allowedDcrRedirectUris = buildAllowedDcrRedirectUris(operatorUris);
-  }
-  return allowedDcrRedirectUris;
-};
+export const getAllowedDcrRedirectUris = createExactAllowlist({
+  builtIn: HOSTED_MCP_CLIENT_REDIRECT_URIS,
+  readOperatorEntries: () => env.MCP_DCR_ALLOWED_REDIRECT_URIS,
+  logField: "redirectUris",
+  logMessage: "MCP_DCR_ALLOWED_REDIRECT_URIS adds redirect URIs to anonymous OAuth client registration",
+});
 
 /** Whether anonymous DCR may register this `redirect_uris` entry: loopback, or an exact allowlisted URI. */
 export const isAllowedDcrRedirectUri = (uri: unknown, allowed: ReadonlySet<string>): boolean =>

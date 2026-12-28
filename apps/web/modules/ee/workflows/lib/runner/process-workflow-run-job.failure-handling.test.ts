@@ -155,14 +155,16 @@ describe("processWorkflowRunJob", () => {
       // The response changed since the first attempt took Else; the run must stay on Else.
       mockGetResponse.mockResolvedValue({ ...mockResponse, data: { ...mockResponse.data, score: 9 } });
       runWith(branchingDefinition(scoreAbove8("isGreaterThan")));
-      mockWorkflowRunLogFindFirst.mockImplementation(async ({ where }: { where: { stepId: string } }) =>
-        where.stepId === "check"
-          ? existingStepLog("succeeded", {
-              stepId: "check",
-              stepType: "if_else",
-              output: { branch: "else", matched: false, conditions: [] },
-            })
-          : null
+      mockWorkflowRunLogFindFirst.mockImplementation(({ where }: { where: { stepId: string } }) =>
+        Promise.resolve(
+          where.stepId === "check"
+            ? existingStepLog("succeeded", {
+                stepId: "check",
+                stepType: "if_else",
+                output: { branch: "else", matched: false, conditions: [] },
+              })
+            : null
+        )
       );
 
       await processWorkflowRunJob(data, baseContext);
@@ -239,7 +241,7 @@ describe("processWorkflowRunJob", () => {
     await expect(processWorkflowRunJob(data, finalAttemptContext)).resolves.toBeUndefined();
 
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: expect.any(Error) }),
+      expect.objectContaining({ err: { errName: "WorkflowStepFailedError", errStack: expect.any(String) } }),
       "Workflow run job failed after final attempt"
     );
   });
@@ -252,7 +254,7 @@ describe("processWorkflowRunJob", () => {
     await expect(processWorkflowRunJob(data, baseContext)).rejects.toThrow(/connection pool/i);
 
     expect(mockLoggerWarn).toHaveBeenCalledWith(
-      expect.objectContaining({ err: expect.any(Error) }),
+      expect.objectContaining({ err: { errName: "Error", errStack: expect.any(String) } }),
       "Workflow run job hit database pool exhaustion; will retry"
     );
     const statuses = writtenStatuses();
@@ -273,7 +275,7 @@ describe("processWorkflowRunJob", () => {
     expect(failure.data.status).toBe("failed");
     expect(failure.data.finishedAt).toBeInstanceOf(Date);
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: expect.any(Error) }),
+      expect.objectContaining({ err: { errName: "Error", errStack: expect.any(String) } }),
       "Workflow run job failed after final attempt"
     );
   });

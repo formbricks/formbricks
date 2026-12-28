@@ -4,10 +4,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CalendarIcon, HashIcon, PlusIcon, TagIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef } from "react";
-import { useFieldArray, useForm } from "react-hook-form";
+import { type FieldErrors, useFieldArray, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { TContactAttributeDataType, TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { updateContactAttributes } from "@/modules/ee/contacts/lib/api-client";
 import { Button } from "@/modules/ui/components/button";
@@ -129,7 +130,10 @@ export const EditContactAttributesModal = ({
       formRef.current
     ) {
       // Find the first error field
-      const firstErrorIndex = errors.attributes.findIndex((error) => error?.key ?? error?.value);
+      const firstErrorIndex = errors.attributes.findIndex(
+        (error: FieldErrors<TEditContactAttributesForm["attributes"][number]> | undefined) =>
+          error?.key ?? error?.value
+      );
 
       if (firstErrorIndex !== -1) {
         const errorFieldId = `attribute-key-${firstErrorIndex}`;
@@ -149,6 +153,7 @@ export const EditContactAttributesModal = ({
         }
       }
     }
+    return undefined;
   }, [form.formState.errors, form.formState.isSubmitted]);
 
   const onSubmit = async (data: TEditContactAttributesForm) => {
@@ -212,7 +217,7 @@ export const EditContactAttributesModal = ({
       setOpen(false);
     } catch (error) {
       toast.error("common.something_went_wrong");
-      console.error(error);
+      console.error(loggableError(error));
     }
   };
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 interface ChartErrorBoundaryProps {
   readonly fallbackMessage: string;
@@ -22,7 +23,7 @@ export class ChartErrorBoundary extends Component<ChartErrorBoundaryProps, Chart
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error("ChartRenderer error:", error, info.componentStack);
+    console.error("ChartRenderer error:", loggableError(error), info.componentStack);
   }
 
   override render() {

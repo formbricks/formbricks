@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { TDisplay } from "@formbricks/types/displays";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
-import { timeSince } from "@/lib/time";
+import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 
 interface DisplayCardProps {
   display: Pick<TDisplay, "id" | "createdAt" | "surveyId">;
@@ -18,6 +18,7 @@ interface DisplayCardProps {
 export const DisplayCard = ({ display, survey, workspaceId, locale }: Readonly<DisplayCardProps>) => {
   const workspaceBasePath = `/workspaces/${workspaceId}`;
   const { t } = useTranslation();
+  const timeSince = useTimeSince();
 
   return (
     <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-xs">

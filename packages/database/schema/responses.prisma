@@ -68,6 +68,13 @@ model Response {
   /// Its unique index is built concurrently in a migration of its own.
   inviteId          String?             @unique
   invite            SurveyInvite?       @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  /// The distribution whose link the response came through (ADR 0113). Set by the server after it checks
+  /// the distribution; null on app surveys, and on a link survey's responses from before the backfill,
+  /// which count under its Survey link. `NoAction` blocks deleting a distribution that has responses,
+  /// but, checked at the end of the statement, lets a survey or workspace delete remove both. Omitted
+  /// from reads without a `select` (PRISMA_GLOBAL_OMIT). Its index is in ONLINE_INDEXES.
+  distributionId    String?
+  distribution      Distribution?       @relation(fields: [distributionId], references: [id], onDelete: NoAction)
 
   @@unique([surveyId, singleUseId])
   // `id` is the keyset tie-breaker for `GET /api/v3/responses`. It has to be in the index for the
@@ -84,6 +91,7 @@ model Response {
   @@index([surveyId, createdAt, id])
   @@index([contactId, createdAt]) // superseded; also the monthly identified users (persons)
   @@index([contactId, createdAt, id])
+  @@index([distributionId, createdAt])
   @@index([surveyId, finished]) // survey list's (surveyId, finished) count aggregation — keeps it an index-only scan
 }
 

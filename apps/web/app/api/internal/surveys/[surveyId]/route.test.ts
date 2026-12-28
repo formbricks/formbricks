@@ -52,6 +52,7 @@ describe("PUT /api/internal/surveys/{surveyId}", () => {
       actor: { type: "user", id: USER_ID },
       customCssPrincipal: USER_ID,
       targetingActor: ACTOR_CONTEXT,
+      keepsSurveyLinkSettings: true,
     });
     expect(mocks.resolveSurveyActorContext).toHaveBeenCalledWith({ type: "user", id: USER_ID }, ORG_ID);
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
@@ -276,6 +277,7 @@ describe("PUT /api/internal/surveys/{surveyId}/draft", () => {
       actor: { type: "user", id: USER_ID },
       customCssPrincipal: USER_ID,
       targetingActor: ACTOR_CONTEXT,
+      keepsSurveyLinkSettings: true,
     });
     expect(mocks.updateSurvey).not.toHaveBeenCalled();
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
@@ -360,10 +362,13 @@ describe.each(ROUTES)("%s refusals", (_name, route, url) => {
   });
 
   test("answers a spent workspace budget with the limiter's 429", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
       if (config.namespace === rateLimitConfigs.actions.stateMutation.namespace) {
-        throw new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 30);
+        return Promise.reject(
+          new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 30)
+        );
       }
+      return Promise.resolve();
     });
 
     const response = await sendSurvey(survey());

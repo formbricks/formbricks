@@ -88,24 +88,28 @@ const runEmailStyle = vi.hoisted(() => ({
 }));
 vi.mock("../send-email-styles", () => ({
   loadSendEmailStyles: vi.fn(
-    async ({ definition }: { definition: { nodes: { id: string; actionType?: string }[] } }) =>
-      new Map(
-        definition.nodes
-          .filter((node) => node.actionType === "send_email")
-          .map((node) => [node.id, { style: runEmailStyle, brandKit: runBrandKit }])
+    ({ definition }: { definition: { nodes: { id: string; actionType?: string }[] } }) =>
+      Promise.resolve(
+        new Map(
+          definition.nodes
+            .filter((node) => node.actionType === "send_email")
+            .map((node) => [node.id, { style: runEmailStyle, brandKit: runBrandKit }])
+        )
       )
   ),
 }));
 
 // Survey visibility (ENG-3282) is not enforced here: the readiness marker is off, not read from a database.
-vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+vi.mock("@/lib/authzed/scope-readiness", () => ({
+  isSurveyVisibilityReady: vi.fn(() => Promise.resolve(false)),
+}));
 
 // The run's starting data asks whether contacts are licensed (`response.contactId`). Left real, that reaches
 // the licence fetch, whose instance lookup hits this file's partial Prisma mock after a test has finished
 // and fails the whole suite with an unhandled rejection.
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: vi.fn(async () => true),
+  getIsContactsEnabled: vi.fn(() => Promise.resolve(true)),
 }));
 // The live effects enqueue "Don't wait" HTTP calls (ENG-7179); no test here reaches the queue.
 vi.mock("@formbricks/jobs", () => ({
@@ -190,7 +194,7 @@ vi.mock("@/lib/survey/service", () => ({
 }));
 
 vi.mock("@/modules/email/lib/email-actor", () => ({
-  resolveEmailActorUserId: vi.fn(async (ownerUserId: string | null) => ownerUserId ?? "org-owner"),
+  resolveEmailActorUserId: vi.fn((ownerUserId: string | null) => Promise.resolve(ownerUserId ?? "org-owner")),
 }));
 
 vi.mock("@/lib/organization/service", () => ({
@@ -327,10 +331,12 @@ export const existingStepLog = (status: string, overrides: Record<string, unknow
 
 /** Every run is admitted and every step may start unless a test says otherwise. */
 export const resetRunQueueMocks = () => {
-  mockAdmitWorkflowRun.mockImplementation(async ({ now }: { now: Date }) => ({
-    kind: "admitted",
-    startedAt: now,
-  }));
+  mockAdmitWorkflowRun.mockImplementation(({ now }: { now: Date }) =>
+    Promise.resolve({
+      kind: "admitted",
+      startedAt: now,
+    })
+  );
   mockAdmitHttpRequestDelivery.mockResolvedValue({ kind: "admitted" });
   mockCheckBeforeWorkflowStep.mockResolvedValue("go");
 };

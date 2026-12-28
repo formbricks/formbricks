@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 interface WorkspaceVisibilityMarkerProps {
-  workspaceName: string;
   /** The survey name the marker precedes. */
   children: ReactNode;
 }
@@ -14,14 +13,11 @@ interface WorkspaceVisibilityMarkerProps {
 /**
  * The survey list's mark for a survey everyone in the workspace can see. It sits inside the row's
  * link, so icon and name stay one focus target; the tooltip's first line follows the name for screen
- * readers, so the link is announced as "{name}, Visible to {workspace}".
+ * readers, so the link is announced as "{name}, Visible to workspace".
  */
-export const WorkspaceVisibilityMarker = ({
-  workspaceName,
-  children,
-}: Readonly<WorkspaceVisibilityMarkerProps>) => {
+export const WorkspaceVisibilityMarker = ({ children }: Readonly<WorkspaceVisibilityMarkerProps>) => {
   const { t } = useTranslation();
-  const label = t("workspace.surveys.visibility.visible_to_workspace", { workspace: workspaceName });
+  const label = t("workspace.surveys.visibility.visible_to_workspace");
 
   return (
     <>
@@ -32,9 +28,7 @@ export const WorkspaceVisibilityMarker = ({
           <div className="space-y-1">
             <p className="font-semibold">{label}</p>
             <p className="text-slate-300">
-              {t("workspace.surveys.visibility.visible_to_workspace_description", {
-                workspace: workspaceName,
-              })}
+              {t("workspace.surveys.visibility.visible_to_workspace_description")}
             </p>
           </div>
         }>

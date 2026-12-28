@@ -75,6 +75,7 @@ export const MediaBackground: React.FC<MediaBackgroundProps> = ({
       // Cleanup
       return () => video.removeEventListener("canplaythrough", onCanPlayThrough);
     }
+    return undefined;
   }, [background?.bg, background?.bgType, setBackgroundLoaded]);
 
   useEffect(() => {
@@ -102,7 +103,7 @@ export const MediaBackground: React.FC<MediaBackgroundProps> = ({
             // color (legacy rows predate the write-side check) falls back to white (ENG-2950).
             style={{
               backgroundColor: background?.bg && isSafeThemeColor(background.bg) ? background.bg : "#ffffff",
-              filter: `${filterStyle}`,
+              filter: filterStyle,
             }}
           />
         );
@@ -115,7 +116,7 @@ export const MediaBackground: React.FC<MediaBackgroundProps> = ({
             autoPlay
             playsInline
             className={`${baseClasses} ${loadedClass} object-cover`}
-            style={{ filter: `${filterStyle}` }}>
+            style={{ filter: filterStyle }}>
             {/* eslint-disable-next-line typescript/prefer-nullish-coalescing -- left as on main: CodeQL tracks this line */}
             <source src={background?.bg || ""} type="video/mp4" />
           </video>
@@ -132,7 +133,7 @@ export const MediaBackground: React.FC<MediaBackgroundProps> = ({
                 src={background?.bg}
                 alt="Background image"
                 fill
-                style={{ objectFit: "cover", filter: `${filterStyle}` }}
+                style={{ objectFit: "cover", filter: filterStyle }}
                 unoptimized={isExternalImageSrc(background?.bg)}
                 onLoad={() => setBackgroundLoaded(true)}
               />
@@ -167,7 +168,7 @@ export const MediaBackground: React.FC<MediaBackgroundProps> = ({
               src={background?.bg}
               alt="Background image"
               fill
-              style={{ objectFit: "cover", filter: `${filterStyle}` }}
+              style={{ objectFit: "cover", filter: filterStyle }}
               unoptimized={isExternalImageSrc(background?.bg)}
               onLoad={() => setBackgroundLoaded(true)}
             />

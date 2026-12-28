@@ -4,6 +4,8 @@ export type TLinkSurveySearchParams = {
   lang?: string;
   embed?: string;
   preview?: string;
+  /** With `preview`: lets the editor show a draft distribution's survey (`createDraftPreviewToken`). */
+  previewToken?: string;
   suToken?: string;
   /** The creative whose link Destination opened the page (ENG-4001); checked server-side before use. */
   creativeId?: string;

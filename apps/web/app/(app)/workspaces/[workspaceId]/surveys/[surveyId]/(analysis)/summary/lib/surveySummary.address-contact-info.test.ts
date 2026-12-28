@@ -150,6 +150,48 @@ describe("Address and ContactInfo question types", () => {
     expect(entry.samples[1].value).toEqual(responses[1].data["contact-q1"]);
   });
 
+  test("a form counts the responses with at least one filled field", () => {
+    const survey = {
+      id: "survey-1",
+      blocks: [
+        {
+          id: "block1",
+          name: "Block 1",
+          elements: [
+            {
+              id: "form",
+              type: TSurveyElementTypeEnum.FormFields,
+              headline: { default: "About you" },
+              required: false,
+              fields: [{ id: "company", label: { default: "Company" }, required: false, inputType: "text" }],
+            },
+          ],
+        },
+      ],
+      questions: [],
+      languages: [],
+      welcomeCard: { enabled: false },
+    } as unknown as TSurvey;
+    const responses = malformedResponses(
+      [{ company: "Acme" }, { company: "" }, {}, "text", undefined].map((form, index) => ({
+        id: `response-${String(index)}`,
+        data: { form },
+        updatedAt: new Date(),
+        contact: null,
+        contactAttributes: {},
+        language: null,
+        ttc: {},
+        finished: true,
+      }))
+    );
+
+    const [summary] = getElementSummary(survey, getElementsFromBlocks(survey.blocks), responses, []);
+
+    const entry = asSummaryOf(summary, TSurveyElementTypeEnum.FormFields);
+    expect(entry.responseCount).toBe(1);
+    expect(entry.samples.map(({ value }) => value)).toEqual([{ company: "Acme" }]);
+  });
+
   test("getQuestionSummary handles empty array answers for Address type", () => {
     const question = {
       id: "address-q1",

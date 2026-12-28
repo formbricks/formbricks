@@ -232,11 +232,12 @@ describe("sendTelemetryEvents", () => {
     // The error is caught in the inner catch block and logged at error level, since a licensed
     // instance that cannot deliver its usage update is a compliance problem, not a nicety.
     expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({
-        error: networkError,
-        message: "Network error",
+      {
+        error: { errName: "Error", errStack: expect.not.stringContaining(networkError.message) },
+        lastSent: oldTime,
+        now: expect.any(Number),
         hashedLicenseKey: "hashed-test-license-key",
-      }),
+      },
       "Failed to send usage update to the license server - applying 1h cooldown"
     );
 

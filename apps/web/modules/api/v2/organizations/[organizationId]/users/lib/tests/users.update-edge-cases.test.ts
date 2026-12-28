@@ -1,5 +1,5 @@
 import { lockedAccount, mockUser, runInTransaction, targetMembership } from "./__mocks__/users-setup";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
@@ -309,11 +309,9 @@ describe("Users Lib", () => {
       );
 
       expect(prisma.user.findFirst).toHaveBeenCalled();
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data.teams).toContain("NewTeam");
-        expect(result.data.name).toBe("Updated Name");
-      }
+      assert.isTrue(result.ok);
+      expect(result.data.teams).toContain("NewTeam");
+      expect(result.data.name).toBe("Updated Name");
     });
   });
 });

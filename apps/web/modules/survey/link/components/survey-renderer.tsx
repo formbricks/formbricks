@@ -23,6 +23,7 @@ import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive
 import { VerifyEmail } from "@/modules/survey/link/components/verify-email-lazy";
 import type { TLinkSurvey } from "@/modules/survey/link/lib/data";
 import { getEmailVerificationDetails } from "@/modules/survey/link/lib/helper";
+import type { TLinkEntryDistribution } from "@/modules/survey/link/lib/link-entry";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
 import {
   getLinkSurveyPageCustomCss,
@@ -35,7 +36,13 @@ import { getGateLocale, resolveLinkSurveyLanguage } from "@/modules/survey/link/
 import { TWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 
 interface SurveyRendererProps {
+  /** On `/s/`, the survey carries its distribution's link settings (see `getLinkEntry`). */
   survey: TLinkSurvey;
+  /**
+   * The distribution `/s/` opened, whose PIN and email verification the gate screens check. `/c/` and `/i/`
+   * pass none: their screens check the Survey link's.
+   */
+  distribution?: Pick<TLinkEntryDistribution, "id" | "isSurveyLink">;
   searchParams: TLinkSurveySearchParams;
   singleUseId?: string;
   singleUseResponse?: Pick<Response, "id" | "finished">;
@@ -70,6 +77,7 @@ interface SurveyRendererProps {
  */
 export const renderSurvey = async ({
   survey,
+  distribution,
   searchParams,
   singleUseId,
   singleUseResponse,
@@ -116,13 +124,12 @@ export const renderSurvey = async ({
   const linkSuToken = singleSearchParamValue(searchParams.suToken);
 
   const isSpamProtectionEnabled = Boolean(IS_RECAPTCHA_CONFIGURED && survey.recaptcha?.enabled);
-  const isScheduled = survey.status === "paused" && survey.publishOn !== null;
 
   if (survey.status !== "inProgress") {
     return (
       <SurveyInactive
         status={survey.status}
-        isScheduled={isScheduled}
+        pauseReason={survey.status === "paused" && survey.publishOn ? "scheduled" : "paused"}
         surveyClosedMessage={survey.surveyClosedMessage}
         workspace={workspace}
       />
@@ -137,6 +144,7 @@ export const renderSurvey = async ({
   // Handle email verification flow if enabled. An invite's token stands in for it (ADR 0094).
   const { gate: verifyEmailGate, verifiedEmail } = getVerifyEmailState({
     survey,
+    distribution,
     verifyToken: searchParams.verify,
     isPreview,
     inviteToken,
@@ -146,6 +154,7 @@ export const renderSurvey = async ({
     return (
       <VerifyEmail
         survey={publicSurvey}
+        distributionId={distribution?.id}
         isErrorComponent={true}
         languageCode={languageCode}
         styling={workspace.styling}
@@ -159,6 +168,7 @@ export const renderSurvey = async ({
         singleUseId={linkSuId ?? ""}
         singleUseToken={linkSuToken}
         survey={publicSurvey}
+        distributionId={distribution?.id}
         languageCode={languageCode}
         styling={workspace.styling}
         locale={gateLocale}
@@ -212,6 +222,7 @@ export const renderSurvey = async ({
     return (
       <PinScreen
         surveyId={survey.id}
+        distributionId={distribution?.id}
         styling={styling}
         publicDomain={publicDomain}
         workspace={workspace}
@@ -262,6 +273,7 @@ export const renderSurvey = async ({
       IS_FORMBRICKS_CLOUD={IS_FORMBRICKS_CLOUD}
       customCss={customCss}
       creativeId={creativeId}
+      distributionId={distribution?.id}
       rendererVersion={APP_RELEASE_VERSION}
     />
   );
@@ -274,18 +286,20 @@ export const renderSurvey = async ({
  */
 function getVerifyEmailState({
   survey,
+  distribution,
   verifyToken,
   isPreview,
   inviteToken,
 }: {
   survey: TSurvey;
+  distribution: SurveyRendererProps["distribution"];
   verifyToken: string | undefined;
   isPreview: boolean;
   inviteToken: string | undefined;
 }): { gate?: "fishy" | "verify"; verifiedEmail?: string } {
   if (!survey.isVerifyEmailEnabled || inviteToken) return {};
 
-  const details = verifyToken ? getEmailVerificationDetails(survey.id, verifyToken) : undefined;
+  const details = verifyToken ? getEmailVerificationDetails(survey.id, verifyToken, distribution) : undefined;
   if (details?.status === "verified" || isPreview) return { verifiedEmail: details?.email };
   return { gate: details?.status === "fishy" ? "fishy" : "verify", verifiedEmail: details?.email };
 }

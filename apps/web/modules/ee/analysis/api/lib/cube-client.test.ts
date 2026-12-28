@@ -406,6 +406,9 @@ describe("executeTenantScopedQuery", () => {
     );
     expect(mockLoad).toHaveBeenNthCalledWith(2, { ...query, timezone: "UTC" }, expect.anything());
     expect(result).toEqual([{ "FeedbackRecords.npsScore": "40" }]);
-    expect(mockLoggerWarn).toHaveBeenCalledWith(expect.any(Error), expect.stringContaining("response base"));
+    expect(mockLoggerWarn).toHaveBeenCalledWith(
+      { errName: "Error", errStack: expect.any(String) },
+      expect.stringContaining("response base")
+    );
   });
 });

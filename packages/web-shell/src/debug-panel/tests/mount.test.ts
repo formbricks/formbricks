@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { TDebugEvent } from "@formbricks/sdk-core/web";
 
 const PANEL_STYLE = "#formbricks-debug-panel";
 
@@ -49,32 +50,34 @@ describe("what the panel shows", () => {
     document.querySelector(PANEL_STYLE)?.shadowRoot?.querySelector(".panel")?.textContent ?? "";
 
   test("subscribes to formbricks_debug and shows the visit and each survey's outcome", async () => {
-    const on = vi.fn((_event: string, handler: (event: unknown) => void) => {
-      handler({
-        type: "visit",
-        at: 0,
-        visit: {
-          pagesViewed: 2,
-          uniquePagesViewed: 2,
-          timeOnSite: 12,
-          entryReferrer: "",
-          visitedUrls: ["/", "/plans"],
-          uniquePaths: ["/", "/plans"],
-        },
-        device: { deviceType: "desktop", browser: "chrome", screenWidth: 1280 },
-      });
-      handler({
-        type: "survey",
-        at: 0,
-        surveyId: "survey-1",
-        action: "checkout",
-        stage: "trigger",
-        outcome: "shown",
-      });
-      // Told again on the next decision: shown once.
-      handler({ type: "popup", at: 0, popupId: "popup-1", outcome: "excluded", exclusion: "cooldown" });
-      handler({ type: "popup", at: 0, popupId: "popup-1", outcome: "excluded", exclusion: "cooldown" });
-    });
+    const on = vi.fn<(event: "formbricks_debug", handler: (event: TDebugEvent) => void) => void>(
+      (_event, handler) => {
+        handler({
+          type: "visit",
+          at: 0,
+          visit: {
+            pagesViewed: 2,
+            uniquePagesViewed: 2,
+            timeOnSite: 12,
+            entryReferrer: "",
+            visitedUrls: ["/", "/plans"],
+            uniquePaths: ["/", "/plans"],
+          },
+          device: { deviceType: "desktop", browser: "chrome", screenWidth: 1280 },
+        });
+        handler({
+          type: "survey",
+          at: 0,
+          surveyId: "survey-1",
+          action: "checkout",
+          stage: "trigger",
+          outcome: "shown",
+        });
+        // Told again on the next decision: shown once.
+        handler({ type: "popup", at: 0, popupId: "popup-1", outcome: "excluded", exclusion: "cooldown" });
+        handler({ type: "popup", at: 0, popupId: "popup-1", outcome: "excluded", exclusion: "cooldown" });
+      }
+    );
     (window as { formbricks?: unknown }).formbricks = { on };
 
     await loadPanel();

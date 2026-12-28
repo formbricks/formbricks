@@ -146,11 +146,11 @@ describe("JWT Functions - Comprehensive Security Tests", () => {
       // Verify both methods were attempted
       const { logger } = await import("@formbricks/logger");
       expect(logger.debug).toHaveBeenCalledWith(
-        expect.objectContaining({ err: expect.any(Error) }),
+        { err: expect.objectContaining({ errName: "JsonWebTokenError" }) },
         "Token verification failed with new method"
       );
       expect(logger.warn).toHaveBeenCalledWith(
-        expect.objectContaining({ err: expect.any(Error) }),
+        { err: expect.objectContaining({ errName: "JsonWebTokenError" }) },
         "Token verification failed with legacy method"
       );
       expect(logger.error).not.toHaveBeenCalled();

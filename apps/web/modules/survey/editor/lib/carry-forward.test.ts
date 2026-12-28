@@ -3,7 +3,7 @@ import {
   applyCopiedOptionsPlan,
   planRequestedCopiedOptions,
 } from "@formbricks/types/surveys/copied-options-fill";
-import type { TSurveyElement } from "@formbricks/types/surveys/elements";
+import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { withFilledCodes } from "./blocks";
 import {
@@ -27,7 +27,7 @@ const option = (id: string, label: string, extra: Record<string, unknown> = {}) 
 
 const c1 = {
   id: "c1",
-  type: "multipleChoiceMulti",
+  type: TSurveyElementTypeEnum.MultipleChoiceMulti,
   headline: { default: "Which brands do you know?" },
   required: false,
   choices: [option("acme", "Acme"), option("globex", "Globex"), option("other", "Other")],
@@ -35,7 +35,7 @@ const c1 = {
 
 const c2 = {
   id: "c2",
-  type: "multipleChoiceSingle",
+  type: TSurveyElementTypeEnum.MultipleChoiceSingle,
   headline: { default: "Which is your favourite?" },
   required: false,
   choices: [option("own", "Something else"), option("none", "None of these")],

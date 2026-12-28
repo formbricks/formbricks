@@ -6,6 +6,7 @@ import { verifyContactSurveyToken } from "@/modules/ee/contacts/lib/contact-surv
 import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
 import { getExistingContactResponse, getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
+import { getSurveyLinkPauseReason } from "@/modules/survey/link/lib/link-entry";
 import { getLinkSurveyResponseCount } from "@/modules/survey/link/lib/response-count";
 import { getServableLinkSurvey } from "@/modules/survey/link/lib/servable-survey";
 import { getLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-link";
@@ -89,6 +90,16 @@ export const ContactSurveyPage = async (props: ContactSurveyPageProps) => {
     return <SurveyInactive status="link invalid" workspace={workspaceContext.workspace} />;
   }
   const { singleUseId } = singleUse;
+
+  // A personal link answers through the Survey link (ADR 0113), whose writes are refused while it isn't
+  // active. A paused, scheduled or closed survey wins: the renderer shows its own screen.
+  const pauseReason = survey.status === "inProgress" ? await getSurveyLinkPauseReason(survey.id) : null;
+  if (pauseReason) {
+    const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
+    return (
+      <SurveyInactive status="paused" pauseReason={pauseReason} workspace={workspaceContext.workspace} />
+    );
+  }
 
   // Parallel fetch of workspace context, locale, the respondent's browser languages and the response count
   const [workspaceContext, locale, acceptedLanguages, singleUseLinkResponse, responseCount] =

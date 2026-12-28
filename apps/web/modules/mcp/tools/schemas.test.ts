@@ -7,6 +7,7 @@ import * as contactAttributeKeySchemas from "./contact-attribute-key-schemas";
 import * as contactDirectorySchemas from "./contact-directory-schemas";
 import * as contactSchemas from "./contact-schemas";
 import * as creativeSchemas from "./creative-schemas";
+import * as distributionSchemas from "./distribution-schemas";
 import * as inviteSchemas from "./invite-schemas";
 import * as knowledgeGraphSchemas from "./knowledge-graph-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
@@ -138,6 +139,7 @@ const allExports: [string, unknown][] = Object.entries({
   ...knowledgeGraphSchemas,
   ...memberAttributeSchemas,
   ...inviteSchemas,
+  ...distributionSchemas,
   ...brandKitSchemas,
   ...contactDirectorySchemas,
   ...contactSchemas,
@@ -253,6 +255,16 @@ const EXPECTED_FREE_FORM_PATHS: Record<string, string[]> = {
   // fields. The operation checks each against the survey, so a misspelled field is refused (422).
   ZMcpCreateSurveyInvitesInput: ["ZMcpCreateSurveyInvitesInput.invites[].embeddedData"],
   ZMcpUpdateSurveyInviteInput: ["ZMcpUpdateSurveyInviteInput.embeddedData"],
+  // A share card's title and description are keyed by the survey's language codes: the keys are data. The
+  // operation checks each against the survey's languages, so a misspelled code is refused (422).
+  ZMcpCreateSurveyDistributionInput: [
+    "ZMcpCreateSurveyDistributionInput.shareCard.title",
+    "ZMcpCreateSurveyDistributionInput.shareCard.description",
+  ],
+  ZMcpUpdateSurveyDistributionInput: [
+    "ZMcpUpdateSurveyDistributionInput.shareCard.title",
+    "ZMcpUpdateSurveyDistributionInput.shareCard.description",
+  ],
 };
 
 describe("MCP tool input schemas reject undeclared arguments (ENG-2256)", () => {

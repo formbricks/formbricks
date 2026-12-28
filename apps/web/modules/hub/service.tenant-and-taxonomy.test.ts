@@ -269,6 +269,58 @@ describe("hub service", () => {
     });
   });
 
+  test.each([
+    {
+      name: "getEnrichmentStatus",
+      operation: hub.getEnrichmentStatus,
+      request: () => getEnrichmentStatus("tenant-1"),
+    },
+    {
+      name: "listTaxonomyRuns",
+      operation: hub.listTaxonomyRuns,
+      request: () => listTaxonomyRuns(taxonomyScope),
+    },
+    {
+      name: "getTaxonomyRun",
+      operation: hub.getTaxonomyRun,
+      request: () => getTaxonomyRun("run-1", "tenant-1"),
+      runId: "run-1",
+    },
+    {
+      name: "getTaxonomyTree",
+      operation: hub.getTaxonomyRunTree,
+      request: () => getTaxonomyTree("run-1", "tenant-1"),
+      runId: "run-1",
+    },
+    {
+      name: "listTaxonomyNodeRecordCounts",
+      operation: hub.countTaxonomyNodeRecords,
+      request: () => listTaxonomyNodeRecordCounts("run-1", "tenant-1"),
+      runId: "run-1",
+    },
+  ])(
+    "$name returns the Hub problem but omits its detail from tenant warnings",
+    async ({ name, operation, request, runId }) => {
+      useClient();
+      const detail = "private feedback text";
+      vi.mocked(operation).mockRejectedValueOnce(apiError(503, { detail }));
+
+      const result = await request();
+
+      expect(result.error).toMatchObject({ status: 503, problemDetail: detail });
+      expect(logger.warn).toHaveBeenCalledWith(
+        {
+          tenantId: "tenant-1",
+          runId,
+          status: 503,
+          err: { errName: "HubApiError", errStack: expect.any(String) },
+        },
+        `Hub: ${name} failed`
+      );
+      expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain(detail);
+    }
+  );
+
   describe("getEnrichmentStatus", () => {
     test("scopes the status to the tenant", async () => {
       useClient();

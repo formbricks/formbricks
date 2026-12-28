@@ -61,6 +61,11 @@ describe("getLanguageLabel", () => {
     expect(getLanguageLabel("pt", "en-US")).toBe(getLanguageLabel("pt-BR", "en-US"));
   });
 
+  test("shows language names in Indonesian for both picker entries and saved language codes", () => {
+    expect(byCode.get("de-DE")?.label["id-ID"]).toBe("Jerman");
+    expect(getLanguageLabel("de", "id-ID")).toBe("Jerman");
+  });
+
   test("resolves a region alias through normalization", () => {
     expect(getLanguageLabel("zh-CN", "en-US")).toBe("Chinese (Simplified)");
     expect(getLanguageLabel("zh-TW", "en-US")).toBe("Chinese (Traditional)");

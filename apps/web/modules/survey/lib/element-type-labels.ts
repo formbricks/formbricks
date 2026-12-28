@@ -10,6 +10,8 @@ export const getElementTypeLabel = (type: TSurveyElementTypeEnum, t: TFunction):
   switch (type) {
     case TSurveyElementTypeEnum.OpenText:
       return t("templates.free_text");
+    case TSurveyElementTypeEnum.FormFields:
+      return t("templates.form_fields");
     case TSurveyElementTypeEnum.MultipleChoiceSingle:
       return t("templates.single_select");
     case TSurveyElementTypeEnum.MultipleChoiceMulti:
@@ -45,4 +47,5 @@ export const getElementTypeLabel = (type: TSurveyElementTypeEnum, t: TFunction):
     case TSurveyElementTypeEnum.Signature:
       return t("templates.signature");
   }
+  throw new Error("Unhandled element type", { cause: type satisfies never });
 };

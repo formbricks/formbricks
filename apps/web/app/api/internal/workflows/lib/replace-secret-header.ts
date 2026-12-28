@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import {
   type TReplaceWorkflowSecretHeaderInput,
   type TWorkflowDefinition,
+  type TWorkflowExecutableDefinition,
   type TWorkflowSecretHeaderParams,
   findWorkflowSecretHeader,
   getWorkflowOriginHost,
@@ -102,11 +103,12 @@ export const replaceWorkflowSecretHeader = async ({
     if (workflow instanceof Response) return workflow;
     assertNotArchived(workflow);
 
-    const latestVersion = await prisma.workflowVersion.findFirst({
-      where: { workflowId: workflow.id, workspaceId: workflow.workspaceId },
-      orderBy: { version: "desc" },
-      select: { definition: true },
-    });
+    const latestVersion: { definition: TWorkflowExecutableDefinition } | null =
+      await prisma.workflowVersion.findFirst({
+        where: { workflowId: workflow.id, workspaceId: workflow.workspaceId },
+        orderBy: { version: "desc" },
+        select: { definition: true },
+      });
 
     const draft: TWorkflowDefinition = workflow.definition;
     const inDraft = findWorkflowSecretHeader(draft, params.stepId, params.headerName);

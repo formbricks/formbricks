@@ -8,6 +8,7 @@ import {
   GOOGLE_SHEETS_REDIRECT_URL,
 } from "@/lib/constants";
 import { createIntegrationOAuthState } from "@/lib/oauth/integration-state";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { canUserWriteWorkspaceIntegrations } from "@/lib/workspace/auth";
 import { getSession } from "@/modules/auth/lib/session";
 
@@ -49,7 +50,7 @@ export const GET = async (req: NextRequest) => {
     });
   } catch (error) {
     logger.error(
-      { error, provider: "googleSheets", userId: session.user.id, workspaceId },
+      { error: loggableError(error), provider: "googleSheets", userId: session.user.id, workspaceId },
       "Failed to create Google Sheets OAuth state"
     );
     return responses.internalServerErrorResponse("Unable to start OAuth flow");

@@ -45,6 +45,15 @@ describe("reportApiError", () => {
     vi.clearAllMocks();
   });
 
+  test("logs only the type when a handler throws a non-Error value", () => {
+    const request = new Request("https://app.test/api/v3/surveys");
+    reportApiError({ request, status: 500, error: { message: "private response" } });
+
+    expect(loggerMocks.withContext).toHaveBeenCalledWith(
+      expect.objectContaining({ error: { errType: "object" } })
+    );
+  });
+
   test("captures real errors directly with structured context", () => {
     const request = new Request("https://app.test/api/v2/client/environment", {
       method: "POST",
@@ -67,10 +76,7 @@ describe("reportApiError", () => {
         method: "POST",
         path: "/api/v2/client/environment",
         status: 500,
-        error: expect.objectContaining({
-          name: "Error",
-          message: "boom",
-        }),
+        error: { errName: "Error", errStack: expect.not.stringContaining("boom") },
       })
     );
     expect(Sentry.withScope).not.toHaveBeenCalled();
@@ -170,10 +176,7 @@ describe("reportApiError", () => {
         method: "GET",
         path: "/api/v2/client/displays",
         status: 500,
-        reportingError: expect.objectContaining({
-          name: "Error",
-          message: "sentry down",
-        }),
+        reportingError: { errName: "Error", errStack: expect.not.stringContaining("sentry down") },
       }),
       "Failed to report API error"
     );

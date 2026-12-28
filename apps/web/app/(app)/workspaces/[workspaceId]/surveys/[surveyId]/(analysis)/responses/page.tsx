@@ -7,7 +7,7 @@ import { loadLinkedResponse } from "@/app/(app)/workspaces/[workspaceId]/surveys
 import { SurveyAnalysisCTA } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/components/SurveyAnalysisCTA";
 import { SurveyAnalysisTitle } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/SurveyAnalysisTitle";
 import { getAISmartToolsUnavailableReason, getOrganizationAIConfig } from "@/lib/ai/service";
-import { IS_FORMBRICKS_CLOUD, IS_STORAGE_CONFIGURED, RESPONSES_PER_PAGE } from "@/lib/constants";
+import { RESPONSES_PER_PAGE } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getResponseCountBySurveyId, getResponses } from "@/lib/response/service";
 import { getSurvey } from "@/lib/survey/service";
@@ -15,11 +15,10 @@ import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context
 import { getTagsByWorkspaceId } from "@/lib/tag/service";
 import { getUser } from "@/lib/user/service";
 import { getTranslate } from "@/lingodotdev/server";
-import { getSegments, redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
+import { redactSurveySegmentForViewer } from "@/modules/ee/contacts/segments/lib/segments";
 import { hasLinkedCreatives } from "@/modules/ee/creatives/lib/linked-creatives";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
-import { getFeatureAccess } from "@/modules/entitlements/lib/feature-access";
 import { getOrganizationBilling } from "@/modules/survey/lib/survey";
 import { getSurveyAuth } from "@/modules/survey/lib/survey-auth";
 import { RestrictedSurveyBanner } from "@/modules/survey/visibility/components/restricted-survey-banner";
@@ -37,14 +36,14 @@ const Page = async (
   const [params, searchParams] = await Promise.all([props.params, props.searchParams]);
   const t = await getTranslate();
 
-  const { session, organization, isReadOnly, canManage, workspace, isOwner, isManager } = await getSurveyAuth(
+  const { session, organization, isReadOnly, canManage, workspace } = await getSurveyAuth(
     params.workspaceId,
     params.surveyId
   );
 
   // ENG-7539: the survey's segment reaches the browser, so its filters name only surveys this viewer sees.
   const visibleSurveyWherePromise = getUserVisibleSurveyWhere(session.user.id, organization.id);
-  const [survey, user, tags, contactsAccess, responseCount, isOpenedByCreatives] = await Promise.all([
+  const [survey, user, tags, responseCount, isOpenedByCreatives] = await Promise.all([
     Promise.all([getSurvey(params.surveyId), visibleSurveyWherePromise]).then(
       ([storedSurvey, visibleSurveyWhere]) =>
         storedSurvey &&
@@ -52,7 +51,6 @@ const Page = async (
     ),
     getUser(session.user.id),
     getTagsByWorkspaceId(workspace.id),
-    getFeatureAccess(organization.id, "contacts"),
     getResponseCountBySurveyId(params.surveyId),
     hasLinkedCreatives(prisma, { surveyId: params.surveyId, workspaceId: workspace.id }),
   ]);
@@ -68,10 +66,6 @@ const Page = async (
   if (!organization) {
     throw new ResourceNotFoundError(t("common.organization"), null);
   }
-
-  // ENG-3282: segments reach the browser, so their survey references name only surveys this viewer sees.
-  const segments =
-    contactsAccess === "on" ? await getSegments(workspace.id, await visibleSurveyWherePromise) : [];
 
   const publicDomain = getPublicDomain();
 
@@ -94,6 +88,7 @@ const Page = async (
         withNotShown: true,
         withContactAvailability: true,
         withInviteId: true,
+        withDistribution: true,
       }),
       getSurveyVisibilityViewer(survey, session.user.id, organization.id),
       loadLinkedResponse({
@@ -104,6 +99,7 @@ const Page = async (
             withNotShown: true,
             withContactAvailability: true,
             withInviteId: true,
+            withDistribution: true,
           });
           return response ?? null;
         },
@@ -119,14 +115,8 @@ const Page = async (
           <SurveyAnalysisCTA
             isReadOnly={isReadOnly}
             canManage={canManage}
-            user={user}
             publicDomain={publicDomain}
             responseCount={responseCount}
-            segments={segments}
-            contactsAccess={contactsAccess}
-            isOwnerOrManager={isOwner || isManager}
-            isFormbricksCloud={IS_FORMBRICKS_CLOUD}
-            isStorageConfigured={IS_STORAGE_CONFIGURED}
             aiUnavailableReason={aiUnavailableReason}
           />
         }>

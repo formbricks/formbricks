@@ -5,6 +5,7 @@ import {
   createOne,
   inviteCount,
   issueNames,
+  list,
   owner,
   read,
   remove,
@@ -16,6 +17,8 @@ import { prisma } from "@formbricks/database";
 import type { InvalidParam } from "@/app/api/v3/lib/problem-response";
 import { GET as listRoute } from "@/app/api/v3/surveys/[surveyId]/invites/route";
 import { callRoute } from "@/integration/api-routes";
+import { getSurveyLinkId, seedDistribution } from "@/integration/distribution-fixture";
+import { startWhileLocked } from "@/integration/postgres-locks";
 import { hashSha256 } from "@/lib/crypto";
 import {
   SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX,
@@ -204,13 +207,149 @@ describe("create", () => {
     const appSurveyId = await seedSurvey(owner.workspaceId, { type: "app" });
     const archivedSurveyId = await seedSurvey(owner.workspaceId, { archived: true });
 
-    const app = await create(appSurveyId, { invites: [{}] });
+    // An app survey has no Link: the survey is refused before the distribution is looked up.
+    const app = await create(appSurveyId, { distributionId: "clnolink00000000000000000", invites: [{}] });
     expect(app.status).toBe(422);
     expect(issueNames(app.body)).toEqual(["surveyId"]);
 
     const archived = await create(archivedSurveyId, { invites: [{}] });
     expect(archived.status).toBe(409);
     expect(archived.body.code).toBe("survey_archived");
+  });
+});
+
+describe("the Link the invites belong to (ADR 0116)", () => {
+  test("an invite reads the Link it was made on, and the list filters by it", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const surveyLinkId = await getSurveyLinkId(surveyId);
+    const newsletterId = await seedDistribution({ surveyId, workspaceId: owner.workspaceId });
+
+    const onSurveyLink = await createOne(surveyId);
+    const onNewsletter = await create(surveyId, { distributionId: newsletterId, invites: [{}, {}] });
+    expect(onNewsletter.status, JSON.stringify(onNewsletter.body)).toBe(201);
+
+    expect((await read(surveyId, onSurveyLink.id)).body.data.distributionId).toBe(surveyLinkId);
+    const newsletterInvites = (await list(surveyId, { distributionId: newsletterId })).body.data as {
+      id: string;
+      distributionId: string;
+    }[];
+    expect(newsletterInvites.map((invite) => invite.id).sort()).toEqual(
+      (onNewsletter.body.data as { id: string }[]).map((invite) => invite.id).sort()
+    );
+    expect(newsletterInvites.every((invite) => invite.distributionId === newsletterId)).toBe(true);
+  });
+
+  test("a draft or paused Link takes invites, whoever its own address lets answer", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    for (const status of ["draft", "paused"] as const) {
+      const distributionId = await seedDistribution(
+        { surveyId, workspaceId: owner.workspaceId },
+        { status, access: "invite_only" }
+      );
+      const made = await create(surveyId, { distributionId, invites: [{}] });
+      expect(made.status, JSON.stringify(made.body)).toBe(201);
+    }
+  });
+
+  test("no distribution, a QR code, Social post or embed, another survey's Link or an archived Link is refused, and nothing is made", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const otherSurveyId = await seedSurvey(owner.workspaceId);
+    const fixture = { surveyId, workspaceId: owner.workspaceId };
+
+    expect((await create(surveyId, { distributionId: undefined, invites: [{}] })).status).toBe(400);
+    for (const type of ["qr_code", "social_post", "website_embed", "email_embed"] as const) {
+      const refused = await create(surveyId, {
+        distributionId: await seedDistribution(fixture, { type }),
+        invites: [{}],
+      });
+      expect(refused.status, type).toBe(422);
+      expect(issueNames(refused.body)).toEqual(["distributionId"]);
+    }
+    const otherSurveys = await create(surveyId, {
+      distributionId: await getSurveyLinkId(otherSurveyId),
+      invites: [{}],
+    });
+    expect(otherSurveys.status).toBe(422);
+    expect(issueNames(otherSurveys.body)).toEqual(["distributionId"]);
+    const archived = await create(surveyId, {
+      distributionId: await seedDistribution(fixture, { status: "archived" }),
+      invites: [{}],
+    });
+    expect(archived.status).toBe(409);
+    expect(archived.body.code).toBe("distribution_archived");
+
+    expect(await inviteCount(surveyId)).toBe(0);
+  });
+
+  test("a survey archived while its invites are being made takes none", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+
+    const made = await startWhileLocked(
+      (tx) => tx.survey.update({ where: { id: surveyId }, data: { archivedAt: new Date() } }),
+      () => create(surveyId, { invites: [{}] })
+    );
+
+    expect(made.status, JSON.stringify(made.body)).toBe(409);
+    expect(made.body.code).toBe("survey_archived");
+    expect(await inviteCount(surveyId)).toBe(0);
+  });
+
+  test("a Link archived while its invites are being made takes none", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const distributionId = await seedDistribution({ surveyId, workspaceId: owner.workspaceId });
+
+    const made = await startWhileLocked(
+      (tx) => tx.distribution.update({ where: { id: distributionId }, data: { status: "archived" } }),
+      () => create(surveyId, { distributionId, invites: [{}] })
+    );
+
+    expect(made.status, JSON.stringify(made.body)).toBe(409);
+    expect(made.body.code).toBe("distribution_archived");
+    expect(await inviteCount(surveyId)).toBe(0);
+  });
+
+  test("an external reference stays unique per survey: on another Link it is refused, on its own it returns the invite", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const newsletterId = await seedDistribution({ surveyId, workspaceId: owner.workspaceId });
+    const first = await createOne(surveyId, { externalReference: "order-1" });
+
+    const onOtherLink = await create(surveyId, {
+      distributionId: newsletterId,
+      invites: [{ externalReference: "order-2" }, { externalReference: "order-1" }],
+    });
+    expect(onOtherLink.status).toBe(422);
+    expect(onOtherLink.body.invalid_params).toEqual([
+      expect.objectContaining({ name: "invites[1].externalReference", code: "duplicate_identifier" }),
+    ]);
+    expect(await inviteCount(surveyId)).toBe(1);
+
+    const again = await create(surveyId, { invites: [{ externalReference: "order-1" }] });
+    expect(again.status).toBe(200);
+    expect(again.body.data[0].id).toBe(first.id);
+  });
+
+  test("the stored status moves with the write that changes it; Expired is read from the expiry", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const invite = await createOne(surveyId, { expiresAt: FUTURE() });
+    const stored = async () =>
+      (await prisma.surveyInvite.findUniqueOrThrow({ where: { id: invite.id }, select: { status: true } }))
+        .status;
+    expect(await stored()).toBe("created");
+
+    await prisma.surveyInvite.update({ where: { id: invite.id }, data: { openedAt: new Date() } });
+    expect(await stored()).toBe("opened");
+
+    await prisma.surveyInvite.update({
+      where: { id: invite.id },
+      data: { expiresAt: new Date(Date.now() - 1000) },
+    });
+    expect(await stored()).toBe("opened");
+    expect((await read(surveyId, invite.id)).body.data.status).toBe("expired");
+
+    expect((await revoke(surveyId, invite.id)).body.data.status).toBe("revoked");
+    expect(await stored()).toBe("revoked");
+    const revoked = (await list(surveyId, { "filter[status][in]": "revoked" })).body.data as { id: string }[];
+    expect(revoked.map((row) => row.id)).toEqual([invite.id]);
   });
 });
 

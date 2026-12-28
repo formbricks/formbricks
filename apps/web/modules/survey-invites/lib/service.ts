@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import type {
   Prisma,
+  SurveyInviteCreateManyInput,
   SurveyInviteGetPayload,
   SurveyInviteSelect,
   SurveyInviteSource,
@@ -11,7 +12,6 @@ import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { inlineSurveyEmbeddedFields, selectSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
-import { hasLogUnsafeCharacters } from "@/lib/utils/strings";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { type TSurveyInviteContactRef, resolveSurveyInviteContacts } from "./contacts";
 import {
@@ -19,7 +19,8 @@ import {
   type TSurveyInviteEmbeddedValue,
   planSurveyInviteEmbeddedData,
 } from "./embedded-data";
-import { SURVEY_INVITES_MAX_ROWS_PER_CREATE, SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH } from "./limits";
+import { SURVEY_INVITES_MAX_ROWS_PER_CREATE } from "./limits";
+import { expiryProblem, referenceIssue, referenceOnOtherLinkIssue, rowPath } from "./row-checks";
 import { issueSurveyInviteToken, readSurveyInviteToken } from "./token";
 
 /**
@@ -43,6 +44,8 @@ export const surveyInviteSelect = {
   startedAt: true,
   completedAt: true,
   revokedAt: true,
+  status: true,
+  distributionId: true,
   source: true,
   workflowId: true,
   createdAt: true,
@@ -59,6 +62,7 @@ const surveySelect = {
   archivedAt: true,
   blocks: true,
   embeddedDataLinks: selectSurveyEmbeddedDataLinks,
+  distributions: { where: { isSurveyLink: true }, select: { id: true }, take: 1 },
 } satisfies Prisma.SurveySelect;
 
 /** What the module needs of an invite's survey. */
@@ -69,6 +73,8 @@ export type TSurveyInviteSurvey = {
   archived: boolean;
   embeddedFields: TLinkedEmbeddedField[];
   elementIds: ReadonlySet<string>;
+  /** Its Survey link (ADR 0116): every link survey has one, also after it was switched to an app survey. */
+  surveyLinkId: string | null;
 };
 
 /**
@@ -93,6 +99,7 @@ export const getSurveyInviteSurvey = async (
     archived: survey.archivedAt !== null,
     embeddedFields: inlineSurveyEmbeddedFields(survey) ?? [],
     elementIds: new Set(getElementsFromBlocks(survey.blocks as TSurveyBlock[]).map((element) => element.id)),
+    surveyLinkId: survey.distributions[0]?.id ?? null,
   };
 };
 
@@ -110,6 +117,11 @@ export type TCreateSurveyInviteRow = {
 export type TCreateSurveyInvitesInput = {
   survey: TSurveyInviteSurvey;
   organizationId: string;
+  /**
+   * The Link every invite of the call belongs to (ADR 0116). Null only for a workflow's Create invite step
+   * saved before distributions, which makes its invites on the survey's Survey link.
+   */
+  distributionId: string | null;
   rows: readonly TCreateSurveyInviteRow[];
   onContactNotFound: "reject" | "createWithoutContact";
   source: SurveyInviteSource;
@@ -124,43 +136,11 @@ export type TCreateSurveyInvitesResult =
   | { ok: false; reason: "too_many_rows"; maxRows: number }
   | { ok: false; reason: "survey_not_link" }
   | { ok: false; reason: "survey_archived" }
+  | { ok: false; reason: "distribution_not_found" }
+  | { ok: false; reason: "distribution_not_link" }
+  | { ok: false; reason: "distribution_archived" }
   | { ok: false; reason: "contacts_not_entitled" }
   | { ok: false; reason: "invalid_rows"; issues: InvalidParam[] };
-
-const rowPath = (index: number) => `invites[${index}]`;
-
-/** Why an external reference is refused, or null. Refused, never trimmed: a reference is an exact key. */
-const externalReferenceIssue = (reference: string, path: string): InvalidParam | null => {
-  const name = `${path}.externalReference`;
-  const length = Array.from(reference).length;
-  if (length < 1 || length > SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH) {
-    return {
-      name,
-      reason: `An external reference is 1 to ${SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH} characters; this one is ${length}.`,
-      code: "limit_exceeded",
-    };
-  }
-  // Control characters, line separators and bidirectional overrides: what can fake or reorder text.
-  if (hasLogUnsafeCharacters(reference)) {
-    return {
-      name,
-      reason: "An external reference can't contain control characters or bidirectional marks.",
-      code: "forbidden_identifier",
-    };
-  }
-  if (reference.trim() !== reference) {
-    return {
-      name,
-      reason: "An external reference can't start or end with a space.",
-      code: "forbidden_identifier",
-    };
-  }
-  return null;
-};
-
-/** Why an expiry is refused, or null. */
-export const expiryProblem = (expiresAt: Date, now: Date): string | null =>
-  expiresAt.getTime() > now.getTime() ? null : "The expiry must be later than now.";
 
 /** A row as the create operation would write it, every check passed. */
 export type TPlannedSurveyInvite = {
@@ -176,31 +156,13 @@ export type TPlannedSurveyInvite = {
   existing: TSurveyInviteRecord | null;
 };
 
-/** The reference's problem as an issue, or one naming the earlier row with the same reference, or null. */
-const referenceIssue = (
-  reference: string,
-  index: number,
-  firstRowOfReference: Map<string, number>
-): InvalidParam | null => {
-  const path = rowPath(index);
-  const problem = externalReferenceIssue(reference, path);
-  if (problem) return problem;
-  const first = firstRowOfReference.get(reference);
-  if (first === undefined) {
-    firstRowOfReference.set(reference, index);
-    return null;
-  }
-  // Inside one call the same reference is never a retry: name both rows.
-  return {
-    name: `${path}.externalReference`,
-    reason: `Row ${first} has the same external reference; one call can't name an occasion twice.`,
-    code: "duplicate_identifier",
-    conflictsWith: `${rowPath(first)}.externalReference`,
-  };
-};
+/** The Link an invite belongs to: one made before distributions is its survey's Survey link's. */
+const linkOf = (invite: TSurveyInviteRecord, survey: TSurveyInviteSurvey): string | null =>
+  invite.distributionId ?? survey.surveyLinkId;
 
 const planRows = async (
   input: TCreateSurveyInvitesInput,
+  distributionId: string,
   now: Date
 ): Promise<{ rows: TPlannedSurveyInvite[]; issues: InvalidParam[] }> => {
   const { survey, rows, onContactNotFound } = input;
@@ -238,6 +200,9 @@ const planRows = async (
     const referenceProblem = referenceIssues[index];
     if (referenceProblem) issues.push(referenceProblem);
     const existing = existingOf(row, index);
+    if (existing && linkOf(existing, survey) !== distributionId) {
+      issues.push(referenceOnOtherLinkIssue(index));
+    }
     if (existing) {
       return {
         index,
@@ -288,13 +253,36 @@ const planRows = async (
 };
 
 export type TPlanSurveyInvitesResult =
-  | { ok: true; rows: TPlannedSurveyInvite[] }
+  | { ok: true; distributionId: string; rows: TPlannedSurveyInvite[] }
   | Exclude<TCreateSurveyInvitesResult, { ok: true }>;
+
+type TLinkCheck =
+  | { ok: true; distributionId: string }
+  | { ok: false; reason: "distribution_not_found" | "distribution_not_link" | "distribution_archived" };
+
+/**
+ * The Link the invites belong to (ADR 0116): a distribution of this survey of type `link` that isn't
+ * archived. A draft or paused Link takes invites; whether its own address takes responses doesn't matter.
+ */
+const checkInviteLink = async (input: TCreateSurveyInvitesInput): Promise<TLinkCheck> => {
+  const id = input.distributionId ?? input.survey.surveyLinkId;
+  const distribution = id
+    ? await prisma.distribution.findFirst({
+        where: { id, surveyId: input.survey.id },
+        select: { id: true, type: true, status: true },
+      })
+    : null;
+  if (!distribution) return { ok: false, reason: "distribution_not_found" };
+  if (distribution.type !== "link") return { ok: false, reason: "distribution_not_link" };
+  if (distribution.status === "archived") return { ok: false, reason: "distribution_archived" };
+  return { ok: true, distributionId: distribution.id };
+};
 
 /**
  * Every check of `createSurveyInvites`, in its order, without writing anything: the row limit, a link
- * survey, not archived, the contacts licence, then each row (contacts looked up for real). The create
- * operation runs it first; a workflow's Test run runs it alone, to report what it would create (ADR 0049).
+ * survey, not archived, the Link, the contacts licence, then each row (contacts looked up for real). The
+ * create operation runs it first; a workflow's Test run runs it alone, to report what it would create
+ * (ADR 0049).
  */
 export const planSurveyInvites = async (
   input: TCreateSurveyInvitesInput
@@ -305,13 +293,15 @@ export const planSurveyInvites = async (
   if (input.rows.length > maxRows) return { ok: false, reason: "too_many_rows", maxRows };
   if (input.survey.type !== "link") return { ok: false, reason: "survey_not_link" };
   if (input.survey.archived) return { ok: false, reason: "survey_archived" };
+  const link = await checkInviteLink(input);
+  if (!link.ok) return link;
   if (input.rows.some((row) => row.contact) && !(await getIsContactsEnabled(input.organizationId))) {
     return { ok: false, reason: "contacts_not_entitled" };
   }
 
-  const { rows, issues } = await planRows(input, now);
+  const { rows, issues } = await planRows(input, link.distributionId, now);
   if (issues.length > 0) return { ok: false, reason: "invalid_rows", issues };
-  return { ok: true, rows };
+  return { ok: true, distributionId: link.distributionId, rows };
 };
 
 /** The survey's invite for an external reference, or null: what a create with that reference would return. */
@@ -349,16 +339,21 @@ export const getSurveyInviteTokens = async (
  * reference to commit or roll back, and the rows it skipped are then read back. Nothing checks first and
  * writes second.
  *
- * Refusals, in this order: the row limit, a survey that is not a link survey, an archived survey, the
- * contacts licence when any row names a contact (checked before the rows, so it also refuses a row whose
- * reference already exists), and then every bad row at once.
+ * Every invite of the call belongs to one Link (ADR 0116). A reference whose invite is on another Link of
+ * the survey refuses its row, also when a concurrent call made that invite: the reference stays unique per
+ * survey, and returning another Link's invite would count it under the wrong channel.
+ *
+ * Refusals, in this order: the row limit, a survey that is not a link survey, an archived survey, the Link
+ * (missing or another survey's, not a Link, archived), the contacts licence when any row names a contact
+ * (checked before the rows, so it also refuses a row whose reference already exists), and then every bad
+ * row at once.
  */
 export const createSurveyInvites = async (
   input: TCreateSurveyInvitesInput
 ): Promise<TCreateSurveyInvitesResult> => {
   const plan = await planSurveyInvites(input);
   if (!plan.ok) return plan;
-  const { rows } = plan;
+  const { rows, distributionId } = plan;
 
   // A row whose reference already had an invite when it was checked is not inserted; it is read back below.
   const tokens = rows.map((row) => (row.existing ? null : issueSurveyInviteToken()));
@@ -375,12 +370,79 @@ export const createSurveyInvites = async (
       contactId: row.contactId,
       externalReference: row.externalReference,
       expiresAt: row.expiresAt,
+      distributionId,
       source: input.source,
       workflowId: input.workflowId ?? null,
     };
   });
 
-  const written = await prisma.$transaction(async (tx) => {
+  try {
+    return { ok: true, invites: await writeSurveyInvites(input, rows, newRows, tokens, distributionId) };
+  } catch (error) {
+    if (error instanceof ReferenceOnOtherLinkError) {
+      return { ok: false, reason: "invalid_rows", issues: error.issues };
+    }
+    if (error instanceof InvitesRefusedError) return { ok: false, reason: error.reason };
+    throw error;
+  }
+};
+
+/** A concurrent call made the reference's invite on another Link: the transaction is rolled back. */
+class ReferenceOnOtherLinkError extends Error {
+  constructor(readonly issues: InvalidParam[]) {
+    super("An external reference has its invite on another Link");
+  }
+}
+
+/** The survey or its Link changed after they were checked: nothing is written. */
+class InvitesRefusedError extends Error {
+  constructor(
+    readonly reason:
+      | "survey_not_link"
+      | "survey_archived"
+      | "distribution_not_found"
+      | "distribution_archived"
+  ) {
+    super("The survey or its Link takes no new invites");
+  }
+}
+
+/**
+ * The survey as it is now, held until the invites are written: archiving it waits for them. Locked before
+ * its Link, the order every survey save takes them in, so the two can't deadlock. A deleted survey has no
+ * row here and no Link either, which the Link's check answers.
+ */
+const assertSurveyTakesInvites = async (tx: Prisma.TransactionClient, surveyId: string): Promise<void> => {
+  const [survey] = await tx.$queryRaw<{ type: string; archivedAt: Date | null }[]>`
+    SELECT "type"::TEXT AS "type", "archivedAt" FROM "Survey" WHERE "id" = ${surveyId} FOR SHARE`;
+  if (!survey) return;
+  if (survey.type !== "link") throw new InvitesRefusedError("survey_not_link");
+  if (survey.archivedAt) throw new InvitesRefusedError("survey_archived");
+};
+
+/** The Link as it is now, held until the invites are written: archiving or deleting it waits for them. */
+const assertLinkTakesInvites = async (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  distributionId: string
+): Promise<void> => {
+  const [link] = await tx.$queryRaw<{ status: string }[]>`
+    SELECT "status"::TEXT AS "status" FROM "Distribution"
+    WHERE "id" = ${distributionId} AND "surveyId" = ${surveyId} FOR SHARE`;
+  if (!link) throw new InvitesRefusedError("distribution_not_found");
+  if (link.status === "archived") throw new InvitesRefusedError("distribution_archived");
+};
+
+const writeSurveyInvites = (
+  input: TCreateSurveyInvitesInput,
+  rows: TPlannedSurveyInvite[],
+  newRows: SurveyInviteCreateManyInput[],
+  tokens: (ReturnType<typeof issueSurveyInviteToken> | null)[],
+  distributionId: string
+): Promise<{ invite: TSurveyInviteRecord; created: boolean }[]> =>
+  prisma.$transaction(async (tx) => {
+    await assertSurveyTakesInvites(tx, input.survey.id);
+    await assertLinkTakesInvites(tx, input.survey.id, distributionId);
     const inserted =
       newRows.length === 0
         ? []
@@ -407,7 +469,7 @@ export const createSurveyInvites = async (
           });
     const existingByReference = new Map(existing.map((invite) => [invite.externalReference, invite]));
 
-    return rows.map((row, position) => {
+    const written = rows.map((row, position) => {
       const made = madeOf(position);
       if (made) return { invite: made, created: true };
       const found =
@@ -418,10 +480,16 @@ export const createSurveyInvites = async (
       if (!found) throw new Error("A survey invite row was skipped without an existing invite to return");
       return { invite: found, created: false };
     });
-  });
 
-  return { ok: true, invites: written };
-};
+    const onOtherLink = rows.flatMap((row, position) => {
+      const { invite, created } = written[position];
+      return !created && linkOf(invite, input.survey) !== distributionId
+        ? [referenceOnOtherLinkIssue(row.index)]
+        : [];
+    });
+    if (onOtherLink.length > 0) throw new ReferenceOnOtherLinkError(onOtherLink);
+    return written;
+  });
 
 /** One invite of the survey, or null when it doesn't exist or belongs to another survey. */
 export const getSurveyInvite = (surveyId: string, inviteId: string): Promise<TSurveyInviteRecord | null> =>

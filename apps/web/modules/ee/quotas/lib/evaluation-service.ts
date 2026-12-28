@@ -3,10 +3,12 @@ import { Prisma, Response } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
 import { TSurveyQuota } from "@formbricks/types/quota";
+import type { TResponseData, TResponseVariables } from "@formbricks/types/responses";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
 import { getSurvey } from "@/lib/survey/service";
 import { buildServerEmbeddedValues } from "@/lib/surveyLogic/utils";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { snapshotQuotaLinks, updateQuotaCounters } from "./quota-counter";
 import { getQuotas } from "./quotas";
 import { evaluateQuotas, handleQuotas } from "./utils";
@@ -38,11 +40,11 @@ export interface QuotaEvaluationInput {
    */
   surveyId: string;
   responseId: string;
-  data: Response["data"];
+  data: TResponseData;
   responseFinished: boolean;
   /** Before an edit that can change completion, read under the response lock. */
   wasFinished?: boolean;
-  variables?: Response["variables"];
+  variables?: TResponseVariables;
   language?: string;
   tx: Prisma.TransactionClient;
   /**
@@ -114,7 +116,7 @@ export const loadQuotaEvaluationContext = async (
   try {
     return await readQuotaEvaluationContext(surveyId, loadedSurvey);
   } catch (error) {
-    logger.error({ error, surveyId }, "Error loading quota evaluation context");
+    logger.error({ ...loggableError(error), surveyId }, "Error loading quota evaluation context");
     return null;
   }
 };
@@ -251,7 +253,7 @@ export const evaluateResponseQuotas = async (input: QuotaEvaluationInput): Promi
       shouldEndSurvey: false,
     };
   } catch (error) {
-    logger.error({ error, responseId }, "Error evaluating quotas for response");
+    logger.error({ ...loggableError(error), responseId }, "Error evaluating quotas for response");
     return { shouldEndSurvey: false };
   } finally {
     await updateQuotaCounters(tx, responseId, wasFinished, quotaContext !== null);

@@ -48,7 +48,9 @@ describe.each(ROUTES)("%s refusals", (_name, route, url) => {
     const script = "<script>analytics()</script>";
     // A Read & write member: `survey.write` passes, `workspace.manage` does not.
     const actAsReadWriteMember = () =>
-      mocks.can.mockImplementation(async (_actor: unknown, action: string) => action !== "workspace.manage");
+      mocks.can.mockImplementation((_actor: unknown, action: string) =>
+        Promise.resolve(action !== "workspace.manage")
+      );
 
     test("refuses a Read & write member who sets survey head scripts", async () => {
       actAsReadWriteMember();
@@ -96,6 +98,18 @@ describe.each(ROUTES)("%s refusals", (_name, route, url) => {
         expect.anything()
       );
     });
+  });
+
+  // ENG-8354: a link survey's link settings live on its Survey link, edited in the Link editor. The write
+  // leaves them out (`survey-link-mirror.integration.test.ts`), so the editor's stale copy can't undo them.
+  test("asks the write to keep the settings its Survey link owns", async () => {
+    const response = await sendSurvey(survey());
+
+    expect(response.status).toBe(200);
+    expect(write).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ keepsSurveyLinkSettings: true })
+    );
   });
 
   describe("the write's refusals keep the message the editor's toast showed", () => {
@@ -362,10 +376,12 @@ describe("Restricted surveys in the survey's targeting (ENG-7539)", () => {
     "%s answers the saved survey with its segment redacted for the saver",
     async (_l, route, url) => {
       const redacted = surveyRule([], { hiddenSurveyCount: 1 });
-      mocks.redactSurveySegmentForViewer.mockImplementation(async (survey: TSurvey) => ({
-        ...survey,
-        segment: { ...survey.segment!, filters: redacted },
-      }));
+      mocks.redactSurveySegmentForViewer.mockImplementation((survey: TSurvey) =>
+        Promise.resolve({
+          ...survey,
+          segment: { ...survey.segment!, filters: redacted },
+        })
+      );
 
       const status = route === PUT ? "inProgress" : "draft";
       const response = await send(route, url, buildSavedSurvey({ status }));

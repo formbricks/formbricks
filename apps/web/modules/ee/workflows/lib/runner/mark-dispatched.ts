@@ -1,5 +1,6 @@
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
  * Records that a `WorkflowRun` was handed off to the task backend, as a durable DB fact (ENG-1658).
@@ -29,7 +30,7 @@ export const markWorkflowRunDispatched = async (
     });
   } catch (error) {
     logger.error(
-      { ...logContext, workflowRunId, workspaceId, err: error },
+      { ...logContext, workflowRunId, workspaceId, err: loggableError(error) },
       "Workflow run dispatched but recording dispatchedAt failed; the reconciler will heal the marker"
     );
   }

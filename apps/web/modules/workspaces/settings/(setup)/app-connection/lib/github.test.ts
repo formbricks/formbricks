@@ -13,17 +13,17 @@ const mockCacheStore = new Map<string, { value: unknown; expiresAt: number }>();
 
 vi.mock("@/lib/cache", () => ({
   cache: {
-    get: vi.fn(async (key: string) => {
+    get: vi.fn((key: string) => {
       const entry = mockCacheStore.get(key);
       if (!entry || entry.expiresAt <= Date.now()) {
         mockCacheStore.delete(key);
-        return { ok: true, data: null };
+        return Promise.resolve({ ok: true, data: null });
       }
-      return { ok: true, data: entry.value };
+      return Promise.resolve({ ok: true, data: entry.value });
     }),
-    set: vi.fn(async (key: string, value: unknown, ttlMs: number) => {
+    set: vi.fn((key: string, value: unknown, ttlMs: number) => {
       mockCacheStore.set(key, { value, expiresAt: Date.now() + ttlMs });
-      return { ok: true };
+      return Promise.resolve({ ok: true });
     }),
   },
 }));
@@ -96,7 +96,10 @@ describe("getLatestStableFbRelease", () => {
     const result = await getLatestStableFbRelease();
 
     expect(result).toBeNull();
-    expect(logger.warn).toHaveBeenCalledWith(expect.any(Error), expect.any(String));
+    expect(logger.warn).toHaveBeenCalledWith(
+      { err: { errName: "Error", errStack: expect.any(String) } },
+      "Failed to fetch latest stable Formbricks release from GitHub"
+    );
   });
 
   test("returns null when the response has no tag_name", async () => {
@@ -106,6 +109,22 @@ describe("getLatestStableFbRelease", () => {
     const result = await getLatestStableFbRelease();
 
     expect(result).toBeNull();
+  });
+
+  test("returns the release during a Redis outage without logging cache error messages", async () => {
+    const { cache } = await import("@/lib/cache");
+    const { getLatestStableFbRelease } = await import("./github");
+    const error = new Error("private cache details");
+    vi.mocked(cache.get).mockRejectedValueOnce(error);
+    vi.mocked(cache.set).mockRejectedValueOnce(error);
+    vi.mocked(global.fetch).mockResolvedValueOnce(jsonResponse({ tag_name: "v3.0.0" }));
+
+    await expect(getLatestStableFbRelease()).resolves.toBe("v3.0.0");
+
+    const warning = { err: { errName: "Error", errStack: expect.any(String) } };
+    expect(logger.warn).toHaveBeenCalledWith(warning, "Failed to read cached Formbricks release from Redis");
+    expect(logger.warn).toHaveBeenCalledWith(warning, "Failed to cache Formbricks release in Redis");
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain(error.message);
   });
 
   test("caches the result and does not hit GitHub again within the TTL", async () => {

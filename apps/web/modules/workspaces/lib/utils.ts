@@ -14,6 +14,7 @@ import { mapOrganization, select as organizationSelect } from "@/lib/organizatio
 import { getMonthlyOrganizationResponseCount } from "@/lib/organization/service";
 import { getUser } from "@/lib/user/service";
 import { needsMonthlyResponseCount } from "@/lib/utils/billing";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { canUserNavigateWorkspace } from "@/lib/workspace/auth";
 import { getWorkspace } from "@/lib/workspace/service";
@@ -270,7 +271,7 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
     };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      logger.error(error, "Error getting workspace with relations");
+      logger.error({ err: loggableError(error) }, "Error getting workspace with relations");
       throw new DatabaseError(error.message);
     }
     throw error;

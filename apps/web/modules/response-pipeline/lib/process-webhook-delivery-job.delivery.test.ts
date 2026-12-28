@@ -181,6 +181,7 @@ describe("processWebhookDeliveryJob", () => {
     const promise = processWebhookDeliveryJob(data, createContext());
 
     await expect(promise).rejects.toThrow("Could not resolve webhook URL hostname");
+    expect(allLogCalls()).not.toContain("Could not resolve webhook URL hostname");
     await expect(promise).rejects.not.toMatchObject({ name: "UnrecoverableError" });
     expect(mockRecordOutcome).toHaveBeenCalledWith(expect.objectContaining({ outcome: "retryable_failure" }));
   });
@@ -300,7 +301,10 @@ describe("processWebhookDeliveryJob", () => {
     // Counted, so a delivery-failure alert cannot stay green through a database outage.
     expect(mockRecordOutcome).toHaveBeenCalledWith({ outcome: "load_failed", event: "responseFinished" });
     expect(mockLoggerWarn).toHaveBeenCalledWith(
-      expect.objectContaining({ err: poolError, webhookId: "webhook_123" }),
+      expect.objectContaining({
+        err: { errName: "Error", errStack: expect.any(String) },
+        webhookId: "webhook_123",
+      }),
       "Webhook delivery hit database pool exhaustion and will be retried"
     );
   });
@@ -330,7 +334,10 @@ describe("processWebhookDeliveryJob", () => {
 
     expect(mockRecordOutcome).toHaveBeenCalledWith({ outcome: "load_failed", event: "responseFinished" });
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ err: dbError, outcome: "load_failed" }),
+      expect.objectContaining({
+        err: { errName: "Error", errStack: expect.any(String) },
+        outcome: "load_failed",
+      }),
       "Webhook delivery could not load the webhook and will be retried"
     );
   });

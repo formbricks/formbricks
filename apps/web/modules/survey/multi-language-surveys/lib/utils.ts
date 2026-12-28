@@ -24,6 +24,7 @@ const getDisplayId = (owner: TSurveyTextOwner): string => {
     case "ending":
       return `E${owner.endingIndex + 1}`;
   }
+  throw new Error("Unhandled survey text owner", { cause: owner satisfies never });
 };
 
 const getOwnerId = (owner: TSurveyTextOwner): string => {
@@ -37,6 +38,7 @@ const getOwnerId = (owner: TSurveyTextOwner): string => {
     case "ending":
       return owner.endingId;
   }
+  throw new Error("Unhandled survey text owner", { cause: owner satisfies never });
 };
 
 const isOtherOptionPlaceholder = (text: TSurveyText): boolean =>

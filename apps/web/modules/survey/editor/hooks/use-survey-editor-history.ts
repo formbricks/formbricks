@@ -94,9 +94,11 @@ export const useSurveyEditorHistory = ({
       if (!canEdit || !localSurvey) return;
       const result = step(history, localSurvey);
       if (!result) return;
-      unrecorded.current.set(result.value, "history");
+      // Undo edits, but keep the server's record of numbers already assigned by a save.
+      const restored = { ...result.value, highestQuestionNumber: localSurvey.highestQuestionNumber };
+      unrecorded.current.set(restored, "history");
       setHistory(result.history);
-      setLocalSurvey(result.value);
+      setLocalSurvey(restored);
       setRevision((count) => count + 1);
     },
     [canEdit, history, localSurvey, setLocalSurvey]
@@ -105,7 +107,7 @@ export const useSurveyEditorHistory = ({
   const redo = useCallback(() => apply(redoStep), [apply]);
 
   useEffect(() => {
-    if (!canEdit) return;
+    if (!canEdit) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || isInDialog(event.target)) return;
       const action = getHistoryShortcut(event);

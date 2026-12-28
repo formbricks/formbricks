@@ -250,7 +250,7 @@ export const BrandKitEditor = ({
     hasUnsavedKitChanges(baseline, { name, logo, logoPlacement, images, availability, email }, cssDraft);
 
   useEffect(() => {
-    if (!hasUnsavedChanges) return;
+    if (!hasUnsavedChanges) return undefined;
     // Browsers show their own leave prompt; preventDefault is all it takes, and a custom message is ignored.
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);

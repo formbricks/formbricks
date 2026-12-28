@@ -6,7 +6,7 @@ import { type Dispatch, type SetStateAction, useId, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
-import type { TSurveyElement } from "@formbricks/types/surveys/elements";
+import type { TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { addMultiLanguageLabels, extractLanguageCodes } from "@/lib/i18n/utils";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
@@ -47,7 +47,7 @@ export const AddElementToBlockButton = ({
   const menuId = useId();
   const groupedElementTypes = getGroupedElementTypes(t, isCxMode);
 
-  const handleAddElement = (elementType: string) => {
+  const handleAddElement = (elementType: TSurveyElementTypeEnum) => {
     // Get language symbols and add multi-language support
     const languageSymbols = extractLanguageCodes(localSurvey.languages);
 

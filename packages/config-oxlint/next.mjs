@@ -27,7 +27,7 @@ import { a11yParity, sonarParityTyped } from "./sonar-parity.mjs";
  * each backlog reached zero. The upstream "warn" entries of eslint-config-next are kept as written;
  * apps/web's `denyWarnings` raises them to "error".
  * The type-aware half of `recommendedTypeChecked` runs at "error" on TypeScript files as in the
- * library/react tiers; apps/web turns off the rules that still have a backlog, with their counts.
+ * library/react tiers. See apps/web/oxlint.typescript.config.ts for file-specific exceptions.
  */
 
 /**

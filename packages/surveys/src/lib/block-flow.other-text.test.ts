@@ -1,13 +1,7 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { type TResponseData } from "@formbricks/types/responses";
 import { advanceFromBlock, getPageAnswers, getPageVisibility } from "./block-flow";
-
-vi.mock("@/lib/i18n", () => ({
-  getLocalizedValue: vi.fn((value, language) =>
-    typeof value === "object" ? value[language] || value["default"] || "" : value
-  ),
-}));
 
 /**
  * Piped "Other" text (ENG-7427) in the page flow: the respondent picked the piped option on C2, went

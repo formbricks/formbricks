@@ -137,6 +137,9 @@ vi.mock("@formbricks/database", () => ({
 }));
 vi.mock("@formbricks/logger");
 vi.mock("./contact");
+vi.mock("@/modules/distributions/lib/response-distribution", () => ({
+  connectSurveyLink: vi.fn().mockResolvedValue({}),
+}));
 vi.mock("@/modules/ee/quotas/lib/evaluation-service", () => ({
   evaluateResponseQuotas: vi.fn(),
   loadQuotaEvaluationContext: vi.fn(),

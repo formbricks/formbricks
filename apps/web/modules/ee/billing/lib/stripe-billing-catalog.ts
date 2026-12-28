@@ -12,6 +12,7 @@ import type {
 import { cache } from "@/lib/cache";
 import { env } from "@/lib/env";
 import { hashString } from "@/lib/hash-string";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { type TResponsePricingTier, mapStripeTiersToResponsePricingTiers } from "./response-pricing-tiers";
 import { stripeClient } from "./stripe-client";
 import {
@@ -422,7 +423,7 @@ const fetchStripeBillingCatalog = async (): Promise<TStripeBillingCatalog> => {
       };
     } catch (error) {
       logger.error(
-        { error, plan, priceId: workflowRunsPrice?.id },
+        { ...loggableError(error), plan, priceId: workflowRunsPrice?.id },
         "Invalid workflow_runs price; excluding it from the catalog so the rest of billing stays up"
       );
       return { workflowRunsPrice: null, workflowRunsIncluded: null };

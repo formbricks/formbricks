@@ -50,17 +50,12 @@ export const SuccessMessage = () => {
         }
       );
 
-      // Remove success param from url
+      // Remove success param from url. A link survey lands here on its Distributions tab.
       const url = new URL(globalThis.location.href);
       url.searchParams.delete("success");
-      if (survey.type === "link") {
-        // Add share param to url to open share embed modal
-        url.searchParams.set("share", "true");
-      }
-
       globalThis.history.replaceState({}, "", url.toString());
     }
-  }, [appSetupCompleted, isAppSurvey, searchParams, survey.type, t]);
+  }, [appSetupCompleted, isAppSurvey, searchParams, t]);
 
   return <>{confetti && <Confetti />}</>;
 };

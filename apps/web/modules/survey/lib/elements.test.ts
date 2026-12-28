@@ -3,6 +3,7 @@ import { SignatureIcon } from "lucide-react";
 import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum, ZSurveySignatureElement } from "@formbricks/types/surveys/elements";
 import { getElementDefaults, universalElementPresets } from "./element-presets";
+import { getElementTypeLabel } from "./element-type-labels";
 import {
   TElementCategory,
   getCXElementTypes,
@@ -20,6 +21,12 @@ const defaultsFor = (type: TSurveyElementTypeEnum) =>
   getElementDefaults(type, undefined, t) as Record<string, unknown>;
 
 const signature = () => getElementTypes(t).find((type) => type.id === TSurveyElementTypeEnum.Signature);
+
+test("rejects an unknown element before building its defaults or naming it", () => {
+  const type = "unsupported" as unknown as TSurveyElementTypeEnum;
+  expect(() => getElementDefaults(type, undefined, t)).toThrow("Unhandled element type");
+  expect(() => getElementTypeLabel(type, t)).toThrow("Unhandled element type");
+});
 
 describe("Signature in the element catalog", () => {
   test("is offered once, in the Input category", () => {

@@ -1,14 +1,8 @@
 import { NextRequest } from "next/server";
 import { vi } from "vitest";
 import { TAuthenticationApiKey } from "@formbricks/types/auth";
-import { AuthenticationMethod } from "@/app/middleware/endpoint-validator";
 
-export const AuthMethod = {
-  ApiKey: "apiKey" as AuthenticationMethod,
-  Session: "session" as AuthenticationMethod,
-  Both: "both" as AuthenticationMethod,
-  None: "none" as AuthenticationMethod,
-} as const;
+export { AuthenticationMethod as AuthMethod } from "@/app/middleware/endpoint-validator";
 
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
   __esModule: true,
@@ -51,11 +45,16 @@ vi.mock("@/modules/auth/lib/session", () => ({
 }));
 
 vi.mock("@/app/middleware/endpoint-validator", async () => {
-  const original = await vi.importActual("@/app/middleware/endpoint-validator");
+  const original = await vi.importActual<typeof import("@/app/middleware/endpoint-validator")>(
+    "@/app/middleware/endpoint-validator"
+  );
   return {
     ...original,
     isClientSideApiRoute: vi.fn().mockReturnValue({ isClientSideApi: false, isRateLimited: true }),
-    isManagementApiRoute: vi.fn().mockReturnValue({ isManagementApi: false, authenticationMethod: "apiKey" }),
+    isManagementApiRoute: vi.fn().mockReturnValue({
+      isManagementApi: false,
+      authenticationMethod: original.AuthenticationMethod.ApiKey,
+    }),
     isIntegrationRoute: vi.fn().mockReturnValue(false),
   };
 });

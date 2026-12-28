@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { TDashboardsAccessContext } from "@/app/api/v3/lib/dashboards-access";
+import { cache } from "@/lib/cache";
 import {
   canReadDashboard,
   filterReadableDashboardIdsInWorkspace,
@@ -12,7 +13,6 @@ import {
   limitEmbeddedChartDashboards,
   refuseUnlessDashboardOpenable,
 } from "./dashboard-read-access";
-import { withCachedDashboardDecision } from "./read-decision-cache";
 import { listDashboardPageScopeRows } from "./service";
 
 vi.mock("server-only", () => ({}));
@@ -22,10 +22,8 @@ vi.mock("@/modules/ee/dashboard-access/lib/spicedb-access", () => ({
   filterReadablePageIds: vi.fn(),
 }));
 vi.mock("./service", () => ({ listDashboardPageScopeRows: vi.fn() }));
-vi.mock("./read-decision-cache", () => ({
-  getDashboardReadPrincipal: vi.fn(() => "principal"),
-  withCachedDashboardDecision: vi.fn(),
-}));
+vi.mock("node:crypto", async (importOriginal) => await importOriginal());
+vi.mock("@/lib/cache", () => ({ cache: { get: vi.fn(), set: vi.fn() } }));
 
 const member: TDashboardsAccessContext = {
   workspaceId: "ws_1",
@@ -36,10 +34,6 @@ const viewer: TDashboardsAccessContext = { ...member, asDashboardViewer: true, r
 const viewerWithoutSubject: TDashboardsAccessContext = { ...member, asDashboardViewer: true };
 const context = { authentication: null, requestId: "req_1", instance: "/api/v3/x" };
 const dashboard = { id: "d1", updatedAt: new Date("2026-11-01T00:00:00.000Z") };
-
-beforeEach(() => {
-  vi.mocked(withCachedDashboardDecision).mockImplementation((_key, decide) => decide());
-});
 
 describe("refuseUnlessDashboardOpenable", () => {
   test("asks nothing of a caller who is not a Dashboard Viewer", async () => {
@@ -86,31 +80,32 @@ describe("getReadablePageIdsCached", () => {
     );
   });
 
-  test("keeps each page's allow on its own, so a later read reuses allows and decides denied pages again", async () => {
-    // A cache that keeps allows only, as the real one does for the read-decision TTL: a denial is a
-    // Response and is never kept.
-    const cache = new Map<string, unknown>();
-    vi.mocked(withCachedDashboardDecision).mockImplementation(async ({ decision }, decide) => {
-      if (cache.has(decision)) return cache.get(decision) as Awaited<ReturnType<typeof decide>>;
-      const decided = await decide();
-      if (!(decided instanceof Response)) cache.set(decision, decided);
-      return decided;
+  test("batches only uncached pages and retries a denied page until allowed", async () => {
+    const store = new Map<string, unknown>();
+    vi.mocked(cache.get).mockImplementation((key) =>
+      Promise.resolve({ ok: true, data: store.get(key) ?? null })
+    );
+    vi.mocked(cache.set).mockImplementation((key, value) => {
+      store.set(key, value);
+      return Promise.resolve({ ok: true, data: undefined });
     });
-    vi.mocked(filterReadablePageIds).mockImplementation((_subject, pageIds) =>
-      Promise.resolve(new Set(pageIds.filter((pageId) => pageId === "p1")))
-    );
+    const subject = { type: "user", id: "user_1" };
+    const read = (ids: string[]) =>
+      getReadablePageIdsCached(viewer, dashboard, ids, {
+        ...context,
+        authentication: { user: { id: subject.id }, expires: "2099-01-01" },
+      });
 
-    expect(await getReadablePageIdsCached(viewer, dashboard, ["p1", "p2", "p1"], context)).toEqual(
-      new Set(["p1"])
-    );
+    vi.mocked(filterReadablePageIds).mockResolvedValue(new Set(["p1"]));
+    expect(await read(["p1", "p2", "p1"])).toEqual(new Set(["p1"]));
+    expect(filterReadablePageIds).toHaveBeenCalledExactlyOnceWith(subject, ["p1", "p2"]);
 
-    // SpiceDB now allows every page except p1: p1's kept allow is reused, p2's denial is decided again.
-    vi.mocked(filterReadablePageIds).mockImplementation((_subject, pageIds) =>
-      Promise.resolve(new Set(pageIds.filter((pageId) => pageId !== "p1")))
-    );
-    expect(await getReadablePageIdsCached(viewer, dashboard, ["p1", "p2", "p3"], context)).toEqual(
-      new Set(["p1", "p2", "p3"])
-    );
+    vi.mocked(filterReadablePageIds).mockResolvedValue(new Set(["p2", "p3"]));
+    expect(await read(["p1", "p2", "p3"])).toEqual(new Set(["p1", "p2", "p3"]));
+    expect(filterReadablePageIds).toHaveBeenNthCalledWith(2, subject, ["p2", "p3"]);
+
+    expect(await read(["p3", "p2", "p1"])).toEqual(new Set(["p1", "p2", "p3"]));
+    expect(filterReadablePageIds).toHaveBeenCalledTimes(2);
   });
 });
 

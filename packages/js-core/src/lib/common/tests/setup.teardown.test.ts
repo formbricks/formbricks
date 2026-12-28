@@ -1,5 +1,5 @@
 import { type Mock, afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { getInstanceConfigMock, resetSetupMocks } from "./__mocks__/setup-suite-setup";
+import { getInstanceConfigMock, mockLogger, resetSetupMocks } from "./__mocks__/setup-suite-setup";
 import { Config } from "@/lib/common/config";
 import { JS_LOCAL_STORAGE_KEY } from "@/lib/common/constants";
 import { handleErrorOnFirstSetup, setup, tearDown } from "@/lib/common/setup";
@@ -314,14 +314,19 @@ describe("setup.ts", () => {
   });
 
   describe("handleErrorOnFirstSetup()", () => {
-    test("stores error state in AsyncStorage, throws error", async () => {
-      // We import the function directly
-      const errorObj = { code: "forbidden", responseMessage: "No access" };
-
+    test.each([
+      { failure: { code: "forbidden", responseMessage: "private response" }, reason: "forbidden" },
+      { failure: { code: "network_error", responseMessage: "private response" }, reason: "network_error" },
+      {
+        failure: Object.assign(new TypeError("private input"), { code: "private code" }),
+        reason: "TypeError",
+      },
+    ])("stores the error state and logs only $reason", async ({ failure, reason }) => {
       await expect(async () => {
-        await handleErrorOnFirstSetup(errorObj);
+        await handleErrorOnFirstSetup(failure);
       }).rejects.toThrow("Could not set up formbricks");
 
+      expect(mockLogger.error).toHaveBeenCalledWith(`Error during first setup: ${reason}`);
       expect(setItemMock).toHaveBeenCalledWith(
         JS_LOCAL_STORAGE_KEY,
         expect.stringContaining('"value":"error"')

@@ -8,6 +8,7 @@ import { DatabaseError } from "@formbricks/types/errors";
 import { TBaseFilters } from "@formbricks/types/segment";
 import { cache } from "@/lib/cache";
 import { effectivelyRestrictedWhere } from "@/lib/survey/visibility/predicate";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { segmentFilterToPrismaQuery } from "@/modules/ee/contacts/segments/lib/filter/prisma-query";
@@ -114,7 +115,7 @@ const loadInteractionData = async (
     );
   } catch (error) {
     logger.warn(
-      { workspaceId, contactId, error },
+      { workspaceId, contactId, ...loggableError(error) },
       "Failed to classify interaction rows, evaluating interaction segments through the DB"
     );
     return null;
@@ -138,7 +139,7 @@ const evaluateInMemory = (
     return tryEvaluateSurveyInteractionSegmentInMemory(filters, interactionData, now);
   } catch (error) {
     logger.warn(
-      { segmentId, workspaceId, error },
+      { segmentId, workspaceId, ...loggableError(error) },
       "Failed to evaluate segment in memory, falling back to DB query"
     );
     return null;

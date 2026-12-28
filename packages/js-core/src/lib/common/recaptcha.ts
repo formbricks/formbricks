@@ -1,3 +1,4 @@
+import { errorName } from "@formbricks/types/error-handlers";
 import { RECAPTCHA_SCRIPT_ID } from "@/lib/common/constants";
 import { Logger } from "./logger";
 
@@ -96,8 +97,7 @@ export const executeRecaptcha = async (
       });
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    logger.debug(`Error during reCAPTCHA execution: ${message}`);
+    logger.debug(`Error during reCAPTCHA execution: ${errorName(error)}`);
     return null;
   }
 };

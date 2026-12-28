@@ -5,7 +5,7 @@ import { getTextContent, isValidHTML } from "./validation";
 // The real parser, wrapped so a test can count how often a label is parsed (ENG-3893).
 vi.mock("node-html-parser", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node-html-parser")>();
-  return { ...actual, parse: vi.fn(actual.parse) };
+  return { ...actual, parse: vi.fn<typeof actual.parse>(actual.parse) };
 });
 
 const parseSpy = vi.mocked(parse);

@@ -60,7 +60,7 @@ const SwitchedOffLanguagesAlert = ({ report }: Readonly<{ report: TSurveyImportR
 
   return (
     <Alert variant="warning">
-      <AlertTitle>
+      <AlertTitle as="h3">
         {t("workspace.surveys.import.languages_off_title", { count: languages.length })}
       </AlertTitle>
       <AlertDescription>
@@ -85,7 +85,7 @@ const UnreadLinesAlert = ({ report }: Readonly<{ report: TSurveyImportReport }>)
 
   return (
     <Alert variant="warning">
-      <AlertTitle>{t("workspace.surveys.import.lines_unread_title")}</AlertTitle>
+      <AlertTitle as="h3">{t("workspace.surveys.import.lines_unread_title")}</AlertTitle>
       <AlertDescription>{t("workspace.surveys.import.lines_unread_description", { count })}</AlertDescription>
     </Alert>
   );
@@ -253,7 +253,12 @@ const ImportReviewPane = ({
   const stageIndex = Math.max(0, importer.stage ? IMPORT_STAGES.indexOf(importer.stage) : 0);
 
   return (
-    <div className="-m-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-1">
+    <div
+      className="-m-1 flex min-h-0 flex-1 scroll-p-1 flex-col gap-3 overflow-y-auto p-1"
+      onFocus={(event) => {
+        // Radix wraps Tab without scrolling. Preserve the initial draft landing at the top.
+        if (!event.target.hasAttribute("data-landed")) event.target.scrollIntoView({ block: "nearest" });
+      }}>
       <DraftReviewPanel
         draft={reviewDraft}
         isGenerating={isImporting}
@@ -372,7 +377,7 @@ export const ImportSurveyForm = ({
       )}>
       {errorMessage ? (
         <Alert variant="error">
-          <AlertTitle>{t("common.error")}</AlertTitle>
+          <AlertTitle as="h3">{t("common.error")}</AlertTitle>
           <AlertDescription>
             {errorMessage}
             <ImportFieldProblems problems={importer.invalidParams ?? []} survey={importer.refusalSurvey} />

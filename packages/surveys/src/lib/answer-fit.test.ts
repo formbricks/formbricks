@@ -211,9 +211,9 @@ describe("answerFitsElement", () => {
   );
 
   test("an answer to a question type it doesn't know never fits", () => {
-    expect(
-      answerFitsElement({ id: "q", type: "hologram" as TSurveyElementTypeEnum }, "anything", "default")
-    ).toBe(false);
+    // A type the enum does not have, as a survey from a newer version could hold.
+    const unknownType = "hologram" as unknown as TSurveyElementTypeEnum;
+    expect(answerFitsElement({ id: "q", type: unknownType }, "anything", "default")).toBe(false);
   });
 });
 

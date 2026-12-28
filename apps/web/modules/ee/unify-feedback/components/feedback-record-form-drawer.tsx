@@ -112,7 +112,7 @@ export const FeedbackRecordFormDrawer = ({
     : null;
 
   useEffect(() => {
-    if (!open || !recordId) return;
+    if (!open || !recordId) return undefined;
 
     let active = true;
 

@@ -54,7 +54,8 @@ export const SCHEMA_6_2 = `
     "ownerId" text, "visibilityPending" boolean NOT NULL DEFAULT false
   );
   CREATE TABLE "Response" (
-    "id" text PRIMARY KEY, "created_at" timestamp(3), "surveyId" text, "contactId" text, "inviteId" text
+    "id" text PRIMARY KEY, "created_at" timestamp(3), "surveyId" text, "contactId" text, "inviteId" text,
+    "distributionId" text
   );
 `;
 

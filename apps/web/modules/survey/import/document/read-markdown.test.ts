@@ -8,7 +8,7 @@ import {
   SURVEY_IMPORT_WORD_MAX_PARAGRAPHS,
   SURVEY_IMPORT_WORD_MAX_TABLE_CELLS,
 } from "../limits";
-import { prepareDocumentImport } from "./prepare";
+import { type TDocumentUpload, prepareDocumentImport } from "./prepare";
 import { looksLikeMarkdown, readMarkdownDocument } from "./read-markdown";
 
 const refusal = (run: () => unknown) => {
@@ -270,6 +270,11 @@ describe("readMarkdownDocument: the character cap", () => {
 });
 
 describe("prepareDocumentImport", () => {
+  test("refuses an unsupported document before preparing a model", () => {
+    const upload = { type: "pdf" } as unknown as TDocumentUpload;
+    expect(() => prepareDocumentImport(upload, "survey.pdf")).toThrow("Unhandled document type");
+  });
+
   test("reads a text upload that is Markdown with the Markdown reader, and a CSV with the CSV reader", () => {
     const markdown = prepareDocumentImport(
       { type: "csv", text: SAMPLE_TABLE, encoding: "utf-8" },

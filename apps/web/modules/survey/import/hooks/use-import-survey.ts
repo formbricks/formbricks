@@ -355,11 +355,11 @@ export const useImportSurvey = ({ workspaceId, isAIAvailable, onSuccess }: UseIm
     const refused = checkSurveyImportFile(next, { isAIAvailable });
     if (refused) {
       setFileError(refused);
-      return;
+      return undefined;
     }
     if (!needsExcelExportCheck(next, { isAIAvailable })) {
       draft.submit({ file: next });
-      return;
+      return undefined;
     }
 
     return getExcelExportFileKind(next).then((kind) => {

@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurveyFollowUpAction, TSurveyFollowUpTrigger } from "@formbricks/types/surveys/follow-up";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
@@ -65,6 +66,12 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { cn } from "@/modules/ui/lib/utils";
+
+const ELEMENT_TYPE_BY_OPTION_TYPE = {
+  openTextElement: TSurveyElementTypeEnum.OpenText,
+  contactInfoElement: TSurveyElementTypeEnum.ContactInfo,
+  formFieldElement: TSurveyElementTypeEnum.FormFields,
+} as const;
 
 interface AddFollowUpModalProps {
   readonly localSurvey: TSurvey;
@@ -318,7 +325,10 @@ export const FollowUpModal = ({
     (option) => option.type === "verifiedEmail"
   );
   const emailSendToElementOptions = emailSendToOptions.filter(
-    (option) => option.type === "openTextElement" || option.type === "contactInfoElement"
+    (option) =>
+      option.type === "openTextElement" ||
+      option.type === "contactInfoElement" ||
+      option.type === "formFieldElement"
   );
   const emailSendToHiddenFieldOptions = emailSendToOptions.filter((option) => option.type === "hiddenField");
   const userSendToEmailOptions = emailSendToOptions.filter((option) => option.type === "user");
@@ -344,15 +354,13 @@ export const FollowUpModal = ({
         };
       case "openTextElement":
       case "contactInfoElement":
+      case "formFieldElement":
         return {
-          icon: (
-            <div className="size-4">
-              {ELEMENTS_ICON_MAP[type === "openTextElement" ? "openText" : "contactInfo"]}
-            </div>
-          ),
+          icon: <div className="size-4">{ELEMENTS_ICON_MAP[ELEMENT_TYPE_BY_OPTION_TYPE[type]]}</div>,
           textClass: "overflow-hidden text-ellipsis whitespace-nowrap",
         };
     }
+    throw new Error("Unhandled follow-up recipient type", { cause: type satisfies never });
   };
 
   const renderSelectItem = (option: EmailSendToOption) => {

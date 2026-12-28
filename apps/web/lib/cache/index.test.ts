@@ -270,7 +270,7 @@ describe("Cache Index", () => {
       expect(result).toBe("function-result");
       expect(mockFn).toHaveBeenCalledTimes(1);
       expect(mockLogger.warn).toHaveBeenCalledWith(
-        { error: cacheError },
+        { error: { errName: "Error", errStack: expect.any(String) } },
         "Cache unavailable; executing function directly"
       );
     });
