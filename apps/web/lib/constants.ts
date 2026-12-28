@@ -235,7 +235,9 @@ export const DEFAULT_ORGANIZATION_ROLE = env.AUTH_DEFAULT_ORGANIZATION_ROLE;
 // users (default exempts invites). See @/modules/auth/lib/signup-email-domain.
 export const SIGNUP_DOMAIN_CHECK_ON_INVITES = env.SIGNUP_DOMAIN_CHECK_ON_INVITES === "1";
 
-export const SLACK_MESSAGE_LIMIT = 2995;
+export const SLACK_SECTION_TEXT_LIMIT = 3000;
+// Reserve three dots and up to two formatting characters when truncating a section.
+export const SLACK_MESSAGE_LIMIT = SLACK_SECTION_TEXT_LIMIT - 5;
 export const GOOGLE_SHEET_MESSAGE_LIMIT = 49995;
 export const AIRTABLE_MESSAGE_LIMIT = 99995;
 export const NOTION_RICH_TEXT_LIMIT = 1995;
