@@ -69,7 +69,7 @@ const Page = async ({
         ) : (
           <output>{t("s.link_not_valid")}</output>
         )}
-        <Button variant="secondary" asChild className="h-auto min-h-11 whitespace-normal">
+        <Button variant="secondary" asChild className="h-auto min-h-11 whitespace-normal max-sm:hidden">
           <Link href={accountSettingsPath("notifications")}>
             <SettingsIcon aria-hidden />
             {t("common.account_settings")}

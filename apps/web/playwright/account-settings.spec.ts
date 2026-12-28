@@ -112,6 +112,7 @@ test.describe("Account settings", () => {
       const desktop = page.viewportSize();
       await page.setViewportSize({ width: 375, height: 812 });
       const settings = "/account/settings/notifications";
+      const settingsLink = page.getByRole("link", { name: "Account settings" });
       const checkOptOut = async (url: string, message: RegExp, confirm = false) => {
         await page.goto(url);
         const action = page.getByRole("button", { name: /Turn off notifications/ });
@@ -121,7 +122,7 @@ test.describe("Account settings", () => {
         }
         await expect(page.getByRole("status").filter({ hasText: message })).toBeInViewport({ ratio: 1 });
         await expect(page.getByText("Oops, tiny screen detected!")).toBeHidden();
-        await expect(page.getByRole("link", { name: "Account settings" })).toHaveAttribute("href", settings);
+        await expect(settingsLink).toBeHidden();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
       };
 
@@ -142,7 +143,8 @@ test.describe("Account settings", () => {
       });
 
       if (desktop) await page.setViewportSize(desktop);
-      await page.getByRole("link", { name: "Account settings" }).click();
+      await expect(settingsLink).toHaveAttribute("href", settings);
+      await settingsLink.click();
       await expect(alertSwitch()).not.toBeChecked();
       await expect(autoSubscribeSwitch()).not.toBeChecked();
     });
