@@ -22,7 +22,7 @@ const getEmail = async (token: string) => {
     },
   });
 
-  const res_: { email?: unknown } | null = await req_.json();
+  const res_ = (await req_.json()) as { email?: unknown } | null;
 
   return z.string().parse(res_?.email);
 };
