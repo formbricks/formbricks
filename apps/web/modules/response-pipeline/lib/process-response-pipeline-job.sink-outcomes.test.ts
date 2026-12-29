@@ -11,6 +11,7 @@ import {
   mockHandleFeedbackSourcePipeline,
   mockHandleIntegrations,
   mockIsSurveyVisibilityReady,
+  mockPrismaMappingFindFirst,
   mockPrismaOrganizationFindFirst,
   mockPrismaResponseFindFirst,
   mockPrismaSurveyFindUnique,
@@ -57,6 +58,7 @@ describe("processResponsePipelineJob", () => {
     mockEnqueueResponseCompletedWorkflowRuns.mockResolvedValue(undefined);
     mockSendTelemetryEvents.mockResolvedValue(undefined);
     mockPrismaSurveyUpdate.mockResolvedValue(undefined);
+    mockPrismaMappingFindFirst.mockResolvedValue({ id: "mapping_123" });
     mockGetResponseSnapshotForPipeline.mockResolvedValue(baseData.response);
     mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
     mockHandleFeedbackSourcePipeline.mockResolvedValue(undefined);

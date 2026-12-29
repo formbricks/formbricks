@@ -161,7 +161,8 @@ export const deleteStaleHubRecords = async (
       const page = await listTenantPage(target, tenantId, cursor);
       if ("error" in page) return page;
       stale.push(...page.records.filter(isStale));
-      cursor = page.nextCursor;
+      // A Hub that repeats a cursor would otherwise hold the shared worker in this loop.
+      cursor = page.nextCursor === cursor ? undefined : page.nextCursor;
     } while (cursor);
 
     budget.remaining -= stale.length;

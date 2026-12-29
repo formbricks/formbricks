@@ -227,6 +227,17 @@ describe("reconcileResponseOutcomes", () => {
       expect(hubCalls()).toEqual(["list", "list", "delete:h1", "delete:h2"]);
     });
 
+    test("a Hub that repeats its cursor does not hold the listing in a loop", async () => {
+      addResponse("r1", { data: {} });
+      vi.mocked(listFeedbackRecords)
+        .mockResolvedValueOnce(hubOk({ data: [], next_cursor: "same" }))
+        .mockResolvedValueOnce(hubOk({ data: [], next_cursor: "same" }));
+
+      await run(outcomeRow("r1"));
+
+      expect(listFeedbackRecords).toHaveBeenCalledTimes(2);
+    });
+
     test("two sources of one directory do not delete each other's records", async () => {
       addResponse("r1");
       const [text, nps] = source().formbricksMappings;

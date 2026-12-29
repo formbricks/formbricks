@@ -47,7 +47,9 @@ const {
   mockHandleFeedbackSourcePipeline,
   mockPrismaOrganizationFindFirst,
   mockPrismaResponseFindFirst,
+  mockDrainAfterCommit,
   mockEnqueueResponseOutcomeCleanups,
+  mockPrismaMappingFindFirst,
   mockGetResponseSnapshotForPipeline,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
@@ -77,7 +79,9 @@ const {
     mockHandleFeedbackSourcePipeline: vi.fn(),
     mockPrismaOrganizationFindFirst: vi.fn(),
     mockPrismaResponseFindFirst: vi.fn(),
+    mockDrainAfterCommit: vi.fn(),
     mockEnqueueResponseOutcomeCleanups: vi.fn(),
+    mockPrismaMappingFindFirst: vi.fn(),
     mockGetResponseSnapshotForPipeline: vi.fn(),
     mockPrismaResponseFindUnique: vi.fn(),
     mockPrismaSurveyFindUnique: vi.fn(),
@@ -95,6 +99,7 @@ const {
 vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: (run: (tx: string) => unknown) => run("tx"),
+    feedbackSourceFormbricksMapping: { findFirst: mockPrismaMappingFindFirst },
     organization: {
       findFirst: mockPrismaOrganizationFindFirst,
     },
@@ -162,6 +167,10 @@ vi.mock("@/lib/telemetry/usage-update", () => ({
 
 vi.mock("@/lib/feedback-source/pipeline-handler", () => ({
   handleFeedbackSourcePipeline: mockHandleFeedbackSourcePipeline,
+}));
+
+vi.mock("@/modules/deletion-cleanup/lib/drain-after-commit", () => ({
+  drainAfterCommit: mockDrainAfterCommit,
 }));
 
 vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
@@ -314,6 +323,8 @@ export const resetProcessResponsePipelineJobMocks = () => {
   mockEnqueueResponseCompletedWorkflowRuns.mockResolvedValue(undefined);
   mockSendTelemetryEvents.mockResolvedValue(undefined);
   mockPrismaSurveyUpdate.mockResolvedValue(undefined);
+  mockPrismaMappingFindFirst.mockResolvedValue({ id: "mapping_123" });
+  mockEnqueueResponseOutcomeCleanups.mockResolvedValue({ drainNowIds: ["cleanup_123"] });
   mockGetResponseSnapshotForPipeline.mockResolvedValue(baseData.response);
   mockPrismaResponseFindUnique.mockResolvedValue(null);
   mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
@@ -335,7 +346,9 @@ export {
   mockLoggerWarn,
   mockPrismaOrganizationFindFirst,
   mockPrismaResponseFindFirst,
+  mockDrainAfterCommit,
   mockEnqueueResponseOutcomeCleanups,
+  mockPrismaMappingFindFirst,
   mockGetResponseSnapshotForPipeline,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,

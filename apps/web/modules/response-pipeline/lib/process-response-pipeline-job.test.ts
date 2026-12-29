@@ -4,6 +4,7 @@ import {
   expectedWebhookMessageId,
   finalAttemptContext,
   mockCaptureSurveyResponsePostHogEvent,
+  mockDrainAfterCommit,
   mockEnqueueResponseCompletedWorkflowRuns,
   mockEnqueueResponseOutcomeCleanups,
   mockEnqueueWebhookDeliveryJob,
@@ -12,6 +13,7 @@ import {
   mockHandleFeedbackSourcePipeline,
   mockHandleIntegrations,
   mockLoggerError,
+  mockPrismaMappingFindFirst,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
   mockPrismaWebhookFindMany,
@@ -50,8 +52,17 @@ describe("processResponsePipelineJob", () => {
       expect(mockHandleFeedbackSourcePipeline.mock.calls[0]?.[0]).toEqual(corrected);
     });
 
+    test("reads no response for a survey that no feedback source maps", async () => {
+      mockPrismaMappingFindFirst.mockResolvedValue(null);
+
+      await processResponsePipelineJob(finished, baseContext);
+
+      expect(mockGetResponseSnapshotForPipeline).not.toHaveBeenCalled();
+      expect(mockHandleFeedbackSourcePipeline).not.toHaveBeenCalled();
+    });
+
     // The correction's cleanup may have synced it before this job's older answers reached the Hub.
-    test("a response changed while its records were being published is left to the Hub cleanup", async () => {
+    test("a response changed while its records were being published is left to the Hub cleanup, drained at once", async () => {
       mockHandleFeedbackSourcePipeline.mockResolvedValue("success");
       mockPrismaResponseFindUnique.mockResolvedValue({ updatedAt: new Date("2026-04-08T10:00:01.000Z") });
 
@@ -62,6 +73,7 @@ describe("processResponsePipelineJob", () => {
         workspaceId: "workspace_123",
         changes: [{ id: "response_123", surveyId: "survey_123" }],
       });
+      expect(mockDrainAfterCommit).toHaveBeenCalledExactlyOnceWith(["cleanup_123"], expect.any(Function));
       expect(mockHandleFeedbackSourcePipeline.mock.invocationCallOrder[0]).toBeLessThan(
         mockPrismaResponseFindUnique.mock.invocationCallOrder[0]
       );

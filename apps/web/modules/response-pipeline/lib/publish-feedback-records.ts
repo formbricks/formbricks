@@ -1,8 +1,11 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { logger } from "@formbricks/logger";
 import { handleFeedbackSourcePipeline } from "@/lib/feedback-source/pipeline-handler";
 import type { TFeedbackRecordSurvey } from "@/lib/feedback-source/transform";
 import { getResponseSnapshotForPipeline } from "@/lib/response/service";
+import { loggableError } from "@/lib/utils/loggable-error";
+import { drainAfterCommit } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import { enqueueResponseOutcomeCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { measurePipelineSink } from "./sink-metrics";
 
@@ -18,7 +21,7 @@ import { measurePipelineSink } from "./sink-metrics";
  *
  * A change that commits while the Hub is being written to may have been synced already and overwritten here.
  * The version is read again afterwards, and a response that moved is left to the Hub cleanup, which rebuilds
- * the records from its current state on its next drain.
+ * the records from its current state.
  */
 export const publishFeedbackRecords = async ({
   responseId,
@@ -31,6 +34,13 @@ export const publishFeedbackRecords = async ({
   workspaceId: string;
   organizationId: string;
 }): Promise<void> => {
+  // Most surveys feed no source, and this runs for every finished response: ask before reading the response.
+  const mapping = await prisma.feedbackSourceFormbricksMapping.findFirst({
+    where: { surveyId: survey.id, workspaceId },
+    select: { id: true },
+  });
+  if (!mapping) return;
+
   const response = await getResponseSnapshotForPipeline(responseId);
   if (!response?.finished || response.outcome === "lowQuality") return;
 
@@ -43,11 +53,17 @@ export const publishFeedbackRecords = async ({
 
   const now = await prisma.response.findUnique({ where: { id: responseId }, select: { updatedAt: true } });
   if (!now || now.updatedAt.getTime() === response.updatedAt.getTime()) return;
-  await prisma.$transaction((tx) =>
+  const { drainNowIds } = await prisma.$transaction((tx) =>
     enqueueResponseOutcomeCleanups(tx, {
       organizationId,
       workspaceId,
       changes: [{ id: responseId, surveyId: survey.id }],
     })
+  );
+  await drainAfterCommit(drainNowIds, (error) =>
+    logger.error(
+      { err: loggableError(error), responseId, surveyId: survey.id, workspaceId },
+      "Deferred the Feedback Record cleanup of a changed response to the drain job"
+    )
   );
 };

@@ -270,9 +270,11 @@ patch:
 
     Every patch emits `responseUpdated` and runs the response pipeline. Transitioning `finished` to
     `true` additionally emits `responseFinished`; patching a response that is already finished does not
-    re-emit it. Its Feedback Records still follow the patch: they are updated to the new answers, and
-    those of a removed answer are deleted as long as the survey still has the question. That happens
-    right after the patch, or later while the Hub is unavailable.
+    re-emit it. Its Feedback Records still follow the patch for questions that a feedback source maps:
+    they are updated to the new answers, and those of a removed answer are deleted as long as the survey
+    still has the question. That happens right after the patch, or once the Hub is back if it is
+    unavailable. Two values a record already has cannot be cleared: its language when `language` is set
+    to `null`, and the choice id of an answer that changes from a choice to free text.
 
 
     `outcome` marks a response **Low quality** (`"lowQuality"`) or clears the mark (`null`). Nothing is
