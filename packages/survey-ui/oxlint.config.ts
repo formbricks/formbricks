@@ -7,9 +7,10 @@ export default defineConfig(
   denyWarnings(
     compose(
       // carried over from the legacy .eslintrc ignorePatterns
-      { ignorePatterns: ["**/*.stories.tsx", "**/*.stories.ts", "**/story-helpers.tsx", "**/*.test.ts"] },
+      { ignorePatterns: ["**/*.stories.tsx", "**/*.stories.ts", "**/story-helpers.tsx"] },
       react,
       cspSafe,
+      { rules: { "vitest/require-mock-type-parameters": "error" } },
       // Node build/CI scripts (e.g. scripts/assert-scoped-css.mjs) run under Node, not the browser.
       { overrides: [{ files: ["scripts/**", "*.mjs"], env: { node: true } }] }
     )

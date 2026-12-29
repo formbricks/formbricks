@@ -4,8 +4,8 @@ import type { TLinkedEmbeddedField } from "../embedded-data-resolver";
 import type { TI18nString } from "../i18n";
 import type { TResponseData, TResponseVariables } from "../responses";
 import { TSurveyElementTypeEnum } from "./constants";
+import { EXPRESSION_MAX_DEPTH, type TExpression, type TExpressionFunction } from "./expression-tree";
 import { getElementExpressionType, isDateLiteral } from "./expression-types";
-import { EXPRESSION_MAX_DEPTH, type TExpression, type TExpressionFunction } from "./expressions";
 
 /**
  * The one evaluator of Set value expressions (ENG-6935, grill T8). The survey bundle

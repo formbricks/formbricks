@@ -19,10 +19,10 @@ version at `0.0.0-dev`; the release workflow stamps the requested chart version 
 
 | Repository                                      | Name         | Version |
 | ----------------------------------------------- | ------------ | ------- |
-| oci://registry-1.docker.io/bitnamicharts        | postgresql   | 16.4.16 |
+| oci://registry-1.docker.io/bitnamicharts        | postgresql   | 16.7.27 |
 | oci://docker.io/envoyproxy                      | gateway-helm | v1.8.4  |
 | oci://ghcr.io/valkey-io/valkey-helm             | envoyRedis   | 1.1.1   |
-| https://vllm-project.github.io/production-stack | vllm-stack   | 0.1.11  |
+| https://vllm-project.github.io/production-stack | vllm-stack   | 0.1.14  |
 
 ## Envoy CRD ownership
 
@@ -1287,7 +1287,7 @@ These don't, and need a namespace exemption or a less strict level:
 | redis.enabled                                                      | bool   | `true`                                                                      |                                                           |
 | redis.externalRedisUrl                                             | string | `""`                                                                        |                                                           |
 | redis.fullnameOverride                                             | string | `"formbricks-redis"`                                                        |                                                           |
-| redis.image.digest                                                 | string | `"sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91"` |                                                           |
+| redis.image.digest                                                 | string | `"sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d"` |                                                           |
 | redis.image.pullPolicy                                             | string | `"IfNotPresent"`                                                            |                                                           |
 | redis.image.repository                                             | string | `"valkey/valkey"`                                                           |                                                           |
 | redis.image.tag                                                    | string | `""`                                                                        |                                                           |

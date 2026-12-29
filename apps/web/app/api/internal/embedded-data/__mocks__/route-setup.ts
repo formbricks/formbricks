@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   resolveWorkspace: vi.fn(),
   getOrganizationId: vi.fn(),
   applyRateLimit: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   getUserVisibleSurveyWhere: vi.fn(),
   library: {
     getSharedEmbeddedData: vi.fn(),

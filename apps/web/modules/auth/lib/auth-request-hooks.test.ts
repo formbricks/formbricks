@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { requireDeletionConfirmationBeforeHandler } from "@/modules/account/lib/better-auth-account-deletion";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
-import { ssoLicenseGateBeforeHandler } from "@/modules/ee/sso/lib/better-auth-hooks";
+import {
+  ssoLicenseGateBeforeHandler,
+  ssoSetupProofBeforeHandler,
+} from "@/modules/ee/sso/lib/better-auth-hooks";
 import { runBeforeAuthHooks } from "./auth-request-hooks";
 import { hibpBreachCheckBeforeHandler } from "./better-auth-hibp";
 import { passwordByteLimitBeforeHandler } from "./better-auth-password-bytes";
@@ -23,7 +26,10 @@ import { signupPolicyBeforeHandler } from "./signup-policy";
 vi.mock("@/modules/account/lib/better-auth-account-deletion", () => ({
   requireDeletionConfirmationBeforeHandler: vi.fn(),
 }));
-vi.mock("@/modules/ee/sso/lib/better-auth-hooks", () => ({ ssoLicenseGateBeforeHandler: vi.fn() }));
+vi.mock("@/modules/ee/sso/lib/better-auth-hooks", () => ({
+  ssoLicenseGateBeforeHandler: vi.fn(),
+  ssoSetupProofBeforeHandler: vi.fn(),
+}));
 vi.mock("./after-auth-hooks", () => ({ runAfterAuthHooks: vi.fn() }));
 vi.mock("./better-auth-hibp", () => ({ hibpBreachCheckBeforeHandler: vi.fn() }));
 vi.mock("./better-auth-password-bytes", () => ({ passwordByteLimitBeforeHandler: vi.fn() }));
@@ -49,6 +55,7 @@ const ORDER = [
   boundOAuthRecordsBeforeHandler,
   signInBudgetBeforeHandler,
   ssoLicenseGateBeforeHandler,
+  ssoSetupProofBeforeHandler,
   requireDeletionConfirmationBeforeHandler,
   requirePasswordResetEnabledBeforeHandler,
   signupPolicyBeforeHandler,

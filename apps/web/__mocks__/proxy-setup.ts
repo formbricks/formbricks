@@ -1,4 +1,5 @@
 import "@/lib/__mocks__/database";
+import type { NextRequest } from "next/server";
 import { vi } from "vitest";
 
 const { mockGetProxySession, mockIsPublicDomainConfigured, mockIsRequestFromPublicDomain } = vi.hoisted(
@@ -11,6 +12,8 @@ const { mockGetProxySession, mockIsPublicDomainConfigured, mockIsRequestFromPubl
 
 vi.mock("@/modules/auth/lib/proxy-session", () => ({
   getProxySession: mockGetProxySession,
+  getSessionTokenFromRequest: ({ cookies }: NextRequest) =>
+    cookies.get("formbricks.session_token")?.value ?? null,
 }));
 
 vi.mock("@/app/middleware/domain-utils", () => ({
@@ -30,6 +33,7 @@ vi.mock("@/lib/constants", () => ({
   E2E_TESTING: false,
   FORMBRICKS_APP_URL: "https://app.formbricks.com",
   IS_DEVELOPMENT: false,
+  IS_FORMBRICKS_CLOUD: false,
   IS_FORMBRICKS_SURVEYS_CONFIGURED: false,
   IS_PRODUCTION: true,
   S3_BUCKET_NAME: undefined,

@@ -1,7 +1,7 @@
 import "server-only";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
-import { hasPrismaErrorCode } from "@formbricks/database/errors";
+import { getMissingRelatedModel, hasPrismaErrorCode } from "@formbricks/database/errors";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId, ZOptionalNumber } from "@formbricks/types/common";
@@ -126,7 +126,11 @@ export const createResponseWithQuotaEvaluation = async (
 const handleCreateResponseError = (error: unknown): never => {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (hasPrismaErrorCode(error, PrismaErrorType.RecordNotFound)) {
-      throw new DatabaseError("Display ID does not exist");
+      const model = getMissingRelatedModel(error);
+      const missingRecord = new DatabaseError(`${model ?? "Related"} record not found`);
+      // The API logger keeps only the error name and stack frames.
+      missingRecord.name = `Missing${model ?? "RelatedRecord"}Error`;
+      throw missingRecord;
     }
     throw new DatabaseError(error.message);
   }

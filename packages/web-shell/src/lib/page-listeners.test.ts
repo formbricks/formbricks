@@ -13,7 +13,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const handlers = () => ({ onPageChange: vi.fn(), onNoCodeEvent: vi.fn() });
+const handlers = () => ({
+  onPageChange: vi.fn<Parameters<typeof addPageListeners>[0]["onPageChange"]>(),
+  onNoCodeEvent: vi.fn<Parameters<typeof addPageListeners>[0]["onNoCodeEvent"]>(),
+});
 
 describe("the page listeners", () => {
   test("stay on after a beforeunload, as the page may stay (a cancelled navigation, the back/forward cache)", () => {

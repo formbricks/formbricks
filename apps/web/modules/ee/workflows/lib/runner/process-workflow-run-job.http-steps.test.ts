@@ -223,11 +223,12 @@ describe("HTTP request steps in a run (ENG-7179)", () => {
         }
       );
       const send = vi.fn(
-        async (): Promise<WorkflowHttpCallResult> => ({
-          response: { status: 200, contentType: "text/plain", bodyText: "ok", truncated: false },
-          error: null,
-          attempts: 1,
-        })
+        (): Promise<WorkflowHttpCallResult> =>
+          Promise.resolve({
+            response: { status: 200, contentType: "text/plain", bodyText: "ok", truncated: false },
+            error: null,
+            attempts: 1,
+          })
       );
       const deliver = createWorkflowHttpRequestDeliveryJobHandler({ send });
       // The earliest the job can run: a free worker slot picks it up while the step is being enqueued.

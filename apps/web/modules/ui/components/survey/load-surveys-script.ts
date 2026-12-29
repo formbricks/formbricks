@@ -1,4 +1,5 @@
 import { getClientCspNonce } from "@/lib/csp/client-nonce";
+import { createTrustPolicy } from "@/lib/csp/trusted-types";
 
 /**
  * How often the loader fetches the renderer bundle before giving up. A body cut mid-transfer, or a
@@ -57,7 +58,7 @@ export const loadSurveysScript = async (scriptUrl: string, init: RequestInit = {
     const nonce = getClientCspNonce();
     if (nonce) scriptElement.nonce = nonce;
 
-    scriptElement.textContent = scriptContent;
+    scriptElement.textContent = rendererPolicy.script(scriptContent);
 
     document.head.appendChild(scriptElement);
 
@@ -72,6 +73,9 @@ export const loadSurveysScript = async (scriptUrl: string, init: RequestInit = {
 
   throw new SurveysRendererNotInstalledError();
 };
+
+/** Only ever vouches for the app's own renderer bundle, fetched just before. */
+const rendererPolicy = createTrustPolicy("formbricks-surveys");
 
 /** The download in flight, shared by every caller on the page until it settles. */
 let pendingLoad: Promise<void> | null = null;

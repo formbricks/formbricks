@@ -11,11 +11,15 @@ import {
   ORGANIZATION_ACCESS_RELATION_NAMES,
   ORGANIZATION_RELATIONS,
   SURVEY_RELATIONS,
+  SURVEY_TEAM_COLLABORATOR_RELATIONS,
+  SURVEY_USER_COLLABORATOR_RELATIONS,
   TEAM_DASHBOARD_LIMITED_RELATION,
   TEAM_RELATIONS,
   WORKSPACE_API_KEY_RELATIONS,
+  WORKSPACE_TEAM_OBJECT_RELATIONS,
   WORKSPACE_TEAM_RELATIONS,
 } from "./relationship-map";
+import { WORKSPACE_TEAM_OBJECT_TYPE, parseWorkspaceTeamObjectId } from "./workspace-team-object";
 
 /**
  * Turning observed SpiceDB relationships into reconciler targets.
@@ -127,6 +131,23 @@ const toWorkspaceSourceRef: TSourceRefResolver = ({ relation, resource, subject 
   return toMcpGrantSelectionRef({ relation, resource, subject }, "workspace");
 };
 
+const WORKSPACE_TEAM_OBJECT_RELATION_NAMES = new Set<string>(Object.values(WORKSPACE_TEAM_OBJECT_RELATIONS));
+
+/**
+ * A team's access to a workspace as an object (ADR-0117), sourced by the same row as the workspace's own
+ * team relation. An object holding another team than the one its ID names is outside the vocabulary: that
+ * team would collaborate through this one's surveys.
+ */
+const toWorkspaceTeamSourceRef: TSourceRefResolver = ({ relation, resource, subject }) => {
+  const pair = parseWorkspaceTeamObjectId(resource.objectId);
+  return pair !== null &&
+    WORKSPACE_TEAM_OBJECT_RELATION_NAMES.has(relation) &&
+    subject.objectType === "team" &&
+    subject.objectId === pair.teamId
+    ? { kind: "workspaceTeamGrant", ...pair }
+    : null;
+};
+
 const toApiKeySourceRef: TSourceRefResolver = ({ relation, resource, subject }) =>
   subject.objectType === "organization" && relation === PARENT_RELATION
     ? { apiKeyId: resource.objectId, kind: "apiKey" }
@@ -171,12 +192,22 @@ export const SURVEY_WORKSPACE_RELATIONS = new Set<string>([
   SURVEY_RELATIONS.sharedWorkspace,
 ]);
 
-const SURVEY_OWNER_RELATIONS = new Set<string>([SURVEY_RELATIONS.owner, SURVEY_RELATIONS.privateOwner]);
+/** Every relation naming a person: the owner's two, and a member collaborating by name (ADR-0117). */
+const SURVEY_USER_RELATIONS = new Set<string>([
+  SURVEY_RELATIONS.owner,
+  SURVEY_RELATIONS.privateOwner,
+  ...Object.values(SURVEY_USER_COLLABORATOR_RELATIONS),
+]);
+
+export const SURVEY_TEAM_RELATIONS = new Set<string>(Object.values(SURVEY_TEAM_COLLABORATOR_RELATIONS));
 
 const toSurveySourceRef: TSourceRefResolver = ({ relation, resource, subject }) => {
   if (
     (subject.objectType === "workspace" && SURVEY_WORKSPACE_RELATIONS.has(relation)) ||
-    (subject.objectType === "user" && SURVEY_OWNER_RELATIONS.has(relation))
+    (subject.objectType === "user" && SURVEY_USER_RELATIONS.has(relation)) ||
+    (subject.objectType === WORKSPACE_TEAM_OBJECT_TYPE &&
+      SURVEY_TEAM_RELATIONS.has(relation) &&
+      parseWorkspaceTeamObjectId(subject.objectId) !== null)
   ) {
     return { kind: "survey", surveyId: resource.objectId };
   }
@@ -264,6 +295,7 @@ const SOURCE_REF_RESOLVERS = {
   survey: toSurveySourceRef,
   team: toTeamSourceRef,
   workspace: toWorkspaceSourceRef,
+  [WORKSPACE_TEAM_OBJECT_TYPE]: toWorkspaceTeamSourceRef,
 } as const satisfies Readonly<Record<string, TSourceRefResolver>>;
 
 /**

@@ -37,11 +37,11 @@ import { getMcpGrant, lockMcpGrant, writeMcpGrant } from "./grant-store";
 const entitlements = vi.hoisted(() => ({ contacts: true }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
-  getIsContactsEnabled: async () => entitlements.contacts,
+  getIsContactsEnabled: () => Promise.resolve(entitlements.contacts),
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>()),
-  queueAuditEventBackground: vi.fn(async () => undefined),
+  queueAuditEventBackground: vi.fn(() => Promise.resolve()),
 }));
 
 const PASSWORD = "Correct-Horse1";

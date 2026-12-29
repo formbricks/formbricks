@@ -1,3 +1,4 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
@@ -14,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   can: vi.fn(),
   getSession: vi.fn(),
   queueAuditEvent: vi.fn(),
-  applyRateLimit: vi.fn(),
+  applyRateLimit: vi.fn<TApplyRateLimitStub>(),
   getSurvey: vi.fn(),
   getOrganizationIdFromSurveyId: vi.fn(),
   getWorkspaceIdFromSurveyId: vi.fn(),
@@ -163,10 +164,13 @@ describe("POST /api/internal/surveys/{surveyId}/example-responses", () => {
   });
 
   test("answers 429 with the limiter's message before anything else, and audits the refusal", async () => {
-    mocks.applyRateLimit.mockImplementation(async (config: { namespace: string }) => {
+    mocks.applyRateLimit.mockImplementation((config: { namespace: string }) => {
       if (config.namespace === rateLimitConfigs.actions.generateExampleResponses.namespace) {
-        throw new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60);
+        return Promise.reject(
+          new TooManyRequestsError("Maximum number of requests reached. Please try again later.", 60)
+        );
       }
+      return Promise.resolve();
     });
 
     await expectRefusedWith(429, "Maximum number of requests reached. Please try again later.");
@@ -194,9 +198,11 @@ describe("POST /api/internal/surveys/{surveyId}/example-responses", () => {
   test("runs at most the process cap of generations at once across users: the next one gets 503", async () => {
     const finish = holdGenerations(EXAMPLE_RESPONSES_MAX_IN_FLIGHT);
     let userIndex = 0;
-    mocks.getSession.mockImplementation(async () => ({
-      user: { id: `cluser${String(userIndex++).padStart(19, "0")}` },
-    }));
+    mocks.getSession.mockImplementation(() =>
+      Promise.resolve({
+        user: { id: `cluser${String(userIndex++).padStart(19, "0")}` },
+      })
+    );
 
     const running = Array.from({ length: EXAMPLE_RESPONSES_MAX_IN_FLIGHT }, () => generate());
     await vi.waitFor(() =>

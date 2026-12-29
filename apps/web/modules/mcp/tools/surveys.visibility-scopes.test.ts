@@ -26,6 +26,7 @@ import {
   setV3SurveyBlockOrderResponse,
   validateV3SurveyFromRawInput,
 } from "@/app/api/v3/surveys/lib/operations";
+import { listV3SurveyCollaboratorCandidates } from "@/app/api/v3/surveys/visibility/collaborator-candidates";
 import { changeV3SurveyVisibility, getV3SurveyVisibility } from "@/app/api/v3/surveys/visibility/operations";
 import { ZMcpSurveyVisibilityChangeOutput } from "./survey-output-schemas";
 
@@ -128,6 +129,38 @@ describe("registerSurveyTools", () => {
 
     expect(getV3SurveyVisibility).toHaveBeenCalled();
     expect(result.isError).toBeUndefined();
+  });
+
+  describe("list_survey_collaborator_candidates", () => {
+    const surveyId = "clxx1234567890123456789012";
+    const call = (input: Record<string, unknown>) =>
+      createToolServer()
+        .tools.get("list_survey_collaborator_candidates")!
+        .handler({ surveyId, ...input }, { http: { authInfo: readOnlyOAuthAuthInfo } });
+
+    test("searches with a read-only OAuth scope and passes the filter and the limit on", async () => {
+      vi.mocked(listV3SurveyCollaboratorCandidates).mockResolvedValue(
+        successResponse([], { requestId: "req_tool" })
+      );
+
+      const result = await call({ filter: { name: { contains: "ada" } }, limit: 5 });
+
+      expect(result.isError).toBeUndefined();
+      expect(listV3SurveyCollaboratorCandidates).toHaveBeenCalledWith(
+        expect.objectContaining({ surveyId, query: expect.objectContaining({ limit: 5 }) })
+      );
+      expect(JSON.stringify(vi.mocked(listV3SurveyCollaboratorCandidates).mock.calls[0][0].query)).toContain(
+        "ada"
+      );
+    });
+
+    test("answers a limit out of range as a bad request, before the operation", async () => {
+      const result = await call({ limit: 0 });
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent.error).toMatchObject({ status: 400 });
+      expect(listV3SurveyCollaboratorCandidates).not.toHaveBeenCalled();
+    });
   });
 
   test("write tools return MCP errors for read-only OAuth scopes", async () => {

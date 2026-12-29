@@ -1,6 +1,5 @@
 import type { TSurveySchedulingConfig } from "./config";
 
-const DATE_ONLY_SELECTION_UTC_HOUR = 12;
 const LOCAL_CALENDAR_NOON_HOUR = 12;
 
 interface TimeZoneDateParts {
@@ -11,19 +10,10 @@ interface TimeZoneDateParts {
   year: number;
 }
 
-const createLocalCalendarDate = ({
-  day,
-  month,
-  year,
-}: Pick<TimeZoneDateParts, "day" | "month" | "year">): Date =>
-  new Date(year, month - 1, day, LOCAL_CALENDAR_NOON_HOUR, 0, 0, 0);
+type CalendarDateParts = Pick<TimeZoneDateParts, "day" | "month" | "year">;
 
-// Config-independent helpers. `toDateOnlySelection` stores the picked day as noon UTC and
-// `isDateDue` compares absolute instants, so neither depends on the scheduling time zone.
-export const toDateOnlySelection = (date: Date): Date =>
-  new Date(
-    Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), DATE_ONLY_SELECTION_UTC_HOUR, 0, 0, 0)
-  );
+const createLocalCalendarDate = ({ day, month, year }: CalendarDateParts): Date =>
+  new Date(year, month - 1, day, LOCAL_CALENDAR_NOON_HOUR, 0, 0, 0);
 
 export const isDateDue = (date: Date | null, now: Date = new Date()): boolean =>
   date !== null && date.getTime() <= now.getTime();
@@ -96,50 +86,67 @@ export const createSurveySchedulingDateUtils = (config: TSurveySchedulingConfig)
     return sign * ((hours * 60 + minutes) * 60 * 1000);
   };
 
-  const matchesSurveySchedulingLocalTime = (
-    date: Date,
-    year: number,
-    month: number,
-    day: number
-  ): boolean => {
+  const matchesSurveySchedulingLocalTime = (date: Date, selected: CalendarDateParts): boolean => {
     const parts = getTimeZoneDateParts(date);
 
     return (
-      parts.year === year &&
-      parts.month === month + 1 &&
-      parts.day === day &&
+      parts.year === selected.year &&
+      parts.month === selected.month &&
+      parts.day === selected.day &&
       parts.hour === config.localHour &&
       parts.minute === config.localMinute
     );
   };
 
-  const createSurveySchedulingDateTime = (year: number, month: number, day: number): Date => {
-    const utcGuessMs = Date.UTC(year, month, day, config.localHour, config.localMinute, 0, 0);
-    let candidate = new Date(utcGuessMs);
-
-    for (let attempt = 0; attempt < 3; attempt++) {
-      candidate = new Date(utcGuessMs - getTimeZoneOffsetMs(candidate));
-
-      if (matchesSurveySchedulingLocalTime(candidate, year, month, day)) {
-        return candidate;
-      }
+  const createSurveySchedulingDateTime = (selected: CalendarDateParts): Date => {
+    const { year, month, day } = selected;
+    const utcGuessMs = Date.UTC(year, month - 1, day, config.localHour, config.localMinute);
+    const candidate = new Date(utcGuessMs - getTimeZoneOffsetMs(new Date(utcGuessMs)));
+    if (matchesSurveySchedulingLocalTime(candidate, selected)) {
+      return candidate;
     }
 
-    return candidate;
+    const corrected = new Date(utcGuessMs - getTimeZoneOffsetMs(candidate));
+    if (matchesSurveySchedulingLocalTime(corrected, selected)) {
+      return corrected;
+    }
+
+    // A skipped local time alternates between the two sides of the gap. The later
+    // instant moves the scheduled time forward by the size of the clock change.
+    return corrected > candidate ? corrected : candidate;
   };
 
-  const toCalendarDate = (date: Date): Date => {
-    return createLocalCalendarDate(getTimeZoneDateParts(date));
+  const getSelectedCalendarDay = (date: Date): CalendarDateParts => {
+    const parts = getTimeZoneDateParts(date);
+    if (parts.hour >= config.localHour) {
+      return parts;
+    }
+
+    // A skipped evening time can land after midnight. Recover the picked day
+    // only when the instant exactly matches the previous day's shifted run.
+    const previous = new Date(Date.UTC(parts.year, parts.month - 1, parts.day - 1));
+    const previousDay = {
+      year: previous.getUTCFullYear(),
+      month: previous.getUTCMonth() + 1,
+      day: previous.getUTCDate(),
+    };
+    return createSurveySchedulingDateTime(previousDay).getTime() === date.getTime() ? previousDay : parts;
   };
+
+  // A picker value carries a day in the browser's calendar. Resolve it before treating it as an instant.
+  const fromCalendarDate = (date: Date): Date =>
+    createSurveySchedulingDateTime({
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+    });
+
+  const toCalendarDate = (date: Date): Date => createLocalCalendarDate(getSelectedCalendarDay(date));
 
   const getMinimumSurveySchedulingCalendarDate = (now: Date = new Date()): Date => {
     const currentSchedulingDateParts = getTimeZoneDateParts(now);
     const minimumSchedulingDate = createLocalCalendarDate(currentSchedulingDateParts);
-    const currentSchedulingRunAt = createSurveySchedulingDateTime(
-      currentSchedulingDateParts.year,
-      currentSchedulingDateParts.month - 1,
-      currentSchedulingDateParts.day
-    );
+    const currentSchedulingRunAt = createSurveySchedulingDateTime(currentSchedulingDateParts);
 
     if (now.getTime() < currentSchedulingRunAt.getTime()) {
       return minimumSchedulingDate;
@@ -150,17 +157,11 @@ export const createSurveySchedulingDateUtils = (config: TSurveySchedulingConfig)
     return nextSchedulingDate;
   };
 
-  const normalizeDateOnlySelectionToSurveySchedulingDateTime = (date: Date | null): Date | null => {
-    if (!date) {
-      return null;
-    }
-
-    const { day, month, year } = getTimeZoneDateParts(date);
-
-    return createSurveySchedulingDateTime(year, month - 1, day);
-  };
+  const normalizeDateOnlySelectionToSurveySchedulingDateTime = (date: Date | null): Date | null =>
+    date ? createSurveySchedulingDateTime(getSelectedCalendarDay(date)) : null;
 
   return {
+    fromCalendarDate,
     toCalendarDate,
     getMinimumSurveySchedulingCalendarDate,
     normalizeDateOnlySelectionToSurveySchedulingDateTime,

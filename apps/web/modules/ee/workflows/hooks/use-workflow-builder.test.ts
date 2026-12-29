@@ -98,13 +98,13 @@ describe("save", () => {
     const { result, store } = renderBuilder({ workflowId: "wf-api", isReadOnly: false });
     await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
 
-    await act(async () => {
+    act(() => {
       void result.current.save();
     });
     await waitFor(() => expect(result.current.isSaving).toBe(true));
     expect(updateWorkflow).toHaveBeenCalledTimes(1);
 
-    await act(async () => {
+    act(() => {
       store.set(setWorkflowNameAtom, "   ");
     });
     await act(async () => {
@@ -185,7 +185,7 @@ describe("save", () => {
     await act(async () => {
       await result.current.save({ silent: true });
     });
-    await act(async () => {
+    act(() => {
       store.set(setWorkflowNameAtom, "Renamed");
     });
     await act(async () => {
@@ -209,7 +209,7 @@ describe("save", () => {
 
     // Another editor saved a different definition, then a webhook regeneration reread the workflow
     // (use-workflow-webhook): the snapshot moves on, the draft here still holds the old definition.
-    await act(async () => {
+    act(() => {
       store.set(setWorkflowAtom, {
         ...apiWorkflow,
         updatedAt: "2026-12-09T10:00:05.000Z",
@@ -235,7 +235,7 @@ describe("save", () => {
     await waitFor(() => expect(result.current.workflow?.id).toBe("wf-api"));
 
     // A webhook regeneration moves `updatedAt` and leaves the definition as it was.
-    await act(async () => {
+    act(() => {
       store.set(setWorkflowAtom, {
         ...apiWorkflow,
         updatedAt: "2026-12-09T10:00:05.000Z",

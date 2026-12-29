@@ -29,6 +29,8 @@ import { SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE } from "@formbricks/types/errors
 export const SSO_PROVISIONING_REJECT_REASONS = [
   /** Formbricks Cloud's signup domain policy. Rescued to `/auth/signup`. */
   SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE,
+  /** The instance has no administrator yet and this browser holds no valid setup proof. Rescued to `/setup/signup`. */
+  "setup_token_required",
   /** The callback carried no URL, so no invite token could be read off it. */
   "missing_callback_url",
   /** An explicit sign-in (`source=signin`) by someone with no account and no invite token. */

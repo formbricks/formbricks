@@ -70,7 +70,7 @@ describe("a workflow run on the workflow-runs queue (real Redis and Postgres)", 
   const calls: { url: string; release: () => void }[] = [];
   let holdCalls = false;
   const effects: WorkflowRunEffects = {
-    sendEmail: vi.fn(async () => true),
+    sendEmail: vi.fn(() => Promise.resolve(true)),
     sendHttpRequest: async (call) => {
       if (!holdCalls) {
         calls.push({ url: call.url, release: () => undefined });

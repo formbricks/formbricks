@@ -5,7 +5,7 @@ import {
   getInit,
   tokenResponse,
 } from "./__mocks__/oauth-token-fixtures";
-import { describe, expect, test, vi } from "vitest";
+import { type Mock, describe, expect, test, vi } from "vitest";
 import { AIOAuthTokenError } from "./errors";
 import {
   OAUTH_TOKEN_DEFAULT_TTL_MS,
@@ -26,7 +26,7 @@ const createClock = (start = 1_000_000) => {
   };
 };
 
-const getBody = (fetchMock: ReturnType<typeof vi.fn>, call = 0): URLSearchParams =>
+const getBody = (fetchMock: Mock<typeof fetch>, call = 0): URLSearchParams =>
   new URLSearchParams(getInit(fetchMock, call).body as string);
 
 describe("createOAuthTokenSource", () => {
@@ -81,8 +81,8 @@ describe("createOAuthTokenSource", () => {
   test("rejects with token_endpoint_timeout when the endpoint hangs past the timeout", async () => {
     const controller = new AbortController();
     const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
-    const fetchMock = vi.fn(
-      (_input: RequestInfo | URL, init?: RequestInit) =>
+    const fetchMock = vi.fn<typeof fetch>(
+      (_input, init) =>
         new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener("abort", () => reject(init.signal?.reason as Error));
         })
@@ -102,7 +102,7 @@ describe("createOAuthTokenSource", () => {
 
   test("negative-caches a 4xx for the negative-cache window", async () => {
     const clock = createClock();
-    const fetchMock = vi.fn(() =>
+    const fetchMock = vi.fn<typeof fetch>(() =>
       Promise.resolve(new Response('{"error":"invalid_client"}', { status: 400 }))
     );
     const source = createOAuthTokenSource(baseConfig, { fetch: fetchMock, now: clock.now });
@@ -119,7 +119,7 @@ describe("createOAuthTokenSource", () => {
 
   test("does not negative-cache a 5xx", async () => {
     const fetchMock = vi
-      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response("unavailable", { status: 503 }))
       .mockResolvedValueOnce(tokenResponse("tok-1"));
     const source = createOAuthTokenSource(baseConfig, { fetch: fetchMock });
@@ -135,7 +135,7 @@ describe("createOAuthTokenSource", () => {
   test("backs off a 429 for the negative-cache window and keeps the unexpired cached token", async () => {
     const clock = createClock();
     const fetchMock = vi
-      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(tokenResponse("tok-1", { expires_in: 120 }))
       .mockResolvedValue(new Response('{"error":"slow_down"}', { status: 429 }));
     const source = createOAuthTokenSource(baseConfig, { fetch: fetchMock, now: clock.now });
@@ -168,7 +168,7 @@ describe("createOAuthTokenSource", () => {
   });
 
   test("does not follow redirects and treats a 307 from the token endpoint as a definitive failure", async () => {
-    const fetchMock = vi.fn(() =>
+    const fetchMock = vi.fn<typeof fetch>(() =>
       Promise.resolve(
         new Response(null, { status: 307, headers: { Location: "https://elsewhere.example/" } })
       )
@@ -183,7 +183,7 @@ describe("createOAuthTokenSource", () => {
   test("falls back to the unexpired cached token when a refresh inside the skew fails transiently", async () => {
     const clock = createClock();
     const fetchMock = vi
-      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(tokenResponse("tok-1", { expires_in: 120 }))
       .mockRejectedValue(new TypeError("fetch failed"));
     const source = createOAuthTokenSource(baseConfig, { fetch: fetchMock, now: clock.now });
@@ -200,7 +200,7 @@ describe("createOAuthTokenSource", () => {
   test("keeps serving the unexpired cached token when the refresh is rejected, and fails once it expires", async () => {
     const clock = createClock();
     const fetchMock = vi
-      .fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>()
+      .fn<typeof fetch>()
       .mockResolvedValueOnce(tokenResponse("tok-1", { expires_in: 120 }))
       .mockResolvedValue(new Response("", { status: 401 }));
     const source = createOAuthTokenSource(baseConfig, { fetch: fetchMock, now: clock.now });
@@ -325,7 +325,7 @@ describe("createOAuthTokenSource", () => {
     ["no access_token", { token_type: "Bearer" }],
     ["a non-JSON body", "<html>login</html>"],
   ])("rejects a 2xx response with %s as token_response_invalid", async (_label, payload) => {
-    const fetchMock = vi.fn(() =>
+    const fetchMock = vi.fn<typeof fetch>(() =>
       Promise.resolve(
         new Response(typeof payload === "string" ? payload : JSON.stringify(payload), { status: 200 })
       )
@@ -339,7 +339,7 @@ describe("createOAuthTokenSource", () => {
 
   test("resolves globalThis.fetch at call time when no fetch is injected", async () => {
     const source = createOAuthTokenSource(baseConfig);
-    const lateFetch = vi.fn(() => Promise.resolve(tokenResponse("tok-late")));
+    const lateFetch = vi.fn<typeof fetch>(() => Promise.resolve(tokenResponse("tok-late")));
     vi.stubGlobal("fetch", lateFetch);
 
     await expect(source.getToken()).resolves.toBe("tok-late");

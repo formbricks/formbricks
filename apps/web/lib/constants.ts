@@ -45,7 +45,7 @@ export const DEBUG_SHOW_RESET_LINK = !IS_PRODUCTION && env.DEBUG_SHOW_RESET_LINK
 export const PASSWORD_RESET_DISABLED = env.PASSWORD_RESET_DISABLED === "1";
 export const PASSWORD_RESET_TOKEN_LIFETIME_MINUTES = env.PASSWORD_RESET_TOKEN_LIFETIME_MINUTES;
 
-// Optional secret the first administrator must present on a fresh instance (ENG-7313). Unset by default.
+// The setup token, when the operator chose it (ENG-7313). Unset, the instance generates one (ENG-7531).
 export const SETUP_TOKEN = env.SETUP_TOKEN;
 export const EMAIL_VERIFICATION_DISABLED = env.EMAIL_VERIFICATION_DISABLED === "1";
 
@@ -235,7 +235,9 @@ export const DEFAULT_ORGANIZATION_ROLE = env.AUTH_DEFAULT_ORGANIZATION_ROLE;
 // users (default exempts invites). See @/modules/auth/lib/signup-email-domain.
 export const SIGNUP_DOMAIN_CHECK_ON_INVITES = env.SIGNUP_DOMAIN_CHECK_ON_INVITES === "1";
 
-export const SLACK_MESSAGE_LIMIT = 2995;
+export const SLACK_SECTION_TEXT_LIMIT = 3000;
+// Reserve three dots and up to two formatting characters when truncating a section.
+export const SLACK_MESSAGE_LIMIT = SLACK_SECTION_TEXT_LIMIT - 5;
 export const GOOGLE_SHEET_MESSAGE_LIMIT = 49995;
 export const AIRTABLE_MESSAGE_LIMIT = 99995;
 export const NOTION_RICH_TEXT_LIMIT = 1995;
@@ -363,8 +365,8 @@ export const APP_RELEASE_VERSION = (() => {
   // Try to read from package.json with proper error handling
   try {
     // eslint-disable-next-line typescript/no-require-imports -- read lazily so a missing package.json falls into the catch below
-    const pkg = require("../package.json");
-    return pkg.version === "0.0.0" ? undefined : `${pkg.version}`;
+    const pkg = require("../package.json") as { version?: unknown };
+    return pkg.version === "0.0.0" ? undefined : String(pkg.version);
   } catch {
     // If package.json can't be read (e.g., in some deployment scenarios),
     // return undefined and let Sentry work without release tracking

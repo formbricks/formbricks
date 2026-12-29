@@ -1,4 +1,10 @@
 import { TFunction } from "i18next";
+import {
+  RESERVED_FIELD_CATALOG,
+  type TReservedFieldCatalogEntry,
+  listEndingReservedEntries,
+  listMidSurveyReservedEntries,
+} from "@formbricks/types/embedded-data-resolver";
 import { type TI18nString } from "@formbricks/types/i18n";
 import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import {
@@ -90,6 +96,28 @@ export const isRequiredToggleDisabled = (currentElement: TSurveyElement | undefi
   }
 
   return false;
+};
+
+/**
+ * The reserved entries the recall picker offers for the text being edited under `elementId`.
+ *
+ * An ending (ending card copy, its button link, a redirect-URL ending) may also recall the response
+ * ID (ENG-6864); everything else (questions, the welcome card, a workflow email's nodes) gets the
+ * mid-survey set. The ending check is explicit, by ending id: a workflow email passes its node id,
+ * which is no element either, and already lists Response ID in its own Survey info group.
+ *
+ * Pass the survey's declared storage keys (Embedded Data keys and element ids) so a declared field
+ * keeps owning its name, `responseId` included.
+ */
+export const listRecallPickerReservedEntries = (
+  survey: Pick<TSurvey, "endings">,
+  elementId: string,
+  declaredStorageKeys: readonly string[]
+): TReservedFieldCatalogEntry[] => {
+  const isEnding = survey.endings.some((ending) => ending.id === elementId);
+  return isEnding
+    ? listEndingReservedEntries(RESERVED_FIELD_CATALOG, declaredStorageKeys)
+    : listMidSurveyReservedEntries(RESERVED_FIELD_CATALOG, declaredStorageKeys);
 };
 
 // Function to get index for choice /rowLabel /columnLabel

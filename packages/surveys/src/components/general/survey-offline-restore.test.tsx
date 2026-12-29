@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
 import "fake-indexeddb/auto";
 import { afterEach, expect, test, vi } from "vitest";
+import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { ApiClient } from "@/lib/api-client";
 import {
   addPendingResponse,
@@ -18,9 +19,12 @@ const survey = buildSurvey({
 
 type TRespondentProps = Partial<Record<keyof TRespondent, string>>;
 
-const mountSurvey = async (onResponseCreated = vi.fn(), respondent: TRespondentProps = {}) => {
+const mountSurvey = async (
+  onResponseCreated = vi.fn<NonNullable<SurveyContainerProps["onResponseCreated"]>>(),
+  respondent: TRespondentProps = {}
+) => {
   vi.spyOn(ApiClient.prototype, "createDisplay").mockResolvedValue({ ok: true, data: { id: "display" } });
-  const onDisplayCreated = vi.fn();
+  const onDisplayCreated = vi.fn<NonNullable<SurveyContainerProps["onDisplayCreated"]>>();
   renderSurvey(survey, {
     offlineSupport: true,
     isPreviewMode: false,
@@ -101,7 +105,7 @@ test.each([
       data: { quotaFull: false },
     });
     const failure = progress === "unreadable" ? failProgressRequests() : undefined;
-    const onResponseCreated = vi.fn();
+    const onResponseCreated = vi.fn<NonNullable<SurveyContainerProps["onResponseCreated"]>>();
     const field = await mountSurvey(onResponseCreated);
     expect(field.value).toBe("");
     await waitFor(async () => expect(await countPendingResponsesStrict(survey.id)).toBe(0));

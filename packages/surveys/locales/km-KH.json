@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "ឯកសារដូចខាងក្រោមត្រូវបានផ្ទុកឡើងរួចហើយ៖ {duplicateNames}។ មិនអនុញ្ញាតឯកសារស្ទួនទេ។",
       "file_size_exceeded": "ឯកសារដូចខាងក្រោមមានទំហំលើសពីកំណត់ {maxSizeInMB} MB ហើយត្រូវបានលុបចេញ៖ {fileNames}",
-      "file_size_exceeded_alert": "ឯកសារត្រូវតែមានទំហំតិចជាង {maxSizeInMB} MB",
       "invalid_file_name": "ឈ្មោះឯកសារមានតួអក្សរមិនត្រឹមត្រូវ។ សូមប្តូរឈ្មោះឯកសារ ហើយព្យាយាមម្តងទៀត។",
       "no_valid_file_types_selected": "មិនបានជ្រើសរើសប្រភេទឯកសារត្រឹមត្រូវទេ។ សូមជ្រើសរើសប្រភេទឯកសារដែលត្រឹមត្រូវ។",
       "only_one_file_can_be_uploaded_at_a_time": "អាចផ្ទុកឡើងបានតែមួយឯកសារក្នុងពេលតែមួយប៉ុណ្ណោះ។",

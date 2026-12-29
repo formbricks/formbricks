@@ -1,3 +1,4 @@
+import type { TApplyRateLimitStub } from "@/app/api/internal/lib/__mocks__/rate-limit";
 import {
   SAVED_SURVEY_ID as SURVEY_ID,
   SAVED_SURVEY_WORKSPACE_ID as WORKSPACE_ID,
@@ -18,11 +19,11 @@ const mocks = vi.hoisted(() => {
   };
   return {
     constants,
-    can: vi.fn(),
+    can: vi.fn<typeof import("@/lib/authorization").can>(),
     getSession: vi.fn(),
-    applyRateLimit: vi.fn(),
+    applyRateLimit: vi.fn<TApplyRateLimitStub>(),
     queueAuditEvent: vi.fn(),
-    capturePostHogEvent: vi.fn(),
+    capturePostHogEvent: vi.fn<typeof import("@/lib/posthog").capturePostHogEvent>(),
     revalidatePath: vi.fn(),
     getOrganizationIdFromSurveyId: vi.fn(),
     getWorkspaceIdFromSurveyId: vi.fn(),
@@ -160,14 +161,18 @@ beforeEach(() => {
   mocks.checkExternalUrlsPermission.mockResolvedValue(undefined);
   mocks.checkSpamProtectionPermission.mockResolvedValue(undefined);
   mocks.resolveSurveyActorContext.mockResolvedValue(ACTOR_CONTEXT);
-  mocks.updateSurvey.mockImplementation(async (survey: TSurvey) => ({ ...survey, updatedAt: new Date() }));
-  mocks.updateSurveyDraft.mockImplementation(async (survey: TSurvey) => ({
-    ...survey,
-    updatedAt: new Date(),
-  }));
+  mocks.updateSurvey.mockImplementation((survey: TSurvey) =>
+    Promise.resolve({ ...survey, updatedAt: new Date() })
+  );
+  mocks.updateSurveyDraft.mockImplementation((survey: TSurvey) =>
+    Promise.resolve({
+      ...survey,
+      updatedAt: new Date(),
+    })
+  );
   mocks.getSurveyCount.mockResolvedValue(2);
   mocks.getUserVisibleSurveyWhere.mockResolvedValue(VISIBLE_WHERE);
-  mocks.redactSurveySegmentForViewer.mockImplementation(async (survey: TSurvey) => survey);
+  mocks.redactSurveySegmentForViewer.mockImplementation((survey: TSurvey) => Promise.resolve(survey));
   mocks.assertNoAddedRestrictedSurveyReferences.mockResolvedValue(undefined);
 });
 

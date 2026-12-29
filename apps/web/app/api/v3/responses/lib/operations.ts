@@ -19,7 +19,7 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
-import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
+import { buildManageableSurveyWhere, buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
 import { validateResponseData } from "@/modules/api/lib/validation";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -225,12 +225,16 @@ export async function batchDeleteV3Responses({
       return access;
     }
 
-    // ENG-3282: responses of a survey this caller cannot see are scope-filtered out like foreign ids —
-    // simply not counted in `deleted` — rather than refused (contract §7).
-    const visibleSurveyWhere = buildVisibleSurveyWhere(
+    // ENG-3282: responses of a survey this caller cannot manage (one hidden from them, or one they only
+    // read as a collaborator) are scope-filtered out like foreign ids — simply not counted in `deleted` —
+    // rather than refused (contract §7).
+    const manageableSurveyWhere = buildManageableSurveyWhere(
       await resolveV3ResponsesActorContext(authentication, access.organizationId)
     );
-    const { deleted, deletedIds } = await deleteScopedResponses(ids, { visibleSurveyWhere, workspaceId });
+    const { deleted, deletedIds } = await deleteScopedResponses(ids, {
+      visibleSurveyWhere: manageableSurveyWhere,
+      workspaceId,
+    });
 
     if (auditLog) {
       auditLog.organizationId = access.organizationId;

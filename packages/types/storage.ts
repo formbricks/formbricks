@@ -2,22 +2,19 @@ import { z } from "zod";
 import { ZStorageUrl } from "./common";
 import { ZSurveyInviteToken } from "./survey-invite";
 
-export const STORAGE_ERROR_CODES = {
-  S3_CREDENTIALS_ERROR: "s3_credentials_error",
-  S3_CLIENT_ERROR: "s3_client_error",
-} as const;
-
-export const STORAGE_CONFIGURATION_ERROR_CODES = new Set<string>([
-  STORAGE_ERROR_CODES.S3_CREDENTIALS_ERROR,
-  STORAGE_ERROR_CODES.S3_CLIENT_ERROR,
-]);
-
-export type TStorageConfigurationErrorCode = (typeof STORAGE_ERROR_CODES)[keyof typeof STORAGE_ERROR_CODES];
-
-export interface TStorageApiErrorDetails {
-  fileName?: string;
-  storage_error_code?: string;
-}
+export {
+  STORAGE_CONFIGURATION_ERROR_CODES,
+  STORAGE_ERROR_CODES,
+  type TStorageApiErrorDetails,
+  type TStorageConfigurationErrorCode,
+} from "./storage-error-codes";
+export {
+  PHOTO_MAX_LONG_EDGE,
+  PHOTO_MAX_MEGAPIXELS,
+  PHOTO_MAX_PIXELS,
+  PHOTO_MAX_SOURCE_BYTES,
+  PHOTO_MAX_SOURCE_MB,
+} from "./photo-limits";
 
 // Single source of truth for allowed file extensions
 const ALLOWED_FILE_EXTENSIONS_TUPLE = [

@@ -28,8 +28,13 @@ import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { CreateWithAIDialog } from "@/modules/survey/components/template-list/components/create-with-ai-dialog";
-import { useCreateSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
+import {
+  useCreateSurveyFromTemplate,
+  useIsCreatingSurveyFromTemplate,
+} from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
 import { getRoleMapping } from "@/modules/survey/components/template-list/lib/utils";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
+import { FeaturedCard } from "@/modules/survey/list/components/featured-card";
 import { AiIcon } from "@/modules/ui/components/ai";
 import { Button } from "@/modules/ui/components/button";
 import {
@@ -99,7 +104,9 @@ export const FeaturedTemplates = ({
   ];
 
   const router = useRouter();
-  const createSurveyMutation = useCreateSurveyFromTemplate();
+  const { createSurvey: createSurveyFromTemplate } = useCreateSurveyFromTemplate();
+  const isCreatingFromTemplate = useIsCreatingSurveyFromTemplate();
+  const openSurveyEditor = useOpenSurveyEditor();
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<TTemplateRole | null>(null);
   const [isAIDialogOpen, setIsAIDialogOpen] = useState(false);
@@ -139,17 +146,16 @@ export const FeaturedTemplates = ({
     });
     setLoadingId(templateId);
     try {
-      const survey = await createSurveyMutation.mutateAsync({
+      const survey = await createSurveyFromTemplate({
         workspaceId: workspace.id,
         templateId,
         source: "catalog",
         surveyType,
         defaultLanguage: locale,
       });
-      router.push(`/workspaces/${workspace.id}/surveys/${survey.id}/edit`);
+      openSurveyEditor({ workspaceId: workspace.id, surveyId: survey.id });
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
-    } finally {
       setLoadingId(null);
     }
   };
@@ -161,9 +167,6 @@ export const FeaturedTemplates = ({
   const browseAllHref = selectedRole
     ? `/workspaces/${workspace.id}/surveys/templates?role=${selectedRole}`
     : `/workspaces/${workspace.id}/surveys/templates`;
-
-  const cardClass =
-    "relative flex flex-col items-center gap-3 rounded-xl border border-slate-200 bg-white p-5 text-center shadow-sm transition-transform duration-150 hover:scale-[1.02] hover:border-slate-300 disabled:opacity-60";
 
   if (isHidden) return null;
 
@@ -223,7 +226,7 @@ export const FeaturedTemplates = ({
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {!selectedRole && (
-          <button type="button" onClick={() => setIsAIDialogOpen(true)} className={cardClass}>
+          <FeaturedCard disabled={isCreatingFromTemplate} onClick={() => setIsAIDialogOpen(true)}>
             <AiIcon size="lg" />
             <div>
               <p className="text-sm font-medium text-slate-800">
@@ -233,7 +236,7 @@ export const FeaturedTemplates = ({
                 {t("workspace.surveys.ai_create.create_with_ai_description")}
               </p>
             </div>
-          </button>
+          </FeaturedCard>
         )}
 
         {roleFilteredTemplates
@@ -242,12 +245,7 @@ export const FeaturedTemplates = ({
               const roleColor = ROLE_COLORS[tmpl.role as TTemplateRole] ?? "text-slate-400";
               const isLoading = loadingId === tmpl.id;
               return (
-                <button
-                  key={tmpl.id}
-                  type="button"
-                  disabled={!!loadingId}
-                  onClick={() => handleUse(tmpl.id)}
-                  className={cardClass}>
+                <FeaturedCard key={tmpl.id} disabled={!!loadingId} onClick={() => handleUse(tmpl.id)}>
                   {isLoading ? (
                     <div className="flex h-12 w-12 items-center justify-center">
                       <LoadingSpinner />
@@ -259,18 +257,13 @@ export const FeaturedTemplates = ({
                     <p className="text-sm font-medium text-slate-800">{tmpl.name}</p>
                     <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{tmpl.description}</p>
                   </div>
-                </button>
+                </FeaturedCard>
               );
             })
           : defaultTemplates.map(({ id, icon: Icon, title, description }) => {
               const isLoading = loadingId === id;
               return (
-                <button
-                  key={id}
-                  type="button"
-                  disabled={!!loadingId}
-                  onClick={() => handleUse(id)}
-                  className={cardClass}>
+                <FeaturedCard key={id} disabled={!!loadingId} onClick={() => handleUse(id)}>
                   {isLoading ? (
                     <div className="flex h-12 w-12 items-center justify-center">
                       <LoadingSpinner />
@@ -282,7 +275,7 @@ export const FeaturedTemplates = ({
                     <p className="text-sm font-medium text-slate-800">{title}</p>
                     <p className="mt-0.5 line-clamp-2 text-xs text-slate-500">{description}</p>
                   </div>
-                </button>
+                </FeaturedCard>
               );
             })}
 

@@ -1,13 +1,17 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { TV3CreateSurveyBody } from "@/app/api/v3/surveys/schemas";
+import { isPageHeld } from "@/lib/page-navigation";
 import type { V3ApiError } from "@/modules/api/lib/v3-client";
 import {
+  archiveSurvey,
   buildSurveyListSearchParams,
   createV3Survey,
   deleteSurvey,
   generateSurveyCreatePayload,
   getSurveyVisibility,
   renameSurvey,
+  restoreSurvey,
+  updateSurveyStatus,
   updateSurveyVisibility,
   validateSurveyCreatePayload,
 } from "./v3-surveys-client";
@@ -197,6 +201,40 @@ describe("v3 survey write helpers", () => {
   });
 });
 
+// Opening the survey editor loads a new page, unless work holds this one.
+describe("holding the page", () => {
+  test.each([
+    ["updateSurveyStatus", () => updateSurveyStatus("survey_1", "paused"), true],
+    ["updateSurveyVisibility", () => updateSurveyVisibility("survey_1", { visibility: "restricted" }), true],
+    ["renameSurvey", () => renameSurvey("survey_1", "New name"), true],
+    ["deleteSurvey", () => deleteSurvey("survey_1"), true],
+    ["archiveSurvey", () => archiveSurvey("survey_1"), true],
+    ["restoreSurvey", () => restoreSurvey("survey_1"), true],
+    ["generateSurveyCreatePayload", () => generateSurveyCreatePayload({} as never), true],
+    ["createV3Survey", () => createV3Survey(surveyPayload), true],
+    ["getSurveyVisibility", () => getSurveyVisibility("survey_1"), false],
+    ["validateSurveyCreatePayload", () => validateSurveyCreatePayload(surveyPayload), false],
+  ])("%s", async (_, start, isHeld) => {
+    const answer = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(answer.promise));
+
+    const request = start();
+    expect(isPageHeld()).toBe(isHeld);
+
+    // The headers are in, the body is not: a page load now would still lose the answer.
+    const body = Promise.withResolvers<unknown>();
+    const response = Response.json({ data: {} });
+    const readBody = vi.spyOn(response, "json").mockReturnValue(body.promise);
+    answer.resolve(response);
+    await vi.waitFor(() => expect(readBody).toHaveBeenCalled());
+    expect(isPageHeld()).toBe(isHeld);
+
+    body.resolve({ data: {} });
+    await request;
+    expect(isPageHeld()).toBe(false);
+  });
+});
+
 describe("deleteSurvey", () => {
   test("treats 204 No Content as a successful delete", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
@@ -316,7 +354,7 @@ describe("survey visibility", () => {
     const fetchMock = vi.fn().mockResolvedValue(Response.json({ data: result }, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(updateSurveyVisibility("survey_1", "restricted")).resolves.toEqual(result);
+    await expect(updateSurveyVisibility("survey_1", { visibility: "restricted" })).resolves.toEqual(result);
     expect(fetchMock).toHaveBeenCalledWith("/api/v3/surveys/survey_1/visibility", {
       method: "POST",
       cache: "no-store",
@@ -327,8 +365,12 @@ describe("survey visibility", () => {
 
   test.each([
     [getSurveyVisibility, 403, "visibility_not_enabled"],
-    [(id: string) => updateSurveyVisibility(id, "restricted"), 409, "visibility_blocked_by_connections"],
-    [(id: string) => updateSurveyVisibility(id, "workspace"), 503, "projection_pending"],
+    [
+      (id: string) => updateSurveyVisibility(id, { visibility: "restricted" }),
+      409,
+      "visibility_blocked_by_connections",
+    ],
+    [(id: string) => updateSurveyVisibility(id, { visibility: "workspace" }), 503, "projection_pending"],
   ])("maps a %#th problem response to V3ApiError", async (call, status, code) => {
     vi.stubGlobal(
       "fetch",

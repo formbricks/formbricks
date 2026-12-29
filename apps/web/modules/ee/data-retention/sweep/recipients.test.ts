@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { filterReadableSurveyIds, lookupAuthorizedWorkspaceIds } from "@/lib/authorization/resource-list";
 import { AUTHZED_MAX_BULK_CHECK_ITEMS } from "@/lib/authzed/constants";
+import { findCollaboratorIdsBySurvey } from "@/lib/survey/visibility/collaborators";
 import { findEffectivelyRestrictedSurveyIds } from "@/lib/survey/visibility/outbound";
 import { type TNoticeSurvey, resolveSurveyNoticeRecipients } from "./recipients";
 
@@ -11,6 +12,7 @@ vi.mock("@/lib/authorization/resource-list", () => ({
   filterReadableSurveyIds: vi.fn(),
   lookupAuthorizedWorkspaceIds: vi.fn(),
 }));
+vi.mock("@/lib/survey/visibility/collaborators", () => ({ findCollaboratorIdsBySurvey: vi.fn() }));
 vi.mock("@/lib/survey/visibility/outbound", () => ({ findEffectivelyRestrictedSurveyIds: vi.fn() }));
 
 /**
@@ -42,15 +44,16 @@ const survey = (id: string, ownerId: string | null, createdBy: string | null = n
 
 /** A read check that lets each user read the listed surveys. */
 const readable = (grants: Record<string, string[]>) =>
-  vi.fn(async (actor: { id: string }, surveyIds: ReadonlyArray<string>) => {
+  vi.fn((actor: { id: string }, surveyIds: ReadonlyArray<string>) => {
     const allowed = grants[actor.id] ?? [];
-    return new Set(surveyIds.filter((surveyId) => allowed.includes(surveyId)));
+    return Promise.resolve(new Set(surveyIds.filter((surveyId) => allowed.includes(surveyId))));
   });
 
 describe("resolveSurveyNoticeRecipients", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(findEffectivelyRestrictedSurveyIds).mockResolvedValue([]);
+    vi.mocked(findCollaboratorIdsBySurvey).mockResolvedValue(new Map());
   });
 
   test("reads nothing for no surveys", async () => {
@@ -174,6 +177,29 @@ describe("resolveSurveyNoticeRecipients", () => {
     expect(findEffectivelyRestrictedSurveyIds).toHaveBeenCalledWith(["s1", "s2"]);
   });
 
+  test("a creator who collaborates on an effectively restricted survey is told", async () => {
+    vi.mocked(prisma.membership.findMany).mockResolvedValue([
+      member("bob", "member"),
+      member("yan", "owner"),
+    ] as never);
+    vi.mocked(findEffectivelyRestrictedSurveyIds).mockResolvedValue(["s1", "s2"]);
+    vi.mocked(findCollaboratorIdsBySurvey).mockResolvedValue(new Map([["s1", new Set(["bob"])]]));
+
+    const recipients = await resolveSurveyNoticeRecipients(
+      ORG_ID,
+      [survey("s1", null, "bob"), survey("s2", null, "bob")],
+      readable({ bob: ["s1", "s2"] })
+    );
+
+    expect(recipients).toEqual(
+      new Map([
+        ["s1", recipient("bob")],
+        ["s2", recipient("yan")],
+      ])
+    );
+    expect(findCollaboratorIdsBySurvey).toHaveBeenCalledWith(["s1", "s2"], ["bob"]);
+  });
+
   test("looks up no visibility when nobody needs a read check", async () => {
     vi.mocked(prisma.membership.findMany).mockResolvedValue([member("yan", "owner")] as never);
 
@@ -188,7 +214,7 @@ describe("resolveSurveyNoticeRecipients", () => {
       member("yan", "owner"),
     ] as never);
     vi.mocked(lookupAuthorizedWorkspaceIds).mockResolvedValue(["ws-team"]);
-    vi.mocked(filterReadableSurveyIds).mockImplementation(async (_actor, ids) => new Set(ids));
+    vi.mocked(filterReadableSurveyIds).mockImplementation((_actor, ids) => Promise.resolve(new Set(ids)));
     const inWorkspace = (id: string, workspaceId: string) => ({
       ...survey(id, "alice", "alice"),
       workspaceId,

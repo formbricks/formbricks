@@ -60,7 +60,7 @@ describe("claimFormbricksGlobal", () => {
   test("when another Formbricks script runs already, it warns and builds nothing", () => {
     const oldJsCore = { setup: () => Promise.resolve() };
     const page: Record<string, unknown> = { formbricks: oldJsCore };
-    const createApi = vi.fn(() => shellApi);
+    const createApi = vi.fn<Parameters<typeof claimFormbricksGlobal>[1]>(() => shellApi);
 
     expect(claimFormbricksGlobal(page, createApi)).toBe(oldJsCore);
 
@@ -86,7 +86,7 @@ describe("claimFormbricksGlobal", () => {
       writable: true,
       configurable: false,
     });
-    const createApi = vi.fn(() => shellApi);
+    const createApi = vi.fn<Parameters<typeof claimFormbricksGlobal>[1]>(() => shellApi);
 
     expect(() => claimFormbricksGlobal(page, createApi)).not.toThrow();
 

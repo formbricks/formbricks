@@ -76,6 +76,11 @@ describe("tool arguments are validated by the SDK (ENG-2256)", () => {
   // archive_survey and set_survey_visibility take `confirm` (their confirmation gate); these two do not.
   test.each([
     ["get_survey_visibility", { surveyId: "clxx1234567890123456789012", visible: true }, "visible"],
+    [
+      "list_survey_collaborator_candidates",
+      { surveyId: "clxx1234567890123456789012", search: "Ada" },
+      "search",
+    ],
     ["restore_survey", { surveyId: "clxx1234567890123456789012", confirm: true }, "confirm"],
   ])("%s rejects an undeclared argument instead of silently dropping it", async (name, args, expected) => {
     const outcome = await callTool(name, args);

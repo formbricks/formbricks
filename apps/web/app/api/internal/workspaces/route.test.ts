@@ -11,7 +11,7 @@ import { BrandKitLimitReachedError } from "@/modules/brand-kits/lib/kit-errors";
 import { GET, POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
-  can: vi.fn(),
+  can: vi.fn<typeof import("@/lib/authorization").can>(),
   getSession: vi.fn(),
   getWorkspacesByUserId: vi.fn(),
   getWritableWorkspacesByUserId: vi.fn(),
@@ -25,7 +25,7 @@ const mocks = vi.hoisted(() => ({
   capturePostHogEvent: vi.fn(),
   groupIdentifyPostHog: vi.fn(),
   applyRateLimit: vi.fn(),
-  queueAuditEvent: vi.fn(),
+  queueAuditEvent: vi.fn<typeof import("@/modules/ee/audit-logs/lib/handler").queueAuditEvent>(),
   getMembershipByUserIdOrganizationId: vi.fn(),
   listDashboardViewerWorkspaces: vi.fn(),
 }));
@@ -122,8 +122,8 @@ const create = (
 
 /** Grant exactly these actions, on this organization only. */
 const allow = (...actions: string[]) =>
-  mocks.can.mockImplementation((_actor: unknown, action: string, resource: { id: string }) =>
-    Promise.resolve(resource.id === ORG_ID && actions.includes(action))
+  mocks.can.mockImplementation((_actor, action, resource) =>
+    Promise.resolve("id" in resource && resource.id === ORG_ID && actions.includes(action))
   );
 
 const checks = () => mocks.can.mock.calls.map(([actor, action, resource]) => ({ actor, action, resource }));

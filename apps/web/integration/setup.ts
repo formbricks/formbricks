@@ -79,3 +79,11 @@ vi.mock("@/lib/posthog", async (importOriginal) => ({
   identifyPostHogPerson: vi.fn(),
   groupIdentifyPostHog: vi.fn(),
 }));
+
+// The setup token (ENG-7531) is required on every self-hosted instance, and this harness runs as one, while
+// most suites create their first user straight through Better Auth on an empty database. Off here so they
+// test their own subject; a suite about setup itself calls `vi.unmock("@/lib/instance/setup-token")`.
+vi.mock("@/lib/instance/setup-token", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/instance/setup-token")>()),
+  isSetupTokenRequired: () => false,
+}));

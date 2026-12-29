@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
+import { getUserVisibleSurveyWhere, getUserWritableSurveyWhere } from "@/lib/survey/visibility/actor-context";
 import { getTagsByWorkspaceId } from "@/lib/tag/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { AttributesSection } from "@/modules/ee/contacts/[contactId]/components/attributes-section";
@@ -28,8 +28,12 @@ export const SingleContactPage = async (props: {
     params.workspaceId,
     params.contactId
   );
-  // ENG-3282: a contact's responses, displays and link pickers only cover surveys the viewer may see.
-  const visibleSurveyWhere = await getUserVisibleSurveyWhere(session.user.id, organization.id);
+  // ENG-3282: a contact's responses and displays only cover surveys the viewer may see. Making a personal
+  // link changes the survey, so that picker offers the ones they may write.
+  const [visibleSurveyWhere, writableSurveyWhere] = await Promise.all([
+    getUserVisibleSurveyWhere(session.user.id, organization.id),
+    getUserWritableSurveyWhere(session.user.id, organization.id),
+  ]);
 
   const [
     environmentTags,
@@ -41,7 +45,7 @@ export const SingleContactPage = async (props: {
   ] = await Promise.all([
     getTagsByWorkspaceId(workspace.id),
     getContactInWorkspace(params.contactId, workspace.id),
-    getPublishedLinkSurveys(workspace.id, visibleSurveyWhere),
+    getPublishedLinkSurveys(workspace.id, writableSurveyWhere),
     getContactAttributesWithKeyInfo(params.contactId, workspace.id),
     getContactAttributeKeys(workspace.id),
     getSharedContactDirectoryName(workspace.id),
@@ -111,6 +115,7 @@ export const SingleContactPage = async (props: {
             environmentTags={environmentTags}
             isReadOnly={isReadOnly}
             visibleSurveyWhere={visibleSurveyWhere}
+            writableSurveyWhere={writableSurveyWhere}
           />
         </div>
       </section>

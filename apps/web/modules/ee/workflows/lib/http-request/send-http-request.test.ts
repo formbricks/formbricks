@@ -55,17 +55,17 @@ const response = (status: number, body = "", headers: Record<string, string> = {
 
 const stubFetch = (...responses: (Response | Error)[]) => {
   const queue = [...responses];
-  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => {
+  const fetchMock = vi.fn((_url: string, _init: RequestInit) => {
     const next = queue.shift();
-    if (!next) throw new Error("unexpected fetch");
-    if (next instanceof Error) throw next;
-    return next;
+    if (!next) return Promise.reject(new Error("unexpected fetch"));
+    if (next instanceof Error) return Promise.reject(next);
+    return Promise.resolve(next);
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 };
 
-const sleep = vi.fn(async (_ms: number) => undefined);
+const sleep = vi.fn((_ms: number) => Promise.resolve());
 
 beforeEach(() => {
   flags.allowInternal = false;
@@ -215,9 +215,9 @@ describe("sendWorkflowHttpRequest", () => {
     test("on a stopping server the try in flight finishes and no further try is made", async () => {
       const fetchMock = stubFetch(response(503), response(200));
       let stopping = false;
-      fetchMock.mockImplementationOnce(async () => {
+      fetchMock.mockImplementationOnce(() => {
         stopping = true;
-        return response(503);
+        return Promise.resolve(response(503));
       });
 
       const result = await sendWorkflowHttpRequest(call(), {

@@ -2,7 +2,7 @@
 
 set -e
 legacy_valkey_image="valkey/valkey@sha256:12ba4f45a7c3e1d0f076acd616cb230834e75a77e8516dde382720af32832d6d"
-multi_arch_valkey_image="valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91"
+multi_arch_valkey_image="valkey/valkey@sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d"
 # v3.6.15 or later: before it, the buffering middleware on the auth routers turned an empty chunked response,
 # such as the redirect every OAuth/SSO callback answers with, into a 500 (traefik#11568, ENG-3977).
 # docker/traefik-auth-smoke.sh runs this image with the installer's static config and labels.
@@ -1868,6 +1868,11 @@ EOF
     echo "   • Generated credentials stored in ./formbricks/.env (permissions set to 600)"
     echo ""
   fi
+
+  echo "🔑 The setup page asks for a setup token. Once Formbricks has started, read it from the formbricks directory with:"
+  echo "   ${formbricks_docker_command[*]} compose logs formbricks | grep setup_token"
+  echo "   If you set SETUP_TOKEN in formbricks/.env, use that value: it is never printed."
+  echo ""
 
   echo "🎉 All done! Please setup your Formbricks instance by visiting your domain at https://$domain_name. You can check the status of Formbricks & Traefik with './formbricks.sh status'."
 }

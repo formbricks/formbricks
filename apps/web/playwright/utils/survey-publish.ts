@@ -43,9 +43,8 @@ const ACTIVATION_TRIGGERS = {
  * Activates (or schedules) the survey open in the editor.
  *
  * Survey visibility is enforced in the E2E run, so a survey a person creates starts restricted and the
- * editor asks "Who can view this survey in your workspace?" before it goes active. Nothing is
- * preselected there, so this answers "Visible to {workspace}" — the state every spec other than
- * survey-visibility.spec.ts expects, and the one webhooks, integrations and other members need. The
+ * editor opens Collaborate before it goes active. This answers "Visible to workspace" — the state every
+ * spec other than survey-visibility.spec.ts expects, and the one webhooks, integrations and other members need. The
  * dialog is required, not optional: a survey that skips it has not started restricted, which is itself
  * a regression.
  *
@@ -58,12 +57,12 @@ export const activateSurvey = async (
   const trigger = page.getByRole("button", { name: ACTIVATION_TRIGGERS[via], exact: true });
   await expect(trigger).toBeEnabled();
   await trigger.click({ noWaitAfter: true });
-  const actionName = via === "schedule" ? "Schedule survey" : "Activate";
+  const actionName = via === "schedule" ? "Schedule survey" : "Activate survey";
 
   // The editor validates before it opens the dialog and shows an errors badge (or, for
   // a few messages, a toast), so wait for whichever comes first and fail with the editor's own message
   // rather than a locator timeout.
-  const dialog = page.getByRole("dialog", { name: "Who can view this survey in your workspace?" });
+  const dialog = page.getByRole("dialog", { name: "Collaborate" });
   const errorToast = errorToastsOf(page).first();
   const problems = editorProblemsOf(page);
   await expect(dialog.or(errorToast).or(problems).first()).toBeVisible();
@@ -74,7 +73,8 @@ export const activateSurvey = async (
     throw new Error(`${actionName} was rejected by the editor: ${(await errorToast.innerText()).trim()}`);
   }
 
-  await dialog.getByRole("radio", { name: /^Visible to / }).check();
+  await dialog.getByText("Visible to workspace", { exact: true }).click();
+  await expect(dialog.getByRole("radio", { name: "Visible to workspace" })).toBeChecked();
   await dialog.getByRole("button", { name: actionName, exact: true }).click({ noWaitAfter: true });
   // The dialog stays open, loading, while the visibility change is saved; it closes as activation starts.
   await expect(dialog).toBeHidden({ timeout: 30_000 });

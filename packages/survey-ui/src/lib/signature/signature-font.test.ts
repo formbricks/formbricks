@@ -7,7 +7,9 @@ import {
   resetSignatureFontCache,
 } from "./signature-font";
 
-const createEnvironment = (load: () => Promise<unknown> = () => Promise.resolve()) => {
+type LoadFont = ReturnType<SignatureFontEnvironment["createFontFace"]>["load"];
+
+const createEnvironment = (load: LoadFont = () => Promise.resolve()) => {
   const added: unknown[] = [];
   const created: { family: string; source: string; descriptors: Record<string, string> }[] = [];
   const environment: SignatureFontEnvironment = {
@@ -34,11 +36,11 @@ describe("loadSignatureFont", () => {
     await expect(loadSignatureFont("https://app.test/js/fonts/ds.woff2?v=abc", environment)).resolves.toBe(
       true
     );
-    expect(created).toEqual([
+    expect(created).toMatchObject([
       {
         family: SIGNATURE_FONT_FAMILY,
         source: 'url("https://app.test/js/fonts/ds.woff2?v=abc")',
-        descriptors: expect.objectContaining({ weight: "400 700" }),
+        descriptors: { weight: "400 700" },
       },
     ]);
     expect(added).toHaveLength(1);
@@ -61,7 +63,10 @@ describe("loadSignatureFont", () => {
   });
 
   test("a failed load is retried by the next call", async () => {
-    const load = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(undefined);
+    const load = vi
+      .fn<LoadFont>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(undefined);
     const { environment } = createEnvironment(load);
     expect(await loadSignatureFont("https://app.test/c.woff2", environment)).toBe(false);
     expect(await loadSignatureFont("https://app.test/c.woff2", environment)).toBe(true);
@@ -101,7 +106,7 @@ describe("loadSignatureFont timeout", () => {
   test("a timed-out load is forgotten, so the next call tries again", async () => {
     vi.useFakeTimers();
     const load = vi
-      .fn()
+      .fn<LoadFont>()
       .mockImplementationOnce(() => new Promise(() => undefined))
       .mockResolvedValueOnce(undefined);
     const { environment } = createEnvironment(load);

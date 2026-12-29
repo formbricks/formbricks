@@ -68,9 +68,10 @@ Notes:
   `pnpm lint:code` and the pre-commit hook pass. Every linted `.ts`/`.tsx` file must belong to its
   package's tsconfig, and the tsconfig must be valid for TypeScript 7 (no `baseUrl`, no
   `moduleResolution: node10`, explicit `types` for ambient `@types/*`). Plain `.js`/`.cjs`/`.mjs` files get
-  the type-aware rules switched off, and `*.config.*` / declaration files are ignored. apps/web runs them
-  too; the ones with a backlog left are `off` in `apps/web/oxlint.config.ts`, each with its count
-  (ENG-7329).
+  the type-aware rules switched off, and `*.config.*` / declaration files are ignored.
+  `apps/web/oxlint.typescript.config.ts` enables rules as groups of files clear their backlog
+  (ENG-7329). For example, `typescript/no-unsafe-member-access` runs in source files while tests
+  and Playwright remain exempt.
 - The React Compiler-era react-hooks rules are implemented natively by oxlint under `react/`, at the
   preset's severity in the `react` and `react-hooks` tiers. `apps/web/oxlint.config.ts` sets them
   separately for the `next` tier, where `incompatible-library` is `off`: the compiler skips a component that

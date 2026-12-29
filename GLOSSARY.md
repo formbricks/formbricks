@@ -39,7 +39,7 @@ programming or UI concepts, and no implementation details.
 
 **Permission** — One row of a grant: a kind of data, such as Surveys or Responses, with its access level. _Avoid_: scope (the OAuth string), data model, resource.
 
-**Access level** — How far a permission goes: **No access**, **Read** or **Write**. Write includes Read, and includes deleting. A permission with only read tools offers No access and Read. _Avoid_: role, privilege.
+**Access level** — How far a permission or a collaborator goes: **No access**, **Read** or **Write**. Write includes Read, and includes deleting. A permission with only read tools offers No access and Read. _Avoid_: role, privilege.
 
 **Category** — A group of permissions shown as one expandable row, such as Surveys (Surveys, Creatives, Survey styling). _Avoid_: area, permission group.
 
@@ -80,6 +80,10 @@ programming or UI concepts, and no implementation details.
 **Signature element** — An element where the respondent signs, by drawing or by typing their name, and the owner gets the signature as one image with the response. UI copy says "Signature". _Avoid_ (in code and domain talk): signature question, signature field, e-signature (it carries no legal-signature claim).
 
 **Signed** — A Signature element is signed when the tab the respondent is on holds a real signature; a bare tap or a blank name doesn't count. Logic conditions read "is signed" / "is not signed".
+
+**Original photo** — A photo exactly as the respondent picked it for a File Upload question, before any photo optimization.
+
+**Photo optimization** — Shrinking a respondent's photo in their browser before it is uploaded. A File Upload question's own setting, which the editor shows as "Optimize photos": off unless the survey's author turns it on. Only the optimized copy is stored, without the original photo's metadata (capture time, location, camera details); when optimization fails or saves nothing, the original photo is uploaded instead. _Avoid_: compression, image processing.
 
 **Ending** — A card shown when the survey finishes. A response records the ending it finished on.
 
@@ -281,6 +285,16 @@ programming or UI concepts, and no implementation details.
 
 **Excel export** — A survey written as a workbook for reviewers and translators: one row per question and option, one column per language, plus a Survey sheet of its properties. It is not a Formbricks file, but it names its survey: imported back, it matches that survey, its rows match the survey's texts by id, and it only changes and adds, never removes.
 
+## Survey access
+
+**Visibility** — Whether a survey is **Restricted** (its survey owner, its collaborators, and the organization's Owners and Managers can see it) or **Visible to workspace** (everyone in its workspace can). It says nothing about who can answer a survey. _Avoid_: private, hidden, public.
+
+**Survey owner** — The member who controls a survey's visibility and collaborators, normally the one who created it. The organization's Owners and Managers can change both too, without being its survey owner. _Avoid_: author, creator, owner alone (it clashes with the organization role).
+
+**Collaborate** — The dialog on a survey where its visibility and its collaborators are set. It opens from the survey's row menu, and when a Restricted draft is activated. _Avoid_: share, share panel, permissions.
+
+**Collaborator** — A team or a member added to a survey with an access level, Read or Write, which applies while the survey is Restricted. Only teams and members with access to the survey's workspace can be added, a collaborator never gets more than that access, and one that loses it entirely stops being a collaborator for good. _Avoid_: grant, shared team, named sharing, invitee.
+
 ## Survey links and invites
 
 **Distribution** — One way a link survey is shared, with its own link, settings and numbers: a Link, QR code, Social post, Website embed or Email embed. A link survey has one or more, and every response to it belongs to one. A distribution is Draft until it's published, then Active, Paused or Archived; one with responses can't be deleted. Only a Link holds survey invites, whether anyone with its link may answer or only people with an invite. _Avoid_: collector, channel, share, campaign; distribution for an app survey's display settings.
@@ -298,6 +312,8 @@ programming or UI concepts, and no implementation details.
 **Continue** — To go on with a survey invite's unfinished response when its link is opened again. Any browser that opens the link starts on the block where the response stopped, with the earlier answers shown. An invite can be continued only while its link still opens. _Avoid_: resume, restore, pick up; save and continue (the respondent does nothing to save); continue for progress a browser keeps for itself.
 
 **Invite link** — The survey link of one survey invite. It names its invite by a token alone, so the invite's contact and Embedded Data are never in the link. _Avoid_: personal link, unique link, individual link, magic link, token link.
+
+**Preview link** — A survey's one link for reviewing it without a Formbricks account, off until someone who can edit the survey turns it on. It opens a link survey or a web/app survey in any status and in every survey language, and saves nothing. It is not a survey link: no one answers through it, and it belongs to the survey itself. Turning it off keeps the address for the next time; **Reset** replaces the address, and the old one stops working for good. _Avoid_: test link, share link, draft link, public link; survey link for a preview link; revoke for turning it off or resetting it (see Revoke).
 
 **Link parameter** — A key and value after a survey link's address that the link survey reads for itself, such as the language, a prefilled answer, the question to start at, `source` or a UTM value. An invite stores none: a Create survey invite step adds them to its invite link from a fixed list of keys, as its Extra link parameters, and anyone holding the link can read and change them. _Avoid_: URL parameter for these alone, query parameter (an HTTP request's rows), Embedded Data for a value in the link (an invite's Embedded Data is never in its link).
 

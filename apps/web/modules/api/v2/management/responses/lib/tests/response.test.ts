@@ -338,8 +338,8 @@ describe("Response Lib", () => {
       const contact = { id: "contactid0000000000000000", attributes: { userId: "user-1" } };
       vi.mocked(loadQuotaEvaluationContext).mockResolvedValue(quotaContext);
       vi.mocked(evaluateResponseQuotas).mockResolvedValue({ shouldEndSurvey: false });
-      vi.mocked(prisma.$transaction).mockImplementation(async (cb: (tx: typeof prisma) => unknown) =>
-        cb(prisma)
+      vi.mocked(prisma.$transaction).mockImplementation((cb: (tx: typeof prisma) => unknown) =>
+        Promise.resolve(cb(prisma))
       );
       vi.mocked(prisma.response.create).mockResolvedValue(response);
       vi.mocked(getContactByUserId).mockResolvedValue(ok(contact));

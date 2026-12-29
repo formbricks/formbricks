@@ -371,6 +371,36 @@ definition workspace {
 }
 
 /**
+ * One team's own access to one workspace, identified by `<Workspace.id>/<Team.id>` and projected from the
+ * same `WorkspaceTeam` row as the workspace's team relations (ADR-0117). At most one relation is written,
+ * always naming the team in the object's own ID.
+ *
+ * It exists so that a survey can cap each collaborating team by that team's access alone. An intersection
+ * with `workspace->write` asks about the person instead, and would hand a member who writes through another
+ * team the edit access that their collaborating team does not have.
+ */
+definition workspace_team {
+    /** The team, while its `WorkspaceTeam.permission` is `read`. */
+    relation reader: team#member
+
+    /** The team, while its `WorkspaceTeam.permission` is `readWrite`. */
+    relation writer: team#member
+
+    /** The team, while its `WorkspaceTeam.permission` is `manage`. */
+    relation manager: team#member
+
+    /** Members of the team, while the team manages the workspace. */
+    permission manage: user = manager
+
+    /** Members of the team, while the team writes to the workspace. */
+    permission write: user = writer + manage
+
+    /** Members of the team, while the team reaches the workspace at all. */
+    permission read: user = reader + write
+}
+
+
+/**
  * A feedback dataset, identified by Prisma `FeedbackDirectory.id`.
  *
  * Owners and managers administer every dataset in their organization. Other
@@ -435,7 +465,16 @@ definition feedback_directory_assignment {
  *
  * So a workspace-visible survey resolves exactly as before, and a private one
  * is reachable only by its owner (while they still hold workspace access at
- * the same level) and by the organization's owners and managers.
+ * the same level), by its collaborators and by the organization's owners and
+ * managers.
+ *
+ * Collaborators (`SurveyTeamCollaborator`, `SurveyUserCollaborator`) are
+ * written whatever the visibility: on a workspace-visible survey they grant
+ * nothing beyond `shared_workspace`, because each is capped by workspace
+ * access. A team is capped by its own access, through the `workspace_team`
+ * object the relation names (ADR-0117); a person added by name is capped by
+ * their own workspace access. A write collaborator whose cap is manage holds
+ * `manage_v2`, so resetting a survey stays with workspace managers.
  *
  * `shared_workspace` must only ever name the survey's own workspace: an edge
  * to another organization's workspace would grant that organization's members
@@ -460,6 +499,18 @@ definition survey {
     /** The owner, written only while `visibility = private`. */
     relation private_owner: user
 
+    /** Teams collaborating at Read, each as its access to the survey's own workspace. */
+    relation reader_team: workspace_team
+
+    /** Teams collaborating at Write, each as its access to the survey's own workspace. */
+    relation writer_team: workspace_team
+
+    /** People added by name at Read. */
+    relation reader_user: user
+
+    /** People added by name at Write. */
+    relation writer_user: user
+
     // Retained throughout 6.1 for readers from stable 6.0 releases.
     permission read: user | api_key = workspace->read
     permission write: user | api_key = workspace->write
@@ -470,16 +521,16 @@ definition survey {
     permission response_export: user | api_key = workspace->read
 
     /** View the survey. */
-    permission read_v2: user | api_key = shared_workspace->read + (private_owner & workspace->read) + workspace->administer
+    permission read_v2: user | api_key = shared_workspace->read + (private_owner & workspace->read) + reader_team->read + writer_team->read + ((reader_user + writer_user) & workspace->read) + workspace->administer
 
     /** Create or edit the survey (workspace readWrite level). */
-    permission write_v2: user | api_key = shared_workspace->write + (private_owner & workspace->write) + workspace->administer
+    permission write_v2: user | api_key = shared_workspace->write + (private_owner & workspace->write) + writer_team->write + (writer_user & workspace->write) + workspace->administer
 
     /**
      * Manage-only survey operations, including language configuration and
      * DELETE through the legacy management APIs.
      */
-    permission manage_v2: user | api_key = shared_workspace->manage + (private_owner & workspace->manage) + workspace->administer
+    permission manage_v2: user | api_key = shared_workspace->manage + (private_owner & workspace->manage) + writer_team->manage + (writer_user & workspace->manage) + workspace->administer
 
     /**
      * Delete through the Formbricks web application and V3 API. Both use the
@@ -499,8 +550,8 @@ definition survey {
     /**
      * Make the survey private or workspace-visible: its owner while they still
      * hold workspace read, or an organization owner/manager. Never workspace
-     * write or team-level manage alone. `api_key` is in the annotation only
-     * because the type checker reaches it through `workspace->read`; the
+     * write or team-level manage alone, and never a collaborator at any level.
+     * `api_key` is in the annotation only because the type checker reaches it through `workspace->read`; the
      * intersection with `owner` (a user relation) means no API key can hold it,
      * which `schema-validation.yaml` asserts.
      */

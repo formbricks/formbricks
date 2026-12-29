@@ -1,10 +1,11 @@
 "use client";
 
 import { UploadIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useIsCreatingSurveyFromTemplate } from "@/modules/survey/components/template-list/hooks/use-create-survey-from-template";
 import { ImportSurveyForm } from "@/modules/survey/import/components/import-survey-form";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import {
   Dialog,
@@ -38,9 +39,10 @@ export const ImportSurveyDialog = ({
   onOpenChange,
 }: Readonly<ImportSurveyDialogProps>) => {
   const { t } = useTranslation();
-  const router = useRouter();
+  const isCreatingFromTemplate = useIsCreatingSurveyFromTemplate();
   const [internalOpen, setInternalOpen] = useState(false);
-  const [isNavigating, startEditorNavigationTransition] = useTransition();
+  const openSurveyEditor = useOpenSurveyEditor();
+  const [isNavigating, setIsNavigating] = useState(false);
   const [hasUnsavedWork, setHasUnsavedWork] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [isConfirmingDiscard, setIsConfirmingDiscard] = useState(false);
@@ -86,9 +88,8 @@ export const ImportSurveyDialog = ({
   };
 
   const handleSuccess = (surveyId: string) => {
-    startEditorNavigationTransition(() => {
-      router.push(`/workspaces/${workspaceId}/surveys/${surveyId}/edit`);
-    });
+    setIsNavigating(true);
+    openSurveyEditor({ workspaceId, surveyId });
   };
 
   // Plain calls, not inside the ternary below: the translation scanner only sees `t("literal")`.
@@ -99,7 +100,11 @@ export const ImportSurveyDialog = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={setDialogOpen}>
-      {trigger ? <DialogTrigger asChild>{trigger}</DialogTrigger> : null}
+      {trigger ? (
+        <DialogTrigger asChild disabled={isCreatingFromTemplate} className="disabled:opacity-60">
+          {trigger}
+        </DialogTrigger>
+      ) : null}
       <DialogContent
         ref={dialogRef}
         width="default"

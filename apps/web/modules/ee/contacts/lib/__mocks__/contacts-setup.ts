@@ -79,8 +79,8 @@ vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
 vi.mock("@/modules/ee/contacts/segments/lib/segments", async () => {
   const { ResourceNotFoundError } = await import("@formbricks/types/errors");
   const getSegment = vi.fn<typeof import("../../segments/lib/segments").getSegment>();
-  const isSegmentOfWorkspace = async (segment: { directoryId: string | null }, workspaceId: string) =>
-    segment.directoryId === `dir-${workspaceId}`;
+  const isSegmentOfWorkspace = (segment: { directoryId: string | null }, workspaceId: string) =>
+    Promise.resolve(segment.directoryId === `dir-${workspaceId}`);
   return {
     getSegment,
     isSegmentOfWorkspace,

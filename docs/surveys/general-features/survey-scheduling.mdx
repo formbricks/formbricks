@@ -18,7 +18,7 @@ Both settings are independent. You can schedule only the start, only the end, or
 
 ## What the dates mean
 
-Both actions happen at a fixed time of day, in a fixed time zone, on the date you choose — not at the moment you set them.
+Formbricks saves both dates using the configured time of day and time zone. If the clocks move forward and skip that time, Formbricks moves the scheduled time forward by the length of the clock change. For example, when the clocks skip midnight and jump to 01:00, Formbricks saves 01:00 on the day you chose.
 
 - Before its activation date, the survey shows as **Scheduled** in the survey list and the status dropdown. It is a paused survey with a future activation date rather than a status of its own, so pausing and scheduling are the same underlying state.
 - A survey that reaches its close date stops accepting responses, exactly as if you had closed it by hand. Existing responses are untouched.

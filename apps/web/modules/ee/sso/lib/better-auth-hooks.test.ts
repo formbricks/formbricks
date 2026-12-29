@@ -2,13 +2,28 @@ import { callbackCtx, provisionDecision } from "./__mocks__/better-auth-hooks-se
 import { describe, expect, test, vi } from "vitest";
 import { SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE } from "@formbricks/types/errors";
 import { enforceCredentialSignupBackstop } from "@/modules/auth/lib/credential-signup-backstop";
-import { getSsoProviderFromContext, ssoDatabaseHooks } from "./better-auth-hooks";
+import { bindSetupProofToSsoSignIn } from "@/modules/auth/lib/setup-authorization";
+import { getSsoProviderFromContext, ssoDatabaseHooks, ssoSetupProofBeforeHandler } from "./better-auth-hooks";
 import { gateSsoProvisioning } from "./sso-provisioning";
 import {
   getSsoProvisioningDecision,
   getSsoSignupRejectReason,
   runWithSsoRequestContext,
 } from "./sso-request-context";
+
+describe("ssoSetupProofBeforeHandler", () => {
+  const getCookie = vi.fn(() => "setup-proof");
+
+  test("ties an SSO sign-in to the setup proof of the browser starting it", async () => {
+    await ssoSetupProofBeforeHandler({ path: "/sign-in/social", getCookie } as never);
+    expect(bindSetupProofToSsoSignIn).toHaveBeenCalledWith("setup-proof");
+  });
+
+  test("leaves every other request alone", async () => {
+    await ssoSetupProofBeforeHandler({ path: "/callback/:providerId", getCookie } as never);
+    expect(bindSetupProofToSsoSignIn).not.toHaveBeenCalled();
+  });
+});
 
 describe("getSsoProviderFromContext", () => {
   test("reads the provider from a generic-OAuth callback's params", () => {
@@ -107,7 +122,11 @@ describe("ssoDatabaseHooks.user.create.before", () => {
     // image is present-as-undefined so Better Auth's transformInput drops it (no User.image column).
     expect(result).toHaveProperty("data.image", undefined);
     expect(stashed).toEqual(provisionDecision);
-    expect(gateSsoProvisioning).toHaveBeenCalledWith({ email: "john.doe@example.com", callbackUrl: "/" });
+    expect(gateSsoProvisioning).toHaveBeenCalledWith({
+      email: "john.doe@example.com",
+      callbackUrl: "/",
+      setupProof: "setup-proof",
+    });
   });
 
   test("normalizes a clean provider-supplied name (unchanged, no fallback) when present", async () => {
@@ -162,7 +181,7 @@ describe("ssoDatabaseHooks.user.create.before", () => {
   // squatting: `reclaimUnverifiedLocalAuthIfNeeded` skips verified users, and an org invite to that
   // address lands on the squatter's account).
   describe("emailVerified follows the IdP's claim where it is a real signal (ENG-2589)", () => {
-    const socialCtx = (id: string) => ({ path: "/callback/:id", params: { id } });
+    const socialCtx = (id: string) => ({ ...callbackCtx, path: "/callback/:id", params: { id } });
 
     test.each(["google", "github"])("%s: an IdP-unverified email is not marked verified", async (id) => {
       const result = await runWithSsoRequestContext(() =>
@@ -185,7 +204,7 @@ describe("ssoDatabaseHooks.user.create.before", () => {
     // silently discard the mapper's answer — the claim-reading itself is covered in
     // better-auth-providers.oidc-saml.test.ts and end to end in better-auth-oidc-email-verified.test.ts.
     test.each(["openid", "azuread"])("%s: passes the mapper-resolved claim through", async (id) => {
-      const genericCtx = { path: "/callback/:providerId", params: { providerId: id } };
+      const genericCtx = { ...callbackCtx, params: { providerId: id } };
       const denied = await runWithSsoRequestContext(() =>
         before({ id: "u1", email: "a@b.com", emailVerified: false } as never, genericCtx as never)
       );
@@ -203,7 +222,7 @@ describe("ssoDatabaseHooks.user.create.before", () => {
       const result = await runWithSsoRequestContext(() =>
         before(
           { id: "u1", email: "a@b.com", emailVerified: false } as never,
-          { path: "/callback/:providerId", params: { providerId: "saml" } } as never
+          { ...callbackCtx, params: { providerId: "saml" } } as never
         )
       );
       expect(result).toMatchObject({ data: { emailVerified: true } });

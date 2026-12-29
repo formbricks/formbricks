@@ -108,8 +108,8 @@ const EMAIL_RICH_TEXT_SANITIZE_CONFIG = {
 };
 
 /**
- * Drops any attribute whose value holds `<` or `>`. jsdom leaves both unescaped inside attribute
- * values, and two later steps scan the rendered email as a string: react-email's `render` removes the
+ * Drops any attribute whose value holds `<` or `>` so later string processing stays safe regardless
+ * of how the serializer escapes attributes. React-email's `render` removes the
  * first `<!DOCTYPE…>` it finds, and `extractEmailBodyFragment` cuts at the first `<body` and the next
  * `</body>`. Either can end a tag inside a value and turn the rest of it into live markup. Nothing the
  * editor writes puts these characters in an attribute.
@@ -123,9 +123,7 @@ const dropMarkupInAttributeValues = (_node: Element, data: { attrValue: string; 
  * paragraph, and no marker on the structural <li> Lexical wraps a nested list in (best effort:
  * legacy Outlook's Word engine ignores list-style-type).
  *
- * This runs on the DOM as a DOMPurify hook, not on the returned string. jsdom leaves `<` and `>`
- * unescaped inside attribute values, so editing the string by tag boundaries could end a tag inside
- * a value and turn the rest of that value into live markup.
+ * Apply styles on the DOM so tag-like text in an attribute cannot be mistaken for a tag boundary.
  */
 const inlineEmailRichTextStyles = (node: Element): void => {
   if (node.tagName === "P") {

@@ -361,13 +361,11 @@ describe("data retention sweep (real Postgres)", () => {
 
       const failing = await runDataRetentionSweep({
         sweepers: { members: sweeper },
-        checkLicence: async () => {
-          throw new Error("licence server down");
-        },
+        checkLicence: () => Promise.reject(new Error("licence server down")),
       });
       const unlicensed = await runDataRetentionSweep({
         sweepers: { members: sweeper },
-        checkLicence: async () => false,
+        checkLicence: () => Promise.resolve(false),
       });
 
       expect(failing).toMatchObject({ organizations: 1, unlicensed: 1, runs: 0 });
@@ -382,25 +380,23 @@ describe("data retention sweep (real Postgres)", () => {
       await enablePolicy("members", ago(10 * DAY));
 
       const summary = await runDataRetentionSweep({
-        checkLicence: async () => true,
+        checkLicence: () => Promise.resolve(true),
         sweepers: {
-          responses: async ({ runId }) => ({
-            act: async () => {
-              await prisma.$transaction((tx) =>
-                recordRetentionRunActions(tx, runId, [
-                  { targetType: "survey", targetId: "s1", action: "deleted", count: 3 },
-                ])
-              );
-            },
-          }),
-          surveys: async () => {
-            throw new Error("boom");
-          },
-          members: async ({ policy }) => ({
-            act: async () => {
-              throw new RetentionPolicyChangedError(policy.entity);
-            },
-          }),
+          responses: ({ runId }) =>
+            Promise.resolve({
+              act: async () => {
+                await prisma.$transaction((tx) =>
+                  recordRetentionRunActions(tx, runId, [
+                    { targetType: "survey", targetId: "s1", action: "deleted", count: 3 },
+                  ])
+                );
+              },
+            }),
+          surveys: () => Promise.reject(new Error("boom")),
+          members: ({ policy }) =>
+            Promise.resolve({
+              act: () => Promise.reject(new RetentionPolicyChangedError(policy.entity)),
+            }),
         },
       });
 
@@ -421,11 +417,11 @@ describe("data retention sweep (real Postgres)", () => {
       const order: string[] = [];
 
       await runDataRetentionSweep({
-        checkLicence: async () => true,
+        checkLicence: () => Promise.resolve(true),
         sweepers: {
-          members: async ({ policy }) => {
+          members: ({ policy }) => {
             order.push(policy.organizationId);
-            return { act: async () => {} };
+            return Promise.resolve({ act: () => Promise.resolve() });
           },
         },
       });
@@ -438,8 +434,8 @@ describe("data retention sweep (real Postgres)", () => {
       await addRun("members", ago(RETENTION_SWEEP_GAP_MS + HOUR));
 
       await runDataRetentionSweep({
-        checkLicence: async () => true,
-        sweepers: { members: async () => ({ act: async () => {} }) },
+        checkLicence: () => Promise.resolve(true),
+        sweepers: { members: () => Promise.resolve({ act: () => Promise.resolve() }) },
       });
 
       expect(queueAuditEventWithoutRequest).toHaveBeenCalledWith(

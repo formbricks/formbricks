@@ -31,7 +31,7 @@ import { assertTestDatabaseName } from "./test-database";
  * it has no foreign keys (ENG-3612).
  *
  * `InstanceSetup` (ENG-7313) is instance-level and has no foreign keys, so it must be listed too: a leaked
- * marker would make every later test see an already-set-up instance.
+ * marker would make every later test see an already-set-up instance. `InstanceSetupToken` (ENG-7531) likewise.
  */
 let checkedDatabase = false;
 
@@ -50,6 +50,6 @@ const assertConnectedToTestDatabase = async (): Promise<void> => {
 export const resetDb = async (): Promise<unknown> => {
   await assertConnectedToTestDatabase();
   return prisma.$executeRawUnsafe(
-    'TRUNCATE "User", "Organization", "Team", "AuthzedProjectionOutbox", "AuthzedProjectionScopeState", "oauthResource", "DeletionCleanup", "InstanceSetup", "TaxonomyContextDeliveryCursor" RESTART IDENTITY CASCADE;'
+    'TRUNCATE "User", "Organization", "Team", "AuthzedProjectionOutbox", "AuthzedProjectionScopeState", "oauthResource", "DeletionCleanup", "InstanceSetup", "InstanceSetupToken", "TaxonomyContextDeliveryCursor" RESTART IDENTITY CASCADE;'
   );
 };

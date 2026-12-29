@@ -218,6 +218,7 @@ Formbricks stores all data in PostgreSQL tables. Here's a comprehensive list of 
 | FeedbackSourceFormbricksMapping | Survey elements a Formbricks feedback source turns into Feedback Records |
 | FeedbackSourceSurveyScope | Question selection of a feedback source for one survey                 |
 | InstanceSetup         | Records that the first administrator of the instance was created       |
+| InstanceSetupToken    | The generated setup token, encrypted, until setup is done              |
 | InviteAttributeValue  | Member attribute values an invite carries until it is accepted         |
 | jwks                  | Signing keys for OAuth tokens                                          |
 | KnowledgeGraph        | Knowledge Graphs of an organization                                    |
@@ -250,6 +251,7 @@ Formbricks stores all data in PostgreSQL tables. Here's a comprehensive list of 
 | Session               | Active sign-in sessions                                                |
 | SurveyEmbeddedData    | Links surveys to Embedded Data fields                                  |
 | SurveyInvite          | Invites to a link survey, each answered once                           |
+| SurveyPreviewLink     | Preview links, at most one per survey                                  |
 | SurveyQuota           | Quotas of a survey                                                     |
 | TaxonomyContextDelivery | Delivery state of the context sent for topic labeling                  |
 | TaxonomyContextDeliveryCursor | Position of the repair scan for these deliveries                       |

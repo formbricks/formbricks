@@ -6,6 +6,7 @@ import { defineConfig } from "oxlint";
 export default defineConfig(
   denyWarnings(
     compose(library, cspSafe, {
+      rules: { "vitest/require-mock-type-parameters": "error" },
       overrides: [
         {
           files: ["src/**/*.ts"],

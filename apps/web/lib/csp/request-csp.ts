@@ -2,6 +2,7 @@ import {
   E2E_TESTING,
   FORMBRICKS_APP_URL,
   IS_DEVELOPMENT,
+  IS_FORMBRICKS_CLOUD,
   IS_FORMBRICKS_SURVEYS_CONFIGURED,
   IS_PRODUCTION,
   S3_BUCKET_NAME,
@@ -12,7 +13,13 @@ import {
   WEBAPP_URL,
 } from "@/lib/constants";
 import { env } from "@/lib/env";
-import { buildContentSecurityPolicy, createCspNonce, getCspRoute } from "./content-security-policy";
+import {
+  type TCspRoute,
+  buildContentSecurityPolicy,
+  buildReportOnlyPolicy,
+  createCspNonce,
+  getCspRoute,
+} from "./content-security-policy";
 import { getCspHosts } from "./hosts";
 
 // Read once: these come from the environment the server started with.
@@ -40,19 +47,35 @@ export interface TRequestCsp {
   nonce: string;
   /** Undefined for routes whose policy is set elsewhere. */
   policy?: string;
+  /** Reported but never enforced; undefined where nothing is reported. */
+  reportOnlyPolicy?: string;
 }
 
-/** A fresh nonce and the policy for the route being requested. */
-export const getRequestCsp = (pathname: string): TRequestCsp => {
+/**
+ * Without a session, the pages behind one only redirect to the login, and `/invite` links there. The login
+ * then loads a new page, so nothing that a session's policy adds is ever needed in this one.
+ */
+const getRoute = (pathname: string, hasSessionCookie: boolean): TCspRoute => {
+  const route = getCspRoute(pathname);
+  if (hasSessionCookie || route.profile === "survey") return route;
+  return { ...route, profile: "signedOut" };
+};
+
+/**
+ * A fresh nonce and the policy for the route being requested. The cookie counts once its signature checks
+ * out: looking up the session would cost every request a query, and an expired one only gets a redirect.
+ */
+export const getRequestCsp = (pathname: string, hasSessionCookie: boolean): TRequestCsp => {
   const nonce = createCspNonce();
   if (STORAGE_PATH.test(pathname)) return { nonce };
+  const input = {
+    route: getRoute(pathname, hasSessionCookie),
+    isDevelopment: IS_DEVELOPMENT,
+    runsCustomHeadScripts: !IS_FORMBRICKS_CLOUD,
+  };
   return {
     nonce,
-    policy: buildContentSecurityPolicy({
-      nonce,
-      route: getCspRoute(pathname),
-      hosts,
-      isDevelopment: IS_DEVELOPMENT,
-    }),
+    policy: buildContentSecurityPolicy({ ...input, nonce, hosts }),
+    reportOnlyPolicy: buildReportOnlyPolicy(input),
   };
 };
