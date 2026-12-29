@@ -6,6 +6,7 @@ import {
   type TSurveyTextOwner,
   getSurveyTextFieldLabel,
   hasDefaultText,
+  isRichTextProperty,
   walkSurveyTexts,
 } from "@/modules/survey/lib/survey-texts";
 import { isBlankTranslation } from "@/modules/translations/lib/translation-texts";
@@ -107,14 +108,18 @@ export const computeTranslationProgress = (
   return { translated, total, percentage };
 };
 
-/** Calls `visit` with every text the survey stores per language, whatever its default holds. */
-const visitTexts = (node: unknown, visit: (text: Record<string, unknown>) => void): void => {
+/** Calls `visit` with every text the survey stores per language, whatever its default holds, and its field. */
+const visitTexts = (
+  node: unknown,
+  visit: (text: Record<string, unknown>, property: string) => void,
+  property = ""
+): void => {
   if (Array.isArray(node)) {
-    node.forEach((item) => visitTexts(item, visit));
+    node.forEach((item) => visitTexts(item, visit, property));
   } else if (node && typeof node === "object") {
     const record = node as Record<string, unknown>;
-    if (typeof record.default === "string") visit(record);
-    else Object.values(record).forEach((value) => visitTexts(value, visit));
+    if (typeof record.default === "string") visit(record, property);
+    else Object.entries(record).forEach(([key, value]) => visitTexts(value, visit, key));
   }
 };
 
@@ -132,9 +137,9 @@ export const removeLanguageKeysFromSurvey = (survey: TSurvey, languageCode: stri
  */
 export const hasTextInLanguage = (survey: TSurvey, languageCode: string): boolean => {
   let hasText = false;
-  visitTexts(survey, (text) => {
+  visitTexts(survey, (text, property) => {
     const value = text[languageCode];
-    if (typeof value === "string" && !isBlankTranslation(value, true)) hasText = true;
+    if (typeof value === "string" && !isBlankTranslation(value, isRichTextProperty(property))) hasText = true;
   });
   return hasText;
 };

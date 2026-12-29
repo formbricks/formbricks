@@ -99,6 +99,7 @@ describe("hasTextInLanguage", () => {
       },
     ],
     ["the link preview", { metadata: { title: { default: "Title", "de-DE": "Titel" } } }],
+    ["markup typed into a plain text", { metadata: { title: { default: "Title", "de-DE": "<br>" } } }],
     ["a text whose default was cleared", { metadata: { title: { default: "", "de-DE": "Titel" } } }],
   ])("finds %s, which removing the language deletes", (_name, parts) => {
     const survey = { ...makeSurvey(), ...parts };
