@@ -148,6 +148,16 @@ const isQuestionParam = (elements: TSurveyElement[], name: string): boolean => {
   return Boolean(findElementByIdOrCode(elements, name) ?? findFormFieldByPathOrCode(elements, name));
 };
 
+/** The parameters that fill in an answer, submit it or choose the first page: for a link's first opening only. */
+export const getFirstOpeningParams = (survey: TSurvey, searchParams: URLSearchParams): string[] => {
+  const elements = getElementsFromBlocks(survey.blocks);
+  return [
+    ...[...searchParams.keys()].filter((name) => isQuestionParam(elements, name)),
+    "skipPrefilled",
+    "startAt",
+  ];
+};
+
 /**
  * The parameters of the link that name a question, as the link spells them and in one order, or undefined when
  * none does. It tells a new click in an email embed from a reload of the same link (ADR 0124). Whether a value

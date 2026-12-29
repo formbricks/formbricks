@@ -23,12 +23,12 @@ import {
 import { getEntryBlockId } from "@/lib/survey-navigation";
 
 /**
- * Continuing an unfinished survey invite (ADR 0090). A response stores answers, not the block the
- * respondent stopped on, the path to it or the Back history. So before the first block is drawn the
- * survey replays itself from the start over the earlier answers, with the function the Next button uses
- * (`advanceFromBlock`), and opens on the first block on that path that was never submitted. Nothing is
- * drawn while it runs and nothing is saved: the result is the state the survey opens with, as if the
- * respondent had answered up to there on this page.
+ * Continuing an unfinished response: a survey invite's (ADR 0090), or one of Finish later (ADR 0121). A
+ * response stores answers, not the block the respondent stopped on, the path to it or the Back history. So
+ * before the first block is drawn the survey replays itself from the start over the earlier answers, with the
+ * function the Next button uses (`advanceFromBlock`), and opens on the first block on that path that was never
+ * submitted. Nothing is drawn while it runs and nothing is saved: the result is the state the survey opens
+ * with, as if the respondent had answered up to there on this page.
  *
  * The replay runs on the survey as it is now. The answer to a removed question is ignored, and an answer
  * that no longer fits its question (`answer-fit.ts`) counts as not given.
@@ -46,7 +46,7 @@ export interface TContinueResponseInput {
    * checked them against the survey, as it does for a first click.
    */
   linkAnswers?: TResponseData;
-  /** What the survey loaded with: the hidden fields and the invite's Embedded Data, after the ingest contract. */
+  /** What the survey loaded with: the hidden fields, and an invite's Embedded Data, after the ingest contract. */
   responseData: TResponseData;
   /** The computed fields after the rules before the first question (`startSurvey`). */
   variables: TResponseVariables;

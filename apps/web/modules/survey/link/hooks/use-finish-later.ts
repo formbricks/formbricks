@@ -16,6 +16,8 @@ type TUseFinishLaterInput = Readonly<{
   continuedResponse?: TSurveyContinuedResponse;
   /** The hidden fields a link starts with without earlier answers. */
   hiddenFieldsRecord: TResponseHiddenFieldValue;
+  /** After a Restart, so a reload doesn't fill in the link's answers again. */
+  onRestarted: () => void;
 }>;
 
 /** Repeated once when it fails on the way: a restart the server made but the page missed would mix answers. */
@@ -36,6 +38,7 @@ export const useFinishLater = ({
   requestContinueKey,
   continuedResponse,
   hiddenFieldsRecord,
+  onRestarted,
 }: TUseFinishLaterInput): Pick<
   SurveyContainerProps,
   "isProgressSaved" | "onResponseCreated" | "onRestart"
@@ -62,6 +65,7 @@ export const useFinishLater = ({
       const { continuedResponse: emptied } = await restartOrThrow(() =>
         restartSurveyInvite({ token: inviteToken })
       );
+      onRestarted();
       return { continuedResponse: emptied ?? undefined };
     };
     return { isProgressSaved, onResponseCreated, onRestart };
@@ -71,6 +75,7 @@ export const useFinishLater = ({
       const responseId = responseIdRef.current;
       if (responseId) await restartOrThrow(() => restartLinkSurvey({ distributionId, responseId }));
       setIsProgressSaved(false);
+      onRestarted();
       return { hiddenFieldsRecord };
     };
     return { isProgressSaved, onResponseCreated, onRestart };

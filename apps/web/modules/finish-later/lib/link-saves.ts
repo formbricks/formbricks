@@ -2,6 +2,7 @@ import "server-only";
 import { logger } from "@formbricks/logger";
 import type { TResponseWithQuotaFull } from "@formbricks/types/quota";
 import { getCrossOriginRefusal } from "@/app/lib/api/origin-check";
+import { loggableError } from "@/lib/utils/loggable-error";
 import {
   type TResponseOfContinueKey,
   findResponseByContinueKey,
@@ -103,8 +104,7 @@ export const renewLinkKeyAfterSave = async (
     response = await findResponseByContinueKey(key);
   } catch (error) {
     // The answers are stored, so the save must not fail; the browser keeps its key as it is.
-    const errorName = error instanceof Error ? error.name : typeof error;
-    logger.error({ errorName }, "Renewing a survey link's continue key failed");
+    logger.error(loggableError(error), "Renewing a survey link's continue key failed");
     return answer;
   }
   if (response?.finished) clearContinueCookie(answer, request, distribution.id);

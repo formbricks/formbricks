@@ -15,6 +15,7 @@ import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
 import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
 import { getSurveyCardLogo } from "@/modules/brand-kits/lib/logo-placement";
+import { canLinkContinue } from "@/modules/finish-later/lib/in-progress";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { hasVisibleSurveyLogo } from "@/modules/survey/lib/survey-look";
 import { CustomScriptsInjector } from "@/modules/survey/link/components/custom-scripts-injector";
@@ -27,8 +28,8 @@ import {
   getHiddenFieldsFromSearchParams,
   warnOnMissingEmbeddedDataJoin,
 } from "@/modules/survey/link/lib/hidden-fields";
-import { getLinkAnswers, getPrefillValue } from "@/modules/survey/link/lib/prefill";
-import { removeStartAtFromUrl } from "@/modules/survey/link/lib/start-at";
+import { getFirstOpeningParams, getLinkAnswers, getPrefillValue } from "@/modules/survey/link/lib/prefill";
+import { removeParamsFromUrl, removeStartAtFromUrl } from "@/modules/survey/link/lib/start-at";
 import { getUserIdFromSearchParams } from "@/modules/survey/link/lib/user-id";
 import { getSurveyLanguageTag, getWebAppLocale, isRTLLanguage } from "@/modules/survey/link/lib/utils";
 import { SurveyInline } from "@/modules/ui/components/survey";
@@ -146,12 +147,9 @@ export const SurveyClientWrapper = ({
   // Finish later is for a distribution's own link (ADR 0124): an invite and a single-use link continue without
   // it, and offline support keeps its own copy in the browser.
   const requestContinueKey =
-    isFinishLaterOn &&
     Boolean(distributionId) &&
     !inviteToken &&
-    !singleUseId &&
-    !offlineSupport &&
-    !isPreview;
+    canLinkContinue({ isFinishLaterOn, isPreview, singleUseId, offlineSupport });
   const userId = canReadUserIdFromUrl ? getUserIdFromSearchParams(searchParams) : undefined;
   const elements = useMemo(() => getElementsFromBlocks(survey.blocks), [survey.blocks]);
 
@@ -186,7 +184,11 @@ export const SurveyClientWrapper = ({
     ? getContinuedLanguage(survey.languages, continuedResponse.language, languageCode)
     : languageCode;
   const prefillValue = getPrefillValue(survey, searchParams, prefillLanguage);
-  const linkAnswers = skipPrefilled && requestContinueKey ? getLinkAnswers(survey, searchParams) : undefined;
+  // As the page opened: Restart takes them out of the URL, and the next response still counts them as seen, for
+  // an embed that loads with the original link again.
+  const [linkAnswers] = useState(() =>
+    skipPrefilled && requestContinueKey ? getLinkAnswers(survey, searchParams) : undefined
+  );
   const [autoFocus, setAutoFocus] = useState(false);
 
   // Enable autofocus only when not in iframe
@@ -235,6 +237,7 @@ export const SurveyClientWrapper = ({
     requestContinueKey,
     continuedResponse,
     hiddenFieldsRecord: { ...hiddenFieldsRecord, ...getVerifiedEmail },
+    onRestarted: () => removeParamsFromUrl(globalThis.window, getFirstOpeningParams(survey, searchParams)),
   });
 
   // Position label for the card the respondent is on, reported by the survey renderer and already

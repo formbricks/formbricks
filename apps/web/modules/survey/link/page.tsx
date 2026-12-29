@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { ZId } from "@formbricks/types/common";
 import { findMatchingLocale, getAcceptedLanguages } from "@/lib/utils/locale";
-import { readFinishLater } from "@/modules/finish-later/lib/in-progress";
+import { canLinkContinue, readFinishLater } from "@/modules/finish-later/lib/in-progress";
 import { readContinueCookie } from "@/modules/finish-later/lib/link-cookie";
 import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
@@ -113,11 +113,12 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
   // Only a key's presence, so a visitor without one costs nothing more. The key itself is checked by the call
   // the page then makes, after the PIN and the email check (ADR 0124).
   const mayContinue =
-    isFinishLaterOn &&
-    !isPreview &&
-    !singleUseId &&
-    searchParams.offlineSupport !== "true" &&
-    readContinueCookie(await headers(), distribution.id) !== null;
+    canLinkContinue({
+      isFinishLaterOn,
+      isPreview,
+      singleUseId,
+      offlineSupport: searchParams.offlineSupport === "true",
+    }) && readContinueCookie(await headers(), distribution.id) !== null;
 
   // Stage 2: Parallel fetch of all remaining data
   const [workspaceContext, locale, acceptedLanguages, singleUseResponse, responseCount] = await Promise.all([

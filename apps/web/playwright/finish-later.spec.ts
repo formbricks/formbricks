@@ -237,6 +237,19 @@ test.describe("Finish a survey link later", () => {
       await expectEndingCard(page, SEEDED_ENDING_HEADLINE);
       await expectStored({ [first.id]: "1", [second.id]: "Exports", [third.id]: "Nothing" }, beforeRestart);
     });
+
+    await test.step("a reload right after Restart is empty and saves nothing", async () => {
+      const finished = { [first.id]: "1", [second.id]: "Exports", [third.id]: "Nothing" };
+      await page.goto(emailLink("4"));
+      await expectStored({ [first.id]: "4" }, finished, beforeRestart);
+      await restartButton(page).click();
+      await confirmButton(page).click();
+      await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+
+      await page.reload();
+      await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
+      await expectStored({ [first.id]: "4" }, finished, beforeRestart);
+    });
   });
 
   test("a new click is stored in the language the response was started in", async ({ page, users }) => {
@@ -326,7 +339,7 @@ test.describe("Finish a survey link later", () => {
       expect(creates).toHaveLength(2);
     });
 
-    await test.step("offline support keeps to its own copy in the browser", async () => {
+    await test.step("offline support opens without asking for the key's answers", async () => {
       await page.goto(`/s/${surveyId}?offlineSupport=true`);
       await expect(answerBox(page, first).or(answerBox(page, second)).first()).toBeVisible({
         timeout: CARD_TIMEOUT,

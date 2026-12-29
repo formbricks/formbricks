@@ -16,7 +16,13 @@ vi.mock("@/modules/survey/link/lib/api-client", async (importOriginal) => ({
   restartSurveyInvite: vi.fn(),
 }));
 
-const LINK = { distributionId: "link-1", requestContinueKey: true, hiddenFieldsRecord: { plan: "pro" } };
+const onRestarted = vi.fn();
+const LINK = {
+  distributionId: "link-1",
+  requestContinueKey: true,
+  hiddenFieldsRecord: { plan: "pro" },
+  onRestarted,
+};
 const INVITE = { ...LINK, requestContinueKey: false, inviteToken: "token" };
 const EMPTIED = { id: "response-1", data: {}, ttc: {}, language: null };
 const refusal = (status: number) => new V3ApiError({ status, detail: "Refused" });
@@ -75,6 +81,7 @@ describe("Restart", () => {
     });
 
     expect(page.current.isProgressSaved).toBe(false);
+    expect(onRestarted).toHaveBeenCalledOnce();
     expect(restartLinkSurvey).toHaveBeenCalledWith({ distributionId: "link-1", responseId: "response-1" });
   });
 
@@ -95,6 +102,7 @@ describe("Restart", () => {
     await act(async () => {
       expect(await page.current.onRestart?.()).toEqual({ continuedResponse: EMPTIED });
     });
+    expect(onRestarted).toHaveBeenCalledOnce();
 
     expect(page.current.isProgressSaved).toBe(true);
   });
@@ -109,6 +117,7 @@ describe("Restart", () => {
         await expect(page.current.onRestart?.()).rejects.toBeInstanceOf(Error);
         expect(page.current.isProgressSaved).toBe(true);
       }
+      expect(onRestarted).not.toHaveBeenCalled();
     }
   );
 });

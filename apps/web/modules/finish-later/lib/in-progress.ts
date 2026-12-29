@@ -6,6 +6,22 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 export const readFinishLater = (stored: unknown): TFinishLater | null =>
   ZFinishLater.safeParse(stored).data ?? null;
 
+/**
+ * Whether a survey link's page may keep and use a key (ADR 0124). The server asks before it looks for one, the
+ * browser before it asks for one. Not on a single-use link, nor with offline support, which keeps its own copy.
+ */
+export const canLinkContinue = ({
+  isFinishLaterOn,
+  isPreview,
+  singleUseId,
+  offlineSupport,
+}: {
+  isFinishLaterOn: boolean;
+  isPreview: boolean;
+  singleUseId?: string;
+  offlineSupport: boolean;
+}): boolean => isFinishLaterOn && !isPreview && !singleUseId && !offlineSupport;
+
 /** When a response last answered at `lastAnsweredAt` stops being in progress under this setting; null when off. */
 export const getInProgressEnd = (
   finishLater: TFinishLater | null,

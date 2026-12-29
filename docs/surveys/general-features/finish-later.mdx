@@ -70,7 +70,7 @@ shows only when their browser really can continue, so someone who blocks cookies
 is still being sent, the words disappear until it is stored.
 
 **Restart** opens the survey empty on its first page. It takes a second click on **Confirm**. Prefilled answers and
-`startAt` in the link don't apply again, not even an answer clicked in an email.
+`startAt` in the link don't apply again, also not after a reload. A new click on an answer in an email does.
 
 - The earlier answers stay as a partial response, and nobody can continue it anymore.
 - The next answer creates a new response, so a restarted survey counts as two responses.
@@ -154,6 +154,7 @@ Add these to your cookie policy if you use Finish later. They hold a random key 
 | Cookie `__Host-formbricks.in-progress.<distributionId>` | Your Formbricks domain, one per distribution | Link surveys and embeds | For the time you chose. With **When the browser closes**, it is a session cookie. |
 | Cookie `formbricks-in-progress-<surveyId>` | Your website, one per survey         | Website surveys set to **When the browser closes** | Session cookie                        |
 | Local storage `formbricks-in-progress-<surveyId>` | Your website, one per survey  | Website surveys with the other three times | For the time you chose                    |
+| Local storage `formbricks-in-progress-` (no survey ID) | Your website               | The time of the visitor's last `formbricks.logout()`, so another open tab doesn't keep a key. It holds no key and no ID. A session cookie of the same name if local storage is full. | Until the visitor clears their website data |
 | Session storage `formbricks-dismissed-creatives` | Your website                   | Remembers that the visitor closed an unfinished survey. It holds the survey's ID, and no key. | Until the tab closes |
 
 - The first three are set when the respondent submits a page without finishing, and removed when

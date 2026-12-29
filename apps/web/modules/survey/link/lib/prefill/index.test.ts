@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { FORBIDDEN_IDS } from "@formbricks/types/surveys/validation";
-import { getLinkAnswers, getPrefillValue } from "./index";
+import { getFirstOpeningParams, getLinkAnswers, getPrefillValue } from "./index";
 
 describe("prefill integration tests", () => {
   const mockSurvey = {
@@ -470,6 +470,11 @@ describe("prefill by answer code", () => {
   });
 
   // What tells a new click in an email embed from a reload of the same link (ADR 0124).
+  test("getFirstOpeningParams names a link's answers and where it starts, not its other parameters", () => {
+    const params = new URLSearchParams("hello=2&swap=1&utm_source=mail&lang=de&startAt=swap");
+    expect(getFirstOpeningParams(survey, params)).toEqual(["hello", "swap", "skipPrefilled", "startAt"]);
+  });
+
   describe("getLinkAnswers", () => {
     const linkAnswers = (query: string) => getLinkAnswers(survey, new URLSearchParams(query));
 
