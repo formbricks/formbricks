@@ -95,7 +95,7 @@ describe("v2 management body workspaceId", () => {
     expect(await prisma.webhook.count()).toBe(0);
   });
 
-  test("refuses a filter or any other non-ID value with 400, before it reaches the database", async () => {
+  test("refuses a filter or any other non-ID value with 422, before it reaches the database", async () => {
     const otherPrefix = other.workspaceId.slice(0, 8);
     expect(owner.workspaceId.startsWith(otherPrefix)).toBe(false);
 
@@ -114,7 +114,7 @@ describe("v2 management body workspaceId", () => {
 
     for (const target of probes) {
       const response = await createWebhookV2(target);
-      expect(response.status, JSON.stringify(target)).toBe(400);
+      expect(response.status, JSON.stringify(target)).toBe(422);
       const field = Object.keys(target)[0] as "workspaceId" | "environmentId";
       expect(response.body.error.details).toEqual([{ field, issue: invalidIdIssue(field) }]);
     }
@@ -125,7 +125,7 @@ describe("v2 management body workspaceId", () => {
       apiKey,
       body: { workspaceId: { startsWith: otherPrefix }, attributes: { email: "probe@example.com" } },
     });
-    expect(contact.status).toBe(400);
+    expect(contact.status).toBe(422);
     expect(await prisma.webhook.count()).toBe(0);
   });
 

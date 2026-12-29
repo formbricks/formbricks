@@ -1,5 +1,15 @@
 import { z } from "zod";
 import type { ZodOpenApiOverrideMeta } from "zod-openapi";
+import { ZId } from "@formbricks/types/common";
+
+/**
+ * Longest workspace or legacy environment ID a v2 body may name. Both are cuids (24 or 25 characters); the
+ * cap is generous, and only bounds what `ZId` alone does not.
+ */
+export const MAX_WORKSPACE_ID_LENGTH = 64;
+
+/** A workspace or legacy environment ID in a v2 body: what `resolveBodyIdsV2` looks up (ENG-8286). */
+export const ZBodyWorkspaceId = ZId.max(MAX_WORKSPACE_ID_LENGTH);
 
 type TWorkspaceIdOrAlias = { workspaceId?: string; environmentId?: string | null };
 
@@ -24,16 +34,13 @@ const documentAsAnyValue: ZodOpenApiOverrideMeta = ({ jsonSchema }) => {
  * non-string reads as absent. `resolveBodyIdsV2` has already looked up whichever ID wins.
  */
 export const workspaceIdOrAliasFields = {
-  workspaceId: z
-    .cuid2()
-    .optional()
-    .describe(
-      "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
-    ),
+  workspaceId: ZBodyWorkspaceId.optional().describe(
+    "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
+  ),
   environmentId: z.string().min(1).nullish().catch(undefined).meta({
     deprecated: true,
     description:
-      "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present. Any value is accepted beside a workspaceId and ignored; sent alone, it must be a non-empty string.",
+      "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present. Any value is accepted beside a workspaceId and ignored; sent alone, it must be a workspace or legacy environment ID: lowercase letters and digits, at most 64 characters.",
     override: documentAsAnyValue,
   }),
 };
@@ -49,14 +56,24 @@ export const refineWorkspaceIdOrAlias = (data: TWorkspaceIdOrAlias, ctx: z.Refin
   }
 };
 
-/** OpenAPI form of `refineWorkspaceIdOrAlias`: the alias counts only as a non-empty string. */
+/**
+ * OpenAPI form of `refineWorkspaceIdOrAlias`, with the ID shape `resolveBodyIdsV2` checks: the alias counts
+ * only as an ID.
+ */
 export const workspaceIdOrAliasOpenApiMeta = {
   override: {
     anyOf: [
       { required: ["workspaceId"] },
       {
         required: ["environmentId"],
-        properties: { environmentId: { type: "string" as const, minLength: 1 } },
+        properties: {
+          environmentId: {
+            type: "string" as const,
+            minLength: 1,
+            maxLength: MAX_WORKSPACE_ID_LENGTH,
+            pattern: "^[0-9a-z]+$",
+          },
+        },
       },
     ],
   },

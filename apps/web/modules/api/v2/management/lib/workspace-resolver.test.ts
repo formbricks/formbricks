@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
 import { can } from "@/lib/authorization";
 import { findWorkspaceByIdOrLegacyEnvId } from "@/lib/utils/resolve-client-id";
-import { MAX_WORKSPACE_ID_LENGTH, invalidIdIssue, resolveBodyIdsV2 } from "./workspace-resolver";
+import { MAX_WORKSPACE_ID_LENGTH } from "@/modules/api/v2/types/workspace-id-alias";
+import { invalidIdIssue, resolveBodyIdsV2 } from "./workspace-resolver";
 
 vi.mock("server-only", () => ({}));
 
@@ -68,12 +69,15 @@ describe("resolveBodyIdsV2", () => {
     ["workspaceId", "a string with characters no ID has", "ws-1; DROP"],
     ["workspaceId", "an ID past the length cap", "c".repeat(MAX_WORKSPACE_ID_LENGTH + 1)],
     ["environmentId", "an alias string that is not an ID", "env-OLD"],
-  ])("returns bad_request for %s as %s, without a lookup", async (field, _label, value) => {
+  ])("returns unprocessable_entity for %s as %s, without a lookup", async (field, _label, value) => {
     const result = await resolveBodyIdsV2({ [field]: value }, managerKey, "POST");
 
     expect(result).toEqual({
       ok: false,
-      error: { type: "bad_request", details: [{ field, issue: invalidIdIssue(field as "workspaceId") }] },
+      error: {
+        type: "unprocessable_entity",
+        details: [{ field, issue: invalidIdIssue(field as "workspaceId") }],
+      },
     });
     expect(findWorkspaceByIdOrLegacyEnvId).not.toHaveBeenCalled();
   });
@@ -85,7 +89,7 @@ describe("resolveBodyIdsV2", () => {
       "POST"
     );
 
-    expect(result).toMatchObject({ ok: false, error: { type: "bad_request" } });
+    expect(result).toMatchObject({ ok: false, error: { type: "unprocessable_entity" } });
     expect(findWorkspaceByIdOrLegacyEnvId).not.toHaveBeenCalled();
   });
 

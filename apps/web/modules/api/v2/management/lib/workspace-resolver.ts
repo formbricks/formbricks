@@ -1,20 +1,12 @@
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
-import { ZId } from "@formbricks/types/common";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { findWorkspaceByIdOrLegacyEnvId } from "@/lib/utils/resolve-client-id";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
+import { MAX_WORKSPACE_ID_LENGTH, ZBodyWorkspaceId } from "@/modules/api/v2/types/workspace-id-alias";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-
-/**
- * Longest workspace or legacy environment ID the resolver looks up. Both are cuids (24 or 25 characters);
- * the cap is generous, and only bounds what `ZId` alone does not.
- */
-export const MAX_WORKSPACE_ID_LENGTH = 64;
-
-const ZRequestedWorkspaceId = ZId.max(MAX_WORKSPACE_ID_LENGTH);
 
 type TIdField = "workspaceId" | "environmentId";
 
@@ -73,10 +65,11 @@ export const resolveBodyIdsV2 = async (
     });
   }
 
-  const parsedId = ZRequestedWorkspaceId.safeParse(requested.value);
+  // 422, as the route's own schema answers for the same value (CODING_STANDARDS.md, "Input Limits").
+  const parsedId = ZBodyWorkspaceId.safeParse(requested.value);
   if (!parsedId.success) {
     return err({
-      type: "bad_request",
+      type: "unprocessable_entity",
       details: [{ field: requested.field, issue: invalidIdIssue(requested.field) }],
     });
   }
@@ -87,7 +80,7 @@ export const resolveBodyIdsV2 = async (
   // refuse it unless the workspace belongs to the key's own organization. This is a second, independent
   // tenant boundary behind the create-time check in createApiKey. It answers as for a missing workspace
   // (ENG-8286).
-  if (!workspace || workspace.organizationId !== authentication.organizationId) {
+  if (workspace?.organizationId !== authentication.organizationId) {
     return err(workspaceNotFound());
   }
 
