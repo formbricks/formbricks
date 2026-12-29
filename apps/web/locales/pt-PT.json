@@ -5152,7 +5152,7 @@
         "ai_translation_complete": "Tradução com IA concluída",
         "ai_translation_failed": "A tradução falhou",
         "ai_translation_field_too_long": "Alguns campos excedem o limite de 20 000 carateres para tradução e ficaram por traduzir. Encurta-os e tenta novamente.",
-        "ai_translation_output_too_long": "Este inquérito tem demasiado texto para traduzir de uma só vez. Traduz alguns campos manualmente e tenta novamente.",
+        "ai_translation_output_too_long": "Há demasiado texto para traduzir de uma só vez. Traduz alguns campos manualmente e tenta novamente.",
         "ai_translation_quota_exceeded": "A tradução está temporariamente indisponível devido à elevada procura. Por favor, tenta novamente em breve.",
         "ai_translation_run_limit_reached": "Alguns textos não foram traduzidos nesta execução. Volta a traduzir para continuar.",
         "allow_multi_select": "Permitir seleção múltipla",

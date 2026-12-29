@@ -1,6 +1,6 @@
 "use client";
 
-import { SparklesIcon } from "lucide-react";
+import { LockIcon, SparklesIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getAIUnavailableMessage } from "@/lib/ai/availability";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
@@ -18,7 +18,6 @@ interface AITranslateButtonProps {
   readonly availability: TAIAvailability;
   readonly hasMissing: boolean;
   readonly isRunning: boolean;
-  readonly variant?: "default" | "secondary";
 }
 
 /** Fills missing translations with AI. While it can't, it stays in place and its tooltip says why. */
@@ -28,7 +27,6 @@ export const AITranslateButton = ({
   availability,
   hasMissing,
   isRunning,
-  variant,
 }: AITranslateButtonProps) => {
   const { t } = useTranslation();
   let disabledReason: string | null = null;
@@ -48,11 +46,11 @@ export const AITranslateButton = ({
       <Button
         type="button"
         size="sm"
-        variant={variant}
+        variant="secondary"
         onClick={onClick}
         loading={isRunning}
         disabled={disabledReason !== null}>
-        <SparklesIcon aria-hidden="true" />
+        {availability.isAIAvailable ? <SparklesIcon aria-hidden="true" /> : <LockIcon aria-hidden="true" />}
         {label}
       </Button>
     </TooltipRenderer>

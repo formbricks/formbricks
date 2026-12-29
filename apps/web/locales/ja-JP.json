@@ -5152,7 +5152,7 @@
         "ai_translation_complete": "AI翻訳が完了しました",
         "ai_translation_failed": "翻訳に失敗しました",
         "ai_translation_field_too_long": "一部のフィールドが翻訳の上限である20,000文字を超えているため、翻訳されませんでした。文字数を減らしてから、もう一度お試しください。",
-        "ai_translation_output_too_long": "このアンケートは一度に翻訳するにはテキストが多すぎます。一部のフィールドを手動で翻訳してから、もう一度お試しください。",
+        "ai_translation_output_too_long": "一度に翻訳するにはテキストが多すぎます。一部の項目を手動で翻訳してから、もう一度お試しください。",
         "ai_translation_quota_exceeded": "需要が高いため、翻訳は一時的にご利用いただけません。しばらくしてからもう一度お試しください。",
         "ai_translation_run_limit_reached": "今回、一部のテキストを翻訳できませんでした。続けるには、もう一度翻訳してください。",
         "allow_multi_select": "複数選択を許可",

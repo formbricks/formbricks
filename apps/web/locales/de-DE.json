@@ -5152,7 +5152,7 @@
         "ai_translation_complete": "KI-Übersetzung abgeschlossen",
         "ai_translation_failed": "Übersetzung fehlgeschlagen",
         "ai_translation_field_too_long": "Einige Felder überschreiten das Übersetzungslimit von 20.000 Zeichen und wurden nicht übersetzt. Kürze sie und versuche es erneut.",
-        "ai_translation_output_too_long": "Diese Umfrage enthält zu viel Text, um alles auf einmal zu übersetzen. Übersetze einige Felder manuell und versuche es dann erneut.",
+        "ai_translation_output_too_long": "Es ist zu viel Text, um alles auf einmal zu übersetzen. Übersetze einige Felder manuell und versuche es dann erneut.",
         "ai_translation_quota_exceeded": "Die Übersetzung ist aufgrund hoher Nachfrage vorübergehend nicht verfügbar. Bitte versuche es in Kürze erneut.",
         "ai_translation_run_limit_reached": "Einige Texte wurden bei diesem Durchlauf nicht übersetzt. Starte die Übersetzung erneut, um fortzufahren.",
         "allow_multi_select": "Mehrfachauswahl erlauben",

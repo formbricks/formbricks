@@ -169,7 +169,14 @@ export const useSurveyLanguages = ({
 
   const handleRemoveLanguage = (code: string) => {
     if (isRemovalLocked(code)) return;
-    if (!hasTranslations(translationTexts, code)) {
+    // The welcome card counts while it is off too: removing the language deletes its texts as well.
+    const everyText = toTranslationTexts(
+      extractTranslatableStrings(
+        { ...localSurvey, welcomeCard: { ...localSurvey.welcomeCard, enabled: true } },
+        t
+      )
+    );
+    if (!hasTranslations(everyText, code)) {
       removeLanguage(code);
       return;
     }

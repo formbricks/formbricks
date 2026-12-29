@@ -5152,7 +5152,7 @@
         "ai_translation_complete": "Yapay Zeka çevirisi tamamlandı",
         "ai_translation_failed": "Çeviri başarısız oldu",
         "ai_translation_field_too_long": "Bazı alanlar 20.000 karakterlik çeviri sınırını aşıyor ve çevrilmedi. Alanları kısaltıp tekrar dene.",
-        "ai_translation_output_too_long": "Bu anketin bir seferde çevrilemeyecek kadar çok metni var. Bazı alanları manuel olarak çevir, sonra tekrar dene.",
+        "ai_translation_output_too_long": "Tek seferde çevrilemeyecek kadar çok metin var. Bazı alanları kendin çevir, sonra tekrar dene.",
         "ai_translation_quota_exceeded": "Yoğun talep nedeniyle çeviri geçici olarak kullanılamıyor. Lütfen kısa bir süre sonra tekrar deneyin.",
         "ai_translation_run_limit_reached": "Bu sefer bazı metinler çevrilemedi. Devam etmek için yeniden çevir.",
         "allow_multi_select": "Çoklu seçime izin ver",

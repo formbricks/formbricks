@@ -5152,7 +5152,7 @@
         "ai_translation_complete": "AI-vertaling voltooid",
         "ai_translation_failed": "Vertaling mislukt",
         "ai_translation_field_too_long": "Sommige velden overschrijden de vertaallimiet van 20.000 tekens en zijn niet vertaald. Kort ze in en probeer het opnieuw.",
-        "ai_translation_output_too_long": "Deze enquête bevat te veel tekst om in één keer te vertalen. Vertaal enkele velden handmatig en probeer het opnieuw.",
+        "ai_translation_output_too_long": "Er is te veel tekst om in één keer te vertalen. Vertaal een paar velden handmatig en probeer het daarna opnieuw.",
         "ai_translation_quota_exceeded": "Vertaling is tijdelijk niet beschikbaar vanwege grote vraag. Probeer het over een moment opnieuw.",
         "ai_translation_run_limit_reached": "Niet alle teksten zijn deze keer vertaald. Vertaal opnieuw om verder te gaan.",
         "allow_multi_select": "Multi-select toestaan",

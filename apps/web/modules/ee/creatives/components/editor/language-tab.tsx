@@ -28,17 +28,16 @@ import {
   canAutoSelectLanguage,
   getSurveyLanguagesToAdd,
   makeDefaultLanguage,
-  removeCreativeLanguage,
   setCreativeLanguageEnabled,
 } from "../../lib/languages-form";
 import { popupHasSurveyItem } from "../../lib/popup";
 import { getPopupOverLimitLanguages } from "../../lib/popup-editor";
-import { POPUP_MAX_TEXT_LENGTH } from "../../lib/popup-limits";
+import { POPUP_MAX_PLAIN_TEXT_LENGTH, POPUP_MAX_TEXT_LENGTH } from "../../lib/popup-limits";
 import { getPopupTranslatableTexts, getRunsToStartFrom } from "../../lib/popup-texts";
 import {
-  MAX_PLAIN_TEXT_LENGTH,
   fillCreativeTranslations,
   getCreativeTranslationTexts,
+  removeLanguageWithTexts,
   toStoredHtml,
   withCreativeTranslation,
 } from "../../lib/translation-texts";
@@ -122,7 +121,7 @@ export const LanguageTab = ({
     ...getLanguageRow(texts, code, run),
   }));
 
-  const remove = (code: string) => setLanguages((current) => removeCreativeLanguage(current, code));
+  const remove = (code: string) => updateForm((current) => removeLanguageWithTexts(current, code, t));
   const setTranslation = (code: string, key: string, value: string) =>
     setForm((current) => withCreativeTranslation(current, key, code, value));
 
@@ -130,9 +129,9 @@ export const LanguageTab = ({
     if (!text.isRichText) {
       const { length } = text.translations[code] ?? "";
       return {
-        maxLength: MAX_PLAIN_TEXT_LENGTH,
-        below: showsPopupTextLimit(length, MAX_PLAIN_TEXT_LENGTH) ? (
-          <PopupTextLimit length={length} max={MAX_PLAIN_TEXT_LENGTH} />
+        maxLength: POPUP_MAX_PLAIN_TEXT_LENGTH,
+        below: showsPopupTextLimit(length, POPUP_MAX_PLAIN_TEXT_LENGTH) ? (
+          <PopupTextLimit length={length} max={POPUP_MAX_PLAIN_TEXT_LENGTH} />
         ) : undefined,
       };
     }
@@ -165,7 +164,6 @@ export const LanguageTab = ({
         action={
           languageRows.length > 0 && (
             <AITranslateButton
-              variant="secondary"
               label={t("workspace.translations.translate_all_missing")}
               onClick={() => void run.translateAll(languageRows)}
               availability={availability}
@@ -184,7 +182,10 @@ export const LanguageTab = ({
           languages={languageRows}
           addableLanguages={addableCodes.map(withName)}
           isDisabled={run.isRunning}
-          onAdd={(code) => setLanguages((current) => addCreativeLanguage(current, code))}
+          onAdd={(code) => {
+            run.clearFailure(code);
+            setLanguages((current) => addCreativeLanguage(current, code));
+          }}
           onOpen={setOpenCode}
           onShownChange={(code, isShown) =>
             setLanguages((current) => setCreativeLanguageEnabled(current, code, isShown))

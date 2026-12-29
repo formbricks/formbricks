@@ -224,6 +224,9 @@ export const useAITranslationRun = ({
       translate(languages, (failed) =>
         t("workspace.translations.failed_for", { languages: failed.map(({ name }) => name).join(", ") })
       ),
+    /** Forgets that a language failed, e.g. once it is removed and added again. */
+    clearFailure: (code: string) =>
+      setFailedCodes((current) => new Set([...current].filter((failedCode) => failedCode !== code))),
     cancel,
   };
 };

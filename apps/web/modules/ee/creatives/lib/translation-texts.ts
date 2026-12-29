@@ -9,11 +9,13 @@ import type { TCreativeEditorForm, TCreativeTextRun } from "./editor-form";
 import {
   EMPTY_TRANSLATION,
   getTranslatableFields,
+  removeCreativeLanguage,
   toDefaultTranslation,
   updateTranslation,
 } from "./languages-form";
 import { isPopupTextOverLimit } from "./popup";
 import { readPopupRichText, readPopupText } from "./popup-editor";
+import { POPUP_MAX_PLAIN_TEXT_LENGTH } from "./popup-limits";
 import { type TPopupTranslatableText, getPopupTranslatableTexts, withPopupTranslation } from "./popup-texts";
 
 /**
@@ -23,9 +25,7 @@ import { type TPopupTranslatableText, getPopupTranslatableTexts, withPopupTransl
  * may carry reach the form.
  */
 
-/** Every plain text of a creative (`CreativeText`, `POPUP_MAX_PLAIN_TEXT_LENGTH`). */
-export const MAX_PLAIN_TEXT_LENGTH = 200;
-/** A banner's message (`CreativeRichText`, `CreativeTextRun`). */
+/** A banner's message: the API's `CreativeRichText` and `CreativeTextRun` caps, pinned by the test. */
 const BANNER_MAX_RUNS = 100;
 const BANNER_MAX_RUN_LENGTH = 2000;
 
@@ -83,7 +83,7 @@ export const getCreativeTranslationTexts = (
         translations: byCode(codes, read),
         exceedsLimit: isRichText
           ? (html) => isPopupTextOverLimit(bannerHtmlToRuns(html))
-          : (value) => value.length > MAX_PLAIN_TEXT_LENGTH,
+          : (value) => value.length > POPUP_MAX_PLAIN_TEXT_LENGTH,
       };
     });
   }
@@ -107,7 +107,7 @@ export const getCreativeTranslationTexts = (
       translations: byCode(codes, (code) => readFrom(languages.texts[code] ?? EMPTY_TRANSLATION)),
       exceedsLimit: isRichText
         ? (html) => isBannerMessageOverLimit(bannerHtmlToRuns(html))
-        : (value) => value.length > MAX_PLAIN_TEXT_LENGTH,
+        : (value) => value.length > POPUP_MAX_PLAIN_TEXT_LENGTH,
     };
   });
 };
@@ -153,4 +153,20 @@ export const fillCreativeTranslations = <TForm extends TTextsForm>(
     }
     return withCreativeTranslation(filled, key, code, value);
   }, form);
+};
+
+/**
+ * The form without the language and its translation. A Pop-up keeps its texts in its content, so they are
+ * emptied there too: added again, the language starts untranslated.
+ */
+export const removeLanguageWithTexts = <TForm extends TTextsForm>(
+  form: TForm,
+  code: string,
+  t: TFunction
+): TForm => {
+  const emptied = getCreativeTranslationTexts(form, t).reduce(
+    (current, { key }) => withCreativeTranslation(current, key, code, ""),
+    form
+  );
+  return { ...emptied, languages: removeCreativeLanguage(emptied.languages, code) };
 };

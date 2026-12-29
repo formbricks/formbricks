@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
+import { zCreativeRichText } from "@formbricks/api-v3-schemas";
+import { bannerHtmlToRuns } from "./banner-text";
 import type { TCreativeEditorForm } from "./editor-form";
-import { EMPTY_TRANSLATION } from "./languages-form";
+import { EMPTY_TRANSLATION, addCreativeLanguage } from "./languages-form";
 import {
   fillCreativeTranslations,
   getCreativeTranslationTexts,
+  removeLanguageWithTexts,
   toStoredHtml,
   withCreativeTranslation,
 } from "./translation-texts";
@@ -79,8 +82,16 @@ describe("getCreativeTranslationTexts", () => {
     const body = read(popup(), "t1.text");
     expect(body?.exceedsLimit?.(`<p>${"x".repeat(2000)}</p>`)).toBe(false);
     expect(body?.exceedsLimit?.(`<p>${"x".repeat(2001)}</p>`)).toBe(true);
+  });
+
+  test("caps a banner's message where the API does", () => {
     const message = read(banner(), "message");
-    expect(message?.exceedsLimit?.(`<p>${"x".repeat(2001)}</p>`)).toBe(true);
+    const alternating = (count: number) =>
+      Array.from({ length: count }, (_, index) => (index % 2 ? "<b>b</b>" : "a")).join("");
+    for (const html of ["x".repeat(2000), "x".repeat(2001), alternating(100), alternating(101)]) {
+      const isAccepted = zCreativeRichText.safeParse({ "de-DE": bannerHtmlToRuns(html) }).success;
+      expect(message?.exceedsLimit?.(html)).toBe(!isAccepted);
+    }
   });
 });
 
@@ -101,11 +112,24 @@ describe("withCreativeTranslation", () => {
     const html = toStoredHtml("<p>Heute <strong>Abend</strong></p>");
     expect(toStoredHtml(html)).toBe(html);
     expect(toStoredHtml("<p><br></p>")).toBe("");
+    // An empty line, as the editor exports two presses of Enter, survives being stored and read again.
+    const withEmptyLines = toStoredHtml("<p>a</p><p><br></p><p><br></p><p>b</p>");
+    expect(withEmptyLines).toBe("<p>a</p><p><br></p><p><br></p><p>b</p>");
+    expect(toStoredHtml(withEmptyLines)).toBe(withEmptyLines);
     expect(
       read(withCreativeTranslation(banner(), "message", "de-DE", html), "message")?.translations
     ).toEqual({
       "de-DE": html,
     });
+  });
+});
+
+describe("removeLanguageWithTexts", () => {
+  test("empties a Pop-up's texts too, so the language starts untranslated when added again", () => {
+    const removed = removeLanguageWithTexts(popup(), "de-DE", t);
+    expect(removed.languages.others).toEqual([]);
+    const readded = { ...removed, languages: addCreativeLanguage(removed.languages, "de-DE") };
+    expect(read(readded, "h1.text")).toMatchObject({ original: "Join us", translations: { "de-DE": "" } });
   });
 });
 

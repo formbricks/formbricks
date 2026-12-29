@@ -101,7 +101,7 @@ describe("bannerRunsToHtml", () => {
 
   test("starts a paragraph at every line break, empty ones included", () => {
     expect(bannerRunsToHtml([{ text: "A\n" }, { text: "\nB", bold: true }])).toBe(
-      "<p>A</p><p></p><p><strong>B</strong></p>"
+      "<p>A</p><p><br></p><p><strong>B</strong></p>"
     );
   });
 });

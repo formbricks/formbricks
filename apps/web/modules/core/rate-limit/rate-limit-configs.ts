@@ -112,7 +112,7 @@ export const rateLimitConfigs = {
       interval: 60,
       allowedPerInterval: 60,
       namespace: "api:internal:ai-translations",
-    }, // 60 per minute per user — "Translate all missing" sends one call after another, up to 24 texts of one language each
+    }, // 60 per minute per user — "Translate all missing" sends one call after another, each up to three model batches of one language
     v3SurveyVisibility: {
       interval: 60,
       allowedPerInterval: 10,

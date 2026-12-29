@@ -166,7 +166,6 @@ export const LanguageView = ({
             <h3 className="text-base font-semibold text-slate-900">{t("common.survey_languages")}</h3>
             {languageRows.length > 0 && (
               <AITranslateButton
-                variant="secondary"
                 label={t("workspace.translations.translate_all_missing")}
                 onClick={() => void run.translateAll(languageRows)}
                 availability={availability}
@@ -182,8 +181,12 @@ export const LanguageView = ({
               defaultLanguage={withName(defaultLanguage)}
               languages={languageRows}
               addableLanguages={addableLanguages.map(withName)}
-              isDisabled={run.isRunning}
-              onAdd={handleAddLanguage}
+              // A save's answer replaces the survey, so what is changed until then would be lost.
+              isDisabled={run.isRunning || isWritePending}
+              onAdd={(code) => {
+                run.clearFailure(code);
+                handleAddLanguage(code);
+              }}
               onOpen={setOpenCode}
               onShownChange={handleShownChange}
               onRemove={handleRemoveLanguage}

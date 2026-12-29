@@ -5152,7 +5152,7 @@
         "ai_translation_complete": "Penerjemahan dengan AI selesai",
         "ai_translation_failed": "Penerjemahan gagal",
         "ai_translation_field_too_long": "Beberapa kolom melebihi batas terjemahan 20.000 karakter dan tidak diterjemahkan. Persingkat isinya dan coba lagi.",
-        "ai_translation_output_too_long": "Teks dalam survei ini terlalu banyak untuk diterjemahkan sekaligus. Terjemahkan beberapa kolom secara manual, lalu coba lagi.",
+        "ai_translation_output_too_long": "Teksnya terlalu banyak untuk diterjemahkan sekaligus. Terjemahkan beberapa kolom secara manual, lalu coba lagi.",
         "ai_translation_quota_exceeded": "Terjemahan untuk sementara tidak tersedia karena tingginya permintaan. Coba lagi sebentar lagi.",
         "ai_translation_run_limit_reached": "Beberapa teks belum diterjemahkan pada proses ini. Terjemahkan lagi untuk melanjutkan.",
         "allow_multi_select": "Izinkan pemilihan beberapa opsi",

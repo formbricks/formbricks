@@ -5152,7 +5152,7 @@
         "ai_translation_complete": "Traducerea AI finalizată",
         "ai_translation_failed": "Traducerea a eșuat",
         "ai_translation_field_too_long": "Unele câmpuri depășesc limita de 20.000 de caractere pentru traducere și au rămas netraduse. Scurtează-le și încearcă din nou.",
-        "ai_translation_output_too_long": "Acest sondaj conține prea mult text pentru a fi tradus dintr-o dată. Tradu manual câteva câmpuri, apoi încearcă din nou.",
+        "ai_translation_output_too_long": "Este prea mult text de tradus dintr-o dată. Tradu manual câteva câmpuri, apoi încearcă din nou.",
         "ai_translation_quota_exceeded": "Traducerea este temporar indisponibilă din cauza cererii mari. Te rugăm să încerci din nou în scurt timp.",
         "ai_translation_run_limit_reached": "Unele texte nu au fost traduse la această rulare. Tradu din nou pentru a continua.",
         "allow_multi_select": "Permite selectare multiplă",

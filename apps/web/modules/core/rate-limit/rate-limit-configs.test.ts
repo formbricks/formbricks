@@ -209,7 +209,7 @@ describe("rateLimitConfigs", () => {
         allowedPerInterval: 20,
         namespace: "api:internal:heic-conversions",
       });
-      // One call per target language, each up to 8192 output tokens: a loosened quota is a cost regression.
+      // Each call runs up to three model batches of 8192 output tokens: a loosened quota is a cost regression.
       expect(rateLimitConfigs.api.internalAiTranslate).toEqual({
         interval: 60,
         allowedPerInterval: 60,

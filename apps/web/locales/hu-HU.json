@@ -5152,7 +5152,7 @@
         "ai_translation_complete": "Az MI-fordítás befejeződött",
         "ai_translation_failed": "A fordítás nem sikerült",
         "ai_translation_field_too_long": "Egyes mezők meghaladják a 20 000 karakteres fordítási korlátot, ezért fordítás nélkül maradtak. Kérjük, rövidítse le őket, majd próbálja meg újra.",
-        "ai_translation_output_too_long": "Ez a felmérés túl sok szöveget tartalmaz ahhoz, hogy egyszerre lefordítsuk. Kérem, fordítson le néhány mezőt manuálisan, majd próbálja újra.",
+        "ai_translation_output_too_long": "A szöveg terjedelme meghaladja az egyszerre lefordítható mennyiséget. Kérjük, fordítsa le néhány mező tartalmát kézzel, majd kísérelje meg újra a műveletet.",
         "ai_translation_quota_exceeded": "A fordítás átmenetileg nem érhető el nagy igénybevétel miatt. Próbálja meg később újra.",
         "ai_translation_run_limit_reached": "A művelet során egyes szövegek fordítása nem készült el. A folytatáshoz kérjük, indítsa el ismét a fordítást.",
         "allow_multi_select": "Több választás engedélyezése",

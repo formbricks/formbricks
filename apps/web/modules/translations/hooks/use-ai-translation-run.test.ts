@@ -107,6 +107,10 @@ describe("useAITranslationRun", () => {
     expect(applied.map(({ code }) => code)).toEqual(["fr-FR"]);
     expect([...result.current.failedCodes]).toEqual(["de-DE"]);
     expect(toast.error).toHaveBeenCalledWith("workspace.translations.failed_for: German");
+    act(() => result.current.clearFailure("de-DE"));
+    expect(result.current.failedCodes.size).toBe(0);
+    await act(() => result.current.translateAll([GERMAN, FRENCH]));
+    expect([...result.current.failedCodes]).toEqual(["de-DE"]);
 
     // Trying again clears the mark once it works.
     translateTexts.mockImplementation((_workspaceId: string, request: TRequest) =>
