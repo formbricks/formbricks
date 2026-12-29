@@ -17,7 +17,6 @@ on:
       - "pnpm-lock.yaml"
       - ".github/workflows/benchmarks.yml"
       - ".github/actions/setup-unit-tests/**"
-      - ".github/actions/restore-package-build-cache/**"
 
 permissions: {}
 

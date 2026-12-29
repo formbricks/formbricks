@@ -22,15 +22,11 @@ permissions:
 
 jobs:
   build:
-    # Temporary paired trial on this draft only. A failure must not cancel other samples.
-    name: Run E2E Tests (${{ matrix.host }}, ${{ matrix.sample }})
-    strategy:
-      fail-fast: false
-      max-parallel: 8
-      matrix:
-        sample: ${{ fromJSON(github.event.pull_request.number == 10757 && github.event.pull_request.head.repo.full_name == 'formbricks/formbricks' && '[1,2,3,4,5,6,7,8]' || '[1]') }}
-        host: ${{ fromJSON(github.event.pull_request.number == 10757 && github.event.pull_request.head.repo.full_name == 'formbricks/formbricks' && '["github","blacksmith"]' || '["github"]') }}
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || matrix.host == 'blacksmith' && 'blacksmith-8vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    name: Run E2E Tests
+    # Forks always run on GitHub. For other runs, E2E_RUNNER overrides the Blacksmith default.
+    # In run 52529048571, 7/8 jobs passed on Blacksmith and 0/8 on ubuntu-24.04 with the same suite.
+    # Playwright defaults to one worker per CPU (eight on Blacksmith, four on GitHub).
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || vars.E2E_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
     # Allow both step deadlines plus 5 minutes for setup and cleanup (141s in run 50897418738).
     timeout-minutes: 45
     # Forks and Dependabot PRs lack the Stripe sandbox secret. Forks also lack a license.
@@ -177,11 +173,8 @@ jobs:
             rustfs/rc:v0.1.36@sha256:ab024bfebee49a750ce886b4c70963ccd9ddaa03f491704a90710641d7a26699 \
             /tmp/rustfs-init.sh
 
-      - name: Restore package builds for the web app
-        uses: ./.github/actions/restore-package-build-cache
-        with:
-          cache-scope: web
-
+      # Only browser downloads are reused across PR runs. The merge queue has a fresh branch,
+      # and caching .next/cache did not speed up the Turbo build.
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -396,14 +389,14 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: playwright-report-${{ matrix.host }}-${{ matrix.sample }}
+          name: playwright-report
           path: playwright-report/
           retention-days: 30
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: app-logs-${{ matrix.host }}-${{ matrix.sample }}
+          name: app-logs
           if-no-files-found: ignore
           path: |
             app.log

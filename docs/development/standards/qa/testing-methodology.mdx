@@ -72,11 +72,10 @@ is the source of truth for when one is warranted; the short version:
 
 #### How E2E Runs in CI
 
-The suite runs entirely on the runner that executes `.github/workflows/e2e.yml`: the app, Postgres, Valkey,
+The suite runs entirely on the runner that executes `.github/workflows/e2e.yml`. The app, Postgres, Valkey,
 AuthZed and RustFS start on the runner. Playwright drives local Chromium and Firefox browsers.
-The default is GitHub-hosted `ubuntu-24.04` with 4 vCPUs. Fork PRs always use that runner and ignore
-`E2E_RUNNER`. The job restores package builds from the unit-test cache on `main` and builds the E2E
-web app locally. Failure artifacts
+Non-fork runs default to an 8 vCPU Blacksmith runner (`blacksmith-8vcpu-ubuntu-2404`). Fork PRs always use
+GitHub's free `ubuntu-24.04` runner and ignore `E2E_RUNNER`. Failure artifacts
 (`playwright-report/`, with traces, screenshots and videos, plus `app.log`) are uploaded from the same job.
 
 The app runs with Cloud's auth settings, so the signed-out journeys (`first-run`, `email-verification`,
@@ -93,7 +92,7 @@ defaults without a code change:
 
 | Variable      | Effect                                                                     | Default                        |
 | ------------- | -------------------------------------------------------------------------- | ------------------------------ |
-| `E2E_RUNNER`  | The `runs-on` label for non-fork runs; fork PRs always use `ubuntu-24.04`. | `ubuntu-24.04`                 |
+| `E2E_RUNNER`  | The `runs-on` label for non-fork runs; fork PRs always use `ubuntu-24.04`. | `blacksmith-8vcpu-ubuntu-2404` |
 | `E2E_WORKERS` | Playwright worker count. Unset, it is one worker per CPU on the runner.    | one per CPU                    |
 
 The `@timing` test (`security.spec.ts`) runs in its own `chromium-timing` Playwright project, after the main
@@ -106,11 +105,12 @@ filters for them, so `pnpm test:e2e security.spec.ts` or `--project=chromium-tim
 skipped, so that job's egress is not audited (the step is audit-only and blocks nothing). Fork PRs run on
 `ubuntu-24.04` and are still audited.
 
-To roll back non-fork runs to Blacksmith, set `E2E_RUNNER=blacksmith-8vcpu-ubuntu-2404`.
-With `E2E_WORKERS` unset, Playwright then uses eight workers. Unset `E2E_RUNNER` to return to GitHub.
-Do not use `ubuntu-latest` with the pinned Playwright 1.60.0: that label can select Ubuntu 26.04, which it is not verified on. Check
-that a runner exists before setting `E2E_RUNNER` to another label. Without a matching runner the job stays
-queued. Once it starts, the job has a 45-minute timeout.
+To try GitHub-hosted runners for non-fork runs, set `E2E_RUNNER=ubuntu-24.04`. With `E2E_WORKERS` unset,
+Playwright uses four workers. Unset `E2E_RUNNER` to return to Blacksmith.
+
+Do not use `ubuntu-latest` with the pinned Playwright 1.60.0. That label can select Ubuntu 26.04, which
+this version has not been verified on. Check that the runner label exists before changing it. An unmatched
+job stays queued. The 45-minute job timeout starts when the job runs.
 
 ## Testing Setup
 
