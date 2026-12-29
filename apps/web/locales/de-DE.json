@@ -5807,6 +5807,8 @@
         "numbered_list": "Nummerierte Liste",
         "only_display_the_survey_to_a_subset_of_the_users": "Zeige die Umfrage nur einer Untergruppe der Nutzer an",
         "only_people_who_match_your_targeting_can_be_surveyed": "Nur Personen, die deinen Targeting-Kriterien entsprechen, können befragt werden.",
+        "optimize_photos": "Fotos optimieren",
+        "optimize_photos_description": "Fotos werden vor dem Hochladen verkleinert, damit sie schneller hochgeladen werden. Standort, Aufnahmezeit und Kameradetails werden möglicherweise entfernt. Das Original wird nicht aufbewahrt. Sehr große Fotos (über {maxMegapixels} MP oder {maxMegabytes} MB) werden unverändert hochgeladen.",
         "option_hidden_toast": "Option für alle Befragten ausgeblendet",
         "option_idx": "Option {choiceIndex}",
         "option_order": "Reihenfolge der Optionen",

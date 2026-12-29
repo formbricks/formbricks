@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Šie failai jau įkelti: {duplicateNames}. Dubliuoti failai neleidžiami.",
       "file_size_exceeded": "Šie failai viršija maksimalų {maxSizeInMB} MB dydį ir buvo pašalinti: {fileNames}",
-      "file_size_exceeded_alert": "Failo dydis turi būti mažesnis nei {maxSizeInMB} MB",
       "invalid_file_name": "Failo pavadinime yra netinkamų simbolių. Pervadink failą ir bandyk dar kartą.",
       "no_valid_file_types_selected": "Nepasirinktas tinkamas failo tipas. Pasirink tinkamą failo tipą.",
       "only_one_file_can_be_uploaded_at_a_time": "Vienu metu galima įkelti tik vieną failą.",
