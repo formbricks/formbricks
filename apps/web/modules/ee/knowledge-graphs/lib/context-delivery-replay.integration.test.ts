@@ -7,6 +7,7 @@ import { createHubClient } from "@formbricks/hub";
 import { resetDb } from "@/integration/reset-db";
 import { fetchHubWithContextLimit } from "@/modules/hub/context-response-limit";
 import { drainTaxonomyContextDeliveries } from "./context-delivery";
+import { CONTEXT_DELIVERY_LIMITS } from "./context-delivery-repository";
 import { getKnowledgeGraph, updateKnowledgeGraph } from "./service";
 
 const closeServers: (() => Promise<void>)[] = [];
@@ -166,21 +167,32 @@ test("acknowledges the dispatched immutable document while a real source edit is
   expect(await f.read()).toMatchObject({ desiredVersion: 2, appliedVersion: 2, appliedGraphRevision: 2 });
 });
 
+// The delivery's one deadline (CONTEXT_DELIVERY_LIMITS.httpTimeoutMs, 15 s) covers the SDK's retry wait
+// and the retried response together. The test shortens it to 3 s so that it does not wait 15 s for
+// nothing: after the 1-second Retry-After, a response 2.5 s into the retry is past a deadline that spans
+// both, and would be well inside one that started again with the retry.
 test("HTTP deadline includes real SDK retry delay and later response processing", async () => {
   const f = await fixture();
-  let requests = 0;
-  const client = await receiver(async (request, response) => {
-    const payload = await readPayload(request);
-    requests++;
-    if (requests === 1) {
-      response.writeHead(503, { "Content-Type": "application/problem+json", "Retry-After": "1" });
-      response.end(JSON.stringify({ detail: "Retry later" }));
-      return;
-    }
-    await delay(16_000);
-    reply(response, payload);
-  }, 1);
-  expect(await drainTaxonomyContextDeliveries({ client })).toEqual({ delivered: 0, failed: 1 });
-  expect(requests).toBe(2);
-  expect(await f.read()).toMatchObject({ appliedVersion: 0, attempts: 1 });
+  const limits = CONTEXT_DELIVERY_LIMITS as { httpTimeoutMs: number };
+  const productionTimeoutMs = limits.httpTimeoutMs;
+  limits.httpTimeoutMs = 3_000;
+  try {
+    let requests = 0;
+    const client = await receiver(async (request, response) => {
+      const payload = await readPayload(request);
+      requests++;
+      if (requests === 1) {
+        response.writeHead(503, { "Content-Type": "application/problem+json", "Retry-After": "1" });
+        response.end(JSON.stringify({ detail: "Retry later" }));
+        return;
+      }
+      await delay(2_500);
+      reply(response, payload);
+    }, 1);
+    expect(await drainTaxonomyContextDeliveries({ client })).toEqual({ delivered: 0, failed: 1 });
+    expect(requests).toBe(2);
+    expect(await f.read()).toMatchObject({ appliedVersion: 0, attempts: 1 });
+  } finally {
+    limits.httpTimeoutMs = productionTimeoutMs;
+  }
 });

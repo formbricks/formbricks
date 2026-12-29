@@ -1001,7 +1001,7 @@ envoyRedis:
   # Pinned by digest like the application's Valkey. The Valkey chart has no digest key and prints
   # `registry/repository:tag`, so the digest rides on the tag. Bump both with the chart version.
   image:
-    tag: "9.2.2@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91"
+    tag: "9.2.2@sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d"
   # No password by default: any pod that reaches the Service can read, change and delete the counters,
   # and their keys identify the clients being counted.
   # On a shared cluster turn on networkPolicy below, or auth with a `default` user in auth.aclUsers and
@@ -1074,7 +1074,7 @@ redis:
   image:
     repository: "valkey/valkey"
     tag: ""
-    digest: "sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91"
+    digest: "sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d"
     pullPolicy: IfNotPresent
   architecture: standalone
   commonConfiguration: |-
