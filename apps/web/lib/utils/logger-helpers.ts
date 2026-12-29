@@ -93,6 +93,12 @@ const CONTENT_CONTAINERS = new Set(["data", "variables", "contactattributes", "e
 /** Query parameters masked in logged URLs on top of credential-named ones: OAuth `code`/`state`, a bare `key`. */
 const URL_SENSITIVE_KEYS = new Set(["code", "state", "key"]);
 
+/** Whether a URL query parameter may carry a credential, so it never reaches a log as sent. */
+export const isSensitiveQueryParam = (key: string): boolean => {
+  const normalizedKey = normalizeKey(key);
+  return URL_SENSITIVE_KEYS.has(normalizedKey) || isCredentialName(normalizedKey);
+};
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof Date);
 
@@ -186,8 +192,7 @@ export const sanitizeUrlForLogging = (url: string): string => {
     const urlObj = new URL(url);
 
     for (const key of new Set(urlObj.searchParams.keys())) {
-      const normalizedKey = normalizeKey(key);
-      if (URL_SENSITIVE_KEYS.has(normalizedKey) || isCredentialName(normalizedKey)) {
+      if (isSensitiveQueryParam(key)) {
         urlObj.searchParams.set(key, "********");
       }
     }

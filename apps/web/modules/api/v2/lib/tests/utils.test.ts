@@ -291,6 +291,23 @@ describe("utils", () => {
     });
   });
 
+  test("drops every credential-named query parameter from the request log", () => {
+    const infoMock = vi.fn();
+    const withContextMock = vi.fn().mockReturnValue({ info: infoMock });
+    const originalWithContext = logger.withContext;
+    logger.withContext = withContextMock;
+
+    const request = new Request(
+      "http://localhost/api/test?api_key=s1&access_token=s2&client_secret=s3&code=s4&page=2"
+    );
+    request.headers.set("x-start-time", Date.now().toString());
+
+    logApiRequest(request, 200);
+
+    expect(withContextMock).toHaveBeenCalledWith(expect.objectContaining({ queryParams: { page: "2" } }));
+    logger.withContext = originalWithContext;
+  });
+
   describe("logApiError", () => {
     test("logs API error details with method and path", () => {
       const errorMock = vi.fn();
