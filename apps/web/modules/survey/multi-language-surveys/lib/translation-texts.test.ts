@@ -89,7 +89,14 @@ describe("hasTextInLanguage", () => {
   test.each<[string, Partial<TSurvey>]>([
     [
       "a disabled welcome card",
-      { welcomeCard: { enabled: false, headline: { default: "Hi", "de-DE": "Hallo" } } } as Partial<TSurvey>,
+      {
+        welcomeCard: {
+          enabled: false,
+          timeToFinish: false,
+          showResponseCount: false,
+          headline: { default: "Hi", "de-DE": "Hallo" },
+        },
+      },
     ],
     ["the link preview", { metadata: { title: { default: "Title", "de-DE": "Titel" } } }],
     ["a text whose default was cleared", { metadata: { title: { default: "", "de-DE": "Titel" } } }],
