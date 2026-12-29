@@ -20,6 +20,7 @@ Available options:
 
 - **Show only once** *(default)* — show a single time, even if the user does not respond.
 - **Show a limited number of times** — show at most the specified number of times, or until the user responds (whichever comes first).
+- **Show at intervals until they respond** — show again once the number of days you set has passed since the user last saw *this* survey, and stop for good once they respond. See [Show at intervals](#show-at-intervals-until-they-respond).
 - **Ask until they submit a response** — keep showing whenever triggered until a response or partial response is submitted.
 - **Keep showing while conditions match** — allow multiple responses and keep showing even after a response. Useful for continuous feedback collection, such as the [Docs Feedback Survey](/surveys/best-practices/docs-feedback) or the [Feedback Box](/surveys/best-practices/feedback-box).
 
@@ -28,13 +29,38 @@ Each option counts *this* survey's own displays and responses only.
 <Note>
   A survey opened by a [creative](/surveys/creatives/overview) shows on every click, whatever its Recontact
   Options. Those displays still count here, so a survey set to *Show only once* stops popping up by itself
-  for a visitor who opened it with a click. On a survey that only creatives open, these settings are disabled.
+  for a visitor who opened it with a click, and one set to *Show at intervals until they respond* starts its
+  days again. On a survey that only creatives open, these settings are disabled.
   See [Surveys opened by a creative](/surveys/website-app-surveys/survey-display-logic#surveys-opened-by-a-creative).
 </Note>
 
+## Show at intervals until they respond
+
+Pick this option to ask again after a while, without asking on every visit. Set **Show again after** to 1 to 365 days; it starts at 30.
+
+For example, Maria sees a survey set to 30 days on 1 June at 10:00 and closes it. It can show to her again from 1 July at 10:00. If she closes it again, another 30 days start. Once she responds, even with a partial response, she never sees it again.
+
+- **Only this survey's displays count.** Another survey doesn't start the days again. Displays from before you picked this option do count.
+- **A day is a full 24 hours**, not a calendar day.
+- **The Cooldown Period still applies.** Both must have passed: if another survey was shown yesterday and your Cooldown Period is 7 days, this survey waits, even if its own days are over. An interval shorter than the Cooldown Period has no effect. To make only this survey's own days count, choose **Ignore cooldown period** in the same section.
+- **Other devices can lag behind.** An [identified](/surveys/website-app-surveys/user-identification) user's displays count on all their devices, but it can take up to about 30 minutes until another device knows about a display. Until then, the survey can show there too. For an anonymous visitor, only the displays in the same browser or app count.
+
+### Older website scripts and mobile SDKs
+
+This option needs Formbricks 6.4 or later. Sites that still load the older `/js/formbricks.umd.cjs`, and apps on an older mobile SDK, show such a survey **only once**. Nothing fails there. The history is kept: once the site or app moves to a newer version, the days count, also for displays from before. See [SDK Compatibility](/surveys/website-app-surveys/sdk-compatibility#show-at-intervals-until-they-respond) for the versions.
+
+### Upgrading a self-hosted instance
+
+The [upgrade to 6.4](/self-hosting/upgrade/versions/survey-collaborators) stops every 6.3 process before it changes the database. If one keeps running, it doesn't know this option:
+
+- It shows such a survey only once.
+- If someone picks this option, changes its days or copies such a survey and a 6.3 process handles it, the new setting is lost without an error. The survey is then set to **Show only once**, or keeps its earlier days.
+
+Surveys set to this option during the upgrade may have to be set again. Once only 6.4 is running, open them and check **Recontact options**.
+
 ## Recontact Options or interaction-based segments
 
-Recontact Options count how often *this* survey was shown or answered; they have no time window. If your rule needs one ("not seen in the last 3 months") or depends on a different survey, use an [interaction-based segment](/surveys/website-app-surveys/survey-display-logic#recontact-options-or-interaction-based-segments) instead, and set Recontact to *Keep showing while conditions match*.
+Recontact Options look only at *this* survey's own displays and responses. *Show at intervals until they respond* waits a number of days, but stops once the user responds. If people should be asked again after they responded ("not seen in the last 3 months"), or if your rule depends on a different survey, use an [interaction-based segment](/surveys/website-app-surveys/survey-display-logic#recontact-options-or-interaction-based-segments) instead, and set Recontact to *Keep showing while conditions match*.
 
 ## Relationship to the Cooldown Period
 
