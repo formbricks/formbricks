@@ -13,7 +13,7 @@ import {
 
 // The t mock returns the key, so the buttons are found by their accessible name's key.
 const RESTART = { name: "common.restart_survey" };
-const CONFIRM = { name: "common.confirm_restart" };
+const CONFIRM = { name: /^common\.confirm\. / };
 const NOTE = "common.progress_saved";
 const WELCOME = "Tell us about your delivery";
 
@@ -115,6 +115,23 @@ describe("where the line shows", () => {
 });
 
 describe("the second click", () => {
+  test.each([
+    ["a link or website keeps", {}, "common.restart_keeps_answers"],
+    ["an invite deletes", { inviteToken: "invite-token" }, "common.restart_deletes_answers"],
+  ])(
+    "before it, the line says that %s the answers, and so does the button's name",
+    async (_, props, effect) => {
+      open(props);
+      await answerFirstPage();
+      expect(screen.queryByText(effect)).toBeNull();
+
+      fireEvent.click(await screen.findByRole("button", RESTART));
+
+      expect(screen.getByText(effect)).toBeTruthy();
+      expect(screen.getByRole("button", { name: `common.confirm. ${effect}` })).toBeTruthy();
+    }
+  );
+
   test("Restart turns into Confirm and back after 5 seconds, without restarting", async () => {
     const onRestart = open();
     await answerFirstPage();
@@ -142,6 +159,16 @@ describe("the second click", () => {
 
     expect(screen.getByRole("button", RESTART)).toBeTruthy();
     expect(onRestart).not.toHaveBeenCalled();
+  });
+
+  test("a second press that lands on the sentence instead leaves Confirm in place", async () => {
+    open();
+    await answerFirstPage();
+
+    fireEvent.click(await screen.findByRole("button", RESTART));
+
+    // False when the press was prevented, so the browser leaves the focus on Confirm.
+    expect(fireEvent.mouseDown(screen.getByText("common.restart_keeps_answers"))).toBe(false);
   });
 
   test("Confirm restarts in Safari, where a press takes the focus off a button", async () => {

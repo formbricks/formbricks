@@ -86,8 +86,10 @@ const answerFirstAndLeave = async (
 
 const NOTE = "Progress saved";
 const restartButton = (page: Page) => page.getByRole("button", { name: "Restart survey", exact: true });
-const confirmButton = (page: Page) =>
-  page.getByRole("button", { name: "Confirm restart, clears your answers", exact: true });
+const KEEPS_ANSWERS = "Starts an empty survey. The earlier answers are kept.";
+const DELETES_ANSWERS = "Starts an empty survey. The earlier answers are deleted for good.";
+const confirmButton = (page: Page, effect = KEEPS_ANSWERS) =>
+  page.getByRole("button", { name: `Confirm. ${effect}`, exact: true });
 
 /** A question added in a page of its own between the first and the second, as an edit in the editor stores it. */
 const insertSecondQuestion = async (surveyId: string, question: TOpenTextQuestion) => {
@@ -713,6 +715,7 @@ test.describe("Progress saved and Restart", () => {
       await tabTo(page, restartButton(page));
       await page.keyboard.press("Enter");
       await expect(confirmButton(page)).toBeFocused();
+      await expect(page.getByText(KEEPS_ANSWERS)).toBeVisible();
       await page.keyboard.press("Enter");
       await expect(answerBox(page, first)).toHaveValue("", { timeout: CARD_TIMEOUT });
       await expect(answerBox(page, first)).toBeFocused();
@@ -805,7 +808,8 @@ test.describe("Progress saved and Restart", () => {
     await answerBox(page, second).focus();
     await tabTo(page, restartButton(page));
     await page.keyboard.press("Space");
-    await expect(confirmButton(page)).toBeFocused();
+    await expect(confirmButton(page, DELETES_ANSWERS)).toBeFocused();
+    await expect(page.getByText(DELETES_ANSWERS)).toBeVisible();
     await page.keyboard.press("Space");
 
     await expect(start).toBeVisible({ timeout: CARD_TIMEOUT });

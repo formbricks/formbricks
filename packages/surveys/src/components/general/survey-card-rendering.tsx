@@ -49,6 +49,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
     shouldResetQuestionId,
     fullSizeCards,
     restart,
+    restartDeletesAnswers,
     hasUnsentAnswers,
     isRestarting,
     isSpamProtectionEnabled,
@@ -359,7 +360,12 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
     return (
       <div className={cn("flex flex-col justify-center gap-2", hasTopBarControls ? "p-2" : "p-3")}>
         {hasProgressLine ? (
-          <ProgressSaved onRestart={restart} isSaving={hasUnsentAnswers} hasOwnSurface={isCardless} />
+          <ProgressSaved
+            onRestart={restart}
+            isSaving={hasUnsentAnswers}
+            hasOwnSurface={isCardless}
+            deletesAnswers={restartDeletesAnswers}
+          />
         ) : null}
         {isBrandingEnabled ? <FormbricksBranding /> : null}
         {isSpamProtectionEnabled ? <RecaptchaBranding /> : null}

@@ -679,6 +679,7 @@ export function Survey({
     shouldResetQuestionId,
     fullSizeCards,
     restart: isProgressSaved && onRestart && !isPreviewMode ? restart : undefined,
+    restartDeletesAnswers: Boolean(inviteToken),
     isRestarting,
     hasUnsentAnswers,
     isSpamProtectionEnabled,

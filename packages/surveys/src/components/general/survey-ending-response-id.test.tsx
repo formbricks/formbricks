@@ -546,7 +546,7 @@ describe("Response ID on endings", () => {
 
     const restartSurvey = async () => {
       fireEvent.click(await screen.findByRole("button", { name: "common.restart_survey" }));
-      fireEvent.click(screen.getByRole("button", { name: "common.confirm_restart" }));
+      fireEvent.click(screen.getByRole("button", { name: /^common\.confirm\. / }));
       await waitFor(() => navButton("common.next"));
     };
 

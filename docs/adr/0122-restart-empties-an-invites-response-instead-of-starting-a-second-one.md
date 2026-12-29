@@ -15,5 +15,5 @@ After a Restart the survey is empty: the answers a link fills in and the questio
 
 ## Consequences
 
-- The deleted answers can't be brought back, which is why Restart asks for a second click.
+- The deleted answers can't be brought back, which is why Restart says so and asks for a second click.
 - On other links and website surveys, a restarted survey counts as two responses once the respondent answers again, also for billing.

@@ -11,10 +11,20 @@ interface ProgressSavedProps {
   isSaving: boolean;
   /** Cardless surveys are drawn on the page itself, whose color or image can be anything. */
   hasOwnSurface: boolean;
+  /** An invite has one response, so Restart empties it (ADR 0122). Elsewhere the earlier answers stay. */
+  deletesAnswers: boolean;
 }
 
-/** "Progress saved · Restart" below a card. Restarting takes a second click within five seconds. */
-export function ProgressSaved({ onRestart, isSaving, hasOwnSurface }: Readonly<ProgressSavedProps>) {
+/**
+ * "Progress saved · Restart" below a card. The first click says what happens to the answers; restarting takes a
+ * second one within five seconds.
+ */
+export function ProgressSaved({
+  onRestart,
+  isSaving,
+  hasOwnSurface,
+  deletesAnswers,
+}: Readonly<ProgressSavedProps>) {
   const { t } = useTranslation();
   const [step, setStep] = useState<"idle" | "confirm" | "restarting">("idle");
   const [hasFailed, setHasFailed] = useState(false);
@@ -45,9 +55,16 @@ export function ProgressSaved({ onRestart, isSaving, hasOwnSurface }: Readonly<P
   };
 
   const isConfirming = step !== "idle";
+  const effect = deletesAnswers ? t("common.restart_deletes_answers") : t("common.restart_keeps_answers");
   return (
     // Off inside a modal survey's live region, which would otherwise read the line out on every page.
-    <div aria-live="off" className="text-progress-saved flex flex-col items-center text-center text-xs">
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- not an action, it only keeps the focus
+    <div // NOSONAR
+      aria-live="off"
+      className="text-progress-saved flex flex-col items-center text-center text-xs"
+      // A press here must not take the focus off the button, which would turn Confirm back: Safari does that when
+      // the button itself is pressed, and the added sentence can move it away from under the second press.
+      onMouseDown={(event) => event.preventDefault()}>
       <p className={cn(hasOwnSurface && "bg-survey-bg rounded-md px-2 py-1")}>
         <span className={cn(isSaving && "invisible")}>{t("common.progress_saved")}</span>
         <span aria-hidden="true" className={cn(isSaving && "invisible")}>
@@ -57,15 +74,16 @@ export function ProgressSaved({ onRestart, isSaving, hasOwnSurface }: Readonly<P
           type="button"
           // Not `disabled`, which would drop the focus while the survey restarts.
           aria-disabled={step === "restarting"}
-          aria-label={isConfirming ? t("common.confirm_restart") : t("common.restart_survey")}
+          aria-label={isConfirming ? `${t("common.confirm")}. ${effect}` : t("common.restart_survey")}
           className="cursor-pointer underline underline-offset-2 aria-disabled:cursor-not-allowed"
-          // Safari takes the focus off a pressed button, and that blur would turn Confirm back before its click.
-          onMouseDown={(event) => event.preventDefault()}
           onBlur={() => setStep((current) => (current === "confirm" ? "idle" : current))}
           onClick={(event) => void handleClick(event.currentTarget)}>
           {isConfirming ? t("common.confirm") : t("common.restart")}
         </button>
       </p>
+      {isConfirming ? (
+        <p className={cn("mt-1", hasOwnSurface && "bg-survey-bg rounded-md px-2 py-1")}>{effect}</p>
+      ) : null}
       {hasFailed ? (
         <p role="alert" className={cn("mt-1", hasOwnSurface && "bg-survey-bg rounded-md px-2 py-1")}>
           {t("common.restart_failed")}
