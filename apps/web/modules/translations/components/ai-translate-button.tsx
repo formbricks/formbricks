@@ -50,7 +50,12 @@ export const AITranslateButton = ({
         onClick={onClick}
         loading={isRunning}
         disabled={disabledReason !== null}>
-        {availability.isAIAvailable ? <SparklesIcon aria-hidden="true" /> : <LockIcon aria-hidden="true" />}
+        {/* Only once the reason is known: the check is still loading right after the editor opens. */}
+        {availability.aiUnavailableReason ? (
+          <LockIcon aria-hidden="true" />
+        ) : (
+          <SparklesIcon aria-hidden="true" />
+        )}
         {label}
       </Button>
     </TooltipRenderer>
