@@ -24,18 +24,19 @@ export async function DashboardDetailPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }>) {
   const { workspaceId, dashboardId } = await params;
+  const { isReadOnly, organizationId, userId, isDashboardViewer } = await getDashboardsPageAuth(workspaceId);
+
   // The per-dashboard filter persisted in a cookie seeds the first fetch, so a revisit renders its
   // widgets filtered on the first pass instead of unfiltered and then again. A date filter pinned in the
   // URL (a shared link) still wins; the client reads that one itself.
+  const cookieOwner = { dashboardId, userId };
   const cookieStore = await cookies();
   const storedDateFilter = readStoredDateFilterFromCookie(
-    cookieStore.get(getDateFilterCookieName(dashboardId))?.value
+    cookieStore.get(getDateFilterCookieName(cookieOwner))?.value
   );
   // The filters are remembered the same way, so a revisit's first fetch is already narrowed by them.
-  const storedFilters = deserializeFilters(cookieStore.get(getFiltersCookieName(dashboardId))?.value);
-  const storedOpenPicks = deserializeOpenPicks(cookieStore.get(getOpenPicksCookieName(dashboardId))?.value);
-
-  const { isReadOnly, organizationId, userId, isDashboardViewer } = await getDashboardsPageAuth(workspaceId);
+  const storedFilters = deserializeFilters(cookieStore.get(getFiltersCookieName(cookieOwner))?.value);
+  const storedOpenPicks = deserializeOpenPicks(cookieStore.get(getOpenPicksCookieName(cookieOwner))?.value);
 
   const [isDashboardsAllowed, dashboardRow] = await Promise.all([
     getIsDashboardsEnabled(organizationId),
@@ -54,6 +55,7 @@ export async function DashboardDetailPage({
       <DashboardDetailClient
         workspaceId={workspaceId}
         dashboardId={dashboardId}
+        userId={userId}
         storedDateFilter={storedDateFilter}
         storedFilters={storedFilters}
         storedOpenPicks={storedOpenPicks}
@@ -84,6 +86,7 @@ export async function DashboardDetailPage({
       <DashboardDetailClient
         workspaceId={workspaceId}
         dashboardId={dashboardId}
+        userId={userId}
         storedDateFilter={null}
         storedFilters={[]}
         storedOpenPicks={{}}
@@ -99,6 +102,7 @@ export async function DashboardDetailPage({
     <DashboardDetailClient
       workspaceId={workspaceId}
       dashboardId={dashboardId}
+      userId={userId}
       storedDateFilter={storedDateFilter}
       storedFilters={storedFilters}
       storedOpenPicks={storedOpenPicks}

@@ -1,7 +1,22 @@
 import { describe, expect, test } from "vitest";
 import { MAX_DASHBOARD_COOKIE_VALUE_LENGTH, dashboardCookieAssignments } from "./dashboard-cookies";
+import { getDateFilterCookieName } from "./dashboard-date-filter";
+import { getFiltersCookieName } from "./dashboard-filter-state";
+import { getOpenPicksCookieName } from "./open-filter-picks";
 
 const PAGE = "/workspaces/clws000000000000000000001/analysis/dashboards/cldb000000000000000000001";
+
+test("no two people, dashboards or kinds of filter share a cookie", () => {
+  const owners = [
+    { dashboardId: "d1", userId: "u1" },
+    { dashboardId: "d1", userId: "u2" },
+    { dashboardId: "d2", userId: "u1" },
+  ];
+  const names = [getDateFilterCookieName, getFiltersCookieName, getOpenPicksCookieName].flatMap((name) =>
+    owners.map(name)
+  );
+  expect(new Set(names).size).toBe(9);
+});
 
 describe("dashboardCookieAssignments", () => {
   test("scopes a remembered value to the dashboard page, never to every path", () => {

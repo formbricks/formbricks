@@ -18,7 +18,13 @@ type TTopicView = {
 };
 
 /** What a click changes: the person's own filters, and their picks in the Open ones by filter id. */
-type TTopicViewChange = { personal: TDashboardFilterState[]; openPicks: Record<string, string[]> };
+type TTopicViewChange = {
+  personal: TDashboardFilterState[];
+  openPicks: Record<string, string[]>;
+  /** What the click did to the dashboard's Topic filter, and the field it filters by. */
+  effect: "added" | "replaced" | "removed";
+  field: string;
+};
 
 /**
  * The person's own filter a click stands for. Always the response's Topic, whichever Topic field the chart
@@ -74,6 +80,7 @@ export const isTopicPicked = (view: TTopicView, { dimension, value }: TTopicPick
  */
 export const pickTopic = ({ personal, open }: TTopicView, pick: TTopicPick): TTopicViewChange => {
   const isCleared = isTopicPicked({ personal, open }, pick);
+  const effect = getTopicFiltersInEffect({ personal, open }).length > 0 ? "replaced" : "added";
   const pinned = findPinned(open, pick);
   const openPicks = Object.fromEntries(
     open
@@ -81,9 +88,15 @@ export const pickTopic = ({ personal, open }: TTopicView, pick: TTopicPick): TTo
       .map(({ filter }) => [filter.id, [] as string[]])
   );
   const kept = personal.filter((filter) => !isTopicPickFilter(filter));
-  if (isCleared) return { personal: kept, openPicks };
+  const own = toPersonalFilter(pick);
+  if (isCleared) return { personal: kept, openPicks, effect: "removed", field: own.field };
   if (pinned && pick.value !== null) {
-    return { personal: kept, openPicks: { ...openPicks, [pinned.filter.id]: [pick.value] } };
+    return {
+      personal: kept,
+      openPicks: { ...openPicks, [pinned.filter.id]: [pick.value] },
+      effect,
+      field: pinned.filter.field,
+    };
   }
-  return { personal: [...kept, toPersonalFilter(pick)], openPicks };
+  return { personal: [...kept, own], openPicks, effect, field: own.field };
 };

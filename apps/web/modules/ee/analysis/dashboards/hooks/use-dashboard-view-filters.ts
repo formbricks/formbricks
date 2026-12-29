@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TChartDateRangeInput } from "@/modules/ee/analysis/lib/api-client";
+import type { TDashboardCookieOwner } from "../lib/dashboard-cookies";
 import {
   ALL_TIME_VALUE,
   CUSTOM_VALUE,
@@ -36,6 +37,7 @@ import {
   writeOpenPicksToUrl,
   writeStoredOpenPicks,
 } from "../lib/open-filter-picks";
+import { isSameStatedFilter } from "../lib/stated-filters";
 
 /** A person's view of the dashboard's filters: their own ones, and what they changed in the Open ones. */
 type TFilterView = { personal: TDashboardFilterState[]; picks: TOpenFilterPicks };
@@ -47,14 +49,15 @@ type TFilterView = { personal: TDashboardFilterState[]; picks: TOpenFilterPicks 
  * opening a shared link never overwrites the viewer's own saved preference.
  */
 export const useDashboardViewFilters = ({
-  dashboardId,
+  cookieOwner,
   storedDateFilter,
   storedFilters,
   storedOpenPicks,
   openFilters,
   isViewingAs,
 }: Readonly<{
-  dashboardId: string;
+  /** Whose view of which dashboard is remembered. */
+  cookieOwner: TDashboardCookieOwner;
   /** The Open filters an editor pinned, with the defaults everyone starts from. */
   openFilters: readonly TOpenDashboardFilter[];
   storedOpenPicks: TOpenFilterPicks;
@@ -145,11 +148,11 @@ export const useDashboardViewFilters = ({
     (filter: TDashboardDateFilter | null) => {
       // Persist the choice (cookie) so it survives across sessions and seeds the next visit's first
       // fetch, then reflect it in the URL so the view can be shared.
-      if (!isViewingAs) writeStoredDateFilter(dashboardId, filter);
+      if (!isViewingAs) writeStoredDateFilter(cookieOwner, filter);
       setChosenDateFilter(filter);
       applyDateFilterToUrl(filter);
     },
-    [applyDateFilterToUrl, dashboardId, isViewingAs]
+    [applyDateFilterToUrl, cookieOwner, isViewingAs]
   );
 
   /**
@@ -173,8 +176,8 @@ export const useDashboardViewFilters = ({
         return false;
       }
       if (!isViewingAs) {
-        writeStoredFilters(dashboardId, personal);
-        writeStoredOpenPicks(dashboardId, remembered);
+        writeStoredFilters(cookieOwner, personal);
+        writeStoredOpenPicks(cookieOwner, remembered);
       }
       setChosenView({ personal, picks: next.picks });
       setRememberedPicks(remembered);
@@ -186,7 +189,7 @@ export const useDashboardViewFilters = ({
       window.history.pushState(null, "", queryString ? `${pathname}?${queryString}` : pathname);
       return true;
     },
-    [dashboardId, openFilters, pathname, searchParams, t, isViewingAs]
+    [cookieOwner, openFilters, pathname, searchParams, t, isViewingAs]
   );
 
   // The view as it stands, for what follows a save: the person can change it while the save runs.
@@ -229,13 +232,28 @@ export const useDashboardViewFilters = ({
       Object.hasOwn(current, id) ? setOpenPick(saved, current, id, current[id]) : current;
     view.applyView({ personal: view.personal, picks: follow(view.picks) }, follow(view.remembered), saved);
   }, []);
-  /** Take filters off the person's own, once they are pinned for everyone; one added meanwhile stays. */
-  const dropPersonalFilters = useCallback((dropped: readonly TDashboardFilterState[]) => {
+  /** Take a filter off the person's own, once everyone has it; one added meanwhile stays. */
+  const dropPersonalFilter = useCallback((dropped: TDashboardFilterState) => {
     const view = latestView.current;
-    const keys = new Set(dropped.map((filter) => JSON.stringify(filter)));
-    const personal = view.personal.filter((filter) => !keys.has(JSON.stringify(filter)));
+    const personal = view.personal.filter((filter) => !isSameStatedFilter(filter, dropped));
     view.applyView({ personal, picks: view.picks }, view.remembered);
   }, []);
+  /** Keep a filter that was everyone's as the person's own; `saved` are the Open filters left by then. */
+  const addPersonalFilter = useCallback(
+    (added: TDashboardFilterState, saved: readonly TOpenDashboardFilter[]) => {
+      const view = latestView.current;
+      const personal = view.personal.filter((filter) => !isSameStatedFilter(filter, added));
+      const keptIds = new Set(saved.map(({ id }) => id));
+      const kept = (current: TOpenFilterPicks): TOpenFilterPicks =>
+        Object.fromEntries(Object.entries(current).filter(([id]) => keptIds.has(id)));
+      view.applyView(
+        { personal: [...personal, added], picks: kept(view.picks) },
+        kept(view.remembered),
+        saved
+      );
+    },
+    []
+  );
   /** Drop the person's own filters and put every Open filter back to its defaults. */
   const clearFilters = useCallback(() => {
     applyView({ personal: [], picks: {} }, {});
@@ -253,7 +271,8 @@ export const useDashboardViewFilters = ({
     handleFiltersChange,
     handleOpenPickChange,
     forgetOpenPick,
-    dropPersonalFilters,
+    dropPersonalFilter,
+    addPersonalFilter,
     clearFilters,
   };
 };

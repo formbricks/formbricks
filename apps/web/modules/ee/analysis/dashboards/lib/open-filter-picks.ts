@@ -1,5 +1,5 @@
 import { isSameValues } from "@/modules/ui/components/table-toolbar/lib/simple-rule";
-import { writeDashboardCookie } from "./dashboard-cookies";
+import { type TDashboardCookieOwner, dashboardCookieName, writeDashboardCookie } from "./dashboard-cookies";
 import { exceedsPicksBudget, findPickIssues } from "./dashboard-filter-picks";
 import { type TFilterSpec, toRequestFilters } from "./dashboard-filter-rules";
 import {
@@ -145,8 +145,8 @@ export const writeOpenPicksToUrl = (
 };
 
 /** The cookie a dashboard remembers a person's picks in its Open filters in. */
-export const getOpenPicksCookieName = (dashboardId: string): string =>
-  `fb_dashboard_open_filters_${dashboardId}`;
+export const getOpenPicksCookieName = (owner: TDashboardCookieOwner): string =>
+  dashboardCookieName("open_filters", owner);
 
 /** Picks read back from storage, encoded or not, or `{}` for anything malformed. */
 export const deserializeOpenPicks = (raw: string | null | undefined): TOpenFilterPicks => {
@@ -166,9 +166,9 @@ export const deserializeOpenPicks = (raw: string | null | undefined): TOpenFilte
 };
 
 /** Remember (or forget, when none) a person's picks. Client-only; a no-op on the server. */
-export const writeStoredOpenPicks = (dashboardId: string, picks: TOpenFilterPicks): void =>
+export const writeStoredOpenPicks = (owner: TDashboardCookieOwner, picks: TOpenFilterPicks): void =>
   writeDashboardCookie(
-    getOpenPicksCookieName(dashboardId),
+    getOpenPicksCookieName(owner),
     Object.keys(picks).length === 0 ? null : encodeURIComponent(JSON.stringify(picks)),
     FILTERS_COOKIE_MAX_AGE_SECONDS
   );

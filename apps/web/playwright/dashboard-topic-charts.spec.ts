@@ -10,6 +10,7 @@ import {
   dashboardUrl,
   filterChips,
   loginOn,
+  setFilterScope,
   setupDashboard,
 } from "./utils/dashboards";
 import {
@@ -19,6 +20,7 @@ import {
   deleteHubTenant,
   deleteHubTopics,
   isHubAndCubeReachable,
+  seedSentiments,
 } from "./utils/hub";
 
 // "Topic Charts & Dashboard Tweaks" user stories: an editor pins filters for everyone and each person picks
@@ -45,12 +47,17 @@ test.describe("Open filters", () => {
     browser,
   }) => {
     const setup = await setupDashboard(users);
+    await seedSentiments(setup.feedbackDirectoryId, ["positive", "negative"]);
     await setup.owner.login();
     const url = dashboardUrl(setup.workspaceId, setup.dashboardId);
     await page.goto(url);
     await addFilterRule(page, { field: "Sentiment", operator: "is", value: "Positive" });
-    await page.getByRole("button", { name: "Pin for everyone" }).click();
-    await expect(page.getByText("Filters pinned for everyone")).toBeVisible();
+    await setFilterScope(page, {
+      chip: "Sentiment",
+      scope: "Pinned for everyone",
+      confirm: "Pin for everyone",
+    });
+    await expect(page.getByText("Filter pinned for everyone")).toBeVisible();
 
     const stored = await prisma.dashboard.findUniqueOrThrow({ where: { id: setup.dashboardId } });
     expect(stored.openFilters).toMatchObject([
@@ -67,13 +74,25 @@ test.describe("Open filters", () => {
       await expect(openChip(viewerPage, "Sentiment")).toContainText("Positive");
 
       await changePick(viewerPage, { from: "Positive", to: "Negative" });
-      await expect(viewerPage.getByRole("button", { name: "Make these picks the default" })).toHaveCount(0);
+      await expect(viewerPage.getByRole("button", { name: "Set as default" })).toHaveCount(0);
+      await expect(viewerPage.getByRole("combobox", { name: "Who sees it" })).toHaveCount(0);
       await viewerPage.getByRole("button", { name: "Done" }).click();
       await expect(openChip(viewerPage, "Sentiment")).toContainText("Negative");
 
       await viewerPage.goto("about:blank");
       await viewerPage.goto(url);
       await expect(openChip(viewerPage, "Sentiment")).toContainText("Negative");
+
+      // The next person to sign in on that browser starts from the default, not from these picks.
+      // Sign-in refuses a request that carries cookies but no Origin, so what the dashboard kept is put back after.
+      const kept = (await viewerContext.cookies()).filter(({ name }) => name.startsWith("fb_dashboard"));
+      expect(kept.length).toBeGreaterThan(0);
+      await viewerContext.clearCookies();
+      const next = await addDashboardViewer(users, setup);
+      await loginOn(viewerPage, next.id);
+      await viewerContext.addCookies(kept);
+      await viewerPage.goto(url);
+      await expect(openChip(viewerPage, "Sentiment")).toContainText("Positive");
     } finally {
       await viewerContext.close();
     }

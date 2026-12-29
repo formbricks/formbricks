@@ -1,11 +1,12 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useLabelledProperty } from "../hooks/use-value-labels";
-import { getChipParts } from "../lib/chip-label";
+import { getChipParts, getOpenChipParts } from "../lib/chip-label";
 import {
   getLockedQuickValues,
   isQuickFilter,
@@ -15,12 +16,19 @@ import {
   toggleQuickFilterValue,
 } from "../lib/filter-state";
 import { isSameValues, lockedFilterAsShown, quickFilterAsRule, ruleAsQuickFilter } from "../lib/simple-rule";
-import type { TFilterProperty, TLockedFilters, TOpenFilters, TTableFilter } from "../lib/types";
+import type {
+  TFilterProperty,
+  TLockedFilters,
+  TOpenFilters,
+  TOwnFilterScope,
+  TRuleOperator,
+  TTableFilter,
+} from "../lib/types";
 import { DateFilterEditor } from "./date-filter-editor";
 import { FilterChip } from "./filter-chip";
 import { FilterValueList } from "./filter-value-list";
-import { OpenFilterChip } from "./open-filter-chip";
 import { RuleFilterChip } from "./rule-filter-chip";
+import { SharedFilterChip } from "./shared-filter-chip";
 
 /** One quick filter's chip, whose body reopens that filter's values in place. */
 const QuickFilterChip = ({
@@ -88,6 +96,7 @@ const RuleChip = ({
   onEditRules,
   simpleRules,
   toStored = (rule) => rule,
+  scope,
   disabled,
 }: Readonly<{
   filter: TTableFilter;
@@ -100,6 +109,7 @@ const RuleChip = ({
   simpleRules?: boolean;
   /** How a saved rule is stored: as it is, or back as the quick filter it was opened from. */
   toStored?: (rule: TTableFilter) => TTableFilter;
+  scope?: TOwnFilterScope;
   disabled?: boolean;
 }>) => {
   const { t, i18n } = useTranslation();
@@ -111,6 +121,7 @@ const RuleChip = ({
       <RuleFilterChip
         property={property}
         rule={filter}
+        scope={scope && { onChangeScope: (rule, to) => scope.onChangeScope(toStored(rule), to) }}
         disabled={disabled}
         onCommit={(rule) => onFiltersChange(replaceFilterAt(filters, index, toStored(rule)))}
         onRemove={onRemove}
@@ -137,24 +148,76 @@ const RuleChip = ({
   );
 };
 
-/** A locked filter's chip: taken off by whoever may, never edited here. */
+/** A locked filter's chip: opened and taken off by whoever may change it for everyone, else read only. */
 const LockedChip = ({
   filter,
   property: listedProperty,
   hint,
   onRemove,
+  onChange,
+  onChangeScope,
   disabled,
 }: Readonly<{
   filter: TTableFilter;
   property: TFilterProperty;
-  hint?: string;
+  hint: string;
   onRemove?: () => void;
+  onChange?: (values: string[]) => void;
+  onChangeScope?: ComponentProps<typeof SharedFilterChip>["onChangeScope"];
   disabled?: boolean;
 }>) => {
   const { t, i18n } = useTranslation();
   const property = useLabelledProperty(listedProperty, filter.values);
-  const parts = getChipParts(filter, property, t, i18n.resolvedLanguage ?? i18n.language ?? "en-US");
-  return <FilterChip {...parts} lockedHint={hint} disabled={disabled} onRemove={onRemove} />;
+  const getParts = (named: TFilterProperty) =>
+    getChipParts(filter, named, t, i18n.resolvedLanguage ?? i18n.language ?? "en-US");
+  if (onChange && !isQuickFilter(filter)) {
+    const operator = filter.operator as TRuleOperator;
+    return (
+      <SharedFilterChip
+        scope="locked"
+        // Held to the operator it was locked with, as a pinned filter is.
+        property={{ ...listedProperty, ruleOperators: [operator] }}
+        filter={{ ...filter, operator }}
+        getParts={getParts}
+        hint={hint}
+        onChange={onChange}
+        onRemove={onRemove}
+        onChangeScope={onChangeScope}
+        disabled={disabled}
+      />
+    );
+  }
+  return <FilterChip {...getParts(property)} lockedHint={hint} disabled={disabled} onRemove={onRemove} />;
+};
+
+/** A pinned filter's chip, whose body opens the values this person picks. */
+const OpenChip = ({
+  openFilter: { id, property, filter, defaultValues },
+  openFilters: { hint, onChange, onRemove, onMakeDefault, onChangeScope },
+  disabled,
+}: Readonly<{
+  openFilter: TOpenFilters["filters"][number];
+  openFilters: TOpenFilters;
+  disabled?: boolean;
+}>) => {
+  const { t, i18n } = useTranslation();
+  return (
+    <SharedFilterChip
+      scope="open"
+      property={property}
+      filter={filter}
+      getParts={(named) =>
+        getOpenChipParts(filter, named, t, i18n.resolvedLanguage ?? i18n.language ?? "en-US")
+      }
+      defaultValues={defaultValues}
+      hint={hint}
+      onChange={(values) => onChange(id, values)}
+      onRemove={onRemove && (() => onRemove(id))}
+      onMakeDefault={onMakeDefault && ((values) => onMakeDefault(id, values))}
+      onChangeScope={onChangeScope && ((values, to) => onChangeScope(id, values, to))}
+      disabled={disabled}
+    />
+  );
 };
 
 /**
@@ -173,6 +236,9 @@ export const FilterChipRow = ({
   draftProperty,
   onDraftClose,
   onClearAll,
+  clearAllLabel,
+  clearAllHint,
+  scope,
   locked,
   openFilters,
   disabled,
@@ -187,6 +253,11 @@ export const FilterChipRow = ({
   draftProperty?: TFilterProperty;
   onDraftClose?: () => void;
   onClearAll: () => void;
+  /** Names the button where it leaves the shared filters on, with what it does on hover. Absent: Clear all. */
+  clearAllLabel?: string;
+  clearAllHint?: string;
+  /** Whoever may share their own filters with everyone. */
+  scope?: TOwnFilterScope;
   locked?: TLockedFilters;
   openFilters?: TOpenFilters;
   disabled?: boolean;
@@ -234,31 +305,24 @@ export const FilterChipRow = ({
             label: locked?.labels?.[index] ?? filter.property,
             valueType: "string" as const,
           };
-          const onRemoveLocked = locked?.onRemove;
+          const { onRemove, onChange, onChangeScope } = locked ?? {};
           return (
             <li key={`locked-${filter.property}-${filter.operator}-${index}`} className="max-w-full">
               <LockedChip
                 filter={lockedFilterAsShown(property, filter, simpleRules)}
                 property={property}
-                hint={locked?.hint}
+                hint={locked?.hint ?? ""}
                 disabled={disabled}
-                onRemove={onRemoveLocked ? () => onRemoveLocked(index) : undefined}
+                onRemove={onRemove && (() => onRemove(index))}
+                onChange={onChange && ((values) => onChange(index, values))}
+                onChangeScope={onChangeScope && ((values, to) => onChangeScope(index, values, to))}
               />
             </li>
           );
         })}
         {openFilters?.filters.map((openFilter) => (
           <li key={`open-${openFilter.id}`} className="max-w-full">
-            <OpenFilterChip
-              openFilter={openFilter}
-              hint={openFilters.hint}
-              disabled={disabled}
-              onChange={(values) => openFilters.onChange(openFilter.id, values)}
-              onRemove={openFilters.onRemove && (() => openFilters.onRemove?.(openFilter.id))}
-              onMakeDefault={
-                openFilters.onMakeDefault && ((values) => openFilters.onMakeDefault?.(openFilter.id, values))
-              }
-            />
+            <OpenChip openFilter={openFilter} openFilters={openFilters} disabled={disabled} />
           </li>
         ))}
         {sharedCount > 0 && hasOwn && <li aria-hidden="true" className="mx-0.5 h-5 w-px bg-slate-300" />}
@@ -283,6 +347,7 @@ export const FilterChipRow = ({
                   onEditRules={onEditRules}
                   simpleRules
                   toStored={(rule) => ruleAsQuickFilter(property, rule)}
+                  scope={scope}
                   disabled={disabled}
                 />
               </li>
@@ -313,6 +378,7 @@ export const FilterChipRow = ({
                 onFiltersChange={onFiltersChange}
                 onEditRules={onEditRules}
                 simpleRules={simpleRules}
+                scope={scope}
                 disabled={disabled}
               />
             </li>
@@ -327,6 +393,7 @@ export const FilterChipRow = ({
               onCommit={(rule) => onFiltersChange([...filters, rule])}
               onRemove={() => onDraftClose?.()}
               onClose={onDraftClose}
+              scope={scope}
               onOpenAdvancedFilter={
                 onEditRules &&
                 ((rule) => {
@@ -352,13 +419,15 @@ export const FilterChipRow = ({
         </li>
       </ul>
       {canClear && (
-        <button
-          type="button"
-          onClick={onClearAll}
-          disabled={disabled}
-          className="h-7 shrink-0 rounded-md px-2 text-xs font-medium text-slate-800 hover:bg-white focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
-          {t("common.clear_all")}
-        </button>
+        <TooltipRenderer tooltipContent={clearAllHint} shouldRender={Boolean(clearAllHint)}>
+          <button
+            type="button"
+            onClick={onClearAll}
+            disabled={disabled}
+            className="h-7 shrink-0 rounded-md px-2 text-xs font-medium text-slate-800 hover:bg-white focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
+            {clearAllLabel ?? t("common.clear_all")}
+          </button>
+        </TooltipRenderer>
       )}
     </div>
   );

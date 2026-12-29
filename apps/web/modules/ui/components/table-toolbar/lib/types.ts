@@ -75,6 +75,11 @@ export type TFilterOptionsPage = {
 export type TFilterProperty = {
   id: string;
   label: string;
+  /**
+   * The property's name on its chip and in its popover, where `label` says more to tell it from another
+   * one in the list ("Channel" for "Channel · Embedded data"). Absent: `label`.
+   */
+  chipLabel?: string;
   valueType: TFilterValueType;
   /** Shown in the Filter menu as a quick filter: an enum with a value list, or a date with presets. */
   quick?: boolean;
@@ -163,8 +168,19 @@ export type TSortOption = {
 };
 
 /**
- * Filters set for everyone, such as a dashboard's locked filters: shown before a person's own, with a lock,
- * and never edited from the toolbar. `onRemove` is given to whoever may take one off.
+ * Who a filter applies to (GLOSSARY: Locked filter, Open filter): the person who set it, everyone with
+ * values each person can change, or everyone as it is.
+ */
+export type TFilterScope = "own" | "open" | "locked";
+
+/** Whoever may share filters with everyone: moves one of the person's own to another scope. */
+export type TOwnFilterScope = {
+  onChangeScope: (filter: TTableFilter, scope: TFilterScope) => void;
+};
+
+/**
+ * Filters set for everyone, such as a dashboard's locked filters: shown before a person's own, with a lock.
+ * The handlers are given to whoever may change them for everyone; without them a chip stays closed.
  */
 export type TLockedFilters = {
   filters: readonly TTableFilter[];
@@ -175,6 +191,9 @@ export type TLockedFilters = {
   /** Why a locked value cannot be ticked in the Filter menu, shown on hover. Absent: `hint`. */
   valueHint?: string;
   onRemove?: (index: number) => void;
+  /** Change the values for everyone. */
+  onChange?: (index: number, values: string[]) => void;
+  onChangeScope?: (index: number, values: string[], scope: TFilterScope) => void;
   /**
    * Locked for this reader alone, by their data access (ENG-7372): shown first, with a user lock and no
    * `×`, before the filters locked for everyone. Each is already worded: a label, its values, and why.
@@ -194,8 +213,8 @@ export type TOpenFilter = {
 
 /**
  * Filters pinned for everyone with values each person picks for themselves (GLOSSARY: Open filter), shown
- * with a pin between the locked ones and a person's own. `onRemove` and `onMakeDefault`, which change the
- * filter for everyone, are given to whoever may do that.
+ * with a pin between the locked ones and a person's own. `onRemove`, `onMakeDefault` and `onChangeScope`,
+ * which change the filter for everyone, are given to whoever may do that.
  */
 export type TOpenFilters = {
   filters: readonly TOpenFilter[];
@@ -204,6 +223,7 @@ export type TOpenFilters = {
   onChange: (id: string, values: string[]) => void;
   onRemove?: (id: string) => void;
   onMakeDefault?: (id: string, values: string[]) => void;
+  onChangeScope?: (id: string, values: string[], scope: TFilterScope) => void;
 };
 
 export type TLockedForYouFilter = { label: string; value: string; hint: string };

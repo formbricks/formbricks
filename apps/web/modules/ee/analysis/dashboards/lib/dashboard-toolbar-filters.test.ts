@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { listDashboardFilterValues } from "@/modules/ee/analysis/lib/api-client";
+import { getChipLabel } from "@/modules/ui/components/table-toolbar/lib/chip-label";
 import { NO_VALUE_PICK } from "./dashboard-filters";
 import {
   buildToolbarProperties,
@@ -463,6 +464,8 @@ describe("disambiguateEmbeddedLabels", () => {
       (label) => `${label} · Embedded data`
     );
     expect(relabelled.map(({ label }) => label)).toEqual(["Channel", "Channel · Embedded data", "Plan"]);
+    // A chip has no list beside it to tell apart, so it keeps the key as collected.
+    expect(relabelled.map(getChipLabel)).toEqual(["Channel", "Channel", "Plan"]);
   });
 });
 

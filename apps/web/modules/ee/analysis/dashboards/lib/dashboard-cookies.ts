@@ -11,6 +11,15 @@
  */
 export const MAX_DASHBOARD_COOKIE_VALUE_LENGTH = 3500;
 
+/**
+ * Whose view of which dashboard a cookie remembers. The browser is not the person: the next one to sign in
+ * on it starts from the dashboard's own defaults, not from what the last one picked.
+ */
+export type TDashboardCookieOwner = { readonly dashboardId: string; readonly userId: string };
+
+export const dashboardCookieName = (kind: string, { dashboardId, userId }: TDashboardCookieOwner): string =>
+  `fb_dashboard_${kind}_${dashboardId}_${userId}`;
+
 const forget = (name: string, path: string): string => `${name}=; path=${path}; max-age=0; SameSite=Lax`;
 
 /** A path a `Set-Cookie` path attribute can carry as it is: absolute, no separators, spaces or controls. */

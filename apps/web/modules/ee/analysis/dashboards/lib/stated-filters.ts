@@ -2,7 +2,8 @@ import { createId } from "@paralleldrive/cuid2";
 import type { TDashboardFilterState } from "./dashboard-filter-state";
 import { MAX_DASHBOARD_FILTER_LABEL_LENGTH, type TStatedDashboardFilter } from "./dashboard-filters";
 
-const isSameStatedFilter = (a: TDashboardFilterState, b: TDashboardFilterState): boolean =>
+/** Whether two filters state the same: field, operator and values, in order. */
+export const isSameStatedFilter = (a: TDashboardFilterState, b: TDashboardFilterState): boolean =>
   a.field === b.field && a.operator === b.operator && a.values.join("\u0000") === b.values.join("\u0000");
 
 /**

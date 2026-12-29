@@ -41,14 +41,15 @@ import { useDashboardViewModeWrites } from "../hooks/use-dashboard-view-mode-wri
 import { useDashboardViewerAccessMatch } from "../hooks/use-dashboard-viewer-access-match";
 import { useDownloadDashboard } from "../hooks/use-download-dashboard";
 import { useEditHotkey } from "../hooks/use-edit-hotkey";
-import { useLockedDashboardFilters } from "../hooks/use-locked-dashboard-filters";
-import { useOpenDashboardFilters } from "../hooks/use-open-dashboard-filters";
+import { useSharedDashboardFilters } from "../hooks/use-shared-dashboard-filters";
 import { useTopicPicker } from "../hooks/use-topic-picker";
 import { useViewWrites } from "../hooks/use-view-writes";
 
 interface DashboardDetailClientProps {
   workspaceId: string;
   dashboardId: string;
+  /** Whose filters the cookies remember. */
+  userId: string;
   /** The filter persisted in this dashboard's cookie; a filter pinned in the URL wins over it. */
   storedDateFilter: TDashboardDateFilter | null;
   /** The filters persisted in this dashboard's cookie; filters pinned in the URL win over them. */
@@ -131,6 +132,7 @@ function DashboardDetailContent(props: Readonly<DashboardDetailClientProps>) {
 function DashboardDetailView({
   workspaceId,
   dashboard,
+  userId,
   storedDateFilter,
   storedFilters,
   storedOpenPicks,
@@ -145,8 +147,9 @@ function DashboardDetailView({
   const [editingChartId, setEditingChartId] = useState<string | null>(null);
   const [isAddChartsOpen, setIsAddChartsOpen] = useState(false);
 
+  const cookieOwner = useMemo(() => ({ dashboardId: dashboard.id, userId }), [dashboard.id, userId]);
   const viewFilters = useDashboardViewFilters({
-    dashboardId: dashboard.id,
+    cookieOwner,
     storedDateFilter,
     storedFilters,
     storedOpenPicks,
@@ -215,30 +218,21 @@ function DashboardDetailView({
     onFiltersChange: viewFilters.handleFiltersChange,
   });
 
-  const canEdit = !isReadOnly;
   const filtersWrite = useDashboardFiltersWrite({
     dashboard,
     beginWrite: beginViewWrite,
     endWrite: endViewWrite,
   });
-  const lockedFilters = useLockedDashboardFilters({
-    dashboard,
-    personalFilters: viewFilters.personalFilters,
-    fieldLabel: toolbar.fieldLabel,
-    onPersonalFiltersChange: viewFilters.handleFiltersChange,
-    canEdit,
-    write: filtersWrite,
-  });
-  const openFilters = useOpenDashboardFilters({
+  const sharedFilters = useSharedDashboardFilters({
     dashboard,
     viewFilters,
     properties: toolbar.allProperties,
     fieldLabel: toolbar.fieldLabel,
-    canEdit,
+    canEdit: !isReadOnly,
     write: filtersWrite,
   });
 
-  const topicPicker = useTopicPicker(viewFilters, editor.isEditing);
+  const topicPicker = useTopicPicker(viewFilters, toolbar.fieldLabel, editor.isEditing);
   const { download, isDownloading } = useDownloadDashboard({
     dashboardId: dashboard.id,
     dateRange: viewFilters.dateRange,
@@ -319,8 +313,7 @@ function DashboardDetailView({
       {!editor.isEditing && hasCharts && !isUnmatched && (
         <DashboardFilterToolbar
           toolbar={toolbar}
-          lockedFilters={lockedFilters}
-          openFilters={openFilters}
+          sharedFilters={sharedFilters}
           onClearFilters={viewFilters.clearFilters}
           viewerAccess={dashboard.viewerAccess}
           dateFilter={viewFilters.dateFilter}

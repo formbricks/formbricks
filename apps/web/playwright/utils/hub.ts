@@ -141,3 +141,33 @@ export const deleteHubTopics = async (tenantId: string): Promise<void> => {
     await hub.$disconnect();
   }
 };
+
+/**
+ * One comment per sentiment, so that a filter's list offers each: with a Hub it greys the values no record
+ * has. Hub's API takes no sentiment, so it is written as Hub's enrichment would. Does nothing without a Hub.
+ */
+export const seedSentiments = async (
+  tenantId: string,
+  sentiments: readonly ("positive" | "negative")[]
+): Promise<void> => {
+  if (!(await isHubAndCubeReachable())) return;
+  await createHubRecords(
+    sentiments.map((sentiment) => ({
+      tenant_id: tenantId,
+      submission_id: `response-${sentiment}`,
+      source_type: "survey",
+      collected_at: "2026-10-01T10:00:00.000Z",
+      field_id: "comment",
+      field_type: "text",
+      value_text: `A ${sentiment} comment`,
+    }))
+  );
+  const hub = hubDatabase();
+  try {
+    for (const sentiment of sentiments) {
+      await hub.$executeRaw`UPDATE feedback_records SET sentiment = ${sentiment}, sentiment_score = ${sentiment === "positive" ? 0.6 : -0.6} WHERE tenant_id = ${tenantId} AND submission_id = ${`response-${sentiment}`}`;
+    }
+  } finally {
+    await hub.$disconnect();
+  }
+};

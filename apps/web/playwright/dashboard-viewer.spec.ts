@@ -45,9 +45,9 @@ test.describe("Dashboard viewer", () => {
       await page.locator("body").press("e");
       await expect(toolbar.getByRole("button", { name: "Save" })).toHaveCount(0);
       await expect(toolbar.getByRole("button", { name: "Refresh" })).toBeVisible();
-      // A viewer filters for themselves, but has nothing to lock for everyone.
+      // A viewer filters for themselves, and is not asked who else sees it.
       await expect(page.getByTestId("table-filter-button")).toBeVisible();
-      await expect(page.getByRole("button", { name: "Lock for everyone" })).toHaveCount(0);
+      await expect(page.getByRole("combobox", { name: "Who sees it" })).toHaveCount(0);
     });
   });
 

@@ -431,8 +431,8 @@ const fixedValueProperty = (
 
 /**
  * An embedded-data key is named as collected, so it can read like a dimension ("Channel"). Where its label
- * is also another property's, it is named "Channel · Embedded data", in the Filter menu and on its chip, so
- * the two read apart; every other label is kept.
+ * is also another property's, the Filter menu lists it as "Channel · Embedded data", so the two read apart;
+ * its chip keeps the plain key, and every other label is kept.
  */
 export const disambiguateEmbeddedLabels = (
   properties: readonly TFilterProperty[],
@@ -446,7 +446,7 @@ export const disambiguateEmbeddedLabels = (
   }
   return properties.map((property) =>
     isEmbedded(property) && (counts.get(property.label.trim().toLowerCase()) ?? 0) > 1
-      ? { ...property, label: embeddedLabel(property.label) }
+      ? { ...property, label: embeddedLabel(property.label), chipLabel: property.label }
       : property
   );
 };

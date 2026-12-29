@@ -36,7 +36,12 @@ const FEES = { dimension: SUBTOPIC_DIMENSION_ID, value: "Pricing › Fees" };
 
 describe("pickTopic with the person's own filters", () => {
   test("adds the response's Topic, whichever Topic field the chart is grouped by", () => {
-    const added = { personal: [REGION, own(RESPONSE_TOPIC_DIMENSION_ID, "Pricing")], openPicks: {} };
+    const added = {
+      personal: [REGION, own(RESPONSE_TOPIC_DIMENSION_ID, "Pricing")],
+      openPicks: {},
+      effect: "added",
+      field: RESPONSE_TOPIC_DIMENSION_ID,
+    };
     expect(pickTopic({ personal: [REGION], open: [] }, PRICING)).toEqual(added);
     expect(
       pickTopic({ personal: [REGION], open: [] }, { ...PRICING, dimension: RESPONSE_TOPIC_DIMENSION_ID })
@@ -58,7 +63,12 @@ describe("pickTopic with the person's own filters", () => {
   test("clears the Topic that is picked, but narrows several picked to the one clicked", () => {
     const one = { personal: [REGION, own(RESPONSE_TOPIC_DIMENSION_ID, "Pricing")], open: [] };
     expect(isTopicPicked(one, PRICING)).toBe(true);
-    expect(pickTopic(one, PRICING)).toEqual({ personal: [REGION], openPicks: {} });
+    expect(pickTopic(one, PRICING)).toEqual({
+      personal: [REGION],
+      openPicks: {},
+      effect: "removed",
+      field: RESPONSE_TOPIC_DIMENSION_ID,
+    });
 
     const two = { personal: [own(RESPONSE_TOPIC_DIMENSION_ID, "Pricing", "Booking")], open: [] };
     expect(isTopicPicked(two, PRICING)).toBe(false);
@@ -73,7 +83,7 @@ describe("pickTopic with the person's own filters", () => {
       personal: [own(RESPONSE_TOPIC_DIMENSION_ID, "Pricing")],
       open: [pinned("t", TOPIC_DIMENSION_ID, [])],
     };
-    expect(pickTopic(pinnedSince, PRICING)).toEqual({ personal: [], openPicks: {} });
+    expect(pickTopic(pinnedSince, PRICING)).toMatchObject({ personal: [], openPicks: {}, effect: "removed" });
 
     const noValue = { personal: [own(RESPONSE_TOPIC_DIMENSION_ID, NO_VALUE_PICK)], open: [] };
     expect(pickTopic(noValue, { ...PRICING, value: null }).personal).toEqual([]);
@@ -107,11 +117,20 @@ describe("pickTopic with the person's own filters", () => {
 describe("pickTopic with a pinned Topic filter", () => {
   test("changes the pinned filter's pick, and clears it to All", () => {
     const view = { personal: [REGION], open: [pinned("t", TOPIC_DIMENSION_ID, ["Booking"])] };
-    expect(pickTopic(view, PRICING)).toEqual({ personal: [REGION], openPicks: { t: ["Pricing"] } });
+    expect(pickTopic(view, PRICING)).toEqual({
+      personal: [REGION],
+      openPicks: { t: ["Pricing"] },
+      effect: "replaced",
+      field: TOPIC_DIMENSION_ID,
+    });
 
     const picked = { personal: [], open: [pinned("t", TOPIC_DIMENSION_ID, ["Pricing"])] };
     expect(isTopicPicked(picked, PRICING)).toBe(true);
-    expect(pickTopic(picked, PRICING)).toEqual({ personal: [], openPicks: { t: [] } });
+    expect(pickTopic(picked, PRICING)).toMatchObject({
+      personal: [],
+      openPicks: { t: [] },
+      effect: "removed",
+    });
   });
 
   test("picks in the response's Topic filter where both are pinned, and empties the other", () => {
@@ -130,8 +149,10 @@ describe("pickTopic with a pinned Topic filter", () => {
     expect(pickTopic({ personal: [], open }, FEES)).toEqual({
       personal: [own(RESPONSE_SUBTOPIC_DIMENSION_ID, "Pricing › Fees")],
       openPicks: { t: [] },
+      effect: "replaced",
+      field: RESPONSE_SUBTOPIC_DIMENSION_ID,
     });
-    expect(pickTopic({ personal: [], open }, { ...PRICING, value: null })).toEqual({
+    expect(pickTopic({ personal: [], open }, { ...PRICING, value: null })).toMatchObject({
       personal: [{ field: RESPONSE_TOPIC_DIMENSION_ID, operator: "notSet", values: [] }],
       openPicks: { t: [] },
     });
@@ -142,6 +163,8 @@ describe("pickTopic with a pinned Topic filter", () => {
     expect(pickTopic({ personal: [], open }, PRICING)).toEqual({
       personal: [own(RESPONSE_TOPIC_DIMENSION_ID, "Pricing")],
       openPicks: {},
+      effect: "added",
+      field: RESPONSE_TOPIC_DIMENSION_ID,
     });
   });
 });

@@ -23,7 +23,7 @@ type TFiltersToSave = TSavedFilters | ((current: TAppDashboard) => TSavedFilters
 
 /**
  * Saves a dashboard's own filters, the locked ones, the Open ones or both, without entering Edit mode: a
- * whole-dashboard write that keeps the name and widgets as they are.
+ * whole-dashboard write that keeps the name and widgets as they are. `save` returns the dashboard as saved.
  */
 export const useDashboardFiltersWrite = ({
   dashboard,
@@ -35,29 +35,30 @@ export const useDashboardFiltersWrite = ({
   const [isSaving, setIsSaving] = useState(false);
 
   const save = useCallback(
-    async (toSave: TFiltersToSave, success: string, undo?: TToastAction): Promise<boolean> => {
+    async (toSave: TFiltersToSave, success: string, undo?: TToastAction): Promise<TAppDashboard | null> => {
       setIsSaving(true);
       beginWrite();
       // Returned after `finally`: the dependency lint does not see a call in a `finally` that follows a
       // `return`, and would then ask to drop `endWrite`.
-      let isSaved = false;
+      let saved: TAppDashboard | null = null;
       try {
         // The dashboard as last read or written, so a write right after another (an undo) is not stale.
         const current =
           queryClient.getQueryData<TAppDashboard>(dashboardKeys.detail(dashboard.id)) ?? dashboard;
         const next = typeof toSave === "function" ? toSave(current) : toSave;
-        const saved = await replaceDashboard(dashboard.id, {
+        const written = await replaceDashboard(dashboard.id, {
           name: current.name,
           expectedUpdatedAt: current.updatedAt,
           widgets: toSavedWidgets(current.widgets),
           ...next,
         });
-        queryClient.setQueryData(dashboardKeys.detail(dashboard.id), saved);
+        queryClient.setQueryData(dashboardKeys.detail(dashboard.id), written);
         // Only a locked filter changes what the server answers; Open ones are sent by whoever reads.
-        if (next.filters) await queryClient.invalidateQueries({ queryKey: chartKeys.allData() });
+        if (next.filters && next.filters !== current.filters)
+          await queryClient.invalidateQueries({ queryKey: chartKeys.allData() });
         if (undo) actionToast.success(success, { duration: 6000, action: undo });
         else toast.success(success);
-        isSaved = true;
+        saved = written;
       } catch (error) {
         if (isStaleDashboardError(error)) {
           // Someone changed the dashboard meanwhile: read it again so the next try starts from theirs.
@@ -72,7 +73,7 @@ export const useDashboardFiltersWrite = ({
         endWrite();
         setIsSaving(false);
       }
-      return isSaved;
+      return saved;
     },
     [beginWrite, dashboard, endWrite, queryClient, t]
   );

@@ -200,3 +200,17 @@ export const addFilterRule = async (
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
 };
+
+/** Sets who sees a filter, from its chip's popover, and accepts what that asks. */
+export const setFilterScope = async (
+  page: Page,
+  { chip, scope, confirm }: { chip: string; scope: string; confirm: string }
+): Promise<void> => {
+  await filterChips(page)
+    .getByRole("button", { name: new RegExp(`^Edit .*${chip}`) })
+    .click();
+  await page.getByRole("combobox", { name: "Who sees it" }).click();
+  await page.getByRole("option", { name: new RegExp(`^${scope}`) }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: confirm }).click();
+};

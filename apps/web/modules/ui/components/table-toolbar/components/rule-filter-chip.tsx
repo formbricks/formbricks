@@ -12,8 +12,8 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { useLabelledProperty } from "../hooks/use-value-labels";
-import { getChipParts } from "../lib/chip-label";
-import { getOperatorName } from "../lib/operators";
+import { getChipLabel, getChipParts } from "../lib/chip-label";
+import { NO_VALUE_OPERATORS, getOperatorName } from "../lib/operators";
 import {
   type TRuleDraft,
   draftFromRule,
@@ -22,8 +22,15 @@ import {
   isSameValues,
   switchDraftOperator,
 } from "../lib/simple-rule";
-import type { TFilterProperty, TRuleOperator, TTableFilter } from "../lib/types";
+import type {
+  TFilterProperty,
+  TFilterScope,
+  TOwnFilterScope,
+  TRuleOperator,
+  TTableFilter,
+} from "../lib/types";
 import { FilterChip } from "./filter-chip";
+import { FilterScopeSelect } from "./filter-scope-select";
 import { RuleValueInput } from "./rule-value-input";
 
 const isSameRule = (a: TTableFilter, b: TTableFilter | undefined) =>
@@ -43,6 +50,8 @@ const RuleEditor = ({
   onDraftChange,
   invalid,
   onSubmit,
+  scope,
+  onScopeChange,
   onOpenAdvancedFilter,
 }: Readonly<{
   property: TFilterProperty;
@@ -50,6 +59,9 @@ const RuleEditor = ({
   onDraftChange: (draft: TRuleDraft) => void;
   invalid: boolean;
   onSubmit: () => void;
+  scope: TFilterScope;
+  /** Absent: this person cannot share the filter, so who sees it is not asked. */
+  onScopeChange?: (scope: TFilterScope) => void;
   onOpenAdvancedFilter?: () => void;
 }>) => {
   const { t } = useTranslation();
@@ -61,7 +73,7 @@ const RuleEditor = ({
 
   return (
     <form className="flex flex-col gap-2" onSubmit={handleSubmit}>
-      <p className="truncate text-xs font-semibold text-slate-800">{property.label}</p>
+      <p className="truncate text-xs font-semibold text-slate-800">{getChipLabel(property)}</p>
       <Select
         value={draft.operator}
         onValueChange={(operator) =>
@@ -89,6 +101,13 @@ const RuleEditor = ({
         onChange={(value) => onDraftChange({ ...draft, value })}
         onValuesChange={(values) => onDraftChange({ ...draft, values })}
       />
+      {onScopeChange && (
+        <FilterScopeSelect
+          value={scope}
+          canPin={!draft.operator || !NO_VALUE_OPERATORS.includes(draft.operator)}
+          onChange={onScopeChange}
+        />
+      )}
       <div className="flex justify-end gap-2">
         {onOpenAdvancedFilter && (
           <Button type="button" size="sm" variant="secondary" onClick={onOpenAdvancedFilter}>
@@ -110,6 +129,8 @@ const RuleEditor = ({
  * rule; an unfinished one is never saved, and Escape leaves the rule as it was. With
  * `onOpenAdvancedFilter`, an Advanced filter button next to Done hands the finished rule (or null when
  * there is nothing new to save) over and closes the popover; the caller saves it and opens the dialog.
+ * With `scope`, "Who sees it" shares the rule once it is finished: saved as the person's own first, so
+ * a share they then call off leaves it theirs.
  */
 export const RuleFilterChip = ({
   property: listedProperty,
@@ -119,6 +140,7 @@ export const RuleFilterChip = ({
   onRemove,
   onClose,
   onOpenAdvancedFilter,
+  scope: ownScope,
   disabled,
 }: Readonly<{
   property: TFilterProperty;
@@ -128,11 +150,13 @@ export const RuleFilterChip = ({
   onRemove: () => void;
   onClose?: () => void;
   onOpenAdvancedFilter?: (rule: TTableFilter | null) => void;
+  scope?: TOwnFilterScope;
   disabled?: boolean;
 }>) => {
   const { t, i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [draft, setDraft] = useState(() => draftFromRule(listedProperty, rule));
+  const [draftScope, setDraftScope] = useState<TFilterScope>("own");
   const [invalid, setInvalid] = useState(false);
   const shownFilter = rule ?? draftAsFilter(listedProperty, draft);
   // Picked values named by their labels, looked up for a property whose values are ids.
@@ -151,6 +175,7 @@ export const RuleFilterChip = ({
       return;
     }
     if (next && !isSameRule(next, rule)) onCommit(next);
+    if (next && draftScope !== "own") ownScope?.onChangeScope(next, draftScope);
     close();
   };
 
@@ -166,6 +191,7 @@ export const RuleFilterChip = ({
       return;
     }
     setDraft(draftFromRule(property, rule));
+    setDraftScope("own");
     setInvalid(false);
     setIsOpen(true);
   };
@@ -178,7 +204,7 @@ export const RuleFilterChip = ({
       <PopoverContent
         align="start"
         className="w-72 p-3"
-        aria-label={t("common.table_toolbar.edit_filter", { filter: property.label })}
+        aria-label={t("common.table_toolbar.edit_filter", { filter: getChipLabel(property) })}
         onEscapeKeyDown={(event) => {
           event.preventDefault();
           close();
@@ -189,7 +215,13 @@ export const RuleFilterChip = ({
           onDraftChange={(next) => {
             setDraft(next);
             setInvalid(false);
+            // "Is set" has no value to pick, so a filter switched to it can no longer be pinned.
+            if (draftScope === "open" && next.operator && NO_VALUE_OPERATORS.includes(next.operator)) {
+              setDraftScope("own");
+            }
           }}
+          scope={draftScope}
+          onScopeChange={ownScope ? setDraftScope : undefined}
           invalid={invalid}
           onSubmit={() => save(true)}
           onOpenAdvancedFilter={onOpenAdvancedFilter ? openAdvancedFilter : undefined}

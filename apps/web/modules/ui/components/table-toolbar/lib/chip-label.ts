@@ -47,6 +47,10 @@ const ruleOperatorLabel = (filter: TTableFilter, t: TFunction): string => {
   return getOperatorLabel(filter.operator, t);
 };
 
+/** A property's name where it stands alone, on a chip or as a popover's title. */
+export const getChipLabel = ({ label, chipLabel }: Pick<TFilterProperty, "label" | "chipLabel">): string =>
+  chipLabel ?? label;
+
 /** How an Open filter's chip reads: as any rule, or "Channel All" while it holds no value. */
 export const getOpenChipParts = (
   filter: TTableFilter,
@@ -57,9 +61,11 @@ export const getOpenChipParts = (
   if (filter.values.length > 0) return getChipParts(filter, property, t, locale);
   const value = t("common.all");
   return {
-    label: property.label,
+    label: getChipLabel(property),
     value,
-    accessibleName: t("common.table_toolbar.chip_accessible_name", { filter: `${property.label} ${value}` }),
+    accessibleName: t("common.table_toolbar.chip_accessible_name", {
+      filter: `${getChipLabel(property)} ${value}`,
+    }),
   };
 };
 
@@ -75,21 +81,21 @@ export const getChipParts = (
 
   switch (filter.operator) {
     case "in":
-      label = `${property.label}:`;
+      label = `${getChipLabel(property)}:`;
       value = filter.values.map((v) => formatValue(property, v, locale)).join(", ");
       break;
     case "preset": {
       const preset = datePresetFromSlug(filter.values[0]);
-      label = `${property.label}:`;
+      label = `${getChipLabel(property)}:`;
       value = preset ? getTranslatedDatePresetLabel(preset, t) : filter.values[0];
       break;
     }
     case "between":
-      label = `${property.label}:`;
+      label = `${getChipLabel(property)}:`;
       value = `${formatValue(property, filter.values[0], locale)} – ${formatValue(property, filter.values[1], locale)}`;
       break;
     default:
-      label = `${property.label} ${ruleOperatorLabel(filter, t)}`;
+      label = `${getChipLabel(property)} ${ruleOperatorLabel(filter, t)}`;
       if (operatorTakesValues(filter.operator, property)) {
         value = filter.values.map((v) => formatValue(property, v, locale)).join(", ");
       } else if (operatorTakesValue(filter.operator)) {

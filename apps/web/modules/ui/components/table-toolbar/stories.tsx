@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { type SortingState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import { fn } from "storybook/test";
-import { OpenFilterChip } from "./components/open-filter-chip";
+import { SharedFilterChip } from "./components/shared-filter-chip";
 import { ListTable } from "./index";
 
 const data = Array.from({ length: 100 }, (_, index) => ({
@@ -78,26 +78,30 @@ const SortableExample = () => {
 /** `manualSorting` makes a header sort; `enableSorting: false` keeps a column's header plain. */
 export const Sortable: Story = { render: () => <SortableExample /> };
 
-/** An Open filter's chip as an editor sees it; open it to change the values or make them the default. */
-export const OpenFilter: Story = {
+/** A pinned filter's chip as an editor sees it, off its default; open it to change its values or who sees it. */
+export const PinnedFilter: Story = {
   render: () => (
-    <OpenFilterChip
-      openFilter={{
+    <SharedFilterChip
+      scope="open"
+      property={{
         id: "channel",
-        property: {
-          id: "channel",
-          label: "Channel",
-          valueType: "string",
-          ruleOperators: ["equals"],
-          options: ["App", "Email", "Web"].map((value) => ({ value, label: value })),
-        },
-        filter: { property: "channel", operator: "equals", values: ["Web"] },
-        defaultValues: ["App"],
+        label: "Channel",
+        valueType: "string",
+        ruleOperators: ["equals"],
+        options: ["App", "Email", "Web"].map((value) => ({ value, label: value })),
       }}
-      hint="Pinned for everyone. Your choice only changes your view."
+      filter={{ property: "channel", operator: "equals", values: ["Web"] }}
+      getParts={(property) => ({
+        label: `${property.label} is`,
+        value: "Web",
+        accessibleName: "Channel is Web",
+      })}
+      defaultValues={["App"]}
+      hint="Pinned for everyone. Your picks stay yours until you set them as default."
       onChange={fn()}
       onRemove={fn()}
       onMakeDefault={fn()}
+      onChangeScope={fn()}
     />
   ),
 };

@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TChartDateRangeInput } from "@/modules/ee/analysis/lib/api-client";
+import { getChipLabel } from "@/modules/ui/components/table-toolbar/lib/chip-label";
 import type { TFilterProperty, TTableFilter } from "@/modules/ui/components/table-toolbar/lib/types";
 import type { TDashboardFilterState } from "../lib/dashboard-filter-state";
 import type { TOpenDashboardFilter } from "../lib/dashboard-filters";
@@ -68,7 +69,7 @@ export const useDashboardToolbarFilters = ({
   const toolbarFilters = useMemo(() => toToolbarFilters(personalFilters), [personalFilters]);
   const labelOf = useMemo(() => {
     const labels = new Map<string, string>(
-      allProperties.map((property: TFilterProperty) => [property.id, property.label])
+      allProperties.map((property: TFilterProperty) => [property.id, getChipLabel(property)])
     );
     return (field: string) => labels.get(field) ?? field;
   }, [allProperties]);

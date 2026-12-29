@@ -1,4 +1,4 @@
-import { writeDashboardCookie } from "./dashboard-cookies";
+import { type TDashboardCookieOwner, dashboardCookieName, writeDashboardCookie } from "./dashboard-cookies";
 import { exceedsPicksBudget } from "./dashboard-filter-picks";
 import {
   type TFilterSpec,
@@ -91,7 +91,8 @@ export const writeFiltersToUrl = (
 };
 
 /** The cookie a dashboard remembers a person's filters in. */
-export const getFiltersCookieName = (dashboardId: string): string => `fb_dashboard_filters_${dashboardId}`;
+export const getFiltersCookieName = (owner: TDashboardCookieOwner): string =>
+  dashboardCookieName("filters", owner);
 
 /** Remembered filters live as long as a remembered date range: 30 days, refreshed on every change. */
 export const FILTERS_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
@@ -135,9 +136,9 @@ export const deserializeFilters = (raw: string | null | undefined): TDashboardFi
  * Remember (or forget, when none) a person's filters on one dashboard, in a cookie scoped to the dashboard's
  * page. Filters too long for a cookie are kept in the URL only. Client-only; a no-op on the server.
  */
-export const writeStoredFilters = (dashboardId: string, filters: readonly TFilterSpec[]): void =>
+export const writeStoredFilters = (owner: TDashboardCookieOwner, filters: readonly TFilterSpec[]): void =>
   writeDashboardCookie(
-    getFiltersCookieName(dashboardId),
+    getFiltersCookieName(owner),
     filters.length === 0
       ? null
       : encodeURIComponent(
