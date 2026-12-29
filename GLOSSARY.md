@@ -63,6 +63,10 @@ programming or UI concepts, and no implementation details.
 
 **Display** — One showing of a survey to a respondent, whether or not they answer it.
 
+**Recontact options** — The survey setting for how often one person can be shown a website & app survey, based on that person's displays of it and whether they responded. _Avoid_: display option, frequency cap.
+
+**Cooldown Period** — The workspace-wide number of days one person must wait between any two website & app surveys. A survey can follow it, ignore it or set its own. _Avoid_: recontact days, waiting period.
+
 **Block** — One card of a survey holding one or more elements. Logic rules and a fallback hang off a block.
 
 **Element** — One input inside a block, which the editor calls a question. Its id, which the editor shows as Question ID, is the key responses are stored under, so it never changes once a survey is published.
