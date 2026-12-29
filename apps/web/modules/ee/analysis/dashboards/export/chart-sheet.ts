@@ -119,7 +119,8 @@ const getHiddenGroupKey = (
 const groupedTable = (chart: TChartOnDashboard, data: TExportChartData, context: TExportContext): TTable => {
   const query = data.query as TChartQuery;
   const measures = new Set(query.measures ?? []);
-  const columns = [...new Set(data.rows.flatMap((row) => Object.keys(row)))].filter(
+  // Cube leaves a measure out of rows it filled in for hours or days without a record.
+  const columns = [...new Set([...data.rows.flatMap((row) => Object.keys(row)), ...measures])].filter(
     (key) => !isInjectedResponseBaseColumn(key, query)
   );
   const numberColumns = new Set(

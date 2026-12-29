@@ -69,6 +69,16 @@ describe("buildChartSheet", () => {
     expect(sheet.rows[1][0]).toBeTruthy();
   });
 
+  test("names its measure even when no record fell in any of its hours", () => {
+    const hour = "FeedbackRecords.collectedAt.hour";
+    const sheet = sheetOf({
+      query: { measures: ["FeedbackRecords.count"], ...dates("today") },
+      rows: [{ [hour]: "2026-12-25T00:00:00.000" }, { [hour]: "2026-12-25T01:00:00.000" }],
+    });
+    expect(sheet.header).toHaveLength(2);
+    expect(sheet.rows.map(([, count]) => count)).toEqual([null, null]);
+  });
+
   test("marks a group the chart hides on the dashboard, and only there", () => {
     const [topic, sentiment] = ["FeedbackRecords.responseTopic", "FeedbackRecords.sentiment"];
     const data = {

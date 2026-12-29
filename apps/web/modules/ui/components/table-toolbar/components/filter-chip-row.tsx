@@ -424,7 +424,7 @@ export const FilterChipRow = ({
             type="button"
             onClick={onClearAll}
             disabled={disabled}
-            className="h-7 shrink-0 rounded-md px-2 text-xs font-medium text-slate-800 hover:bg-white focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
+            className="h-7 shrink-0 rounded-md px-2 text-xs font-medium whitespace-nowrap text-slate-800 hover:bg-white focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden">
             {clearAllLabel ?? t("common.clear_all")}
           </button>
         </TooltipRenderer>
