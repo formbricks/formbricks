@@ -5,6 +5,7 @@ import { RequestBodyTooLargeError, parseJsonBodyWithLimit } from "@/app/lib/api/
 import { TApiAuditLog } from "@/app/lib/api/with-api-logging";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { formatZodError, handleApiError } from "@/modules/api/v2/lib/utils";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -65,7 +66,10 @@ const readJsonBody = async (request: Request): Promise<Record<string, unknown> |
       });
     }
 
-    logger.error({ err: loggableError(error), url: request.url }, "Error parsing JSON input");
+    logger.error(
+      { err: loggableError(error), url: sanitizeUrlForLogging(request.url) },
+      "Error parsing JSON input"
+    );
     return handleApiError(request, {
       type: "bad_request",
       details: [

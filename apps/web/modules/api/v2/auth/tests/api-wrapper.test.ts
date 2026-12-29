@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
+import { logger } from "@formbricks/logger";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { err, ok } from "@formbricks/types/error-handlers";
 import { DEFAULT_REQUEST_BODY_LIMIT_BYTES } from "@/app/lib/api/request-body";
@@ -165,6 +166,33 @@ describe("apiWrapper", () => {
         },
       ],
     });
+  });
+
+  test("logs a malformed body's URL with credentials in its query masked", async () => {
+    const errorLog = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const request = new Request("http://localhost/api/v2/management/webhooks?api_key=secret-value&page=2", {
+      method: "POST",
+      body: "{ invalid json }",
+      headers: { "Content-Type": "application/json" },
+    });
+    vi.mocked(authenticateRequest).mockResolvedValue(ok(mockAuthentication));
+    vi.mocked(handleApiError).mockResolvedValue(new Response("error", { status: 400 }));
+
+    await apiWrapper({
+      request,
+      schemas: { body: z.object({ key: z.string() }) },
+      rateLimit: false,
+      handler: vi.fn(),
+    });
+
+    expect(errorLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: "http://localhost/api/v2/management/webhooks?api_key=********&page=2",
+      }),
+      "Error parsing JSON input"
+    );
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain("secret-value");
+    errorLog.mockRestore();
   });
 
   test("should handle oversized JSON input in request body", async () => {
