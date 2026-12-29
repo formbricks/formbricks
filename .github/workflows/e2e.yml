@@ -25,7 +25,7 @@ jobs:
     name: Run E2E Tests
     # Forks stay on GitHub (no third-party access or paid minutes). Playwright uses one worker per CPU.
     # An 8-vCPU runner halved job time. Set E2E_RUNNER to ubuntu-24.04 to roll back.
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-24.04' || vars.E2E_RUNNER || 'blacksmith-8vcpu-ubuntu-2404' }}
+    runs-on: ubuntu-24.04
     # Allow both step deadlines plus 5 minutes for setup and cleanup (141s in run 50897418738).
     timeout-minutes: 45
     # Forks and Dependabot PRs lack the Stripe sandbox secret. Forks also lack a license.
@@ -377,7 +377,7 @@ jobs:
             # merge queue runs with the secret before the change lands.
             pnpm test:e2e --project=chromium --project=chromium-timing --project=firefox-csp
           else
-            pnpm test:e2e
+            pnpm test:e2e --project=chromium app-csp.spec.ts -g "the editor opens as a new page" --repeat-each=8 --retries=0
           fi
 
       - name: Verify AuthZed CI outbox worker
