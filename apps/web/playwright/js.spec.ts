@@ -17,6 +17,7 @@ import {
   ageDisplays,
   collectCspViolations,
   configuredAppUrl,
+  expectDisplaySaved,
   expectNoCspViolations,
   serveSdkHostPage,
   showSurveyOnHostPage,
@@ -653,6 +654,7 @@ test.describe("Web shell: a survey shown at intervals until they respond", () =>
       await page.evaluate(trackAction, controlKey);
       await expect(widget.getByText(CONTROL_HEADLINE)).toBeVisible();
       await expect(question).toHaveCount(0);
+      await expectDisplaySaved(page, control.id);
     };
 
     await test.step("the visitor sees the survey", async () => {

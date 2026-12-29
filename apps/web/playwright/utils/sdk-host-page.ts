@@ -163,6 +163,17 @@ export const showSurveyOnHostPage = async (page: Page, hostUrl: string, actionKe
   await page.evaluate(trackAction, actionKey);
 };
 
+/**
+ * Waits until the SDK has saved a display of the survey. It does so a moment after the survey shows, and
+ * that save writes its whole state, which would undo an `ageDisplays` that ran in between.
+ */
+export const expectDisplaySaved = (page: Page, surveyId: string) =>
+  expect
+    .poll(() => page.evaluate(() => localStorage.getItem("formbricks-js") ?? ""), {
+      message: "the SDK did not save the display",
+    })
+    .toMatch(new RegExp(`"displays":\\[[^\\]]*"${surveyId}"`));
+
 /** Makes the visitor's saved displays of a survey `days` older, as if they came back that much later. */
 export const ageDisplays = (page: Page, surveyId: string, days: number) =>
   page.evaluate(
