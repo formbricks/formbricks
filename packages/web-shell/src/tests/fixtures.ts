@@ -107,6 +107,7 @@ const TARGETING_FIELDS = new Set([
   "id",
   "triggers",
   "displayOption",
+  "displayIntervalDays",
   "displayLimit",
   "recontactDays",
   "displayPercentage",

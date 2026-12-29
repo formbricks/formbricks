@@ -11,6 +11,8 @@ import type { TShowConditionsEvaluation } from "@formbricks/types/show-condition
 /** Why a survey was dropped before any trigger fired. */
 export type TDebugSurveyExclusion =
   | "alreadyDisplayed"
+  /** Shown within its own number of days, not the Cooldown Period's (ADR 0126). */
+  | "insideDisplayInterval"
   | "alreadyResponded"
   | "displayLimitReached"
   | "cooldown"

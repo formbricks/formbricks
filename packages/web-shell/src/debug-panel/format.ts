@@ -17,6 +17,7 @@ import {
 
 const EXCLUSION_TEXT: Record<NonNullable<TDebugSurveyEvent["exclusion"]>, string> = {
   alreadyDisplayed: "already shown to this visitor (show only once)",
+  insideDisplayInterval: "already shown to this visitor within the set number of days",
   alreadyResponded: "this visitor already responded",
   displayLimitReached: "shown as many times as allowed",
   cooldown: "inside the cooldown period after the last survey",

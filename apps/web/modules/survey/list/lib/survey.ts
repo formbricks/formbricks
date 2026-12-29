@@ -19,6 +19,7 @@ import {
   ResourceNotFoundError,
 } from "@formbricks/types/errors";
 import type { TBaseFilters } from "@formbricks/types/segment";
+import { clearUnusedDisplayInterval } from "@formbricks/types/surveys/display-interval";
 import { withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
 import {
   type TSurvey,
@@ -110,6 +111,7 @@ const getExistingSurvey = async (surveyId: string) => {
       segment: true,
       followUps: true,
       displayOption: true,
+      displayIntervalDays: true,
       recontactDays: true,
       displayLimit: true,
       // Behaviour, presentation and security settings. The copy is built by spreading whatever this
@@ -710,7 +712,7 @@ export const copySurveyToOtherWorkspace = async (
 
     // Prepare survey data
     const surveyData: Prisma.SurveyCreateInput = {
-      ...restExistingSurvey,
+      ...clearUnusedDisplayInterval(restExistingSurvey),
       id: createId(),
       name: `${existingSurvey.name} ${t("common.duplicate_copy")}`,
       type: existingSurvey.type,

@@ -1,15 +1,16 @@
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   APP_URL,
   type TUserStateJson,
   WORKSPACE_ID,
+  inMinutes,
   makeSavedData,
   makeSettings,
   makeSurvey,
   makeUserState,
   makeWorkspaceState,
 } from "@/tests/fixtures";
-import { createHarness } from "@/tests/harness";
+import { createHarness, createSetUpHarness } from "@/tests/harness";
 import type { TWorkspaceStateSurvey } from "@/types/config";
 
 /*
@@ -201,9 +202,123 @@ describe("which surveys a user can see", () => {
   });
 });
 
+// ADR 0126: `displayOnce` with days shows again once that many full days passed since the visitor's latest
+// display of this survey, and never after a response.
+describe("a survey shown at intervals until they respond", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const NOW = new Date("2026-03-31T12:00:00.000Z");
+  const before = (milliseconds: number, surveyId = SURVEY) => ({
+    surveyId,
+    createdAt: new Date(NOW.getTime() - milliseconds).toISOString(),
+  });
+  const every30Days: Partial<TWorkspaceStateSurvey> = {
+    displayOption: "displayOnce",
+    displayIntervalDays: 30,
+    recontactDays: 0,
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW });
+  });
+
+  test.each<{
+    name: string;
+    survey?: Partial<TWorkspaceStateSurvey>;
+    user: Partial<TUserStateJson["data"]>;
+    shown: boolean;
+  }>([
+    { name: "never displayed → shown", user: {}, shown: true },
+    { name: "displayed 29 days ago → hidden", user: { displays: [before(29 * DAY)] }, shown: false },
+    {
+      name: "displayed a minute short of 30 full days ago → hidden",
+      user: { displays: [before(30 * DAY - 60_000)] },
+      shown: false,
+    },
+    { name: "displayed 30 days ago → shown", user: { displays: [before(30 * DAY)] }, shown: true },
+    {
+      name: "responded 400 days ago → hidden",
+      user: { displays: [before(400 * DAY)], responses: [SURVEY] },
+      shown: false,
+    },
+    {
+      name: "the latest display counts, not the last in the list → hidden",
+      user: { displays: [before(2 * DAY), before(90 * DAY)] },
+      shown: false,
+    },
+    {
+      name: "every display is old, in any order → shown",
+      user: { displays: [before(31 * DAY), before(90 * DAY)] },
+      shown: true,
+    },
+    {
+      name: "another survey's display doesn't count → shown",
+      user: { displays: [before(40 * DAY), before(DAY, "another-survey")] },
+      shown: true,
+    },
+    {
+      name: "the Cooldown Period still applies → hidden",
+      survey: { recontactDays: 7 },
+      user: { displays: [before(40 * DAY)], lastDisplayAt: before(2 * DAY).createdAt },
+      shown: false,
+    },
+    {
+      name: "the segment still applies → hidden",
+      survey: { segment: { id: SEGMENT, hasFilters: true } },
+      user: { displays: [before(40 * DAY)] },
+      shown: false,
+    },
+    {
+      name: "days without displayOnce mean nothing → shown",
+      survey: { displayOption: "displayMultiple" },
+      user: { displays: [before(DAY)] },
+      shown: true,
+    },
+    ...[null, undefined].map((displayIntervalDays) => ({
+      name: `displayOnce with ${String(displayIntervalDays)} days shows only once → hidden`,
+      survey: { displayIntervalDays },
+      user: { displays: [before(400 * DAY)] },
+      shown: false,
+    })),
+  ])("$name", async ({ survey: surveyOverrides, user, shown }) => {
+    expect(await isShown({ ...every30Days, ...surveyOverrides }, { userId: null, ...user })).toBe(shown);
+  });
+
+  test("a display that a sync brings from the contact's other device counts", async () => {
+    const workspace = makeWorkspaceState({ surveys: [survey(every30Days)] });
+    const user = { userId: "user-1", segments: [SEGMENT], displays: [before(40 * DAY)] };
+    const harness = await createSetUpHarness({
+      workspace,
+      user: makeUserState(user, inMinutes(60)),
+      setupArgs: { userId: "user-1" },
+    });
+    harness.serve({
+      workspace,
+      user: makeUserState({ ...user, displays: [before(DAY), before(40 * DAY)] }, inMinutes(60)),
+    });
+
+    await harness.run("setAttributes", { attributes: { plan: "pro" } });
+    await harness.advance(1_000);
+    await harness.run("track", { code: "checkout" });
+
+    expect(harness.shownSurveyIds()).toEqual([]);
+  });
+});
+
 describe("why a survey was left out (debug mode)", () => {
   test.each<[string, Partial<TWorkspaceStateSurvey>, Partial<TUserStateJson["data"]>, string]>([
     ["shown once already", { displayOption: "displayOnce" }, { displays: shownOnce }, "alreadyDisplayed"],
+    [
+      "shown within its days",
+      { displayOption: "displayOnce", displayIntervalDays: 30 },
+      { displays: shownOnce },
+      "insideDisplayInterval",
+    ],
+    [
+      "answered, though its days passed",
+      { displayOption: "displayOnce", displayIntervalDays: 30 },
+      { displays: [{ surveyId: SURVEY, createdAt: daysAgo(40) }], responses: [SURVEY] },
+      "alreadyResponded",
+    ],
     ["already answered", { displayOption: "displayMultiple" }, { responses: [SURVEY] }, "alreadyResponded"],
     [
       "shown as often as allowed",

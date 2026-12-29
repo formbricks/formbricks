@@ -5736,6 +5736,9 @@ checksums:
     workspace/surveys/edit/set_default_language_question: 3cfeef20c153e8bf915fd7aa8961ea65
     workspace/surveys/edit/set_test_values: e4db0b751d79b96e9bbe1d9d31d1cd64
     workspace/surveys/edit/seven_points: 4ead50fdfda45e8710767e1b1a84bf42
+    workspace/surveys/edit/show_again_after_n_days: 39e54a0165bd64604bacc8d0f1ea8361
+    workspace/surveys/edit/show_at_intervals_until_they_respond: 0e8e51af09301ae9f6ce0690530c73ab
+    workspace/surveys/edit/show_at_intervals_until_they_respond_description: 580a21571cbdf366327ad6474873f2ea
     workspace/surveys/edit/show_button: 04cf19ed96d36b2afaabb176a9fcccfa
     workspace/surveys/edit/show_checkmark_icon: bf625ac12995bd173f4e634e0769189f
     workspace/surveys/edit/show_checkmark_icon_description: 0385ccad74b7af18173b1970fffaebe3

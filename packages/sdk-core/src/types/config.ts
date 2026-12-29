@@ -91,6 +91,9 @@ export interface TWorkspaceStateSurvey {
   recontactDays: number | null;
   displayLimit: number | null;
   displayOption: "displayOnce" | "displayMultiple" | "displaySome" | "respondMultiple";
+  // With "displayOnce", the days until the survey may show again (ADR 0126). Not the Cooldown Period.
+  // Absent from older servers, and from `/environment`: the survey then shows only once.
+  displayIntervalDays?: number | null;
   hiddenFields: {
     enabled: boolean;
     fieldIds?: string[];
@@ -143,6 +146,7 @@ export type TTargetingSurvey = Pick<
   | "id"
   | "triggers"
   | "displayOption"
+  | "displayIntervalDays"
   | "displayLimit"
   | "recontactDays"
   | "displayPercentage"

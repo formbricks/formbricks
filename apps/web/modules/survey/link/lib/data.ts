@@ -46,6 +46,7 @@ export const getSurveyWithMetadata = reactCache(async (surveyId: string): Promis
         blocks: true,
         endings: true,
         displayOption: true,
+        displayIntervalDays: true,
         recontactDays: true,
         displayLimit: true,
         autoClose: true,

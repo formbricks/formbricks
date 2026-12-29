@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { type TCreativePayload } from "@formbricks/creatives";
 import type { TShowConditionGroup } from "@formbricks/types/show-conditions";
 import { APP_URL, WORKSPACE_ID, environmentBody, makeSurvey, makeTargetingList } from "@/tests/fixtures";
@@ -19,6 +19,10 @@ const banner = (id: string): TCreativePayload => ({
   labels: { siteNotice: { "en-US": "Site notice" }, dismiss: { "en-US": "Dismiss" } },
   position: { desktop: { placement: "top", layout: "inPage" }, phone: null },
   destination: null,
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 const sentEvents = (harness: THarness) =>
@@ -120,6 +124,43 @@ describe("pressing a creative", () => {
 
     expect(harness.requests(isSurveyRequest("survey-1"))).toHaveLength(1);
     expect(harness.messages("survey.show")[0].props.survey).toEqual({ ...survey, delay: 0, autoClose: null });
+  });
+
+  test("opens a survey inside its days, and starts the days again (ADR 0126)", async () => {
+    const start = new Date("2026-03-01T12:00:00.000Z").getTime();
+    const onDay = async (day: number, harness: THarness): Promise<void> => {
+      vi.setSystemTime(start + day * 24 * 60 * 60 * 1000);
+      // Long enough for the page's own refresh, which works out again which surveys may show.
+      await harness.advance(60_000);
+    };
+    vi.useFakeTimers({ now: start });
+    const survey = makeSurvey({ displayOption: "displayOnce", displayIntervalDays: 30 });
+    const harness = await setUpWeb({ workspace: workspaceWith([feedbackButton()], [survey]) });
+    await harness.run("checkPageUrl", { url: PAGE.url });
+    const seeAndClose = (): void => {
+      const id = harness.showIdOf(survey.id);
+      harness.receive({ type: "survey.displayCreated", id });
+      harness.receive({ type: "survey.closed", id });
+    };
+    await harness.run("track", { code: "checkout" });
+    seeAndClose();
+
+    await onDay(20, harness);
+    await harness.run("track", { code: "checkout" });
+    expect(harness.shownSurveyIds()).toHaveLength(1);
+    harness.receive({ type: "creative.click", id: "creative-1" });
+    await harness.advance(1);
+    expect(harness.shownSurveyIds()).toHaveLength(2);
+    seeAndClose();
+
+    // 40 days after the first display, 20 after the press.
+    await onDay(40, harness);
+    await harness.run("track", { code: "checkout" });
+    expect(harness.shownSurveyIds()).toHaveLength(2);
+
+    await onDay(51, harness);
+    await harness.run("track", { code: "checkout" });
+    expect(harness.shownSurveyIds()).toHaveLength(3);
   });
 
   test("a second press while the survey's fetch is out opens it once, as that press's", async () => {

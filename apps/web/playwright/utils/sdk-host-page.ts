@@ -142,6 +142,27 @@ export const serveSdkHostPage = async ({
 
 type TCspViolation = { directive: string; blockedURI: string; sourceFile: string; sample: string };
 
+/** Fires a code action; runs in the page, through `page.evaluate`. */
+export const trackAction = (key: string) => {
+  const sdk = (window as unknown as { formbricks?: { track: (actionKey: string) => Promise<unknown> } })
+    .formbricks;
+  if (!sdk) throw new Error("Formbricks SDK is not loaded");
+  return sdk.track(key);
+};
+
+/** Loads the host page and fires the seeded survey's code action once the SDK is there. */
+export const showSurveyOnHostPage = async (page: Page, hostUrl: string, actionKey: string) => {
+  await page.goto(hostUrl);
+  await page.waitForFunction(
+    () => Boolean((window as unknown as { formbricks?: unknown }).formbricks),
+    null,
+    {
+      timeout: 120000,
+    }
+  );
+  await page.evaluate(trackAction, actionKey);
+};
+
 // Registered before navigation so nothing the page does is missed. Each document starts its own list.
 export const collectCspViolations = async (page: Page): Promise<string[]> => {
   await page.addInitScript(() => {

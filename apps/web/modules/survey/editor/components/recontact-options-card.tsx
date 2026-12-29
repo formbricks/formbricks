@@ -3,10 +3,20 @@
 import { RepeatIcon } from "lucide-react";
 import { type Dispatch, type SetStateAction, useMemo, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
+import {
+  MAX_DISPLAY_INTERVAL_DAYS,
+  MIN_DISPLAY_INTERVAL_DAYS,
+} from "@formbricks/types/surveys/display-interval";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { cn } from "@/lib/cn";
 import type { TCreativeOpenedMode } from "@/modules/ee/creatives/lib/survey-side";
 import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
+import {
+  type TRecontactOption,
+  getRecontactOption,
+  parseDisplayIntervalDays,
+  pickRecontactOption,
+} from "@/modules/survey/editor/lib/recontact-option";
 import { formatRecontactOptions } from "@/modules/survey/editor/lib/recontact-summary-text";
 import { getRecontactSummary } from "@/modules/survey/editor/lib/settings-cards";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
@@ -16,7 +26,7 @@ import { Label } from "@/modules/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@/modules/ui/components/radio-group";
 
 interface DisplayOption {
-  id: "displayOnce" | "displayMultiple" | "respondMultiple" | "displaySome";
+  id: TRecontactOption;
   name: string;
   description: string;
 }
@@ -89,6 +99,11 @@ export const RecontactOptionsCard = ({
         description: t("workspace.surveys.edit.the_survey_will_be_shown_multiple_times_until_they_respond"),
       },
       {
+        id: "displayAtIntervals",
+        name: t("workspace.surveys.edit.show_at_intervals_until_they_respond"),
+        description: t("workspace.surveys.edit.show_at_intervals_until_they_respond_description"),
+      },
+      {
         id: "displayMultiple",
         name: t("workspace.surveys.edit.until_they_submit_a_response"),
         description: t("workspace.surveys.edit.if_you_really_want_that_answer_ask_until_you_get_it"),
@@ -108,6 +123,8 @@ export const RecontactOptionsCard = ({
     localSurvey.recontactDays !== null && localSurvey.recontactDays > 0 ? localSurvey.recontactDays : 1
   );
   const [displayLimit, setDisplayLimit] = useState(localSurvey.displayLimit ?? 1);
+
+  const recontactOption = getRecontactOption(localSurvey);
 
   // Determine current waiting time option
   const getWaitingTimeOption = (): "respect" | "ignore" | "overwrite" => {
@@ -256,16 +273,15 @@ export const RecontactOptionsCard = ({
         </div>
 
         <RadioGroup
-          value={localSurvey.displayOption}
+          value={recontactOption}
           className="flex flex-col gap-y-3"
           disabled={isDisabled}
-          onValueChange={(v) => {
-            if (v === "displayOnce" || v === "displayMultiple" || v === "respondMultiple") {
-              setLocalSurvey((survey) => ({ ...survey, displayOption: v }));
-            } else if (v === "displaySome") {
-              setLocalSurvey((survey) => ({ ...survey, displayOption: v, displayLimit }));
-            }
-          }}>
+          onValueChange={(option) =>
+            setLocalSurvey((survey) => ({
+              ...survey,
+              ...pickRecontactOption(option as TRecontactOption, displayLimit),
+            }))
+          }>
           {displayOptions.map((option) => (
             <div key={option.id}>
               <Label
@@ -301,6 +317,32 @@ export const RecontactOptionsCard = ({
                             disabled={isDisabled}
                             value={displayLimit.toString()}
                             onChange={(e) => handleDisplayLimitChange(e)}
+                            className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
+                          />
+                        ),
+                      }}
+                    />
+                  </Label>
+                </div>
+              )}
+              {option.id === "displayAtIntervals" && recontactOption === "displayAtIntervals" && (
+                <div className="border-t-none -mt-1.5 w-full rounded-b-lg border bg-slate-50 p-4">
+                  <Label htmlFor="displayIntervalDays" className="block leading-5 font-normal text-slate-700">
+                    <Trans
+                      i18nKey="workspace.surveys.edit.show_again_after_n_days"
+                      components={{
+                        displayIntervalDaysInput: (
+                          <Input
+                            type="number"
+                            min={MIN_DISPLAY_INTERVAL_DAYS}
+                            max={MAX_DISPLAY_INTERVAL_DAYS}
+                            id="displayIntervalDays"
+                            disabled={isDisabled}
+                            value={(localSurvey.displayIntervalDays ?? "").toString()}
+                            onChange={(event) => {
+                              const displayIntervalDays = parseDisplayIntervalDays(event.target.value);
+                              setLocalSurvey((survey) => ({ ...survey, displayIntervalDays }));
+                            }}
                             className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
                           />
                         ),

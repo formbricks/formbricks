@@ -34,6 +34,7 @@ import {
   describeDeclaredFieldNameErrors,
   validateNewDeclaredFields,
 } from "@formbricks/types/surveys/declared-field-guard";
+import { clearUnusedDisplayInterval } from "@formbricks/types/surveys/display-interval";
 import { applyEarlierLabels, withoutEarlierLabels } from "@formbricks/types/surveys/earlier-labels";
 import { carryOverCodes } from "@formbricks/types/surveys/fill-missing-codes";
 import {
@@ -222,6 +223,7 @@ export const selectSurvey = {
   blocks: true,
   endings: true,
   displayOption: true,
+  displayIntervalDays: true,
   recontactDays: true,
   displayLimit: true,
   autoClose: true,
@@ -676,6 +678,7 @@ const SURVEY_SAVE_KEYS = {
   name: "column",
   status: "column",
   displayOption: "column",
+  displayIntervalDays: "column",
   autoClose: "column",
   keepEndingCardOpen: "column",
   recontactDays: "column",
@@ -1426,7 +1429,11 @@ const buildSurveyWriteData = ({
     status: updatedSurvey.status,
   });
 
-  const columns = pickSurveySaveColumns(updatedSurvey);
+  const columns = clearUnusedDisplayInterval({
+    // A draft payload may leave the option out: the survey then keeps this one.
+    displayOption: currentSurvey.displayOption,
+    ...pickSurveySaveColumns(updatedSurvey),
+  });
   const writeData: Record<string, unknown> = {
     ...(keepsSurveyLinkSettings ? withoutSurveyLinkSettings(updatedSurvey.type, columns) : columns),
     ...data,
@@ -2412,7 +2419,7 @@ export const createSurvey = async (
       : await getActionClasses(parsedWorkspaceId);
 
     const baseData = {
-      ...restSurveyBody,
+      ...clearUnusedDisplayInterval(restSurveyBody),
       ...(restSurveyBody.blocks
         ? // ADR 0069: only the server writes earlier texts, and a new survey has none.
           { blocks: fillSurveyBlockCodes(withoutEarlierLabels(restSurveyBody.blocks), parsedSurveyBody) }

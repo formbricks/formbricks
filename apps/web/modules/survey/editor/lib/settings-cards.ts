@@ -30,6 +30,7 @@ const ISSUE_FIELD_CARDS: Record<string, TSettingsCardId> = {
   surveyClosedMessage: "response",
   recaptcha: "response",
   displayOption: "recontact",
+  displayIntervalDays: "recontact",
   displayLimit: "recontact",
   recontactDays: "recontact",
 };

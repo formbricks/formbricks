@@ -56,6 +56,7 @@ enum SurveyScriptMode {
 /// @property workspace - The workspace this survey belongs to
 /// @property questions - JSON array containing survey questions configuration
 /// @property displayOption - Rules for how often the survey can be shown
+/// @property displayIntervalDays - With displayOnce, the days until the same visitor may see it again (ADR 0126)
 /// @property triggers - Actions that can trigger this survey
 /// @property attributeFilters - Rules for targeting specific contacts
 /// @property customHeadScripts - Survey-specific custom HTML scripts (self-hosted only)
@@ -117,6 +118,7 @@ model Survey {
   previewLink         SurveyPreviewLink?
   quotas              SurveyQuota[]
   displayOption       displayOptions          @default(displayOnce)
+  displayIntervalDays Int?
   recontactDays       Int?
   displayLimit        Int?
   triggers            SurveyTrigger[]

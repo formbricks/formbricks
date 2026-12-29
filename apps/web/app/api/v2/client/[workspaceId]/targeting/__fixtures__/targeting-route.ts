@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/__mocks__/database";
+import type { TSurveyDisplayOption } from "@formbricks/types/surveys/types";
 import { GET } from "../route";
 
 /**
@@ -27,7 +28,8 @@ export const storedSurvey = (index: number) => ({
   brandKit: { id: "kit-1", styling: {}, customCss: null },
   recaptcha: { enabled: true, threshold: 0.5 },
   triggers: [{ actionClass: { name: "Login completed" } }],
-  displayOption: "displayOnce",
+  displayOption: "displayOnce" as TSurveyDisplayOption,
+  displayIntervalDays: 30,
   displayLimit: null,
   recontactDays: 7,
   displayPercentage: 50,

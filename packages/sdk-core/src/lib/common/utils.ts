@@ -66,25 +66,43 @@ export const surveyHasSegmentFilters = (survey: TTargetingSurvey): boolean => {
 /** Why a survey is dropped before any trigger fires. The debug panel shows it to explain a no-show. */
 type TSurveyExclusionReason = TDebugSurveyExclusion;
 
+/**
+ * `displayOnce` hides a survey after its first display. With days (ADR 0126) it comes back once every own
+ * display is that many full days old, until there is a response. Every display is checked, not the last
+ * one: server and browser displays are merged, so the list is not in date order.
+ */
+const getDisplayOnceExclusion = (
+  days: TTargetingSurvey["displayIntervalDays"],
+  ownDisplays: TUserState["data"]["displays"],
+  hasResponded: boolean
+): TSurveyExclusionReason | null => {
+  if (!days) return ownDisplays.length === 0 ? null : "alreadyDisplayed";
+  if (hasResponded) return "alreadyResponded";
+  const isInsideInterval = ownDisplays.some(
+    ({ createdAt }) => diffInDays(new Date(), new Date(createdAt)) < days
+  );
+  return isInsideInterval ? "insideDisplayInterval" : null;
+};
+
 const getDisplayOptionExclusion = (
   survey: TTargetingSurvey,
   userState: TUserState
 ): TSurveyExclusionReason | null => {
   const { displays, responses } = userState.data;
-  const displayCount = displays.filter((display) => display.surveyId === survey.id).length;
+  const ownDisplays = displays.filter((display) => display.surveyId === survey.id);
   const hasResponded = responses.includes(survey.id);
 
   switch (survey.displayOption) {
     case "respondMultiple":
       return null;
     case "displayOnce":
-      return displayCount === 0 ? null : "alreadyDisplayed";
+      return getDisplayOnceExclusion(survey.displayIntervalDays, ownDisplays, hasResponded);
     case "displayMultiple":
       return hasResponded ? "alreadyResponded" : null;
     case "displaySome":
       if (survey.displayLimit === null) return null;
       if (hasResponded) return "alreadyResponded";
-      return displayCount < survey.displayLimit ? null : "displayLimitReached";
+      return ownDisplays.length < survey.displayLimit ? null : "displayLimitReached";
     default:
       // ENG-7620 #7: a value this SDK Core doesn't know hides only this survey. The old JS Core threw,
       // which left every survey out.
@@ -104,7 +122,7 @@ const logUnknownValueOnce = (surveyId: string, field: string, value: string): vo
 };
 
 // The cooldown counts from the visitor's last display of ANY survey. `surveyId` stays on each stored
-// display anyway: a per-survey recontact window (ENG-3571, paused) would need it, so don't remove it.
+// display anyway: a survey's own days (`getDisplayOnceExclusion`) need it, so don't remove it.
 const isInCooldown = (
   survey: TTargetingSurvey,
   workspace: TWorkspaceState,
