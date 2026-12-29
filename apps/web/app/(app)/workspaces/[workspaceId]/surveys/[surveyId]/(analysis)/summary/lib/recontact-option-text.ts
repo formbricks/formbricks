@@ -1,17 +1,17 @@
 import type { TFunction } from "i18next";
-import { getDisplayIntervalDays } from "@formbricks/types/surveys/display-interval";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { getRecontactOption } from "@/modules/survey/editor/lib/recontact-option";
 
 /** The name of a survey's recontact option, as the survey summary page shows it. */
-export const formatDisplayOption = (
+export const getRecontactOptionName = (
   survey: Pick<TSurvey, "displayOption" | "displayIntervalDays">,
   t: TFunction
 ): string => {
-  const intervalDays = getDisplayIntervalDays(survey);
-  if (intervalDays) {
-    return t("workspace.surveys.edit.card_summary.every_n_days_until_they_respond", { count: intervalDays });
-  }
-  switch (survey.displayOption) {
+  switch (getRecontactOption(survey)) {
+    case "displayAtIntervals":
+      return t("workspace.surveys.edit.card_summary.every_n_days_until_they_respond", {
+        count: survey.displayIntervalDays ?? 1,
+      });
     case "displayMultiple":
       return t("workspace.surveys.edit.until_they_submit_a_response");
     case "respondMultiple":
