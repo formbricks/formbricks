@@ -4,6 +4,7 @@ import { type ColumnDef, type SortingState, getCoreRowModel, useReactTable } fro
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
+import { NO_DATA_PLACEHOLDER } from "@/modules/ee/analysis/charts/lib/matrix-pivot";
 import {
   type TCellTextContext,
   getResponseTableCellText,
@@ -23,19 +24,25 @@ import {
 import { SENTIMENT_DIMENSION_ID } from "@/modules/ee/analysis/lib/schema-definition";
 import { Badge } from "@/modules/ui/components/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
-import { ListTable } from "@/modules/ui/components/table-toolbar";
+import { ListTable, type TListTableColumnMeta } from "@/modules/ui/components/table-toolbar";
 
 /** Column widths in pixels; the table scales them up to its tile and scrolls sideways below their sum. */
-const COMMENT_WIDTH = 260;
+const COMMENT_WIDTH = 190;
 const NUMBER_WIDTH = 90;
 const COLUMN_WIDTH = 150;
 const TIME_WIDTH = 200;
+/** Beside a comment, whose rows are two lines high, a date and its time may be too. */
+const NARROW_TIME_WIDTH = 130;
 
 type TTableColumn = TResponseTablePage["table"]["columns"][number];
 
-const getColumnWidth = (type: TTableColumn["type"], isComment: boolean): number => {
+const isCommentColumn = (column: TResponseTableColumn | undefined): boolean =>
+  column?.type === "answer" && column.answerType === "text";
+
+const getColumnWidth = (type: TTableColumn["type"], isComment: boolean, hasComments: boolean): number => {
   if (isComment) return COMMENT_WIDTH;
-  return { number: NUMBER_WIDTH, time: TIME_WIDTH, date: COLUMN_WIDTH, text: COLUMN_WIDTH }[type];
+  const time = hasComments ? NARROW_TIME_WIDTH : TIME_WIDTH;
+  return { number: NUMBER_WIDTH, time, date: COLUMN_WIDTH, text: COLUMN_WIDTH }[type];
 };
 
 const SENTIMENT_BADGES: Record<string, "success" | "error" | "gray"> = {
@@ -62,7 +69,7 @@ const SentimentBadges = ({ value, context }: Readonly<{ value: string; context: 
 /** Shorter text always fits its column, so it needs no way to be read in full. */
 const FITTING_LENGTH = 14;
 
-/** Text on one line, all of it on click, so a long comment or a list of topics reads on a phone too. */
+/** Text cut to its cell, all of it on click, so a long comment or a list of topics reads on a phone too. */
 const LongText = ({ text }: Readonly<{ text: string }>) => (
   <Popover>
     <PopoverTrigger
@@ -87,12 +94,19 @@ const toColumnDef = (
   const { t } = context;
   const column = columns.find((candidate) => candidate.id === id);
   const { header, field } = readResponseTableColumn({ id, label }, columns, t);
-  const isComment = column?.type === "answer" && column.answerType === "text";
+  const isComment = isCommentColumn(column);
+  const hasComments = columns.some(isCommentColumn);
+  const meta: TListTableColumnMeta = {
+    isFluid: isComment,
+    wraps: isComment || (type === "time" && hasComments),
+    ...(type === "number" ? { align: "right" as const } : {}),
+  };
   return {
     id,
     header,
     accessorFn: (row) => row.cells[id],
-    size: getColumnWidth(type, isComment),
+    size: getColumnWidth(type, isComment, hasComments),
+    meta,
     enableSorting: sortable,
     cell: ({ row }) => {
       const value = row.original.cells[id];
@@ -100,7 +114,7 @@ const toColumnDef = (
         return <SentimentBadges value={value} context={context} />;
       }
       const text = getResponseTableCellText({ type, field }, value, context);
-      if (text === "") return null;
+      if (text === "") return <span className="text-slate-400">{NO_DATA_PLACEHOLDER}</span>;
       if (type === "text" && text.length > FITTING_LENGTH) return <LongText text={text} />;
       return <span className={cn(type !== "text" && "tabular-nums")}>{text}</span>;
     },
@@ -170,6 +184,8 @@ export function ResponseTableView({
     getRowId: (row) => row.id,
   });
 
+  const total = resource.totalResponses ?? rows.length;
+
   return (
     // Out to the edges of the tile or preview, whose body pads what it holds, and scrolling in it.
     <div
@@ -188,6 +204,15 @@ export function ResponseTableView({
         isFetchingNextPage={isFetchingNextPage}
         onLoadMore={onLoadMore}
         minWidth={table.getTotalSize()}
+        pinnedColumnIds={resource.columns.slice(0, 1).map(({ id }) => id)}
+        hasStickyHeader
+        footer={
+          <p className="text-[11px] leading-4 text-slate-400 tabular-nums">
+            {rows.length < total
+              ? t("workspace.analysis.charts.response_table_shown", { shown: rows.length, count: total })
+              : t("workspace.analysis.charts.response_table_all_shown", { count: rows.length })}
+          </p>
+        }
       />
     </div>
   );

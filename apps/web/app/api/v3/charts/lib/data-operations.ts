@@ -197,7 +197,8 @@ export async function runV3ChartQuery({
    * and its filter values must be current labels (ENG-6989). A saved chart is read without the check.
    */
   checkTopics?: boolean;
-  /** The chart's display settings, read for those that change the answer: `compareWith`, `minimumAnswers`. */
+  /** The chart's display settings, read for those that change the answer: `compareWith`, `minimumAnswers`, and a
+   *  Response table's `showEmptyValues`. */
   config?: TChartConfig;
   respond?: (data: TV3ChartData) => object;
   /** Dashboard Viewer access (ADR-0061) the query runs under; only dashboard-bound reads pass it. */
@@ -231,6 +232,7 @@ export async function runV3ChartQuery({
       datasetId,
       dataset,
       query,
+      config,
       dateFilter: requested.filter,
       source,
       context,

@@ -10,6 +10,7 @@ const {
   getEmbeddedContainmentSql,
   getEmbeddedDimensionSpecs,
   getResponseSortMembers,
+  getResponseTableSegments,
   toSafeNumericSql,
   trimLikeJavaScript,
 } = require("/cube/conf/cube.js");
@@ -186,6 +187,8 @@ asyncModule(async () => {
         sql: `${CUBE}.tenant_id = ${ResponseTopic}.tenant_id AND ${CUBE}.submission_id = ${ResponseTopic}.submission_id`,
       },
     },
+
+    segments: getResponseTableSegments(),
 
     measures: {
       ...responseSort.measures,

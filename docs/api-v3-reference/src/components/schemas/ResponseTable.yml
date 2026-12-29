@@ -52,6 +52,11 @@ properties:
       - "null"
     description: >-
       Send as `cursor`, with the same sort, for the next 25 responses; `null` on the last page.
+  totalResponses:
+    type: integer
+    minimum: 0
+    description: How many responses the whole table lists. Only on its first page.
+    example: 312
   timeZone:
     type: string
     description: The organization's display time zone.

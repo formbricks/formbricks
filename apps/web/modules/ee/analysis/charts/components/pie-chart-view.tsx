@@ -41,6 +41,12 @@ interface PieLabelProps {
 // Tiny slices hide both label and leader line so adjacent labels don't overlap
 // and `minAngle`-stretched slices don't end up with lines pointing at nothing.
 const PIE_LABEL_MIN_PERCENT = 0.02;
+const PIE_LABEL_FONT_SIZE = 11;
+/** What a digit takes at that size, for keeping a label inside the plot. */
+const PIE_LABEL_CHAR_WIDTH = 6.2;
+
+/** A lone slice is the whole pie: the center already gives its number. */
+const hasPieLabel = (percent: number): boolean => percent >= PIE_LABEL_MIN_PERCENT && percent < 1;
 
 // Curried with the active language: recharts calls the renderer outside React, so the locale has
 // to be closed over rather than read from a hook inside it.
@@ -50,21 +56,27 @@ const createPieLabelRenderer = (
 ) =>
   function PieSliceLabel({ cx, cy, midAngle, outerRadius, percent, value, payload }: PieLabelProps) {
     if (cx == null || cy == null || midAngle == null || outerRadius == null || percent == null) return null;
-    if (percent < PIE_LABEL_MIN_PERCENT) return null;
+    if (!hasPieLabel(percent)) return null;
     const RADIAN = Math.PI / 180;
     const radius = outerRadius + 22;
-    const x = cx + radius * Math.cos(-midAngle * RADIAN);
-    const y = cy + radius * Math.sin(-midAngle * RADIAN);
-    const textAnchor = x > cx ? "start" : "end";
+    const text = `${formatValue(value, payload)} (${formatPercentShare(percent, locale)})`;
+    const isRight = Math.cos(-midAngle * RADIAN) > 0;
+    // The pie is centered, so the plot is `2 * cx` wide: a label that would run past its edge moves in.
+    const reach = Math.max(
+      0,
+      Math.min(Math.abs(radius * Math.cos(-midAngle * RADIAN)), cx - text.length * PIE_LABEL_CHAR_WIDTH)
+    );
+    const x = isRight ? cx + reach : cx - reach;
+    const y = Math.max(PIE_LABEL_FONT_SIZE, cy + radius * Math.sin(-midAngle * RADIAN));
     return (
       <text
         x={x}
         y={y}
         className="fill-muted-foreground"
-        fontSize={11}
-        textAnchor={textAnchor}
+        fontSize={PIE_LABEL_FONT_SIZE}
+        textAnchor={isRight ? "start" : "end"}
         dominantBaseline="central">
-        {formatValue(value, payload)} ({formatPercentShare(percent, locale)})
+        {text}
       </text>
     );
   };
@@ -91,7 +103,7 @@ interface PieLabelLineProps {
 }
 
 const renderPieLabelLine = ({ percent, points }: PieLabelLineProps) => {
-  if (percent == null || percent < PIE_LABEL_MIN_PERCENT) return null;
+  if (percent == null || !hasPieLabel(percent)) return null;
   if (!points || points.length < 2) return null;
   return (
     <polyline
@@ -215,7 +227,7 @@ export const PieChartView = ({
   const centerLabel = useMeasureSlices ? "" : (measureLabels[dataKey] ?? formatCubeColumnHeader(dataKey, t));
 
   return (
-    <div className="h-full min-h-64 w-full min-w-0">
+    <div className="h-full min-h-48 w-full min-w-0">
       <ChartContainer config={chartConfig} className="h-full w-full min-w-0">
         <PieChart margin={{ top: 16, right: 32, bottom: 8, left: 32 }}>
           <Pie
@@ -223,7 +235,7 @@ export const PieChartView = ({
             dataKey={pieDataKey}
             nameKey={pieNameKey}
             cx="50%"
-            cy="45%"
+            cy="50%"
             innerRadius="55%"
             outerRadius="75%"
             paddingAngle={2}
@@ -260,7 +272,6 @@ export const PieChartView = ({
           />
           <Legend
             verticalAlign="bottom"
-            height={36}
             iconType="circle"
             formatter={createPieLegendFormatter(formatDimensionValue, categoryPick)}
             wrapperStyle={{ fontSize: 12 }}

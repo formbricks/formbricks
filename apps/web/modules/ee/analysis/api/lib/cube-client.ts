@@ -312,7 +312,7 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
         : undefined;
     const client = cubejs(token, { apiUrl, signal: deadline, transport });
     // What Cube runs can differ from what the caller asked for: the response base count rides along
-    // (charts show "Based on N answers" without a second round trip) and the NULL value band is
+    // (charts show "N records" without a second round trip) and the NULL value band is
     // dropped. The audit event and the granular time dimension still come from `input.query`,
     // which is the chart as saved.
     const plainQuery = applyValueBandNullGuard(input.query);

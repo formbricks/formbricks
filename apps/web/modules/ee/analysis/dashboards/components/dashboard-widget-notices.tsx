@@ -51,15 +51,26 @@ export const DashboardWidgetUnfilterable = (props: Readonly<TNamedFilters>) => {
 /** The Topic filters a Key drivers chart leaves out (ADR-0026), above the chart that highlights them instead. */
 export const DashboardWidgetIgnoredFilters = ({
   highlightsPick,
+  isSubtopic,
   ...props
-}: Readonly<TNamedFilters & { /** The pick is among the bars. */ highlightsPick: boolean }>) => {
+}: Readonly<
+  TNamedFilters & {
+    /** The pick is among the bars. */
+    highlightsPick: boolean;
+    /** The chart compares Subtopics rather than Topics. */
+    isSubtopic: boolean;
+  }
+>) => {
   const { t } = useTranslation();
   const label = useFilterLabels(props);
+  const highlighted = isSubtopic
+    ? t("workspace.analysis.dashboards.key_drivers_filter_highlighted_subtopic", { label })
+    : t("workspace.analysis.dashboards.key_drivers_filter_highlighted", { label });
   return (
     <p className="flex shrink-0 items-start gap-1.5 text-xs text-slate-500">
       <InfoIcon className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
       {highlightsPick
-        ? t("workspace.analysis.dashboards.key_drivers_filter_highlighted", { label })
+        ? highlighted
         : t("workspace.analysis.dashboards.key_drivers_filter_not_applied", { label })}
     </p>
   );

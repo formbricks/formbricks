@@ -1,5 +1,6 @@
 import { format, isValid, parseISO } from "date-fns";
 import { EMPTY_GROUP_VALUE } from "@/modules/ee/analysis/charts/lib/chart-series";
+import { withMinusSign } from "@/modules/ee/analysis/charts/lib/measure-format";
 import {
   EMOTIONS_DIMENSION_ID,
   SENTIMENT_DIMENSION_ID,
@@ -233,7 +234,7 @@ export const prepareMeasureSliceData = (
   rows: TChartDataRow[],
   measureKeys: string[],
   labelFor: (key: string) => string,
-  /** Column to carry onto every slice, summed like the measures, so the tooltip can print "n = …". */
+  /** Column to carry onto every slice, summed like the measures, so the tooltip can print "N records". */
   responseBaseKey?: string
 ): TChartDataRow[] => {
   const sumColumn = (key: string): number =>
@@ -343,7 +344,7 @@ export function pivotMeasuresToCategories(
   data: TChartDataRow[],
   measureKeys: string[],
   formatLabel: (measureKey: string) => string,
-  /** Column to carry onto every other measure's pivoted row, so the tooltip can still print "n = …"
+  /** Column to carry onto every other measure's pivoted row, so the tooltip can still print "N records"
    * for each bar. */
   responseBaseKey?: string
 ): TChartDataRow[] {
@@ -396,7 +397,9 @@ export function formatXAxisTick(value: unknown): string {
  */
 export function formatCellValue(value: unknown): string {
   if (value == null) return "";
-  if (typeof value === "number") return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  if (typeof value === "number") {
+    return withMinusSign(value.toLocaleString(undefined, { maximumFractionDigits: 2 }));
+  }
   if (typeof value === "string") {
     if (!isLikelyIsoDateString(value)) return value;
     const date = parseISO(value);

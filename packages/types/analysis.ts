@@ -82,7 +82,7 @@ export const ZChartConfig = z.object({
   legendPosition: z.enum(["top", "bottom", "left", "right"]).optional(),
   /** Bar charts with several series: stack them into one bar per category (default true) or place them side by side. */
   stacked: z.boolean().optional(),
-  /** Grouped charts: show records with no value for a grouping as their own "(no value)" group (default false, hidden). */
+  /** Grouped charts: show records with no value for a grouping as their own "(no value)" group (default false, hidden). Response tables: list the responses that answer none of the table's questions. */
   showEmptyValues: z.boolean().optional(),
   showGrid: z.boolean().optional(),
   showValues: z.boolean().optional(),

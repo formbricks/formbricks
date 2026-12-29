@@ -17,6 +17,7 @@ test("the builder keeps everything a chart's data says about its rows", () => {
     },
     table: { columns: [], sort: null, rowIds: [], nextCursor: null, timeZone: "UTC" },
     keyDrivers: {
+      hasTopics: true,
       minimumAnswers: 30,
       score: 25,
       answers: 40,

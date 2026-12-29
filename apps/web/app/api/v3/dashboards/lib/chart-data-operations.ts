@@ -211,6 +211,7 @@ export async function getV3DashboardChartData({
           access,
           datasetId: chart.feedbackDirectoryId,
           query: chart.query,
+          config: chart.config as TChartConfig,
           dateRange: parseRequestedDateRange(requestedDateRangeOf(query), DATA_ROUTE_DATE_RANGE_NAMES),
           paging: responseTablePagingOf(query),
           context,

@@ -2,7 +2,7 @@ import type { TV3DashboardResource } from "@/app/api/v3/dashboards/lib/resources
 import type { TExportChart } from "./types";
 
 type TWidget = TV3DashboardResource["widgets"][number];
-type TListedChart = Pick<TExportChart, "name" | "type" | "pages"> & { id: string };
+type TListedChart = Pick<TExportChart, "name" | "type" | "config" | "pages"> & { id: string };
 
 /** The dashboard's charts in reading order, page by page, each once with the names of the pages it is on. */
 export const listExportedCharts = ({
@@ -14,10 +14,11 @@ export const listExportedCharts = ({
   for (const page of pages.toSorted((a, b) => a.order - b.order)) {
     for (const { chart } of widgets.filter(({ pageId }) => pageId === page.id).toSorted(readingOrder)) {
       if (!chart) continue;
-      const listed = byChart.get(chart.id) ?? {
+      const listed: TListedChart = byChart.get(chart.id) ?? {
         id: chart.id,
         name: chart.name,
         type: chart.type,
+        config: chart.config,
         pages: [],
       };
       // One page is the dashboard itself, and has no name worth a line.

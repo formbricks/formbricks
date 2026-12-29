@@ -17,8 +17,18 @@ const SKELETON_ROWS = 6;
 /** Columns that hold a control (checkbox, row menu) rather than text: tight padding, never clipped. */
 const CONTROL_COLUMNS = new Set(["select", "actions"]);
 
-const getHeaderTooltip = (meta: unknown): string | undefined =>
-  (meta as { headerTooltip?: string } | undefined)?.headerTooltip;
+/** What a column can ask of the table, as the `meta` of its definition. */
+export type TListTableColumnMeta = {
+  /** The whole text of a header that is a short form. */
+  headerTooltip?: string;
+  /** Numbers read down a column from the right. */
+  align?: "right";
+  /** Its text wraps onto a second line before it is cut off. */
+  wraps?: boolean;
+  /** Takes the width the other columns leave over, once the table is wider than its columns. */
+  isFluid?: boolean;
+};
+const getMeta = <TData,>(column: Column<TData>): TListTableColumnMeta => column.columnDef.meta ?? {};
 
 /**
  * A column header that shows its whole text in a tooltip while it is cut off (ENG-6953 point 35),
@@ -102,6 +112,8 @@ export const ListTable = <TData,>({
   testId,
   minWidth,
   pinnedColumnIds = [],
+  hasStickyHeader = false,
+  footer,
   variant = "default",
 }: Readonly<{
   table: TTable<TData>;
@@ -128,6 +140,13 @@ export const ListTable = <TData,>({
    * date). Pinning switches the table to pixel widths, so each pinned column's offset is exact.
    */
   pinnedColumnIds?: readonly string[];
+  /**
+   * The header stays in sight while the rows scroll. The table then scrolls in the box the caller puts it in,
+   * both ways, instead of in one of its own.
+   */
+  hasStickyHeader?: boolean;
+  /** A caption under the rows, beside Load more. */
+  footer?: ReactNode;
   /**
    * `embedded` is for a table that sits inside a card (a settings card): the card is the frame, so the
    * table drops its own border and radius and shades its header row instead, rather than drawing a card
@@ -167,11 +186,11 @@ export const ListTable = <TData,>({
     pinnedWidth += column.getSize();
   }
   const lastPinnedId = [...pinOffsets.keys()].at(-1);
-  const pinStyle = (columnId: string, size: number): CSSProperties => {
-    const offset = pinOffsets.get(columnId);
-    return offset === undefined
-      ? { width: widthOf(size) }
-      : { width: widthOf(size), left: offset, position: "sticky", zIndex: 1 };
+  const pinStyle = (column: Column<TData>): CSSProperties => {
+    const offset = pinOffsets.get(column.id);
+    // In a fixed table the columns without a width share what is left, never less than the table leaves them.
+    const width = usesPixels && getMeta(column).isFluid ? undefined : widthOf(column.getSize());
+    return offset === undefined ? { width } : { width, left: offset, position: "sticky", zIndex: 1 };
   };
   const pinClass = (columnId: string, isHeader = false) =>
     pinOffsets.has(columnId) &&
@@ -184,6 +203,7 @@ export const ListTable = <TData,>({
     if (usesPixels) return { width: totalSize, minWidth: "100%" };
     return minWidth ? { minWidth } : undefined;
   };
+  const canLoadMore = Boolean(hasNextPage && onLoadMore) && !isLoading;
   const emptyState = () => {
     if (!hasFilters && emptyContent) return emptyContent;
     return (
@@ -259,7 +279,7 @@ export const ListTable = <TData,>({
             {row.getVisibleCells().map((cell) => (
               <TableCell
                 key={cell.id}
-                style={pinStyle(cell.column.id, cell.column.getSize())}
+                style={pinStyle(cell.column)}
                 className={cn(
                   "text-sm text-slate-700",
                   pinClass(cell.column.id),
@@ -269,8 +289,13 @@ export const ListTable = <TData,>({
                 <div
                   className={cn(
                     "flex min-w-0 items-center",
+                    getMeta(cell.column).align === "right" && "justify-end",
                     // Ellipsis has to sit on the text itself: a flex wrapper clips its child without one.
-                    !isExpanded && !CONTROL_COLUMNS.has(cell.column.id) && "*:min-w-0 *:truncate"
+                    !isExpanded &&
+                      !CONTROL_COLUMNS.has(cell.column.id) &&
+                      (getMeta(cell.column).wraps
+                        ? "*:line-clamp-2 *:min-w-0 *:break-words"
+                        : "*:min-w-0 *:truncate")
                   )}>
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </div>
@@ -308,7 +333,7 @@ export const ListTable = <TData,>({
       // A control header (the select-all checkbox) holds no text to cut off.
       <HeaderLabel
         disabled={CONTROL_COLUMNS.has(header.column.id)}
-        tooltip={getHeaderTooltip(header.column.columnDef.meta)}>
+        tooltip={getMeta(header.column).headerTooltip}>
         {flexRender(header.column.columnDef.header, header.getContext())}
       </HeaderLabel>
     );
@@ -318,7 +343,8 @@ export const ListTable = <TData,>({
     <div ref={containerRef} className="space-y-4" data-testid={testId}>
       <div
         className={cn(
-          "w-full overflow-x-auto bg-white",
+          "w-full bg-white",
+          !hasStickyHeader && "overflow-x-auto",
           isEmbedded ? "border-t border-slate-200" : "rounded-xl border border-slate-200"
         )}>
         <Table
@@ -326,8 +352,14 @@ export const ListTable = <TData,>({
           tabIndex={shouldVirtualizeRows ? -1 : undefined}
           aria-rowcount={shouldVirtualizeRows && !isLoading ? rows.length + 1 : undefined}
           className="w-full table-fixed"
+          containerClassName={hasStickyHeader ? "overflow-visible" : undefined}
           style={tableStyle()}>
-          <TableHeader>
+          <TableHeader
+            // Above the pinned cells. The row's own border would scroll away from under it, so it draws a line.
+            className={cn(
+              hasStickyHeader &&
+                "sticky top-0 z-2 shadow-[inset_0_-1px_0_var(--color-slate-200)] [&_tr]:border-0"
+            )}>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow
                 key={headerGroup.id}
@@ -337,10 +369,11 @@ export const ListTable = <TData,>({
                   <TableHead
                     key={header.id}
                     aria-sort={getAriaSort(table, header.column)}
-                    style={pinStyle(header.column.id, header.getSize())}
+                    style={pinStyle(header.column)}
                     className={cn(
                       "group/head relative h-10 text-xs font-medium whitespace-nowrap text-slate-600",
                       pinClass(header.column.id, true),
+                      getMeta(header.column).align === "right" && "text-right",
                       CONTROL_COLUMNS.has(header.column.id) ? "px-2" : "px-4"
                     )}>
                     {renderHeader(header)}
@@ -375,11 +408,15 @@ export const ListTable = <TData,>({
           <div className="sticky left-0 border-t border-slate-200">{emptyState()}</div>
         )}
       </div>
-      {hasNextPage && onLoadMore && !isLoading && (
-        <div className="flex justify-center">
-          <Button variant="secondary" size="sm" onClick={onLoadMore} loading={isFetchingNextPage}>
-            {t("common.load_more")}
-          </Button>
+      {(Boolean(footer) || canLoadMore) && (
+        // In sight however far a wide table is scrolled sideways.
+        <div className={cn("flex items-center justify-center gap-3", hasStickyHeader && "sticky left-0")}>
+          {canLoadMore && (
+            <Button variant="secondary" size="sm" onClick={onLoadMore} loading={isFetchingNextPage}>
+              {t("common.load_more")}
+            </Button>
+          )}
+          {footer}
         </div>
       )}
     </div>

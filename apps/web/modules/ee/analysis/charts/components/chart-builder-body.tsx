@@ -10,7 +10,11 @@ import { ChartTypeSwitch } from "@/modules/ee/analysis/charts/components/chart-t
 import { KeyDriversBuilder } from "@/modules/ee/analysis/charts/components/key-drivers-builder";
 import { ResponseTableBuilder } from "@/modules/ee/analysis/charts/components/response-table-builder";
 import type { ChartQueryState } from "@/modules/ee/analysis/charts/hooks/use-chart-auto-run";
-import { hasChartDisplaySettings, supportsComparison } from "@/modules/ee/analysis/charts/lib/chart-display";
+import {
+  hasChartDisplaySettings,
+  resolveChartDisplay,
+  supportsComparison,
+} from "@/modules/ee/analysis/charts/lib/chart-display";
 import { getQueryShape } from "@/modules/ee/analysis/charts/lib/query-shape";
 import type { AnalyticsResponse, TChartType } from "@/modules/ee/analysis/types/analysis";
 
@@ -90,7 +94,12 @@ export function ChartBuilderBody({
       <div className="flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto px-1 pb-1 lg:pr-3">
         <ChartNameField formId={formId} value={chartName} onChange={onChartNameChange} onSubmit={onSave} />
 
-        {!renameOnly && shape === "responseTable" && <ResponseTableBuilder {...builderProps} />}
+        {!renameOnly && shape === "responseTable" && (
+          <ResponseTableBuilder
+            {...builderProps}
+            showEmptyResponses={resolveChartDisplay(chartConfig).showEmptyValues}
+          />
+        )}
         {!renameOnly && shape === "keyDrivers" && (
           <KeyDriversBuilder {...builderProps} config={chartConfig} onConfigChange={onChartConfigChange} />
         )}

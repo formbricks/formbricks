@@ -8,7 +8,7 @@ import {
   resetDataOperationsMocks,
 } from "./__mocks__/data-operations-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import type { TChartQuery } from "@formbricks/types/analysis";
+import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import { acquireInFlightSlot, releaseInFlightSlot } from "@/modules/core/rate-limit/in-flight";
 import { CubeQueryError, executeTenantScopedQuery } from "@/modules/ee/analysis/api/lib/cube-client";
 import type { TResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
@@ -57,6 +57,7 @@ const run = (
     query?: unknown;
     paging?: TResponseTablePaging;
     dateRange?: unknown;
+    config?: TChartConfig;
     extraFilters?: TChartQuery["filters"];
     viewerAccess?: typeof viewerAccess;
   } = {}
@@ -111,6 +112,7 @@ describe("a Response table's data (ENG-8564)", () => {
       sort: null,
       rowIds: [toRowId(datasetId, "r0")],
       nextCursor: null,
+      totalResponses: 1,
       timeZone: "Europe/Berlin",
     });
     expect(runChartQuery).not.toHaveBeenCalled();
@@ -153,7 +155,7 @@ describe("a Response table's data (ENG-8564)", () => {
     const pick = { member: M("topic"), operator: "equals", values: ["Pricing"] };
     const response = await run({ extraFilters: [pick], dateRange: { from: "2026-11-01", to: "2026-11-30" } });
     expect(cubeCalls()[0].query).toMatchObject({
-      filters: [...(query.filters ?? []), pick],
+      filters: [...(query.filters ?? []), pick, expect.objectContaining({ member: M("tableQuestion") })],
       timeDimensions: [{ dimension: M("collectedAt"), dateRange: ["2026-11-01", "2026-11-30"] }],
     });
     // The row stays whole: the second step reads the responses found, not only their matching records.
@@ -170,8 +172,17 @@ describe("a Response table's data (ENG-8564)", () => {
 
   test("hands out a cursor that reads on where the page ended", async () => {
     vi.mocked(executeTenantScopedQuery).mockReset().mockResolvedValueOnce(pageOf(26)).mockResolvedValue([]);
+    vi.mocked(executeTenantScopedQuery)
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ [M("uniqueResponses")]: "312" }]);
     const first = await dataOf(await run());
     expect(first.rows).toHaveLength(25);
+    expect(first.table?.totalResponses).toBe(312);
+    // Counted as the rows are chosen, or the caption would promise rows the table never lists.
+    expect(cubeCalls()[2].query).toMatchObject({
+      segments: cubeCalls()[0].query.segments,
+      filters: cubeCalls()[0].query.filters,
+    });
     expect(first.table?.nextCursor).toEqual(expect.any(String));
 
     vi.mocked(executeTenantScopedQuery)
@@ -184,6 +195,12 @@ describe("a Response table's data (ENG-8564)", () => {
       rowIds: ["r25", "r26", "r27"].map((id) => toRowId(datasetId, id)),
       nextCursor: null,
     });
+    expect(second.table).not.toHaveProperty("totalResponses");
+  });
+
+  test("lists the responses without an answer when its config says so", async () => {
+    await run({ config: { showEmptyValues: true } });
+    expect(cubeCalls()[0].query).not.toHaveProperty("segments");
   });
 
   test("sorts as asked in place of the saved order, and refuses another order's cursor", async () => {

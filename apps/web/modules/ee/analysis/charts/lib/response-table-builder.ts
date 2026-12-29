@@ -11,6 +11,7 @@ import {
 } from "@/modules/ee/analysis/lib/query-builder";
 import {
   MAX_RESPONSE_TABLE_COLUMN_LABEL_LENGTH,
+  RESPONSE_COLLECTED_AT_FIELD,
   type TResponseTableColumn,
   type TResponseTableQuery,
   type TResponseTableQuestion,
@@ -38,9 +39,14 @@ const toNarrowing = (query: Pick<TChartQuery, "filters" | "timeDimensions">) => 
   return { filters, filterLogic, timeDimension };
 };
 
+/** What a new table starts with: which response a row is, before any question is picked. */
+const NEW_TABLE_COLUMNS: readonly TResponseTableColumn[] = [
+  { id: "column-1", type: "field", field: RESPONSE_COLLECTED_AT_FIELD },
+];
+
 export const parseResponseTableState = (query: TChartQuery | undefined): TResponseTableBuilderState => ({
   ...toNarrowing(query ?? {}),
-  columns: isResponseTableQuery(query) ? query.columns : [],
+  columns: isResponseTableQuery(query) ? query.columns : [...NEW_TABLE_COLUMNS],
   ...(isResponseTableQuery(query) && query.sort ? { sort: query.sort } : {}),
 });
 

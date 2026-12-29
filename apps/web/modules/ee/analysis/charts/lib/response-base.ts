@@ -10,7 +10,7 @@ import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
  *
  * Also when it groups by a response-topic field (ENG-6989): a response that mentions two topics lands in
  * both rows, so the base summed over the rows (`computeResponseBase`) would count it twice. Without the
- * column, the "Based on N answers" line is not shown.
+ * column, the "N records" line is not shown.
  */
 export const withResponseBaseMeasure = (query: TChartQuery): TChartQuery => {
   const measures = query.measures ?? [];
@@ -47,7 +47,7 @@ export const isInjectedResponseBaseColumn = (key: string, query: TChartQuery): b
 };
 
 /**
- * Whether the "Based on N answers" line must stay off: a chart grouped by a response topic lists a response
+ * Whether the "N records" line must stay off: a chart grouped by a response topic lists a response
  * in every topic it mentions, so the base count summed over the rows counts it more than once. The server
  * keeps its own base column off such a chart (`withResponseBaseMeasure`), but a base the user picked
  * (`npsCount`) is still a column the footer would sum (ENG-6990).

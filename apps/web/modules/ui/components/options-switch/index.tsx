@@ -19,6 +19,8 @@ interface OptionsSwitchProps {
    * dropped. Point this at the label instead.
    */
   "aria-labelledby"?: string;
+  /** Id of a line that explains the switch, such as why its options are disabled. */
+  "aria-describedby"?: string;
   /**
    * `active` prints the label on the selected option only; the others show just their icon and
    * carry the label as their accessible name and tooltip. For a row of five chart types, four
@@ -32,6 +34,7 @@ export const OptionsSwitch = ({
   currentOption,
   handleOptionChange,
   "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
   labelDisplay = "always",
 }: Readonly<OptionsSwitchProps>) => {
   /**
@@ -103,6 +106,7 @@ export const OptionsSwitch = ({
     <fieldset
       ref={containerRef}
       aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
       className="relative flex w-full min-w-0 items-center justify-between rounded-md border bg-white p-1">
       <div
         className={cn(

@@ -13,14 +13,14 @@ const byMonth: TChartQuery = {
 const columns = [{ id: "when", type: "field", field: COLLECTED_AT }];
 
 describe("switchQueryShape", () => {
-  test("a table starts with the chart's filters and date range, and no columns to run yet", () => {
+  test("a table starts with the chart's filters and date range, and when each response came in", () => {
     expect(switchQueryShape({ query: byMonth, remembered: undefined, to: "responseTable" })).toEqual({
       query: {
-        columns: [],
+        columns: [{ id: "column-1", type: "field", field: COLLECTED_AT }],
         filters,
         timeDimensions: [{ dimension: COLLECTED_AT, dateRange: "This year" }],
       },
-      canRun: false,
+      canRun: true,
     });
   });
 

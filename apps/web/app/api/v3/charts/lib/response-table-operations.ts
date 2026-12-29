@@ -1,10 +1,11 @@
 import "server-only";
-import type { TChartQuery, TCubeFilter } from "@formbricks/types/analysis";
+import type { TChartConfig, TChartQuery, TCubeFilter } from "@formbricks/types/analysis";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { problemUnauthorized, successResponse } from "@/app/api/v3/lib/response";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { CubeQueryError, executeTenantScopedQuery } from "@/modules/ee/analysis/api/lib/cube-client";
 import type { TCubeQuerySource } from "@/modules/ee/analysis/api/lib/cube-config";
+import { resolveChartDisplay } from "@/modules/ee/analysis/charts/lib/chart-display";
 import {
   type TDashboardDateFilter,
   applyDashboardDateFilter,
@@ -74,9 +75,6 @@ const holdPageSlot: TWholeResponseTable["holdSlot"] = async (context, query) => 
   return held.value;
 };
 
-/** A table's data as this read hands it over: a whole table that was cut also says how many responses match. */
-type TReadTableData = TV3ChartData & { table?: { totalResponses?: number } };
-
 /** The paging a data route's query asks for; the operation checks it (422). */
 export const responseTablePagingOf = (query: {
   sortColumn?: string;
@@ -121,7 +119,16 @@ const toResponseTableData = (
     dataset,
     offset,
     timeZone,
-  }: { datasetId: string; dataset: TDatasetChartFields | undefined; offset: number; timeZone: string }
+    showEmptyResponses,
+    totalResponses,
+  }: {
+    datasetId: string;
+    dataset: TDatasetChartFields | undefined;
+    offset: number;
+    timeZone: string;
+    showEmptyResponses: boolean;
+    totalResponses?: number;
+  }
 ): TV3ChartData => ({
   rows,
   optionLabels: {},
@@ -132,14 +139,18 @@ const toResponseTableData = (
     columns: describeColumns(query.columns, dataset),
     sort: query.sort ?? null,
     rowIds: rowIds.map((id) => toRowId(datasetId, id)),
-    nextCursor: hasMore ? encodeResponseTableCursor(offset + rows.length, query) : null,
+    nextCursor: hasMore
+      ? encodeResponseTableCursor(offset + rows.length, { ...query, showEmptyResponses })
+      : null,
+    ...(totalResponses === undefined ? {} : { totalResponses }),
     timeZone,
   },
 });
 
 const checkPaging = (
   paging: TResponseTablePaging,
-  query: TResponseTableQuery
+  query: TResponseTableQuery,
+  showEmptyResponses: boolean
 ):
   | { ok: true; sort: TResponseTableSort | undefined; offset: number }
   | { ok: false; issues: TChartQueryIssue[] } => {
@@ -156,7 +167,9 @@ const checkPaging = (
   }
   const sort = requested?.sort ?? query.sort;
   const offset =
-    paging.cursor === undefined ? 0 : decodeResponseTableCursor(paging.cursor, { ...query, sort });
+    paging.cursor === undefined
+      ? 0
+      : decodeResponseTableCursor(paging.cursor, { ...query, sort, showEmptyResponses });
   if (offset === null) {
     return {
       ok: false,
@@ -172,6 +185,10 @@ const checkPaging = (
   return { ok: true, sort, offset };
 };
 
+/** The option every grouped chart has for its records without a value, here for responses without an answer. */
+const showsEmptyResponses = (config: TChartConfig | undefined): boolean =>
+  resolveChartDisplay(config).showEmptyValues;
+
 const PAGING_NOT_VALID = "The sort or the cursor is not valid";
 
 /** A table read no response can match, such as under a filter on a field its dataset lacks: headings, no rows. */
@@ -179,6 +196,7 @@ export const answerEmptyResponseTable = async ({
   access,
   datasetId,
   query,
+  config,
   dateRange,
   paging,
   context,
@@ -188,6 +206,7 @@ export const answerEmptyResponseTable = async ({
   access: V3WorkspaceContext;
   datasetId: string;
   query: TResponseTableQuery;
+  config: TChartConfig;
   /** The requested date range, read: no answer differs by it, but one that is not valid is refused as anywhere. */
   dateRange: ReturnType<typeof parseRequestedDateRange>;
   paging: TResponseTablePaging;
@@ -196,13 +215,14 @@ export const answerEmptyResponseTable = async ({
   respond: (data: TV3ChartData) => object;
 }): Promise<Response> => {
   if (!dateRange.ok) return refuseChartQuery(dateRange.issues, context, "The date range is not valid");
-  const page = checkPaging(paging, query);
+  const showEmptyResponses = showsEmptyResponses(config);
+  const page = checkPaging(paging, query, showEmptyResponses);
   if (!page.ok) return refuseChartQuery(page.issues, context, PAGING_NOT_VALID);
   const dataset = await loadDatasetChartFields(context.authentication, access, datasetId, query);
   const data = toResponseTableData(
     { ...query, ...(page.sort ? { sort: page.sort } : {}) },
     { rows: [], rowIds: [], hasMore: false },
-    { datasetId, dataset, offset: 0, timeZone }
+    { datasetId, dataset, offset: 0, timeZone, showEmptyResponses, totalResponses: 0 }
   );
   return successResponse(respond(data), { requestId: context.requestId });
 };
@@ -228,6 +248,7 @@ export const runV3ResponseTable = async ({
   datasetId,
   dataset,
   query,
+  config,
   dateFilter,
   source,
   context,
@@ -241,13 +262,15 @@ export const runV3ResponseTable = async ({
   datasetId: string;
   dataset: TDatasetChartFields | undefined;
   query: unknown;
+  /** The chart's display settings: `showEmptyValues` lists the responses without an answer too. */
+  config: TChartConfig | undefined;
   dateFilter: TDashboardDateFilter | null;
   source: TCubeQuerySource;
   context: TV3ChartOperationContext;
   extraFilters: readonly TCubeFilter[];
   paging?: TResponseTablePaging;
   whole?: TWholeResponseTable;
-  respond: (data: TReadTableData) => object;
+  respond: (data: TV3ChartData) => object;
   viewerAccess?: { claim: TCubeViewerAccessClaim; embeddedKeys: readonly string[] };
 }): Promise<Response> => {
   const validated = validateResponseTableQuery(query, { legacyDateRanges: true, dataset });
@@ -260,7 +283,8 @@ export const runV3ResponseTable = async ({
   if (!actor) return problemUnauthorized(context.requestId, "Not authenticated", context.instance);
 
   const narrowed = narrowTable(validated.query, picks.filters, dateFilter);
-  const page = checkPaging(paging, narrowed);
+  const showEmptyResponses = showsEmptyResponses(config);
+  const page = checkPaging(paging, narrowed, showEmptyResponses);
   if (!page.ok) return refuseChartQuery(page.issues, context, PAGING_NOT_VALID);
   const runnable: TResponseTableQuery = { ...narrowed, ...(page.sort ? { sort: page.sort } : {}) };
   const timeZone = await getOrganizationReportingTimeZone(access.organizationId);
@@ -287,6 +311,7 @@ export const runV3ResponseTable = async ({
       offset: page.offset,
       limit: whole?.maxResponses ?? RESPONSE_TABLE_PAGE_SIZE,
       embeddedKeys: embeddedKeysOf(dataset),
+      showEmptyResponses,
       run: runOne,
     });
     const data = toResponseTableData(runnable, table, {
@@ -294,13 +319,16 @@ export const runV3ResponseTable = async ({
       dataset,
       offset: page.offset,
       timeZone,
+      showEmptyResponses,
+      // Counted once: a page read on from a cursor belongs to a table whose first page said it.
+      ...(page.offset === 0
+        ? {
+            totalResponses: table.hasMore
+              ? await countResponses(runnable, showEmptyResponses, runOne)
+              : table.rows.length,
+          }
+        : {}),
     });
-    if (whole && data.table && table.hasMore) {
-      const totalResponses = await countResponses(runnable, runOne);
-      return successResponse(respond({ ...data, table: { ...data.table, totalResponses } }), {
-        requestId: context.requestId,
-      });
-    }
     return successResponse(respond(data), { requestId: context.requestId });
   } catch (error) {
     if (error instanceof CubeQueryError) return cubeFailure(error, context);

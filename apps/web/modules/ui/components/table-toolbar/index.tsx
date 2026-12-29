@@ -19,7 +19,7 @@ import type {
 } from "./lib/types";
 
 export type { TTableColumnSetting, TTableToggleSetting } from "./components/table-settings-popover";
-export { ListTable } from "./components/list-table";
+export { ListTable, type TListTableColumnMeta } from "./components/list-table";
 export { TableNoMatch } from "./components/table-no-match";
 export type {
   TFilterOption,

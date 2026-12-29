@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cn } from "@/modules/ui/lib/utils";
 
 /**
@@ -10,10 +11,16 @@ import { cn } from "@/modules/ui/lib/utils";
 export const ChartEmptyState = ({
   message,
   fitContainer = false,
-}: Readonly<{ message: string; fitContainer?: boolean }>) => (
+  action,
+}: Readonly<{
+  message: string;
+  fitContainer?: boolean;
+  /** Where to change it, such as a link, under the message. */
+  action?: ReactNode;
+}>) => (
   <div
     className={cn(
-      "text-muted-foreground flex h-full items-center justify-center px-4 text-center",
+      "text-muted-foreground flex h-full flex-col items-center justify-center px-4 text-center",
       fitContainer ? "min-h-0 overflow-hidden px-2 text-xs" : "min-h-64"
     )}>
     <span
@@ -21,5 +28,6 @@ export const ChartEmptyState = ({
       title={fitContainer ? message : undefined}>
       {message}
     </span>
+    {action}
   </div>
 );

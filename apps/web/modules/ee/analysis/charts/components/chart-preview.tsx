@@ -10,6 +10,7 @@ import { ChartErrorBoundary } from "@/modules/ee/analysis/charts/components/char
 import { ChartRenderer } from "@/modules/ee/analysis/charts/components/chart-renderer";
 import { DataViewer } from "@/modules/ee/analysis/charts/components/data-viewer";
 import { ResponseTablePreview } from "@/modules/ee/analysis/charts/components/response-table-preview";
+import { resolveChartDisplay } from "@/modules/ee/analysis/charts/lib/chart-display";
 import { isChartResultEmpty } from "@/modules/ee/analysis/charts/lib/chart-emptiness";
 import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import { AnalyticsResponse } from "@/modules/ee/analysis/types/analysis";
@@ -111,6 +112,7 @@ export function ChartPreview({
           workspaceId={workspaceId}
           feedbackDirectoryId={feedbackDirectoryId}
           rows={data}
+          showEmptyResponses={resolveChartDisplay(config).showEmptyValues}
           {...responseTable}
         />
       );

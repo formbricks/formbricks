@@ -6,14 +6,14 @@ const change = (measure: string, current: number, earlier: number) =>
 
 describe("getComparisonChange", () => {
   test.each([
-    ["npsScore", 25, 15, "up", "good", "+10"],
-    ["npsScore", 25, 35, "down", "bad", "−10"],
-    ["csatScore", 50, 60, "down", "bad", "−10"],
-    ["npsPromoterPercent", 50, 45, "up", "good", "+5"],
-    ["npsDetractorPercent", 25, 30, "down", "good", "−5"],
-    ["csatDissatisfiedPercent", 30, 20, "up", "bad", "+10"],
-    ["npsPassivePercent", 20, 30, "down", "neutral", "−10"],
-    ["csatNeutralPercent", 30, 20, "up", "neutral", "+10"],
+    ["npsScore", 25, 15, "up", "good", "10"],
+    ["npsScore", 25, 35, "down", "bad", "10"],
+    ["csatScore", 50, 60, "down", "bad", "10"],
+    ["npsPromoterPercent", 50, 45, "up", "good", "5"],
+    ["npsDetractorPercent", 25, 30, "down", "good", "5"],
+    ["csatDissatisfiedPercent", 30, 20, "up", "bad", "10"],
+    ["npsPassivePercent", 20, 30, "down", "neutral", "10"],
+    ["csatNeutralPercent", 30, 20, "up", "neutral", "10"],
   ])("%s from %d now to %d before", (measure, current, earlier, direction, tone, amount) => {
     expect(change(measure, current, earlier)).toEqual({ direction, tone, amount, isPoints: true });
   });
@@ -22,17 +22,17 @@ describe("getComparisonChange", () => {
     expect(change("cesAverage", 5.2, 4.9)).toEqual({
       direction: "up",
       tone: "neutral",
-      amount: "+0.3",
+      amount: "0.3",
       isPoints: false,
     });
-    expect(change("count", 1200, 200)).toMatchObject({ tone: "neutral", amount: "+1,000", isPoints: false });
+    expect(change("count", 1200, 200)).toMatchObject({ tone: "neutral", amount: "1,000", isPoints: false });
   });
 
   test("reads a change that rounds away as no change", () => {
     expect(change("npsScore", 11.4, 11.3)).toEqual({
       direction: "none",
       tone: "neutral",
-      amount: "±0",
+      amount: "0",
       isPoints: true,
     });
   });
@@ -61,6 +61,6 @@ describe("formatPeriod", () => {
 test("takes the change between the values as printed, so 50 and 50 is no change", () => {
   expect(getComparisonChange("FeedbackRecords.npsScore", 50.4, 49.6, "en-US")).toMatchObject({
     direction: "none",
-    amount: "±0",
+    amount: "0",
   });
 });

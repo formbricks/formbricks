@@ -70,7 +70,8 @@ properties:
     type: boolean
     description: >-
       Charts with a grouping. Shows records that have no value for a grouping (including "Not enriched"
-      sentiment and "Unspecified" language) as their own group. Default false: those records are left out.
+      sentiment and "Unspecified" language) as their own group. Default false: those records are left out. On a Response table, lists the
+      responses that answer none of its questions too.
   showGrid:
     type: boolean
   showValues:

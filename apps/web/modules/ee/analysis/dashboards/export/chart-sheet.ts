@@ -3,7 +3,9 @@ import type { TXlsxCell } from "@/lib/analysis-export/xlsx-writer";
 import { getInstantOfWallClock } from "@/lib/date-ranges";
 import { formatDateTimeForDisplay, formatStoredDateValue } from "@/lib/utils/datetime";
 import { computeBigNumberValue } from "@/modules/ee/analysis/charts/lib/big-number";
+import { resolveChartDisplay, supportsEmptyValues } from "@/modules/ee/analysis/charts/lib/chart-display";
 import { isChartResultEmpty } from "@/modules/ee/analysis/charts/lib/chart-emptiness";
+import { isEmptyGroupValue } from "@/modules/ee/analysis/charts/lib/chart-series";
 import { formatPeriod } from "@/modules/ee/analysis/charts/lib/comparison-change";
 import { getChartDimensionValueLabel } from "@/modules/ee/analysis/charts/lib/dimension-value-label";
 import {
@@ -33,6 +35,7 @@ import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
 import { dateRangeText } from "./date-range-text";
 import type { TExportChart, TExportChartData, TExportContext, TExportSheet } from "./types";
 
+type TChartOnDashboard = Pick<TExportChart, "type" | "config">;
 type TTable = Pick<TExportSheet, "header" | "rows"> & { notes?: string[] };
 
 /** A number as it is, for what names a group; null for a missing one. */
@@ -99,8 +102,21 @@ const dimensionCell = (
   return String(value);
 };
 
-/** Any chart that is one query: its groups and measures, a row per group, as its data view lists them. */
-const groupedTable = (data: TExportChartData, context: TExportContext): TTable => {
+/** The grouping that is empty in a row the chart leaves out for it ("Show empty values" is off). */
+const getHiddenGroupKey = (
+  row: TChartDataRow,
+  { type, config }: TChartOnDashboard,
+  query: TChartQuery
+): string | undefined =>
+  supportsEmptyValues(type) && !resolveChartDisplay(config).showEmptyValues
+    ? query.dimensions?.find((key) => isEmptyGroupValue(row[key]))
+    : undefined;
+
+/**
+ * Any chart that is one query: its groups and measures, a row per group, as its data view lists them. A
+ * group the dashboard hides keeps its row, marked, so the file and the screen can be told apart.
+ */
+const groupedTable = (chart: TChartOnDashboard, data: TExportChartData, context: TExportContext): TTable => {
   const query = data.query as TChartQuery;
   const measures = new Set(query.measures ?? []);
   const columns = [...new Set(data.rows.flatMap((row) => Object.keys(row)))].filter(
@@ -120,7 +136,14 @@ const groupedTable = (data: TExportChartData, context: TExportContext): TTable =
         ? measureHeader(key, context, data.memberLabels)
         : formatCubeColumnHeader(key, context.t, data.memberLabels)
     ),
-    rows: data.rows.map((row) => columns.map((key) => toCell(key, row))),
+    rows: data.rows.map((row) => {
+      const hiddenKey = getHiddenGroupKey(row, chart, query);
+      return columns.map((key) =>
+        key === hiddenKey
+          ? context.t("workspace.analysis.dashboards.export_group_not_shown", { group: toCell(key, row) })
+          : toCell(key, row)
+      );
+    }),
   };
 };
 
@@ -154,13 +177,14 @@ const bigNumberTable = (data: TExportChartData, context: TExportContext): TTable
 };
 
 const keyDriversTable = (
+  chart: TChartOnDashboard,
   drivers: NonNullable<TExportChartData["keyDrivers"]>,
   data: TExportChartData,
   context: TExportContext
 ): TTable => {
   const { t, locale } = context;
   const read = readKeyDriversQuery(data.query);
-  if (!read) return groupedTable(data, context);
+  if (!read) return groupedTable(chart, data, context);
   const { family, answers } = DRIVER_SCORES[read.score];
   const isSubtopic = isSubtopicDimensionId(read.dimension);
   const { footer, empty } = getKeyDriversTexts(t, {
@@ -169,7 +193,7 @@ const keyDriversTable = (
     count: drivers.minimumAnswers,
   });
   if (data.rows.length === 0) {
-    const reason = getKeyDriversEmptyReason(t, { empty }, drivers.mentionedByAll);
+    const reason = getKeyDriversEmptyReason(t, { empty }, drivers);
     return { header: [], rows: [], notes: [reason] };
   }
   const ignored = [...new Set(drivers.ignoredFilters.map(({ label }) => context.fieldLabel(label)))];
@@ -242,9 +266,9 @@ const responseTable = (
   };
 };
 
-const toTable = (type: TExportChart["type"], data: TExportChartData, context: TExportContext): TTable => {
+const toTable = (chart: TChartOnDashboard, data: TExportChartData, context: TExportContext): TTable => {
   // An empty Key drivers chart says why.
-  if (data.keyDrivers) return keyDriversTable(data.keyDrivers, data, context);
+  if (data.keyDrivers) return keyDriversTable(chart, data.keyDrivers, data, context);
   // A Big number without an answer still has the earlier value it is compared with.
   const hasEarlierValue = (data.comparison?.earlierValue ?? null) !== null;
   const isEmpty = data.table
@@ -254,7 +278,7 @@ const toTable = (type: TExportChart["type"], data: TExportChartData, context: TE
     return { header: [], rows: [], notes: [context.t("workspace.analysis.charts.no_data_available")] };
   }
   if (data.table) return responseTable(data.table, data, context);
-  return type === "big_number" ? bigNumberTable(data, context) : groupedTable(data, context);
+  return chart.type === "big_number" ? bigNumberTable(data, context) : groupedTable(chart, data, context);
 };
 
 const leftOutText = (reason: "size" | "time", t: TExportContext["t"]): string =>
@@ -269,7 +293,7 @@ const chartDateRange = (query: TExportChartData["query"]) =>
 
 /** A chart's sheet: its name, pages and dates above its table, or why it has none. */
 export const buildChartSheet = (
-  { name, type, pages, result }: TExportChart,
+  { name, type, config, pages, result }: TExportChart,
   context: TExportContext
 ): TExportSheet => {
   const { t, locale } = context;
@@ -303,6 +327,6 @@ export const buildChartSheet = (
   const dates = t("workspace.analysis.dashboards.export_date_range", {
     dates: dateRangeText(chartDateRange(data.query), context),
   });
-  const { header, rows, notes = [] } = toTable(type, data, context);
+  const { header, rows, notes = [] } = toTable({ type, config }, data, context);
   return { name, intro: [...about, dates, ...notes], header, rows };
 };

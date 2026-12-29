@@ -1,13 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import {
-  baseProps,
-  mockCreateChart,
-  mockRouterPush,
-  renderHook,
-  useChartDialog,
-} from "./__mocks__/use-chart-dialog-setup";
+import { baseProps, mockRouterPush, renderHook, useChartDialog } from "./__mocks__/use-chart-dialog-setup";
 import { act } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TChartQuery } from "@formbricks/types/analysis";
@@ -26,18 +20,13 @@ describe("switching between a Response table and the other chart types", () => {
     vi.clearAllMocks();
   });
 
-  test("the table takes the filters along, and the chart comes back as it was", async () => {
-    mockCreateChart.mockResolvedValue({ id: "new" });
+  test("the table takes the filters along, and the chart comes back as it was", () => {
     const { result } = renderHook(() => useChartDialog(baseProps));
     act(() => result.current.handleChartGenerated({ query: count, chartType: "bar", data: [] }));
 
     act(() => result.current.handleChartTypeChange("response_table"));
-    // Without a column there is nothing to run, so nothing spins and nothing can be saved yet.
-    expect(result.current.chartData).toBeNull();
-    expect(result.current.initialQuery).toEqual({ columns: [], filters });
-    act(() => result.current.setChartName("Comments"));
-    await act(async () => result.current.handleSaveChart());
-    expect(mockCreateChart).not.toHaveBeenCalled();
+    // A new table starts with when each response came in, so it has something to run at once.
+    expect(result.current.chartData).toEqual({ query: { columns, filters }, chartType: "response_table" });
 
     const table = { columns, filters } as TChartQuery;
     act(() => result.current.handleChartGenerated({ query: table, chartType: "response_table", data: [] }));

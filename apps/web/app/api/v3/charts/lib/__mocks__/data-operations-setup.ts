@@ -23,6 +23,7 @@ vi.mock("@/app/api/v3/lib/dashboards-access", () => ({
   refuseUnlessFeedbackDatasetAccess: vi.fn(),
 }));
 vi.mock("../dataset-fields", () => ({ loadDatasetChartFields: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("@/modules/ee/analysis/lib/dataset-topics", () => ({ getDatasetTopics: vi.fn() }));
 vi.mock("../access", () => ({ loadAuthorizedChart: vi.fn() }));
 vi.mock("@/modules/ee/analysis/lib/run-chart-query", () => ({ runChartQuery: vi.fn() }));
 vi.mock("@/lib/organization/service", () => ({

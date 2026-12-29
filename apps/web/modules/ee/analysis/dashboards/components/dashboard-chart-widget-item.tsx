@@ -22,12 +22,14 @@ const MemoizedWidgetContent = memo(function WidgetContent({
   filters,
   filterFieldLabel,
   view,
+  canGenerateTopics,
 }: Readonly<{
   widget: TDashboardChartWidget;
   dateRange: TChartDateRangeInput | null;
   filters: readonly TDashboardFilterState[];
   filterFieldLabel: (field: string) => string;
   view: TWidgetView;
+  canGenerateTopics: boolean;
 }>) {
   return (
     <DashboardWidgetData
@@ -43,6 +45,7 @@ const MemoizedWidgetContent = memo(function WidgetContent({
       config={widget.chart.config}
       query={widget.chart.query}
       view={view}
+      canGenerateTopics={canGenerateTopics}
     />
   );
 });
@@ -86,12 +89,15 @@ export const DashboardChartWidgetItem = memo(function WidgetItem({
     [widget.id]
   );
 
+  const hasOneView =
+    isResponseTableQuery(widget.chart.query) || resolveChartType(widget.chart.type) === "big_number";
+
   return (
     <DashboardWidget
       title={title}
       isEditing={isEditing}
-      // A Response table is its own data; there is no other view to switch to.
-      view={isResponseTableQuery(widget.chart.query) ? undefined : view}
+      // A Response table is its own data and a Big number a single one: no other view to switch to.
+      view={hasOneView ? undefined : view}
       onViewChange={handleViewChange}
       onEdit={onEdit}
       onDuplicate={onDuplicate}
@@ -103,6 +109,7 @@ export const DashboardChartWidgetItem = memo(function WidgetItem({
         filters={filters}
         filterFieldLabel={filterFieldLabel}
         view={view}
+        canGenerateTopics={Boolean(onEdit)}
       />
     </DashboardWidget>
   );

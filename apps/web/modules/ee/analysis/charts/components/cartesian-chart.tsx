@@ -67,7 +67,7 @@ export interface CartesianChartProps {
   categoryPick?: TTopicPickField;
   /** The series are Topics a click filters by, so their legend entries are buttons. */
   seriesPick?: TTopicPickSeries;
-  /** Response base column on each row; the tooltip prints it as "n = …" for the hovered point. */
+  /** Response base column on each row; the tooltip prints it as "N records" for the hovered point. */
   responseBaseKey?: string;
   /** True for point-scale charts (line/area) where the first/last categories sit on the plot
    * boundary. Anchors the edge x-axis labels inward so they aren't clipped by the plot edge.

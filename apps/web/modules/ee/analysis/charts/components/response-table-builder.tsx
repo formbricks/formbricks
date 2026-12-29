@@ -20,7 +20,15 @@ import {
 } from "@/modules/ee/analysis/charts/lib/response-table-builder";
 
 /** The rail of a Response table: its columns, then the filters and date range every chart has. */
-export function ResponseTableBuilder(props: Readonly<ChartBuilderFormProps>) {
+export function ResponseTableBuilder({
+  showEmptyResponses,
+  ...props
+}: Readonly<
+  ChartBuilderFormProps & {
+    /** Lists the responses that answer none of the table's questions too; set under the preview. */
+    showEmptyResponses: boolean;
+  }
+>) {
   const { workspaceId, feedbackDirectoryId, initialQuery } = props;
   const [state, setState] = useState(() => parseResponseTableState(initialQuery));
   const datasetFields = useDatasetChartFields(workspaceId, feedbackDirectoryId);
@@ -31,6 +39,7 @@ export function ResponseTableBuilder(props: Readonly<ChartBuilderFormProps>) {
   useChartAutoRun({
     ...props,
     currentQuery,
+    config: { showEmptyValues: showEmptyResponses },
     isComplete: isResponseTableStateComplete(state),
     toComparableJson: toResponseTableQueryJson,
     toAdoptedJson: toResponseTableQueryJson,

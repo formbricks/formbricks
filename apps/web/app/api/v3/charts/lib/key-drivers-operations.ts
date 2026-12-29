@@ -4,6 +4,7 @@ import type {
   TDashboardFilter,
   TDashboardFilterPicks,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
+import { getDatasetTopics } from "@/modules/ee/analysis/lib/dataset-topics";
 import { computeKeyDrivers } from "@/modules/ee/analysis/lib/key-drivers/impact";
 import {
   DEFAULT_MINIMUM_ANSWERS,
@@ -48,9 +49,14 @@ export const readKeyDrivers = async (
     byTopic: byTopic.rows,
     minimumAnswers,
   });
+  // Only an empty chart has to say why, so only it asks Hub whether there is anything to compare at all.
+  const isUnexplained = result.rows.length === 0 && result.mentionedByAll.length === 0;
+  const topics = isUnexplained ? await getDatasetTopics(run) : undefined;
   return {
     rows: result.rows,
     keyDrivers: {
+      hasTopics:
+        topics?.status === "active" ? topics.labels.topics.length > 0 : topics?.status !== "inactive",
       minimumAnswers,
       score: result.score,
       answers: result.answers,

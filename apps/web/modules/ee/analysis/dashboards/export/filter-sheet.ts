@@ -44,7 +44,7 @@ const splitRequested = ({ open, requested }: Pick<TExportedFilters, "open" | "re
       ({ field, operator }) => field === filter.field && operator === filter.operator
     );
     const [picked] = index === -1 ? [] : own.splice(index, 1);
-    return { ...filter, values: picked?.values ?? [] };
+    return { ...filter, values: picked?.values ?? [], defaultValues: filter.values };
   });
   return { pinned, own };
 };
@@ -84,6 +84,19 @@ export const buildFilterSheet = (
     return [label, value || null, setBy];
   };
 
+  // A file read without a pick for an Open filter has other numbers than the app opens on: it says so.
+  const toPinnedRows = (filter: (typeof pinned)[number]): TXlsxCell[][] => {
+    const row = toRow(filter, t("workspace.analysis.dashboards.export_set_by_pinned"), getOpenChipParts);
+    if (filter.values.length > 0 || filter.defaultValues.length === 0) return [row];
+    const { value } = getOpenChipParts(
+      toOpenToolbarFilter(filter, filter.defaultValues),
+      toOpenFilterProperty(filter, properties),
+      t,
+      locale
+    );
+    return [row, [null, t("workspace.analysis.dashboards.export_default_not_applied", { value }), null]];
+  };
+
   return {
     name: t("workspace.analysis.dashboards.export_filters"),
     intro: [
@@ -117,9 +130,7 @@ export const buildFilterSheet = (
       ...filters.locked.map((filter) =>
         toRow(filter, t("workspace.analysis.dashboards.export_set_by_locked"))
       ),
-      ...pinned.map((filter) =>
-        toRow(filter, t("workspace.analysis.dashboards.export_set_by_pinned"), getOpenChipParts)
-      ),
+      ...pinned.flatMap(toPinnedRows),
       ...own.map((filter) => toRow(filter, t("workspace.analysis.dashboards.export_set_by_you"))),
     ],
   };

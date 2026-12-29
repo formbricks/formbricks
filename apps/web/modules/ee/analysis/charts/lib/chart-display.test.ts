@@ -51,41 +51,36 @@ describe("supportsBarOrientation", () => {
 
 describe("sanitizeChartDisplay", () => {
   test("keeps the orientation on a bar chart", () => {
-    expect(sanitizeChartDisplay({ barOrientation: "horizontal" }, "bar", undefined)).toEqual({
+    expect(sanitizeChartDisplay({ barOrientation: "horizontal" }, "bar")).toEqual({
       barOrientation: "horizontal",
     });
   });
 
   test("drops the orientation for chart types that cannot use it", () => {
-    expect(sanitizeChartDisplay({ barOrientation: "horizontal" }, "pie", undefined)).toEqual({});
+    expect(sanitizeChartDisplay({ barOrientation: "horizontal" }, "pie")).toEqual({});
   });
 
   test("preserves unrelated config fields", () => {
-    expect(
-      sanitizeChartDisplay({ xAxisLabel: "Question", barOrientation: "horizontal" }, "area", undefined)
-    ).toEqual({
+    expect(sanitizeChartDisplay({ xAxisLabel: "Question", barOrientation: "horizontal" }, "area")).toEqual({
       xAxisLabel: "Question",
     });
   });
 
   test("returns an empty config when nothing is set", () => {
-    expect(sanitizeChartDisplay(undefined, "bar", undefined)).toEqual({});
-    expect(sanitizeChartDisplay({}, "bar", undefined)).toEqual({});
+    expect(sanitizeChartDisplay(undefined, "bar")).toEqual({});
+    expect(sanitizeChartDisplay({}, "bar")).toEqual({});
   });
 });
 
 describe("a Big number's comparison", () => {
   const config = { compareWith: "previousPeriod" as const };
-  const query = (dateRange?: string) => ({
-    measures: ["FeedbackRecords.npsScore"],
-    timeDimensions: [{ dimension: "FeedbackRecords.collectedAt", ...(dateRange ? { dateRange } : {}) }],
+
+  test("is kept, date range or not, since the dashboard's range can make it compare", () => {
+    expect(sanitizeChartDisplay(config, "big_number")).toEqual(config);
   });
 
-  test("is kept with a date range, and dropped once the range is removed", () => {
-    expect(sanitizeChartDisplay(config, "big_number", query("this month"))).toEqual(config);
-    expect(sanitizeChartDisplay(config, "big_number", query())).toEqual({});
-    expect(sanitizeChartDisplay(config, "big_number", undefined)).toEqual({});
-    expect(sanitizeChartDisplay(config, "bar", query("this month"))).toEqual({});
+  test("goes with the chart type", () => {
+    expect(sanitizeChartDisplay(config, "bar")).toEqual({});
   });
 });
 
@@ -106,29 +101,25 @@ describe("pie display", () => {
   });
 
   test("keeps the setting for a pie and drops it for anything else", () => {
-    expect(sanitizeChartDisplay({ pieDisplay: "breakdown" }, "pie", undefined)).toEqual({
+    expect(sanitizeChartDisplay({ pieDisplay: "breakdown" }, "pie")).toEqual({
       pieDisplay: "breakdown",
     });
     // Switching a breakdown pie to a bar chart must not leave the setting behind to surprise
     // whoever switches it back.
-    expect(sanitizeChartDisplay({ pieDisplay: "breakdown" }, "bar", undefined)).toEqual({});
+    expect(sanitizeChartDisplay({ pieDisplay: "breakdown" }, "bar")).toEqual({});
   });
 
   test("each chart type keeps only its own setting", () => {
-    expect(
-      sanitizeChartDisplay({ barOrientation: "horizontal", pieDisplay: "breakdown" }, "pie", undefined)
-    ).toEqual({
+    expect(sanitizeChartDisplay({ barOrientation: "horizontal", pieDisplay: "breakdown" }, "pie")).toEqual({
       pieDisplay: "breakdown",
     });
-    expect(
-      sanitizeChartDisplay({ barOrientation: "horizontal", pieDisplay: "breakdown" }, "bar", undefined)
-    ).toEqual({
+    expect(sanitizeChartDisplay({ barOrientation: "horizontal", pieDisplay: "breakdown" }, "bar")).toEqual({
       barOrientation: "horizontal",
     });
   });
 
   test("preserves unrelated config either way", () => {
-    expect(sanitizeChartDisplay({ pieDisplay: "breakdown", showLegend: true }, "pie", undefined)).toEqual({
+    expect(sanitizeChartDisplay({ pieDisplay: "breakdown", showLegend: true }, "pie")).toEqual({
       pieDisplay: "breakdown",
       showLegend: true,
     });
@@ -154,25 +145,21 @@ describe("area display", () => {
   });
 
   test("keeps the setting for an area chart and drops it for anything else", () => {
-    expect(sanitizeChartDisplay({ areaDisplay: "line" }, "area", undefined)).toEqual({ areaDisplay: "line" });
-    expect(sanitizeChartDisplay({ areaDisplay: "line" }, "bar", undefined)).toEqual({});
+    expect(sanitizeChartDisplay({ areaDisplay: "line" }, "area")).toEqual({ areaDisplay: "line" });
+    expect(sanitizeChartDisplay({ areaDisplay: "line" }, "bar")).toEqual({});
   });
 
   test("each chart type keeps only its own setting", () => {
-    expect(
-      sanitizeChartDisplay({ areaDisplay: "line", barOrientation: "horizontal" }, "area", undefined)
-    ).toEqual({
+    expect(sanitizeChartDisplay({ areaDisplay: "line", barOrientation: "horizontal" }, "area")).toEqual({
       areaDisplay: "line",
     });
-    expect(
-      sanitizeChartDisplay({ areaDisplay: "line", barOrientation: "horizontal" }, "bar", undefined)
-    ).toEqual({
+    expect(sanitizeChartDisplay({ areaDisplay: "line", barOrientation: "horizontal" }, "bar")).toEqual({
       barOrientation: "horizontal",
     });
   });
 
   test("preserves unrelated config either way", () => {
-    expect(sanitizeChartDisplay({ areaDisplay: "line", showLegend: true }, "area", undefined)).toEqual({
+    expect(sanitizeChartDisplay({ areaDisplay: "line", showLegend: true }, "area")).toEqual({
       areaDisplay: "line",
       showLegend: true,
     });
@@ -212,8 +199,8 @@ describe("hasChartDisplaySettings", () => {
 
 test("keeps the minimum of a Key drivers chart, and drops it for any other type (ENG-8565)", () => {
   const config = { minimumAnswers: 50 };
-  expect(sanitizeChartDisplay(config, "key_drivers", undefined)).toEqual(config);
-  expect(sanitizeChartDisplay(config, "bar", undefined)).toEqual({});
+  expect(sanitizeChartDisplay(config, "key_drivers")).toEqual(config);
+  expect(sanitizeChartDisplay(config, "bar")).toEqual({});
 });
 
 test.each([
@@ -239,8 +226,8 @@ describe("matrix display", () => {
   });
 
   test("keeps its settings, including an explicit false, and drops them for any other type", () => {
-    expect(sanitizeChartDisplay(matrixConfig, "matrix", undefined)).toEqual(matrixConfig);
-    expect(sanitizeChartDisplay({ ...matrixConfig, showGrid: true }, "bar", undefined)).toEqual({
+    expect(sanitizeChartDisplay(matrixConfig, "matrix")).toEqual(matrixConfig);
+    expect(sanitizeChartDisplay({ ...matrixConfig, showGrid: true }, "bar")).toEqual({
       showGrid: true,
     });
   });

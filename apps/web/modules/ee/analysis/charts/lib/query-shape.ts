@@ -4,9 +4,10 @@ import {
   parseKeyDriversState,
 } from "@/modules/ee/analysis/charts/lib/key-drivers-builder";
 import {
-  type TResponseTableQuery,
-  isResponseTableQuery,
-} from "@/modules/ee/analysis/lib/response-table/query";
+  buildResponseTableQuery,
+  parseResponseTableState,
+} from "@/modules/ee/analysis/charts/lib/response-table-builder";
+import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 
 /**
@@ -24,11 +25,9 @@ export const getQueryShape = (chartType: TChartType): TQueryShape => {
 const hasContent = (query: TChartQuery): boolean =>
   isResponseTableQuery(query) ? query.columns.length > 0 : (query.measures?.length ?? 0) > 0;
 
-const EMPTY_TABLE: TResponseTableQuery = { columns: [] };
-
 /** What a shape starts from when it was not used before: what it can read of the query left behind. */
 const startShape = (query: TChartQuery | undefined, to: TQueryShape): TChartQuery => {
-  if (to === "responseTable") return EMPTY_TABLE;
+  if (to === "responseTable") return buildResponseTableQuery(parseResponseTableState(undefined));
   const readable = isResponseTableQuery(query) ? undefined : query;
   if (to === "cube") return readable ?? {};
   return buildKeyDriversQuery(parseKeyDriversState(readable));

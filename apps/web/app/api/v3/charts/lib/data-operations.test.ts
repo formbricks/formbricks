@@ -22,6 +22,7 @@ import { acquireInFlightSlot, releaseInFlightSlot } from "@/modules/core/rate-li
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { CubeQueryError } from "@/modules/ee/analysis/api/lib/cube-client";
 import { REQUESTED_DATE_RANGE_REASON } from "@/modules/ee/analysis/lib/chart-query-validator";
+import { getDatasetTopics } from "@/modules/ee/analysis/lib/dataset-topics";
 import { runChartQuery } from "@/modules/ee/analysis/lib/run-chart-query";
 import { getV3ChartData, previewV3Chart } from "./data-operations";
 import { loadDatasetChartFields } from "./dataset-fields";
@@ -240,6 +241,7 @@ describe("chart queries within budget", () => {
         expect(data.rows.map((row) => row[TOPIC])).toEqual(["Billing"]);
         expect(data.rows[0].impact).toBeCloseTo(-38.333, 2);
         expect(data.keyDrivers).toEqual({
+          hasTopics: true,
           minimumAnswers: 30,
           score: 20,
           answers: 100,
@@ -247,6 +249,19 @@ describe("chart queries within budget", () => {
           ignoredFilters: [],
           pickedTopics: [],
         });
+      });
+
+      test.each([
+        ["inactive", false],
+        ["unavailable", true],
+        ["active", true],
+      ] as const)("an empty chart says whether its dataset has topics: %s", async (status, hasTopics) => {
+        vi.mocked(getDatasetTopics).mockResolvedValueOnce(
+          status === "active" ? { status, labels: { topics: ["Billing"], subtopics: [] } } : { status }
+        );
+        const data = await dataOf(await drivers());
+        expect(data.rows).toEqual([]);
+        expect(data.keyDrivers?.hasTopics).toBe(hasTopics);
       });
 
       test("takes the chart's own minimum", async () => {

@@ -7,6 +7,7 @@ import type { TAIUnavailableReason } from "@/lib/ai/service";
 import { CreateChartChooserDialog } from "@/modules/ee/analysis/charts/components/create-chart-chooser-dialog";
 import { CreateChartDialog } from "@/modules/ee/analysis/charts/components/create-chart-dialog";
 import { CreateChartWithAIDialog } from "@/modules/ee/analysis/charts/components/create-chart-with-ai-dialog";
+import { useDatasetChartFields } from "@/modules/ee/analysis/charts/hooks/use-dataset-chart-fields";
 import {
   getChartPresetCopy,
   presetToAnalyticsResponse,
@@ -47,6 +48,9 @@ export function CreateChartButton({
   const [aiPrompt, setAiPrompt] = useState("");
   const { t } = useTranslation();
 
+  // What the starters name of the dataset. Read once the chooser is open, and cached for the builder.
+  const datasetFields = useDatasetChartFields(workspaceId, isChooserOpen ? directories[0]?.id : null);
+
   const buttonLabel = label ?? t("workspace.analysis.charts.new_chart");
 
   const openBuilder = (chart: AnalyticsResponse | null) => {
@@ -67,13 +71,19 @@ export function CreateChartButton({
         directoryName={directories[0]?.name}
         isAIAvailable={isAIAvailable}
         aiUnavailableReason={aiUnavailableReason}
+        isDatasetLoading={datasetFields.isLoading}
+        hasTopics={datasetFields.topicsStatus !== "inactive" && datasetFields.topicsStatus !== "forbidden"}
         onBlank={() => {
           setIsChooserOpen(false);
           openBuilder(null);
         }}
         onPreset={(presetId) => {
           setIsChooserOpen(false);
-          openBuilder(presetToAnalyticsResponse(presetId, getChartPresetCopy(t)[presetId].name));
+          const dataset = {
+            ...datasetFields,
+            commentLabel: t("workspace.analysis.charts.preset_comment_column"),
+          };
+          openBuilder(presetToAnalyticsResponse(presetId, dataset, getChartPresetCopy(t)[presetId].name));
         }}
         onDescribe={() => {
           setIsChooserOpen(false);

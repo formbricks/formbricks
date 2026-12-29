@@ -11,6 +11,16 @@ const cut = (text: string, max: number): string => {
   return result.trimEnd();
 };
 
+/** `text` in `max` units at most: cut after a whole word where there is one, and marked with "…". */
+const shorten = (text: string, max: number): string => {
+  if (text.length <= max) return text;
+  const start = cut(text, max - 1);
+  const lastSpace = start.lastIndexOf(" ");
+  const endsOnWord = text[start.length] === " ";
+  const words = endsOnWord || lastSpace <= 0 ? start : start.slice(0, lastSpace);
+  return `${words.replace(/[ ,;–-]+$/, "")}…`;
+};
+
 const isEdgeCharacter = (character: string | undefined): boolean => character === "'" || character === " ";
 
 /** `text` without the apostrophes and spaces at either end. */
@@ -22,13 +32,13 @@ const trimEdges = (text: string): string => {
   return text.slice(start, end);
 };
 
-/** Excel refuses `\ / ? * [ ] :` in a name, one that starts or ends with an apostrophe, and "History". */
+/** A name of any length. Excel refuses `\ / ? * [ ] :` in a name, one that starts or ends with an apostrophe, and "History". */
 const cleanSheetName = (name: string, fallback: string): string => {
   const readable = name
     // eslint-disable-next-line no-control-regex -- control characters cannot stand in a sheet name
     .replaceAll(/[\\/?*[\]:\u0000-\u001F]/g, " ")
     .replaceAll(/\s+/g, " ");
-  const cleaned = trimEdges(cut(trimEdges(readable), MAX_SHEET_NAME_LENGTH));
+  const cleaned = trimEdges(readable);
   if (cleaned === "") return fallback;
   return cleaned.toLowerCase() === "history" ? `${cleaned} 1` : cleaned;
 };
@@ -41,11 +51,11 @@ export const toSheetNames = (names: readonly string[], fallback: string): string
   const taken = new Set<string>();
   return names.map((name) => {
     const base = cleanSheetName(name, fallback);
-    let candidate = base;
+    let candidate = shorten(base, MAX_SHEET_NAME_LENGTH);
     let count = 2;
     while (taken.has(candidate.toLowerCase())) {
       const suffix = ` (${count})`;
-      candidate = `${cut(base, MAX_SHEET_NAME_LENGTH - suffix.length)}${suffix}`;
+      candidate = `${shorten(base, MAX_SHEET_NAME_LENGTH - suffix.length)}${suffix}`;
       count += 1;
     }
     taken.add(candidate.toLowerCase());

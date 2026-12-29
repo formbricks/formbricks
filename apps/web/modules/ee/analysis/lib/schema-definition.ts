@@ -605,7 +605,7 @@ export const getMeasureAxisDomain = (measureId: string): readonly [number, numbe
 /**
  * The one count that is the response base of every measure on a chart, or undefined when there is
  * none: a measure without a base (a generic count) or two measures with different bases (NPS next to
- * CSAT) would make a single "Based on N answers" line wrong for part of the chart.
+ * CSAT) would make a single "N records" line wrong for part of the chart.
  */
 export const getResponseBaseMeasureId = (measureIds: readonly string[]): string | undefined => {
   if (measureIds.length === 0) return undefined;

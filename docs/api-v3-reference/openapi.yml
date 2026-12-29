@@ -25371,7 +25371,7 @@ components:
     ResponseTableQuery:
       type: object
       description: |-
-        What a `response_table` chart shows: one row per response, with the columns named here (ADR 0121). It has its own shape because a chart query groups and counts, while a Response table lists responses. Filters and the date range choose the responses: a response is listed when one of its records matches, and its row then shows all of its columns, not only the matching cell.
+        What a `response_table` chart shows: one row per response, with the columns named here (ADR 0121). It has its own shape because a chart query groups and counts, while a Response table lists responses. Filters and the date range choose the responses: a response is listed when one of its records matches, and its row then shows all of its columns, not only the matching cell. A response that answers none of the table's questions is left out, unless the chart's config sets `showEmptyValues`; a table without an answer column lists every response.
 
         Refused with **422** (`invalid_params` names each problem): more than 15 columns, a repeated column id, a field that is not a Response table column, a question the Feedback Dataset does not have or of another answer type than its column, more than 25 questions in one column, a sort by a column that is not sortable, and every filter or date range a chart query would refuse.
       required:
@@ -25489,7 +25489,7 @@ components:
           description: Bar charts with several series of counts. Stacks them into one bar per category (default true); false places them side by side. Series that cannot be added up (scores, averages) are always side by side.
         showEmptyValues:
           type: boolean
-          description: 'Charts with a grouping. Shows records that have no value for a grouping (including "Not enriched" sentiment and "Unspecified" language) as their own group. Default false: those records are left out.'
+          description: 'Charts with a grouping. Shows records that have no value for a grouping (including "Not enriched" sentiment and "Unspecified" language) as their own group. Default false: those records are left out. On a Response table, lists the responses that answer none of its questions too.'
         showGrid:
           type: boolean
         showValues:
@@ -25875,7 +25875,7 @@ components:
         query:
           $ref: '#/components/schemas/ChartQueryByType'
         config:
-          description: Display settings, as a create takes them. Only `compareWith` and `minimumAnswers` change the answer.
+          description: Display settings, as a create takes them. Only `compareWith`, `minimumAnswers` and, on a Response table, `showEmptyValues` change the answer.
           allOf:
             - $ref: '#/components/schemas/ChartConfig'
         dateRange:
@@ -26027,6 +26027,11 @@ components:
             - string
             - 'null'
           description: Send as `cursor`, with the same sort, for the next 25 responses; `null` on the last page.
+        totalResponses:
+          type: integer
+          minimum: 0
+          description: How many responses the whole table lists. Only on its first page.
+          example: 312
         timeZone:
           type: string
           description: The organization's display time zone.
@@ -26036,6 +26041,7 @@ components:
       type: object
       description: How to read a Key drivers chart's `rows`. Each row is one topic or subtopic, keyed by the chart's dimension, with `impact` (the score of all responses minus the score of the responses that don't mention it, in points), its own score and its number of answers to that score. The strongest negative impact comes first. Only on a `key_drivers` chart.
       required:
+        - hasTopics
         - minimumAnswers
         - score
         - answers
@@ -26043,6 +26049,9 @@ components:
         - ignoredFilters
         - pickedTopics
       properties:
+        hasTopics:
+          type: boolean
+          description: '`false` when there are no `rows` because the Feedback Dataset has no topics yet, rather than because no topic has enough answers.'
         minimumAnswers:
           type: integer
           description: Topics with fewer answers to the score are left out.

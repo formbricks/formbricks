@@ -136,21 +136,21 @@ const printSeedSql = () => {
       JSON.stringify({ embedded_data: { [FIELDS_KEY]: region, [MIXED_KEY]: MIXED_VALUES[index] } })
     );
     return [
-      `('formbricks', 'q_nps', NULL, 'nps', ${nps}, NULL, ${tenant}, ${submission}, ${metadata}::jsonb, ${sqlString(index === HIDDEN_SCORE ? "fr" : "de")})`,
+      `('formbricks', 'q_nps', NULL, 'nps', ${nps}, NULL, NULL, ${tenant}, ${submission}, ${metadata}::jsonb, ${sqlString(index === HIDDEN_SCORE ? "fr" : "de")})`,
       ...(delivery
         ? [
-            `('formbricks', 'q_delivery', NULL, 'categorical', NULL, ${sqlString(delivery)}, ${tenant}, ${submission}, ${metadata}::jsonb, 'de')`,
+            `('formbricks', 'q_delivery', NULL, 'categorical', NULL, ${sqlString(delivery)}, ${sqlString(delivery)}, ${tenant}, ${submission}, ${metadata}::jsonb, 'de')`,
           ]
         : []),
       ...features.map(
         (option) =>
-          `('formbricks', ${sqlString(`q_feat__${option}`)}, 'q_feat', 'categorical', NULL, ${sqlString(option)}, ${tenant}, ${submission}, ${metadata}::jsonb, 'de')`
+          `('formbricks', ${sqlString(`q_feat__${option}`)}, 'q_feat', 'categorical', NULL, ${sqlString(option)}, ${sqlString(option)}, ${tenant}, ${submission}, ${metadata}::jsonb, 'de')`
       ),
     ];
   });
   console.log(
     "INSERT INTO feedback_records " +
-      "(source_type, field_id, field_group_id, field_type, value_number, value_id, tenant_id, submission_id, metadata, language) VALUES\n" +
+      "(source_type, field_id, field_group_id, field_type, value_number, value_id, value_text, tenant_id, submission_id, metadata, language) VALUES\n" +
       `${fieldRows.join(",\n")};`
   );
 };
@@ -248,7 +248,7 @@ const checkQueries = async (composeJsonPath, baseUrl) => {
 const checkResponseOrder = async (environment, baseUrl) => {
   const claims = { edKeys: [FIELDS_KEY], answerKinds: FIELDS_ANSWER_KINDS };
   const member = (name) => `FeedbackRecords.${name}`;
-  const expectOrder = async (label, { measures, order, filters, viewerAccess }, expected) => {
+  const expectOrder = async (label, { measures, order, filters, segments, viewerAccess }, expected) => {
     const token = createToken(
       environment,
       FIELDS_TENANT,
@@ -260,6 +260,7 @@ const checkResponseOrder = async (environment, baseUrl) => {
       measures: measures.map(member),
       order: [...order.map(([name, direction]) => [member(name), direction]), [member("responseId"), "asc"]],
       filters,
+      ...(segments ? { segments: segments.map(member) } : {}),
     });
     const actual = (body.data ?? []).map((row) => row[member("responseId")]);
     const wanted = expected.map((index) => `${FIELDS_TENANT}-${index}`);
@@ -301,6 +302,34 @@ const checkResponseOrder = async (environment, baseUrl) => {
     );
   }
   pass("a Dashboard Viewer's responses never sort by a score they may not read");
+
+  // Without its blank rows: only the responses that answer a question of the table, whichever record matched.
+  const answering = (...questions) => ({
+    measures: ["sortCollectedAt"],
+    order: [],
+    segments: ["tableAnswered"],
+    filters: [{ member: member("tableQuestion"), operator: "notEquals", values: questions }],
+  });
+  const npsOnly = { member: member("fieldId"), operator: "equals", values: ["q_nps"] };
+  const features = answering("q_feat");
+  for (const [label, query, expected] of [
+    ["a question asked per option is answered under its group", features, [0, 1, 3]],
+    [
+      "the answer need not be on a record the filters keep",
+      { ...features, filters: [...features.filters, npsOnly] },
+      [0, 1, 3],
+    ],
+    ["one answered question is enough", answering("q_nps", "q_unknown"), [0, 1, 2, 3]],
+    ["no answered question leaves nothing", answering("q_unknown"), []],
+    [
+      "an answer out of the viewer's reach is none",
+      { ...answering("q_nps"), viewerAccess: { join: "all", conditions: [german] } },
+      [0, 1, 3],
+    ],
+  ]) {
+    await expectOrder(label, query, expected);
+  }
+  pass("a Response table leaves out the responses that answer none of its questions");
 
   const embedded = ["sortEmbeddedKind", "sortEmbeddedNumber", "sortEmbeddedText"];
   await expectOrder(

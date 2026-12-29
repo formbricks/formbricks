@@ -235,6 +235,7 @@ function DashboardDetailView({
   const topicPicker = useTopicPicker(viewFilters, toolbar.fieldLabel, editor.isEditing);
   const { download, isDownloading } = useDownloadDashboard({
     dashboardId: dashboard.id,
+    dashboardName: dashboard.name,
     dateRange: viewFilters.dateRange,
     filters: viewFilters.filters,
   });

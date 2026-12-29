@@ -46,7 +46,7 @@ interface UseChartAutoRunProps extends ChartBuilderFormProps {
   /** Whether it can run. An incomplete form is skipped silently; the preview keeps its last valid state. */
   isComplete: boolean;
   /** The display settings that change the answer, not only its look: a change to one re-runs the query. */
-  config?: Pick<TChartConfig, "compareWith" | "minimumAnswers">;
+  config?: Pick<TChartConfig, "compareWith" | "minimumAnswers" | "showEmptyValues">;
   /** A stored query serialised as the form would run it, and as the form holds it once loaded. Stable. */
   toComparableJson: (query: TChartQuery | undefined, chartType: TChartType) => string;
   toAdoptedJson: (query: TChartQuery | undefined, chartType: TChartType) => string;

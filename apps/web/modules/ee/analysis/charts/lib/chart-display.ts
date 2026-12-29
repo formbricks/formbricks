@@ -1,5 +1,4 @@
-import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
-import { canCompare } from "@/modules/ee/analysis/lib/comparison-period";
+import type { TChartConfig } from "@formbricks/types/analysis";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 
 export type TBarOrientation = NonNullable<TChartConfig["barOrientation"]>;
@@ -25,9 +24,14 @@ export const supportsAreaDisplay = (chartType: TChartType | undefined): boolean 
 export const supportsMatrixDisplay = (chartType: TChartType | undefined): boolean => chartType === "matrix";
 /** The stacked / side-by-side switch: only bars put several series in one category. */
 export const supportsBarLayout = (chartType: TChartType | undefined): boolean => chartType === "bar";
-/** Every chart type that draws groups can show or hide the empty one; a big number has no groups. */
+/** Every chart type that draws groups can show or hide the empty one, and a Response table the responses
+ * without an answer; a big number has no groups. */
 export const supportsEmptyValues = (chartType: TChartType | undefined): boolean =>
-  chartType === "bar" || chartType === "area" || chartType === "pie" || chartType === "matrix";
+  chartType === "bar" ||
+  chartType === "area" ||
+  chartType === "pie" ||
+  chartType === "matrix" ||
+  chartType === "response_table";
 
 /** Only a big number has the one value an earlier period can be set against (ENG-8562). */
 export const supportsComparison = (chartType: TChartType | undefined): boolean => chartType === "big_number";
@@ -104,13 +108,12 @@ const keepIf = <K extends keyof TChartConfig>(
 /**
  * Config to persist for a chart type: settings that the type does not support are dropped
  * rather than saved as dead values, so switching a bar chart to a pie chart doesn't keep a
- * stale orientation around to surprise whoever switches it back. A comparison goes too when the query has
- * no date range to compare: the builder shows it as off.
+ * stale orientation around to surprise whoever switches it back. A comparison stays
+ * without a date range on the chart: the dashboard's range can still make it compare.
  */
 export const sanitizeChartDisplay = (
   config: TChartConfig | null | undefined,
-  chartType: TChartType | undefined,
-  query: TChartQuery | undefined
+  chartType: TChartType | undefined
 ): TChartConfig => {
   const {
     barOrientation,
@@ -135,7 +138,7 @@ export const sanitizeChartDisplay = (
     ...(supportsMatrixDisplay(chartType) ? pickMatrixDisplay(config ?? {}) : {}),
     ...keepIf(supportsBarLayout(chartType), "stacked", stacked),
     ...keepIf(supportsEmptyValues(chartType), "showEmptyValues", showEmptyValues),
-    ...keepIf(supportsComparison(chartType) && canCompare(query), "compareWith", compareWith),
+    ...keepIf(supportsComparison(chartType), "compareWith", compareWith),
     ...keepIf(supportsMinimumAnswers(chartType), "minimumAnswers", minimumAnswers),
   };
 };

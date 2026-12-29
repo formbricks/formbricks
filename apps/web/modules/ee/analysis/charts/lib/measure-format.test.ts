@@ -21,7 +21,7 @@ describe("getMeasureFormat", () => {
 
 describe("formatMeasureValue", () => {
   test("NPS is a whole number", () => {
-    expect(formatMeasureValue("FeedbackRecords.npsScore", -18.07, "en-US")).toBe("-18");
+    expect(formatMeasureValue("FeedbackRecords.npsScore", -18.07, "en-US")).toBe("\u221218");
     expect(formatMeasureValue("FeedbackRecords.npsScore", -0.2, "en-US")).toBe("0");
   });
 

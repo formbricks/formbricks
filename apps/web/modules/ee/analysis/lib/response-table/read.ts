@@ -36,6 +36,7 @@ const RESPONSES = "FeedbackRecords.uniqueResponses";
 const FIELD_ID = "FeedbackRecords.fieldId";
 const FIELD_LABEL = "FeedbackRecords.fieldLabel";
 const FIELD_TYPE = "FeedbackRecords.fieldType";
+const SORT_COLLECTED_AT = "FeedbackRecords.sortCollectedAt";
 const TOPIC = TOPIC_DIMENSION_ID;
 const VALUE_TEXT = "FeedbackRecords.valueText";
 const VALUE_NUMBER = "FeedbackRecords.valueNumber";
@@ -50,8 +51,32 @@ type TOrder = [string, "asc" | "desc"][];
 type TSortPlan = { measures: string[]; order: TOrder; param?: { member: string; values: string[] } };
 
 const NEWEST_FIRST: TSortPlan = {
-  measures: ["FeedbackRecords.sortCollectedAt"],
-  order: [["FeedbackRecords.sortCollectedAt", "desc"]],
+  measures: [SORT_COLLECTED_AT],
+  order: [[SORT_COLLECTED_AT, "desc"]],
+};
+
+/** The questions a table's columns show. */
+const questionIdsOf = (columns: readonly TResponseTableColumn[]): string[] => [
+  ...new Set(columns.flatMap((column) => (column.type === "answer" ? column.questionIds : []))),
+];
+
+/**
+ * What decides which responses are listed: the table's filters and, unless `showEmptyResponses`, that one of
+ * its questions was answered. A table of fields alone has no questions, and lists every response.
+ */
+const chooseResponses = (
+  { columns, filters = [] }: Pick<TResponseTableQuery, "columns" | "filters">,
+  showEmptyResponses: boolean
+): { filters: NonNullable<TResponseTableQuery["filters"]>; segments?: string[] } => {
+  const questionIds = showEmptyResponses ? [] : questionIdsOf(columns);
+  if (questionIds.length === 0) return { filters };
+  return {
+    filters: [
+      ...filters,
+      { member: "FeedbackRecords.tableQuestion", operator: "notEquals", values: questionIds },
+    ],
+    segments: ["FeedbackRecords.tableAnswered"],
+  };
 };
 
 /** The Cube members made for sorting (`getResponseSortMembers` in cube.js) one sort needs, missing values last. */
@@ -73,7 +98,7 @@ const planSort = (
     };
   }
   if (column.field === RESPONSE_COLLECTED_AT_FIELD) {
-    return { ...NEWEST_FIRST, order: [["FeedbackRecords.sortCollectedAt", direction]] };
+    return { ...NEWEST_FIRST, order: [[SORT_COLLECTED_AT, direction]] };
   }
   const key = embeddedKeys.get(column.field);
   if (key === undefined) return NEWEST_FIRST;
@@ -94,8 +119,9 @@ const planSort = (
 
 /**
  * The first step: the ids of one page of responses. What to sort by travels as an always-true `notEquals`
- * filter, the one way a value reaches a measure's SQL as a parameter. The id
- * breaks ties, so responses with the same value keep their order from one page to the next.
+ * filter, the one way a value reaches a measure's SQL as a parameter. Responses with
+ * the same value come newest first, and the id breaks what is left, so they keep their order from one page
+ * to the next.
  */
 export const buildResponsePageQuery = (
   query: TResponseTableQuery,
@@ -103,19 +129,32 @@ export const buildResponsePageQuery = (
     offset,
     limit,
     embeddedKeys,
-  }: { offset: number; limit: number; embeddedKeys: ReadonlyMap<string, string> }
+    showEmptyResponses = false,
+  }: {
+    offset: number;
+    limit: number;
+    embeddedKeys: ReadonlyMap<string, string>;
+    showEmptyResponses?: boolean;
+  }
 ): TChartQuery => {
   const { measures, order, param } = planSort(query, embeddedKeys);
+  const sortsByTime = measures.includes(SORT_COLLECTED_AT);
+  const { filters: chosen, segments } = chooseResponses(query, showEmptyResponses);
   const filters = [
-    ...(query.filters ?? []),
+    ...chosen,
     ...(param ? [{ member: param.member, operator: "notEquals", values: param.values }] : []),
   ];
   return {
     dimensions: [RESPONSE_ID],
-    measures,
+    measures: sortsByTime ? measures : [...measures, SORT_COLLECTED_AT],
+    ...(segments ? { segments } : {}),
     ...(filters.length > 0 ? { filters } : {}),
     ...(query.timeDimensions ? { timeDimensions: query.timeDimensions } : {}),
-    order: [...order, [RESPONSE_ID, "asc"]],
+    order: [
+      ...order,
+      ...(sortsByTime ? [] : ([[SORT_COLLECTED_AT, "desc"]] satisfies TOrder)),
+      [RESPONSE_ID, "asc"],
+    ],
     limit,
     offset,
   };
@@ -299,6 +338,7 @@ export const readResponseTablePage = async ({
   offset,
   limit,
   embeddedKeys,
+  showEmptyResponses,
   run,
 }: {
   query: TResponseTableQuery;
@@ -306,10 +346,13 @@ export const readResponseTablePage = async ({
   limit: number;
   /** The dataset's embedded-data members, to the key each reads: what a sort by one needs. */
   embeddedKeys: ReadonlyMap<string, string>;
+  showEmptyResponses: boolean;
   run: TRunQuery;
 }): Promise<TResponseTablePage> => {
   // One more than the page, to know whether another follows.
-  const groups = await run(buildResponsePageQuery(query, { offset, limit: limit + 1, embeddedKeys }));
+  const groups = await run(
+    buildResponsePageQuery(query, { offset, limit: limit + 1, embeddedKeys, showEmptyResponses })
+  );
   const rowIds = groups.slice(0, limit).map((row) => String(row[RESPONSE_ID]));
 
   const records: TChartDataRow[] = [];
@@ -326,21 +369,40 @@ export const readResponseTablePage = async ({
   };
 };
 
-/** How many responses match a table's filters and dates, however many are read. */
+/** How many responses a table lists, however many are read. */
 export const countResponses = async (
-  { filters, timeDimensions }: Pick<TResponseTableQuery, "filters" | "timeDimensions">,
+  query: TResponseTableQuery,
+  showEmptyResponses: boolean,
   run: TRunQuery
 ): Promise<number> => {
-  const [row] = await run({ measures: [RESPONSES], filters, timeDimensions });
+  const [row] = await run({
+    measures: [RESPONSES],
+    ...chooseResponses(query, showEmptyResponses),
+    timeDimensions: query.timeDimensions,
+  });
   return Number(row?.[RESPONSES] ?? 0);
 };
 
 /** What decides which rows a table shows and in what order: a cursor is good for one such reading only. */
-type TResponseTableReading = Pick<TResponseTableQuery, "filters" | "timeDimensions" | "sort">;
+type TResponseTableReading = TResponseTableQuery & { showEmptyResponses: boolean };
 
-const fingerprint = ({ filters = [], timeDimensions = [], sort }: TResponseTableReading): string =>
+const fingerprint = ({
+  columns,
+  filters = [],
+  timeDimensions = [],
+  sort,
+  showEmptyResponses,
+}: TResponseTableReading): string =>
   createHash("sha256")
-    .update(JSON.stringify([filters, timeDimensions, sort?.columnId ?? null, sort?.direction ?? null]))
+    .update(
+      JSON.stringify([
+        filters,
+        timeDimensions,
+        sort?.columnId ?? null,
+        sort?.direction ?? null,
+        showEmptyResponses ? null : questionIdsOf(columns),
+      ])
+    )
     .digest("base64url")
     .slice(0, 16);
 

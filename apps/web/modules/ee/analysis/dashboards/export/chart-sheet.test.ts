@@ -12,12 +12,14 @@ const dates = (dateRange: string | [string, string]) => ({
 const sheetOf = (
   data: Pick<TExportChartData, "rows" | "query"> & Partial<TExportChartData>,
   type: TExportChart["type"] = "bar",
-  pages: string[] = []
+  pages: string[] = [],
+  config: TExportChart["config"] = {}
 ) =>
   buildChartSheet(
     {
       name: "My chart",
       type,
+      config,
       pages,
       result: {
         data: { optionLabels: {}, fieldLabels: {}, memberLabels: {}, unfilterableFilters: [], ...data },
@@ -65,6 +67,24 @@ describe("buildChartSheet", () => {
     expect(sheet.rows[0]).toEqual(["Very positive", 33.33, 12]);
     expect(sheet.rows[1].slice(1)).toEqual([null, 0]);
     expect(sheet.rows[1][0]).toBeTruthy();
+  });
+
+  test("marks a group the chart hides on the dashboard, and only there", () => {
+    const [topic, sentiment] = ["FeedbackRecords.responseTopic", "FeedbackRecords.sentiment"];
+    const data = {
+      query: { measures: ["FeedbackRecords.count"], dimensions: [topic, sentiment] },
+      rows: [
+        { [topic]: "Pricing", [sentiment]: null, "FeedbackRecords.count": "3" },
+        { [topic]: "Pricing", [sentiment]: "positive", "FeedbackRecords.count": "4" },
+      ],
+    };
+    const hidden = sheetOf(data, "matrix");
+    expect(hidden.rows).toEqual([
+      ["Pricing", expect.stringMatching(/.+ \(not shown on the dashboard\)$/), 3],
+      ["Pricing", "Positive", 4],
+    ]);
+    const cells = [sheetOf(data, "matrix", [], { showEmptyValues: true }), sheetOf(data, "key_drivers")];
+    expect(cells.flatMap(({ rows }) => rows.flat()).join()).not.toContain("not shown");
   });
 
   test("a date answer keeps its stored day and a time reads as in the organization's zone, wherever the server is", () => {
@@ -164,6 +184,7 @@ describe("buildChartSheet", () => {
           },
         ],
         keyDrivers: {
+          hasTopics: true,
           score: 16.6,
           answers: 632,
           minimumAnswers: 30,
@@ -275,7 +296,10 @@ describe("buildChartSheet", () => {
 
   test("a chart the file goes without says why", () => {
     const leftOut = (reason: "size" | "time") =>
-      buildChartSheet({ name: "My chart", type: "bar", pages: [], result: { leftOut: reason } }, context);
+      buildChartSheet(
+        { name: "My chart", type: "bar", config: {}, pages: [], result: { leftOut: reason } },
+        context
+      );
     expect(leftOut("size")).toMatchObject({ rows: [], header: [] });
     expect(leftOut("size").intro[1]).toContain("too large");
     expect(leftOut("time").intro[1]).toContain("too long");
@@ -296,7 +320,13 @@ describe("buildChartSheet", () => {
     expect(unfilterable.intro.at(-1)).toContain("Response topic");
 
     const failed = buildChartSheet(
-      { name: "My chart", type: "bar", pages: [], result: { error: "The chart query took too long." } },
+      {
+        name: "My chart",
+        type: "bar",
+        config: {},
+        pages: [],
+        result: { error: "The chart query took too long." },
+      },
       context
     );
     expect(failed.intro.slice(1)).toEqual(["Failed to load chart data", "The chart query took too long."]);

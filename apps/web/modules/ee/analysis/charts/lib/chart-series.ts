@@ -1,5 +1,6 @@
 import type { TChartQuery } from "@formbricks/types/analysis";
 import { HUB_SENTIMENT_VALUES } from "@formbricks/types/feedback-source";
+import { getShareFamily } from "@/modules/ee/analysis/charts/lib/share-family";
 import {
   EMOTIONS_DIMENSION_ID,
   EMOTION_MEASURE_ORDER,
@@ -408,6 +409,13 @@ export const stripSharedLabelPrefix = (labels: readonly string[]): string[] => {
 export const canStackSeries = (measureKeys: readonly string[]): boolean =>
   measureKeys.length > 0 && measureKeys.every(isAdditiveMeasure);
 
+/**
+ * Whether the bars of one category stack: counts do, and so do all three shares of NPS or CSAT, which
+ * make up 100% — unless a further grouping draws several such wholes per category.
+ */
+export const canStackBars = (measureKeys: readonly string[], groupKeys: readonly string[]): boolean =>
+  canStackSeries(measureKeys) || (groupKeys.length === 0 && getShareFamily(measureKeys) !== undefined);
+
 // ── Query shape ───────────────────────────────────────────────────────────────
 
 export interface TChartGrouping {
@@ -447,7 +455,17 @@ export const hasStackableSeries = (query: TChartQuery | null | undefined): boole
   const grouping = getChartGrouping(query);
   if (!grouping.categoryKey) return false;
   const seriesPerCategory = grouping.groupKeys.length > 0 || measures.length > 1;
-  return seriesPerCategory && canStackSeries(measures);
+  return seriesPerCategory && canStackBars(measures, grouping.groupKeys);
+};
+
+/**
+ * Whether a stacked bar chart of this query is drawn as one 100% bar per category (`ShareBars`), which is
+ * always horizontal. Over time the shares stay columns, read left to right.
+ */
+export const drawsShareBars = (query: TChartQuery | null | undefined): boolean => {
+  const { categoryKey, isTimeCategory, groupKeys } = getChartGrouping(query);
+  const isPlainCategory = Boolean(categoryKey) && !isTimeCategory && groupKeys.length === 0;
+  return isPlainCategory && getShareFamily(query?.measures ?? []) !== undefined;
 };
 
 // ── Series styling ────────────────────────────────────────────────────────────

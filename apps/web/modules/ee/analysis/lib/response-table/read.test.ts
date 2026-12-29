@@ -29,6 +29,13 @@ const nps: TResponseTableColumn = {
   label: "NPS",
 };
 
+/** What leaves out the responses that answer none of the questions named. */
+const answers = (...ids: string[]) => ({
+  member: M("tableQuestion"),
+  operator: "notEquals",
+  values: ids,
+});
+
 const answer = (id: string, values: Record<string, unknown>) =>
   ({ type: "answer", questionIds: [id], label: id, id, ...values }) as unknown as TResponseTableColumn;
 
@@ -54,7 +61,8 @@ describe("buildResponsePageQuery", () => {
     expect(build()).toEqual({
       dimensions: [M("responseId")],
       measures: [M("sortCollectedAt")],
-      filters: base.filters,
+      segments: [M("tableAnswered")],
+      filters: [...(base.filters ?? []), answers("q_nps", "q_nps_b")],
       timeDimensions: base.timeDimensions,
       order: [
         [M("sortCollectedAt"), "desc"],
@@ -70,13 +78,16 @@ describe("buildResponsePageQuery", () => {
     ["desc", "sortAnswerFalling"],
   ] as const)("sorts a number answer %s with missing scores last", (direction, measure) => {
     const query = build({ columnId: "nps", direction });
-    expect(query.measures).toEqual([M(measure)]);
+    expect(query.measures).toEqual([M(measure), M("sortCollectedAt")]);
     expect(query.order).toEqual([
       [M(measure), direction],
+      // The same score, newest first.
+      [M("sortCollectedAt"), "desc"],
       [M("responseId"), "asc"],
     ]);
     expect(query.filters).toEqual([
       ...(base.filters ?? []),
+      answers("q_nps", "q_nps_b"),
       { member: M("sortQuestion"), operator: "notEquals", values: ["q_nps", "q_nps_b"] },
     ]);
   });
@@ -87,6 +98,7 @@ describe("buildResponsePageQuery", () => {
       [M("sortEmbeddedKind"), "asc"],
       [M("sortEmbeddedNumber"), "asc"],
       [M("sortEmbeddedText"), "asc"],
+      [M("sortCollectedAt"), "desc"],
       [M("responseId"), "asc"],
     ]);
     expect(query.filters?.at(-1)).toEqual({
@@ -94,6 +106,15 @@ describe("buildResponsePageQuery", () => {
       operator: "notEquals",
       values: ["Region"],
     });
+  });
+
+  test.each([
+    ["when asked to", base, true],
+    ["when the table shows no question", { ...base, columns: [when, region] }, false],
+  ])("lists the responses without an answer %s", (_, query, showEmptyResponses) => {
+    const page = buildResponsePageQuery(query, { offset: 0, limit: 26, embeddedKeys, showEmptyResponses });
+    expect(page).not.toHaveProperty("segments");
+    expect(page.filters).toEqual(base.filters);
   });
 
   test("falls back to newest first when the sorted key is gone from the dataset", () => {
@@ -206,7 +227,14 @@ describe("readResponseTablePage", () => {
         record("r1", "q_nps", { valueNumber: 2 }),
       ]);
 
-    const page = await readResponseTablePage({ query, offset: 4, limit: 2, embeddedKeys, run });
+    const page = await readResponseTablePage({
+      query,
+      offset: 4,
+      limit: 2,
+      embeddedKeys,
+      showEmptyResponses: true,
+      run,
+    });
 
     expect(page).toEqual({ rows: [{ nps: 1 }, { nps: 2 }], rowIds: ["r0", "r1"], hasMore: true });
     const [[ids, idsZone], [records, recordsZone]] = run.mock.calls as [TChartQuery, string?][];
@@ -251,6 +279,7 @@ describe("readResponseTablePage", () => {
       offset: 0,
       limit: 25,
       embeddedKeys: new Map(),
+      showEmptyResponses: false,
       run,
     });
 
@@ -271,7 +300,16 @@ describe("readResponseTablePage", () => {
 
   test("asks for no records when nothing matches", async () => {
     const run = vi.fn().mockResolvedValueOnce([]);
-    expect(await readResponseTablePage({ query, offset: 0, limit: 25, embeddedKeys, run })).toEqual({
+    expect(
+      await readResponseTablePage({
+        query,
+        offset: 0,
+        limit: 25,
+        embeddedKeys,
+        showEmptyResponses: false,
+        run,
+      })
+    ).toEqual({
       rows: [],
       rowIds: [],
       hasMore: false,
@@ -286,6 +324,7 @@ describe("readResponseTablePage", () => {
       offset: 0,
       limit: 25,
       embeddedKeys,
+      showEmptyResponses: false,
       run,
     });
     expect(run.mock.calls[1][0].dimensions).toEqual([
@@ -307,6 +346,7 @@ describe("readResponseTablePage", () => {
       offset: 0,
       limit: MAX_RESPONSES_PER_RECORD_READ + 1,
       embeddedKeys,
+      showEmptyResponses: false,
       run,
     });
     expect(run).toHaveBeenCalledTimes(3);
@@ -321,7 +361,14 @@ describe("readResponseTablePage", () => {
       .mockResolvedValueOnce(full)
       .mockResolvedValueOnce([record("r0", "q_nps", { valueNumber: 1 })])
       .mockResolvedValueOnce([record("r1", "q_nps", { valueNumber: 2 })]);
-    const page = await readResponseTablePage({ query, offset: 0, limit: 2, embeddedKeys, run });
+    const page = await readResponseTablePage({
+      query,
+      offset: 0,
+      limit: 2,
+      embeddedKeys,
+      showEmptyResponses: false,
+      run,
+    });
     expect(page.rows).toEqual([{ nps: 1 }, { nps: 2 }]);
   });
 });
@@ -330,18 +377,21 @@ describe("the cursor", () => {
   const filters = [{ member: "FeedbackRecords.sentiment", operator: "equals", values: ["negative"] }];
   const timeDimensions = [{ dimension: "FeedbackRecords.collectedAt", dateRange: "This month" }];
   const sort = { columnId: "nps", direction: "asc" } as const;
-  const reading = { filters, timeDimensions, sort };
+  const reading = { columns: [when, nps], filters, timeDimensions, sort, showEmptyResponses: false };
 
   test("gives back the offset for the reading it was made for", () => {
+    const unsorted = { columns: [when], showEmptyResponses: true };
     expect(decodeResponseTableCursor(encodeResponseTableCursor(25, reading), reading)).toBe(25);
-    expect(decodeResponseTableCursor(encodeResponseTableCursor(50, {}), {})).toBe(50);
+    expect(decodeResponseTableCursor(encodeResponseTableCursor(50, unsorted), unsorted)).toBe(50);
   });
 
   test.each([
     ["another direction", { ...reading, sort: { ...sort, direction: "desc" as const } }],
-    ["no sort", { filters, timeDimensions }],
+    ["no sort", { ...reading, sort: undefined }],
     ["other filters", { ...reading, filters: [{ ...filters[0], values: ["positive"] }] }],
     ["another date range", { ...reading, timeDimensions: [{ ...timeDimensions[0], dateRange: "Today" }] }],
+    ["the responses without an answer too", { ...reading, showEmptyResponses: true }],
+    ["other questions", { ...reading, columns: [when, { ...nps, questionIds: ["q_nps"] }] }],
   ])("is refused for %s", (_, other) => {
     expect(decodeResponseTableCursor(encodeResponseTableCursor(25, reading), other)).toBeNull();
   });

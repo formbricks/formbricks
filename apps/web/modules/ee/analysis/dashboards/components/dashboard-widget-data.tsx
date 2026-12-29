@@ -5,6 +5,7 @@ import { ChartRenderer } from "@/modules/ee/analysis/charts/components/chart-ren
 import { DataViewer } from "@/modules/ee/analysis/charts/components/data-viewer";
 import { DEFAULT_WIDGET_VIEW, type TWidgetView } from "@/modules/ee/analysis/dashboards/lib/widget-view";
 import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
+import { isSubtopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { type TDashboardChartRead, useChartData } from "../hooks/use-chart-data";
 import { DashboardResponseTable } from "./dashboard-response-table";
@@ -24,6 +25,8 @@ interface DashboardWidgetDataProps extends TDashboardChartRead {
   /** The chart's saved query. */
   query: TChartQuery;
   view?: TWidgetView;
+  /** This person may generate Topics, so an empty Key drivers chart links to where. */
+  canGenerateTopics?: boolean;
 }
 
 /**
@@ -46,9 +49,12 @@ function DashboardChartData({
   filterFieldLabel,
   chartType,
   config,
-  view = DEFAULT_WIDGET_VIEW,
+  view: chosenView = DEFAULT_WIDGET_VIEW,
+  canGenerateTopics,
   ...read
 }: Readonly<Omit<DashboardWidgetDataProps, "query">>) {
+  // A single number has no table worth switching to, whatever was chosen before the switch left its tile.
+  const view = chartType === "big_number" ? DEFAULT_WIDGET_VIEW : chosenView;
   const { data: result, isPending, isError, error } = useChartData(read);
 
   if (isPending) return <DashboardWidgetSkeleton />;
@@ -86,6 +92,7 @@ function DashboardChartData({
         config={config}
         comparison={result.comparison}
         keyDrivers={result.keyDrivers}
+        canGenerateTopics={canGenerateTopics}
       />
     );
 
@@ -96,6 +103,7 @@ function DashboardChartData({
       <DashboardWidgetIgnoredFilters
         filters={keyDrivers.ignoredFilters}
         filterFieldLabel={filterFieldLabel}
+        isSubtopic={(result.query.dimensions ?? []).some(isSubtopicDimensionId)}
         highlightsPick={view === "chart" && keyDrivers.pickedTopics.length > 0}
       />
       <div className="min-h-0 flex-1">{content}</div>

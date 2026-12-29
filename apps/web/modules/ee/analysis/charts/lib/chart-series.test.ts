@@ -6,6 +6,7 @@ import {
   buildGroupedSeries,
   canStackSeries,
   collapseEmptyGroupRows,
+  drawsShareBars,
   getChartGrouping,
   getStackedBarRadius,
   hasStackableSeries,
@@ -15,6 +16,7 @@ import {
   sortCategoryRows,
   stripSharedLabelPrefix,
 } from "./chart-series";
+import { getShareFamily } from "./share-family";
 
 const WEEK = "FeedbackRecords.collectedAt.week";
 const SOURCE = "FeedbackRecords.sourceName";
@@ -227,6 +229,31 @@ describe("hasStackableSeries", () => {
     expect(hasStackableSeries({ measures: [COUNT], dimensions: [SOURCE] })).toBe(false);
     expect(hasStackableSeries({ measures: [NPS], dimensions: [SOURCE, SENTIMENT] })).toBe(false);
     expect(hasStackableSeries({ measures: [COUNT, "FeedbackRecords.promoterCount"] })).toBe(false);
+  });
+});
+
+describe("the shares of NPS or CSAT", () => {
+  const NPS_SHARES = ["npsPromoterPercent", "npsPassivePercent", "npsDetractorPercent"].map(
+    (id) => `FeedbackRecords.${id}`
+  );
+
+  test("stack when all three are there, once per category", () => {
+    expect(hasStackableSeries({ measures: NPS_SHARES, dimensions: [SOURCE] })).toBe(true);
+    expect(hasStackableSeries({ measures: NPS_SHARES.slice(0, 2), dimensions: [SOURCE] })).toBe(false);
+    expect(hasStackableSeries({ measures: NPS_SHARES, dimensions: [SOURCE, SENTIMENT] })).toBe(false);
+  });
+
+  test("are one bar per group, but columns over time", () => {
+    const overTime = [{ dimension: "FeedbackRecords.collectedAt", granularity: "week" as const }];
+    expect(drawsShareBars({ measures: NPS_SHARES, dimensions: [SOURCE] })).toBe(true);
+    expect(drawsShareBars({ measures: NPS_SHARES, timeDimensions: overTime })).toBe(false);
+    expect(drawsShareBars({ measures: [COUNT], dimensions: [SOURCE] })).toBe(false);
+  });
+
+  test("amount to the score", () => {
+    expect(getShareFamily(NPS_SHARES)?.getScore(25, 20, 55)).toBe(-30);
+    const csat = ["csatDissatisfiedPercent", "csatSatisfiedPercent", "csatNeutralPercent"];
+    expect(getShareFamily(csat.map((id) => `FeedbackRecords.${id}`))?.getScore(60, 10, 30)).toBe(60);
   });
 });
 

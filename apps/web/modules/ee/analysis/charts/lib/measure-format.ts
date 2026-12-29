@@ -1,5 +1,8 @@
 import { getFieldById } from "@/modules/ee/analysis/lib/schema-definition";
 
+/** Negative numbers print with a minus sign (−), not the hyphen most locales' formatters use. */
+export const withMinusSign = (formatted: string): string => formatted.replace("-", "\u2212");
+
 /**
  * How a measure's numbers read. Fixed per measure — there is no per-chart override — so the same
  * measure prints the same way on a tile, a bar label, a tooltip and an axis.
@@ -85,7 +88,7 @@ export const formatMeasureValue = (
   if (num === null) return "";
   const format = getMeasureFormat(measureId);
   const formatter = getFormatter(locale, format);
-  return formatter.format(format === "percent" ? num / 100 : num);
+  return withMinusSign(formatter.format(format === "percent" ? num / 100 : num));
 };
 
 /**
@@ -99,7 +102,7 @@ export const formatPercentTableCell = (
 ): string | undefined => {
   const num = toFiniteNumber(value);
   if (num === null || getMeasureFormat(measureId) !== "percent") return undefined;
-  return getFormatter(locale, "percentCell").format(num / 100);
+  return withMinusSign(getFormatter(locale, "percentCell").format(num / 100));
 };
 
 /**

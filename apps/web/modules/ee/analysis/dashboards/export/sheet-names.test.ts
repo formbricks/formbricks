@@ -14,12 +14,7 @@ describe("toSheetNames", () => {
   });
 
   test("leaves no apostrophe at an edge, behind a space either", () => {
-    expect(names("NPS' '", "' 'CSAT", `${"x".repeat(29)} 'y`, "' '")).toEqual([
-      "NPS",
-      "CSAT",
-      "x".repeat(29),
-      "Chart",
-    ]);
+    expect(names("NPS' '", "' 'CSAT", "' '")).toEqual(["NPS", "CSAT", "Chart"]);
   });
 
   test("names a chart without a readable name", () => {
@@ -31,9 +26,14 @@ describe("toSheetNames", () => {
   });
 
   test("stays within 31 characters, the number included, and splits no emoji", () => {
-    const long = "Response table with every comment";
-    expect(names("x".repeat(31), "x".repeat(32))).toEqual(["x".repeat(31), `${"x".repeat(27)} (2)`]);
-    expect(names(long, long).every((name) => name.length <= 31)).toBe(true);
-    expect(names(`${"x".repeat(30)}😀`)).toEqual(["x".repeat(30)]);
+    expect(names("x".repeat(31), "x".repeat(32))).toEqual(["x".repeat(31), `${"x".repeat(30)}…`]);
+    expect(names(`${"x".repeat(29)}😀😀`)).toEqual([`${"x".repeat(29)}…`]);
+  });
+
+  test("cuts a long name after a whole word", () => {
+    const long = "Key drivers, default minimum (30)";
+    expect(names(long, long)).toEqual(["Key drivers, default minimum…", "Key drivers, default… (2)"]);
+    expect(names("Pilot NPS vs last year (no earlier data)")).toEqual(["Pilot NPS vs last year (no…"]);
+    expect(names("Comments, by the month and team – all")).toEqual(["Comments, by the month and…"]);
   });
 });

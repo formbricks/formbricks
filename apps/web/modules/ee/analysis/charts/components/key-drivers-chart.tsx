@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import type { TChartQuery } from "@formbricks/types/analysis";
+import { useOptionalWorkspaceContext } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import type { TV3KeyDrivers } from "@/app/api/v3/charts/lib/resources";
 import { cn } from "@/lib/cn";
 import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-empty-state";
@@ -25,22 +27,44 @@ import {
 import { getTranslatedFieldLabel } from "@/modules/ee/analysis/lib/schema-definition";
 import { isSubtopicDimensionId } from "@/modules/ee/analysis/lib/topic-field-definitions";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
+import { getUnifySectionHref } from "@/modules/ee/unify-feedback/lib/unify-hrefs";
 import { Tooltip, TooltipContent, TooltipProvider } from "@/modules/ui/components/tooltip";
+import { useOptionalFeatureAccess } from "@/modules/upsell/components/feature-upsell-context";
 
 interface KeyDriversChartProps {
   data: TChartDataRow[];
   query: TChartQuery;
   keyDrivers: TV3KeyDrivers;
+  canGenerateTopics?: boolean;
 }
 
 /** The widest bar, as a share of its half: what is left holds the value printed beside it. */
 const WIDEST_BAR_PERCENT = 70;
+const NAME_WIDTH = "w-28 shrink-0 sm:w-36";
+
+/** To where Topics are generated, for an organization that can: others would be sent to a 404. */
+const TopicsLink = () => {
+  const { t } = useTranslation();
+  const workspaceId = useOptionalWorkspaceContext()?.workspace.id;
+  const hasTopics = useOptionalFeatureAccess("topic-labeling") === "on";
+  if (!workspaceId || !hasTopics) return null;
+  return (
+    <Link className="font-medium underline" href={getUnifySectionHref(workspaceId, "taxonomy")}>
+      {t("workspace.analysis.charts.topics_empty_state_link")}
+    </Link>
+  );
+};
 
 /**
  * Per Topic or Subtopic, how many points it moves NPS or CSAT (ENG-8565): bars either side of zero, the one
  * that costs the most first.
  */
-export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDriversChartProps>) {
+export function KeyDriversChart({
+  data,
+  query,
+  keyDrivers,
+  canGenerateTopics = false,
+}: Readonly<KeyDriversChartProps>) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const drivers = readKeyDriversQuery(query);
@@ -51,8 +75,13 @@ export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDrivers
   const isSubtopic = isSubtopicDimensionId(drivers.dimension);
   const texts = getKeyDriversTexts(t, { family, isSubtopic, count: keyDrivers.minimumAnswers });
   if (data.length === 0) {
-    const reason = getKeyDriversEmptyReason(t, texts, keyDrivers.mentionedByAll);
-    return <ChartEmptyState fitContainer message={reason} />;
+    return (
+      <ChartEmptyState
+        fitContainer
+        message={getKeyDriversEmptyReason(t, texts, keyDrivers)}
+        action={!keyDrivers.hasTopics && canGenerateTopics && <TopicsLink />}
+      />
+    );
   }
 
   const impacts = data.map((row) => Number(row[IMPACT_COLUMN]));
@@ -61,6 +90,15 @@ export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDrivers
 
   return (
     <div className="flex h-full flex-col">
+      <div className="flex shrink-0 items-center gap-2 pb-1 text-[11px] leading-4 text-slate-400">
+        <span className={cn(NAME_WIDTH, "truncate")}>{texts.header}</span>
+        <span className="grid min-w-0 flex-1 grid-cols-2">
+          <span className="truncate pr-1.5 text-right">
+            {t("workspace.analysis.charts.key_drivers_pulls_down")}
+          </span>
+          <span className="truncate pl-1.5">{t("workspace.analysis.charts.key_drivers_lifts_up")}</span>
+        </span>
+      </div>
       <TooltipProvider>
         <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto text-xs">
           {data.map((row, index) => {
@@ -69,13 +107,15 @@ export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDrivers
             const points = t("workspace.analysis.charts.comparison_points", {
               amount: formatImpact(impacts[index], locale),
             });
+            const count = Number(row[answers]);
+            const records = t("workspace.analysis.charts.record_count", { count });
             return (
               <li key={topic}>
                 <Tooltip>
                   <TopicPickTrigger
                     field={pick}
                     value={topic}
-                    aria-label={`${topic}: ${points}`}
+                    aria-label={`${topic}: ${points}, ${records}`}
                     className={cn(
                       "flex w-full items-center gap-2 rounded-md py-0.5 focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:outline-hidden focus-visible:ring-inset",
                       pick ? "cursor-pointer hover:bg-slate-50" : "cursor-default",
@@ -83,10 +123,14 @@ export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDrivers
                     )}>
                     <span
                       className={cn(
-                        "line-clamp-2 w-32 shrink-0 text-right leading-tight break-words",
-                        isPicked ? "font-semibold text-slate-900" : "text-muted-foreground"
+                        NAME_WIDTH,
+                        "line-clamp-2 text-left leading-tight break-words text-slate-700",
+                        isPicked && "font-semibold text-slate-900"
                       )}>
-                      {topic}
+                      {topic}{" "}
+                      <span className="font-normal text-slate-400 tabular-nums">
+                        {formatMeasureValue(answers, count, locale)}
+                      </span>
                     </span>
                     <ImpactBar
                       impact={impacts[index]}
@@ -105,9 +149,7 @@ export function KeyDriversChart({ data, query, keyDrivers }: Readonly<KeyDrivers
                         {formatMeasureValue(drivers.score, row[drivers.score], locale)}
                       </dd>
                     </dl>
-                    <p className="mt-1 text-slate-300 tabular-nums">
-                      {t("workspace.analysis.charts.tooltip_response_base", { count: Number(row[answers]) })}
-                    </p>
+                    <p className="mt-1 text-slate-300 tabular-nums">{records}</p>
                     {pick && <TopicPickHint isPicked={pick.isPicked(topic)} />}
                   </TooltipContent>
                 </Tooltip>

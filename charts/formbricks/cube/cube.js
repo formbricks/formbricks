@@ -328,9 +328,11 @@ const ANSWER_SORT_MEMBERS = new Set([
   "FeedbackRecords.sortAnswerRising",
   "FeedbackRecords.sortAnswerFalling",
 ]);
+/** The segment keeping the responses that answer a question of a Response table (`getResponseTableSegments`). */
+const TABLE_ANSWERED_SEGMENT = "FeedbackRecords.tableAnswered";
 
 /**
- * Whether `answer`, a record in the subquery below, is one the Dashboard Viewer may read: `access` is the SQL
+ * Whether `answer`, a record in one of the subqueries below, is one the Dashboard Viewer may read: `access` is the SQL
  * parameter holding `getSortAccessFilter`'s JSON. A value that is missing matches no condition.
  */
 function getSortAccessSql(access) {
@@ -397,6 +399,25 @@ function getResponseSortMembers() {
       sortQuestion: { type: "string", sql: () => "NULL::text" },
       sortKey: { type: "string", sql: () => "NULL::text" },
       sortAccess: { type: "string", sql: () => "NULL::text" },
+      tableQuestion: { type: "string", sql: () => "NULL::text" },
+    },
+  };
+}
+
+/**
+ * Keeps the responses that answer at least one of the questions a Response table shows, whichever of their
+ * records the caller's filters keep: a row for any other response is blank. The questions arrive like the sort's
+ * do, through a `notEquals` filter on `tableQuestion`; one asked per option or row stores its answers under
+ * ids of their own and names the question in `field_group_id`. As the sort's subquery does, it reads records the
+ * query's filters never saw, so the tenant and a Dashboard Viewer's access are checked in it again: a response
+ * whose only answer is out of their reach is blank to them, and must not be counted either. A segment, not a
+ * dimension to filter by, so that PostgreSQL can join it once instead of asking per record.
+ */
+function getResponseTableSegments() {
+  return {
+    tableAnswered: {
+      sql: (CUBE, FILTER_PARAMS) =>
+        `${CUBE}.submission_id IN (SELECT answer.submission_id FROM feedback_records answer WHERE ${FILTER_PARAMS.FeedbackRecords.tenantId.filter("answer.tenant_id")} AND ${FILTER_PARAMS.FeedbackRecords.tableQuestion.filter((...ids) => `(answer.field_id IN (${ids.join(", ")}) OR answer.field_group_id IN (${ids.join(", ")}))`)} AND COALESCE(answer.value_number::text, answer.value_date::text, NULLIF(BTRIM(answer.value_text), '')) IS NOT NULL AND ${FILTER_PARAMS.FeedbackRecords.sortAccess.filter(getSortAccessSql)})`,
     },
   };
 }
@@ -826,14 +847,15 @@ function getViewerAccessFilter(securityContext) {
 }
 
 /**
- * The same access for the one place its filter group does not reach, the subquery a Response table sorts by an
- * answer with (`getResponseSortMembers`): the claim as one JSON parameter, each condition a place to read and
- * the values that count, normalized as the filter group normalizes them. `null` when the query has no such sort.
+ * The same access for the places its filter group does not reach, the subqueries a Response table sorts by an
+ * answer (`getResponseSortMembers`) and leaves out blank rows with (`getResponseTableSegments`): the claim as one JSON parameter, each condition a place to read and
+ * the values that count, normalized as the filter group normalizes them. `null` when the query has neither.
  */
 function getSortAccessFilter(query, securityContext) {
   const claim = securityContext?.viewerAccess;
   const sorts = Array.isArray(query.measures) && query.measures.some((name) => ANSWER_SORT_MEMBERS.has(name));
-  if (!claim || !sorts) {
+  const leavesOutBlank = Array.isArray(query.segments) && query.segments.includes(TABLE_ANSWERED_SEGMENT);
+  if (!claim || !(sorts || leavesOutBlank)) {
     return null;
   }
   const embedded = new Map(
@@ -921,6 +943,7 @@ for (const [name, value] of Object.entries({
   toSafeNumericSql,
   trimLikeJavaScript,
   getResponseSortMembers,
+  getResponseTableSegments,
   ANSWER_FILTER_ALIAS_COUNT,
   MAX_EMBEDDED_KEYS,
   MAX_EMBEDDED_KEYS_BYTES,

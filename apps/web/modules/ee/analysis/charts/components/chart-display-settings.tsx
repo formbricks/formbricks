@@ -31,9 +31,14 @@ import {
   supportsMatrixDisplay,
   supportsPieDisplay,
 } from "@/modules/ee/analysis/charts/lib/chart-display";
-import { getChartGrouping, hasStackableSeries } from "@/modules/ee/analysis/charts/lib/chart-series";
+import {
+  drawsShareBars,
+  getChartGrouping,
+  hasStackableSeries,
+} from "@/modules/ee/analysis/charts/lib/chart-series";
 import { type TMatrixCellValue, resolveMatrixDisplay } from "@/modules/ee/analysis/charts/lib/matrix-pivot";
 import { type TCompareWith, canCompare } from "@/modules/ee/analysis/lib/comparison-period";
+import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 import { ControlBar, type TControlBarItem } from "@/modules/ui/components/control-bar";
 import { Label } from "@/modules/ui/components/label";
@@ -51,6 +56,12 @@ interface ChartDisplaySettingsProps {
   query?: TChartQuery;
 }
 
+/** Whether a query can have something without a value: a group, or a response to a table's questions. */
+const canLeaveOutEmptyValues = (query: TChartQuery): boolean =>
+  isResponseTableQuery(query)
+    ? query.columns.some(({ type }) => type === "answer")
+    : getChartGrouping(query).dimensionKeys.length > 0;
+
 /** What a Big number is compared with. Locked until the chart has a date range that can be moved. */
 function ComparisonSetting({
   config,
@@ -59,6 +70,7 @@ function ComparisonSetting({
 }: Readonly<{ config: TChartConfig; onChange: (config: TChartConfig) => void; query?: TChartQuery }>) {
   const { t } = useTranslation();
   const labelId = useId();
+  const noteId = useId();
   // Which zone the range is cut in decides its dates, not whether it has any.
   const isAvailable = canCompare(query);
   const setCompareWith = (value: string) => {
@@ -66,30 +78,45 @@ function ComparisonSetting({
     onChange(value === NO_COMPARISON ? rest : { ...rest, compareWith: value as TCompareWith });
   };
 
+  const { compareWith } = config;
+  const labels: Record<TCompareWith, string> = {
+    previousPeriod: t("workspace.analysis.charts.compare_with_previous_period"),
+    samePeriodLastYear: t("workspace.analysis.charts.compare_with_same_period_last_year"),
+  };
+  // Saved, it waits: a dashboard's date range can still make the chart compare.
+  const isWaiting = !isAvailable && compareWith !== undefined;
+
   return (
-    <div className="flex min-w-0 items-center gap-3">
-      <Label id={labelId} className="flex shrink-0 items-center gap-1 text-xs text-slate-500">
-        {!isAvailable && <LockIcon className="size-3" aria-hidden="true" />}
-        {t("workspace.analysis.charts.compare_with")}
-      </Label>
-      <TooltipRenderer
-        shouldRender={!isAvailable}
-        focusableTrigger
-        tooltipContent={t("workspace.analysis.charts.compare_with_needs_date_range")}>
-        <OptionsSwitch
-          aria-labelledby={labelId}
-          options={[
-            { value: NO_COMPARISON, label: t("workspace.analysis.charts.compare_with_none") },
-            { value: "previousPeriod", label: t("workspace.analysis.charts.compare_with_previous_period") },
-            {
-              value: "samePeriodLastYear",
-              label: t("workspace.analysis.charts.compare_with_same_period_last_year"),
-            },
-          ].map((option) => ({ ...option, disabled: !isAvailable }))}
-          currentOption={isAvailable ? (config.compareWith ?? NO_COMPARISON) : NO_COMPARISON}
-          handleOptionChange={setCompareWith}
-        />
-      </TooltipRenderer>
+    <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 items-center gap-3">
+        <Label id={labelId} className="flex shrink-0 items-center gap-1 text-xs text-slate-500">
+          {!isAvailable && <LockIcon className="size-3" aria-hidden="true" />}
+          {t("workspace.analysis.charts.compare_with")}
+        </Label>
+        <TooltipRenderer
+          shouldRender={!isAvailable && !isWaiting}
+          focusableTrigger
+          tooltipContent={t("workspace.analysis.charts.compare_with_needs_date_range")}>
+          <OptionsSwitch
+            aria-labelledby={labelId}
+            options={[
+              { value: NO_COMPARISON, label: t("workspace.analysis.charts.compare_with_none") },
+              { value: "previousPeriod", label: labels.previousPeriod },
+              { value: "samePeriodLastYear", label: labels.samePeriodLastYear },
+            ].map((option) => ({ ...option, disabled: !isAvailable }))}
+            aria-describedby={isWaiting ? noteId : undefined}
+            currentOption={compareWith ?? NO_COMPARISON}
+            handleOptionChange={setCompareWith}
+          />
+        </TooltipRenderer>
+      </div>
+      {isWaiting && (
+        <p id={noteId} className="text-xs text-slate-500">
+          {t("workspace.analysis.charts.compare_with_saved_needs_date_range", {
+            comparison: labels[compareWith],
+          })}
+        </p>
+      )}
     </div>
   );
 }
@@ -183,15 +210,15 @@ export function ChartDisplaySettings({
 }: Readonly<ChartDisplaySettingsProps>) {
   const { t } = useTranslation();
   const { barOrientation, pieDisplay, areaDisplay, stacked, showEmptyValues } = resolveChartDisplay(config);
-  const showBarOrientation = supportsBarOrientation(chartType);
   const showPieDisplay = supportsPieDisplay(chartType);
   const showAreaDisplay = supportsAreaDisplay(chartType);
   const showMatrixDisplay = supportsMatrixDisplay(chartType);
   const showComparison = supportsComparison(chartType);
   // Without a query (callers that predate it) both are offered whenever the type supports them.
   const showBarLayout = supportsBarLayout(chartType) && (!query || hasStackableSeries(query));
-  const showEmptyValuesToggle =
-    supportsEmptyValues(chartType) && (!query || getChartGrouping(query).dimensionKeys.length > 0);
+  // One 100% bar per category lies flat, whichever direction the chart's other bars would take.
+  const showBarOrientation = supportsBarOrientation(chartType) && !(stacked && drawsShareBars(query));
+  const showEmptyValuesToggle = supportsEmptyValues(chartType) && (!query || canLeaveOutEmptyValues(query));
   // Generated rather than hardcoded: two of these panels on one page would otherwise share ids.
   const barOrientationLabelId = useId();
   const barLayoutLabelId = useId();
@@ -204,7 +231,10 @@ export function ChartDisplaySettings({
       ? [
           {
             value: "showEmptyValues",
-            label: t("workspace.analysis.charts.show_empty_values"),
+            label:
+              chartType === "response_table"
+                ? t("workspace.analysis.charts.response_table_show_empty")
+                : t("workspace.analysis.charts.show_empty_values"),
             checked: showEmptyValues,
             onCheckedChange: (checked: boolean) => onChange({ ...config, showEmptyValues: checked }),
           },

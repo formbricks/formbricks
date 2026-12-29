@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { type SortingState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
+import { type ColumnDef, type SortingState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import { fn } from "storybook/test";
 import { SharedFilterChip } from "./components/shared-filter-chip";
@@ -17,6 +17,12 @@ const columns = [
 const SORTABLE_COLUMNS = [
   { accessorKey: "id", header: "Number", size: 90 },
   { accessorKey: "answer", header: "Answer", size: 300, enableSorting: false },
+];
+
+const READING_COLUMNS: ColumnDef<(typeof data)[number]>[] = [
+  { id: "name", accessorFn: (row) => `Response ${row.id}`, header: "Response", size: 130 },
+  { accessorKey: "id", header: "Score", size: 90, meta: { align: "right" } },
+  { accessorKey: "answer", header: "Answer", size: 260, meta: { isFluid: true, wraps: true } },
 ];
 
 const Example = (props: Readonly<{ shouldVirtualizeRows: boolean; isExpanded: boolean }>) => {
@@ -77,6 +83,35 @@ const SortableExample = () => {
 
 /** `manualSorting` makes a header sort; `enableSorting: false` keeps a column's header plain. */
 export const Sortable: Story = { render: () => <SortableExample /> };
+
+const ReadingExample = () => {
+  const table = useReactTable({
+    data,
+    columns: READING_COLUMNS,
+    getCoreRowModel: getCoreRowModel(),
+    getRowId: (row) => row.id,
+  });
+  return (
+    <div className="h-96 max-w-xl overflow-auto rounded-lg border border-slate-200">
+      <ListTable
+        table={table}
+        variant="embedded"
+        isLoading={false}
+        hasFilters={false}
+        onClearFilters={fn()}
+        hasNextPage
+        onLoadMore={fn()}
+        pinnedColumnIds={["name"]}
+        hasStickyHeader
+        footer={<p className="text-xs text-slate-500">100 of 312 responses</p>}
+      />
+    </div>
+  );
+};
+
+/** For reading long tables in a box of their own: the header and the first column stay in sight, numbers sit on
+ * the right (`meta.align`), and text takes the width left over (`meta.isFluid`) on two lines (`meta.wraps`). */
+export const StickyHeader: Story = { render: () => <ReadingExample /> };
 
 /** A pinned filter's chip as an editor sees it, off its default; open it to change its values or who sees it. */
 export const PinnedFilter: Story = {

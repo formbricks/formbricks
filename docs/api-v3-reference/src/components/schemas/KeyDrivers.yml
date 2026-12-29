@@ -5,6 +5,7 @@ description: >-
   it, in points), its own score and its number of answers to that score. The strongest negative impact comes
   first. Only on a `key_drivers` chart.
 required:
+  - hasTopics
   - minimumAnswers
   - score
   - answers
@@ -12,6 +13,11 @@ required:
   - ignoredFilters
   - pickedTopics
 properties:
+  hasTopics:
+    type: boolean
+    description: >-
+      `false` when there are no `rows` because the Feedback Dataset has no topics yet, rather than because no
+      topic has enough answers.
   minimumAnswers:
     type: integer
     description: Topics with fewer answers to the score are left out.

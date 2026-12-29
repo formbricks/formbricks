@@ -334,7 +334,7 @@ describe("cube queryRewrite: Dashboard Viewer access (ADR-0061)", () => {
     }
   });
 
-  test("passes the claim to the subquery a Response table sorts by an answer with", () => {
+  test("passes the claim to the subqueries of a Response table, which its filter group does not reach", () => {
     const key = "Region";
     const [spec] = cubeConfig.getEmbeddedDimensionSpecs({
       securityContext: { ...securityContext, edKeys: [key] },
@@ -347,17 +347,21 @@ describe("cube queryRewrite: Dashboard Viewer access (ADR-0061)", () => {
         { member: `FeedbackRecords.${spec.name}`, values: ["North"] },
       ],
     };
-    const sortedBy = (measure: string) =>
+    const sortedBy = (measure: string, segments?: string[]) =>
       (
         queryRewrite(
-          { measures: [measure], filters: [] },
+          { measures: [measure], filters: [], ...(segments ? { segments } : {}) },
           { securityContext: { ...securityContext, edKeys: [key], viewerAccess } }
         ).filters as { member?: string; values?: string[] }[]
       ).find(({ member }) => member === "FeedbackRecords.sortAccess");
 
     expect(sortedBy("FeedbackRecords.sortCollectedAt")).toBeUndefined();
-    for (const measure of ["FeedbackRecords.sortAnswerRising", "FeedbackRecords.sortAnswerFalling"]) {
-      const filter = sortedBy(measure);
+    for (const filter of [
+      sortedBy("FeedbackRecords.sortAnswerRising"),
+      sortedBy("FeedbackRecords.sortAnswerFalling"),
+      sortedBy("FeedbackRecords.sortCollectedAt", ["FeedbackRecords.tableAnswered"]),
+      sortedBy("FeedbackRecords.uniqueResponses", ["FeedbackRecords.tableAnswered"]),
+    ]) {
       expect(filter).toMatchObject({ operator: "notEquals" });
       expect(JSON.parse(filter?.values?.[0] ?? "null")).toEqual({
         join: "any",

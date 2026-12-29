@@ -27,14 +27,11 @@ const POINT_FORMATS: ReadonlySet<TMeasureFormat> = new Set(["integer", "percent"
 export type TComparisonChange = {
   direction: "up" | "down" | "none";
   tone: "good" | "bad" | "neutral";
-  /** Signed and in the measure's own format: "+10", "−0.3", "±0". */
+  /** Its size, in the measure's own format: "10", "0.3", "0". The direction says which way. */
   amount: string;
   /** Whether `amount` counts points rather than answers or an average. */
   isPoints: boolean;
 };
-
-const MINUS = "\u2212";
-const PLUS_MINUS = "\u00b1";
 
 /** One over the smallest step `formatMeasureValue` prints per format. */
 const PRINTED_SCALE: Record<TMeasureFormat, number> = {
@@ -50,7 +47,7 @@ const roundAsPrinted = (value: number, format: TMeasureFormat): number => {
   return (Math.sign(value) * Math.round(Math.abs(value) * scale)) / scale;
 };
 
-/** The change between two values of a measure, as the line under a Big number shows it (ENG-8315). */
+/** The change between two values of a measure, as the badge beside a Big number shows it (ENG-8315). */
 export const getComparisonChange = (
   measureId: string,
   current: number,
@@ -69,14 +66,14 @@ export const getComparisonChange = (
 
   // A change too small to print is no change to the reader.
   if (size === print(0)) {
-    return { direction: "none", tone: "neutral", amount: `${PLUS_MINUS}${size}`, isPoints };
+    return { direction: "none", tone: "neutral", amount: size, isPoints };
   }
   const rose = difference > 0;
   const goodness = (RISE_IS_GOOD.get(measureId) ?? 0) * (rose ? 1 : -1);
   let tone: TComparisonChange["tone"] = "neutral";
   if (goodness > 0) tone = "good";
   if (goodness < 0) tone = "bad";
-  return { direction: rose ? "up" : "down", tone, amount: `${rose ? "+" : MINUS}${size}`, isPoints };
+  return { direction: rose ? "up" : "down", tone, amount: size, isPoints };
 };
 
 /**

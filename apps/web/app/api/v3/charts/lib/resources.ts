@@ -130,6 +130,8 @@ export const ZV3ResponseTable = z
       .nullable(),
     rowIds: z.array(z.string()),
     nextCursor: z.string().nullable(),
+    /** How many responses the whole table lists; only on its first page. */
+    totalResponses: z.number().int().optional(),
     /** The organization's reporting time zone, which instants are shown in. */
     timeZone: z.string(),
   })
@@ -142,6 +144,8 @@ export type TV3ResponseTable = z.infer<typeof ZV3ResponseTable>;
  */
 export const ZV3KeyDrivers = z
   .object({
+    /** False when the chart is empty because its dataset has no Topics yet. */
+    hasTopics: z.boolean(),
     /** Topics with fewer answers to the score are left out. */
     minimumAnswers: z.number().int(),
     /** The score of every response, and the answers it is made of. Null without an answer. */

@@ -55,9 +55,9 @@ describe("the form of a Response table", () => {
     expect(built.timeDimensions).toEqual([{ dimension: "FeedbackRecords.collectedAt" }]);
   });
 
-  test("holds an empty form for a query of another chart type, and serialises both alike", () => {
+  test("starts with when a response came in for a query of another chart type, and serialises both alike", () => {
     const cube: TChartQuery = { measures: ["FeedbackRecords.count"] };
-    expect(parseResponseTableState(cube).columns).toEqual([]);
+    expect(parseResponseTableState(cube).columns).toEqual([when]);
     expect(toResponseTableQueryJson(cube)).toBe(toResponseTableQueryJson(undefined));
   });
 

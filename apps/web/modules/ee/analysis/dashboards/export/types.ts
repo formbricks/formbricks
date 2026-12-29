@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import type { TChartConfig } from "@formbricks/types/analysis";
 import type { TV3DashboardChartData } from "@/app/api/v3/dashboards/lib/resources";
 import type { TXlsxCell } from "@/lib/analysis-export/xlsx-writer";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
@@ -23,14 +24,13 @@ export type TExportContext = {
   fieldLabel: (field: string) => string;
 };
 
-/** A chart's data, whole: a Response table also says how many responses it has when it was cut. */
-export type TExportChartData = Omit<TV3DashboardChartData, "table"> & {
-  table?: NonNullable<TV3DashboardChartData["table"]> & { totalResponses?: number };
-};
+/** A chart's data, whole; a Response table holds up to the most responses a sheet takes. */
+export type TExportChartData = TV3DashboardChartData;
 
 export type TExportChart = {
   name: string;
   type: TChartType;
+  config: TChartConfig;
   /** The dashboard pages it is on, in order; empty when the dashboard has a single one. */
   pages: string[];
   /** Its data, why there is none, or why the file goes without it. */

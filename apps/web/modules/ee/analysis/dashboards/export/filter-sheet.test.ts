@@ -48,6 +48,7 @@ describe("buildFilterSheet", () => {
     const { rows } = sheetOf({ open, requested: [filter(CHANNEL, ["ch1"])] });
     expect(rows.slice(1)).toEqual([
       ["Response topic", "All", "Pinned for everyone"],
+      [null, "Default in the app: Pricing. Not applied to this file.", null],
       [expect.stringContaining("Channel"), "Email", "Pinned for everyone"],
     ]);
   });

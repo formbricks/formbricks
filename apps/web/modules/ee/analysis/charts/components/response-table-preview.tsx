@@ -14,6 +14,7 @@ interface ResponseTablePreviewProps {
   workspaceId: string;
   feedbackDirectoryId: string;
   query: TResponseTableQuery;
+  showEmptyResponses: boolean;
   /** The first page, which the form's own run read. */
   rows: TChartDataRow[];
   table: TV3ResponseTable;
@@ -24,6 +25,7 @@ export function ResponseTablePreview({
   workspaceId,
   feedbackDirectoryId,
   query,
+  showEmptyResponses,
   rows,
   table,
 }: Readonly<ResponseTablePreviewProps>) {
@@ -41,6 +43,7 @@ export function ResponseTablePreview({
           datasetId: feedbackDirectoryId,
           type: "response_table",
           query: sort ? { ...query, sort } : query,
+          config: { showEmptyValues: showEmptyResponses },
           ...input,
         });
         if (!page.table) throw new Error("The preview is not a Response table.");
