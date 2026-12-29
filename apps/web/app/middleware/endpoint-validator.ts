@@ -50,7 +50,7 @@ export const isIntegrationRoute = (url: string): boolean => {
  * `request.nextUrl.pathname` never carries `BASE_PATH`, so the list needs no prefix handling for
  * subpath deployments.
  */
-const PROTECTED_ROUTE_PREFIXES = [
+export const PROTECTED_ROUTE_PREFIXES = [
   "/workspaces",
   "/organizations",
   "/account",

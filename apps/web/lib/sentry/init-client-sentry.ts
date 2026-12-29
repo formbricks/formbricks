@@ -5,6 +5,7 @@ import {
   type TSentryClientRuntimeConfig,
 } from "@/lib/sentry/client-runtime-config";
 import { REPLAY_BLOCKED_LINKS, createReplayUrlGuard, isReplayableUrl } from "@/lib/sentry/replay-url-guard";
+import { startCspViolationReporting, stripPageUrls } from "@/lib/sentry/report-csp-violations";
 import { scrubSentryEvent, scrubStrings } from "@/lib/sentry/scrub-sentry-event";
 
 let hasInitialized = false;
@@ -120,9 +121,11 @@ const initSentry = (config: TSentryClientRuntimeConfig) => {
       }
 
       // Our links carry credentials in the path or the query; none of them leaves in an event.
-      return scrubSentryEvent(event);
+      return scrubSentryEvent(stripPageUrls(event));
     },
   });
+
+  startCspViolationReporting();
 
   scheduleReplay();
 };

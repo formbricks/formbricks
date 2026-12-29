@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
-const valkeyIndexDigest = "sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91";
+const valkeyIndexDigest = "sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d";
 const valkeyImage = `valkey/valkey@${valkeyIndexDigest}`;
 const legacyValkeyImage =
   "valkey/valkey@sha256:12ba4f45a7c3e1d0f076acd616cb230834e75a77e8516dde382720af32832d6d";

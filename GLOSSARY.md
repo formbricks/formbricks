@@ -81,6 +81,10 @@ programming or UI concepts, and no implementation details.
 
 **Signed** — A Signature element is signed when the tab the respondent is on holds a real signature; a bare tap or a blank name doesn't count. Logic conditions read "is signed" / "is not signed".
 
+**Original photo** — A photo exactly as the respondent picked it for a File Upload question, before any photo optimization.
+
+**Photo optimization** — Shrinking a respondent's photo in their browser before it is uploaded. A File Upload question's own setting, which the editor shows as "Optimize photos": off unless the survey's author turns it on. Only the optimized copy is stored, without the original photo's metadata (capture time, location, camera details); when optimization fails or saves nothing, the original photo is uploaded instead. _Avoid_: compression, image processing.
+
 **Ending** — A card shown when the survey finishes. A response records the ending it finished on.
 
 **Block flow** — The decision of where a respondent goes after submitting a block: the block's logic rules (first jump wins), then the block's fallback, then the next block in order. A jump to a deleted block or ending is ignored. Going back does not follow block flow: it retraces the respondent's path.
@@ -308,6 +312,8 @@ programming or UI concepts, and no implementation details.
 **Continue** — To go on with a survey invite's unfinished response when its link is opened again. Any browser that opens the link starts on the block where the response stopped, with the earlier answers shown. An invite can be continued only while its link still opens. _Avoid_: resume, restore, pick up; save and continue (the respondent does nothing to save); continue for progress a browser keeps for itself.
 
 **Invite link** — The survey link of one survey invite. It names its invite by a token alone, so the invite's contact and Embedded Data are never in the link. _Avoid_: personal link, unique link, individual link, magic link, token link.
+
+**Preview link** — A survey's one link for reviewing it without a Formbricks account, off until someone who can edit the survey turns it on. It opens a link survey or a web/app survey in any status and in every survey language, and saves nothing. It is not a survey link: no one answers through it, and it belongs to the survey itself. Turning it off keeps the address for the next time; **Reset** replaces the address, and the old one stops working for good. _Avoid_: test link, share link, draft link, public link; survey link for a preview link; revoke for turning it off or resetting it (see Revoke).
 
 **Link parameter** — A key and value after a survey link's address that the link survey reads for itself, such as the language, a prefilled answer, the question to start at, `source` or a UTM value. An invite stores none: a Create survey invite step adds them to its invite link from a fixed list of keys, as its Extra link parameters, and anyone holding the link can read and change them. _Avoid_: URL parameter for these alone, query parameter (an HTTP request's rows), Embedded Data for a value in the link (an invite's Embedded Data is never in its link).
 

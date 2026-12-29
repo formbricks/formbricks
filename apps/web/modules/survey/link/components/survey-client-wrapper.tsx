@@ -7,7 +7,7 @@ import { Workspace } from "@formbricks/database/prisma-browser";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-fields";
 import type { TSurveyContinuedResponse } from "@formbricks/types/formbricks-surveys";
-import { TResponseData, TResponseHiddenFieldValue } from "@formbricks/types/responses";
+import { TResponseHiddenFieldValue } from "@formbricks/types/responses";
 import { findElementByIdOrCode } from "@formbricks/types/surveys/element-lookup";
 import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
@@ -46,6 +46,8 @@ export interface SurveyClientWrapperProps {
   readonly recaptchaSiteKey?: string;
   readonly isSpamProtectionEnabled: boolean;
   readonly isPreview: boolean;
+  /** An ending opens no other site, so a preview never reaches the page a real respondent is sent to. */
+  readonly isRedirectDisabled?: boolean;
   readonly verifiedEmail?: string;
   readonly IMPRINT_URL?: string;
   readonly PRIVACY_URL?: string;
@@ -77,9 +79,6 @@ export interface SurveyClientWrapperProps {
   readonly rendererVersion?: string;
 }
 
-let setBlockId = (_: string) => {};
-let setResponseData = (_: TResponseData) => {};
-
 export const SurveyClientWrapper = ({
   survey,
   workspace,
@@ -95,6 +94,7 @@ export const SurveyClientWrapper = ({
   recaptchaSiteKey,
   isSpamProtectionEnabled,
   isPreview,
+  isRedirectDisabled,
   verifiedEmail,
   IMPRINT_URL,
   PRIVACY_URL,
@@ -219,14 +219,11 @@ export const SurveyClientWrapper = ({
     []
   );
 
-  const handleResetSurvey = () => {
-    if (survey.welcomeCard.enabled) {
-      setBlockId("start");
-    } else if (survey.blocks[0]) {
-      setBlockId(survey.blocks[0].id);
-    }
-    setResponseData({});
-  };
+  // Restart, in a preview: a new run mounts the survey again, so its rules before the first question run as
+  // for a new respondent, in the language the reviewer is on.
+  const [previewRun, setPreviewRun] = useState({ count: 0, languageCode });
+  const handleResetSurvey = () =>
+    setPreviewRun(({ count }) => ({ count: count + 1, languageCode: currentLanguageCode }));
   const jsSurvey = useMemo(() => toJsWorkspaceStateSurvey(survey), [survey]);
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
   const hasLogo = hasVisibleSurveyLogo(styling, workspace.logo);
@@ -320,16 +317,18 @@ export const SurveyClientWrapper = ({
         isBrandingEnabled={workspace.linkSurveyBranding}
         dir={logoDir}>
         <SurveyInline
+          key={previewRun.count}
           appUrl={publicDomain}
           workspaceId={survey.workspaceId}
           isPreviewMode={isPreview}
+          isRedirectDisabled={isRedirectDisabled}
           survey={jsSurvey}
           styling={styling}
           customCss={customCss}
           creativeId={creativeId}
           distributionId={distributionId}
           rendererVersion={rendererVersion}
-          languageCode={languageCode}
+          languageCode={previewRun.count > 0 ? previewRun.languageCode : languageCode}
           onLanguageChange={setCurrentLanguageCode}
           onPageChange={handlePageChange}
           isBrandingEnabled={workspace.linkSurveyBranding}
@@ -339,12 +338,6 @@ export const SurveyClientWrapper = ({
           prefillResponseData={prefillValue}
           skipPrefilled={skipPrefilled}
           responseCount={responseCount}
-          getSetBlockId={(f: (value: string) => void) => {
-            setBlockId = f;
-          }}
-          getSetResponseData={(f: (value: TResponseData) => void) => {
-            setResponseData = f;
-          }}
           startAtQuestionId={startAt && isStartAtValid ? (startAtElementId ?? startAt) : undefined}
           fullSizeCards={isEmbed}
           hiddenFieldsRecord={{

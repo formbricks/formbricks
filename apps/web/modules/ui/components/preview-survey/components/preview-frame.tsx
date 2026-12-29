@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { type TStylingAppearance } from "@/lib/styling/dark-mode";
 import { Button } from "@/modules/ui/components/button";
-import { PreviewAppearanceSwitch } from "@/modules/ui/components/styling-appearance";
+import { PreviewAppearanceSwitch } from "@/modules/ui/components/styling-appearance/preview-appearance-switch";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { TabOption } from "./tab-option";
 

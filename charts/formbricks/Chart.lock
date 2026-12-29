@@ -4,7 +4,7 @@ dependencies:
   version: 0.2.0
 - name: postgresql
   repository: oci://registry-1.docker.io/bitnamicharts
-  version: 16.4.16
+  version: 16.7.27
 - name: gateway-helm
   repository: oci://docker.io/envoyproxy
   version: v1.8.4
@@ -13,6 +13,6 @@ dependencies:
   version: 1.1.1
 - name: vllm-stack
   repository: https://vllm-project.github.io/production-stack
-  version: 0.1.11
-digest: sha256:c0b8fd1e1a2d421d2c7982a39b8a5a1d3652fd0a0b9db696db8c4d1b8380eace
-generated: "2026-12-10T10:40:10.356739Z"
+  version: 0.1.14
+digest: sha256:8518b19a1c080689c80fd22564ef303ca81d93af9f190d059d9aeff72e437bc8
+generated: "2026-12-29T08:53:48.135977599Z"

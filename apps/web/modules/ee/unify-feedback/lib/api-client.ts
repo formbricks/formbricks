@@ -31,5 +31,6 @@ export const deleteFeedbackRecords = (workspaceId: string, ids: string[], datase
 export const lookupFeedbackRecordContacts = (workspaceId: string, userIds: string[]) =>
   sendApiRequest<Record<string, string>>(buildApiUrl(`${BASE_PATH}/contact-lookups`, { workspaceId }), {
     method: "POST",
+    isRead: true,
     body: { userIds },
   });

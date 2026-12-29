@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "다음 파일은 이미 업로드되었어요: {duplicateNames}. 중복 파일은 허용되지 않아요.",
       "file_size_exceeded": "다음 파일이 최대 크기인 {maxSizeInMB}MB를 초과하여 삭제되었어요: {fileNames}",
-      "file_size_exceeded_alert": "파일 크기는 {maxSizeInMB}MB 미만이어야 해요.",
       "invalid_file_name": "파일 이름에 사용할 수 없는 문자가 포함되어 있어요. 파일 이름을 변경한 후 다시 시도해 주세요.",
       "no_valid_file_types_selected": "유효한 파일 형식이 선택되지 않았어요. 올바른 파일 형식을 선택해 주세요.",
       "only_one_file_can_be_uploaded_at_a_time": "파일은 한 번에 하나만 업로드할 수 있어요.",

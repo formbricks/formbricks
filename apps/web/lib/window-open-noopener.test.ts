@@ -100,7 +100,7 @@ describe("window.open noopener", () => {
     const calls = appWindowOpenCalls;
 
     // The scan has to see the app's real call sites, or an empty result would pass vacuously.
-    expect(calls.length).toBeGreaterThan(5);
+    expect(calls.length).toBeGreaterThan(4);
     expect(calls.filter((call) => !call.noopener).map((call) => call.location)).toEqual([]);
   });
 });

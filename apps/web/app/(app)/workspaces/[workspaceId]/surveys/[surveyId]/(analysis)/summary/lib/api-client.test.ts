@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { isPageHeld } from "@/lib/page-navigation";
 import { jsonResponse as json, requestJsonBody, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { generateExampleResponses, listSurveyDisplays, querySurveySummary, resetSurvey } from "./api-client";
@@ -26,6 +27,18 @@ describe("survey summary API client", () => {
 
     expect(await generateExampleResponses(SURVEY_ID)).toEqual(data);
     expect(init()?.signal).toBeUndefined();
+  });
+
+  // Opening the survey editor loads a new page, which would drop the result.
+  test("holds the page while it generates example responses", async () => {
+    const answer = Promise.withResolvers<Response>();
+    vi.mocked(global.fetch).mockReturnValue(answer.promise);
+    const request = generateExampleResponses(SURVEY_ID);
+    expect(isPageHeld()).toBe(true);
+
+    answer.resolve(json({ data: {} }));
+    await request;
+    expect(isPageHeld()).toBe(false);
   });
 
   test("POSTs a reset with no timeout: deleting many responses outlasts the usual one", async () => {

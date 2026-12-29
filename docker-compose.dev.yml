@@ -114,7 +114,7 @@ services:
       - 1025:1025
 
   valkey:
-    image: valkey/valkey@sha256:1789cb9924bde095461d6d1f4543deefa5929aaff7808a86f4b8f0f275a60b91
+    image: valkey/valkey@sha256:4f4df4329a2987d49cc51196136f523cbba2f8bd331cca23a7d85ca058e2d28d
     command: "valkey-server --maxmemory-policy noeviction"
     ports:
       - 6379:6379
@@ -184,7 +184,7 @@ services:
   # Keep hub, hub-migrate, and any future hub-worker on the same tag — they share one image and
   # drift breaks migrations or job processing.
   hub-migrate:
-    image: ghcr.io/formbricks/hub:${HUB_IMAGE_TAG:-0.15.0}
+    image: ghcr.io/formbricks/hub:${HUB_IMAGE_TAG:-0.17.0}
     restart: "no"
     entrypoint: ["sh", "-c"]
     command:
@@ -199,7 +199,7 @@ services:
 
   # Formbricks Hub API (ghcr.io/formbricks/hub). Uses a dedicated local Hub database by default.
   hub:
-    image: ghcr.io/formbricks/hub:${HUB_IMAGE_TAG:-0.15.0}
+    image: ghcr.io/formbricks/hub:${HUB_IMAGE_TAG:-0.17.0}
     depends_on:
       hub-migrate:
         condition: service_completed_successfully
@@ -270,7 +270,7 @@ services:
   hub-worker:
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    image: ghcr.io/formbricks/hub:${HUB_IMAGE_TAG:-0.15.0}
+    image: ghcr.io/formbricks/hub:${HUB_IMAGE_TAG:-0.17.0}
     depends_on:
       hub-migrate:
         condition: service_completed_successfully
@@ -320,7 +320,7 @@ services:
 
   # Optional bundled Qwen/vLLM OpenAI-compatible runtime. Enable with COMPOSE_PROFILES=qwen.
   vllm:
-    image: ${QWEN_VLLM_IMAGE:-vllm/vllm-openai:v0.35.0}
+    image: ${QWEN_VLLM_IMAGE:-vllm/vllm-openai:v0.36.0}
     profiles: ["qwen"]
     deploy:
       resources:
@@ -375,7 +375,7 @@ services:
   # Playground) runs its refresh keys on an embedded Cube Store, which ghcr.io/formbricks/cube leaves
   # out. cube.js refuses to start without CUBEJS_API_SECRET.
   cube:
-    image: cubejs/cube:v1.8.45
+    image: cubejs/cube:v1.8.47
     env_file:
       - path: apps/web/.env
         required: false

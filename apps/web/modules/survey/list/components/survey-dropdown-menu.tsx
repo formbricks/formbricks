@@ -14,8 +14,6 @@ import {
   TrashIcon,
   UsersIcon,
 } from "lucide-react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -33,9 +31,12 @@ import {
 } from "@/modules/ee/creatives/hooks/use-survey-linked-creatives";
 import { getLinkedCreativesBlockers } from "@/modules/ee/creatives/lib/survey-side";
 import { ArchiveSurveyRetentionWarning } from "@/modules/ee/data-retention/components/survey/archive-survey-retention-warning";
+import { PreviewSurveyDialog } from "@/modules/survey-preview-link/components/preview-survey-dialog";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
+import { SurveyEditorLink } from "@/modules/survey/components/survey-editor-link";
 import { useExportSurvey } from "@/modules/survey/export/hooks/use-export-survey";
 import type { TSurveyExportFormat } from "@/modules/survey/export/lib/formats";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import {
   SURVEY_STATUS_ACTION_ICONS,
   getSurveyStatusActionLabel,
@@ -123,19 +124,19 @@ export const SurveyDropDownMenu = ({
   const [isCopyModalOpen, setIsCopyModalOpen] = useState(false);
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
   const [isCollaborateModalOpen, setIsCollaborateModalOpen] = useState(false);
-  const router = useRouter();
+  const [isPreviewDialogOpen, setIsPreviewDialogOpen] = useState(false);
   const queryClient = useQueryClient();
 
-  const editHref = `/workspaces/${workspace?.id}/surveys/${survey.id}/edit`;
+  const openSurveyEditor = useOpenSurveyEditor();
 
   const surveyLink = useMemo(() => getSurveyLinkUrl(publicDomain, survey.id), [publicDomain, survey.id]);
   const isArchived = survey.archivedAt !== null;
   const canManageSurvey = !isReadOnly;
   const canCopySurvey = !isSurveyCreationDisabled;
-  const canPreviewOrCopyLink = !isArchived && survey.type === "link" && survey.status !== "draft";
+  const canCopyLink = !isArchived && survey.type === "link" && survey.status !== "draft";
   // Asked only once the menu opens, so a page of surveys doesn't send a request for each.
   const isSurveyLinkPaused = useIsSurveyLinkPaused(survey.id, {
-    enabled: isDropDownOpen && canPreviewOrCopyLink,
+    enabled: isDropDownOpen && canCopyLink,
   });
   // As in the survey's header: invite-only or paused, the bare address opens nothing.
   let surveyLinkUnavailableReason: string | undefined;
@@ -347,13 +348,14 @@ export const SurveyDropDownMenu = ({
             )}
             {!isArchived && canManageSurvey && (
               <DropdownMenuItem>
-                <Link
+                <SurveyEditorLink
                   className="flex w-full items-center"
-                  href={editHref}
+                  workspaceId={survey.workspaceId}
+                  surveyId={survey.id}
                   onClick={shouldWarnBeforeEditing(survey) ? handleEditforActiveSurvey : undefined}>
                   <SquarePenIcon className="mr-2 size-4" />
                   {t("common.edit")}
-                </Link>
+                </SurveyEditorLink>
               </DropdownMenuItem>
             )}
             {!isArchived && canManageSurvey && (
@@ -368,22 +370,16 @@ export const SurveyDropDownMenu = ({
                 {t("common.rename")}
               </DropdownMenuItem>
             )}
-            {canPreviewOrCopyLink && (
-              <TooltipRenderer
-                shouldRender={surveyLinkUnavailableReason !== undefined}
-                tooltipContent={surveyLinkUnavailableReason}>
-                <DropdownMenuItem
-                  disabled={surveyLinkUnavailableReason !== undefined}
-                  icon={<EyeIcon className="size-4" />}
-                  onSelect={() => {
-                    const previewUrl = new URL(surveyLink);
-                    previewUrl.searchParams.set("preview", "true");
-                    globalThis.window.open(previewUrl.toString(), "_blank", "noopener,noreferrer");
-                  }}>
-                  {t("common.preview")}
-                </DropdownMenuItem>
-              </TooltipRenderer>
-            )}
+            <DropdownMenuItem
+              data-testid="preview-survey"
+              icon={<EyeIcon className="size-4" />}
+              onSelect={(e) => {
+                e.preventDefault();
+                setIsDropDownOpen(false);
+                setIsPreviewDialogOpen(true);
+              }}>
+              {t("common.preview")}
+            </DropdownMenuItem>
             {canCollaborate && (
               <DropdownMenuItem
                 data-testid="collaborate-survey"
@@ -441,7 +437,7 @@ export const SurveyDropDownMenu = ({
                 {t("workspace.surveys.copy_to")}
               </DropdownMenuItem>
             )}
-            {canPreviewOrCopyLink && (
+            {canCopyLink && (
               <TooltipRenderer
                 shouldRender={surveyLinkUnavailableReason !== undefined}
                 tooltipContent={surveyLinkUnavailableReason}>
@@ -537,6 +533,13 @@ export const SurveyDropDownMenu = ({
         />
       )}
 
+      <PreviewSurveyDialog
+        open={isPreviewDialogOpen}
+        setOpen={setIsPreviewDialogOpen}
+        survey={survey}
+        isReadOnly={isReadOnly}
+      />
+
       {canCollaborate && (
         <CollaborateModal
           open={isCollaborateModalOpen}
@@ -564,7 +567,7 @@ export const SurveyDropDownMenu = ({
           isLoading={loading}
           primaryButtonAction={() => {
             setIsCautionDialogOpen(false);
-            router.push(editHref);
+            openSurveyEditor({ workspaceId: survey.workspaceId, surveyId: survey.id });
           }}
           primaryButtonText={t("common.edit")}
           secondaryButtonAction={() => setIsCautionDialogOpen(false)}

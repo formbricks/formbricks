@@ -64,9 +64,9 @@ describe("reconcileFeedbackRecords", () => {
   });
 
   /**
-   * value_text is nullable on create but not on update, and null would read as "clear the stored
-   * answer" rather than "no answer to send". The coercion is a one-liner, so nothing else would go
-   * red if it were dropped.
+   * value_text is nullable on create but typed `string` on update, and transform.ts never emits a record
+   * without a value, so a null here means "no answer to send" and must not reach Hub. The coercion is a
+   * one-liner, so nothing else would go red if it were dropped.
    */
   test("never sends a null value_text — null means leave unchanged, not erase", async () => {
     arrangeConflict();

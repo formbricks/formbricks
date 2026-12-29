@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Fail berikut telah pun dimuat naik: {duplicateNames}. Fail pendua tidak dibenarkan.",
       "file_size_exceeded": "Fail berikut melebihi saiz maksimum {maxSizeInMB} MB dan telah dibuang: {fileNames}",
-      "file_size_exceeded_alert": "Fail mestilah kurang daripada {maxSizeInMB} MB",
       "invalid_file_name": "Nama fail mengandungi aksara yang tidak sah. Sila namakan semula fail dan cuba lagi.",
       "no_valid_file_types_selected": "Tiada jenis fail yang sah dipilih. Sila pilih jenis fail yang sah.",
       "only_one_file_can_be_uploaded_at_a_time": "Hanya satu fail boleh dimuat naik pada satu masa.",

@@ -36,6 +36,11 @@ interface FileUploadProps {
   allowMultiple?: boolean;
   /** Allowed file extensions (e.g., ['.pdf', '.jpg', '.png']) */
   allowedFileExtensions?: string[];
+  /**
+   * Comma-separated MIME types for the Android SDK's own file chooser, which reads them from the input's
+   * `data-accept-extensions` (the SDK can't map extensions itself). Leave unset to offer every type.
+   */
+  nativePickerMimeTypes?: string;
   /** Whether the field is required (shows asterisk indicator) */
   required?: boolean;
   /** Custom label for the required indicator */
@@ -142,6 +147,7 @@ interface UploadAreaProps {
   placeholderText: string;
   allowMultiple: boolean;
   acceptAttribute?: string;
+  nativePickerMimeTypes?: string;
   disabled: boolean;
   dir: "ltr" | "rtl" | "auto";
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -158,6 +164,7 @@ function UploadArea({
   placeholderText,
   allowMultiple,
   acceptAttribute,
+  nativePickerMimeTypes,
   disabled,
   dir,
   onFileChange,
@@ -206,6 +213,9 @@ function UploadArea({
         className="sr-only"
         multiple={allowMultiple}
         accept={acceptAttribute}
+        // Read by the Android SDK, which opens its own chooser instead of the browser's.
+        data-accept-extensions={nativePickerMimeTypes}
+        data-accept-multiple={allowMultiple ? "true" : "false"}
         onChange={onFileChange}
         disabled={disabled}
         dir={dir}
@@ -226,6 +236,7 @@ function FileUpload({
   onFileSelect,
   allowMultiple = false,
   allowedFileExtensions,
+  nativePickerMimeTypes,
   required = false,
   requiredLabel,
   errorMessage,
@@ -324,6 +335,7 @@ function FileUpload({
               placeholderText={placeholderText}
               allowMultiple={allowMultiple}
               acceptAttribute={acceptAttribute}
+              nativePickerMimeTypes={nativePickerMimeTypes}
               disabled={disabled}
               dir={dir}
               onFileChange={handleFileChange}

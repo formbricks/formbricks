@@ -104,6 +104,13 @@ updates:
     schedule:
       interval: daily
     open-pull-requests-limit: 15
+    # Bitnami publishes no public source or changelog for the PostgreSQL chart past 17.1.2, and 18.x flips
+    # defaults such as auth.usePasswordFiles (values.yaml pins it false). Leaving 16.x is a chart decision,
+    # not a routine bump (ENG-8617), so majors are held back here.
+    ignore:
+      - dependency-name: postgresql
+        update-types:
+          - version-update:semver-major
     labels:
       - dependencies
     commit-message:

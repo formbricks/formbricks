@@ -15,6 +15,8 @@ const constantsOverrides = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/constants", () => ({
   ENCRYPTION_KEY: "0".repeat(64), // read at load by lib/crypto, which the setup-token check uses
+  AUTH_SECRET: "test-auth-secret",
+  AUTH_URL: "http://localhost:3000",
   get SIGNUP_ENABLED() {
     return constantsOverrides.SIGNUP_ENABLED;
   },
@@ -52,10 +54,12 @@ describe("isUninvitedSignupAllowed", () => {
     await expect(isUninvitedSignupAllowed()).resolves.toBe(true);
   });
 
-  test("allows the initial administrator on a fresh instance", async () => {
+  // ENG-7531: freshness alone admits nobody. No SETUP_TOKEN is set here, so the generated one is required.
+  test("refuses the initial administrator of a fresh instance without a setup token", async () => {
     closeTheInstance();
     vi.mocked(getIsFreshInstance).mockResolvedValue(true);
-    await expect(isUninvitedSignupAllowed()).resolves.toBe(true);
+    await expect(resolveUninvitedSignupAdmission()).resolves.toBe("setup-token-invalid");
+    await expect(isUninvitedSignupAllowed()).resolves.toBe(false);
   });
 
   test("refuses on a closed, already-provisioned instance", async () => {
@@ -63,7 +67,6 @@ describe("isUninvitedSignupAllowed", () => {
     await expect(isUninvitedSignupAllowed()).resolves.toBe(false);
   });
 
-  // ENG-7313: SETUP_TOKEN turns the fresh-instance exception into one only the token holder can use.
   describe("with SETUP_TOKEN configured", () => {
     const token = "0123456789abcdef-setup-token";
     beforeEach(() => {
@@ -73,13 +76,15 @@ describe("isUninvitedSignupAllowed", () => {
     });
 
     test("admits the fresh instance when the right token is presented", async () => {
-      await expect(resolveUninvitedSignupAdmission(token)).resolves.toBe("fresh-instance");
+      await expect(resolveUninvitedSignupAdmission({ setupToken: token })).resolves.toBe("fresh-instance");
     });
 
     test.each([undefined, "", "nope", `${token}x`, token.slice(0, -1)])(
       "reports setup-token-invalid for %j",
       async (supplied) => {
-        await expect(resolveUninvitedSignupAdmission(supplied)).resolves.toBe("setup-token-invalid");
+        await expect(resolveUninvitedSignupAdmission({ setupToken: supplied })).resolves.toBe(
+          "setup-token-invalid"
+        );
       }
     );
 
@@ -89,12 +94,14 @@ describe("isUninvitedSignupAllowed", () => {
 
     test("the token never matters once the instance is no longer fresh", async () => {
       vi.mocked(getIsFreshInstance).mockResolvedValue(false);
-      await expect(resolveUninvitedSignupAdmission(token)).resolves.toBe("denied");
+      await expect(resolveUninvitedSignupAdmission({ setupToken: token })).resolves.toBe("denied");
     });
   });
 
-  test("admits the fresh instance without any token when none is configured", async () => {
+  // Development and E2E: sign-up is enabled, so there is no instance to protect from being claimed.
+  test("admits the fresh instance without a token where sign-up is enabled", async () => {
     closeTheInstance();
+    constantsOverrides.SIGNUP_ENABLED = true;
     vi.mocked(getIsFreshInstance).mockResolvedValue(true);
     await expect(resolveUninvitedSignupAdmission()).resolves.toBe("fresh-instance");
   });
@@ -161,10 +168,11 @@ describe("signupPolicyBeforeHandler", () => {
     expect(getIsFreshInstance).not.toHaveBeenCalled();
   });
 
-  test("allows a credential sign-up outside the action while the instance is still fresh", async () => {
+  // ENG-7531: an in-process caller has no setup token to present, so it can't create the administrator.
+  test("rejects a credential sign-up outside the action while the instance is still fresh", async () => {
     closeTheInstance();
     vi.mocked(getIsFreshInstance).mockResolvedValue(true);
-    await expect(signupPolicyBeforeHandler(unmarkedSignup)).resolves.toBeUndefined();
+    await expect(signupPolicyBeforeHandler(unmarkedSignup)).rejects.toMatchObject({ status: "FORBIDDEN" });
   });
 
   test("allows a credential sign-up outside the action when public sign-up is open", async () => {

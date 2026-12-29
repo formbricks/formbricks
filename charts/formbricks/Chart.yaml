@@ -22,7 +22,7 @@ dependencies:
     repository: "file://../spicedb-operator"
     condition: authzed.operator.install
   - name: postgresql
-    version: "16.4.16"
+    version: 16.7.27
     repository: "oci://registry-1.docker.io/bitnamicharts"
     condition: postgresql.enabled
   - name: gateway-helm
@@ -37,6 +37,6 @@ dependencies:
     condition: envoyRedis.enabled
   - name: vllm-stack
     alias: llm
-    version: "0.1.11"
+    version: "0.1.14"
     repository: "https://vllm-project.github.io/production-stack"
     condition: llm.enabled
