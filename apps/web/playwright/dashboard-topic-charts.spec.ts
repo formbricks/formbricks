@@ -286,7 +286,7 @@ test.describe("Topic charts @hub-cube", () => {
     await page.goto(dashboardUrl(s.workspaceId, s.dashboardId));
     // 20 promoters, 10 passives, 10 detractors.
     await expect(widget(page, "NPS")).toContainText("25");
-    await expect(widget(page, "NPS")).toContainText("Based on 40 NPS answers");
+    await expect(widget(page, "NPS")).toContainText("40 records");
     // Without Pricing the NPS is 66.7, without Booking -50, without Support 33.3.
     const drivers = await scrolledTo(page, "What moves the NPS");
     await expect(drivers).toContainText("−41.7 pts", { timeout: 30_000 });
@@ -295,14 +295,14 @@ test.describe("Topic charts @hub-cube", () => {
 
     await topicButton(page, "Comments per Topic", "Pricing").click();
     await expect(filterChips(page)).toContainText("Response topic is");
-    await expect(widget(page, "NPS")).toContainText("-100", { timeout: 30_000 });
+    await expect(widget(page, "NPS")).toContainText("−100", { timeout: 30_000 });
     // Key drivers compares every Topic, so it highlights the pick instead of being filtered by it.
     await expect(drivers).toContainText("highlights your pick");
     await expect(drivers).toContainText("+75.0 pts");
 
     await topicButton(page, "Comments per Topic", "Pricing").click();
     await expect(filterChips(page)).toHaveCount(0);
-    await expect(widget(page, "NPS")).toContainText("Based on 40 NPS answers");
+    await expect(widget(page, "NPS")).toContainText("40 records");
   });
 
   test("a Response table sorts and loads more, and a viewer gets only their rows", async ({
@@ -318,9 +318,11 @@ test.describe("Topic charts @hub-cube", () => {
     // The newest response first, 25 at a time below the header.
     await expect(firstRow).toContainText("Comment 39 on Support");
     await expect(table.getByRole("row")).toHaveCount(26);
+    await expect(table).toContainText("25 of 40 responses");
     await table.getByRole("button", { name: "Load more" }).click();
     await expect(table.getByRole("row")).toHaveCount(RESPONSES + 1);
     await expect(table.getByRole("button", { name: "Load more" })).toHaveCount(0);
+    await expect(table).toContainText("40 responses");
 
     await table.getByRole("button", { name: /NPS/ }).click();
     await expect(firstRow).toContainText(/on (Pricing|Booking)/);
@@ -344,7 +346,7 @@ test.describe("Topic charts @hub-cube", () => {
     const viewer = await addNorthernViewer(users, s);
     await viewer.login();
     await page.goto(dashboardUrl(s.workspaceId, s.dashboardId));
-    await expect(widget(page, "NPS")).toContainText("Based on 10 NPS answers");
+    await expect(widget(page, "NPS")).toContainText("10 records");
 
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Download data" }).click();

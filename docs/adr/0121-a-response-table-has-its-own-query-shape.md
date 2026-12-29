@@ -14,5 +14,6 @@ A Response table shows one row per response, but Cube only returns grouped rows 
 - Dashboard Viewer access binds both steps, so the second read never returns a record the viewer's conditions leave out.
 - A column names one or more questions of the same answer type, because each survey in a dataset has its own question ids and one "NPS" column has to cover them all.
 - Sentiment, Emotions and Topic belong to an answer, so a cell lists every distinct value the response has.
-- Only collected at, number answers and embedded data can be sorted by, with responses that lack a value last.
+- Only collected at, number answers and embedded data can be sorted by, with responses that lack a value last. Equal values are ordered newest first.
+- A response that answered none of the table's questions is left out unless the editor turns on "Show responses without answers". The option lives in the display settings, but the server applies it: leaving the rows out in the browser would break paging and the count.
 - Code that reads `Chart.query` must check the chart type before treating it as a Cube query.

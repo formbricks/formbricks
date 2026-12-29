@@ -177,13 +177,15 @@ programming or UI concepts, and no implementation details.
 
 **Dashboard filter** — A filter on one field and operator that a dashboard's editors pin to the dashboard's top bar, shared by everyone who opens it: an Open filter or a Locked filter. It applies to every chart on the dashboard, except that Key drivers leaves out a person's Topic picks, and only ever narrows what a chart's own saved filters let through, never widens it. A chart whose Feedback Dataset lacks the field shows no data and says it cannot be filtered by it. _Avoid_: global filter, slicer.
 
-**Open filter** — A Dashboard filter whose value each person picks for themselves (their **filter pick**). The editor may set default picks that everyone starts on; "Clear all" puts them back. _Avoid_: preset filter, viewer filter, changeable filter.
+**Open filter** — A Dashboard filter whose value each person picks for themselves (their **filter pick**). The editor may set default picks that everyone starts on; "Clear my filters" puts them back. _Avoid_: preset filter, viewer filter, changeable filter.
 
 **Locked filter** — A Dashboard filter whose values the editors set and nobody else can change or remove. _Avoid_: fixed filter, data lock.
 
-**Response table** — A chart type with one row per response, showing the answers, embedded data and other fields the editor picks as columns, newest first. A column can cover the same question from several surveys. _Avoid_: record table, response ticker, comments table.
+**Response table** — A chart type with one row per response, showing the answers, embedded data and other fields the editor picks as columns, newest first. Responses that answered none of its questions are left out unless the editor shows them. A column can cover the same question from several surveys. _Avoid_: record table, response ticker, comments table.
 
-**Key drivers** — A chart type that shows, per Topic or Subtopic, how many points it moves NPS or CSAT: the score of all responses minus the score of the responses that don't mention it. Topics with fewer answers to that score than the chart's minimum are left out. _Avoid_: impact on score, driver analysis, relative importance.
+**Key drivers** — A chart type that shows, per Topic or Subtopic, how many points it moves NPS or CSAT: the score of all responses minus the score of the responses that don't mention it. Topics with fewer records of that score than the chart's minimum are left out. _Avoid_: impact on score, driver analysis, relative importance.
+
+**Record count** — "N records" under a chart, in its tooltips and in the Excel file: how many Feedback Records its numbers rest on. A score counts the records of that score. _Avoid_: answers, n =, base.
 
 **Comparison period** — The earlier period a big number is compared with: the previous period, or the same period last year. For a calendar range such as "This month", the previous period is the same days of the calendar period before; for any other range it is the period of the same length right before. _Avoid_: benchmark, baseline.
 
