@@ -25,7 +25,7 @@ describe("responses sweeper (real Postgres)", () => {
   describe("with the surveys policy on too", () => {
     const bothSweep = () =>
       runDataRetentionSweep({
-        checkLicence: async () => true,
+        checkLicence: () => Promise.resolve(true),
         sweepers: { responses: createResponsesSweeper(canRead), surveys: createSurveysSweeper(canRead) },
       });
 

@@ -113,6 +113,7 @@ const loadRegistrations = async (): Promise<TRegistration[]> => {
   (await import("./taxonomy")).registerTaxonomyTools(server);
   (await import("./invites")).registerSurveyInviteTools(server);
   (await import("./distributions")).registerSurveyDistributionTools(server);
+  (await import("./preview-link")).registerSurveyPreviewLinkTools(server);
   (await import("./brand-kits")).registerBrandKitTools(server);
   return registrations;
 };

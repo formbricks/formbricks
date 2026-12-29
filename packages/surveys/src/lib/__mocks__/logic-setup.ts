@@ -1,19 +1,9 @@
-import { vi } from "vitest";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { type TResponseData, type TResponseVariables } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { type TSurveyVariable } from "@formbricks/types/surveys/types";
 
-// Mock the imported function
-vi.mock("@/lib/i18n", () => ({
-  getLocalizedValue: vi.fn((value, language) => {
-    if (typeof value === "object") {
-      return value[language] || value["default"] || "";
-    }
-    return value;
-  }),
-}));
 // Mock data for reuse across tests
 const mockVariables: TSurveyVariable[] = [
   { id: "var1", name: "Variable 1", type: "text", value: "string value" },

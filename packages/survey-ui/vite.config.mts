@@ -55,7 +55,7 @@ export default defineConfig({
     tsconfigPaths(),
     dts({
       include: ["src"],
-      exclude: ["**/*.stories.tsx", "**/*.test.ts", "**/story-helpers.tsx"],
+      exclude: ["**/__mocks__/**", "**/*.stories.tsx", "**/*.test.ts", "**/story-helpers.tsx"],
       beforeWriteFile: rewriteNodeNextDtsSpecifiers,
     }),
   ],
@@ -69,7 +69,7 @@ export default defineConfig({
       reporter: ["text", "json", "html", "lcov"],
       reportsDirectory: "./coverage",
       include: ["src/lib/**/*.ts"],
-      exclude: ["**/*.test.ts", "**/*.stories.tsx"],
+      exclude: ["**/__mocks__/**", "**/*.test.ts", "**/*.stories.tsx"],
     },
   },
 });

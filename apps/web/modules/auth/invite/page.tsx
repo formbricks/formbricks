@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { logger } from "@formbricks/logger";
 import { WEBAPP_URL } from "@/lib/constants";
+import { NEXT_BASE_PATH } from "@/lib/env-client";
 import { verifyInviteToken } from "@/lib/jwt";
 import { getUser } from "@/lib/user/service";
 import { loggableError } from "@/lib/utils/loggable-error";
@@ -58,10 +59,12 @@ const getInviteScreen = async (searchParams: Awaited<InvitePageProps["searchPara
               {t("auth.invite.create_account")}
             </Link>
           </Button>
+          {/* Not a <Link>: someone signed in by now is sent on into the app, which would keep this page's
+              signed-out policy and block the images of survey content. */}
           <Button variant="secondary" className="h-11 w-full justify-center sm:h-9" asChild>
-            <Link href={`/auth/login?callbackUrl=${redirectUrl}&email=${encodedEmail}`}>
+            <a href={`${NEXT_BASE_PATH}/auth/login?callbackUrl=${redirectUrl}&email=${encodedEmail}`}>
               {t("auth.invite.login")}
-            </Link>
+            </a>
           </Button>
         </ContentLayout>
       );

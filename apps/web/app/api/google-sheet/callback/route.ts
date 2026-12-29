@@ -129,7 +129,7 @@ export const GET = async (req: Request) => {
   }
 
   const token = await oAuth2Client.getToken(code);
-  const key = token.res?.data;
+  const key = token.res?.data as TIntegrationGoogleSheetsConfig["key"] | undefined;
   if (!key) {
     return Response.redirect(redirectUrl);
   }

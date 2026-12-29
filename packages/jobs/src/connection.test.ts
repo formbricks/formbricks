@@ -1,4 +1,4 @@
-import type IORedis from "ioredis";
+import { type default as IORedis, type RedisOptions } from "ioredis";
 import { rootCertificates } from "node:tls";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createMockLogger, createMockRedisConnection } from "../test/boundary-mocks";
@@ -12,13 +12,15 @@ import {
 
 const mockRedisConnection = createMockRedisConnection();
 const mockLogger = createMockLogger();
-const MockIORedis = vi.fn(function MockRedis(_redisUrl?: string, _options?: unknown) {
-  return mockRedisConnection;
-});
+const MockIORedis = vi.fn<(redisUrl: string, options: RedisOptions) => typeof mockRedisConnection>(
+  function MockRedis() {
+    return mockRedisConnection;
+  }
+);
 
 vi.mock("ioredis", () => ({
-  default: function MockRedis(redisUrl?: string, options?: unknown) {
-    return MockIORedis(redisUrl, options);
+  default: function MockRedis(...args: Parameters<typeof MockIORedis>) {
+    return MockIORedis(...args);
   },
 }));
 

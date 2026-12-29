@@ -49,7 +49,7 @@ describe("useWorkflowRun", () => {
     );
   });
 
-  test("stays idle and issues no request when runId is null", async () => {
+  test("stays idle and issues no request when runId is null", () => {
     const fetchMock = vi.mocked(global.fetch);
 
     const { result } = renderHook(() => useWorkflowRun({ runId: null }), {
@@ -60,7 +60,7 @@ describe("useWorkflowRun", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  test("does not fetch while disabled even with a runId", async () => {
+  test("does not fetch while disabled even with a runId", () => {
     const fetchMock = vi.mocked(global.fetch);
 
     renderHook(() => useWorkflowRun({ runId: "run_1", enabled: false }), {

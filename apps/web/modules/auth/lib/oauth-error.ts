@@ -56,6 +56,8 @@ export type TOAuthErrorVariant =
 const VARIANT_BY_REJECT_REASON: Record<TSsoProvisioningRejectReason, TOAuthErrorVariant> = {
   // Fallback when a blocked Cloud signup domain does not redirect to `/auth/signup`.
   [SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE]: "signup_domain_blocked",
+  // Fallback likewise: it redirects to the setup page, which asks for the token.
+  setup_token_required: "signup_not_allowed",
   missing_callback_url: "signup_not_allowed",
   signin_without_invite_token: "signup_not_allowed",
   invalid_invite_token: "signup_not_allowed",

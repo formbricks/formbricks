@@ -92,6 +92,7 @@ Formbricks used to send one fixed Content Security Policy that allowed inline sc
   everything it renders, including a survey's custom head scripts.
 - No page allows a whole scheme any more, with three exceptions for content that survey authors point at any
   host: images on workspace pages and survey pages, and requests and frames on survey pages (`/s`, `/c` and `/i`).
+  From 6.4, images from any host are allowed on every signed-in page, and frames in the survey editor too.
 - The allowed hosts come from settings you already have: the app's own URLs (`WEBAPP_URL`, `PUBLIC_URL`), your
   storage endpoint (`S3_ENDPOINT_URL`, or the AWS bucket from `S3_BUCKET_NAME` and `S3_REGION`), `SENTRY_DSN`,
   `FORMBRICKS_APP_URL` and `ASSET_PREFIX_URL`. Without `S3_REGION`, the AWS SDK's `AWS_REGION` is read.

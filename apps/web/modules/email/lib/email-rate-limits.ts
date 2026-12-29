@@ -304,7 +304,7 @@ export const applyEmailRateLimits = async (
     }
   }
 
-  const { reason } = results[refusedIndex] as PromiseRejectedResult;
+  const { reason } = results[refusedIndex] as { status: "rejected"; reason: unknown };
   if (reason instanceof TooManyRequestsError) {
     const { scope, config } = charges[refusedIndex];
     // The type and the limit only: never the address, which is the one thing this must not log.

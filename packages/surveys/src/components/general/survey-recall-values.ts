@@ -6,6 +6,7 @@ import {
   getSurveyEmbeddedFields,
   listShadowingNames,
   projectClientReservedValues,
+  projectEndingReservedValues,
 } from "@formbricks/types/embedded-data-resolver";
 import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
@@ -13,6 +14,7 @@ import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
 import { getDefaultLanguageCode } from "@/lib/utils";
 import type { useSurveyInteractionState } from "./survey-interaction-state";
 import type { useSurveyQuestionConfiguration } from "./survey-question-configuration";
+import type { useSurveyResponseAcknowledgement } from "./survey-response-acknowledgement";
 import type { useSurveyResponseActions } from "./survey-response-actions";
 import type { useSurveyStartState } from "./survey-start-state";
 
@@ -26,6 +28,9 @@ type TUseSurveyRecallValuesInputs = Readonly<{
   readonly responseData: TResponseData;
   readonly ttc: TResponseTtc;
   readonly getWebSurveyMeta: ReturnType<typeof useSurveyResponseActions>["getWebSurveyMeta"];
+  readonly acknowledgedResponseId: ReturnType<
+    typeof useSurveyResponseAcknowledgement
+  >["acknowledgedResponseId"];
 }>;
 
 export function useSurveyRecallValues(inputs: TUseSurveyRecallValuesInputs) {
@@ -39,6 +44,7 @@ export function useSurveyRecallValues(inputs: TUseSurveyRecallValuesInputs) {
     responseData,
     ttc,
     getWebSurveyMeta,
+    acknowledgedResponseId,
   } = inputs;
   /**
    * The catalog entries this survey may resolve at all — everything the survey does not declare
@@ -80,28 +86,20 @@ export function useSurveyRecallValues(inputs: TUseSurveyRecallValuesInputs) {
    * ingest stores cannot drift apart. `language` is resolved the same way too: `"default"` is a
    * renderer-internal sentinel, and `#recall:language#` must render the real language code.
    */
-  const reservedValues = useMemo(
-    () =>
-      projectClientReservedValues(readableReservedEntries, {
-        surveyId: localSurvey.id,
-        language:
-          selectedLanguage === "default" ? (getDefaultLanguageCode(survey) ?? null) : selectedLanguage,
-        data: responseData,
-        variables: currentVariables,
-        ttc,
-        meta: { ...getWebSurveyMeta(), action },
-      }),
-    [
-      readableReservedEntries,
-      localSurvey.id,
-      selectedLanguage,
-      survey,
-      responseData,
-      currentVariables,
+  const reservedResponse = useMemo(
+    () => ({
+      surveyId: localSurvey.id,
+      language: selectedLanguage === "default" ? (getDefaultLanguageCode(survey) ?? null) : selectedLanguage,
+      data: responseData,
+      variables: currentVariables,
       ttc,
-      getWebSurveyMeta,
-      action,
-    ]
+      meta: { ...getWebSurveyMeta(), action },
+    }),
+    [localSurvey.id, selectedLanguage, survey, responseData, currentVariables, ttc, getWebSurveyMeta, action]
+  );
+  const reservedValues = useMemo(
+    () => projectClientReservedValues(readableReservedEntries, reservedResponse),
+    [readableReservedEntries, reservedResponse]
   );
 
   /**
@@ -117,5 +115,21 @@ export function useSurveyRecallValues(inputs: TUseSurveyRecallValuesInputs) {
     () => buildEmbeddedLookup(localSurvey, reservedValues, responseData),
     [localSurvey, reservedValues, responseData]
   );
-  return { reservedValues, recallValues };
+
+  /**
+   * Recall's lookup map for endings only: `recallValues` plus the acknowledged response ID
+   * (ENG-6864). Blocks, the welcome card and logic keep `recallValues`, because the ID can arrive
+   * after the next block renders. Until it arrives there is no `responseId` key, so the ending copy
+   * and redirect URL use the author's fallback rather than waiting.
+   */
+  const endingRecallValues = useMemo(
+    () =>
+      buildEmbeddedLookup(
+        localSurvey,
+        projectEndingReservedValues(readableReservedEntries, reservedResponse, acknowledgedResponseId),
+        responseData
+      ),
+    [localSurvey, readableReservedEntries, reservedResponse, acknowledgedResponseId, responseData]
+  );
+  return { reservedValues, recallValues, endingRecallValues };
 }

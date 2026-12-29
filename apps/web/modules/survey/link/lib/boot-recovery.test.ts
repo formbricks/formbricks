@@ -81,9 +81,12 @@ describe("link survey boot watchdog", () => {
     expect(fakeWindow.location.reload).not.toHaveBeenCalled();
   });
 
-  test("guards an invite page too, and never writes its token to the browser's storage", async () => {
+  test.each([
+    ["an invite", "/i/"],
+    ["a preview", "/preview/"],
+  ])("guards %s page too, and never writes its token to the browser's storage", async (_page, prefix) => {
     const token = "aB3dE5fG7hJ9kL1mN3pQ5r";
-    const fakeWindow = createFakeWindow(window.sessionStorage, `/i/${token}`);
+    const fakeWindow = createFakeWindow(window.sessionStorage, `${prefix}${token}`);
     startWatchdog(fakeWindow);
 
     crashBeforeBoot(fakeWindow);
@@ -91,7 +94,7 @@ describe("link survey boot watchdog", () => {
 
     expect(fakeWindow.location.reload).toHaveBeenCalledTimes(1);
     const keys = Object.keys(window.sessionStorage);
-    expect(keys).toEqual([bootReloadStorageKey(`/i/${token}`)]);
+    expect(keys).toEqual([bootReloadStorageKey(`${prefix}${token}`)]);
     expect(keys.join()).not.toContain(token);
   });
 
@@ -277,10 +280,10 @@ describe("markLinkSurveyBooted", () => {
     expect(window.sessionStorage.getItem(bootReloadStorageKey(window.location.pathname))).toBeNull();
   });
 
-  test("on an invite page clears the token-free reload flag", () => {
+  test.each(["/i/", "/preview/"])("on an %s page clears the token-free reload flag", (prefix) => {
     window.sessionStorage.clear();
-    const fakeWindow = createFakeWindow(window.sessionStorage, "/i/aB3dE5fG7hJ9kL1mN3pQ5r");
-    window.sessionStorage.setItem(bootReloadStorageKey("/i/another0token000000000"), "1");
+    const fakeWindow = createFakeWindow(window.sessionStorage, `${prefix}aB3dE5fG7hJ9kL1mN3pQ5r`);
+    window.sessionStorage.setItem(bootReloadStorageKey(`${prefix}another0token000000000`), "1");
 
     markLinkSurveyBooted(fakeWindow as unknown as Window);
 

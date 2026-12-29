@@ -217,7 +217,7 @@ describe("reCAPTCHA", () => {
 
     window.grecaptcha = {
       ready: (callback) => callback(),
-      execute: vi.fn(() => Promise.resolve("token-1")),
+      execute: vi.fn<NonNullable<Window["grecaptcha"]>["execute"]>(() => Promise.resolve("token-1")),
     };
     script?.dispatchEvent(new Event("load"));
     await settle();

@@ -1,9 +1,11 @@
+import { makeLogger } from "../../__mocks__/logger";
 import { beforeEach, vi } from "vitest";
-import type { WorkflowRowWithLastRun, WorkflowsLogger } from "../../services/ports";
+import type { WorkflowRowWithLastRun } from "../../services/ports";
 import type { WorkflowsService } from "../../services/workflows.service";
 import type { TWorkflowDefinition } from "../../types/document";
 import type { AuthorizedWorkspace, WorkflowApiContext, WorkflowSecretStore } from "../context";
 import { createWorkflowsHandlers } from "../workflows.handlers";
+import { makeAccessChecks } from "./access-checks";
 
 const surveyId = "cm9zr4q7i000108l84gozfggr";
 export const workspaceId = "cm9zr4mps000008l8btfy1vtz";
@@ -89,18 +91,18 @@ export const store = {
 export const recordAudit = vi.fn<NonNullable<WorkflowApiContext["recordAudit"]>>();
 export const recordSecretHeaderChanges =
   vi.fn<NonNullable<WorkflowApiContext["recordSecretHeaderChanges"]>>();
-const logger: WorkflowsLogger = { warn: vi.fn(), error: vi.fn() };
+const logger = makeLogger();
 const authorized: AuthorizedWorkspace = { workspaceId, organizationId: "cm9zr5org00000000000000000" };
 
 export const makeCtx = (overrides: Partial<WorkflowApiContext> = {}): WorkflowApiContext => ({
   userId: "cm9zr52kh000508l8e3q7bw9j",
   requestId: "req_1",
   logger,
-  authorize: vi.fn().mockResolvedValue(authorized),
-  verifyTriggerSurvey: vi.fn().mockResolvedValue({ surveyExists: true, missingEndingCardIds: [] }),
-  verifyRecipientsAllowed: vi.fn().mockResolvedValue({ disallowedEmails: [] }),
-  listUnreadableSurveyIds: vi.fn().mockResolvedValue([]),
-  loadCreateInviteChecks: vi.fn().mockResolvedValue({ surveys: [], isContactsEnabled: true }),
+  authorize: vi.fn<WorkflowApiContext["authorize"]>().mockResolvedValue(authorized),
+  verifyTriggerSurvey: vi
+    .fn<WorkflowApiContext["verifyTriggerSurvey"]>()
+    .mockResolvedValue({ surveyExists: true, missingEndingCardIds: [] }),
+  ...makeAccessChecks(),
   secrets: store,
   recordAudit,
   recordSecretHeaderChanges,

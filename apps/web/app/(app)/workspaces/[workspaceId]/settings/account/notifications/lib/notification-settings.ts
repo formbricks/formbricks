@@ -1,147 +1,138 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
+import { AuthorizationError } from "@formbricks/types/errors";
+import type { TOrganizationRole } from "@formbricks/types/memberships";
+import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import type { TUserNotificationSettings } from "@formbricks/types/user";
 import { isSurveyVisibilityReady } from "@/lib/authzed/scope-readiness";
 import { buildVisibleSurveyWhereAcrossOrganizations } from "@/lib/survey/visibility/predicate";
+import { lockUserNotificationSettings } from "@/lib/user/notification-settings";
 import { getUser, updateUser } from "@/lib/user/service";
 import type { Membership } from "../types";
 
-/**
- * The notification settings read model, shared by the notifications page (server render + hydration) and
- * `/api/internal/users/me/notification-settings`, so both show the same thing.
- *
- * "Complete" settings carry a value for every survey the user may get alerts for: stored values, legacy
- * values from before the `alert` key existed, and `false` for the rest. A toggle is applied to the complete
- * settings and stored whole, exactly as the page used to submit them.
- */
+// A user can have a legacy per-survey responseFinished flag, an alert map, or neither.
+// Only a stored boolean true enables an alert. Keep hidden alerts out of the view, not out of storage.
+const storedSwitches = (stored: Partial<TUserNotificationSettings>): TUserNotificationSettings => {
+  const alert = Object.fromEntries(
+    Object.entries(stored.alert ?? {}).map(([id, value]) => [id, isStoredFlagEnabled(value)])
+  );
+  const ids = stored.unsubscribedOrganizationIds;
+  return {
+    ...stored,
+    alert,
+    unsubscribedOrganizationIds: Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : [],
+  };
+};
 
+// Legacy flags are a read fallback only. Migrating them on a different switch's write could
+// start sending mail: the response pipeline reads only the modern alert map.
+export const readNotificationSettings = (
+  stored: Partial<TUserNotificationSettings>
+): TUserNotificationSettings => {
+  const { alert, unsubscribedOrganizationIds } = storedSwitches(stored);
+  for (const [id, value] of Object.entries(stored)) {
+    if (
+      !Object.hasOwn(alert, id) &&
+      value &&
+      typeof value === "object" &&
+      "responseFinished" in value &&
+      isStoredFlagEnabled(value.responseFinished)
+    ) {
+      alert[id] = true;
+    }
+  }
+  return { alert, unsubscribedOrganizationIds };
+};
+
+/** Every switch in the caller's view has an explicit boolean, including surveys with no stored alert. */
 export const completeNotificationSettings = (
-  notificationSettings: TUserNotificationSettings,
+  notificationSettings: Partial<TUserNotificationSettings>,
   memberships: Membership[]
 ): TUserNotificationSettings => {
-  const newNotificationSettings: TUserNotificationSettings = {
-    alert: {},
-    unsubscribedOrganizationIds: notificationSettings.unsubscribedOrganizationIds ?? [],
-  };
-  for (const membership of memberships) {
-    for (const workspace of membership.organization.workspaces) {
-      // set default values for alerts
+  const settings = readNotificationSettings(notificationSettings);
+  const alert: Record<string, boolean> = {};
+  for (const { organization } of memberships) {
+    for (const workspace of organization.workspaces) {
       for (const survey of workspace.surveys) {
-        newNotificationSettings.alert[survey.id] =
-          (notificationSettings as unknown as Record<string, Record<string, boolean>>)[survey.id]
-            ?.responseFinished ||
-          notificationSettings.alert?.[survey.id] ||
-          false; // check for legacy notification settings w/o "alerts" key
+        alert[survey.id] = settings.alert[survey.id] ?? false;
       }
     }
   }
-  return newNotificationSettings;
+  return { ...settings, alert };
 };
 
-export const getNotificationMemberships = async (userId: string): Promise<Membership[]> => {
-  // ENG-3282: alerts are only offered for surveys whose responses this user may read.
-  const visibleSurveyWhere = buildVisibleSurveyWhereAcrossOrganizations(
-    true,
+// The settings list and a single email target share the same membership, team and survey gates.
+const notificationScope = (userId: string, visibilityReady: boolean) => {
+  const admins = { role: { in: ["owner", "manager"] satisfies TOrganizationRole[] } };
+  const onTeam = { workspaceTeams: { some: { team: { teamUsers: { some: { userId } } } } } };
+  const membership = {
     userId,
-    !(await isSurveyVisibilityReady())
-  );
-  const memberships = await prisma.membership.findMany({
-    where: {
-      userId,
-      // Neither role reads responses: billing sees billing only, and a Dashboard viewer only dashboards
-      // (ADR-0025), so neither is offered response alerts.
-      role: {
-        notIn: ["billing", "dashboard_viewer"],
-      },
-      OR: [
-        {
-          // Fetch all workspaces if user role is owner or manager
-          role: {
-            in: ["owner", "manager"],
-          },
-        },
-        {
-          // Filter workspaces based on team membership if user is not owner or manager
-          organization: {
-            workspaces: {
-              some: {
-                workspaceTeams: {
-                  some: {
-                    team: {
-                      teamUsers: {
-                        some: {
-                          userId,
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      ],
-    },
+    // Neither billing nor dashboard viewers can read responses (ADR-0025).
+    role: { notIn: ["billing", "dashboard_viewer"] satisfies TOrganizationRole[] },
+    OR: [admins, { organization: { workspaces: { some: onTeam } } }],
+  };
+  const workspace: Prisma.WorkspaceWhereInput = {
+    OR: [{ organization: { memberships: { some: { userId, ...admins } } } }, onTeam],
+  };
+  const survey = buildVisibleSurveyWhereAcrossOrganizations(true, userId, !visibilityReady);
+  return { membership, workspace, survey };
+};
+
+const getNotificationMemberships = async (
+  userId: string,
+  visibilityReady: boolean
+): Promise<Membership[]> => {
+  const scope = notificationScope(userId, visibilityReady);
+  return prisma.membership.findMany({
+    where: scope.membership,
     select: {
       organization: {
         select: {
           id: true,
           name: true,
           workspaces: {
-            // Apply conditional filtering based on user's role
-            where: {
-              OR: [
-                {
-                  // Fetch all workspaces if user is owner or manager
-                  organization: {
-                    memberships: {
-                      some: {
-                        userId,
-                        role: {
-                          in: ["owner", "manager"],
-                        },
-                      },
-                    },
-                  },
-                },
-                {
-                  // Only include workspaces accessible through teams if user is not owner or manager
-                  workspaceTeams: {
-                    some: {
-                      team: {
-                        teamUsers: {
-                          some: {
-                            userId,
-                          },
-                        },
-                      },
-                    },
-                  },
-                },
-              ],
-            },
+            where: scope.workspace,
             select: {
               id: true,
               name: true,
-              surveys: {
-                where: visibleSurveyWhere,
-                select: {
-                  id: true,
-                  name: true,
-                },
-              },
+              surveys: { where: scope.survey, select: { id: true, name: true } },
             },
           },
         },
       },
     },
   });
-  return memberships;
 };
 
 export type TNotificationToggle =
   | { type: "alert"; surveyId: string; enabled: boolean }
   | { type: "organizationEmails"; organizationId: string; subscribed: boolean };
+
+/** Resolve just one switch for an email or a write, including when the user has many workspaces. */
+export const getNotificationTarget = async (
+  userId: string,
+  toggle: TNotificationToggle,
+  visibilityReady: boolean,
+  tx: Prisma.TransactionClient = prisma
+) => {
+  const scope = notificationScope(userId, visibilityReady);
+  if (toggle.type === "organizationEmails") {
+    const membership = await tx.membership.findFirst({
+      where: { ...scope.membership, organizationId: toggle.organizationId },
+      select: { organization: { select: { name: true } } },
+    });
+    return membership?.organization ?? null;
+  }
+  return tx.survey.findFirst({
+    where: {
+      id: toggle.surveyId,
+      AND: [scope.survey],
+      workspace: { ...scope.workspace, organization: { memberships: { some: scope.membership } } },
+    },
+    select: { name: true },
+  });
+};
 
 /** One switch flipped. Pure: the caller stores the result. */
 export const applyNotificationToggle = (
@@ -162,38 +153,59 @@ export type TNotificationSettingsView = {
   memberships: Membership[];
 };
 
-/** The settings as stored, and completed against what the user can see now. */
-const loadNotificationSettings = async (userId: string) => {
-  const [user, memberships] = await Promise.all([getUser(userId), getNotificationMemberships(userId)]);
-  if (!user) return null;
-  return {
-    stored: user.notificationSettings,
-    settings: completeNotificationSettings(user.notificationSettings, memberships),
-    memberships,
-  };
-};
-
 /** The user's complete settings and the organizations, workspaces and surveys they apply to. */
 export const getNotificationSettingsView = async (
   userId: string
 ): Promise<TNotificationSettingsView | null> => {
-  const loaded = await loadNotificationSettings(userId);
-  return loaded && { settings: loaded.settings, memberships: loaded.memberships };
+  const [user, memberships] = await Promise.all([
+    getUser(userId),
+    isSurveyVisibilityReady().then((ready) => getNotificationMemberships(userId, ready)),
+  ]);
+  return (
+    user && { settings: completeNotificationSettings(user.notificationSettings, memberships), memberships }
+  );
 };
 
-/**
- * Flip one switch and store the result. The switch is applied here, to the stored settings, so a request
- * carries one change rather than a whole settings object copied from a possibly stale page. It is still a
- * read-modify-write: two requests racing each other can lose one change, which is why the page sends its
- * changes one at a time. `before` is what was stored, for the audit log; `after` is what is stored now.
- */
+/** Two email links can open in separate tabs. Read both the audit snapshot and the current switches
+ * under the same user lock as automatic subscriptions, so one opt-out cannot undo the other. */
 export const updateNotificationSetting = async (
   userId: string,
-  toggle: TNotificationToggle
-): Promise<{ before: TUserNotificationSettings; after: TUserNotificationSettings } | null> => {
-  const loaded = await loadNotificationSettings(userId);
-  if (!loaded) return null;
-  const after = applyNotificationToggle(loaded.settings, toggle);
-  await updateUser(userId, { notificationSettings: after });
-  return { before: loaded.stored, after };
+  toggle: TNotificationToggle & { expectedUserId?: string }
+): Promise<{
+  before: Partial<TUserNotificationSettings>;
+  after: TUserNotificationSettings;
+  stored: TUserNotificationSettings;
+} | null> => {
+  const visibilityReady = await isSurveyVisibilityReady();
+  const result = await prisma.$transaction(async (tx) => {
+    const user = await lockUserNotificationSettings(tx, userId);
+    if (!user) return null;
+    const before = user.notificationSettings ?? {};
+
+    const target = await getNotificationTarget(userId, toggle, visibilityReady, tx);
+    if (!target) throw new AuthorizationError("Notification setting unavailable");
+
+    const stored = applyNotificationToggle(storedSwitches(before), toggle);
+    await updateUser(userId, { notificationSettings: stored }, tx);
+    return { before, stored };
+  });
+  if (!result) return null;
+
+  // Email confirmations only need the switch the user confirmed. Never return unrelated stored IDs.
+  if (toggle.expectedUserId) {
+    const after =
+      toggle.type === "alert"
+        ? { alert: { [toggle.surveyId]: result.stored.alert[toggle.surveyId] } }
+        : {
+            alert: {},
+            unsubscribedOrganizationIds: result.stored.unsubscribedOrganizationIds?.filter(
+              (id) => id === toggle.organizationId
+            ),
+          };
+    return { ...result, after };
+  }
+
+  // The desktop PATCH response still carries every visible switch. Keep that list outside the lock.
+  const memberships = await getNotificationMemberships(userId, visibilityReady);
+  return { ...result, after: completeNotificationSettings(result.stored, memberships) };
 };

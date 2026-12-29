@@ -48,7 +48,9 @@ describe.each(ROUTES)("%s refusals", (_name, route, url) => {
     const script = "<script>analytics()</script>";
     // A Read & write member: `survey.write` passes, `workspace.manage` does not.
     const actAsReadWriteMember = () =>
-      mocks.can.mockImplementation(async (_actor: unknown, action: string) => action !== "workspace.manage");
+      mocks.can.mockImplementation((_actor: unknown, action: string) =>
+        Promise.resolve(action !== "workspace.manage")
+      );
 
     test("refuses a Read & write member who sets survey head scripts", async () => {
       actAsReadWriteMember();
@@ -374,10 +376,12 @@ describe("Restricted surveys in the survey's targeting (ENG-7539)", () => {
     "%s answers the saved survey with its segment redacted for the saver",
     async (_l, route, url) => {
       const redacted = surveyRule([], { hiddenSurveyCount: 1 });
-      mocks.redactSurveySegmentForViewer.mockImplementation(async (survey: TSurvey) => ({
-        ...survey,
-        segment: { ...survey.segment!, filters: redacted },
-      }));
+      mocks.redactSurveySegmentForViewer.mockImplementation((survey: TSurvey) =>
+        Promise.resolve({
+          ...survey,
+          segment: { ...survey.segment!, filters: redacted },
+        })
+      );
 
       const status = route === PUT ? "inProgress" : "draft";
       const response = await send(route, url, buildSavedSurvey({ status }));

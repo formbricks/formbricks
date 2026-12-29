@@ -1,14 +1,8 @@
-import type { TFunction } from "i18next";
+import { mockT } from "./__mocks__/translation";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { validators } from "./validators";
-
-// Mock translation function - just return the key for testing
-const mockTFn = vi.fn((key: string) => {
-  return key;
-});
-const mockT = mockTFn as unknown as TFunction;
 
 describe("validators", () => {
   describe("fileExtensionIsNot", () => {
@@ -141,15 +135,6 @@ describe("validators", () => {
         );
         expect(result.valid).toBe(true);
       });
-
-      test("reports a concrete date rather than the offset", () => {
-        validators.isLaterThan.getDefaultMessage(
-          { relative: relative(3, "before") },
-          {} as TSurveyElement,
-          mockT
-        );
-        expect(mockTFn).toHaveBeenLastCalledWith("errors.is_later_than", { date: "2026-03-05" });
-      });
     });
 
     describe("relative error messages", () => {
@@ -160,7 +145,7 @@ describe("validators", () => {
           {} as TSurveyElement,
           mockT
         );
-        expect(mockTFn).toHaveBeenLastCalledWith("errors.is_later_than", { date: "2026-03-05" });
+        expect(mockT).toHaveBeenLastCalledWith("errors.is_later_than", { date: "2026-03-05" });
       });
 
       test("isEarlierThan names the first rejected day", () => {
@@ -169,7 +154,7 @@ describe("validators", () => {
           {} as TSurveyElement,
           mockT
         );
-        expect(mockTFn).toHaveBeenLastCalledWith("errors.is_earlier_than", { date: "2026-03-14" });
+        expect(mockT).toHaveBeenLastCalledWith("errors.is_earlier_than", { date: "2026-03-14" });
       });
     });
 
@@ -214,7 +199,7 @@ describe("validators", () => {
 
       test("reports both resolved dates", () => {
         validators.isBetween.getDefaultMessage(params, {} as TSurveyElement, mockT);
-        expect(mockTFn).toHaveBeenLastCalledWith("errors.is_between", {
+        expect(mockT).toHaveBeenLastCalledWith("errors.is_between", {
           startDate: "2026-03-06",
           endDate: "2026-03-13",
         });
@@ -288,7 +273,7 @@ describe("validators", () => {
         vi.stubGlobal("window", undefined);
 
         validators.isBetween.getDefaultMessage(params, {} as TSurveyElement, mockT);
-        expect(mockTFn).toHaveBeenLastCalledWith("errors.is_between", {
+        expect(mockT).toHaveBeenLastCalledWith("errors.is_between", {
           startDate: "2026-03-06",
           endDate: "2026-03-13",
         });
@@ -320,7 +305,7 @@ describe("validators", () => {
         vi.stubGlobal("window", undefined);
 
         validators.isNotBetween.getDefaultMessage(params, {} as TSurveyElement, mockT);
-        expect(mockTFn).toHaveBeenLastCalledWith("errors.is_not_between", {
+        expect(mockT).toHaveBeenLastCalledWith("errors.is_not_between", {
           startDate: "2026-03-06",
           endDate: "2026-03-13",
         });

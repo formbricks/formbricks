@@ -16,7 +16,11 @@ import {
 const webRoot = fileURLToPath(new URL("..", import.meta.url));
 
 /** The routes a link survey is served from; every `t()` key they use must be in the subset. */
-const LINK_SURVEY_ROUTE_GLOBS = ["modules/survey/link/**/*.{ts,tsx}", "app/s/**/*.{ts,tsx}"];
+const LINK_SURVEY_ROUTE_GLOBS = [
+  "modules/survey/link/**/*.{ts,tsx}",
+  "app/s/**/*.{ts,tsx}",
+  "app/preview/**/*.{ts,tsx}",
+];
 
 const TEST_FILE = /\.(?:test|spec)\.tsx?$/;
 

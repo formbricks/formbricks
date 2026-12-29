@@ -42,6 +42,11 @@ export const setUpCacheIntegrationSuite = async () => {
   isRedisAvailable = await checkRedisAvailability();
 
   if (!isRedisAvailable) {
+    // A caller that names a Redis expects these tests to reach it. Returning here would count every
+    // test as passed, which is how CI's step ran none of them while REDIS_URL never reached it.
+    if (process.env.REDIS_URL) {
+      throw new Error("REDIS_URL is set, but the cache integration tests cannot reach Redis");
+    }
     logger.info("🟡 Cache Integration Tests: Redis not available - tests will be skipped");
     logger.info("   To run these tests locally, ensure Redis is running and REDIS_URL is set");
     return;

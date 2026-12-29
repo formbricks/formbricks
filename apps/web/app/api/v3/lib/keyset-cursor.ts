@@ -167,7 +167,7 @@ export const computeFilterFingerprint = (filters: Record<string, unknown>): stri
       const value = filters[key];
       // Sorted, so `[in]` members supplied in a different order are the same filter.
       const rendered = Array.isArray(value)
-        ? [...value].map(renderFilterValue).sort(byCodeUnit).join(",")
+        ? [...(value as unknown[])].map(renderFilterValue).sort(byCodeUnit).join(",")
         : renderFilterValue(value);
       // Written as escapes, not literal bytes: a raw NUL in the source makes git treat the whole
       // file as binary, so the module disappears from every diff. NUL and SOH are the separators

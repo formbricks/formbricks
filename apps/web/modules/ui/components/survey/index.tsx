@@ -23,6 +23,7 @@ type TSurveyInlineProps = Omit<SurveyContainerProps, "containerId"> & {
 
 export const SurveyInline = (props: TSurveyInlineProps) => {
   const containerId = useMemo(() => createContainerId(), []);
+  const containerRef = useRef<HTMLDivElement>(null);
   const getRecaptchaToken = useCallback(
     () => executeRecaptcha(props.recaptchaSiteKey),
     [props.recaptchaSiteKey]
@@ -86,9 +87,18 @@ export const SurveyInline = (props: TSurveyInlineProps) => {
     }
   }, [isScriptLoaded, renderInline]);
 
+  // The renderer draws its own tree into the container, which goes on listening to the window after React has
+  // removed the container, unless it is unmounted: a preview's Restart replaces the survey each time.
+  useEffect(() => {
+    const container = containerRef.current;
+    return () => {
+      if (container) globalThis.window.formbricksSurveys?.unmountSurvey?.(container);
+    };
+  }, []);
+
   if (rendererError) {
     throw rendererError;
   }
 
-  return <div id={containerId} className="h-full w-full" />;
+  return <div ref={containerRef} id={containerId} className="h-full w-full" />;
 };

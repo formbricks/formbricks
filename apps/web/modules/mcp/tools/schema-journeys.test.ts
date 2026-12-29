@@ -50,7 +50,7 @@ describe("survey block discoverability (ENG-2180)", () => {
    * range silently stops matching the accepted one — which is the drift this whole description exists
    * to prevent. Pinning the real values is what catches that.
    */
-  test("the description carries the rating values the schema actually accepts", async () => {
+  test("the description carries the rating values the schema actually accepts", () => {
     const { ZMcpCreateSurveyInput } = surveyAndFeedbackSchemas;
     const description = ZMcpCreateSurveyInput.shape.blocks.description ?? "";
 
@@ -58,7 +58,7 @@ describe("survey block discoverability (ENG-2180)", () => {
     expect(description).toContain("`range` (5|3|4|6|7|10)");
   });
 
-  test("the description documents Set value expressions with the functions the schema accepts (ENG-6935)", async () => {
+  test("the description documents Set value expressions with the functions the schema accepts (ENG-6935)", () => {
     const { ZMcpCreateSurveyInput } = surveyAndFeedbackSchemas;
     const description = ZMcpCreateSurveyInput.shape.blocks.description ?? "";
 

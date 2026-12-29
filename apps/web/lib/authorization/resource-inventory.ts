@@ -75,6 +75,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   FeedbackSourceSurveyScope: "parent_derived_or_data_integrity",
   // The instance-setup marker (ENG-7313): one system row, written by the first sign-up, read by nobody.
   InstanceSetup: "authentication_or_application",
+  // The generated setup token (ENG-7531): one encrypted system row, deleted once the instance is set up.
+  InstanceSetupToken: "authentication_or_application",
   Integration: "workspace_inherited_resource",
   Invite: "authentication_or_application",
   // Member attribute values an invite carries (ENG-7468); written behind the organization's
@@ -123,6 +125,9 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   // the survey they belong to (`read` to list and read, `write` to create, change, revoke and delete).
   SurveyInvite: "parent_derived_or_data_integrity",
   SurveyLanguage: "parent_derived_or_data_integrity",
+  // Like invites, a preview link is authorized through its survey: `read` to get the address, `write` to
+  // turn it on, off or reset it.
+  SurveyPreviewLink: "parent_derived_or_data_integrity",
   SurveyQuota: "parent_derived_or_data_integrity",
   SurveyTrigger: "parent_derived_or_data_integrity",
   // Who a survey is shared with (ADR-0117), managed through the survey's `change_visibility`.

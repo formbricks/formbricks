@@ -1,0 +1,25 @@
+type: object
+description: >-
+  A survey's preview link: its one link for reviewing it without a Formbricks account. It opens a link
+  survey or a web/app survey in any status and saves nothing. The token is only ever part of `link`.
+additionalProperties: false
+required:
+  - surveyId
+  - enabled
+  - link
+properties:
+  surveyId:
+    type: string
+    format: cuid2
+    description: The survey the link belongs to.
+  enabled:
+    type: boolean
+    description: Whether the link is on. Off until someone who can edit the survey turns it on.
+  link:
+    type:
+      - string
+      - "null"
+    format: uri
+    description: >-
+      The address to hand to reviewers, for every caller who can read the survey. `null` while the link is
+      off, for every caller.

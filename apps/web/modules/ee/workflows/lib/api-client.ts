@@ -434,6 +434,7 @@ export const fetchWorkflowEmailPreview = (
 ): Promise<{ subject: string; html: string }> =>
   sendApiRequest(buildApiUrl(`/api/internal/workflows/${workflowId}/email-previews`), {
     method: "POST",
+    isRead: true,
     body: input,
     signal,
   });

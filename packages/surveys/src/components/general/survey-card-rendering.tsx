@@ -94,6 +94,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
     onChange,
     reservedValues,
     recallValues,
+    endingRecallValues,
     onSubmit,
     onBack,
     retryResponse,
@@ -186,7 +187,7 @@ export function renderSurveyCards(inputs: TRenderSurveyCardsInputs) {
             isCurrent={offset === 0}
             languageCode={selectedLanguage}
             isResponseSendingFinished={isResponseSendingFinished}
-            responseData={recallValues}
+            responseData={endingRecallValues}
             variablesData={currentVariables}
             onOpenExternalURL={onOpenExternalURL}
             isPreviewMode={isPreviewMode}

@@ -269,11 +269,11 @@ export const writeExcelExport = ({
 
   // A shared string table makes each cell a plain string (`t="s"`), as Excel writes them; without it SheetJS
   // writes `t="str"`, the type of a formula's cached result.
-  const data: ArrayBuffer = XLSX.write(workbook, {
+  const data = XLSX.write(workbook, {
     type: "array",
     bookType: "xlsx",
     bookSST: true,
     compression: true,
-  });
+  }) as ArrayBuffer;
   return new Uint8Array(data);
 };

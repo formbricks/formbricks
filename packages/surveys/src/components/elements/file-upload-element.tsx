@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
 import { FileUpload, type UploadedFile } from "@formbricks/survey-ui";
-import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/errors";
+import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/error-codes";
 import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyFileUploadElement } from "@formbricks/types/surveys/elements";
 import { FILE_LIMIT, NATIVE_PICK_MAX_FILE_MB } from "@/lib/constants";

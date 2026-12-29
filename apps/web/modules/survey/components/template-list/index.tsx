@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -14,6 +13,7 @@ import { IS_DEVELOPMENT_BUILD } from "@/lib/env-client";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { ImportSurveyCard } from "@/modules/survey/import/components/import-survey-card";
+import { useOpenSurveyEditor } from "@/modules/survey/lib/open-survey-editor";
 import { CreateWithAITemplate } from "./components/create-with-ai-template";
 import { StartFromScratchTemplate } from "./components/start-from-scratch-template";
 import { Template } from "./components/template";
@@ -52,19 +52,17 @@ export const TemplateList = ({
   isAIAvailable = false,
   aiUnavailableReason,
 }: Readonly<TemplateListProps>) => {
-  const workspaceBasePath = `/workspaces/${workspace.id}`;
   const { t } = useTranslation();
-  const router = useRouter();
   const [activeTemplate, setActiveTemplate] = useState<TTemplate | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<TTemplateFilter[]>([null, null, null]);
-  const createSurveyMutation = useCreateSurveyFromTemplate();
+  const { createSurvey: createSurveyFromTemplate, isCreating } = useCreateSurveyFromTemplate();
+  const openSurveyEditor = useOpenSurveyEditor();
   const surveyType: TSurveyType = useMemo(() => {
     if (workspace.config.channel) {
       if (workspace.config.channel === "website") {
         return "app";
       }
 
-      // oxlint-disable-next-line typescript/no-unsafe-return -- PrismaJson.WorkspaceConfig does not resolve in apps/web until ENG-7897
       return workspace.config.channel;
     }
 
@@ -73,7 +71,7 @@ export const TemplateList = ({
 
   const createSurvey = async (selectedTemplate: TTemplate) => {
     try {
-      const survey = await createSurveyMutation.mutateAsync({
+      const survey = await createSurveyFromTemplate({
         workspaceId,
         templateId: selectedTemplate.id,
         source: selectedTemplate.id === CUSTOM_SURVEY_TEMPLATE_ID ? "custom" : "catalog",
@@ -81,7 +79,7 @@ export const TemplateList = ({
         defaultLanguage,
       });
 
-      router.push(`${workspaceBasePath}/surveys/${survey.id}/edit`);
+      openSurveyEditor({ workspaceId: workspace.id, surveyId: survey.id });
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));
     }
@@ -134,7 +132,7 @@ export const TemplateList = ({
           onTemplateClick={onTemplateClick}
           workspace={workspace}
           createSurvey={createSurvey}
-          loading={createSurveyMutation.isPending}
+          loading={isCreating}
           noPreview={noPreview}
         />
         {showAICreateCard && (
@@ -157,7 +155,7 @@ export const TemplateList = ({
                 onTemplateClick={onTemplateClick}
                 workspace={workspace}
                 createSurvey={createSurvey}
-                loading={createSurveyMutation.isPending}
+                loading={isCreating}
                 selectedFilter={selectedFilter}
                 noPreview={noPreview}
               />
