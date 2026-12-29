@@ -49,10 +49,10 @@ type TBodyTransform = (
   auth: TAuthenticationApiKey
 ) => Promise<Record<string, unknown>> | Record<string, unknown>;
 
-/** The request's JSON body, or the error response for one that is too large or malformed. */
-const readJsonBody = async (request: Request): Promise<Record<string, unknown> | Response> => {
+/** The request's JSON body, any JSON value, or the error response for one that is too large or malformed. */
+const readJsonBody = async (request: Request): Promise<unknown> => {
   try {
-    return await parseJsonBodyWithLimit<Record<string, unknown>>(request);
+    return await parseJsonBodyWithLimit(request);
   } catch (error) {
     if (error instanceof RequestBodyTooLargeError) {
       return handleApiError(request, {
@@ -82,6 +82,9 @@ const readJsonBody = async (request: Request): Promise<Record<string, unknown> |
   }
 };
 
+const isJsonObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 /** The body, transformed and validated against `schema`, or the error response that rejects it. */
 const parseBody = async (
   request: Request,
@@ -93,7 +96,9 @@ const parseBody = async (
   if (body instanceof Response) {
     return body;
   }
-  const bodyData = bodyTransform ? await bodyTransform(body, authentication) : body;
+  // A transform reads the body's fields, so it only sees a JSON object; any other value (`null`, an array,
+  // a string) goes straight to the schema, which answers 422 as it does on every route (ENG-8286).
+  const bodyData = bodyTransform && isJsonObject(body) ? await bodyTransform(body, authentication) : body;
 
   const bodyResult = schema.safeParse(bodyData);
 

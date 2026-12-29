@@ -18,6 +18,10 @@ const ZRequestedWorkspaceId = ZId.max(MAX_WORKSPACE_ID_LENGTH);
 
 type TIdField = "workspaceId" | "environmentId";
 
+/** Names the shape and the length cap, as a cap's error must (CODING_STANDARDS.md, "Input Limits"). */
+export const invalidIdIssue = (field: TIdField): string =>
+  `${field} must be an ID: lowercase letters and digits, at most ${MAX_WORKSPACE_ID_LENGTH} characters`;
+
 /**
  * The same answer for a workspace that does not exist and one in another organization (ENG-8286), so the
  * reply never tells a key whether another tenant's ID exists.
@@ -73,7 +77,7 @@ export const resolveBodyIdsV2 = async (
   if (!parsedId.success) {
     return err({
       type: "bad_request",
-      details: [{ field: requested.field, issue: `${requested.field} must be a valid ID` }],
+      details: [{ field: requested.field, issue: invalidIdIssue(requested.field) }],
     });
   }
 

@@ -168,6 +168,37 @@ describe("apiWrapper", () => {
     });
   });
 
+  test.each(["null", "[]", '"text"', "1"])(
+    "sends a %s body to the schema without running the body transform",
+    async (rawBody) => {
+      const request = new Request("http://localhost", {
+        method: "POST",
+        body: rawBody,
+        headers: { "Content-Type": "application/json" },
+      });
+      vi.mocked(authenticateRequest).mockResolvedValue(ok(mockAuthentication));
+      vi.mocked(handleApiError).mockResolvedValue(new Response("error", { status: 422 }));
+      const bodyTransform = vi.fn();
+      const handler = vi.fn();
+
+      const response = await apiWrapper({
+        request,
+        schemas: { body: z.object({ workspaceId: z.string() }) },
+        rateLimit: false,
+        bodyTransform,
+        handler,
+      });
+
+      expect(response.status).toBe(422);
+      expect(bodyTransform).not.toHaveBeenCalled();
+      expect(handler).not.toHaveBeenCalled();
+      expect(handleApiError).toHaveBeenCalledWith(
+        request,
+        expect.objectContaining({ type: "unprocessable_entity" })
+      );
+    }
+  );
+
   test("logs a malformed body's URL with credentials in its query masked", async () => {
     const errorLog = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     const request = new Request("http://localhost/api/v2/management/webhooks?api_key=secret-value&page=2", {

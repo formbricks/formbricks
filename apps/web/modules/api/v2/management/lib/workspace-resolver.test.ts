@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
 import { can } from "@/lib/authorization";
 import { findWorkspaceByIdOrLegacyEnvId } from "@/lib/utils/resolve-client-id";
-import { MAX_WORKSPACE_ID_LENGTH, resolveBodyIdsV2 } from "./workspace-resolver";
+import { MAX_WORKSPACE_ID_LENGTH, invalidIdIssue, resolveBodyIdsV2 } from "./workspace-resolver";
 
 vi.mock("server-only", () => ({}));
 
@@ -73,7 +73,7 @@ describe("resolveBodyIdsV2", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { type: "bad_request", details: [{ field, issue: `${field} must be a valid ID` }] },
+      error: { type: "bad_request", details: [{ field, issue: invalidIdIssue(field as "workspaceId") }] },
     });
     expect(findWorkspaceByIdOrLegacyEnvId).not.toHaveBeenCalled();
   });

@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { POST as createV1Webhook } from "@/app/api/v1/webhooks/route";
 import { TApiOwner, callRoute, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
 import { resetDb } from "@/integration/reset-db";
+import { invalidIdIssue } from "@/modules/api/v2/management/lib/workspace-resolver";
 import { POST as createV2Webhook } from "@/modules/api/v2/management/webhooks/route";
 import { POST as createV2Contact } from "@/modules/ee/contacts/api/v2/management/contacts/route";
 
@@ -114,9 +115,8 @@ describe("v2 management body workspaceId", () => {
     for (const target of probes) {
       const response = await createWebhookV2(target);
       expect(response.status, JSON.stringify(target)).toBe(400);
-      expect(response.body.error.details).toEqual([
-        { field: Object.keys(target)[0], issue: `${Object.keys(target)[0]} must be a valid ID` },
-      ]);
+      const field = Object.keys(target)[0] as "workspaceId" | "environmentId";
+      expect(response.body.error.details).toEqual([{ field, issue: invalidIdIssue(field) }]);
     }
 
     const contact = await callRoute(createV2Contact, {
@@ -127,6 +127,18 @@ describe("v2 management body workspaceId", () => {
     });
     expect(contact.status).toBe(400);
     expect(await prisma.webhook.count()).toBe(0);
+  });
+
+  test("answers a body that is not a JSON object with 422, not a 500", async () => {
+    for (const body of [null, [], "workspace", 1]) {
+      const response = await callRoute(createV2Webhook, {
+        method: "POST",
+        path: "/api/v2/management/webhooks",
+        apiKey,
+        body,
+      });
+      expect(response.status, JSON.stringify(body)).toBe(422);
+    }
   });
 
   test("still resolves the key's own workspace by ID or legacy environment ID", async () => {
