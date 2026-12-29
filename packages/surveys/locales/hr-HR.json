@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "Sljedeće datoteke su već učitane: {duplicateNames}. Duplicate datoteke nisu dopuštene.",
       "file_size_exceeded": "Sljedeće datoteke premašuju maksimalnu veličinu od {maxSizeInMB} MB i uklonjene su: {fileNames}",
-      "file_size_exceeded_alert": "Datoteka mora biti manja od {maxSizeInMB} MB",
       "invalid_file_name": "Naziv datoteke sadrži nevaljane znakove. Preimenuj datoteku i pokušaj ponovno.",
       "no_valid_file_types_selected": "Nije odabrana nijedna valjana vrsta datoteke. Odaberi valjanu vrstu datoteke.",
       "only_one_file_can_be_uploaded_at_a_time": "Može se prenijeti samo jedna datoteka odjednom.",
