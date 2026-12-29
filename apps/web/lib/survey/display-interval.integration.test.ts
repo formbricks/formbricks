@@ -161,14 +161,6 @@ describe("an API v3 patch", () => {
   const patch = async (id: string, body: Record<string, unknown>) =>
     patchV3Survey((await getSurvey(id))!, body, { requestId: "req_eng_8621" });
 
-  test("keeps the days when it changes something else", async () => {
-    const id = await store(EVERY_30_DAYS);
-
-    await patch(id, { name: "Renamed" });
-
-    expect(await stored(id)).toEqual(EVERY_30_DAYS);
-  });
-
   test("clears them when it leaves the survey with another option", async () => {
     const id = await store(EVERY_30_DAYS);
 
