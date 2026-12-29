@@ -36,8 +36,10 @@ export const resolveBodyIds = async <T extends Record<string, unknown>>(
   }
 
   // Resolve to canonical workspace id (handles legacy environment IDs)
+  // A workspace in another organization answers as a missing one (ENG-8286), so the reply never tells a key
+  // whether another tenant's ID exists. Also a tenant boundary of its own behind `can()` (ENG-1749).
   const workspace = await findWorkspaceByIdOrLegacyEnvId(rawId);
-  if (!workspace) {
+  if (!workspace || workspace.organizationId !== authentication.organizationId) {
     return { ok: false, response: responses.notFoundResponse("Workspace", rawId) };
   }
 
