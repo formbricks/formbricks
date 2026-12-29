@@ -30,8 +30,9 @@ export const getDisplayIntervalDays = ({
 
 /**
  * Empties the days of a survey with any other option than `displayOnce`. Every write passes its columns
- * through this, so days are cleared also when the caller has never heard of them. Fields without a
- * `displayOption`, or with `displayOnce`, stay as they are.
+ * through this, so days are cleared also when the caller has never heard of them. Only an API v3 update
+ * doesn't need it: its document always names the days, and its schema refuses them beside another option.
+ * Fields without a `displayOption`, or with `displayOnce`, stay as they are.
  */
 export const clearUnusedDisplayInterval = <T extends TDisplayIntervalFields>(fields: T): T =>
   fields.displayOption === undefined || fields.displayOption === "displayOnce"

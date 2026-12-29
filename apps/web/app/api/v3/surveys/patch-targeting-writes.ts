@@ -2,7 +2,6 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { hasUnfinishedShowConditions } from "@formbricks/types/show-conditions";
-import { clearUnusedDisplayInterval } from "@formbricks/types/surveys/display-interval";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getActionClasses, getActionClassesInTransaction } from "@/lib/actionClass/service";
 import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
@@ -118,7 +117,7 @@ export async function buildV3AppSurveyPatchWrites(params: {
   const resolvedTriggers = resolveV3SurveyTriggers(distribution.triggers, actionClasses);
 
   const { showConditions, ...scalars } = v3DistributionToScalars(distribution);
-  Object.assign(data, clearUnusedDisplayInterval(scalars));
+  Object.assign(data, scalars);
   // The stored conditions were read without a draft's unfinished rows. A patch that does not send
   // `distribution` keeps them while the survey stays a draft. One that sends it, or that takes the
   // survey live, writes what was validated: a live survey must not keep a row that can never pass.
