@@ -268,7 +268,7 @@ describe("ZV3CreateSurveyBody", () => {
     );
   });
 
-  // ADR 0120: copies and Formbricks files carry optimizePhotos; a missing value stays missing (off).
+  // ADR 0127: copies and Formbricks files carry optimizePhotos; a missing value stays missing (off).
   test("keeps optimizePhotos on a file upload element and leaves it unset when missing", () => {
     const withElement = (element: Record<string, unknown>) => ({
       ...validCreateBody,

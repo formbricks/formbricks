@@ -9,6 +9,8 @@ import {
   subscribeToNativeFilePick,
 } from "./native-file-pick";
 
+type TOnFiles = Parameters<typeof subscribeToNativeFilePick>[0];
+
 // Shrinks the native size cap, so the tests at its boundary build megabytes of base64, not hundreds.
 vi.mock("./constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./constants")>()),
@@ -55,7 +57,7 @@ afterEach(() => {
 
 describe("subscribeToNativeFilePick", () => {
   test("hands the picked files to the only File Upload element listening", () => {
-    const onFiles = vi.fn();
+    const onFiles = vi.fn<TOnFiles>();
     subscribe(onFiles);
 
     dispatchNativePick([JPEG]);
@@ -66,7 +68,7 @@ describe("subscribeToNativeFilePick", () => {
 
   test("stops listening once the element unmounts", () => {
     const removeListener = vi.spyOn(globalThis, "removeEventListener");
-    const onFiles = vi.fn();
+    const onFiles = vi.fn<TOnFiles>();
     subscribe(onFiles).unsubscribe();
 
     dispatchNativePick([JPEG]);
@@ -76,8 +78,8 @@ describe("subscribeToNativeFilePick", () => {
   });
 
   test("with two elements on screen, the one the respondent tapped last takes the files", () => {
-    const first = vi.fn();
-    const second = vi.fn();
+    const first = vi.fn<TOnFiles>();
+    const second = vi.fn<TOnFiles>();
     const firstSubscription = subscribe(first);
     const secondSubscription = subscribe(second);
 
@@ -91,8 +93,8 @@ describe("subscribeToNativeFilePick", () => {
   });
 
   test("with two elements and no tap yet, nobody takes the files", () => {
-    const first = vi.fn();
-    const second = vi.fn();
+    const first = vi.fn<TOnFiles>();
+    const second = vi.fn<TOnFiles>();
     subscribe(first);
     subscribe(second);
 
@@ -103,9 +105,9 @@ describe("subscribeToNativeFilePick", () => {
   });
 
   test("a tapped element that unmounts gives the files back to the one left", () => {
-    const remaining = vi.fn();
+    const remaining = vi.fn<TOnFiles>();
     subscribe(remaining);
-    const leaving = subscribe(vi.fn());
+    const leaving = subscribe(vi.fn<TOnFiles>());
     leaving.claim();
     leaving.unsubscribe();
 
@@ -116,7 +118,7 @@ describe("subscribeToNativeFilePick", () => {
 
   test("names a file over the size cap to the element, next to the files it decoded", () => {
     const atob = vi.spyOn(globalThis, "atob");
-    const onFiles = vi.fn();
+    const onFiles = vi.fn<TOnFiles>();
     subscribe(onFiles);
 
     dispatchNativePick([
@@ -130,7 +132,7 @@ describe("subscribeToNativeFilePick", () => {
   });
 
   test("ignores an event with no usable file", () => {
-    const onFiles = vi.fn();
+    const onFiles = vi.fn<TOnFiles>();
     subscribe(onFiles);
 
     dispatchNativePick([{ name: "broken.jpg", type: "image/jpeg", base64: "***" }]);
@@ -177,7 +179,7 @@ describe("files from the Android SDK go through the same checks as picked files"
 
   test("optimizes the photo when the question has it on", async () => {
     const optimized = new File(["small"], "IMG_0042.jpg", { type: "image/jpeg" });
-    const optimize = vi.fn(() => Promise.resolve([optimized]));
+    const optimize = vi.fn<Parameters<typeof prepareFilesForUpload>[2]>(() => Promise.resolve([optimized]));
 
     const result = await pickNatively([JPEG], { optimizePhotos: true }, optimize);
 

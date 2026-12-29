@@ -3,6 +3,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { isDomException } from "@/lib/utils";
 import { PHOTO_WORKER_SOURCE, createBlobPhotoWorker } from "./blob-worker";
 
+type TWorkerCallbacks = Parameters<typeof createBlobPhotoWorker>[0];
+
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -41,8 +43,8 @@ const runWorkerScript = async (createImageBitmap: (...args: unknown[]) => Promis
 
 describe("the worker script", () => {
   test("decodes at the target size, draws it and posts back a JPEG at the given quality", async () => {
-    const bitmap = { close: vi.fn() };
-    const createImageBitmap = vi.fn(() => Promise.resolve(bitmap));
+    const bitmap = { close: vi.fn<ImageBitmap["close"]>() };
+    const createImageBitmap = vi.fn<(...args: unknown[]) => Promise<unknown>>(() => Promise.resolve(bitmap));
 
     const { posted, canvases, encoded, file } = await runWorkerScript(createImageBitmap);
 
@@ -83,15 +85,15 @@ describe("createBlobPhotoWorker", () => {
     class FakeWorker {
       onmessage: ((event: { data: unknown }) => void) | null = null;
       onerror: ((event: { preventDefault: () => void }) => void) | null = null;
-      postMessage = vi.fn();
-      terminate = vi.fn();
+      postMessage = vi.fn<Worker["postMessage"]>();
+      terminate = vi.fn<Worker["terminate"]>();
       constructor(public url: string) {
         instances.push(this);
       }
     }
     vi.stubGlobal("Worker", FakeWorker);
-    const onResult = vi.fn();
-    const onFailure = vi.fn();
+    const onResult = vi.fn<TWorkerCallbacks["onResult"]>();
+    const onFailure = vi.fn<TWorkerCallbacks["onFailure"]>();
 
     const worker = createBlobPhotoWorker({ onResult, onFailure });
 
@@ -106,7 +108,7 @@ describe("createBlobPhotoWorker", () => {
     instances[0].onmessage?.({ data: { blob: "done" } });
     expect(onResult).toHaveBeenCalledWith({ blob: "done" });
 
-    const preventDefault = vi.fn();
+    const preventDefault = vi.fn<Event["preventDefault"]>();
     instances[0].onerror?.({ preventDefault });
     expect(onFailure).toHaveBeenCalled();
     expect(preventDefault).toHaveBeenCalled();
@@ -118,25 +120,33 @@ describe("createBlobPhotoWorker", () => {
 
   test("throws and frees the URL when the page blocks the worker", () => {
     const urls = stubObjectUrls();
-    const BlockedWorker = vi.fn(function blockedWorker() {
+    const BlockedWorker = vi.fn<() => void>(function blockedWorker() {
       throw new DOMException("blocked by worker-src", "SecurityError");
     });
     vi.stubGlobal("Worker", BlockedWorker);
 
-    expect(() => createBlobPhotoWorker({ onResult: vi.fn(), onFailure: vi.fn() })).toThrow("worker-src");
+    expect(() =>
+      createBlobPhotoWorker({
+        onResult: vi.fn<TWorkerCallbacks["onResult"]>(),
+        onFailure: vi.fn<TWorkerCallbacks["onFailure"]>(),
+      })
+    ).toThrow("worker-src");
     expect(urls.revokeObjectURL).toHaveBeenCalledWith("blob:worker");
   });
 
   test("reports a worker that Trusted Types refuses as blocked, so the original uploads", () => {
     const urls = stubObjectUrls();
-    const RefusedWorker = vi.fn(function refusedWorker() {
+    const RefusedWorker = vi.fn<() => void>(function refusedWorker() {
       throw new TypeError("This document requires 'TrustedScriptURL' assignment.");
     });
     vi.stubGlobal("Worker", RefusedWorker);
 
     let thrown: unknown;
     try {
-      createBlobPhotoWorker({ onResult: vi.fn(), onFailure: vi.fn() });
+      createBlobPhotoWorker({
+        onResult: vi.fn<TWorkerCallbacks["onResult"]>(),
+        onFailure: vi.fn<TWorkerCallbacks["onFailure"]>(),
+      });
     } catch (error) {
       thrown = error;
     }

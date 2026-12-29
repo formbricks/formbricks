@@ -1,6 +1,6 @@
 # Photo optimization is opt-in and a missing value means off
 
-A File Upload question optimizes photos only when its `optimizePhotos` is `true`. A missing value means off, everywhere: existing questions, API v3 creates and updates, templates, and imports that don't set it. The editor starts a new question with the toggle off too. Because photo optimization drops metadata and originals for good (ADR 0119), it has to be the author's choice, and callers who never heard of the field keep today's behavior, so adding it is not a breaking change.
+A File Upload question optimizes photos only when its `optimizePhotos` is `true`. A missing value means off, everywhere: existing questions, API v3 creates and updates, templates, and imports that don't set it. The editor starts a new question with the toggle off too. Because photo optimization drops metadata and originals for good (ADR 0126), it has to be the author's choice, and callers who never heard of the field keep today's behavior, so adding it is not a breaking change.
 
 ## Considered Options
 

@@ -4,12 +4,12 @@ import {
   PHOTO_MAX_PIXELS,
   PHOTO_MAX_SOURCE_BYTES,
   PHOTO_MAX_SOURCE_MB,
-  type TAllowedFileExtension,
-} from "@formbricks/types/storage";
+} from "@formbricks/types/photo-limits";
+import { type TAllowedFileExtension } from "@formbricks/types/storage";
 import { getFileExtension, isDomException, isFileTypeAllowed } from "@/lib/utils";
 import { readImageSize } from "./image-header";
 
-// The rest of the size profile (ENG-8295); the long edge and the limits are in @formbricks/types/storage.
+// The rest of the size profile (ENG-8295); the long edge and the limits are in @formbricks/types/photo-limits.
 export const PHOTO_JPEG_QUALITY = 0.9;
 export const PHOTO_TIMEOUT_MS = 10_000;
 // Enough for the JPEG Exif and frame headers or the HEIC `meta` box, which come before the pixels.

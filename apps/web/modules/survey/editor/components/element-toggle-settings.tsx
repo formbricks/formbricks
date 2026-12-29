@@ -170,7 +170,7 @@ export const FileUploadSettings = ({
         </div>
       </AdvancedOptionToggle>
 
-      {/* ADR 0120: off unless the author turns it on; a missing value means off. */}
+      {/* ADR 0127: off unless the author turns it on; a missing value means off. */}
       <AdvancedOptionToggle
         isChecked={element.optimizePhotos === true}
         onToggle={(checked: boolean) => updateElement(elementIdx, { optimizePhotos: checked })}
