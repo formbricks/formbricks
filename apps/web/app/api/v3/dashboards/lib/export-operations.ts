@@ -51,6 +51,7 @@ import { parseRequestedDateRange } from "@/modules/ee/analysis/lib/chart-query-v
 import { isLabelledValueDimension } from "@/modules/ee/analysis/lib/schema-definition";
 import { getViewAsMember } from "@/modules/ee/dashboard-access/lib/dashboard-access-overview";
 import { EXCEL_EXPORT_CONTENT_TYPE, EXCEL_EXPORT_EXTENSION } from "@/modules/survey/excel-export/write";
+import { getChipLabel } from "@/modules/ui/components/table-toolbar/lib/chip-label";
 import type { TFilterProperty } from "@/modules/ui/components/table-toolbar/lib/types";
 import { authorizeDashboardRead, getV3DashboardChartData } from "./chart-data-operations";
 import { refuseUnlessDashboardDatasetReadable } from "./dashboard-read-access";
@@ -249,7 +250,7 @@ export async function exportV3Dashboard({
       context.viewAs ? getViewAsMember(access.organizationId, context.viewAs) : null,
     ]);
     const properties = await readFilterProperties(dashboard, requested.filters, t, { row, access, context });
-    const labels = new Map(properties.map(({ id, label }) => [id, label]));
+    const labels = new Map(properties.map((property) => [property.id, getChipLabel(property)]));
     const sheetContext: TExportContext = {
       t,
       locale,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useRef } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import {
@@ -23,7 +23,8 @@ type TFiltersToSave = TSavedFilters | ((current: TAppDashboard) => TSavedFilters
 
 /**
  * Saves a dashboard's own filters, the locked ones, the Open ones or both, without entering Edit mode: a
- * whole-dashboard write that keeps the name and widgets as they are. `save` returns the dashboard as saved.
+ * whole-dashboard write that keeps the name and widgets as they are. `save` returns the dashboard as saved. Saves
+ * run one after another: each starts from what the one before it wrote, or the server would refuse it as stale.
  */
 export const useDashboardFiltersWrite = ({
   dashboard,
@@ -32,11 +33,10 @@ export const useDashboardFiltersWrite = ({
 }: Readonly<{ dashboard: TAppDashboard; beginWrite: () => void; endWrite: () => void }>) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const [isSaving, setIsSaving] = useState(false);
+  const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
 
-  const save = useCallback(
+  const write = useCallback(
     async (toSave: TFiltersToSave, success: string, undo?: TToastAction): Promise<TAppDashboard | null> => {
-      setIsSaving(true);
       beginWrite();
       // Returned after `finally`: the dependency lint does not see a call in a `finally` that follows a
       // `return`, and would then ask to drop `endWrite`.
@@ -71,12 +71,20 @@ export const useDashboardFiltersWrite = ({
         }
       } finally {
         endWrite();
-        setIsSaving(false);
       }
       return saved;
     },
     [beginWrite, dashboard, endWrite, queryClient, t]
   );
 
-  return { save, isSaving };
+  const save = useCallback(
+    (...args: Parameters<typeof write>): ReturnType<typeof write> => {
+      const next = lastWrite.current.then(() => write(...args));
+      lastWrite.current = next;
+      return next;
+    },
+    [write]
+  );
+
+  return { save };
 };

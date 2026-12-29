@@ -9337,7 +9337,8 @@ paths:
         charts have. A yes/no field lists `true` / `false` and ignores `search`. They are the values the dashboard's
         charts let through under their own saved filters, narrowed by the dashboard date range and the
         other filters' picks. `filterId` is the `<id>` of one of the request's `filter[<id>]` parameters. The filter's own pick
-        never narrows its list. Charts whose Feedback Dataset lacks the field, or lacks another picked
+        never narrows its list, nor, for a caller who may edit the dashboard, does a locked filter on the same field and
+        operator, so that they can change it. Charts whose Feedback Dataset lacks the field, or lacks another picked
         filter's field, offer nothing.
 
         Up to 100 values, alphabetical; `hasMore` says more match, and `search` narrows them
@@ -25462,7 +25463,7 @@ components:
           type: integer
           minimum: 1
           maximum: 10000
-          description: Key drivers charts. How many NPS or CSAT answers a topic needs to be shown; topics with fewer are left out. Defaults to 30.
+          description: Key drivers charts. How many NPS or CSAT records a topic needs to be shown; topics with fewer are left out. Defaults to 30.
         colors:
           type: array
           maxItems: 50
@@ -25486,7 +25487,7 @@ components:
             - right
         stacked:
           type: boolean
-          description: Bar charts with several series of counts. Stacks them into one bar per category (default true); false places them side by side. Series that cannot be added up (scores, averages) are always side by side.
+          description: Bar charts with several series of counts, or the three NPS or CSAT shares. Stacks them into one bar per category (default true); false places them side by side. Series that cannot be added up (scores, averages) are always side by side.
         showEmptyValues:
           type: boolean
           description: 'Charts with a grouping. Shows records that have no value for a grouping (including "Not enriched" sentiment and "Unspecified" language) as their own group. Default false: those records are left out. On a Response table, lists the responses that answer none of its questions too.'
@@ -26039,7 +26040,7 @@ components:
       additionalProperties: false
     KeyDrivers:
       type: object
-      description: How to read a Key drivers chart's `rows`. Each row is one topic or subtopic, keyed by the chart's dimension, with `impact` (the score of all responses minus the score of the responses that don't mention it, in points), its own score and its number of answers to that score. The strongest negative impact comes first. Only on a `key_drivers` chart.
+      description: How to read a Key drivers chart's `rows`. Each row is one topic or subtopic, keyed by the chart's dimension, with `impact` (the score of all responses minus the score of the responses that don't mention it, in points), its own score and the number of records of that score. The strongest negative impact comes first. Only on a `key_drivers` chart.
       required:
         - hasTopics
         - minimumAnswers
@@ -26051,10 +26052,10 @@ components:
       properties:
         hasTopics:
           type: boolean
-          description: '`false` when there are no `rows` because the Feedback Dataset has no topics yet, rather than because no topic has enough answers.'
+          description: '`false` when there are no `rows` because the Feedback Dataset has no topics yet, rather than because no topic has enough records.'
         minimumAnswers:
           type: integer
-          description: Topics with fewer answers to the score are left out.
+          description: Topics with fewer records of the score are left out.
         score:
           type:
             - number
@@ -26062,10 +26063,10 @@ components:
           description: The score of all responses; `null` when none answered.
         answers:
           type: integer
-          description: How many answers that score is made of, with or without a comment.
+          description: How many records that score is made of, with or without a comment.
         mentionedByAll:
           type: array
-          description: 'Topics with enough answers that are left out because every response mentions them, so there is nothing to compare them with: under a locked filter on one topic, that topic.'
+          description: 'Topics with enough records that are left out because every response mentions them, so there is nothing to compare them with: under a locked filter on one topic, that topic.'
           items:
             type: string
         ignoredFilters:

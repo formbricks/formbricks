@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, LockIcon, type LucideIcon, PinIcon, UserIcon } from "lucide-react";
+import { CheckIcon, LockIcon, type LucideIcon, PinIcon } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { InfoTooltip } from "@/modules/ui/components/info-tooltip";
@@ -8,8 +8,8 @@ import { Label } from "@/modules/ui/components/label";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/modules/ui/components/select";
 import type { TFilterScope } from "../lib/types";
 
-export const FILTER_SCOPE_ICON: Record<TFilterScope, LucideIcon> = {
-  own: UserIcon,
+/** A filter of one's own has none, on its chip as here. */
+export const FILTER_SCOPE_ICON: Partial<Record<TFilterScope, LucideIcon>> = {
   open: PinIcon,
   locked: LockIcon,
 };
@@ -67,7 +67,7 @@ export const FilterScopeSelect = ({
       <Select value={value} onValueChange={(scope) => onChange(scope as TFilterScope)}>
         <SelectTrigger id={id} className="bg-white">
           <span className="flex min-w-0 items-center gap-2">
-            <SelectedIcon className="size-4 shrink-0 text-slate-500" aria-hidden="true" />
+            {SelectedIcon && <SelectedIcon className="size-4 shrink-0 text-slate-500" aria-hidden="true" />}
             <span className="truncate">{selected.label}</span>
           </span>
         </SelectTrigger>
@@ -77,7 +77,11 @@ export const FilterScopeSelect = ({
             return (
               <SelectItem key={scope} value={scope} disabled={disabled} textValue={label}>
                 <span className="flex items-start gap-2">
-                  <Icon className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden="true" />
+                  {Icon ? (
+                    <Icon className="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden="true" />
+                  ) : (
+                    <span className="size-4 shrink-0" aria-hidden="true" />
+                  )}
                   <span className="flex min-w-0 flex-col">
                     <span>{label}</span>
                     <span className="text-xs font-normal text-slate-500">{description}</span>

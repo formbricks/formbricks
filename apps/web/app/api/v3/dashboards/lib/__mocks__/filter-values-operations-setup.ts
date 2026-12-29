@@ -37,6 +37,10 @@ vi.mock("../dashboard-read-access", () => ({
 vi.mock("@/modules/ee/dashboard-access/lib/viewer-data-access", () => ({
   getViewerAccessClaimForDataset: vi.fn(() => Promise.resolve(null)),
 }));
+vi.mock("@/app/api/v3/lib/dashboards-access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/app/api/v3/lib/dashboards-access")>()),
+  requireDashboardsAccess: vi.fn(),
+}));
 vi.mock("../chart-data-operations", () => ({
   authorizeDashboardRead: vi.fn(),
 }));

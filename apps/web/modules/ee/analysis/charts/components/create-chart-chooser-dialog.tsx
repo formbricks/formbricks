@@ -1,6 +1,6 @@
 "use client";
 
-import { PlusIcon } from "lucide-react";
+import { LockIcon, PlusIcon } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { getAIUnavailableMessage } from "@/lib/ai/availability";
@@ -38,6 +38,8 @@ interface CreateChartChooserDialogProps {
   isDatasetLoading: boolean;
   /** False once the dataset is known to have no Topics to chart. */
   hasTopics: boolean;
+  /** Whether the organization has Topics at all; without them their starters are not shown. */
+  offersTopics: boolean;
   onPreset: (presetId: TChartPresetId) => void;
   onBlank: () => void;
   onDescribe: () => void;
@@ -200,9 +202,11 @@ interface PresetCardProps {
   description: string;
   onClick: () => void;
   disabled: boolean;
+  /** Cannot be picked at all, as its tooltip says; not only while something loads. */
+  isLocked: boolean;
 }
 
-const PresetCard = ({ id, name, description, onClick, disabled }: Readonly<PresetCardProps>) => {
+const PresetCard = ({ id, name, description, onClick, disabled, isLocked }: Readonly<PresetCardProps>) => {
   const Thumbnail = PRESET_THUMBNAILS[id];
   return (
     <Button
@@ -215,7 +219,10 @@ const PresetCard = ({ id, name, description, onClick, disabled }: Readonly<Prese
         <Thumbnail />
       </span>
       <span>
-        <span className="block text-sm font-medium text-slate-800">{name}</span>
+        <span className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
+          {isLocked && <LockIcon className="size-3.5! shrink-0" aria-hidden="true" />}
+          {name}
+        </span>
         <span className="block text-xs text-slate-500">{description}</span>
       </span>
     </Button>
@@ -256,6 +263,7 @@ export function CreateChartChooserDialog({
   directoryName,
   isDatasetLoading,
   hasTopics,
+  offersTopics,
   onPreset,
   onBlank,
   onDescribe,
@@ -298,7 +306,7 @@ export function CreateChartChooserDialog({
               </p>
             </div>
             <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-              {CHART_PRESET_IDS.map((id) => {
+              {CHART_PRESET_IDS.filter((id) => offersTopics || !isTopicPreset(id)).map((id) => {
                 const lacksTopics = isTopicPreset(id) && !hasTopics;
                 const waits = isDatasetLoading && (isTopicPreset(id) || id === "latest_comments");
                 return (
@@ -312,6 +320,7 @@ export function CreateChartChooserDialog({
                       id={id}
                       {...presetCopy[id]}
                       disabled={lacksTopics || waits}
+                      isLocked={lacksTopics}
                       onClick={() => onPreset(id)}
                     />
                   </TooltipRenderer>

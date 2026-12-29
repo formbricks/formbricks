@@ -184,7 +184,8 @@ export function ResponseTableView({
     getRowId: (row) => row.id,
   });
 
-  const total = resource.totalResponses ?? rows.length;
+  // Unknown when the count failed: then there is only the end of the list to tell it by.
+  const total = resource.totalResponses ?? (hasNextPage ? undefined : rows.length);
 
   return (
     // Out to the edges of the tile or preview, whose body pads what it holds, and scrolling in it.
@@ -207,11 +208,13 @@ export function ResponseTableView({
         pinnedColumnIds={resource.columns.slice(0, 1).map(({ id }) => id)}
         hasStickyHeader
         footer={
-          <p className="text-[11px] leading-4 text-slate-400 tabular-nums">
-            {rows.length < total
-              ? t("workspace.analysis.charts.response_table_shown", { shown: rows.length, count: total })
-              : t("workspace.analysis.charts.response_table_all_shown", { count: rows.length })}
-          </p>
+          total !== undefined && (
+            <p className="text-[11px] leading-4 text-slate-400 tabular-nums">
+              {rows.length < total
+                ? t("workspace.analysis.charts.response_table_shown", { shown: rows.length, count: total })
+                : t("workspace.analysis.charts.response_table_all_shown", { count: rows.length })}
+            </p>
+          )
         }
       />
     </div>

@@ -8,7 +8,7 @@ import type { TV3ChartOperationContext } from "@/app/api/v3/charts/lib/access";
 import { DATA_ROUTE_DATE_RANGE_NAMES, requestedDateRangeOf } from "@/app/api/v3/charts/lib/data-operations";
 import { getOrganizationReportingTimeZone, holdChartQuerySlot } from "@/app/api/v3/charts/lib/query-run";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
-import { getViewerAccessReader } from "@/app/api/v3/lib/dashboards-access";
+import { getViewerAccessReader, requireDashboardsAccess } from "@/app/api/v3/lib/dashboards-access";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import {
   applyV3OperationRateLimit,
@@ -246,7 +246,13 @@ const resolveValueListRequest = async ({
   if (refused) return refused;
 
   // The values offered are those left once the dashboard's locked filters apply, as on its charts.
-  const locked = withLockedFilters(row.filters, filters, requestPicks(query));
+  const locked = await leaveOutOwnLock(
+    withLockedFilters(row.filters, filters, requestPicks(query)),
+    filters,
+    filter,
+    access.workspaceId,
+    context
+  );
   const filterFields = locked.filters.map(({ field }) => field);
   const datasetHasField = await matchDatasetFields(datasetIds, filterFields, (datasetId) => ({
     datasetId,
@@ -271,6 +277,38 @@ const resolveValueListRequest = async ({
 /** The key one principal's concurrent requests for a list share a build under. */
 const principalBuildKey = (cacheKey: TCacheKey, context: TV3ChartOperationContext): string =>
   `${String(cacheKey)}:${getV3RateLimitPrincipal(context.authentication) ?? "anonymous"}`;
+
+/**
+ * The locked filters without those that are the very filter a list is for, when an editor asks: they change
+ * its values from its chip, and the values it has now would leave them no others to pick. Everyone else's
+ * list stays within every lock.
+ */
+const leaveOutOwnLock = async (
+  all: ReturnType<typeof withLockedFilters>,
+  requestFilters: readonly TDashboardFilter[],
+  { field, operator }: TDashboardFilter,
+  workspaceId: string,
+  { authentication, requestId, instance, viewAs }: TV3ChartOperationContext
+): Promise<ReturnType<typeof withLockedFilters>> => {
+  const locked = all.filters.slice(0, all.filters.length - requestFilters.length);
+  const own = new Set(
+    locked.filter((lock) => lock.field === field && lock.operator === operator).map(({ id }) => id)
+  );
+  if (own.size === 0) return all;
+  const editor = await requireDashboardsAccess(
+    authentication,
+    workspaceId,
+    "readWrite",
+    requestId,
+    instance,
+    viewAs === undefined ? undefined : { viewAs }
+  );
+  if (editor instanceof Response) return all;
+  return {
+    filters: all.filters.filter(({ id }) => !own.has(id)),
+    picks: Object.fromEntries(Object.entries(all.picks).filter(([id]) => !own.has(id))),
+  };
+};
 
 /** The request's picks, or none. */
 const requestPicks = (query: TV3DashboardFilterValuesQuery): Record<string, string[]> => query.picks ?? {};

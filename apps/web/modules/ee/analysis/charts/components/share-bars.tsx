@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/cn";
 import { DistributionSection } from "@/modules/ee/analysis/charts/components/distribution-section";
 import { type TTopicPickField, TopicPickLabel } from "@/modules/ee/analysis/charts/components/topic-pick";
 import { stripSharedLabelPrefix } from "@/modules/ee/analysis/charts/lib/chart-series";
@@ -14,6 +15,8 @@ import { TooltipProvider } from "@/modules/ui/components/tooltip";
 
 /** A narrower section has no room for its number, which its tooltip still gives. */
 const MIN_LABELLED_PERCENT = 10;
+/** Best, middle, worst: white reads on the green only; amber and red need dark text for 4.5:1. */
+const SHARE_TEXT_CLASSES = ["text-white", "text-slate-950", "text-slate-950"] as const;
 const ROW_CLASS = "grid grid-cols-[minmax(4rem,8rem)_minmax(0,1fr)_3rem] items-center gap-3";
 
 /** A row's shares, or null when nobody in it answered. */
@@ -54,6 +57,7 @@ export function ShareBars({
     measureId,
     name: names[index],
     color: getSemanticMeasureColor(measureId) ?? CHART_BRAND_DARK,
+    textClass: SHARE_TEXT_CLASSES[index],
   }));
 
   return (
@@ -101,7 +105,7 @@ export function ShareBars({
                 )}
                 <div className="flex h-5 w-full gap-px">
                   {shares &&
-                    sections.map(({ measureId, name, color }, index) => {
+                    sections.map(({ measureId, name, color, textClass }, index) => {
                       const share = shares[index];
                       if (share === 0) return null;
                       const formatted = formatMeasureValue(measureId, share, locale);
@@ -117,7 +121,7 @@ export function ShareBars({
                           detail={formatted}
                           count={Number.isFinite(base) ? base : undefined}
                           pick={categoryPick && { field: categoryPick, value: category }}
-                          className="h-full text-[11px] font-medium text-white tabular-nums">
+                          className={cn("h-full text-[11px] font-medium tabular-nums", textClass)}>
                           {share >= MIN_LABELLED_PERCENT && formatted}
                         </DistributionSection>
                       );

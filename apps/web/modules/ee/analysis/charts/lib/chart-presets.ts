@@ -135,7 +135,7 @@ const CHART_PRESETS: Record<Exclude<TChartPresetId, TDatasetPresetId>, TChartPre
 const findSegmentField = ({ embeddedFields }: TPresetDataset): string | undefined =>
   (embeddedFields.find(({ key }) => /segment/i.test(key)) ?? embeddedFields[0])?.name;
 
-/** Every open question in one column, so comments show whichever survey asked for them. */
+/** The open questions in one column, as many as a column takes, so comments show whichever survey asked for them. */
 const getLatestCommentsQuery = ({ responseTableQuestions, commentLabel }: TPresetDataset) => {
   const questionIds = responseTableQuestions
     .filter(({ answerType }) => answerType === "text")

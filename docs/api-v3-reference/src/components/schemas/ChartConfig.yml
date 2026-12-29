@@ -42,7 +42,7 @@ properties:
     minimum: 1
     maximum: 10000
     description: >-
-      Key drivers charts. How many NPS or CSAT answers a topic needs to be shown; topics with fewer are left
+      Key drivers charts. How many NPS or CSAT records a topic needs to be shown; topics with fewer are left
       out. Defaults to 30.
   colors:
     type: array
@@ -64,7 +64,7 @@ properties:
   stacked:
     type: boolean
     description: >-
-      Bar charts with several series of counts. Stacks them into one bar per category (default true);
+      Bar charts with several series of counts, or the three NPS or CSAT shares. Stacks them into one bar per category (default true);
       false places them side by side. Series that cannot be added up (scores, averages) are always side by side.
   showEmptyValues:
     type: boolean

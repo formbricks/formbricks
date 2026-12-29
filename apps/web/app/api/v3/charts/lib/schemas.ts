@@ -86,7 +86,8 @@ export const responseTablePagingParams = {
 
 /**
  * `POST /api/v3/charts/preview`. `dateRange` is checked by the operation, like the query, so it is 422.
- * `config` takes what a create does; only `compareWith` and `minimumAnswers` change the answer. `cursor` reads on in a Response table.
+ * `config` takes what a create does; only `compareWith`, `minimumAnswers` and, on a
+ * Response table, `showEmptyValues` change the answer. `cursor` reads on in a Response table.
  */
 export const ZV3ChartPreviewBody = z
   .object({

@@ -198,6 +198,19 @@ describe("a Response table's data (ENG-8564)", () => {
     expect(second.table).not.toHaveProperty("totalResponses");
   });
 
+  test("shows its rows without a count when only the count fails", async () => {
+    vi.mocked(executeTenantScopedQuery)
+      .mockReset()
+      .mockResolvedValueOnce(pageOf(26))
+      .mockResolvedValueOnce([])
+      .mockRejectedValueOnce(new CubeQueryError(true));
+    const response = await run();
+    expect(response.status).toBe(200);
+    const { rows, table } = await dataOf(response);
+    expect(rows).toHaveLength(25);
+    expect(table).not.toHaveProperty("totalResponses");
+  });
+
   test("lists the responses without an answer when its config says so", async () => {
     await run({ config: { showEmptyValues: true } });
     expect(cubeCalls()[0].query).not.toHaveProperty("segments");

@@ -72,7 +72,8 @@ export function CreateChartButton({
         isAIAvailable={isAIAvailable}
         aiUnavailableReason={aiUnavailableReason}
         isDatasetLoading={datasetFields.isLoading}
-        hasTopics={datasetFields.topicsStatus !== "inactive" && datasetFields.topicsStatus !== "forbidden"}
+        hasTopics={datasetFields.topicsStatus !== "inactive"}
+        offersTopics={datasetFields.topicsStatus !== "forbidden"}
         onBlank={() => {
           setIsChooserOpen(false);
           openBuilder(null);

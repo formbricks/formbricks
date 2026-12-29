@@ -227,6 +227,16 @@ export const answerEmptyResponseTable = async ({
   return successResponse(respond(data), { requestId: context.requestId });
 };
 
+/** The count, or undefined when it could not be read: the rows are worth showing without it. */
+const countOrNothing = async (count: () => Promise<number>): Promise<number | undefined> => {
+  try {
+    return await count();
+  } catch (error) {
+    if (error instanceof CubeQueryError || error instanceof ChartQueryRefusedError) return undefined;
+    throw error;
+  }
+};
+
 /** The saved table under the dashboard's picks and date range. */
 const narrowTable = (
   query: TResponseTableQuery,
@@ -320,11 +330,11 @@ export const runV3ResponseTable = async ({
       offset: page.offset,
       timeZone,
       showEmptyResponses,
-      // Counted once: a page read on from a cursor belongs to a table whose first page said it.
+      // Counted once, and left out when the count fails: a page read on from a cursor belongs to a table whose first page said it.
       ...(page.offset === 0
         ? {
             totalResponses: table.hasMore
-              ? await countResponses(runnable, showEmptyResponses, runOne)
+              ? await countOrNothing(() => countResponses(runnable, showEmptyResponses, runOne))
               : table.rows.length,
           }
         : {}),

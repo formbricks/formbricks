@@ -1,5 +1,6 @@
 "use client";
 
+import { LockIcon } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
@@ -76,7 +77,9 @@ export const SharedFilterChip = ({
   };
 
   const save = (values: string[]) => {
-    if (draftScope !== scope) onChangeScope?.(values, draftScope);
+    // Untouched, the values move as they were saved: a field that is gone from the dashboard is read as text,
+    // which shows only the first of several.
+    if (draftScope !== scope) onChangeScope?.(isUntouched ? [...filter.values] : values, draftScope);
     else if (!isUntouched) onChange(values);
   };
 
@@ -129,9 +132,7 @@ export const SharedFilterChip = ({
         }}>
         <form className="flex flex-col gap-2" onSubmit={handleSubmit}>
           <p className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-800">
-            {draftScope !== "own" && (
-              <TitleIcon className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />
-            )}
+            {TitleIcon && <TitleIcon className="size-3.5 shrink-0 text-slate-500" aria-hidden="true" />}
             <span className="truncate">
               {getChipLabel(property)} {getOperatorName(filter.operator, t, property)}
             </span>
@@ -183,6 +184,7 @@ export const SharedFilterChip = ({
                   variant="secondary"
                   disabled={isDefault}
                   onClick={() => finish(onMakeDefault)}>
+                  {isDefault && <LockIcon />}
                   {t("common.table_toolbar.set_as_default")}
                 </Button>
               </TooltipRenderer>
