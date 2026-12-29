@@ -18,24 +18,34 @@ const isUserState = (value: unknown): value is TUserState => {
   return Array.isArray(segments) && Array.isArray(displays) && Array.isArray(responses);
 };
 
+/** 0 for a date that can't be read or is later than `latest`, so any usable date beats it. */
+const timeOf = ({ createdAt }: TDisplay, latest = Infinity): number => {
+  const time = new Date(createdAt).getTime();
+  return time <= latest ? time : 0;
+};
+
 /**
- * The server's displays plus the local ones it doesn't know yet. Display times differ between the two
- * (the server stamps its own), so a display is matched by survey, not by time: per survey, the server's
- * count covers the oldest local displays, and only the newer local ones are added. That keeps a display
- * both sides know from counting twice toward a display limit.
+ * The server's displays plus the local ones it doesn't know yet, oldest first. Display times differ
+ * between the two (the server stamps its own), so a display is matched by survey, not by time: each server
+ * display covers the survey's oldest local one, and only the newer local ones are added. That keeps a
+ * display both sides know from counting twice toward a display limit.
+ *
+ * A covered local display can still be one the server never heard of: seen here before logging in, while
+ * the server knows an older one from another device. So the later of the two is kept, because
+ * `displayIntervalDays` counts from the newest display (ADR 0126). A local date more than a day ahead
+ * comes from a wrong device clock and gives way to the server's: it could hide the survey for long.
  */
 const mergeDisplays = (local: readonly TDisplay[], server: readonly TDisplay[]): TDisplay[] => {
-  const serverCounts = new Map<string, number>();
-  for (const { surveyId } of server) serverCounts.set(surveyId, (serverCounts.get(surveyId) ?? 0) + 1);
-
-  // Local displays are appended as they happen, so this goes oldest first.
-  const localOnly = local.filter(({ surveyId }) => {
-    const known = serverCounts.get(surveyId) ?? 0;
-    if (known === 0) return true;
-    serverCounts.set(surveyId, known - 1);
-    return false;
+  const latest = Date.now() + 24 * 60 * 60 * 1000;
+  // Local displays are appended as they happen, so this goes oldest first; the server lists its newest first.
+  const localOnly = [...local];
+  const known = [...server].reverse().map((display) => {
+    const index = localOnly.findIndex(({ surveyId }) => surveyId === display.surveyId);
+    if (index === -1) return display;
+    const [seenHere] = localOnly.splice(index, 1);
+    return timeOf(seenHere, latest) > timeOf(display) ? seenHere : display;
   });
-  return [...server, ...localOnly];
+  return [...known, ...localOnly];
 };
 
 const laterOf = (a: Date | string | null, b: Date | string | null): Date | null => {

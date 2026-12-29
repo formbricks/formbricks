@@ -9,8 +9,9 @@ import {
   makeSurvey,
   makeUserState,
   makeWorkspaceState,
+  userBody,
 } from "@/tests/fixtures";
-import { createHarness, createSetUpHarness } from "@/tests/harness";
+import { createHarness, createSetUpHarness, isUserRequest } from "@/tests/harness";
 import type { TWorkspaceStateSurvey } from "@/types/config";
 
 /*
@@ -301,6 +302,30 @@ describe("a survey shown at intervals until they respond", () => {
     await harness.run("track", { code: "checkout" });
 
     expect(harness.shownSurveyIds()).toEqual([]);
+  });
+
+  test("a display from before logging in counts, though the server only knows an older one", async () => {
+    const harness = await createSetUpHarness({
+      workspace: makeWorkspaceState({ surveys: [survey(every30Days)] }),
+    });
+    await harness.run("track", { code: "checkout" });
+    harness.receive({ type: "survey.displayCreated", id: harness.showIdOf(SURVEY) });
+    harness.receive({ type: "survey.closed", id: harness.showIdOf(SURVEY) });
+    await harness.settle();
+    const contact = { userId: "user-1", segments: [SEGMENT], displays: [before(40 * DAY)] };
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState(contact, inMinutes(60))),
+    }));
+
+    await harness.run("setUserId", { userId: "user-1" });
+    await harness.run("track", { code: "checkout" });
+    // The next sync answers the same, and the date must not get lost then either.
+    await harness.run("setAttributes", { attributes: { plan: "pro" } });
+    await harness.run("track", { code: "checkout" });
+
+    expect(harness.requests(isUserRequest)).toHaveLength(2);
+    expect(harness.shownSurveyIds()).toEqual([SURVEY]);
   });
 });
 
