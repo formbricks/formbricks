@@ -5247,6 +5247,7 @@
           "cooldown_days": "{count, plural, one {Intervalo de # dia} many {Intervalo de # dias} other {Intervalo de # dias}}",
           "delay": "Atraso de {seconds} s",
           "embedded_fields": "{count, plural, one {# campo} many {# campos} other {# campos}}",
+          "every_n_days_until_they_respond": "{count, plural, =1 {Todos os dias} one {A cada # dia} many {A cada # dias} other {A cada # dias}} até que respondam",
           "everyone": "Todos",
           "filters": "{count, plural, one {# filtro} many {# filtros} other {# filtros}}",
           "head_scripts_added": "Adicionados aos scripts do espaço de trabalho",

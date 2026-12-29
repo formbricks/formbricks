@@ -5247,6 +5247,7 @@
           "cooldown_days": "{count, plural, one {# dag wachttijd} other {# dagen wachttijd}}",
           "delay": "{seconds} s vertraging",
           "embedded_fields": "{count, plural, one {# veld} other {# velden}}",
+          "every_n_days_until_they_respond": "{count, plural, one {Elke dag} other {Elke # dagen}} totdat ze reageren",
           "everyone": "Iedereen",
           "filters": "{count, plural, one {# filter} other {# filters}}",
           "head_scripts_added": "Toegevoegd aan werkruimtescripts",

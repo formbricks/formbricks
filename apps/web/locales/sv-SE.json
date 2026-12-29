@@ -5247,6 +5247,7 @@
           "cooldown_days": "{count, plural, one {# dags väntetid} other {# dagars väntetid}}",
           "delay": "{seconds} s fördröjning",
           "embedded_fields": "{count, plural, one {# fält} other {# fält}}",
+          "every_n_days_until_they_respond": "{count, plural, =1 {Varje dag} one {Var # dag} other {Var # dag}} tills de svarar",
           "everyone": "Alla",
           "filters": "{count, plural, one {# filter} other {# filter}}",
           "head_scripts_added": "Tillagda utöver arbetsytans skript",

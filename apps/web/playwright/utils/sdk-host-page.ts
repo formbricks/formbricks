@@ -163,6 +163,23 @@ export const showSurveyOnHostPage = async (page: Page, hostUrl: string, actionKe
   await page.evaluate(trackAction, actionKey);
 };
 
+/** Makes the visitor's saved displays of a survey `days` older, as if they came back that much later. */
+export const ageDisplays = (page: Page, surveyId: string, days: number) =>
+  page.evaluate(
+    ({ surveyId, ms }) => {
+      const saved = JSON.parse(localStorage.getItem("formbricks-js") ?? "{}") as {
+        user?: { data?: { displays?: { surveyId: string; createdAt: string }[] } };
+      };
+      const displays = (saved.user?.data?.displays ?? []).filter((display) => display.surveyId === surveyId);
+      for (const display of displays) {
+        display.createdAt = new Date(new Date(display.createdAt).getTime() - ms).toISOString();
+      }
+      localStorage.setItem("formbricks-js", JSON.stringify(saved));
+      return displays.length;
+    },
+    { surveyId, ms: days * 24 * 60 * 60 * 1000 }
+  );
+
 // Registered before navigation so nothing the page does is missed. Each document starts its own list.
 export const collectCspViolations = async (page: Page): Promise<string[]> => {
   await page.addInitScript(() => {

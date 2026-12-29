@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { seedAppSurvey } from "./utils/app-survey";
@@ -9,6 +9,7 @@ import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 import {
   SDK_SCRIPTS,
   type SdkHostPage,
+  ageDisplays,
   collectCspViolations,
   configuredAppUrl,
   expectNoCspViolations,
@@ -206,6 +207,66 @@ const WEB_SHELL = (() => {
 })();
 const POPUP_HEADLINE = "Tell us about online banking";
 
+/** Publishes a Pop-up with a Headline and the survey through API v3, as the signed-in user. */
+const publishPopup = async (page: Page, workspaceId: string, surveyId: string): Promise<string> => {
+  // A held survey must be visible to the whole workspace with no visibility change pending.
+  await expect
+    .poll(
+      async () =>
+        (
+          await prisma.survey.findUniqueOrThrow({
+            where: { id: surveyId },
+            select: { visibilityPending: true },
+          })
+        ).visibilityPending,
+      { message: "the seeded survey's visibility was never projected", timeout: 30_000 }
+    )
+    .toBe(false);
+
+  const response = await page.request.post("/api/v3/creatives", {
+    headers: SAME_ORIGIN_HEADERS,
+    data: {
+      workspaceId,
+      name: POPUP_NAME,
+      type: "popup",
+      status: "inProgress",
+      content: {
+        accessibleName: null,
+        sections: [
+          {
+            id: "s1",
+            background: { type: "none" },
+            contentPosition: "middle",
+            contentBackground: null,
+            items: [
+              { id: "h1", type: "headline", text: { "en-US": POPUP_HEADLINE } },
+              { id: "q1", type: "survey", surveyId },
+            ],
+          },
+        ],
+      },
+      destination: null,
+    },
+  });
+  expect(response.status(), await response.text()).toBe(201);
+  const { data } = (await response.json()) as { data: { id: string; displayStatus: string } };
+  expect(data.displayStatus).toBe("active");
+  return data.id;
+};
+
+/** Waits until SDK Core has decided about the page's Pop-ups and nothing it would load is on its way. */
+const waitForPopupDecision = async (page: Page): Promise<void> => {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        (
+          window as unknown as { formbricks: { on: (name: string, listener: () => void) => void } }
+        ).formbricks.on("formbricks_setup_successful", () => resolve());
+      })
+  );
+  await page.waitForLoadState("networkidle");
+};
+
 /**
  * The Pop-up journey: a Pop-up holding an Intercept survey opens on the host page, the survey runs inside
  * it from its first card to its ending, and Esc closes it. Only the current website script draws Pop-ups
@@ -253,52 +314,8 @@ test.describe(`Creatives: Pop-up (${WEB_SHELL.name}, ${WEB_SHELL.path})`, () => 
       "the instance's Enterprise license must include Creatives (403 creatives_not_entitled)"
     ).toBe(true);
 
-    const popupId =
-      await test.step("publish a Pop-up with a Headline and the survey through API v3", async () => {
-        // A held survey must be visible to the whole workspace with no visibility change pending.
-        await expect
-          .poll(
-            async () =>
-              (
-                await prisma.survey.findUniqueOrThrow({
-                  where: { id: survey.id },
-                  select: { visibilityPending: true },
-                })
-              ).visibilityPending,
-            { message: "the seeded survey's visibility was never projected", timeout: 30_000 }
-          )
-          .toBe(false);
-
-        const response = await page.request.post("/api/v3/creatives", {
-          headers: SAME_ORIGIN_HEADERS,
-          data: {
-            workspaceId,
-            name: POPUP_NAME,
-            type: "popup",
-            status: "inProgress",
-            content: {
-              accessibleName: null,
-              sections: [
-                {
-                  id: "s1",
-                  background: { type: "none" },
-                  contentPosition: "middle",
-                  contentBackground: null,
-                  items: [
-                    { id: "h1", type: "headline", text: { "en-US": POPUP_HEADLINE } },
-                    { id: "q1", type: "survey", surveyId: survey.id },
-                  ],
-                },
-              ],
-            },
-            destination: null,
-          },
-        });
-        expect(response.status(), await response.text()).toBe(201);
-        const { data } = (await response.json()) as { data: { id: string; displayStatus: string } };
-        expect(data.displayStatus).toBe("active");
-        return data.id;
-      });
+    const popupId = await test.step("publish a Pop-up with a Headline and the survey through API v3", () =>
+      publishPopup(page, workspaceId, survey.id));
 
     const cspConsoleMessages = await collectCspViolations(page);
     const dialog = page.getByRole("dialog", { name: POPUP_HEADLINE });
@@ -355,17 +372,71 @@ test.describe(`Creatives: Pop-up (${WEB_SHELL.name}, ${WEB_SHELL.path})`, () => 
       // when setup completes, before it would fetch the survey; waiting for setup and then for the network
       // to go quiet lets a wrongly scheduled Pop-up fetch its survey, load its drawing code and draw.
       await page.reload();
-      await page.evaluate(
-        () =>
-          new Promise<void>((resolve) => {
-            (
-              window as unknown as { formbricks: { on: (name: string, listener: () => void) => void } }
-            ).formbricks.on("formbricks_setup_successful", () => resolve());
-          })
-      );
-      await page.waitForLoadState("networkidle");
+      await waitForPopupDecision(page);
       await expect(dialog).toHaveCount(0);
       expect(await prisma.display.count({ where: { surveyId: survey.id } })).toBe(1);
+    });
+  });
+
+  // ENG-8623, ADR 0126: a Pop-up has no recontact setting of its own.
+  test("a Pop-up follows its survey's days: shows again after them, and never after a response", async ({
+    page,
+    users,
+  }) => {
+    const user = await users.create({ skipSurveySeed: true });
+    if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");
+    workspaceId = user.workspaceId;
+    const { id: surveyId } = await seedPublishedSurvey({
+      workspaceId,
+      userId: user.id,
+      type: "app",
+      data: { displayOption: "displayOnce", displayIntervalDays: 30 },
+    });
+    await user.login();
+    const popupId = await publishPopup(page, workspaceId, surveyId);
+
+    await test.step("the Pop-up's Recontact options card names the survey's days", async () => {
+      await page.goto(`/workspaces/${workspaceId}/creatives/${popupId}/edit`);
+      await clickUntilVisible(
+        page.getByRole("button", { name: "Settings", exact: true }),
+        page.getByText("The survey shows: Every 30 days until they respond · No cooldown")
+      );
+    });
+
+    const dialog = page.getByRole("dialog", { name: POPUP_HEADLINE });
+    const surveyInPopup = page.locator("#formbricks-popup-survey");
+    const expectShown = async (displays: number) => {
+      await page.goto(hostPage.url);
+      await expect(surveyInPopup.getByText(OPEN_TEXT_PRESET_HEADLINE)).toBeVisible();
+      await expect
+        .poll(() => prisma.display.count({ where: { surveyId, creativeId: popupId } }), { timeout: 15_000 })
+        .toBe(displays);
+    };
+    const expectStaysAway = async (displays: number) => {
+      await page.goto(hostPage.url);
+      await waitForPopupDecision(page);
+      await expect(dialog).toHaveCount(0);
+      expect(await prisma.display.count({ where: { surveyId } })).toBe(displays);
+    };
+
+    await test.step("the visitor sees the Pop-up, comes back and doesn't see it", async () => {
+      await expectShown(1);
+      await expectStaysAway(1);
+    });
+
+    await test.step("31 days later they see it again, and respond", async () => {
+      expect(await ageDisplays(page, surveyId, 31)).toBe(1);
+      await expectShown(2);
+      await surveyInPopup.getByRole("textbox").fill("The new transfer screen is clear.");
+      await surveyInPopup.getByRole("button", { name: "Finish" }).click();
+      await expect
+        .poll(() => prisma.response.count({ where: { surveyId, finished: true } }), { timeout: 15_000 })
+        .toBe(1);
+    });
+
+    await test.step("after the response they never see it again, however much later", async () => {
+      expect(await ageDisplays(page, surveyId, 400)).toBe(2);
+      await expectStaysAway(2);
     });
   });
 });

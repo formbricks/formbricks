@@ -5247,6 +5247,7 @@
           "cooldown_days": "{count, plural, one {Пауза на # день} few {Пауза на # дня} many {Пауза на # дней} other {Пауза на # дня}}",
           "delay": "Задержка {seconds} с",
           "embedded_fields": "{count, plural, one {# поле} few {# поля} many {# полей} other {# поля}}",
+          "every_n_days_until_they_respond": "{count, plural, =1 {Каждый день} one {Каждый # день} few {Каждые # дня} many {Каждые # дней} other {Каждые # дня}} до получения ответа",
           "everyone": "Все",
           "filters": "{count, plural, one {# фильтр} few {# фильтра} many {# фильтров} other {# фильтра}}",
           "head_scripts_added": "Добавлены к скриптам рабочего пространства",

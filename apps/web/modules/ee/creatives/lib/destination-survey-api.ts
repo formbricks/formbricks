@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import type { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
-import type { TSurveyStatus, TSurveyType, TSurveyVisibility } from "@formbricks/types/surveys/types";
+import type { TSurvey, TSurveyStatus, TSurveyType, TSurveyVisibility } from "@formbricks/types/surveys/types";
 import { getApiData } from "@/modules/api/lib/internal-api-client";
 import type { TBrandKitLook } from "@/modules/brand-kits/lib/kit-look";
 import { readCreativesApiData, requestCreativesApi } from "./creatives-api-client";
@@ -145,6 +145,12 @@ export const destinationSurveyBrandKitQuery = (surveyId: string) =>
   });
 
 /**
+ * `TJsWorkspaceStateSurvey` is what Old SDKs get, so it has no days (ADR 0126). The preview endpoint sends
+ * them, and the Pop-up's Recontact options card needs them.
+ */
+type TPopupPreviewSurvey = TJsWorkspaceStateSurvey & Pick<TSurvey, "displayIntervalDays">;
+
+/**
  * The survey a Pop-up holds, in the shape the survey renderer takes, for the editor preview to mount in
  * preview mode (`GET /api/internal/surveys/{id}/preview-survey`).
  */
@@ -152,7 +158,7 @@ export const popupPreviewSurveyQuery = (surveyId: string) =>
   queryOptions({
     queryKey: destinationSurveyKeys.previewSurvey(surveyId),
     queryFn: ({ signal }) =>
-      getApiData<TJsWorkspaceStateSurvey>(
+      getApiData<TPopupPreviewSurvey>(
         `/api/internal/surveys/${encodeURIComponent(surveyId)}/preview-survey`,
         { signal }
       ),

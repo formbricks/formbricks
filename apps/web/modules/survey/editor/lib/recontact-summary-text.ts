@@ -10,7 +10,11 @@ export const formatRecontactOptions = (
   t: TFunction
 ): string => {
   const display = {
-    displayOnce: t("workspace.surveys.edit.card_summary.shown_once"),
+    displayOnce: summary.displayIntervalDays
+      ? t("workspace.surveys.edit.card_summary.every_n_days_until_they_respond", {
+          count: summary.displayIntervalDays,
+        })
+      : t("workspace.surveys.edit.card_summary.shown_once"),
     displaySome: t("workspace.surveys.edit.card_summary.shown_up_to", { count: summary.displayLimit ?? 1 }),
     displayMultiple: t("workspace.surveys.edit.card_summary.until_they_respond"),
     respondMultiple: t("workspace.surveys.edit.card_summary.while_conditions_match"),

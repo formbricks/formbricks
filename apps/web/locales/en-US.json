@@ -5247,6 +5247,7 @@
           "cooldown_days": "{count, plural, one {# day} other {# days}} cooldown",
           "delay": "{seconds} s delay",
           "embedded_fields": "{count, plural, one {# field} other {# fields}}",
+          "every_n_days_until_they_respond": "{count, plural, =1 {Every day} one {Every # day} other {Every # days}} until they respond",
           "everyone": "Everyone",
           "filters": "{count, plural, one {# filter} other {# filters}}",
           "head_scripts_added": "Added to workspace scripts",

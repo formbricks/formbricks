@@ -5247,6 +5247,7 @@
           "cooldown_days": "{count, plural, other {# 天冷卻時間}}",
           "delay": "延遲 {seconds} 秒",
           "embedded_fields": "{count, plural, other {# 個欄位}}",
+          "every_n_days_until_they_respond": "{count, plural, =1 {每天} other {每 # 天}}，直到對方回覆為止",
           "everyone": "所有人",
           "filters": "{count, plural, other {# 個篩選條件}}",
           "head_scripts_added": "已附加至工作區指令碼",

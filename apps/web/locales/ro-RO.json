@@ -5247,6 +5247,7 @@
           "cooldown_days": "{count, plural, one {Pauză de # zi} few {Pauză de # zile} other {Pauză de # de zile}}",
           "delay": "Întârziere de {seconds} s",
           "embedded_fields": "{count, plural, one {# câmp} few {# câmpuri} other {# de câmpuri}}",
+          "every_n_days_until_they_respond": "{count, plural, =1 {În fiecare zi} few {O dată la # zile} other {O dată la # de zile}} până când răspund",
           "everyone": "Toată lumea",
           "filters": "{count, plural, one {# filtru} few {# filtre} other {# de filtre}}",
           "head_scripts_added": "Adăugate la scripturile spațiului de lucru",

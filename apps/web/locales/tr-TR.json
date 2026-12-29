@@ -5247,6 +5247,7 @@
           "cooldown_days": "{count, plural, one {# günlük bekleme süresi} other {# günlük bekleme süresi}}",
           "delay": "{seconds} sn gecikme",
           "embedded_fields": "{count, plural, one {# alan} other {# alan}}",
+          "every_n_days_until_they_respond": "Yanıt verene kadar {count, plural, =1 {her gün} one {# günde bir} other {# günde bir}}",
           "everyone": "Herkes",
           "filters": "{count, plural, one {# filtre} other {# filtre}}",
           "head_scripts_added": "Çalışma alanı betiklerine eklendi",

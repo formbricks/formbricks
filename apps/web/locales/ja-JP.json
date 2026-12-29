@@ -5247,6 +5247,7 @@
           "cooldown_days": "{count, plural, other {#日間のクールダウン}}",
           "delay": "{seconds}秒の遅延",
           "embedded_fields": "{count, plural, other {#個のフィールド}}",
+          "every_n_days_until_they_respond": "回答があるまで{count, plural, =1 {毎日} other {#日ごと}}に送信",
           "everyone": "全員",
           "filters": "{count, plural, other {#個のフィルター}}",
           "head_scripts_added": "ワークスペースのスクリプトに追加",

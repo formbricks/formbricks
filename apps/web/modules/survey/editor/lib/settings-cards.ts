@@ -1,5 +1,6 @@
 import type { TOverlay, TPlacement } from "@formbricks/types/common";
 import type { TBaseFilters, TSegment } from "@formbricks/types/segment";
+import { getDisplayIntervalDays } from "@formbricks/types/surveys/display-interval";
 import type { TSurvey, TSurveyWorkspaceOverwrites } from "@formbricks/types/surveys/types";
 import { countShowConditions } from "@/modules/ee/creatives/lib/panel-summaries";
 import type { TEditorIssue } from "./validation-issue-types";
@@ -142,12 +143,14 @@ export type TRecontactSummary =
       kind: "options";
       displayOption: TSurvey["displayOption"];
       displayLimit: number | null;
+      /** The days of "Show at intervals until they respond", stored as `displayOnce` (ADR 0126). */
+      displayIntervalDays: number | null;
       cooldown: TCooldownSummary;
     };
 
 /** How often the survey shows and its cooldown; only creatives opening it switches both off. */
 export const getRecontactSummary = (
-  survey: Pick<TSurvey, "displayOption" | "displayLimit" | "recontactDays">,
+  survey: Pick<TSurvey, "displayOption" | "displayIntervalDays" | "displayLimit" | "recontactDays">,
   isCreativesOnly: boolean
 ): TRecontactSummary => {
   if (isCreativesOnly) return { kind: "creativesOnly" };
@@ -158,6 +161,7 @@ export const getRecontactSummary = (
     kind: "options",
     displayOption: survey.displayOption,
     displayLimit: survey.displayOption === "displaySome" ? (survey.displayLimit ?? 1) : null,
+    displayIntervalDays: getDisplayIntervalDays(survey),
     cooldown,
   };
 };

@@ -5247,6 +5247,7 @@
           "cooldown_days": "Masa jeda {count, plural, other {# hari}}",
           "delay": "Penundaan {seconds} dtk",
           "embedded_fields": "{count, plural, other {# kolom}}",
+          "every_n_days_until_they_respond": "{count, plural, =1 {Setiap hari} other {Setiap # hari}} sampai mereka merespons",
           "everyone": "Semua orang",
           "filters": "{count, plural, other {# filter}}",
           "head_scripts_added": "Ditambahkan ke skrip ruang kerja",

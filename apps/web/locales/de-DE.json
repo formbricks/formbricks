@@ -5247,6 +5247,7 @@
           "cooldown_days": "{count, plural, one {# Tag Wartezeit} other {# Tage Wartezeit}}",
           "delay": "{seconds} s Verzögerung",
           "embedded_fields": "{count, plural, one {# Feld} other {# Felder}}",
+          "every_n_days_until_they_respond": "{count, plural, =1 {Jeden Tag} one {Jeden #. Tag} other {Alle # Tage}}, bis sie antworten",
           "everyone": "Alle",
           "filters": "{count, plural, one {# Filter} other {# Filter}}",
           "head_scripts_added": "Zusätzlich zu den Workspace-Skripten",

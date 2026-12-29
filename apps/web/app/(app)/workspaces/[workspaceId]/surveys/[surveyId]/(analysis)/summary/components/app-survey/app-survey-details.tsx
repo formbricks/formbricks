@@ -17,6 +17,7 @@ import { useWorkspaceContext } from "@/app/(app)/workspaces/[workspaceId]/contex
 import { useSurvey } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/context/survey-context";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { H4, InlineSmall, Small } from "@/modules/ui/components/typography";
+import { formatDisplayOption } from "../../lib/display-option-text";
 import { DocumentationLinksSection } from "./documentation-links-section";
 
 const createDocumentationLinks = (t: ReturnType<typeof useTranslation>["t"]) => [
@@ -102,21 +103,6 @@ export const AppSurveyDetails = () => {
       return formatRecontactDaysString(workspace.recontactDays, t);
     }
     return t("workspace.surveys.summary.in_app.display_criteria.time_based_always");
-  };
-
-  const displayOption = () => {
-    if (survey.displayOption === "displayOnce") {
-      return t("workspace.surveys.edit.show_only_once");
-    } else if (survey.displayOption === "displayMultiple") {
-      return t("workspace.surveys.edit.until_they_submit_a_response");
-    } else if (survey.displayOption === "respondMultiple") {
-      return t("workspace.surveys.edit.keep_showing_while_conditions_match");
-    } else if (survey.displayOption === "displaySome") {
-      return t("workspace.surveys.edit.show_multiple_times");
-    }
-
-    // Default fallback for undefined or unexpected displayOption values
-    return t("workspace.surveys.edit.show_only_once");
   };
 
   const getTriggerDescription = (
@@ -223,7 +209,7 @@ export const AppSurveyDetails = () => {
             )}
             <DisplayCriteriaItem
               icon={<Repeat1Icon className="size-4" />}
-              title={displayOption()}
+              title={formatDisplayOption(survey, t)}
               description={t("workspace.surveys.summary.in_app.display_criteria.recontact_description")}
             />
           </div>

@@ -20,6 +20,15 @@ describe("formatRecontactOptions", () => {
       "shown_once · workspace_cooldown",
     ],
     [
+      { displayOption: "displayOnce", displayIntervalDays: 30, displayLimit: null, recontactDays: null },
+      'every_n_days_until_they_respond{"count":30} · workspace_cooldown',
+    ],
+    // Days beside another option don't count (ADR 0126).
+    [
+      { displayOption: "displayMultiple", displayIntervalDays: 30, displayLimit: null, recontactDays: null },
+      "until_they_respond · workspace_cooldown",
+    ],
+    [
       { displayOption: "displaySome", displayLimit: 3, recontactDays: 0 },
       'shown_up_to{"count":3} · no_cooldown',
     ],

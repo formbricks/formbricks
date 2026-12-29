@@ -5247,6 +5247,7 @@
           "cooldown_days": "{count, plural, one {# napos várakozási idő} other {# napos várakozási idő}}",
           "delay": "{seconds} s késleltetés",
           "embedded_fields": "{count, plural, one {# mező} other {# mező}}",
+          "every_n_days_until_they_respond": "{count, plural, =1 {Naponta} one {# naponta} other {# naponta}}, amíg választ nem adnak",
           "everyone": "Mindenki",
           "filters": "{count, plural, one {# szűrő} other {# szűrő}}",
           "head_scripts_added": "A munkaterület szkriptjeihez hozzáadva",
