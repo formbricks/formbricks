@@ -11,6 +11,9 @@ export const MAX_WORKSPACE_ID_LENGTH = 64;
 /** A workspace or legacy environment ID in a v2 body: what `resolveBodyIdsV2` looks up (ENG-8286). */
 export const ZBodyWorkspaceId = ZId.max(MAX_WORKSPACE_ID_LENGTH);
 
+// The documented shape of a lone alias, generated from `ZBodyWorkspaceId` so the two cannot drift.
+const { pattern: BODY_WORKSPACE_ID_PATTERN } = z.toJSONSchema(ZBodyWorkspaceId) as { pattern: string };
+
 type TWorkspaceIdOrAlias = { workspaceId?: string; environmentId?: string | null };
 
 /** OpenAPI meta for an object that needs at least one of `fields`; any number of them may be present. */
@@ -71,7 +74,7 @@ export const workspaceIdOrAliasOpenApiMeta = {
             type: "string" as const,
             minLength: 1,
             maxLength: MAX_WORKSPACE_ID_LENGTH,
-            pattern: "^[0-9a-z]+$",
+            pattern: BODY_WORKSPACE_ID_PATTERN,
           },
         },
       },

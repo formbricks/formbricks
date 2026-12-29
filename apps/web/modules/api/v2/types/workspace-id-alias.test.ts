@@ -87,11 +87,15 @@ describe("workspaceIdOrAliasOpenApiMeta", () => {
           type: "string",
           minLength: 1,
           maxLength: MAX_WORKSPACE_ID_LENGTH,
-          pattern: "^[0-9a-z]+$",
+          pattern: properties.workspaceId.pattern,
         },
       },
     });
-    expect(properties.workspaceId).toMatchObject({ maxLength: MAX_WORKSPACE_ID_LENGTH });
+    // The alias is documented with the shape `workspaceId` is generated with, cap and pattern alike.
+    expect(properties.workspaceId).toMatchObject({
+      maxLength: MAX_WORKSPACE_ID_LENGTH,
+      pattern: expect.any(String),
+    });
   });
 
   test("names any alias pair, such as workspace teams' projectId", () => {
