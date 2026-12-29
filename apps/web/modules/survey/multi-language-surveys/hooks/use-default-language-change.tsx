@@ -43,8 +43,6 @@ interface UseDefaultLanguageChangeInput {
   /** Toasts and returns true when the published lock refuses removing translations. */
   isRemovalLocked: (languageCode?: string) => boolean;
   setConfirmationModalInfo: Dispatch<SetStateAction<TConfirmationModalInfo>>;
-  /** Called when changing the default drops the survey back to no languages. */
-  onDeactivate: () => void;
 }
 
 /**
@@ -62,7 +60,6 @@ export const useDefaultLanguageChange = ({
   updateLocalSurvey,
   isRemovalLocked,
   setConfirmationModalInfo,
-  onDeactivate,
 }: UseDefaultLanguageChangeInput): {
   handleChangeDefault: () => void;
   handleMakeDefault: (code: string) => void;
@@ -95,7 +92,6 @@ export const useDefaultLanguageChange = ({
       // updateSurveyTranslations([]) here only re-seeds keys and leaves stale empty code keys
       // behind, which can later be promoted into a broken default (ENG-2001).
       updateLocalSurvey({ ...removeAllTranslations(localSurvey), languages: [] });
-      onDeactivate();
     });
   };
 

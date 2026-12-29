@@ -4,7 +4,6 @@ import {
 } from "@formbricks/i18n-utils/survey-language-match";
 import { getCreativeFormTexts } from "./creative-texts";
 import type { TCreativeEditorForm, TCreativeLanguagesForm, TCreativeTranslation } from "./editor-form";
-import { getPopupTranslationProgress } from "./popup-texts";
 
 /**
  * What the Language tab does to a creative's languages (ENG-4003), and the warning it shows when the
@@ -155,26 +154,6 @@ export type TTranslatableField = keyof TCreativeTranslation;
  */
 export const getTranslatableFields = (content: TCreativeEditorForm["content"]): TTranslatableField[] =>
   getCreativeFormTexts(content).map(({ field }) => field);
-
-const isTranslated = (translation: TCreativeTranslation, field: TTranslatableField): boolean =>
-  field === "message"
-    ? translation.message.some((run) => run.text.trim() !== "")
-    : translation[field].trim() !== "";
-
-/** How many of the creative's texts a language has; the rest show visitors the default's. */
-export const getTranslationProgress = (
-  { content, languages }: TTextsForm,
-  code: string
-): { translated: number; total: number } => {
-  // A Pop-up's texts are its content items' maps (`popup-texts.ts`).
-  if (content.type === "popup") return getPopupTranslationProgress(content, code, languages.defaultLanguage);
-  const fields = getTranslatableFields(content);
-  const translation = languages.texts[code] ?? EMPTY_TRANSLATION;
-  return {
-    translated: fields.filter((field) => isTranslated(translation, field)).length,
-    total: fields.length,
-  };
-};
 
 /** The Destination survey's type and languages, as the editor knows them. */
 export type TLanguageCheckSurvey = {

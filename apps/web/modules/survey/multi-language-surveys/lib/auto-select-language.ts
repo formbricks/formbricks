@@ -17,6 +17,8 @@ const countOfferedLanguages = (survey: TSurvey): number =>
  *   `false` is the creator's opt-out and an explicit `true` is already on — both are left alone.
  * - Multi-language being deactivated (every language, and with them all translations, removed) turns
  *   it OFF, so a later re-activation starts from the same ON default instead of a stale value.
+ * - Removing the last language besides the default sets it back to never chosen, so adding one again
+ *   turns it ON.
  * - Every other change leaves the creator's choice alone.
  */
 export const applyAutoSelectLanguageRule = (previous: TSurvey, next: TSurvey): TSurvey => {
@@ -28,6 +30,8 @@ export const applyAutoSelectLanguageRule = (previous: TSurvey, next: TSurvey): T
 
   const startsOfferingSeveral = countOfferedLanguages(previous) <= 1 && countOfferedLanguages(next) >= 2;
   const isUnset = typeof next.autoSelectLanguage !== "boolean";
+  const hasOthers = (survey: TSurvey) => survey.languages.some((language) => !language.default);
+  if (hasOthers(previous) && !hasOthers(next)) return { ...next, autoSelectLanguage: null };
   if (startsOfferingSeveral && isUnset) return { ...next, autoSelectLanguage: true };
   return next;
 };

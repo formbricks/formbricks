@@ -8,11 +8,12 @@ import {
   hasDefaultText,
   walkSurveyTexts,
 } from "@/modules/survey/lib/survey-texts";
+import { describeQuestion } from "./translations-display";
 import type { TranslatableString, TranslationProgress } from "./types";
 
 const DISPLAY_ID_WELCOME_CARD = "W";
 
-/** The short position the Manage translations modal shows: "W", "2" (a block), "2.1" (an element), "E1". */
+/** The short position the Translations dialog shows: "W", "2" (a block), "2.1" (an element), "E1". */
 const getDisplayId = (owner: TSurveyTextOwner): string => {
   switch (owner.kind) {
     case "welcomeCard":
@@ -41,11 +42,26 @@ const getOwnerId = (owner: TSurveyTextOwner): string => {
   throw new Error("Unhandled survey text owner", { cause: owner satisfies never });
 };
 
+/** What the Translations dialog puts an owner's texts under: a question's headline, a block's name. */
+const getOwnerLabel = (owner: TSurveyTextOwner, survey: TSurvey, t: TFunction): string => {
+  switch (owner.kind) {
+    case "welcomeCard":
+      return t("common.welcome_card");
+    case "block":
+      return survey.blocks[owner.blockIndex]?.name ?? "";
+    case "element":
+      return describeQuestion(owner.element, survey, t);
+    case "ending":
+      return t("common.ending_card");
+  }
+  throw new Error("Unhandled survey text owner", { cause: owner satisfies never });
+};
+
 const isOtherOptionPlaceholder = (text: TSurveyText): boolean =>
   text.field.kind === "property" && text.field.property === "otherOptionPlaceholder";
 
 /**
- * The texts the Manage translations modal lists: every text of {@link walkSurveyTexts} with a default to
+ * The texts the Translations dialog lists: every text of {@link walkSurveyTexts} with a default to
  * translate. An "Other" placeholder is always listed, falling back to the default respondents see when
  * none is stored, so it can be translated before anyone sets one.
  */
@@ -65,6 +81,7 @@ export const extractTranslatableStrings = (survey: TSurvey, t: TFunction): Trans
       {
         path: text.path,
         displayId: getDisplayId(text.owner),
+        ownerLabel: getOwnerLabel(text.owner, survey, t),
         fieldLabel: getSurveyTextFieldLabel(text.field, t),
         value,
         isRichText: text.isRichText,
@@ -87,22 +104,6 @@ export const computeTranslationProgress = (
   }).length;
   const percentage = Math.round((translated / total) * 100);
   return { translated, total, percentage };
-};
-
-export const getProgressColor = (percentage: number): string => {
-  if (percentage < 10) return "bg-red-500";
-  if (percentage < 25) return "bg-orange-700";
-  if (percentage <= 45) return "bg-orange-500";
-  if (percentage <= 75) return "bg-green-400";
-  return "bg-green-600";
-};
-
-export const getProgressTextColor = (percentage: number): string => {
-  if (percentage < 10) return "text-red-600";
-  if (percentage < 25) return "text-orange-700";
-  if (percentage <= 45) return "text-orange-500";
-  if (percentage <= 75) return "text-green-500";
-  return "text-green-600";
 };
 
 export const removeLanguageKeysFromSurvey = (survey: TSurvey, languageCode: string): TSurvey => {

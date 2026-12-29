@@ -1,0 +1,246 @@
+"use client";
+
+import { ArrowUpRightIcon, EllipsisVerticalIcon, Loader2Icon } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/cn";
+import { Badge } from "@/modules/ui/components/badge";
+import { Button } from "@/modules/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/modules/ui/components/dropdown-menu";
+import { EditorPanelAttentionDot } from "@/modules/ui/components/editor-panel";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/modules/ui/components/select";
+import { Switch } from "@/modules/ui/components/switch";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/modules/ui/components/table";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import type { TLanguageRow, TTranslationLanguage } from "../lib/translation-texts";
+
+interface LanguagesTableProps {
+  readonly workspaceId: string;
+  readonly defaultLanguage: TTranslationLanguage;
+  readonly languages: readonly TLanguageRow[];
+  /** The workspace's languages that can still be added. */
+  readonly addableLanguages: readonly TTranslationLanguage[];
+  /** While translations are being written: nothing here can change. */
+  readonly isDisabled: boolean;
+  readonly onAdd: (code: string) => void;
+  readonly onOpen: (code: string) => void;
+  readonly onShownChange: (code: string, isShown: boolean) => void;
+  readonly onRemove: (code: string) => void;
+  /** The "Make default" item: whether a default may change, and why not, is the owner's rule. */
+  readonly renderMakeDefaultItem: (code: string) => ReactNode;
+  /** The default row's menu, when it has one. */
+  readonly defaultLanguageMenu?: ReactNode;
+  /** More actions for all translations, at the end of the row under the table. */
+  readonly children?: ReactNode;
+}
+
+const LanguageCell = ({
+  language,
+  hasError,
+}: {
+  readonly language: TTranslationLanguage;
+  readonly hasError?: boolean;
+}) => (
+  <TableCell className="px-4 py-2.5">
+    <span className="flex items-center gap-1.5 font-medium text-slate-800">
+      {language.name}
+      {hasError && <EditorPanelAttentionDot kind="error" />}
+    </span>
+    <span className="text-xs text-slate-500">{language.code}</span>
+  </TableCell>
+);
+
+const LanguageMenu = ({
+  language,
+  isDisabled,
+  children,
+}: {
+  readonly language: string;
+  readonly isDisabled: boolean;
+  readonly children: ReactNode;
+}) => {
+  const { t } = useTranslation();
+  const label = t("workspace.surveys.edit.language_options", { language });
+
+  return (
+    <DropdownMenu>
+      <TooltipRenderer tooltipContent={label}>
+        <DropdownMenuTrigger asChild>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={label} disabled={isDisabled}>
+            <EllipsisVerticalIcon className="text-slate-500" />
+          </Button>
+        </DropdownMenuTrigger>
+      </TooltipRenderer>
+      <DropdownMenuContent align="end">{children}</DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
+const TranslatedCell = ({ language }: { readonly language: TLanguageRow }) => {
+  const { t } = useTranslation();
+
+  if (language.status === "translating") {
+    return (
+      <span className="flex items-center gap-1.5 text-xs text-slate-500">
+        <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
+        {t("workspace.translations.translating")}
+      </span>
+    );
+  }
+  if (language.missingCount === 0) {
+    return <Badge type="success" size="normal" text={t("workspace.translations.complete")} />;
+  }
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <Badge
+        type="warning"
+        size="normal"
+        text={t("workspace.translations.missing_count", { count: language.missingCount })}
+      />
+      {language.status === "failed" && (
+        <span className="text-xs text-red-600">{t("workspace.surveys.edit.ai_translation_failed")}</span>
+      )}
+    </span>
+  );
+};
+
+/**
+ * The languages a survey or a creative has, the default first: how much of each is translated, whether
+ * people get it, and its menu. Under it, a language of the workspace is added. Clicking a row opens its
+ * translations.
+ */
+export const LanguagesTable = ({
+  workspaceId,
+  defaultLanguage,
+  languages,
+  addableLanguages,
+  isDisabled,
+  onAdd,
+  onOpen,
+  onShownChange,
+  onRemove,
+  renderMakeDefaultItem,
+  defaultLanguageMenu,
+  children,
+}: LanguagesTableProps) => {
+  const { t } = useTranslation();
+  const headClass = "h-9 px-4 text-xs font-medium text-slate-500";
+
+  return (
+    <div className="space-y-4">
+      <div className="overflow-hidden rounded-lg border border-slate-200">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-slate-50">
+              <TableHead className={headClass}>{t("common.language")}</TableHead>
+              <TableHead className={headClass}>{t("workspace.surveys.edit.translated")}</TableHead>
+              <TableHead className={headClass}>{t("workspace.surveys.edit.visible")}</TableHead>
+              <TableHead className={cn(headClass, "w-12")} aria-label={t("common.actions")} />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <TableRow>
+              <LanguageCell language={defaultLanguage} />
+              <TableCell className="px-4 py-2.5">
+                <Badge type="gray" size="normal" text={t("common.default")} />
+              </TableCell>
+              <TableCell className="px-4 py-2.5">
+                <Switch
+                  checked
+                  disabled
+                  aria-label={t("workspace.surveys.edit.show_language", { language: defaultLanguage.name })}
+                />
+              </TableCell>
+              <TableCell className="px-4 py-2.5">
+                {defaultLanguageMenu && (
+                  <LanguageMenu language={defaultLanguage.name} isDisabled={isDisabled}>
+                    {defaultLanguageMenu}
+                  </LanguageMenu>
+                )}
+              </TableCell>
+            </TableRow>
+            {languages.map((language) => (
+              <TableRow
+                key={language.code}
+                data-testid={`language-row-${language.code}`}
+                className={cn(!isDisabled && "cursor-pointer hover:bg-slate-50")}
+                onClick={isDisabled ? undefined : () => onOpen(language.code)}>
+                <LanguageCell language={language} hasError={language.hasError} />
+                <TableCell className="px-4 py-2.5">
+                  <TranslatedCell language={language} />
+                </TableCell>
+                <TableCell className="px-4 py-2.5" onClick={(event) => event.stopPropagation()}>
+                  <Switch
+                    checked={language.isShown}
+                    disabled={isDisabled}
+                    aria-label={t("workspace.surveys.edit.show_language", { language: language.name })}
+                    onCheckedChange={(isShown) => onShownChange(language.code, isShown)}
+                  />
+                </TableCell>
+                <TableCell className="px-4 py-2.5" onClick={(event) => event.stopPropagation()}>
+                  <LanguageMenu language={language.name} isDisabled={isDisabled}>
+                    <DropdownMenuItem onClick={() => onOpen(language.code)}>
+                      {t("workspace.translations.edit_translations")}
+                    </DropdownMenuItem>
+                    {renderMakeDefaultItem(language.code)}
+                    <DropdownMenuItem
+                      className="text-red-600 focus:text-red-600"
+                      onClick={() => onRemove(language.code)}>
+                      {t("common.remove")}
+                    </DropdownMenuItem>
+                  </LanguageMenu>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {addableLanguages.length > 0 && (
+            <Select value="" onValueChange={onAdd} disabled={isDisabled}>
+              <SelectTrigger className="w-48 bg-white" aria-label={t("workspace.translations.add_language")}>
+                <SelectValue placeholder={t("workspace.translations.add_language")} />
+              </SelectTrigger>
+              <SelectContent>
+                {addableLanguages.map(({ code, name }) => (
+                  <SelectItem key={code} value={code}>
+                    {name} ({code})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+          <ManageLanguagesLink workspaceId={workspaceId} />
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+};
+
+/** Opens the workspace's language settings, where the languages offered here come from. */
+export const ManageLanguagesLink = ({ workspaceId }: { readonly workspaceId: string }) => {
+  const { t } = useTranslation();
+  return (
+    <Button asChild size="sm" variant="secondary">
+      <Link href={`/workspaces/${workspaceId}/settings/workspace/languages`} target="_blank">
+        {t("workspace.surveys.edit.manage_languages")}
+        <ArrowUpRightIcon />
+      </Link>
+    </Button>
+  );
+};

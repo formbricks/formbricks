@@ -809,6 +809,7 @@ export const SurveyEditor = ({
               persistedSurvey={persistedSurvey}
               responseCount={responseCount}
               setLocalSurvey={setLocalSurveyNonNull}
+              history={history}
               workspaceLanguages={localWorkspaceLanguages}
               canManageWorkspace={canManageWorkspace}
               onWorkspaceLanguageCreated={handleWorkspaceLanguageCreated}

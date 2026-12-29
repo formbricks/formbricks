@@ -65,7 +65,7 @@ export const fillRichTextEditor = async (page: Page, labelText: string, content:
 };
 
 /**
- * Fill a plain text translation in the Manage Translations modal.
+ * Fill a plain text translation in the Translations dialog.
  * Targets the row by data-testid which includes the translation path.
  */
 export const fillModalTranslation = async (page: Page, path: string, text: string): Promise<void> => {
@@ -76,7 +76,7 @@ export const fillModalTranslation = async (page: Page, path: string, text: strin
 };
 
 /**
- * Fill a rich text translation in the Manage Translations modal.
+ * Fill a rich text translation in the Translations dialog.
  */
 export const fillModalRichTranslation = async (page: Page, path: string, text: string): Promise<void> => {
   const row = page.locator(`[data-testid="translation-row-${path}"]`);

@@ -6,7 +6,6 @@ import {
   canAutoSelectLanguage,
   getLanguagesMissingFromSurvey,
   getSurveyLanguagesToAdd,
-  getTranslationProgress,
   makeDefaultLanguage,
   removeCreativeLanguage,
   setCreativeLanguageEnabled,
@@ -24,11 +23,6 @@ const englishGerman: TCreativeLanguagesForm = {
 
 /** The texts of the editor form, all the Language tab reads. */
 type TTextsForm = Pick<TCreativeEditorForm, "content" | "languages">;
-
-const buttonForm = (languages: TCreativeLanguagesForm = englishGerman): TTextsForm => ({
-  content: { type: "feedbackButton", label: "Feedback", icon: null },
-  languages,
-});
 
 const bannerForm = (): TTextsForm => ({
   content: {
@@ -87,38 +81,6 @@ describe("languages in the Language tab", () => {
       texts: { "en-US": { ...NO_TEXTS, message: [{ text: "Down tonight." }], buttonLabel: "Status" } },
       autoSelectLanguage: true,
     });
-  });
-
-  test("progress counts the texts the creative has: a banner's button and Accessible name only when set", () => {
-    expect(getTranslationProgress(buttonForm(), "de-DE")).toEqual({ translated: 1, total: 1 });
-    expect(getTranslationProgress(bannerForm(), "de-DE")).toEqual({ translated: 1, total: 2 });
-
-    const named = bannerForm();
-    if (named.content.type === "banner") named.content.accessibleName = "Service notice";
-    expect(getTranslationProgress(named, "de-DE")).toEqual({ translated: 1, total: 3 });
-  });
-
-  test("a Pop-up's progress counts the texts of its items, each written in its own map", () => {
-    const popup: Pick<TCreativeEditorForm, "content" | "languages"> = {
-      languages: { ...buttonForm().languages },
-      content: {
-        type: "popup",
-        accessibleName: null,
-        sections: [
-          {
-            id: "s1",
-            background: { type: "none" },
-            contentPosition: "middle",
-            contentBackground: null,
-            items: [
-              { id: "h1", type: "headline", text: { "en-US": "Join", "de-DE": "Mach mit" } },
-              { id: "b1", type: "button", label: { "en-US": "Go" } },
-            ],
-          },
-        ],
-      },
-    };
-    expect(getTranslationProgress(popup, "de-DE")).toEqual({ translated: 1, total: 2 });
   });
 });
 

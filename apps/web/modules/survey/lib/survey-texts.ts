@@ -8,7 +8,7 @@ import { isI18nObject } from "@/lib/i18n/utils";
 
 /**
  * Every text a survey shows a respondent, walked once, in survey order, each keyed by the ids of what
- * holds it. The Manage translations modal and the Excel export are both views over this walk: they
+ * holds it. The Translations dialog and the Excel export are both views over this walk: they
  * differ in which texts they keep and how they show them, never in what a survey's texts are.
  */
 

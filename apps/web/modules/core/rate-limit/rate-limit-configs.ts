@@ -110,9 +110,9 @@ export const rateLimitConfigs = {
     }, // 10 per minute (AI survey generation)
     internalAiTranslate: {
       interval: 60,
-      allowedPerInterval: 20,
+      allowedPerInterval: 60,
       namespace: "api:internal:ai-translations",
-    }, // 20 per minute per user — one call per target language, each up to 8192 output tokens
+    }, // 60 per minute per user — "Translate all missing" sends one call after another, up to 24 texts of one language each
     v3SurveyVisibility: {
       interval: 60,
       allowedPerInterval: 10,

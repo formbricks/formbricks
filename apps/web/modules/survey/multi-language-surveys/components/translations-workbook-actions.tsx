@@ -22,12 +22,10 @@ interface TranslationsWorkbookActionsProps {
   /** The viewer may manage the workspace, which is what lets a translations upload create a language. */
   readonly canManageWorkspace: boolean;
   readonly onWorkspaceLanguageCreated: (language: Language) => void;
-  /** A manual save or publish is in flight; its response would replace the survey an upload applies to. */
-  readonly isWritePending: boolean;
+  /** Something is writing the survey (a save, an AI translation) that an upload would clash with. */
+  readonly isUploadDisabled: boolean;
   readonly locale: TUserLocale;
   readonly onApply: (survey: TSurvey) => void;
-  /** Whether to offer the buttons. The upload dialog stays mounted either way, so an open preview survives. */
-  readonly showButtons: boolean;
 }
 
 /**
@@ -40,10 +38,9 @@ export const TranslationsWorkbookActions = ({
   workspaceLanguages,
   canManageWorkspace,
   onWorkspaceLanguageCreated,
-  isWritePending,
+  isUploadDisabled,
   locale,
   onApply,
-  showButtons,
 }: TranslationsWorkbookActionsProps) => {
   const { t } = useTranslation();
   const [uploadFile, setUploadFile] = useState<File | null>(null);
@@ -67,7 +64,7 @@ export const TranslationsWorkbookActions = ({
 
   return (
     <>
-      <div className={showButtons ? "flex items-center gap-2" : "hidden"}>
+      <div className="flex items-center gap-2">
         <Button
           variant="secondary"
           size="sm"
@@ -80,7 +77,7 @@ export const TranslationsWorkbookActions = ({
           variant="secondary"
           size="sm"
           onClick={() => fileInputRef.current?.click()}
-          disabled={isWritePending}
+          disabled={isUploadDisabled}
           data-testid="upload-translations">
           <UploadIcon className="mr-1 size-4" aria-hidden />
           {t("workspace.surveys.edit.upload_translations")}

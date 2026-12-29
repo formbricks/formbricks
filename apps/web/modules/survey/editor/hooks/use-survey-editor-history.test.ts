@@ -192,6 +192,53 @@ describe("useSurveyEditorHistory", () => {
     expect(editor.result.current.localSurvey?.name).toBe("B");
   });
 
+  test("startStep makes the next change a step of its own within the coalesce window", () => {
+    const editor = renderEditor(makeSurvey({ name: "A" }));
+    rename(editor, "B");
+    act(() => editor.result.current.history.startStep());
+    rename(editor, "C");
+
+    act(() => editor.result.current.history.undo());
+    expect(editor.result.current.localSurvey?.name).toBe("B");
+  });
+
+  test("a group is one step however long it takes, apart from the edits around it", () => {
+    const editor = renderEditor(makeSurvey({ name: "A" }));
+    rename(editor, "before");
+    act(() => editor.result.current.history.setIsGrouped(true));
+    rename(editor, "first");
+    pause();
+    rename(editor, "second");
+    pause();
+    rename(editor, "last");
+    act(() => editor.result.current.history.setIsGrouped(false));
+    rename(editor, "after");
+
+    act(() => editor.result.current.history.undo());
+    expect(editor.result.current.localSurvey?.name).toBe("last");
+    act(() => editor.result.current.history.undo());
+    expect(editor.result.current.localSurvey?.name).toBe("before");
+  });
+
+  test("undo and redo wait for a group to end", () => {
+    const editor = renderEditor(makeSurvey({ name: "A" }));
+    rename(editor, "B");
+    act(() => editor.result.current.history.setIsGrouped(true));
+    expect(editor.result.current.history.canUndo).toBe(false);
+    act(() => editor.result.current.history.undo());
+    expect(editor.result.current.localSurvey?.name).toBe("B");
+
+    act(() => editor.result.current.history.setIsGrouped(false));
+    expect(editor.result.current.history.canUndo).toBe(true);
+  });
+
+  test("a group without a change adds no step", () => {
+    const editor = renderEditor(makeSurvey({ name: "A" }));
+    act(() => editor.result.current.history.setIsGrouped(true));
+    act(() => editor.result.current.history.setIsGrouped(false));
+    expect(editor.result.current.history.canUndo).toBe(false);
+  });
+
   test("Cmd+Z undoes and Shift+Cmd+Z redoes outside text fields", () => {
     const editor = renderEditor(makeSurvey({ name: "A" }));
     rename(editor, "B");

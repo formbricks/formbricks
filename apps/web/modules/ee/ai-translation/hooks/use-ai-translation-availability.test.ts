@@ -9,8 +9,8 @@ import { createQueryWrapper, jsonResponse as json, routeFetch } from "@/modules/
 import { aiTranslationKeys } from "../lib/query";
 import { useAITranslationAvailability } from "./use-ai-translation-availability";
 
-const SURVEY_ID = "clsurv1111111111111111111";
-const AVAILABILITY_URL = `/api/internal/ai-translations/availability?surveyId=${SURVEY_ID}`;
+const WORKSPACE_ID = "clwork1111111111111111111";
+const AVAILABILITY_URL = `/api/internal/ai-translations/availability?workspaceId=${WORKSPACE_ID}`;
 
 describe("useAITranslationAvailability", () => {
   beforeEach(() => {
@@ -27,7 +27,7 @@ describe("useAITranslationAvailability", () => {
     routeFetch({ [`GET ${AVAILABILITY_URL}`]: [json({ data: { available: true } })] });
     const { wrapper } = createQueryWrapper();
 
-    const { result } = renderHook(() => useAITranslationAvailability(SURVEY_ID), { wrapper });
+    const { result } = renderHook(() => useAITranslationAvailability(WORKSPACE_ID), { wrapper });
 
     expect(result.current).toEqual({ isAIAvailable: false, aiUnavailableReason: undefined });
   });
@@ -36,7 +36,7 @@ describe("useAITranslationAvailability", () => {
     routeFetch({ [`GET ${AVAILABILITY_URL}`]: [json({ data: { available: true } })] });
     const { wrapper } = createQueryWrapper();
 
-    const { result } = renderHook(() => useAITranslationAvailability(SURVEY_ID), { wrapper });
+    const { result } = renderHook(() => useAITranslationAvailability(WORKSPACE_ID), { wrapper });
 
     await waitFor(() => expect(result.current.isAIAvailable).toBe(true));
     expect(result.current.aiUnavailableReason).toBeUndefined();
@@ -48,7 +48,7 @@ describe("useAITranslationAvailability", () => {
     });
     const { wrapper } = createQueryWrapper();
 
-    const { result } = renderHook(() => useAITranslationAvailability(SURVEY_ID), { wrapper });
+    const { result } = renderHook(() => useAITranslationAvailability(WORKSPACE_ID), { wrapper });
 
     await waitFor(() => expect(result.current.aiUnavailableReason).toBe("not_in_plan"));
     expect(result.current.isAIAvailable).toBe(false);
@@ -62,10 +62,10 @@ describe("useAITranslationAvailability", () => {
     const wrapper = ({ children }: { children: ReactNode }) =>
       createElement(QueryClientProvider, { client: queryClient }, children);
 
-    const { result } = renderHook(() => useAITranslationAvailability(SURVEY_ID), { wrapper });
+    const { result } = renderHook(() => useAITranslationAvailability(WORKSPACE_ID), { wrapper });
 
     await waitFor(() =>
-      expect(queryClient.getQueryState(aiTranslationKeys.availability(SURVEY_ID))?.status).toBe("error")
+      expect(queryClient.getQueryState(aiTranslationKeys.availability(WORKSPACE_ID))?.status).toBe("error")
     );
     expect(global.fetch).toHaveBeenCalledTimes(1);
     expect(result.current).toEqual({ isAIAvailable: false, aiUnavailableReason: undefined });
