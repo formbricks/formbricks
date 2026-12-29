@@ -318,6 +318,8 @@ beforeAll(async () => {
     data: {
       name: "In-app survey",
       type: "app",
+      displayOption: "displayOnce",
+      displayIntervalDays: 30,
       status: "inProgress",
       workspaceId,
       ownerId: fixture.users.owner,

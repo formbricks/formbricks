@@ -1,7 +1,12 @@
 import { validCreateBody } from "./__mocks__/schemas-fixtures";
 import { assert, describe, expect, test } from "vitest";
 import { V3_INVALID_PARAMS_MAX } from "@/app/api/v3/lib/invalid-params";
-import { ZV3CreateSurveyBody, ZV3PatchSurveyBody, formatV3ZodInvalidParams } from "./schemas";
+import {
+  ZV3CreateSurveyBody,
+  ZV3PatchSurveyBody,
+  createZV3PatchSurveyBodySchema,
+  formatV3ZodInvalidParams,
+} from "./schemas";
 
 describe("ZV3CreateSurveyBody", () => {
   test("rejects the internal default translation key in public v3 input", () => {
@@ -147,6 +152,66 @@ describe("ZV3CreateSurveyBody", () => {
       distribution: { displayOption: "displaySome", displayLimit: 0 },
     });
     expect(zeroLimit.success).toBe(false);
+  });
+
+  describe("distribution.displayIntervalDays", () => {
+    const parse = (distribution: Record<string, unknown>) =>
+      ZV3CreateSurveyBody.safeParse({ ...validCreateBody, type: "app", distribution });
+
+    test.each([1, 30, 365])("accepts %s days with displayOnce", (displayIntervalDays) => {
+      const result = parse({ displayOption: "displayOnce", displayIntervalDays });
+
+      assert.isTrue(result.success);
+      expect(result.data.distribution).toMatchObject({ displayOption: "displayOnce", displayIntervalDays });
+    });
+
+    test("reads days without an option as displayOnce, and no days as show only once", () => {
+      const daysOnly = parse({ displayIntervalDays: 30 });
+      const neither = parse({});
+
+      expect(daysOnly.success && daysOnly.data.distribution).toMatchObject({
+        displayOption: "displayOnce",
+        displayIntervalDays: 30,
+      });
+      expect(neither.success && neither.data.distribution?.displayIntervalDays).toBeNull();
+    });
+
+    test.each([0, 366, 1.5, "30"])("refuses %s, naming the field", (displayIntervalDays) => {
+      const result = parse({ displayOption: "displayOnce", displayIntervalDays });
+
+      assert.isFalse(result.success);
+      expect(formatV3ZodInvalidParams(result.error, "body")).toEqual([
+        expect.objectContaining({ name: "distribution.displayIntervalDays" }),
+      ]);
+    });
+
+    test.each(["displayMultiple", "respondMultiple", "displaySome"])(
+      "refuses days with %s, naming the field, and accepts null",
+      (displayOption) => {
+        const withDays = parse({ displayOption, displayLimit: 3, displayIntervalDays: 30 });
+
+        assert.isFalse(withDays.success);
+        expect(formatV3ZodInvalidParams(withDays.error, "body")).toEqual([
+          {
+            name: "distribution.displayIntervalDays",
+            code: "unsupported_field",
+            reason: "displayIntervalDays is only supported when displayOption is 'displayOnce'",
+          },
+        ]);
+        expect(parse({ displayOption, displayLimit: 3, displayIntervalDays: null }).success).toBe(true);
+      }
+    );
+
+    test("applies the same rules to a patch", () => {
+      const refused = createZV3PatchSurveyBodySchema("en-US", undefined, "app").safeParse({
+        distribution: { displayOption: "respondMultiple", displayIntervalDays: 30 },
+      });
+
+      assert.isFalse(refused.success);
+      expect(formatV3ZodInvalidParams(refused.error, "body")).toEqual([
+        expect.objectContaining({ name: "distribution.displayIntervalDays", code: "unsupported_field" }),
+      ]);
+    });
   });
 
   describe("distribution.showConditions", () => {

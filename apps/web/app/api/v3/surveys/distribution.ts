@@ -1,4 +1,8 @@
 import { dropUnfinishedShowConditions } from "@formbricks/types/show-conditions";
+import {
+  ZSurveyDisplayIntervalDays,
+  getDisplayIntervalDays,
+} from "@formbricks/types/surveys/display-interval";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import type { TV3SurveyDistribution, TV3SurveyTargeting, TV3SurveyTargetingFilters } from "./schemas";
@@ -9,6 +13,9 @@ const nonNegativeOrNull = (value: number | null): number | null =>
   typeof value === "number" && value >= 0 ? value : null;
 const percentageOrNull = (value: number | null): number | null =>
   typeof value === "number" && value >= 0.01 && value <= 100 ? value : null;
+/** The days a stored survey is shown again after: `null` when its option isn't `displayOnce` (ADR 0126). */
+const displayIntervalDaysOrNull = (survey: TSurvey): number | null =>
+  ZSurveyDisplayIntervalDays.catch(null).parse(getDisplayIntervalDays(survey));
 
 /** Internal survey triggers → the public `{ actionClassId }[]` shape. */
 function surveyTriggersToV3(triggers: TSurvey["triggers"]): TV3SurveyDistribution["triggers"] {
@@ -27,6 +34,7 @@ export function surveyToV3Distribution(survey: TSurvey): TV3SurveyDistribution {
     displayOption: survey.displayOption,
     displayPercentage: percentageOrNull(survey.displayPercentage),
     displayLimit: nonNegativeOrNull(survey.displayLimit),
+    displayIntervalDays: displayIntervalDaysOrNull(survey),
     recontactDays: nonNegativeOrNull(survey.recontactDays),
     autoClose: nonNegativeOrNull(survey.autoClose),
     keepEndingCardOpen: survey.keepEndingCardOpen ?? false,

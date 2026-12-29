@@ -93,6 +93,8 @@ describe("a Formbricks file imported into another organization", () => {
         name: true,
         type: true,
         status: true,
+        displayOption: true,
+        displayIntervalDays: true,
         blocks: true,
         endings: true,
         triggers: { select: { actionClass: { select: { name: true, key: true, workspaceId: true } } } },
@@ -108,6 +110,8 @@ describe("a Formbricks file imported into another organization", () => {
       name: "In-app survey (imported)",
       type: "app",
       status: "draft",
+      displayOption: "displayOnce",
+      displayIntervalDays: 30,
     });
     // The content, ids included, as the source has it — apart from the question and answer codes the
     // create fills (ENG-6782).

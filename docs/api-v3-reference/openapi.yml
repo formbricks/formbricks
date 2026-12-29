@@ -2587,6 +2587,15 @@ paths:
                 value:
                   targeting:
                     filters: []
+              showAtIntervals:
+                summary: Show an app survey every 30 days until the contact responds
+                description: |
+                  `distribution` is replaced as a whole. Send the survey's own `triggers` and other settings along, or they are reset.
+                value:
+                  distribution:
+                    displayOption: displayOnce
+                    displayIntervalDays: 30
+                    triggers: []
               replaceMetadata:
                 summary: Replace metadata
                 value:
@@ -18410,7 +18419,7 @@ components:
       type: object
       description: |
         App-survey runtime/display settings. Only valid for `type: app`; rejected for link surveys.
-        **Replacement semantics (destructive):** when `distribution` is provided on PATCH it fully replaces the stored object — any sub-field you omit is reset to its default, NOT preserved. In particular, omitting `triggers` removes ALL existing triggers, and omitting `displayOption` resets it to `displayOnce`. To change one setting, send the complete desired distribution. To leave distribution untouched, omit the whole `distribution` key.
+        **Replacement semantics (destructive):** when `distribution` is provided on PATCH it fully replaces the stored object — any sub-field you omit is reset to its default, NOT preserved. In particular, omitting `triggers` removes ALL existing triggers, omitting `displayOption` resets it to `displayOnce`, and omitting `displayIntervalDays` makes a `displayOnce` survey show only once. To change one setting, send the complete desired distribution. To leave distribution untouched, omit the whole `distribution` key.
       properties:
         displayOption:
           type: string
@@ -18421,7 +18430,7 @@ components:
             - displaySome
           default: displayOnce
           description: |
-            How often the survey may be shown to a contact. `displaySome` shows it up to `displayLimit` times (or until the contact responds, whichever comes first).
+            How often the survey may be shown to a contact. `displayOnce` shows it only once, or at intervals until the contact responds when `displayIntervalDays` is set. `displayMultiple` shows it until the contact responds, `respondMultiple` also after that. `displaySome` shows it up to `displayLimit` times (or until the contact responds, whichever comes first).
         displayPercentage:
           type:
             - number
@@ -18439,13 +18448,23 @@ components:
           default: null
           description: |
             Maximum number of times the survey is shown to a single contact. Required (must be >= 1) when `displayOption` is `displaySome`; otherwise optional.
+        displayIntervalDays:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          maximum: 365
+          default: null
+          description: |
+            Shows the survey at intervals until the contact responds: the days (of 24 hours) after they last saw this survey before it may show to them again. Only valid with `displayOption: displayOnce`; a number with any other option is refused. Null or omitted: the survey shows only once. The Cooldown Period (`recontactDays`) applies as well.
         recontactDays:
           type:
             - integer
             - 'null'
           minimum: 0
           default: null
-          description: Days to wait before showing this survey again to the same contact. Null uses the workspace default.
+          description: |
+            The survey's own Cooldown Period: the days that must have passed since the contact last saw any survey, not only this one, before this survey may show. `0` ignores the Cooldown Period, null uses the workspace's. To show this survey again after some days, use `displayIntervalDays`.
         autoClose:
           type:
             - integer

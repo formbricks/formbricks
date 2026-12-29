@@ -4,6 +4,10 @@ import { ZCustomCssInput, ZCustomCssScope } from "@formbricks/types/custom-css";
 import { ZSegmentFilters } from "@formbricks/types/segment";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
 import { ZSurveyBlockLogic, ZSurveyBlocks } from "@formbricks/types/surveys/blocks";
+import {
+  ZSurveyDisplayIntervalDays,
+  getDisplayIntervalDays,
+} from "@formbricks/types/surveys/display-interval";
 import { ZUnlockedOptionText } from "@formbricks/types/surveys/elements";
 import { EXPRESSION_MAX_DEPTH } from "@formbricks/types/surveys/expressions";
 import {
@@ -452,6 +456,7 @@ export const V3_DISTRIBUTION_SCALAR_KEYS = [
   "displayOption",
   "displayPercentage",
   "displayLimit",
+  "displayIntervalDays",
   "recontactDays",
   "autoClose",
   "keepEndingCardOpen",
@@ -1319,6 +1324,7 @@ const createZV3SurveyDistribution = (bound: boolean) =>
       displayOption: ZSurveyDisplayOption.prefault("displayOnce"),
       displayPercentage: z.number().min(0.01).max(100).nullable().prefault(null),
       displayLimit: z.number().int().nonnegative().nullable().prefault(null),
+      displayIntervalDays: ZSurveyDisplayIntervalDays.prefault(null),
       recontactDays: z.number().int().nonnegative().nullable().prefault(null),
       autoClose: z.number().int().nonnegative().nullable().prefault(null),
       keepEndingCardOpen: z.boolean().prefault(false),
@@ -1351,6 +1357,8 @@ const ZV3SurveyDocumentTargeting = z.union([ZV3SurveyTargeting, ZV3SurveySegment
  * limited number of times") must carry a `displayLimit` >= 1 (mirrors the editor's required "show
  * maximum of N times" input). `displayPercentage` is an INDEPENDENT throttle valid with ANY
  * `displayOption` — never coupled to `displaySome` — matching `ZSurvey` and the js-core runtime.
+ * `displayIntervalDays` counts only with `displayOnce` (ADR 0126): days beside another option are refused
+ * here, while the editor and API v1 clear them.
  */
 function addAppDistributionIssues(
   survey: {
@@ -1394,6 +1402,14 @@ function addAppDistributionIssues(
       message: "displayLimit must be at least 1 when displayOption is 'displaySome'",
       params: { code: "missing_required_field" },
       path: ["distribution", "displayLimit"],
+    });
+  }
+  if (distribution && distribution.displayIntervalDays !== getDisplayIntervalDays(distribution)) {
+    ctx.addIssue({
+      code: "custom",
+      message: "displayIntervalDays is only supported when displayOption is 'displayOnce'",
+      params: { code: "unsupported_field" },
+      path: ["distribution", "displayIntervalDays"],
     });
   }
 }

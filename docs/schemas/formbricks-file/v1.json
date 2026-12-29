@@ -3441,6 +3441,19 @@
             }
           ]
         },
+        "displayIntervalDays": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "recontactDays": {
           "default": null,
           "anyOf": [
