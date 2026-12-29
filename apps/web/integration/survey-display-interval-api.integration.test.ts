@@ -15,7 +15,7 @@ vi.mock("next/server", async (importOriginal) =>
 vi.mock("next/headers", async () => (await import("@/integration/next-headers")).nextHeadersMock);
 
 /**
- * "Show at intervals until they respond" (ADR 0126) through API v3, MCP and API v1, as a client with an
+ * "Show at intervals until they respond" (ADR 0128) through API v3, MCP and API v1, as a client with an
  * API key sees it: `displayOption: "displayOnce"` with `displayIntervalDays`. API v3 refuses days beside
  * another option; API v1 clears them, since its clients may never have heard of them.
  */

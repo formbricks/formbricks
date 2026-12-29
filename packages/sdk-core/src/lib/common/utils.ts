@@ -67,7 +67,7 @@ export const surveyHasSegmentFilters = (survey: TTargetingSurvey): boolean => {
 type TSurveyExclusionReason = TDebugSurveyExclusion;
 
 /**
- * `displayOnce` hides a survey after its first display. With days (ADR 0126) it comes back once every own
+ * `displayOnce` hides a survey after its first display. With days (ADR 0128) it comes back once every own
  * display is that many full days old, until there is a response. Every display is checked, not the last
  * one: server and browser displays are merged, so the list is not in date order.
  */

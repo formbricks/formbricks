@@ -64,7 +64,7 @@ describe("GET /api/internal/surveys/{surveyId}/preview-survey", () => {
       id: SURVEY_ID,
       type: "app",
       name: "Online banking",
-      // The Pop-up's Recontact options card sums the survey up from these two (ADR 0126).
+      // The Pop-up's Recontact options card sums the survey up from these two (ADR 0128).
       displayOption: "displayOnce",
       displayIntervalDays: 30,
       // From the survey's own kit, as the website gets it: inside a Pop-up its progress bar follows this.

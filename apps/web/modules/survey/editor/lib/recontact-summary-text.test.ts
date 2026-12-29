@@ -23,7 +23,7 @@ describe("formatRecontactOptions", () => {
       { displayOption: "displayOnce", displayIntervalDays: 30, displayLimit: null, recontactDays: null },
       'every_n_days_until_they_respond{"count":30} · workspace_cooldown',
     ],
-    // Days beside another option don't count (ADR 0126).
+    // Days beside another option don't count (ADR 0128).
     [
       { displayOption: "displayMultiple", displayIntervalDays: 30, displayLimit: null, recontactDays: null },
       "until_they_respond · workspace_cooldown",

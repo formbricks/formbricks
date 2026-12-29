@@ -50,7 +50,7 @@ export const ZSurveyDraft = z.object({
   // publish does: a value that is not valid for its property cannot add declarations (ENG-2950).
   styling: ZSurveyStyling.nullish(),
 
-  // Held to the one rule for the days here too: the draft save skips `ZSurvey` but not the write (ADR 0126).
+  // Held to the one rule for the days here too: the draft save skips `ZSurvey` but not the write (ADR 0128).
   displayIntervalDays: ZSurveyDisplayIntervalDays.optional(),
 
   // Loose like `blocks`: autosave sends a condition the author has added but not filled in yet, and a

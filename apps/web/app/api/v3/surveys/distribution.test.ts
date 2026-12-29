@@ -39,7 +39,7 @@ describe("surveyToV3Distribution", () => {
     });
   });
 
-  // A release that doesn't know the days leaves them in the row when it changes the option (ADR 0126).
+  // A release that doesn't know the days leaves them in the row when it changes the option (ADR 0128).
   test("returns the days of a displayOnce survey, and none that don't count", () => {
     const daysOf = (fields: Partial<TSurvey>) =>
       surveyToV3Distribution({ ...appSurvey, ...fields }).displayIntervalDays;

@@ -12,7 +12,7 @@ describe("getRecontactOption", () => {
     ["displayOnce", undefined, "displayOnce"],
     ["displayOnce", 30, "displayAtIntervals"],
     ["displaySome", null, "displaySome"],
-    // Days beside another option don't count (ADR 0126).
+    // Days beside another option don't count (ADR 0128).
     ["displayMultiple", 30, "displayMultiple"],
     ["respondMultiple", null, "respondMultiple"],
   ] as const)("%s with %s days is the %s option", (displayOption, displayIntervalDays, option) => {

@@ -31,7 +31,7 @@ const exclusionOf = (state: TUserState, survey: Partial<TTargetingSurvey>) =>
 
 const every30Days = { displayOption: "displayOnce", displayIntervalDays: 30 } as const;
 
-// ADR 0126: the days count from the visitor's latest display, whichever side knows it.
+// ADR 0128: the days count from the visitor's latest display, whichever side knows it.
 describe("a survey shown at intervals, after a sync", () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW });

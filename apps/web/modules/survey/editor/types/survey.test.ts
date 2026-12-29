@@ -38,7 +38,7 @@ describe("ZSurveyDraft", () => {
     expect(parsed.data).toMatchObject({ welcomeCard, displayOption: "anything", languages: [{}] });
   });
 
-  test("holds the days of an interval survey to the shared rule (ADR 0126)", () => {
+  test("holds the days of an interval survey to the shared rule (ADR 0128)", () => {
     expect(ZSurveyDraft.safeParse(draft({ displayIntervalDays: 365 })).success).toBe(true);
     expect(ZSurveyDraft.safeParse(draft({ displayIntervalDays: null })).success).toBe(true);
     expect(ZSurveyDraft.safeParse(draft({ displayIntervalDays: 366 })).success).toBe(false);

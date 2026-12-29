@@ -83,7 +83,7 @@ describe("legacy Embedded Data shape on the wire (ENG-1838)", () => {
 });
 
 /**
- * ADR 0126: an Old SDK shows an interval survey only once, and its response doesn't change. The days are
+ * ADR 0128: an Old SDK shows an interval survey only once, and its response doesn't change. The days are
  * neither read nor added by the transform that every survey read shares.
  */
 test("a survey carries no displayIntervalDays key, whatever its display option", async () => {

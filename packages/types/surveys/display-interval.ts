@@ -5,7 +5,7 @@ export const MIN_DISPLAY_INTERVAL_DAYS = 1;
 export const MAX_DISPLAY_INTERVAL_DAYS = 365;
 
 /**
- * "Show at intervals until they respond" (ADR 0126): the days until a `displayOnce` survey may show the
+ * "Show at intervals until they respond" (ADR 0128): the days until a `displayOnce` survey may show the
  * same visitor again. `null` shows it only once. The one rule for which days are valid, however a survey
  * is saved.
  */

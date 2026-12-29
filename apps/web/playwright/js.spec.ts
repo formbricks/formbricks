@@ -558,7 +558,7 @@ test.describe("Web shell: a live app survey older than the 30 newest (ENG-7907)"
   });
 });
 
-// ADR 0126. Only SDK Core follows the days: the old JS Core shows such a survey once.
+// ADR 0128. Only SDK Core follows the days: the old JS Core shows such a survey once.
 test.describe("Web shell: a survey shown at intervals until they respond", () => {
   const CONTROL_HEADLINE = "How was the checkout?";
   let hostPage: SdkHostPage;

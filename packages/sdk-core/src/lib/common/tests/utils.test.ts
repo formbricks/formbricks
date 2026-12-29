@@ -203,7 +203,7 @@ describe("which surveys a user can see", () => {
   });
 });
 
-// ADR 0126: `displayOnce` with days shows again once that many full days passed since the visitor's latest
+// ADR 0128: `displayOnce` with days shows again once that many full days passed since the visitor's latest
 // display of this survey, and never after a response.
 describe("a survey shown at intervals until they respond", () => {
   const DAY = 24 * 60 * 60 * 1000;

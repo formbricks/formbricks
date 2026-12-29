@@ -378,7 +378,7 @@ test.describe(`Creatives: Pop-up (${WEB_SHELL.name}, ${WEB_SHELL.path})`, () => 
     });
   });
 
-  // ENG-8623, ADR 0126: a Pop-up has no recontact setting of its own.
+  // ENG-8623, ADR 0128: a Pop-up has no recontact setting of its own.
   test("a Pop-up follows its survey's days: shows again after them, and never after a response", async ({
     page,
     users,

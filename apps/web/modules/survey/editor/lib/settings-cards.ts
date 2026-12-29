@@ -143,7 +143,7 @@ export type TRecontactSummary =
       kind: "options";
       displayOption: TSurvey["displayOption"];
       displayLimit: number | null;
-      /** The days of "Show at intervals until they respond", stored as `displayOnce` (ADR 0126). */
+      /** The days of "Show at intervals until they respond", stored as `displayOnce` (ADR 0128). */
       displayIntervalDays: number | null;
       cooldown: TCooldownSummary;
     };

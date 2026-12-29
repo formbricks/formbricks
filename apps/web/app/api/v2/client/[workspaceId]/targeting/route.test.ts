@@ -122,7 +122,7 @@ describe("GET /api/v2/client/[workspaceId]/targeting", () => {
     });
   });
 
-  test("carries no days for a survey whose option isn't displayOnce, whatever is stored (ADR 0126)", async () => {
+  test("carries no days for a survey whose option isn't displayOnce, whatever is stored (ADR 0128)", async () => {
     serveWorkspace(1, { edit: (survey) => ({ ...survey, displayOption: "displayMultiple" }) });
 
     const body = (await (await callGet()).json()) as TBody;

@@ -126,7 +126,7 @@ describe("pressing a creative", () => {
     expect(harness.messages("survey.show")[0].props.survey).toEqual({ ...survey, delay: 0, autoClose: null });
   });
 
-  test("opens a survey inside its days, and starts the days again (ADR 0126)", async () => {
+  test("opens a survey inside its days, and starts the days again (ADR 0128)", async () => {
     const start = new Date("2026-03-01T12:00:00.000Z").getTime();
     const onDay = async (day: number, harness: THarness): Promise<void> => {
       vi.setSystemTime(start + day * 24 * 60 * 60 * 1000);

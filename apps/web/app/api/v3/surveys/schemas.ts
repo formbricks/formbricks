@@ -1357,7 +1357,7 @@ const ZV3SurveyDocumentTargeting = z.union([ZV3SurveyTargeting, ZV3SurveySegment
  * limited number of times") must carry a `displayLimit` >= 1 (mirrors the editor's required "show
  * maximum of N times" input). `displayPercentage` is an INDEPENDENT throttle valid with ANY
  * `displayOption` — never coupled to `displaySome` — matching `ZSurvey` and the js-core runtime.
- * `displayIntervalDays` counts only with `displayOnce` (ADR 0126): days beside another option are refused
+ * `displayIntervalDays` counts only with `displayOnce` (ADR 0128): days beside another option are refused
  * here, while the editor and API v1 clear them.
  */
 function addAppDistributionIssues(

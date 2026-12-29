@@ -13,7 +13,7 @@ const nonNegativeOrNull = (value: number | null): number | null =>
   typeof value === "number" && value >= 0 ? value : null;
 const percentageOrNull = (value: number | null): number | null =>
   typeof value === "number" && value >= 0.01 && value <= 100 ? value : null;
-/** The days a stored survey is shown again after: `null` when its option isn't `displayOnce` (ADR 0126). */
+/** The days a stored survey is shown again after: `null` when its option isn't `displayOnce` (ADR 0128). */
 const displayIntervalDaysOrNull = (survey: TSurvey): number | null =>
   ZSurveyDisplayIntervalDays.catch(null).parse(getDisplayIntervalDays(survey));
 

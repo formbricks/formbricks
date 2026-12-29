@@ -92,7 +92,7 @@ describe("patchV3Survey", () => {
       );
     });
 
-    // ADR 0126: days count only with displayOnce, and an older release can leave them beside another option.
+    // ADR 0128: days count only with displayOnce, and an older release can leave them beside another option.
     test.each([
       ["another option is picked", "displayOnce", { distribution: { displayOption: "respondMultiple" } }],
       ["leftover days sit beside another option", "displayMultiple", { name: "Renamed" }],

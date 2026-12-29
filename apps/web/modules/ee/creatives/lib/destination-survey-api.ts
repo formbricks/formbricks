@@ -145,7 +145,7 @@ export const destinationSurveyBrandKitQuery = (surveyId: string) =>
   });
 
 /**
- * `TJsWorkspaceStateSurvey` is what Old SDKs get, so it has no days (ADR 0126). The preview endpoint sends
+ * `TJsWorkspaceStateSurvey` is what Old SDKs get, so it has no days (ADR 0128). The preview endpoint sends
  * them, and the Pop-up's Recontact options card needs them.
  */
 type TPopupPreviewSurvey = TJsWorkspaceStateSurvey & Pick<TSurvey, "displayIntervalDays">;

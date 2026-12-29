@@ -11,7 +11,7 @@ import { copySurveyToOtherWorkspace } from "@/modules/survey/list/lib/survey";
 vi.mock("@/lingodotdev/server", () => ({ getTranslate: () => Promise.resolve((key: string) => key) }));
 
 /**
- * ADR 0126 against real Postgres: every way a survey is saved keeps the days of a `displayOnce` survey and
+ * ADR 0128 against real Postgres: every way a survey is saved keeps the days of a `displayOnce` survey and
  * empties them for any other option, and every read ignores days that don't count. The unit suite mocks
  * Prisma, so only a real database shows that no select, copy or save drops the column.
  */
@@ -149,7 +149,7 @@ describe("copying a survey", () => {
     expect(await stored(await copy(await store(EVERY_30_DAYS)))).toEqual(EVERY_30_DAYS);
   });
 
-  // An older version can leave days beside another option: it doesn't know the column (ADR 0126).
+  // An older version can leave days beside another option: it doesn't know the column (ADR 0128).
   test("leaves days behind that don't count", async () => {
     const id = await store({ displayOption: "displayMultiple", displayIntervalDays: 30 });
 

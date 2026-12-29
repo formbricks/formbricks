@@ -5,7 +5,7 @@ import {
 } from "@formbricks/types/surveys/display-interval";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 
-/** What the picker offers. An interval survey is stored as `displayOnce` with days (ADR 0126). */
+/** What the picker offers. An interval survey is stored as `displayOnce` with days (ADR 0128). */
 export type TRecontactOption = TSurvey["displayOption"] | "displayAtIntervals";
 
 type TRecontactFields = Pick<TSurvey, "displayOption" | "displayIntervalDays">;

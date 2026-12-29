@@ -15,7 +15,7 @@ describe("getRecontactOptionName", () => {
       'every_n_days_until_they_respond{"count":30}',
     ],
     [{ displayOption: "displaySome" }, "show_multiple_times"],
-    // Days beside another option don't count (ADR 0126).
+    // Days beside another option don't count (ADR 0128).
     [{ displayOption: "displayMultiple", displayIntervalDays: 30 }, "until_they_submit_a_response"],
     [{ displayOption: "respondMultiple" }, "keep_showing_while_conditions_match"],
   ] as const)("names %j", (survey, expected) => {

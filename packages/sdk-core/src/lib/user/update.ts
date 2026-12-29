@@ -32,7 +32,7 @@ const timeOf = ({ createdAt }: TDisplay, latest = Infinity): number => {
  *
  * A covered local display can still be one the server never heard of: seen here before logging in, while
  * the server knows an older one from another device. So the later of the two is kept, because
- * `displayIntervalDays` counts from the newest display (ADR 0126). A local date more than a day ahead
+ * `displayIntervalDays` counts from the newest display (ADR 0128). A local date more than a day ahead
  * comes from a wrong device clock and gives way to the server's: it could hide the survey for long.
  */
 const mergeDisplays = (local: readonly TDisplay[], server: readonly TDisplay[]): TDisplay[] => {
