@@ -172,7 +172,7 @@ export const expectDisplaySaved = (page: Page, surveyId: string) =>
     .poll(() => page.evaluate(() => localStorage.getItem("formbricks-js") ?? ""), {
       message: "the SDK did not save the display",
     })
-    .toMatch(new RegExp(`"displays":\\[[^\\]]*"${surveyId}"`));
+    .toMatch(new RegExp(String.raw`"displays":\[[^\]]*"${surveyId}"`));
 
 /** Makes the visitor's saved displays of a survey `days` older, as if they came back that much later. */
 export const ageDisplays = (page: Page, surveyId: string, days: number) =>
