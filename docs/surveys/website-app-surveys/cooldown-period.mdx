@@ -45,7 +45,10 @@ A survey opened by clicking a [creative](/surveys/creatives/overview) ignores th
   The Cooldown Period is measured from the last time the user saw **any** survey — not from the last time they saw *this* survey. A per-survey value therefore changes the *length* of the gap, not what resets it: a frequently-shown survey keeps pushing back a less-frequent one.
 </Warning>
 
-To run a survey on its **own** schedule regardless of other surveys — for example an NPS survey every 3 months — don't rely on the Cooldown Period alone. Target it with an [interaction-based segment](/surveys/website-app-surveys/survey-display-logic#level-4-—-interaction-based-segments) such as *have not seen this survey within 3 months*, which is evaluated per survey. See [Survey Display Logic](/surveys/website-app-surveys/survey-display-logic#level-4-—-interaction-based-segments) for the full recipe.
+To run a survey on its **own** schedule regardless of other surveys, don't rely on the Cooldown Period alone:
+
+- **Until the user responds:** choose the recontact option [Show at intervals until they respond](/surveys/website-app-surveys/recontact#show-at-intervals-until-they-respond). It counts the days from this survey's own last display. The Cooldown Period still applies on top; choose **Ignore cooldown period** to make only the survey's own days count.
+- **Also after a response**, for example an NPS survey every 3 months: target it with an [interaction-based segment](/surveys/website-app-surveys/survey-display-logic#level-4-—-interaction-based-segments) such as *have not seen this survey within 3 months*, which is evaluated per survey. See [Survey Display Logic](/surveys/website-app-surveys/survey-display-logic#level-4-—-interaction-based-segments) for the full recipe.
 
 ---
 

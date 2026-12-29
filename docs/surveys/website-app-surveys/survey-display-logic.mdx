@@ -44,6 +44,7 @@ Recontact Options control how often a single survey may reappear. They count *th
 | --- | --- |
 | **Show only once** (default) | once, ever |
 | **Show a limited number of times** | up to N displays, or until the user responds |
+| **Show at intervals until they respond** | again after the days you set, counted from its own last display, until the user responds |
 | **Ask until they submit a response** | on each trigger until the user responds |
 | **Keep showing while conditions match** | on every trigger (Level 0) |
 
@@ -51,7 +52,7 @@ Recontact Options control how often a single survey may reappear. They count *th
 
 ```mermaid
 flowchart LR
-    T["Trigger fires"] --> R{"Already shown<br/>enough times?"}
+    T["Trigger fires"] --> R{"Already shown<br/>enough times,<br/>or too recently?"}
     R -->|"no"| S["Show survey"]
     R -->|"yes"| X["Skip"]
 ```
@@ -66,14 +67,14 @@ On top of per-survey recontact, a **Cooldown Period** enforces a minimum gap bet
 - **Per-survey override** (*Ignore cooldown period* / *Set custom cooldown period*): replaces the workspace number **for that survey only**.
 
 <Warning>
-  The Cooldown Period is measured from the last time the user saw **any** survey — not from the last time they saw *this* one. So a per-survey "wait 90 days" really means "90 days since the user saw *any* survey," which frequently-shown surveys keep resetting. The per-survey number changes the *value*, not the *clock*. To gate one survey on its **own** schedule, use interaction-based segments (Level 4).
+  The Cooldown Period is measured from the last time the user saw **any** survey — not from the last time they saw *this* one. So a per-survey "wait 90 days" really means "90 days since the user saw *any* survey," which frequently-shown surveys keep resetting. The per-survey number changes the *value*, not the *clock*. To gate one survey on its **own** schedule, use the recontact option *Show at intervals until they respond* (Level 1), or an interaction-based segment (Level 4) if people should be asked again after they responded.
 </Warning>
 
 **Example:** with the default 7-day Cooldown Period, showing any short survey today blocks *every* survey — including a quarterly NPS — for the next 7 days.
 
 ```mermaid
 flowchart LR
-    T["Trigger fires"] --> R{"Recontact:<br/>shown enough?"}
+    T["Trigger fires"] --> R{"Recontact:<br/>shown enough,<br/>or too recently?"}
     R -->|"yes"| X["Skip"]
     R -->|"no"| W{"Enough days since<br/>ANY survey shown?"}
     W -->|"no"| X
@@ -131,7 +132,7 @@ A filter reads as one sentence:
 
 ### Primary use case: a true per-survey Cooldown Period
 
-This is what interaction segments unlock over the built-in Cooldown Period. To show an **NPS survey on its own ~3-month cadence**, driven by that survey's own history rather than the shared cross-survey clock:
+This is what interaction segments unlock over the built-in Cooldown Period. If it's enough to ask until the user responds, use the recontact option [*Show at intervals until they respond*](/surveys/website-app-surveys/recontact#show-at-intervals-until-they-respond) instead: it needs no Segment and also works for anonymous visitors. An NPS survey asks the same people again after they responded, so it needs a Segment. To show an **NPS survey on its own ~3-month cadence**, driven by that survey's own history rather than the shared cross-survey clock:
 
 - **Recontact:** *Keep showing while conditions match*.
 - **Cooldown Period:** set a **small** custom value (e.g. *1 day*) — a short guard so it can't repeat within a session (see the note below). Do **not** use *Ignore cooldown period*.
@@ -173,25 +174,26 @@ Both control how often a user sees a survey, and both can look at the same surve
 
 | | **Recontact Options** | **Interaction-based Segments** |
 | --- | --- | --- |
-| **Question it answers** | "How many times may this survey be shown to the same user?" | "Did this user interact with a survey **within a time window**?" |
+| **Question it answers** | "How often may this survey be shown to the same user?" | "Did this user interact with a survey **within a time window**?" |
 | **Looks at** | This survey's own displays and responses | Any survey you pick, including this one |
-| **Time dimension** | None — it counts displays, not days | A window you set: days, weeks or months |
+| **Time dimension** | Only in *Show at intervals until they respond*: 1 to 365 days since this survey's last display | A window you set: days, weeks or months |
 | **Reacts** | Instantly, the moment a survey is shown | On the next sync, not instantly |
 | **Plan** | All plans | [Pro](/platform/cloud-billing), or the Pro [license](/self-hosting/advanced/license) |
 
-**Use Recontact Options when** the rule is about *how often*, with no calendar involved:
+**Use Recontact Options when** the rule is about *how often* this survey may show:
 
 - show the survey **once**, or **until the user responds**;
 - show it **a fixed number of times**;
+- show it **again after a number of days**, until the user responds;
 - show it **every time** the trigger fires (continuous feedback).
 
 **Use an interaction-based segment when** the rule involves *when* or *another survey*:
 
-- repeat on a **cadence**, such as an NPS every 3 months (`have not seen NPS within 3 months`);
+- repeat on a **cadence**, also for people who already responded, such as an NPS every 3 months (`have not seen NPS within 3 months`);
 - send a **follow-up** to people who finished another survey (`have completed NPS within 30 days`);
 - **re-engage drop-offs** (`have started responding to Onboarding AND have not completed Onboarding within 14 days`).
 
-**Combine them for a cadence.** Recontact Options have no notion of "3 months", so a repeating survey sets Recontact to *Keep showing while conditions match* and lets the segment supply the time window. Recontact is checked first, so *Show only once* would block the survey permanently no matter what the segment says.
+**Combine them for a cadence.** *Show at intervals until they respond* stops once the user responds, so a survey that should also come back after a response sets Recontact to *Keep showing while conditions match* and lets the segment supply the time window. Recontact is checked first, so *Show only once* would block the survey permanently no matter what the segment says.
 
 ## Surveys opened by a creative
 
@@ -204,7 +206,7 @@ A [creative](/surveys/creatives/overview) that opens a survey, a feedback button
 
 The display still counts for the survey's own rules, like any other display:
 
-- It counts toward the survey's **Recontact Options**. After a click, a survey set to *Show only once* no longer pops up by itself for that visitor.
+- It counts toward the survey's **Recontact Options**. After a click, a survey set to *Show only once* no longer pops up by itself for that visitor, and one set to *Show at intervals until they respond* starts its days again.
 - It starts the **Cooldown Period** for every other survey that uses it.
 
 An app survey that only creatives open needs no action of its own, and its **Display & recontact** settings are disabled in the editor, because they only govern automatic popups.
@@ -218,7 +220,7 @@ flowchart TD
     A["Visitor loads or identifies"] --> B["Formbricks syncs and calculates<br/>which Segments the visitor is in<br/>(including survey-interaction filters)"]
     B --> T{"Trigger:<br/>does a matching action fire?"}
     T -->|no| WAIT["Waits for a trigger"]
-    T -->|yes| R{"Recontact Options:<br/>display count for THIS survey satisfied?"}
+    T -->|yes| R{"Recontact Options:<br/>do THIS survey's own displays and responses allow it?"}
     R -->|no| X["Survey not shown"]
     R -->|yes| W{"Cooldown Period:<br/>enough days since the last survey shown?<br/>(per-survey value or workspace Cooldown Period)"}
     W -->|no| X
