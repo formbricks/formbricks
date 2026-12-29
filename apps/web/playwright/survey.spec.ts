@@ -96,7 +96,9 @@ test.describe("Survey authoring", () => {
       // Adding only adds the row; clicking it opens the texts.
       const germanRow = page.getByRole("row", { name: /German/ });
       await expect(germanRow.getByRole("switch")).toBeChecked();
-      await expect(germanRow.getByText(/^\d+ missing$/)).toBeVisible();
+      const missing = germanRow.getByText(/^\d+ missing$/);
+      await expect(missing).toBeVisible();
+      const missingBefore = await missing.innerText();
       await expect(page.getByRole("dialog")).toBeHidden();
       await germanRow.getByText("German").click();
       await expect(page.getByRole("dialog")).toBeVisible();
@@ -134,9 +136,10 @@ test.describe("Survey authoring", () => {
       // Every edit is already in the draft, so Escape keeps them; one Undo takes the whole session back.
       await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toBeHidden();
+      await expect(germanRow.getByRole("button")).toBeFocused();
       await expect(germanRow.getByText("Complete")).toBeVisible();
       await page.getByRole("button", { name: "Undo" }).click();
-      await expect(germanRow.getByText(/^\d+ missing$/)).toBeVisible();
+      await expect(missing).toHaveText(missingBefore);
       await page.getByRole("button", { name: "Redo" }).click();
       await expect(germanRow.getByText("Complete")).toBeVisible();
     });

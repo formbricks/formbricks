@@ -23,6 +23,7 @@ import {
 import type { TAITranslationRun } from "../hooks/use-ai-translation-run";
 import { type TTranslationLanguage, type TTranslationText, getMissingTexts } from "../lib/translation-texts";
 import { AITranslateButton, type TAIAvailability } from "./ai-translate-button";
+import { focusLanguageMenu } from "./languages-table";
 import type { TRichTextOptions } from "./rich-text-translation-input";
 import { TranslationRows, type TranslationRowsProps } from "./translation-rows";
 
@@ -117,6 +118,11 @@ export const TranslationsDialog = ({
         className="h-[90dvh]"
         disableCloseOnOutsideClick
         closeOnEscape
+        onCloseAutoFocus={(event) => {
+          // It opens without a DialogTrigger, so Radix has nothing to return the focus to.
+          event.preventDefault();
+          focusLanguageMenu(initialCode);
+        }}
         aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{t("workspace.translations.title")}</DialogTitle>

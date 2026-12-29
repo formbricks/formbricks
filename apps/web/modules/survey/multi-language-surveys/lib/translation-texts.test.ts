@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { fillTranslations, toTranslationTexts, withTranslation } from "./translation-texts";
-import { extractTranslatableStrings } from "./utils";
+import { extractTranslatableStrings, hasTextInLanguage, removeLanguageKeysFromSurvey } from "./utils";
 
 const t = ((key: string) => key) as unknown as TFunction;
 const HEADLINE = "blocks.0.elements.0.headline";
@@ -82,5 +82,25 @@ describe("fillTranslations", () => {
   test("ignores a language removed in the meantime", () => {
     const survey = makeSurvey("");
     expect(fillTranslations(survey, "fr-FR", [result], t)).toBe(survey);
+  });
+});
+
+describe("hasTextInLanguage", () => {
+  test.each<[string, Partial<TSurvey>]>([
+    [
+      "a disabled welcome card",
+      { welcomeCard: { enabled: false, headline: { default: "Hi", "de-DE": "Hallo" } } } as Partial<TSurvey>,
+    ],
+    ["the link preview", { metadata: { title: { default: "Title", "de-DE": "Titel" } } }],
+    ["a text whose default was cleared", { metadata: { title: { default: "", "de-DE": "Titel" } } }],
+  ])("finds %s, which removing the language deletes", (_name, parts) => {
+    const survey = { ...makeSurvey(), ...parts };
+    expect(hasTextInLanguage(survey, "de-DE")).toBe(true);
+    expect(hasTextInLanguage(survey, "fr-FR")).toBe(false);
+    expect(hasTextInLanguage(removeLanguageKeysFromSurvey(survey, "de-DE"), "de-DE")).toBe(false);
+  });
+
+  test("takes empty markup for no text", () => {
+    expect(hasTextInLanguage(makeSurvey("<p><br></p>"), "de-DE")).toBe(false);
   });
 });

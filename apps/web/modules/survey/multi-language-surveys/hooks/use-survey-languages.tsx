@@ -8,13 +8,13 @@ import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import { TSurvey, TSurveyLanguage } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { addMultiLanguageLabels, extractLanguageCodes, getEnabledLanguages } from "@/lib/i18n/utils";
-import { hasTranslations } from "@/modules/translations/lib/translation-texts";
 import { applyAutoSelectLanguageRule } from "../lib/auto-select-language";
 import { hasLockedTranslations } from "../lib/published-translation-lock";
 import { toTranslationTexts } from "../lib/translation-texts";
 import {
   computeTranslationProgress,
   extractTranslatableStrings,
+  hasTextInLanguage,
   removeLanguageKeysFromSurvey,
 } from "../lib/utils";
 import { type TConfirmationModalInfo, useDefaultLanguageChange } from "./use-default-language-change";
@@ -169,14 +169,7 @@ export const useSurveyLanguages = ({
 
   const handleRemoveLanguage = (code: string) => {
     if (isRemovalLocked(code)) return;
-    // The welcome card counts while it is off too: removing the language deletes its texts as well.
-    const everyText = toTranslationTexts(
-      extractTranslatableStrings(
-        { ...localSurvey, welcomeCard: { ...localSurvey.welcomeCard, enabled: true } },
-        t
-      )
-    );
-    if (!hasTranslations(everyText, code)) {
+    if (!hasTextInLanguage(localSurvey, code)) {
       removeLanguage(code);
       return;
     }

@@ -8,6 +8,7 @@ import {
   hasDefaultText,
   walkSurveyTexts,
 } from "@/modules/survey/lib/survey-texts";
+import { isBlankTranslation } from "@/modules/translations/lib/translation-texts";
 import { describeQuestion } from "./translations-display";
 import type { TranslatableString, TranslationProgress } from "./types";
 
@@ -106,29 +107,36 @@ export const computeTranslationProgress = (
   return { translated, total, percentage };
 };
 
+/** Calls `visit` with every text the survey stores per language, whatever its default holds. */
+const visitTexts = (node: unknown, visit: (text: Record<string, unknown>) => void): void => {
+  if (Array.isArray(node)) {
+    node.forEach((item) => visitTexts(item, visit));
+  } else if (node && typeof node === "object") {
+    const record = node as Record<string, unknown>;
+    if (typeof record.default === "string") visit(record);
+    else Object.values(record).forEach((value) => visitTexts(value, visit));
+  }
+};
+
 export const removeLanguageKeysFromSurvey = (survey: TSurvey, languageCode: string): TSurvey => {
   const clone = structuredClone(survey);
-
-  function processObject(obj: unknown) {
-    if (Array.isArray(obj)) {
-      obj.forEach(processObject);
-    } else if (obj && typeof obj === "object") {
-      const record = obj as Record<string, unknown>;
-      for (const key in record) {
-        if (Object.hasOwn(record, key)) {
-          if (key === "default" && typeof record[key] === "string") {
-            delete record[languageCode];
-            return;
-          } else {
-            processObject(record[key]);
-          }
-        }
-      }
-    }
-  }
-
-  processObject(clone);
+  visitTexts(clone, (text) => {
+    delete text[languageCode];
+  });
   return clone;
+};
+
+/**
+ * Whether `removeLanguageKeysFromSurvey` would delete anything the author wrote. The languages table
+ * lists fewer texts: not a disabled welcome card's, the link preview's, or one whose default is blank.
+ */
+export const hasTextInLanguage = (survey: TSurvey, languageCode: string): boolean => {
+  let hasText = false;
+  visitTexts(survey, (text) => {
+    const value = text[languageCode];
+    if (typeof value === "string" && !isBlankTranslation(value, true)) hasText = true;
+  });
+  return hasText;
 };
 
 /**

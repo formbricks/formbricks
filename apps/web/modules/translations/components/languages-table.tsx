@@ -67,18 +67,24 @@ const LanguageMenu = ({
   isDisabled,
   children,
 }: {
-  readonly language: string;
+  readonly language: TTranslationLanguage;
   readonly isDisabled: boolean;
   readonly children: ReactNode;
 }) => {
   const { t } = useTranslation();
-  const label = t("workspace.surveys.edit.language_options", { language });
+  const label = t("workspace.surveys.edit.language_options", { language: language.name });
 
   return (
     <DropdownMenu>
       <TooltipRenderer tooltipContent={label}>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label={label} disabled={isDisabled}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={label}
+            data-language-menu={language.code}
+            disabled={isDisabled}>
             <EllipsisVerticalIcon className="text-slate-500" />
           </Button>
         </DropdownMenuTrigger>
@@ -115,6 +121,10 @@ const TranslatedCell = ({ language }: { readonly language: TLanguageRow }) => {
     </span>
   );
 };
+
+/** Puts the focus on a language's menu, e.g. after its translations close. */
+export const focusLanguageMenu = (code: string) =>
+  document.querySelector<HTMLElement>(`[data-language-menu="${CSS.escape(code)}"]`)?.focus();
 
 /**
  * The languages a survey or a creative has, the default first: how much of each is translated, whether
@@ -165,7 +175,7 @@ export const LanguagesTable = ({
               </TableCell>
               <TableCell className="px-4 py-2.5">
                 {defaultLanguageMenu && (
-                  <LanguageMenu language={defaultLanguage.name} isDisabled={isDisabled}>
+                  <LanguageMenu language={defaultLanguage} isDisabled={isDisabled}>
                     {defaultLanguageMenu}
                   </LanguageMenu>
                 )}
@@ -190,7 +200,7 @@ export const LanguagesTable = ({
                   />
                 </TableCell>
                 <TableCell className="px-4 py-2.5" onClick={(event) => event.stopPropagation()}>
-                  <LanguageMenu language={language.name} isDisabled={isDisabled}>
+                  <LanguageMenu language={language} isDisabled={isDisabled}>
                     <DropdownMenuItem onClick={() => onOpen(language.code)}>
                       {t("workspace.translations.edit_translations")}
                     </DropdownMenuItem>
