@@ -4,9 +4,17 @@ import { FileUpload, type UploadedFile } from "@formbricks/survey-ui";
 import { FILE_UPLOAD_ERROR_NAMES } from "@formbricks/types/error-codes";
 import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyFileUploadElement } from "@formbricks/types/surveys/elements";
+import { FILE_LIMIT, NATIVE_PICK_MAX_FILE_MB } from "@/lib/constants";
+import { prepareFilesForUpload } from "@/lib/file-upload-selection";
 import { getLocalizedValue } from "@/lib/i18n";
+import {
+  type TNativeFilePickSubscription,
+  nativePickerMimeTypes,
+  subscribeToNativeFilePick,
+} from "@/lib/native-file-pick";
+import { createBlobPhotoWorker } from "@/lib/photo-optimization/blob-worker";
+import { optimizePhotos } from "@/lib/photo-optimization/optimize-photos";
 import { getUpdatedTtc, useTtc } from "@/lib/ttc";
-import { isFileTypeAllowed } from "@/lib/utils";
 
 interface FileUploadElementProps {
   element: TSurveyFileUploadElement;
@@ -21,8 +29,6 @@ interface FileUploadElementProps {
   currentElementId: string;
   errorMessage?: string;
 }
-
-const FILE_LIMIT = 25;
 
 export function FileUploadElement({
   element,
@@ -130,60 +136,10 @@ export function FileUploadElement({
       reader.onerror = reject;
     });
 
-  /**
-   * Filter duplicate files
-   */
-  const filterDuplicateFiles = useCallback(
-    (files: File[]): { filteredFiles: File[]; duplicateFiles: File[] } => {
-      const existingFileNames = new Set(
-        (value || []).map((url) => {
-          const fileName = fileNames[url] || (url.split("/").pop() ?? "");
-          return fileName.toLowerCase();
-        })
-      );
-
-      const duplicateFiles = files.filter((file) => existingFileNames.has(file.name.toLowerCase()));
-
-      const filteredFiles = files.filter((file) => !existingFileNames.has(file.name.toLowerCase()));
-
-      if (duplicateFiles.length > 0) {
-        const duplicateNames = duplicateFiles.map((file) => file.name).join(", ");
-        setFileErrorMessage(t("errors.file_input.duplicate_files", { duplicateNames }));
-      }
-
-      return { filteredFiles, duplicateFiles };
-    },
-    [value, fileNames, t]
-  );
-
-  /**
-   * Validate file extension
-   */
-  const validateFileExtension = useCallback(
-    (file: File): boolean => isFileTypeAllowed(file.name, element.allowedFileExtensions),
-    [element.allowedFileExtensions]
-  );
-
-  /**
-   * Validate file size
-   */
-  const validateFileSize = useCallback(
-    async (file: File): Promise<boolean> => {
-      if (!element.maxSizeInMB) {
-        return true; // No size restriction
-      }
-
-      const fileSizeInMB = file.size / (1024 * 1024);
-      if (fileSizeInMB > element.maxSizeInMB) {
-        setFileErrorMessage(
-          t("errors.file_input.file_size_exceeded_alert", { maxSizeInMB: element.maxSizeInMB })
-        );
-        return false;
-      }
-
-      return true;
-    },
-    [element.maxSizeInMB, t]
+  /** Names of the files already in the answer. */
+  const getExistingFileNames = useCallback(
+    (): string[] => (value || []).map((url) => fileNames[url] || (url.split("/").pop() ?? "")),
+    [value, fileNames]
   );
 
   /**
@@ -208,26 +164,42 @@ export function FileUploadElement({
   );
 
   /**
-   * Validates and filters files by extension and size
+   * With "Optimize photos" on, shrinks the photos under the "Uploading…" state. The files count as
+   * uploading for the file limit meanwhile, so an overlapping pick can't pass it.
+   */
+  const optimizeWhileUploading = useCallback(
+    async (files: File[]): Promise<File[]> => {
+      setIsUploading(true);
+      uploadingFileCountRef.current += files.length;
+      try {
+        return await optimizePhotos(files, element.allowedFileExtensions, createBlobPhotoWorker);
+      } finally {
+        uploadingFileCountRef.current -= files.length;
+        setIsUploading(uploadingFileCountRef.current > 0);
+      }
+    },
+    [element.allowedFileExtensions]
+  );
+
+  /**
+   * Validates and filters files by extension and size, optimizing photos in between
    */
   const validateAndFilterFiles = useCallback(
     async (files: File[]): Promise<{ filesToUpload: File[]; sizeRejectedFiles: string[] }> => {
-      const validFiles = files.filter((file) => validateFileExtension(file));
-      if (validFiles.length === 0) {
+      const { filesToUpload, noValidType, sizeRejectedFiles, duplicateFiles } = await prepareFilesForUpload(
+        files,
+        element,
+        optimizeWhileUploading,
+        getExistingFileNames()
+      );
+      if (noValidType) {
         setFileErrorMessage(t("errors.file_input.no_valid_file_types_selected"));
-        return { filesToUpload: [], sizeRejectedFiles: [] };
       }
 
-      const filesToUpload: File[] = [];
-      const sizeRejectedFiles: string[] = [];
-
-      for (const file of validFiles) {
-        const isValidSize = await validateFileSize(file);
-        if (isValidSize) {
-          filesToUpload.push(file);
-        } else {
-          sizeRejectedFiles.push(file.name);
-        }
+      if (duplicateFiles.length > 0) {
+        setFileErrorMessage(
+          t("errors.file_input.duplicate_files", { duplicateNames: duplicateFiles.join(", ") })
+        );
       }
 
       if (sizeRejectedFiles.length > 0 && element.maxSizeInMB) {
@@ -242,14 +214,15 @@ export function FileUploadElement({
 
       return { filesToUpload, sizeRejectedFiles };
     },
-    [validateFileExtension, validateFileSize, element.maxSizeInMB, t]
+    [element, optimizeWhileUploading, getExistingFileNames, t]
   );
 
   /**
-   * Uploads files and updates state
+   * Uploads files and updates state. On success the error clears, or shows `noticeAfterSuccess`: a
+   * rejection from the same selection that the respondent still needs to see.
    */
   const uploadFiles = useCallback(
-    async (filesToUpload: File[]): Promise<void> => {
+    async (filesToUpload: File[], noticeAfterSuccess?: string): Promise<void> => {
       setIsUploading(true);
       uploadingFileCountRef.current += filesToUpload.length;
 
@@ -290,8 +263,7 @@ export function FileUploadElement({
         latestValueRef.current = nextValue;
         onChange({ [element.id]: nextValue });
 
-        // Clear error on success
-        setFileErrorMessage(undefined);
+        setFileErrorMessage(noticeAfterSuccess);
       } catch (err: any) {
         // Handle upload errors
         if (err?.name === FILE_UPLOAD_ERROR_NAMES.FILE_TOO_LARGE) {
@@ -320,34 +292,59 @@ export function FileUploadElement({
    * Handle file selection and validation
    */
   const handleFileSelect = useCallback(
-    async (files: FileList): Promise<void> => {
+    async (files: FileList | File[], oversizedNativeNames: string[] = []): Promise<void> => {
       // Clear previous errors
       setFileErrorMessage(undefined);
 
+      // Native picks past NATIVE_PICK_MAX_FILE_MB arrive by name only, never decoded.
+      const oversizedNativeNotice =
+        oversizedNativeNames.length > 0
+          ? t("errors.file_input.file_size_exceeded", {
+              fileNames: oversizedNativeNames.join(", "),
+              maxSizeInMB: NATIVE_PICK_MAX_FILE_MB,
+            })
+          : undefined;
+      if (oversizedNativeNotice) setFileErrorMessage(oversizedNativeNotice);
+
       const fileArray = Array.from(files);
+      if (fileArray.length === 0) return;
 
       // Validate file limits first
       if (!validateFileLimits(fileArray)) {
         return;
       }
 
-      // Filter duplicate files
-      const { filteredFiles } = filterDuplicateFiles(fileArray);
-      if (filteredFiles.length === 0) {
-        return; // All files were duplicates
-      }
-
-      // Validate and filter files by extension and size
-      const { filesToUpload } = await validateAndFilterFiles(filteredFiles);
+      // Validate and filter files by extension, duplicate name and size
+      const { filesToUpload } = await validateAndFilterFiles(fileArray);
       if (filesToUpload.length === 0) {
         return; // No valid files to upload
       }
 
       // Upload files
-      await uploadFiles(filesToUpload);
+      await uploadFiles(filesToUpload, oversizedNativeNotice);
     },
-    [validateFileLimits, filterDuplicateFiles, validateAndFilterFiles, uploadFiles]
+    [validateFileLimits, validateAndFilterFiles, uploadFiles, t]
   );
+
+  // Files picked in the Android SDK's native chooser arrive as a window event and take the same path.
+  // A tap anywhere in this form (the SDK opens its chooser from the file input's click) marks this
+  // element as the one that takes them; see `subscribeToNativeFilePick`.
+  const handleFileSelectRef = useRef(handleFileSelect);
+  useEffect(() => {
+    handleFileSelectRef.current = handleFileSelect;
+  }, [handleFileSelect]);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const subscription: TNativeFilePickSubscription = subscribeToNativeFilePick((files, oversizedNames) => {
+      void handleFileSelectRef.current(files, oversizedNames);
+    });
+    const form = formRef.current;
+    form?.addEventListener("click", subscription.claim);
+    return () => {
+      form?.removeEventListener("click", subscription.claim);
+      subscription.unsubscribe();
+    };
+  }, []);
 
   const handleSubmit = (e: Event) => {
     e.preventDefault();
@@ -358,7 +355,7 @@ export function FileUploadElement({
   };
 
   return (
-    <form key={element.id} onSubmit={handleSubmit} className="w-full">
+    <form key={element.id} ref={formRef} onSubmit={handleSubmit} className="w-full">
       <FileUpload
         elementId={element.id}
         inputId={element.id}
@@ -369,6 +366,7 @@ export function FileUploadElement({
         onFileSelect={handleFileSelect}
         allowMultiple={element.allowMultipleFiles}
         allowedFileExtensions={element.allowedFileExtensions}
+        nativePickerMimeTypes={nativePickerMimeTypes(element.allowedFileExtensions)}
         required={isRequired}
         requiredLabel={t("common.required")}
         errorMessage={errorMessage}

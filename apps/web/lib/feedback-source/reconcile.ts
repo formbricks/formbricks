@@ -157,26 +157,29 @@ export const UPDATE_FIELD_KEYS = {
  * source_*, field_*, submission_id, collected_at — are not part of that request at all: they
  * identify the record, so changing one would mean addressing a different record rather than editing
  * this one.
+ *
+ * Hub reads the PATCH as a JSON merge patch (RFC 7396, Hub 0.17.0+): a missing key leaves the stored value
+ * alone and `null` clears it. Every caller (pipeline-handler.ts, import.ts, deletion-cleanup's hub-outcome.ts)
+ * hands this a record freshly built from the response by transform.ts, so a value_id the record lacks is a
+ * choice the answer no longer has, and the PATCH says so with `null`, or Hub keeps counting the old choice.
+ * A new caller passing a partial record would clear value_id: build it with transform.ts too.
  */
 const toUpdateParams = (record: FeedbackRecordCreateParams): FeedbackRecordUpdateParams => ({
-  // The SDK types value_text and value_id as nullable on create but not on update. Coerce null to undefined,
-  // which Hub reads as "leave unchanged" — transform.ts never emits a record without a value, so a
-  // null here would mean "no answer to send" rather than "clear the stored answer".
+  // Not cleared: Hub still reads a null value_text as "leave unchanged", and transform.ts never emits a record
+  // without a value, so a null here means "no answer to send", not "erase the stored answer".
   value_text: record.value_text ?? undefined,
   value_number: record.value_number,
   value_boolean: record.value_boolean,
   value_date: record.value_date,
-  // Carries the selected choice's id for single/multi select. Omitting it left a reconciled record
-  // pointing at the *old* choice while its text showed the new one, and value_id is what the charts
-  // group by — so the correction landed everywhere except the place it is read.
-  //
-  // `?? undefined` changes nothing on the wire: Hub decodes `value_id` into a pointer and only writes it when
-  // non-nil (`UpdateFeedbackRecord`), so a JSON null and an absent key both mean "leave unchanged". The update
-  // API cannot clear a value_id at all — which is safe only because transform.ts omits the key for an answer
-  // without a choice rather than sending null. A record whose answer *loses* its choice would keep the old id.
-  value_id: record.value_id ?? undefined,
+  // The selected choice's id, which the charts group by (ENG-1673). transform.ts leaves it out when the answer
+  // matches no choice, so a re-imported answer that lost its choice clears the old id instead of staying
+  // counted under it (ENG-3890). On a non-choice record Hub's column is already NULL: no change, no webhook.
+  value_id: record.value_id ?? null,
   metadata: record.metadata,
   language: record.language,
+  // Never cleared: pipeline callers read the userId from the response's contactAttributes snapshot, the
+  // historical import from the contact's live attribute, so a missing userId on one path need not mean the
+  // record lost its user.
   user_id: record.user_id,
 });
 
