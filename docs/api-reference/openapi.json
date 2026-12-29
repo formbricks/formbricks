@@ -4713,6 +4713,7 @@
                       "createdAt": "2024-08-05T11:08:27.042Z",
                       "createdBy": "clfv1zvij0000ru0gunwpy43a",
                       "delay": 0,
+                      "displayIntervalDays": null,
                       "displayLimit": null,
                       "displayOption": "displayOnce",
                       "displayPercentage": null,
@@ -4897,6 +4898,7 @@
                     "autoSelectLanguage": null,
                     "createdBy": null,
                     "delay": 0,
+                    "displayIntervalDays": null,
                     "displayLimit": null,
                     "displayOption": "displayOnce",
                     "displayPercentage": null,
@@ -5002,6 +5004,13 @@
               },
               "schema": {
                 "properties": {
+                  "displayIntervalDays": {
+                    "description": "Shows an app survey at intervals until the person responds: the days (of 24 hours) after they last saw this survey before it may show to them again. Counts only with `displayOption: \"displayOnce\"` and is emptied with any other option. `null` or left out: the survey shows only once.",
+                    "maximum": 365,
+                    "minimum": 1,
+                    "nullable": true,
+                    "type": "integer"
+                  },
                   "displayOption": {
                     "enum": ["displayOnce", "displayMultiple", "respondMultiple", "displaySome"],
                     "type": "string"
@@ -5178,6 +5187,7 @@
                     "createdAt": "2024-08-05T11:08:27.042Z",
                     "createdBy": "clfv1zvij0000ru0gunwpy43a",
                     "delay": 0,
+                    "displayIntervalDays": null,
                     "displayLimit": null,
                     "displayOption": "displayOnce",
                     "displayPercentage": null,
@@ -5815,6 +5825,7 @@
                     "createdAt": "2024-08-05T11:08:27.042Z",
                     "createdBy": "clfv1zvij0000ru0gunwpy43a",
                     "delay": 0,
+                    "displayIntervalDays": null,
                     "displayLimit": null,
                     "displayOption": "displayOnce",
                     "displayPercentage": null,
@@ -6002,6 +6013,15 @@
                 "example": {
                   "name": "Example Survey"
                 },
+                "properties": {
+                  "displayIntervalDays": {
+                    "description": "Shows an app survey at intervals until the person responds: the days (of 24 hours) after they last saw this survey before it may show to them again. Counts only with `displayOption: \"displayOnce\"`. Left out, the stored days are kept; `null`, or an update to any other option, empties them.",
+                    "maximum": 365,
+                    "minimum": 1,
+                    "nullable": true,
+                    "type": "integer"
+                  }
+                },
                 "type": "object"
               }
             }
@@ -6077,6 +6097,7 @@
                     "createdAt": "2024-08-05T11:08:27.042Z",
                     "createdBy": "clfv1zvij0000ru0gunwpy43a",
                     "delay": 0,
+                    "displayIntervalDays": null,
                     "displayLimit": null,
                     "displayOption": "displayOnce",
                     "displayPercentage": null,

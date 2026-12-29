@@ -217,7 +217,8 @@ describe("triggers", () => {
   test("'Use the file's' takes only the file's triggers, and keeps the survey's display settings", async () => {
     const surveyId = await seedSurvey({ status: "paused", type: "app", triggerIds: [checkoutId] });
     const displaySettings = {
-      displayOption: "displayMultiple",
+      displayOption: "displayOnce",
+      displayIntervalDays: 30,
       displayPercentage: 50,
       recontactDays: 14,
       autoClose: 30,
@@ -229,7 +230,8 @@ describe("triggers", () => {
     // The file's own display settings differ from the survey's.
     file.survey.distribution = {
       ...(file.survey.distribution as Record<string, unknown>),
-      displayOption: "displayOnce",
+      displayOption: "displayMultiple",
+      displayIntervalDays: null,
       displayPercentage: null,
       recontactDays: null,
       autoClose: null,
@@ -246,6 +248,7 @@ describe("triggers", () => {
       where: { id: surveyId },
       select: {
         displayOption: true,
+        displayIntervalDays: true,
         displayPercentage: true,
         recontactDays: true,
         autoClose: true,

@@ -310,6 +310,16 @@ patch:
             value:
               targeting:
                 filters: []
+          showAtIntervals:
+            summary: Show an app survey every 30 days until the contact responds
+            description: >
+              `distribution` is replaced as a whole. Send the survey's own `triggers` and other settings along,
+              or they are reset.
+            value:
+              distribution:
+                displayOption: displayOnce
+                displayIntervalDays: 30
+                triggers: []
           replaceMetadata:
             summary: Replace metadata
             value:

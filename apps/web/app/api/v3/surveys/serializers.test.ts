@@ -123,6 +123,7 @@ describe("serializeV3SurveyResource", () => {
       displayOption: "respondMultiple",
       displayPercentage: 25,
       displayLimit: 3,
+      displayIntervalDays: null,
       recontactDays: 7,
       autoClose: 30,
       keepEndingCardOpen: true,
