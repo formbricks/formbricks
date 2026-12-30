@@ -1,0 +1,109 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import {
+  checkRemovalOverrides,
+  parseOverrideKey,
+  reachablePackages,
+  runtimeEntries,
+} from "./check-removal-overrides.mjs";
+
+// A parent whose runtime entry (exports) reaches `runtime-dep` through a relative import, and whose CLI (bin)
+// is the only thing importing `cli-dep`.
+let root: string;
+const write = (file: string, text: string) => {
+  mkdirSync(join(file, ".."), { recursive: true });
+  writeFileSync(file, text);
+};
+
+beforeAll(() => {
+  root = mkdtempSync(join(tmpdir(), "removal-overrides-"));
+  const parent = join(root, "parent");
+  write(
+    join(parent, "package.json"),
+    JSON.stringify({
+      name: "parent",
+      bin: { parent: "./dist/cli.mjs" },
+      exports: {
+        import: { types: "./dist/index.d.mts", default: "./dist/index.mjs" },
+        require: { default: "./dist/index.cjs" },
+      },
+    })
+  );
+  write(join(parent, "dist/index.mjs"), 'export { render } from "./render.mjs";\nimport "node:fs";\n');
+  write(join(parent, "dist/render.mjs"), 'import { x } from "runtime-dep/sub";\nexport const render = x;\n');
+  write(join(parent, "dist/index.cjs"), 'const s = require("@scope/runtime-cjs");\nmodule.exports = s;\n');
+  write(join(parent, "dist/cli.mjs"), 'import "cli-dep";\nimport "./render.mjs";\n');
+});
+
+afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+const packageDir = (name: string) => (name === "parent" ? join(root, "parent") : null);
+
+const workspace = (overrides: string) => `packages:\n  - apps/*\noverrides:\n${overrides}`;
+
+describe("parseOverrideKey", () => {
+  test("splits parent, version selector and child", () => {
+    expect(parseOverrideKey("react-email>socket.io")).toEqual({ parent: "react-email", child: "socket.io" });
+    expect(parseOverrideKey("@scope/a@1>@b/c")).toEqual({ parent: "@scope/a", child: "@b/c" });
+    expect(parseOverrideKey("sqlite3")).toEqual({ child: "sqlite3" });
+  });
+});
+
+describe("reachablePackages", () => {
+  test("follows the runtime entry, not the bin", () => {
+    const names = reachablePackages(runtimeEntries(join(root, "parent")));
+    expect([...names].sort((a, b) => a.localeCompare(b))).toEqual(["@scope/runtime-cjs", "runtime-dep"]);
+  });
+});
+
+describe("checkRemovalOverrides", () => {
+  test("passes a scoped removal of a CLI-only name with an upstream link", () => {
+    const text = workspace('  # upstream: https://github.com/o/r/issues/1\n  "parent>cli-dep": "-"\n');
+    expect(checkRemovalOverrides(text, packageDir)).toEqual([]);
+  });
+
+  test("fails when the runtime entry reaches the removed name", () => {
+    const text = workspace(
+      '  # upstream: https://github.com/o/r/issues/1\n  "parent>cli-dep": "-"\n  "parent>runtime-dep": "-"\n'
+    );
+    expect(checkRemovalOverrides(text, packageDir)).toEqual([
+      "parent>runtime-dep: parent's runtime entry imports runtime-dep, so removing it breaks parent.",
+    ]);
+  });
+
+  test("fails without an upstream link", () => {
+    const text = workspace('  # CLI only\n  "parent>cli-dep": "-"\n');
+    expect(checkRemovalOverrides(text, packageDir)).toEqual([
+      'parent>cli-dep: its comment block needs an "# upstream: <url>" line linking the upstream issue.',
+    ]);
+  });
+
+  test("does not take another block's upstream link", () => {
+    const text = workspace(
+      '  # upstream: https://github.com/o/r/issues/1\n  "parent>cli-dep": "-"\n  effect: 3.22.1\n  "parent>other": "-"\n'
+    );
+    expect(checkRemovalOverrides(text, packageDir)).toEqual([
+      'parent>other: its comment block needs an "# upstream: <url>" line linking the upstream issue.',
+    ]);
+  });
+
+  test("fails on an unscoped removal unless exempted by name", () => {
+    const text = workspace('  left-pad: "-"\n  sqlite3: "-"\n  better-sqlite3: "-"\n');
+    expect(checkRemovalOverrides(text, packageDir)).toEqual([
+      'left-pad: an unscoped removal drops left-pad for every consumer. Scope it to the parent that doesn\'t load it ("parent>left-pad").',
+    ]);
+  });
+
+  test("fails when the parent is no longer installed", () => {
+    const text = workspace('  # upstream: https://github.com/o/r/issues/1\n  "gone>cli-dep": "-"\n');
+    expect(checkRemovalOverrides(text, packageDir)).toEqual([
+      "gone>cli-dep: gone is not installed, so the override is dead. Remove it.",
+    ]);
+  });
+
+  test("ignores version overrides", () => {
+    expect(checkRemovalOverrides(workspace("  effect: 3.22.1\n"), packageDir)).toEqual([]);
+  });
+});

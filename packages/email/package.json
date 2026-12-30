@@ -14,7 +14,7 @@
     ]
   },
   "scripts": {
-    "dev": "email dev --port 3456",
+    "dev": "./scripts/preview.sh",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
