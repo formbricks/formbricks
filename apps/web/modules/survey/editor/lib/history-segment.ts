@@ -1,6 +1,13 @@
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { type TEditorHistory, mapHistory } from "@/lib/editor-history";
 
+/** One entry of the survey editor's history: the survey on the far side of a step. */
+export interface TSurveyStep {
+  survey: TSurvey;
+  /** Whether the step is a whole group of changes, e.g. an AI translation of every language. */
+  isGroup: boolean;
+}
+
 /** Which segment a survey points at: its id (`temp` for one not created yet), or null for none. */
 const segmentKey = (segment: TSurvey["segment"]): string | null => segment?.id ?? null;
 
@@ -25,15 +32,15 @@ export const adoptSegment = (snapshot: TSurvey, adopted: TSurvey["segment"]): TS
  * or create a second private segment. Snapshots on another segment, an author's own choice, are kept.
  */
 export const withAdoptedSegment = (
-  history: TEditorHistory<TSurvey>,
+  history: TEditorHistory<TSurveyStep>,
   replaced: TSurvey["segment"],
   adopted: TSurvey["segment"]
-): TEditorHistory<TSurvey> => {
+): TEditorHistory<TSurveyStep> => {
   const replacedKey = segmentKey(replaced);
   if (replacedKey === segmentKey(adopted)) return history;
-  return mapHistory(history, (snapshot) =>
-    segmentKey(snapshot.segment) === replacedKey
-      ? { ...snapshot, segment: adoptSegment(snapshot, adopted) }
-      : snapshot
+  return mapHistory(history, (step) =>
+    segmentKey(step.survey.segment) === replacedKey
+      ? { ...step, survey: { ...step.survey, segment: adoptSegment(step.survey, adopted) } }
+      : step
   );
 };

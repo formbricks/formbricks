@@ -1,11 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { TPopupContent } from "./popup";
-import {
-  getPopupTranslatableTexts,
-  getPopupTranslationProgress,
-  getRunsToStartFrom,
-  withPopupTranslation,
-} from "./popup-texts";
+import { getPopupTranslatableTexts, getRunsToStartFrom, withPopupTranslation } from "./popup-texts";
 
 /** What the Language tab lists of a Pop-up, and how a translation is written into its content. */
 
@@ -77,13 +72,6 @@ describe("getPopupTranslatableTexts", () => {
   });
 });
 
-describe("getPopupTranslationProgress", () => {
-  test("counts the texts a language has its own wording for", () => {
-    // The decorative Image's empty Text alternative has nothing to translate, so it isn't counted.
-    expect(getPopupTranslationProgress(content(), "de-DE", "en-US")).toEqual({ translated: 1, total: 4 });
-  });
-});
-
 describe("withPopupTranslation", () => {
   test("writes one language's wording into its item and keeps every other language's", () => {
     const original = content();
@@ -97,7 +85,6 @@ describe("withPopupTranslation", () => {
       text: { "en-US": [{ text: "Get news" }], "de-DE": [{ text: "Neuigkeiten", bold: true }] },
     });
     expect(next.sections[1].items[0]).toMatchObject({ label: { "en-US": "Sign up", "de-DE": "Anmelden" } });
-    expect(getPopupTranslationProgress(next, "de-DE", "en-US")).toEqual({ translated: 4, total: 4 });
   });
 
   test("writes the screen-reader name", () => {

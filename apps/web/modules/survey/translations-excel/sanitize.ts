@@ -73,7 +73,7 @@ const asParagraph = (text: string): string => `<p>${text}</p>`;
 /** What an HTML parser takes for the start of a tag, comment or declaration (`<a`, `</`, `<!`, `<?`). */
 const TAG_START = /<[a-z!/?]/i;
 // A character reference the text still spells out (`&copy;`, `&#169;`). Stored as plain text, the two
-// readers disagree on it: the survey's text path shows the reference, Manage translations injects HTML and
+// readers disagree on it: the survey's text path shows the reference, the Translations dialog injects HTML and
 // shows the character. Wrapping the escaped value keeps both showing the reference.
 const HAS_CHARACTER_REFERENCE = /&(?:[a-zA-Z][a-zA-Z0-9]{1,31}|#\d{1,7}|#[xX][0-9a-fA-F]{1,6});/;
 

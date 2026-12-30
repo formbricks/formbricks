@@ -64,82 +64,98 @@ On the same page, **Default survey language** sets the language new surveys star
 
 ---
 
-## Activate translations for a survey
+## Add languages to a survey
 
 <Steps>
   <Step title="Open the Language tab">
-    Open the survey editor and switch to the **Language** tab.
-  </Step>
-
-  <Step title="Turn on Activate translations">
-    Enable **Activate translations** and pick the survey's **default language**. The default language is the
-    one your existing content is already written in.
+    Open the survey editor and switch to the **Language** tab. If the survey has no **default language** yet,
+    pick the one your existing content is written in.
 
     ![The Language tab of the survey editor](/images/surveys/general-features/multi-language-surveys/language-tab.webp)
 
     <Note>
       While the survey is a draft without responses, you can change the default language and keep every
       text: translate all texts into the new language, then choose **⋮ → Make default** on its row. That
-      language becomes the default and the old default becomes a translation. If the language has no
-      translations yet, changing the default removes every translation on the survey. A survey with
-      responses can't change its default language.
+      language becomes the default and the old default becomes a translation. **Make default** is off while
+      the language has missing texts. To start over instead, choose **⋮ → Change default** on the default
+      language's row, which removes every translation on the survey. An active survey with
+      translated option texts can't change its default language.
     </Note>
   </Step>
 
+  <Step title="Add a language">
+    Pick one of the workspace's languages from **Add language** under the table. **Manage languages** beside it
+    opens the workspace's languages if yours isn't there.
+  </Step>
+
   <Step title="Choose the languages shown">
-    Every workspace language shows up as a row with its **Code**, a **Translated** progress bar, and a
-    **Shown** toggle. Turn **Shown** on for each language respondents should be able to answer in.
+    A new language starts with **Shown** turned on, so respondents can answer in it. Turn **Shown** off to keep
+    a translation without showing it.
 
     A shown language must carry a translation for every required field before the survey can be
     **activated**, and before further changes to an active survey can be saved. A draft saves
     either way, so you can stop mid-translation and come back. If an active survey blocks you, turn
-    **Shown** off for the unfinished language — the translations you already entered are kept.
+    **Shown** off for the unfinished language. The translations you already entered are kept.
   </Step>
 </Steps>
 
-The **Translated** bar counts every translatable string on the survey — headlines, descriptions, choices,
-placeholders, button labels and ending cards. While a shown language is incomplete, the **Language** tab
-carries an amber warning icon so you can see it from any other tab.
+The **Translated** column says **Complete** or how many texts are missing. It counts every translatable text on
+the survey: headlines, descriptions, choices, placeholders, button labels and ending cards. While a shown
+language is incomplete, the **Language** tab carries an amber warning icon so you can see it from any other tab.
+If missing translations stop you from activating the survey, their languages get a red dot, and each error in the
+list opens the texts that language is missing.
+
+To remove a language, choose **⋮ → Remove** on its row. This deletes its translation; **Undo** brings it back.
+**Remove** is off on an active survey whose option texts are translated into that language: turn **Shown** off instead.
 
 ---
 
 ## Translate your survey content
 
-Once a language is switched on, click its row — or **⋮ → Manage translations** — to open the translations
-editor for that language. It lists every translatable string side by side: the default language on the left,
-the target language on the right.
+Click a language's row, or **⋮ → Edit translations**, to open the **Translations** dialog. It lists every text
+under its question: the default language on the left, the translation on the right.
+
+- Switch to another language at the top. The dialog stays open and keeps what you typed.
+- Tick **Missing only** to list just the texts without a translation. **Required** marks the ones a shown
+  language needs before the survey can be activated; the others may stay empty.
+- Everything you type goes into the survey right away, however you close the dialog. One **Undo** afterwards
+  takes back everything you changed while it was open, and a message says how many translations that was. A draft without an activation date is saved
+  automatically; otherwise, save the survey to store your changes.
 
 To translate outside Formbricks, for example with a human translator, use **Download translations** and
 **Upload translations** on the **Language** tab; see
 [Download and upload translations](/surveys/import-export/overview#download-and-upload-translations).
 
-![The Manage translations modal with the Translate with AI button](/images/surveys/general-features/multi-language-surveys/manage-translations.webp)
+![The Translations dialog with the button that translates missing texts](/images/surveys/general-features/multi-language-surveys/manage-translations.webp)
 
 ### Translate with AI
 
-**Translate with AI** fills in every empty field for the language you have open, in one pass — headlines,
-descriptions, choices, button labels and all. Strings you have already translated are left untouched, so you
-can run it again after adding a question and it will only fill the gap.
+AI fills every empty text: headlines, descriptions, choices, button labels and all. Texts you have already
+translated are left untouched, so you can run it again after adding a question and it only fills the gap.
 
 <Steps>
-  <Step title="Open the language you want to fill">
-    Open **Manage translations** for that language. The button is active as long as there is at least one
-    empty field left to fill.
+  <Step title="Choose what to translate">
+    **Translate all missing** on the **Language** tab translates every language you added, one after another,
+    including those with **Shown** turned off. To translate a single language, open it and click
+    **Translate missing**, which also shows how many texts are left.
   </Step>
 
-  <Step title="Click Translate with AI">
-    The translations appear in the right-hand column, formatting and rich text included.
+  <Step title="Wait for the result">
+    The table shows how many texts are done and which languages are still queued. You can close the dialog
+    meanwhile. **Stop**, or leaving the **Language** tab, ends the translation and keeps the texts finished so far.
+
+    Formatting is kept. If a language fails, its row says **Translation failed** and the other languages keep
+    their translations. Click the button again to retry what is still missing.
   </Step>
 
-  <Step title="Review, then save">
-    Read the result before you keep it — tone and product terms are the two things worth a second look — edit
-    anything you want to change, and click **Save**. That hands the translations back to the editor; they are
-    only stored once you save or activate the survey itself.
+  <Step title="Review the result">
+    Read the result, tone and product terms above all, and edit anything you want to change. A draft without
+    an activation date is saved automatically, AI translations included; otherwise, save the survey.
   </Step>
 </Steps>
 
 <Note>
-  **Translate with AI** is an [Enterprise feature](/self-hosting/advanced/license). It needs **Smart
+  Translating with AI is an [Enterprise feature](/self-hosting/advanced/license). It needs **Smart
   functionality (AI)** enabled for your organization and a configured AI instance — see
   [AI Features](/platform/features/ai-features). Without it, the button is disabled and its tooltip says
   which of the two is missing.
@@ -147,13 +163,10 @@ can run it again after adding a question and it will only fill the gap.
 
 ### Translate by hand
 
-Type your translations straight into the right-hand column of the same editor. Two things help on a long
-survey:
-
-- **Missing first** re-sorts the list so untranslated strings come first. **Show in order** puts it back into
-  survey order.
-- The **ID** column tells you where a string lives — `1.1` is the first element of the first block, `W` is the
-  welcome card — so you can find it again in the editor.
+Type your translations straight into the right-hand column of the same dialog. The short tag beside each
+question, such as `1.1` for the first question of the first block or `W` for the welcome card, tells you where
+it is in the editor. In a published survey, an option text that already has a translation is locked, because
+answers are stored under it: unlock it first if you want to change it.
 
 ---
 
@@ -177,8 +190,8 @@ switch**, and a respondent who arrives without an explicit language sees the sur
 browser or device languages that is shown on the survey. If none of them is, the survey opens in its default
 language.
 
-The setting is switched on for you the first time you activate translations on a survey, and switched off
-again when you deactivate them. It needs at least two visible languages, and it works independently of the
+The setting is switched on for you when you add the first language to a survey, and reset when you remove the
+last one. It needs at least two visible languages, and it works independently of the
 language switch: you can open the right language automatically without showing respondents a picker.
 
 For link surveys the browser language is read from the request itself, so the survey renders in the right

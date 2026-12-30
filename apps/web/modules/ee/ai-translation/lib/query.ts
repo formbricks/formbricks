@@ -4,17 +4,17 @@ import { getAITranslationAvailability } from "./api-client";
 
 export const aiTranslationKeys = {
   all: ["ai-translations"] as const,
-  availability: (surveyId: string) => [...aiTranslationKeys.all, "availability", surveyId] as const,
+  availability: (workspaceId: string) => [...aiTranslationKeys.all, "availability", workspaceId] as const,
 };
 
 /**
- * Whether the survey editor may offer AI translation. Carries the app's retry rule and freshness itself,
- * because the survey editor's client retries everything — a 403 included — and refetches on every focus.
+ * Whether the survey and creative editors may offer AI translation. Carries the app's retry rule and freshness itself,
+ * because the editors' client retries everything — a 403 included — and refetches on every focus.
  */
-export const aiTranslationAvailabilityQueryOptions = (surveyId: string) =>
+export const aiTranslationAvailabilityQueryOptions = (workspaceId: string) =>
   queryOptions({
-    queryKey: aiTranslationKeys.availability(surveyId),
-    queryFn: ({ signal }) => getAITranslationAvailability(surveyId, { signal }),
+    queryKey: aiTranslationKeys.availability(workspaceId),
+    queryFn: ({ signal }) => getAITranslationAvailability(workspaceId, { signal }),
     staleTime: QUERY_STALE_TIME_MS,
     ...QUERY_RETRY,
   });

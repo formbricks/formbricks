@@ -57,9 +57,21 @@ describe("applyAutoSelectLanguageRule", () => {
     expect(applyAutoSelectLanguageRule(previous, next)).toBe(next);
   });
 
-  test("leaves the creator's choice alone while multi-language stays active", () => {
+  test("sets it back to never chosen when the last other language is removed", () => {
     const previous = survey([surveyLanguage("en-US", true), surveyLanguage("de-DE")], false);
-    const next = survey([surveyLanguage("en-US", true)], false);
+    const removed = applyAutoSelectLanguageRule(previous, survey([surveyLanguage("en-US", true)], false));
+    expect(removed.autoSelectLanguage).toBeNull();
+    // Adding a language again then starts from the same default as the first time.
+    const readded = { ...removed, languages: previous.languages };
+    expect(applyAutoSelectLanguageRule(removed, readded).autoSelectLanguage).toBe(true);
+  });
+
+  test("leaves the creator's choice alone while another language stays", () => {
+    const previous = survey(
+      [surveyLanguage("en-US", true), surveyLanguage("de-DE"), surveyLanguage("fr-FR")],
+      false
+    );
+    const next = survey([surveyLanguage("en-US", true), surveyLanguage("de-DE")], false);
     expect(applyAutoSelectLanguageRule(previous, next)).toBe(next);
   });
 

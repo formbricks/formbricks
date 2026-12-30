@@ -95,7 +95,7 @@ export const translateFields = async ({
     return { translations: passthroughTranslations };
   }
 
-  const systemPrompt = `You are a professional translator for survey content. Translate each item from ${sourceLanguage} to ${targetLanguage}.
+  const systemPrompt = `You are a professional translator for surveys and website messages. Translate each item from ${sourceLanguage} to ${targetLanguage}.
 
 Rules:
 - For rich text items (richText: true), preserve all HTML tags exactly. Only translate the text content within the tags.
@@ -135,7 +135,7 @@ Rules:
       if (error instanceof AIOutputTokenLimitError) {
         throw new InvalidInputError(AI_TRANSLATION_OUTPUT_TOO_LONG);
       }
-      // AI SDK errors can contain survey text and model output. Keep them out of the response and the
+      // AI SDK errors can contain customer text and model output. Keep them out of the response and the
       // route wrapper's error log.
       throw redactAIError(error);
     });

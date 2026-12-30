@@ -7,16 +7,19 @@ import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/inter
 
 const BASE_PATH = "/api/internal/ai-translations";
 
-export const getAITranslationAvailability = (surveyId: string, { signal }: { signal?: AbortSignal } = {}) =>
-  getApiData<TAITranslationAvailabilityResource>(buildApiUrl(`${BASE_PATH}/availability`, { surveyId }), {
+export const getAITranslationAvailability = (
+  workspaceId: string,
+  { signal }: { signal?: AbortSignal } = {}
+) =>
+  getApiData<TAITranslationAvailabilityResource>(buildApiUrl(`${BASE_PATH}/availability`, { workspaceId }), {
     signal,
   });
 
 /**
- * Translate a survey's texts. No client timeout: a generation runs as long as the server's own AI
+ * Translate a survey's or a creative's texts. No client timeout: a generation runs as long as the server's own AI
  * timeout allows, which is longer than the default write timeout.
  */
-export const translateSurveyFields = (workspaceId: string, body: TAITranslationBody) =>
+export const translateTexts = (workspaceId: string, body: TAITranslationBody) =>
   sendApiRequest<TAITranslationResource>(buildApiUrl(BASE_PATH, { workspaceId }), {
     method: "POST",
     body,

@@ -1,9 +1,9 @@
 import type { TAIUnavailableReason } from "@/lib/ai/service";
 
 /**
- * Whether the survey editor may offer AI translation, and if not, why — the reason picks the message and
- * the upgrade or settings link the editor shows. `read_only` is never answered here: anyone who can read
- * the survey is told whether the organization has AI, and the translate call checks write access itself.
+ * Whether the survey and creative editors may offer AI translation, and if not, why — the reason picks the message and
+ * the upgrade or settings link the editor shows. `read_only` is never answered here: a caller
+ * without write access to the workspace gets a 403, as from the translate call.
  */
 export type TAITranslationAvailabilityResource =
   | { available: true }
