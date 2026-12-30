@@ -101,16 +101,37 @@ type TPickSeveral = {
  * ticked stay listed whatever the search returns, so they can be unticked. A property that says which of
  * its values occur (`availableValues`) lists the others greyed, not to be picked.
  */
+/**
+ * The picker's highlighted item. cmdk keeps the highlight when the list changes under it, so after typing,
+ * Enter would still take the item highlighted before. The typed item is highlighted instead once the search
+ * changes, where it `leads` and is `offered`; moving the highlight with the arrow keys or the pointer wins
+ * until the next keystroke.
+ */
+const useHighlightedItem = (
+  needle: string,
+  typed: Readonly<{ item: string; leads: boolean; offered: boolean }>
+) => {
+  const [moved, setMoved] = useState({ value: "", needle: "" });
+  const typedTakesOver = typed.leads && typed.offered && moved.needle !== needle;
+  return {
+    value: typedTakesOver ? typed.item : moved.value,
+    onChange: (value: string) => setMoved({ value, needle }),
+  };
+};
+
 export const FilterValuePicker = ({
   id,
   property,
   invalid = false,
+  typedLeads = false,
   ...selection
 }: Readonly<
   {
     id: string;
     property: TFilterProperty;
     invalid?: boolean;
+    /** Highlight "Use <typed>" first while it is offered, so Enter takes the text typed. */
+    typedLeads?: boolean;
   } & (TPickOne | TPickSeveral)
 >) => {
   const { t } = useTranslation();
@@ -146,6 +167,12 @@ export const FilterValuePicker = ({
     labelFor(value, { fixed: staticOptions, picked: pickedLabels, listed, lookedUp });
   const shown = selection.multiple ? withPickedFirst(selected, listed, labelOf) : listed;
   const typedIsNew = isNewTypedValue(property, needle, shown);
+  const typedItemValue = `typed:${needle}`;
+  const highlight = useHighlightedItem(needle, {
+    item: typedItemValue,
+    leads: typedLeads,
+    offered: typedIsNew,
+  });
   const isLoading = Boolean(loadOptions) && loaded.isLoading;
   const isSearching = Boolean(loadOptions) && (loaded.isFetching || needle !== debouncedSearch);
   const selectedLabel = selected.map(labelOf).join(", ");
@@ -201,7 +228,7 @@ export const FilterValuePicker = ({
           event.preventDefault();
           searchRef.current?.focus();
         }}>
-        <Command shouldFilter={false} loop>
+        <Command shouldFilter={false} loop value={highlight.value} onValueChange={highlight.onChange}>
           <div className="flex items-center gap-2 border-b border-slate-100 px-3">
             {isSearching && !isLoading ? (
               <LoadingSpinner className="size-3.5 shrink-0" />
@@ -250,7 +277,7 @@ export const FilterValuePicker = ({
             {!isLoading && (typedIsNew || shown.length > 0) && (
               <CommandGroup className="overflow-visible">
                 {typedIsNew && (
-                  <CommandItem value={`typed:${needle}`} onSelect={() => pick(needle)} className="gap-2">
+                  <CommandItem value={typedItemValue} onSelect={() => pick(needle)} className="gap-2">
                     <CornerDownLeftIcon className="size-3.5 shrink-0 text-slate-400" />
                     <span className="min-w-0 wrap-anywhere">
                       {t("common.table_toolbar.use_typed_value", { value: needle })}
