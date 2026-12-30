@@ -138,6 +138,14 @@
 {{- fail "envoy.formbricks.ingress.enabled requires envoy.formbricks.ingress.host or ingress.hosts[0].host" -}}
 {{- end -}}
 
+{{- /* A missing value, as after `helm upgrade --reuse-values`, would read as 0 and drop the ceiling in silence. */ -}}
+{{- if and .Values.envoy.enabled .Values.envoy.formbricks.policies.enabled -}}
+{{- $ceiling := .Values.envoy.formbricks.policies.apiKeyRoutesPerIpPerMinute -}}
+{{- if not (and (has (kindOf $ceiling) (list "int" "int64" "float64")) (ge (float64 $ceiling) 0.0) (eq (float64 $ceiling) (floor $ceiling))) -}}
+{{- fail "envoy.formbricks.policies.apiKeyRoutesPerIpPerMinute must be a whole number: the requests per minute one source IP may send to the API-key routes (1000 by default), or 0 for no ceiling" -}}
+{{- end -}}
+{{- end -}}
+
 {{- $otlpEnabled := .Values.envoy.formbricks.proxy.telemetry.openTelemetry.enabled -}}
 {{- $otlpHost := default "" .Values.envoy.formbricks.proxy.telemetry.openTelemetry.host | trim -}}
 {{- $otlpBackendRefs := .Values.envoy.formbricks.proxy.telemetry.openTelemetry.backendRefs -}}

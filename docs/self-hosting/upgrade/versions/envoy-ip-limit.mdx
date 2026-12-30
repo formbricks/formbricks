@@ -1,0 +1,53 @@
+---
+title: "6.4: Envoy limits API-key routes per source IP"
+description: "One IP address can send 1000 requests a minute to the v1 management, webhook and storage-delete routes. Raise it if your integrations send more."
+icon: "gauge-high"
+---
+
+**Applies to:** the upgrade to 6.4, for Helm deployments with the Envoy rate-limit policies on
+(`envoy.formbricks.policies.enabled: true`). Nothing changes if you keep them off, which is the default, or deploy
+with Docker.
+
+## What changes
+
+- **Envoy also counts requests per source IP on the API-key routes.** One IP address can send 1000 requests a minute
+  to each of three groups: `/api/v1/management/*`, `/api/v1/webhooks/*` and `DELETE /storage/...`. Envoy answers
+  requests over that with `429`.
+- **The limits per API key stay as they are.** They count the key as it was sent, before Formbricks checks it, so on
+  their own they never stop a caller who sends a different key every time.
+
+## Before
+
+1. Run the command in
+   [Give Envoy the real client IP](/self-hosting/configuration/rate-limiting#give-envoy-the-real-client-ip). It lists
+   how many requests each address sent to these routes per minute.
+2. If it shows addresses of your own proxy or load balancer, correct `envoy.formbricks.clientTrafficPolicy` as
+   described there. Otherwise all your callers share one limit after the upgrade.
+3. If one address comes near 1000 requests a minute, raise the limit in your values. That can happen when an
+   integration platform or a proxy sends requests for many API keys. `0` removes the limit.
+
+   ```yaml
+   envoy:
+     formbricks:
+       policies:
+         apiKeyRoutesPerIpPerMinute: 5000
+   ```
+
+## During
+
+Run the [Kubernetes upgrade](/self-hosting/upgrade/kubernetes) with your values file. With `--reuse-values`, Helm leaves
+out settings that are new in the chart, and the upgrade stops with a message that `apiKeyRoutesPerIpPerMinute` must be a
+whole number.
+
+## After
+
+Send 1100 requests from one machine, each with another made-up key, within a minute:
+
+```bash
+seq 1 1100 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'x-api-key: test-{}' https://<your-domain>/api/v1/management/me | sort | uniq -c
+```
+
+About 1000 of them answer `401` and the rest `429`. If you set another limit, send a few more requests than that. If
+none answers `429`, Envoy is not counting them: check that the requests reach Envoy, and that its
+[rate-limit backend](/self-hosting/upgrade/versions/envoy-valkey#after) is running.

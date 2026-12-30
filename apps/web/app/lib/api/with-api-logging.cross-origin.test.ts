@@ -153,8 +153,11 @@ describe("withV1ApiWrapper", () => {
 
   // Envoy keys the API-key limit on the `x-api-key` header, so a key sent as `Authorization: Bearer`
   // (or behind a blank `x-api-key`) never reaches an Envoy counter and the app must count it (ENG-8025).
+  // Nor does a key followed by raw 0xA0 bytes: they are not valid UTF-8, so Envoy's rate-limit call fails and
+  // lets the request through, while Node reads each as U+00A0 and the app trims it off a valid key.
   test.each([
     ["a Bearer token", new Map([["authorization", "Bearer fbk_test"]])],
+    ["a key padded with raw 0xA0 bytes", new Map([["x-api-key", "fbk_test\u00a0\u00a0"]])],
     [
       "a Bearer token behind a blank x-api-key",
       new Map([

@@ -14,3 +14,41 @@ Takes (list host namespace services), the services being the names the backend's
 {{- first $labels -}}
 {{- end -}}
 {{- end -}}
+
+{{/*
+Rate-limit rules that cap what one source IP may send to a route, whatever credentials the request carries.
+They select on no header: a caller picks its own headers, and a selector would let it opt out of the ceiling.
+`shared` with a stated `cost`, here the default, gives them a rate-limit call of their own: Envoy Gateway
+separates the rules only when both are set. In one call with the per-key rules, an `x-api-key` that is not valid
+UTF-8 would fail the whole call, and Envoy lets a request through when the call fails.
+Their `x-ratelimit-*` response headers are off, so an API client keeps reading its own key's budget there.
+IPv4 and IPv6 need a rule each, because a CIDR matches one family. HEAD is listed because Next.js answers it
+with the GET handler. Empty when the ceiling is 0.
+Takes (dict "context" $ "methods" list "path" dict), the path being a rule's `path` selector.
+*/}}
+{{- define "formbricks.envoy.sourceIpCeilingRules" -}}
+{{- $requests := int64 .context.Values.envoy.formbricks.policies.apiKeyRoutesPerIpPerMinute -}}
+{{- if gt $requests 0 -}}
+{{- range $cidr := list "0.0.0.0/0" "::/0" }}
+- clientSelectors:
+    - sourceCIDR:
+        type: Distinct
+        value: {{ $cidr }}
+      methods:
+        {{- range $method := $.methods }}
+        - value: {{ $method }}
+        {{- end }}
+      path:
+        {{- toYaml $.path | nindent 8 }}
+  limit:
+    requests: {{ $requests }}
+    unit: Minute
+  shared: true
+  cost:
+    request:
+      from: Number
+      number: 1
+  xRateLimitHeaders: "Off"
+{{- end }}
+{{- end -}}
+{{- end -}}

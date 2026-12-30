@@ -278,6 +278,9 @@ spec:
           limit:
             requests: 100
             unit: Minute
+        {{- with include "formbricks.envoy.sourceIpCeilingRules" (dict "context" $ "methods" (list "GET" "HEAD" "POST" "PUT" "PATCH" "DELETE") "path" (dict "type" "PathPrefix" "value" "/api/v1/management")) }}
+        {{- . | trim | nindent 8 }}
+        {{- end }}
 {{- end }}
 {{- if and .Values.envoy.formbricks.routes.v1Webhooks .Values.envoy.formbricks.policies.v1Webhooks }}
 ---
@@ -312,6 +315,9 @@ spec:
           limit:
             requests: 100
             unit: Minute
+        {{- with include "formbricks.envoy.sourceIpCeilingRules" (dict "context" $ "methods" (list "GET" "HEAD" "POST" "PUT" "PATCH" "DELETE") "path" (dict "type" "PathPrefix" "value" "/api/v1/webhooks")) }}
+        {{- . | trim | nindent 8 }}
+        {{- end }}
 {{- end }}
 {{- if and .Values.envoy.formbricks.routes.storage .Values.envoy.formbricks.policies.storage }}
 ---
@@ -342,5 +348,8 @@ spec:
           limit:
             requests: 5
             unit: Minute
+        {{- with include "formbricks.envoy.sourceIpCeilingRules" (dict "context" $ "methods" (list "DELETE") "path" (dict "type" "RegularExpression" "value" "^/storage/[^/]+/(public|private)/.+$")) }}
+        {{- . | trim | nindent 8 }}
+        {{- end }}
 {{- end }}
 {{- end }}

@@ -143,4 +143,69 @@ test "$(rate_limit_env --set envoy.enabled=true --set envoy.formbricks.policies.
 test "$(rate_limit_env --set envoy.enabled=true --set envoy.formbricks.policies.enabled=true \
   --set envoy.formbricks.policies.v2Client=false)" = 0
 
+# The per-key limits count the `x-api-key` value as sent, so a new value on every request is never limited
+# (ENG-8025). A rule per source IP sits beside them; `formbricks.envoy.sourceIpCeilingRules` says why it has the
+# shape checked here.
+# Prints "<cidr> <requests> <own-call|joint-call> <headers-off|headers-on> <path>" per such rule.
+source_ip_rules() {
+  local policy="$1"
+  shift
+  helm template qa "${chart_dir}" --set formbricks.webappUrl=https://qa.example.com \
+    --set envoy.enabled=true --set envoy.formbricks.policies.enabled=true \
+    --show-only templates/envoy-rate-limit-policies.yaml "$@" | awk -v policy="${policy}" '
+      function flush() {
+        if (cidr != "" && !header) {
+          print cidr, requests, (shared && cost ? "own-call" : "joint-call"), (quiet ? "headers-off" : "headers-on"), path
+        }
+        cidr = path = requests = ""; shared = cost = quiet = header = 0
+      }
+      /^---/ { flush(); selected = 0 }
+      /^  name: / { selected = ($2 ~ policy "-rate-limit$") }
+      !selected { next }
+      /- clientSelectors:/ { flush() }
+      /headers:/ { header = 1 }
+      /sourceCIDR:/ { in_cidr = 1 }
+      /path:/ { in_path = 1 }
+      $1 == "value:" && in_cidr { cidr = $2; in_cidr = 0; next }
+      $1 == "value:" && in_path { path = $2; in_path = 0 }
+      $1 == "requests:" { requests = $2 }
+      $1 == "shared:" && $2 == "true" { shared = 1 }
+      $1 == "cost:" { cost = 1 }
+      $1 == "xRateLimitHeaders:" && $2 == "\"Off\"" { quiet = 1 }
+      END { flush() }'
+}
+expect_source_ip_rules() {
+  local policy="$1" expected="$2" actual
+  shift 2
+  actual="$(source_ip_rules "${policy}" "$@")"
+  if [[ "${actual}" != "${expected}" ]]; then
+    printf 'Source-IP rules of %s: expected\n%s\ngot\n%s\n' "${policy}" "${expected}" "${actual}" >&2
+    exit 1
+  fi
+}
+expect_source_ip_rules v1-management $'0.0.0.0/0 1000 own-call headers-off /api/v1/management\n::/0 1000 own-call headers-off /api/v1/management'
+expect_source_ip_rules v1-webhooks $'0.0.0.0/0 1000 own-call headers-off /api/v1/webhooks\n::/0 1000 own-call headers-off /api/v1/webhooks'
+expect_source_ip_rules storage \
+  $'0.0.0.0/0 1000 own-call headers-off ^/storage/[^/]+/(public|private)/.+$\n::/0 1000 own-call headers-off ^/storage/[^/]+/(public|private)/.+$'
+
+# Operators can move the ceiling or remove it. A values file, unlike --set, hands Helm a float: 2500000 must not
+# print as 2.5e+06.
+printf 'envoy: {formbricks: {policies: {apiKeyRoutesPerIpPerMinute: 2500000}}}\n' > "${render_dir}/ceiling.yaml"
+expect_source_ip_rules v1-webhooks \
+  $'0.0.0.0/0 2500000 own-call headers-off /api/v1/webhooks\n::/0 2500000 own-call headers-off /api/v1/webhooks' \
+  -f "${render_dir}/ceiling.yaml"
+for policy in v1-management v1-webhooks storage; do
+  expect_source_ip_rules "${policy}" '' --set envoy.formbricks.policies.apiKeyRoutesPerIpPerMinute=0
+done
+# `null` stands for a value that is missing, as after `helm upgrade --reuse-values` from an older chart.
+for ceiling in null -1 1.5 many; do
+  if helm template qa "${chart_dir}" --set formbricks.webappUrl=https://qa.example.com \
+    --set envoy.enabled=true --set envoy.formbricks.policies.enabled=true \
+    --set envoy.formbricks.policies.apiKeyRoutesPerIpPerMinute="${ceiling}" > "${render_dir}/ceiling.log" 2>&1; then
+    echo "Expected the render to refuse apiKeyRoutesPerIpPerMinute=${ceiling}" >&2
+    exit 1
+  fi
+  grep -qF 'apiKeyRoutesPerIpPerMinute must be a whole number' "${render_dir}/ceiling.log"
+done
+
 echo "Envoy Gateway Helm validation passed"

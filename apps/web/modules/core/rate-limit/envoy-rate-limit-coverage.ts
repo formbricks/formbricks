@@ -40,7 +40,10 @@ const exactPath = (path: string) => (pathname: string) => pathname === path;
 const prefixedPath = (prefix: string) => (pathname: string) => matchesPrefixedPath(pathname, prefix);
 const patternPath = (pattern: RegExp) => (pathname: string) => pattern.test(pathname);
 
-/** The policies per auth type; a session-authenticated request is not rate limited by Envoy. */
+/**
+ * The policies per auth type. The limit per source IP on the API-key routes is left out: it is far above any
+ * caller's own limit, so it never replaces one. No other policy covers a session-authenticated request.
+ */
 const ENVOY_RATE_LIMIT_RULES: Record<TEnvoyRateLimitAuthType, TEnvoyRateLimitRule[]> = {
   none: [
     rule("POST", exactPath("/api/auth/callback/credentials")),
@@ -67,7 +70,7 @@ const ENVOY_RATE_LIMIT_RULES: Record<TEnvoyRateLimitAuthType, TEnvoyRateLimitRul
 /**
  * Mirrors the live Envoy rate-limit policy set by route and method.
  * Keep this matcher aligned with the Gateway policies when coverage changes. The API-key policies also
- * need an `x-api-key` header, which `isRequestRateLimitedByEnvoy` checks on the request.
+ * need the key in `x-api-key`, which `isRequestRateLimitedByEnvoy` checks on the request.
  */
 export const isRouteRateLimitedByEnvoy = ({
   pathname,

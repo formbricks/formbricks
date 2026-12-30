@@ -144,6 +144,12 @@ envoy:
       v1Management: true
       v1Webhooks: true
       storage: true
+      # Requests per minute from one source IP to each group of API-key routes: v1 management, v1 webhooks and
+      # storage deletes. The per-key limits count `x-api-key` as sent, before the app has checked it, so without
+      # this ceiling a caller who changes the value on every request is never limited.
+      # Integrations such as Zapier or Make send many customers' keys from one address: keep it well above the
+      # 100 a minute that one key gets. 0 removes the ceiling.
+      apiKeyRoutesPerIpPerMinute: 1000
 
 ##########################################################
 # Dedicated Redis for Envoy Rate Limiting

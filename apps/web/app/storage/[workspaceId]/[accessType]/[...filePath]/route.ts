@@ -224,8 +224,8 @@ export const DELETE = async (
       : responses.notAuthenticatedResponse();
   }
 
-  // Envoy limits an API-key DELETE when it carries `x-api-key` (envoy-rate-limit-coverage.ts); the app counts
-  // every other one, against the user or the key.
+  // Envoy limits an API-key DELETE when it counted the key (client-rate-limit.ts); the app counts every other
+  // one, against the user or the key.
   const auth = authResult.data;
   if (!isRequestRateLimitedByEnvoy(request, auth.authType)) {
     const rateLimited = await applyDeleteRateLimit(auth.authType === "apiKey" ? auth.apiKeyId : auth.userId);

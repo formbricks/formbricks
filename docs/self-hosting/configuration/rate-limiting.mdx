@@ -27,6 +27,7 @@ Starting with Formbricks v5, rate limiting is split across two layers:
 Rate limits are scoped by identifier, depending on the endpoint and enforcement layer:
 
 - IP hash (for unauthenticated/client-side routes and public actions)
+- Source IP (for all requests to the Envoy-managed API-key routes)
 - API key ID (for Envoy-managed and app-managed authenticated API calls)
 - User ID (for authenticated session-based calls)
 - Organization ID (for follow-up email dispatch and invitation budgets)
@@ -57,6 +58,9 @@ API-key `DELETE /storage/...` requests, and its client limits to the v1 client r
 Envoy identifies the API key by the `x-api-key` header. A key sent as `Authorization: Bearer` reaches no Envoy counter,
 so the application applies the same per-key limits to it even when `ENVOY_RATE_LIMITING_ENABLED=1` is set.
 
+Envoy counts `x-api-key` before the application has checked it, so a caller who sends a different value every time
+never reaches a per-key limit. From 6.4, the Helm chart also limits what one source IP can send to the API-key routes,
+whatever credentials the requests carry: see [Limit per source IP](#limit-per-source-ip).
 
 | **Route Group**                                                          | **Limit**    | **Window** | **Identifier** |
 | ------------------------------------------------------------------------ | ------------ | ---------- | -------------- |
@@ -77,9 +81,65 @@ so the application applies the same per-key limits to it even when `ENVOY_RATE_L
 | `POST /api/v2/client/[workspaceId]/storage`                            | 5 requests   | 1 minute   | IP hash        |
 | `DELETE /storage/[workspaceId]/public/[fileName]` (API key auth only)  | 5 requests   | 1 minute   | API key ID     |
 | `DELETE /storage/[workspaceId]/private/[fileName]` (API key auth only) | 5 requests   | 1 minute   | API key ID     |
+| All `/api/v1/management/*` requests                                    | 1000 requests | 1 minute  | Source IP      |
+| All `/api/v1/webhooks/*` requests                                      | 1000 requests | 1 minute  | Source IP      |
+| All `DELETE /storage/[workspaceId]/...` requests                       | 1000 requests | 1 minute  | Source IP      |
 
 Session-authenticated `/api/v1/management/*`, `/api/v1/management/me`, `/api/v1/management/storage`, and
-`DELETE /storage/...` requests are **not** covered by the current Envoy policies and remain app-enforced.
+`DELETE /storage/...` requests are **not** covered by the per-key Envoy limits. The application limits them per user,
+and Envoy counts them only toward the limit per source IP.
+
+### Limit per source IP
+
+One source IP can send 1000 requests a minute to each of the three route groups above: v1 management, v1 webhooks and
+storage deletes. The count includes requests with an invalid key, a Bearer token, a session or no credentials, and
+excludes `OPTIONS`. A request over it gets the gateway's `429`. The `x-ratelimit-*` response headers keep showing the
+budget of the API key, not this one.
+
+Integrations such as Zapier or Make send many customers' keys from the same addresses, and so does an office behind
+one NAT address. If yours send more than that, raise the limit in your Helm values:
+
+```yaml
+envoy:
+  formbricks:
+    policies:
+      apiKeyRoutesPerIpPerMinute: 5000
+```
+
+`0` removes it. Then nothing at the gateway limits a caller who changes the key on every request.
+
+#### Give Envoy the real client IP
+
+This limit and the other per-IP limits in the table are only as good as the client IP that Envoy sees. Envoy reads it
+from `X-Forwarded-For`, and `envoy.formbricks.clientTrafficPolicy` tells it which entry to trust. Count the proxies
+and load balancers in front of Envoy that add an entry to that header:
+
+| In front of Envoy | Helm value under `envoy.formbricks.clientTrafficPolicy` |
+| --- | --- |
+| Nothing that adds an entry | `enabled: false` |
+| One, such as an ingress controller | `numTrustedHops: 1` |
+| Two, such as a CDN and a load balancer | `numTrustedHops: 2` (the default) |
+
+If the number is too low, all clients are counted under the address of a proxy and share one limit. If it is too high,
+that happens too, and a caller can also choose the address it is counted under.
+
+To see the addresses Envoy uses, list the requests of the last hour that count toward the limit, per minute and
+address:
+
+```bash
+ns=formbricks   # your namespace
+kubectl logs -n "$ns" -c envoy --since=1h --tail=-1 \
+  -l gateway.envoyproxy.io/owning-gateway-name=formbricks-envoy-gateway |
+  jq -rR 'fromjson?
+    | select((."x-envoy-origin-path" // "") as $p
+        | ($p | test("^/api/v1/(management|webhooks)"))
+          or (.method == "DELETE" and ($p | startswith("/storage/"))))
+    | "\(.start_time[0:16]) \(.downstream_remote_address | sub(":[0-9]+$"; ""))"' |
+  sort | uniq -c | sort -rn | head
+```
+
+The first column is the number of requests, the last one the address. You should see the public addresses of your
+callers. If you see an address of your own proxy or load balancer instead, correct the setting above.
 
 ## App-Enforced Limits
 

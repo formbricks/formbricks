@@ -282,6 +282,20 @@ check_envoy() {
       if (( attempt > 11 )); then sleep 1; fi
     done
   fi
+  # An API key that changes on every request escapes the per-key limits, so only the limit per source IP, which the
+  # fixture sets to 20 a minute, can refuse these; the app answers an unknown key with 401. The byte that is not
+  # valid UTF-8 fails the rate-limit call of the per-key rules: the per-IP rules must have a call of their own.
+  local ip_limited=false
+  if [[ "$limited" == true ]]; then
+    for attempt in {1..60}; do
+      status="$(curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' \
+        --header "x-api-key: unknown-${attempt}"$'\xff' "http://127.0.0.1:${local_port}/api/v1/management/me" || true)"
+      if [[ "$status" == 429 ]]; then
+        ip_limited=true
+        break
+      fi
+    done
+  fi
   stop_port_forward
   if [[ "$success" != true ]]; then
     cat "${temp_dir}/port-forward.log" >&2
@@ -291,6 +305,10 @@ check_envoy() {
   if [[ "$limited" != true ]]; then
     printf 'Envoy never rate limited the token callback (last status %s): is the rate-limit backend reachable?\n' \
       "$status" >&2
+    return 1
+  fi
+  if [[ "$ip_limited" != true ]]; then
+    printf 'Envoy never limited one IP that sends a new API key every time (last status %s)\n' "$status" >&2
     return 1
   fi
 }

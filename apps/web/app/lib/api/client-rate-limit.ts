@@ -10,14 +10,22 @@ import {
   isRouteRateLimitedByEnvoy,
 } from "@/modules/core/rate-limit/envoy-rate-limit-coverage";
 
+/**
+ * Envoy keys its API-key limits on the raw `x-api-key` value. It has counted this key only when the key the app
+ * reads is that whole value: not when it came from `Authorization: Bearer`, nor when the app trimmed it, as
+ * Envoy counts a padded key on its own or, if the padding is not valid UTF-8, not at all.
+ */
+const isApiKeyCountedByEnvoy = (headers: NextRequest["headers"]): boolean => {
+  const apiKey = getApiKeyHeader(headers);
+  return apiKey !== null && apiKey === headers.get("x-api-key");
+};
+
 export const isRequestRateLimitedByEnvoy = (
   request: NextRequest,
   authType: TEnvoyRateLimitAuthType
 ): boolean =>
   ENVOY_RATE_LIMITING_ENABLED &&
-  // Envoy keys its API-key limits on `x-api-key` alone: a key the app read from `Authorization: Bearer`
-  // reached no Envoy counter, so the app counts it.
-  (authType !== "apiKey" || getApiKeyHeader(request.headers) !== null) &&
+  (authType !== "apiKey" || isApiKeyCountedByEnvoy(request.headers)) &&
   isRouteRateLimitedByEnvoy({
     pathname: request.nextUrl.pathname,
     method: request.method,

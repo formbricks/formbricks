@@ -61,5 +61,7 @@ envoy:
   formbricks:
     policies:
       enabled: true
+      # Low, so that the integration test reaches it within a few seconds.
+      apiKeyRoutesPerIpPerMinute: 20
 envoyRedis:
   enabled: true
