@@ -106,7 +106,8 @@ updates:
     open-pull-requests-limit: 15
     # The bundled PostgreSQL chart stays on 16.x (ENG-8617): 16.7.27 is the last 16.x release, the next one
     # published is 18.x, and Bitnami has no public source or changelog for it. Moving to 18.x means diffing
-    # the tarball and auditing its changed defaults, so majors are held back here.
+    # the tarball and auditing its changed defaults, so majors are held back here. No 16.x releases are
+    # expected, so Dependabot stays silent for this chart: revisit it by hand if it needs a fix.
     ignore:
       - dependency-name: postgresql
         update-types:
