@@ -193,7 +193,7 @@ describe("getResponseFilterValues (real Postgres)", () => {
       { meta: { url: "https://app.test/other#only-hash" } },
       { meta: { url: "https://user:hunter2@creds.test/path" } },
       // A raw "@" in the password: the credentials still end at the last "@" before the host.
-      { meta: { url: "https://user:pa@ss@creds2.test/x" } },
+      { meta: { url: "https://user:pa@ss@other-creds.test/x" } },
       { meta: { pageReferrer: "https://ref.test/landing?email=a@x.test" } },
     ]);
 
@@ -202,8 +202,9 @@ describe("getResponseFilterValues (real Postgres)", () => {
       values: [
         "https://app.test/other",
         "https://app.test/s/abc",
-        "https://creds2.test/x",
+        // Hosts that sort the same under any collation.
         "https://creds.test/path",
+        "https://other-creds.test/x",
       ],
       hasMore: false,
     });

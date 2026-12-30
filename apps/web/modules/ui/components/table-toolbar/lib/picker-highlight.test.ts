@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { highlightedItem } from "./picker-highlight";
+import { highlightCandidates, highlightedItem, isFreshList } from "./picker-highlight";
 
 const typed = (leads: boolean, offered = true) => ({ item: "typed:app", leads, offered });
 const options = ["option:https://app.test/pricing", "option:https://app.test/signup"];
@@ -39,5 +39,33 @@ describe("highlightedItem", () => {
       "option:https://app.test/signup"
     );
     expect(highlightedItem({ moved, needle: "appl", typed: typed(true), options })).toBe("typed:app");
+  });
+});
+
+describe("highlightCandidates", () => {
+  const listed = ["https://app.test/pricing", "https://app.test/signup"];
+
+  test("the search's results, as cmdk item values, without the unavailable ones", () => {
+    expect(
+      highlightCandidates({ listed, isUnavailable: (value) => value.endsWith("pricing"), fresh: true })
+    ).toEqual(["option:https://app.test/signup"]);
+  });
+
+  test("none while the list still holds an earlier search's results", () => {
+    expect(highlightCandidates({ listed, isUnavailable: () => false, fresh: false })).toEqual([]);
+  });
+});
+
+describe("isFreshList", () => {
+  const caughtUp = { loads: true, needle: "app", searched: "app", previousShown: false };
+
+  test("fixed options always answer the search", () => {
+    expect(isFreshList({ ...caughtUp, loads: false, searched: "", previousShown: true })).toBe(true);
+  });
+
+  test("loaded results answer it once the debounced search caught up and they are its own", () => {
+    expect(isFreshList(caughtUp)).toBe(true);
+    expect(isFreshList({ ...caughtUp, searched: "ap" })).toBe(false);
+    expect(isFreshList({ ...caughtUp, previousShown: true })).toBe(false);
   });
 });

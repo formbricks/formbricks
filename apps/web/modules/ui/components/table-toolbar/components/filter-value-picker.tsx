@@ -17,7 +17,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components
 import { isUnavailableValue, useAvailableValues } from "../hooks/use-available-values";
 import { useLabelledProperty } from "../hooks/use-value-labels";
 import { getFilterValuesQuery } from "../lib/filter-values-query";
-import { type TMovedHighlight, type TTypedItem, highlightedItem } from "../lib/picker-highlight";
+import {
+  type TMovedHighlight,
+  type TTypedItem,
+  highlightCandidates,
+  highlightedItem,
+  isFreshList,
+  optionItemValue,
+} from "../lib/picker-highlight";
 import type { TFilterOption, TFilterProperty } from "../lib/types";
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -94,24 +101,6 @@ type TPickSeveral = {
   onChange: (values: string[]) => void;
 };
 
-/**
- * The value of an Advanced filter rule, picked from the property's values: its fixed `options`, or the
- * values `loadOptions` looks up one search at a time. A property whose values are free (a string or a
- * number) also takes what is typed, offered as the list's first row; an enum takes only a listed value.
- * With `multiple`, each pick ticks or unticks a value and the list stays open, and the values already
- * ticked stay listed whatever the search returns, so they can be unticked. A property that says which of
- * its values occur (`availableValues`) lists the others greyed, not to be picked.
- */
-/** The cmdk item value of a listed option. */
-const optionItemValue = (value: string) => `option:${value}`;
-
-/** The cmdk item values of the options that can be picked, in list order. */
-const optionItemValues = (
-  shown: readonly TFilterOption[],
-  isUnavailable: (value: string) => boolean
-): string[] =>
-  shown.filter((option) => !isUnavailable(option.value)).map((option) => optionItemValue(option.value));
-
 /** The highlighted item, moved by a keystroke as `highlightedItem` says and by the arrow keys and pointer. */
 const useHighlightedItem = (needle: string, typed: TTypedItem, options: readonly string[]) => {
   const [moved, setMoved] = useState<TMovedHighlight>({ value: "", needle: "" });
@@ -121,6 +110,14 @@ const useHighlightedItem = (needle: string, typed: TTypedItem, options: readonly
   };
 };
 
+/**
+ * The value of an Advanced filter rule, picked from the property's values: its fixed `options`, or the
+ * values `loadOptions` looks up one search at a time. A property whose values are free (a string or a
+ * number) also takes what is typed, offered as the list's first row; an enum takes only a listed value.
+ * With `multiple`, each pick ticks or unticks a value and the list stays open, and the values already
+ * ticked stay listed whatever the search returns, so they can be unticked. A property that says which of
+ * its values occur (`availableValues`) lists the others greyed, not to be picked.
+ */
 export const FilterValuePicker = ({
   id,
   property,
@@ -173,7 +170,16 @@ export const FilterValuePicker = ({
   const highlight = useHighlightedItem(
     needle,
     { item: typedItemValue, leads: typedLeads, offered: typedIsNew },
-    optionItemValues(shown, (value) => isUnavailableValue(available, value, selected))
+    highlightCandidates({
+      listed: listed.map((option) => option.value),
+      isUnavailable: (value) => isUnavailableValue(available, value, selected),
+      fresh: isFreshList({
+        loads: Boolean(loadOptions),
+        needle,
+        searched: debouncedSearch,
+        previousShown: loaded.isPlaceholderData,
+      }),
+    })
   );
   const isLoading = Boolean(loadOptions) && loaded.isLoading;
   const isSearching = Boolean(loadOptions) && (loaded.isFetching || needle !== debouncedSearch);
