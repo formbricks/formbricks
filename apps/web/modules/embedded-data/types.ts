@@ -3,13 +3,16 @@ import type { Prisma } from "@formbricks/database/prisma";
 import {
   EMBEDDED_DATA_DEFAULT_VALUE_MAX_LENGTH,
   EMBEDDED_DATA_NAME_MAX_LENGTH,
+  NULL_BYTE_MESSAGE,
   type TEmbeddedData,
   ZEmbeddedDataDefaultValue,
   ZEmbeddedDataSource,
   ZEmbeddedDataType,
+  hasNoNullByte,
 } from "@formbricks/types/embedded-data";
 import { InvalidInputError, OperationNotAllowedError } from "@formbricks/types/errors";
 import { ZSurveyStatus } from "@formbricks/types/surveys/types";
+import { EMBEDDED_DATA_LIBRARY_MAX_FIELDS } from "./limits";
 
 /**
  * A shared (library) Embedded Data field: the same row as a local one, narrowed to the half of the
@@ -42,6 +45,12 @@ export type TEmbeddedDataUsage = {
   surveys: TEmbeddedDataUsageItem[];
   hiddenSurveyCount: number;
 };
+
+/**
+ * A library row with its usage in one read: the first few surveys the reader may see by name, how many
+ * link it in all, and how many of those the reader may not see.
+ */
+export type TSharedEmbeddedDataWithUsage = TSharedEmbeddedDataListItem & TEmbeddedDataUsage;
 
 /** Every survey linking the field, seen or not. */
 export const getEmbeddedDataUsageTotal = (usage: TEmbeddedDataUsage): number =>
@@ -77,13 +86,25 @@ const DEFAULT_VALUE_MAX = EMBEDDED_DATA_DEFAULT_VALUE_MAX_LENGTH;
 const ZCappedDefaultValue = ZEmbeddedDataDefaultValue.refine(
   (value) => typeof value !== "string" || value.length <= DEFAULT_VALUE_MAX,
   `A default value may be at most ${String(DEFAULT_VALUE_MAX)} characters`
+).refine(
+  (value) => typeof value !== "string" || hasNoNullByte(value),
+  `A default value ${NULL_BYTE_MESSAGE}`
 );
+
+const ZDescription = z
+  .string()
+  .max(DESCRIPTION_MAX)
+  .refine(hasNoNullByte, `Description ${NULL_BYTE_MESSAGE}`)
+  .nullish();
+
+/** A library key as a caller sends it. Its charset and the reserved names are the row schema's. */
+const ZLibraryKey = z.string().refine(hasNoNullByte, `Key ${NULL_BYTE_MESSAGE}`);
 
 export const ZCreateSharedEmbeddedDataInput = z
   .object({
-    key: z.string(),
+    key: ZLibraryKey,
     name: z.string().max(NAME_MAX),
-    description: z.string().max(DESCRIPTION_MAX).nullish(),
+    description: ZDescription,
     source: ZEmbeddedDataSource,
     dataType: ZEmbeddedDataType.optional(),
     defaultValue: ZCappedDefaultValue.optional(),
@@ -104,7 +125,7 @@ export type TCreateSharedEmbeddedDataInput = z.infer<typeof ZCreateSharedEmbedde
 export const ZUpdateSharedEmbeddedDataInput = z
   .object({
     name: z.string().max(NAME_MAX).optional(),
-    description: z.string().max(DESCRIPTION_MAX).nullish(),
+    description: ZDescription,
     dataType: ZEmbeddedDataType.optional(),
     defaultValue: ZCappedDefaultValue.optional(),
     locked: z.boolean().optional(),
@@ -116,8 +137,8 @@ export type TUpdateSharedEmbeddedDataInput = z.infer<typeof ZUpdateSharedEmbedde
 /** Promoting a local field only needs the library name it will be filed under. */
 export const ZPromoteEmbeddedDataInput = z
   .object({
-    key: z.string(),
-    description: z.string().max(DESCRIPTION_MAX).nullish(),
+    key: ZLibraryKey,
+    description: ZDescription,
   })
   .strict();
 
@@ -159,3 +180,39 @@ export class EmbeddedDataInUseError extends OperationNotAllowedError {
     this.usage = usage;
   }
 }
+
+/**
+ * A create or promote refused because the workspace's library is at its cap. Subclasses
+ * `InvalidInputError` for the same reason as {@link EmbeddedDataKeyConflictError}.
+ */
+export class EmbeddedDataLibraryFullError extends InvalidInputError {
+  constructor() {
+    super(`A workspace's library can hold at most ${String(EMBEDDED_DATA_LIBRARY_MAX_FIELDS)} fields`);
+  }
+}
+
+/** One thing a bulk create refuses in the request, on the field at `index`. */
+export type TBulkCreateIssue = {
+  index: number;
+  /** The property it is about. */
+  field: string;
+  message: string;
+  code?: "duplicate_identifier";
+};
+
+/**
+ * What became of one field of a bulk create: `created`, or already in the library under its key with the
+ * same definition (`unchanged`) or another one (`conflict`). `field` is the stored row in every case.
+ */
+export type TBulkCreateRow = {
+  status: "created" | "unchanged" | "conflict";
+  field: TSharedEmbeddedData;
+};
+
+/** A bulk create: one row per requested field, in order, or every issue and nothing written. */
+export type TBulkCreateResult =
+  | { ok: true; rows: TBulkCreateRow[] }
+  | { ok: false; issues: TBulkCreateIssue[] };
+
+/** The field a survey keeps under one storage key, as far as promoting it needs to know. */
+export type TSurveyEmbeddedField = { id: string; libraryKey: string | null };

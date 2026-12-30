@@ -8,6 +8,7 @@ import { POST as CREATE } from "../route";
 
 const mocks = vi.hoisted(() => ({
   assertCan: vi.fn(),
+  can: vi.fn(),
   getSession: vi.fn(),
   resolveWorkspace: vi.fn(),
   getOrganizationId: vi.fn(),
@@ -17,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   library: {
     getSharedEmbeddedData: vi.fn(),
     getEmbeddedDataUsage: vi.fn(),
+    getSharedEmbeddedDataWithUsage: vi.fn(),
+    getSurveyEmbeddedField: vi.fn(),
     getEmbeddedDataWorkspaceId: vi.fn(),
     getSharedEmbeddedDataById: vi.fn(),
     getLocalEmbeddedDataById: vi.fn(),
@@ -27,7 +30,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: vi.fn() }));
+vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: mocks.can }));
 vi.mock("@/app/api/v3/lib/workspace-context", () => ({ resolveV3WorkspaceContext: mocks.resolveWorkspace }));
 vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromWorkspaceId: mocks.getOrganizationId }));
 vi.mock("@/modules/embedded-data/lib/library", () => mocks.library);
@@ -109,6 +112,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
+  mocks.can.mockResolvedValue(true);
   mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
     Promise.resolve({
       workspaceId,

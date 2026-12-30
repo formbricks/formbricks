@@ -1,5 +1,6 @@
 import "server-only";
-import { InvalidInputError, OperationNotAllowedError } from "@formbricks/types/errors";
+import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { requireSurveyActionAccess } from "@/app/api/internal/lib/survey-access";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { getV3AuthorizationActor, requireSessionWorkspaceAccess } from "@/app/api/v3/lib/auth";
@@ -11,6 +12,7 @@ import {
   problemConflict,
   problemForbidden,
   problemServiceUnavailable,
+  problemUnprocessableContent,
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
@@ -25,25 +27,38 @@ import {
   getLocalEmbeddedDataById,
   getSharedEmbeddedData,
   getSharedEmbeddedDataById,
+  getSharedEmbeddedDataWithUsage,
+  getSurveyEmbeddedField,
   promoteEmbeddedDataToShared,
   updateSharedEmbeddedData,
 } from "@/modules/embedded-data/lib/library";
+import { bulkCreateSharedEmbeddedData } from "@/modules/embedded-data/lib/library-bulk-create";
+import { EMBEDDED_DATA_BULK_CREATE_MAX_FIELDS } from "@/modules/embedded-data/limits";
 import {
   EmbeddedDataInUseError,
   EmbeddedDataKeyConflictError,
+  EmbeddedDataLibraryFullError,
   type TResolveVisibleSurveyWhere,
-  type TSharedEmbeddedData,
 } from "@/modules/embedded-data/types";
-import type { TEmbeddedDataCreateBody, TEmbeddedDataPromoteBody, TEmbeddedDataUpdateBody } from "../schemas";
+import type {
+  TEmbeddedDataBulkCreateBody,
+  TEmbeddedDataCreateBody,
+  TEmbeddedDataPromoteBody,
+  TEmbeddedDataUpdateBody,
+} from "../schemas";
 import {
   type TEmbeddedDataConflictDetails,
   type TEmbeddedDataListItemResource,
   serializeEmbeddedData,
+  serializeEmbeddedDataBulkCreate,
   serializeEmbeddedDataListItem,
+  serializeEmbeddedDataWithUsage,
 } from "../serializers";
 
 /**
- * The shared Embedded Data library, for the manager page and the survey editor.
+ * The shared Embedded Data library, for the manager page, the survey editor and the MCP tools
+ * (`modules/mcp/tools/embedded-data.ts`). The MCP tools' inputs and results are a published contract even
+ * though the HTTP routes are internal, so a change to what an operation answers changes those tools too.
  *
  * Thin on purpose: every invariant lives in the library service, and these operations only add what a
  * service call cannot do for itself — authorize the caller against the right workspace, bound the write
@@ -108,10 +123,12 @@ async function authorizeField(
  * they collided with in `details` (see `TEmbeddedDataConflictDetails`), and record no audit event:
  * nothing was written. The service's other messages are written for the author and pass through.
  */
-async function runWrite(
+async function runWrite<TResult extends object>(
   context: TRequestContext,
-  write: () => Promise<TSharedEmbeddedData>
-): Promise<Response | TSharedEmbeddedData> {
+  write: () => Promise<TResult>,
+  /** The input a full library's refusal names. */
+  limitParam: "key" | "fields" = "key"
+): Promise<Response | TResult> {
   const { requestId, instance, auditLog } = context;
   const conflict = (detail: string, details: TEmbeddedDataConflictDetails) => {
     skipV3AuditLog(auditLog);
@@ -128,9 +145,18 @@ async function runWrite(
     if (error instanceof EmbeddedDataInUseError) {
       return conflict(error.message, { reason: "in_use", usage: error.usage });
     }
+    if (error instanceof EmbeddedDataLibraryFullError) {
+      return problemUnprocessableContent(requestId, error.message, {
+        invalid_params: [{ name: limitParam, reason: error.message, code: "limit_exceeded" }],
+        instance,
+      });
+    }
     if (error instanceof InvalidInputError) {
       return problemBadRequest(requestId, error.message, { instance });
     }
+    // The id names a row of the other kind (a survey's own field where a library one is needed, or the
+    // reverse), or the row went away after the access check: answered like an id that doesn't exist.
+    if (error instanceof ResourceNotFoundError) return problemForbidden(requestId, undefined, instance);
     // The library's only other refusal: writes wait while an online upgrade is in progress.
     if (error instanceof OperationNotAllowedError) {
       return problemServiceUnavailable(requestId, error.message, instance);
@@ -156,6 +182,23 @@ export async function listEmbeddedDataOperation({
   return successResponse(await listEmbeddedDataForWorkspace(access.workspaceId), {
     requestId: context.requestId,
   });
+}
+
+/**
+ * The library with each field's usage, for `list_embedded_data_fields`: the app reads the list and one
+ * field's usage apart, an agent would need a call per field. Surveys the caller may not see are counted,
+ * never named (ENG-6811).
+ */
+export async function listEmbeddedDataWithUsageOperation({
+  workspaceId,
+  ...context
+}: TRequestContext & { workspaceId: string }): Promise<Response> {
+  const access = await authorizeWorkspace(context, workspaceId, "read");
+  if (access instanceof Response) return access;
+  const userId = getV3AuthorizationActor(context.authentication)?.id ?? "";
+  const visibleSurveyWhere = await getUserVisibleSurveyWhere(userId, access.organizationId);
+  const fields = await getSharedEmbeddedDataWithUsage(access.workspaceId, visibleSurveyWhere);
+  return successResponse(fields.map(serializeEmbeddedDataWithUsage), { requestId: context.requestId });
 }
 
 /** `POST /api/internal/embedded-data?workspaceId=`: add a field to the library. */
@@ -185,6 +228,71 @@ export async function createEmbeddedDataOperation({
   return createdResponse(serializeEmbeddedData(result), {
     requestId: context.requestId,
     location: `${EMBEDDED_DATA_BASE_PATH}/${result.id}`,
+  });
+}
+
+/**
+ * Add several fields to the library in one call, for `create_embedded_data_fields`. A request with any
+ * invalid field is a 422 naming every one, and writes nothing. A key the library already has is reported on
+ * its row and never overwritten, so the call can be repeated. Charged to the write budget and audited once,
+ * with the fields it created; a call that created none records no event.
+ */
+export async function bulkCreateEmbeddedDataOperation({
+  workspaceId,
+  body,
+  ...context
+}: TRequestContext & { workspaceId: string; body: TEmbeddedDataBulkCreateBody }): Promise<Response> {
+  const { requestId, instance, auditLog } = context;
+  const access = await authorizeWorkspace(context, workspaceId, "readWrite");
+  if (access instanceof Response) return access;
+  if (auditLog) auditLog.organizationId = access.organizationId;
+  const limited = await applyRateLimitOrRespond(
+    rateLimitConfigs.actions.stateMutation,
+    access.workspaceId,
+    context
+  );
+  if (limited) return limited;
+
+  if (body.fields.length > EMBEDDED_DATA_BULK_CREATE_MAX_FIELDS) {
+    return problemUnprocessableContent(requestId, "Too many fields in one request", {
+      invalid_params: [
+        {
+          name: "fields",
+          reason: `At most ${EMBEDDED_DATA_BULK_CREATE_MAX_FIELDS} fields; send the rest in another request`,
+          code: "limit_exceeded",
+        },
+      ],
+      instance,
+    });
+  }
+
+  const result = await runWrite(
+    context,
+    () => bulkCreateSharedEmbeddedData(access.workspaceId, body.fields),
+    "fields"
+  );
+  if (result instanceof Response) return result;
+  if (!result.ok) {
+    return problemUnprocessableContent(requestId, "Some fields are invalid; nothing was created", {
+      invalid_params: result.issues.map(({ index, field, message, code }) => ({
+        name: `fields.${index}.${field}`,
+        reason: message,
+        ...(code ? { code } : {}),
+      })),
+      instance,
+    });
+  }
+
+  const created = result.rows.filter(({ status }) => status === "created").map(({ field }) => field);
+  if (created.length === 0) {
+    skipV3AuditLog(auditLog);
+  } else if (auditLog) {
+    if (created.length === 1) auditLog.targetId = created[0].id;
+    auditLog.newObject = { workspaceId: access.workspaceId, fields: created };
+  }
+  return successResponse(serializeEmbeddedDataBulkCreate(result.rows), {
+    requestId,
+    status: created.length > 0 ? 201 : 200,
   });
 }
 
@@ -272,18 +380,24 @@ export async function promoteEmbeddedDataOperation({
 }: TRequestContext & { embeddedDataId: string; body: TEmbeddedDataPromoteBody }): Promise<Response> {
   const access = await authorizeField(context, embeddedDataId, "readWrite");
   if (access instanceof Response) return access;
-  const limited = await applyRateLimitOrRespond(
-    rateLimitConfigs.actions.stateMutation,
-    access.workspaceId,
-    context
-  );
+  return promoteField(context, embeddedDataId, access.workspaceId, body);
+}
+
+/** The promote itself, once the caller is authorized: charged, audited and answered the same either way in. */
+async function promoteField(
+  context: TRequestContext,
+  embeddedDataId: string,
+  workspaceId: string,
+  body: TEmbeddedDataPromoteBody
+): Promise<Response> {
+  const limited = await applyRateLimitOrRespond(rateLimitConfigs.actions.stateMutation, workspaceId, context);
   if (limited) return limited;
 
   // Read before the write, and local-scoped: once promote lands the row is shared, so this is the last
   // moment the "before" side exists to be read at all.
-  const before = await getLocalEmbeddedDataById(embeddedDataId, access.workspaceId);
+  const before = await getLocalEmbeddedDataById(embeddedDataId, workspaceId);
   const result = await runWrite(context, () =>
-    promoteEmbeddedDataToShared(embeddedDataId, access.workspaceId, body)
+    promoteEmbeddedDataToShared(embeddedDataId, workspaceId, body)
   );
   if (result instanceof Response) return result;
 
@@ -292,4 +406,52 @@ export async function promoteEmbeddedDataOperation({
     context.auditLog.newObject = result;
   }
   return successResponse(serializeEmbeddedData(result), { requestId: context.requestId });
+}
+
+/**
+ * Promote the field a survey keeps under a storage key, for `promote_survey_embedded_field`: a survey read
+ * gives an agent storage keys, never row ids. Needs write on the survey as well as on its workspace, since
+ * the field stops being the survey's own. An unknown survey and one the caller may not change get the same
+ * 403.
+ */
+export async function promoteSurveyEmbeddedFieldOperation({
+  surveyId,
+  storageKey,
+  body,
+  ...context
+}: TRequestContext & {
+  surveyId: string;
+  storageKey: string;
+  body: TEmbeddedDataPromoteBody;
+}): Promise<Response> {
+  const { requestId, instance, auditLog } = context;
+  const surveyAccess = await requireSurveyActionAccess({ ...context, surveyId, action: "survey.write" });
+  if (surveyAccess instanceof Response) return surveyAccess;
+  const survey = await getSurveyEmbeddedField(surveyId, storageKey);
+  if (!survey) return problemForbidden(requestId, undefined, instance);
+  const access = await authorizeWorkspace(context, survey.workspaceId, "readWrite");
+  if (access instanceof Response) return access;
+  if (auditLog) auditLog.organizationId = access.organizationId;
+
+  const { field } = survey;
+  if (!field) {
+    return problemUnprocessableContent(requestId, "The survey has no Embedded Data field under this key", {
+      invalid_params: [
+        {
+          name: "storageKey",
+          reason: "Not the storageKey of one of the survey's embeddedFields",
+          code: "dangling_reference",
+        },
+      ],
+      instance,
+    });
+  }
+  if (auditLog) auditLog.targetId = field.id;
+  if (field.libraryKey !== null) {
+    skipV3AuditLog(auditLog);
+    return problemConflict(requestId, "This field is already in the workspace's library", instance, {
+      details: { reason: "already_shared", existingId: field.id, key: field.libraryKey },
+    });
+  }
+  return promoteField(context, field.id, access.workspaceId, body);
 }

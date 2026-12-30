@@ -101,7 +101,9 @@ describe("promoteEmbeddedDataToShared", () => {
         dataType: "number",
       } as never);
       vi.mocked(prisma.surveyEmbeddedData.findFirst).mockResolvedValue(null);
-      vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([{ storageKey: "Plan" }] as never);
+      vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([
+        { embeddedDataId: "clff9999567890123456789012", storageKey: "Plan" },
+      ] as never);
       vi.mocked(prisma.survey.findFirst).mockResolvedValue({
         blocks: [{ id: "clbk1234567890123456789012", elements: [{ id: "satisfaction" }] }],
         endings: [{ id: "clnd1234567890123456789012" }],
@@ -124,6 +126,34 @@ describe("promoteEmbeddedDataToShared", () => {
       await expect(promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "score" })).resolves.toEqual(
         sharedRow
       );
+    });
+  });
+
+  // A number or string field is a legacy variable, whose id is its storage key and whose name is its
+  // library key: equal, the survey fails v3's own duplicate check. Dates and true/false are not variables.
+  describe("a computed field promoted under its own storage key", () => {
+    const promoteOwnKey = (dataType: string) => {
+      vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue({
+        ...localRow,
+        source: "computed",
+        dataType,
+      } as never);
+      vi.mocked(prisma.surveyEmbeddedData.findFirst).mockResolvedValue(null);
+      vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([
+        { embeddedDataId: fieldId, storageKey: "Score" },
+      ] as never);
+      vi.mocked(prisma.survey.findFirst).mockResolvedValue({ blocks: [], endings: [] } as never);
+      vi.mocked(prisma.embeddedData.update).mockResolvedValue(sharedRow);
+      return promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "score" });
+    };
+
+    test.each(["number", "string"])("is refused for a %s", async (dataType) => {
+      await expect(promoteOwnKey(dataType)).rejects.toThrow("Key matches this field's own storage key");
+      expect(prisma.embeddedData.update).not.toHaveBeenCalled();
+    });
+
+    test.each(["date", "boolean"])("is allowed for a %s", async (dataType) => {
+      await expect(promoteOwnKey(dataType)).resolves.toEqual(sharedRow);
     });
   });
 

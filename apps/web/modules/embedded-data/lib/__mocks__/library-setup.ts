@@ -5,16 +5,20 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 vi.mock("server-only", () => ({}));
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $transaction: vi.fn(),
+    $executeRaw: vi.fn(),
     embeddedData: {
       findMany: vi.fn(),
+      count: vi.fn(),
+      createManyAndReturn: vi.fn(),
       findFirst: vi.fn(),
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
     },
-    surveyEmbeddedData: { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn() },
-    survey: { findFirst: vi.fn() },
+    surveyEmbeddedData: { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
+    survey: { findFirst: vi.fn(), findUnique: vi.fn() },
     response: { findFirst: vi.fn() },
   },
 }));
@@ -54,6 +58,10 @@ export const uniqueViolation = () =>
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // The transaction's client is the same mock, so a test asserts one `embeddedData` whichever wrote.
+  vi.mocked(prisma.$transaction).mockImplementation(((run: (tx: typeof prisma) => unknown) =>
+    run(prisma)) as never);
+  vi.mocked(prisma.embeddedData.count).mockResolvedValue(0);
   vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([]);
   vi.mocked(prisma.surveyEmbeddedData.count).mockResolvedValue(0);
   resolveVisibleSurveyWhere.mockResolvedValue(visibleSurveyWhere);
