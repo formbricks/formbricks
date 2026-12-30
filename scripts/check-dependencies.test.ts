@@ -102,11 +102,32 @@ describe("isNewDependencyBoxTicked", () => {
   });
 
   test("ignores a ticked example inside an HTML comment", () => {
-    expect(isNewDependencyBoxTicked("<!-- - [x] This PR adds a production dependency -->")).toBe(false);
+    expect(
+      isNewDependencyBoxTicked("## Merge danger\n\n<!-- - [x] This PR adds a production dependency -->")
+    ).toBe(false);
   });
 
   test("accepts an uppercase mark, markdown emphasis and an appended clause", () => {
-    expect(isNewDependencyBoxTicked("* [X] **This PR adds a production dependency** (sharp)")).toBe(true);
+    expect(
+      isNewDependencyBoxTicked("## Merge danger\n\n* [X] **This PR adds a production dependency** (sharp)")
+    ).toBe(true);
+  });
+
+  test("ignores a ticked box outside the Merge danger section", () => {
+    expect(isNewDependencyBoxTicked("## Testing\n\n- [x] This PR adds a production dependency")).toBe(false);
+    expect(
+      isNewDependencyBoxTicked(
+        "## Merge danger\n\n- [ ] This PR adds a production dependency\n\n## Notes\n\n- [x] This PR adds a production dependency"
+      )
+    ).toBe(false);
+  });
+
+  test("reads the first matching box in the section, as label sync does", () => {
+    expect(
+      isNewDependencyBoxTicked(
+        "## Merge danger\n\n- [ ] This PR adds a production dependency\n- [x] This PR adds a production dependency"
+      )
+    ).toBe(false);
   });
 });
 
@@ -126,6 +147,15 @@ describe("checkPullRequest", () => {
   test("passes when the list gains an entry and the box is ticked", () => {
     expect(checkPullRequest({ baseAllowlist: allowlist, headAllowlist: grown, body: tickedBody })).toEqual(
       []
+    );
+  });
+
+  test("counts an entry moved to another package as added", () => {
+    const moved = {
+      packages: { "apps/web": allowlist.packages["apps/web"], "packages/cache": { pino: "Structured logs" } },
+    };
+    expect(checkPullRequest({ baseAllowlist: allowlist, headAllowlist: moved, body: "" })[0]).toContain(
+      "packages/cache: pino"
     );
   });
 

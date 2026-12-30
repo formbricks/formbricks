@@ -10,7 +10,7 @@
 //                                              "This PR adds a production dependency". Reads BASE_SHA and
 //                                              PR_BODY from the environment.
 import { execFileSync, spawnSync } from "node:child_process";
-import { globSync, readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -78,17 +78,27 @@ export const findAddedEntries = (baseAllowlist, headAllowlist) => {
 const CHECKBOX_LINE = /^[ \t]*[-*+][ \t]+\[([ xX])\][ \t]*(.*)$/gm;
 const NEW_DEPENDENCY_DECLARATION = /^this pr adds a production dependency/i;
 
+/** The text under "## Merge danger", up to the next H2, read the way pr-label-sync.yml reads it. */
+const mergeDangerSection = (body) => {
+  const match = /^##\s+Merge danger\s*$/im.exec(body);
+  if (!match) return "";
+  const after = body.slice(match.index + match[0].length);
+  const nextH2 = after.search(/^##\s/m);
+  return nextH2 === -1 ? after : after.slice(0, nextH2);
+};
+
 /**
- * Whether the PR body ticks "This PR adds a production dependency". Matches the checkbox by its text,
- * the way .github/workflows/pr-label-sync.yml does, so the `new-dependency` label and this check agree.
- * HTML comments are template guidance, never an answer.
+ * Whether the PR body ticks "This PR adds a production dependency" under "## Merge danger". Reads the
+ * first matching box in that section only, as .github/workflows/pr-label-sync.yml does, so the check
+ * passes exactly when the `new-dependency` label is set. HTML comments are template guidance, never an
+ * answer.
  */
 export const isNewDependencyBoxTicked = (body) => {
   const visible = (body ?? "").replace(/<!--[\s\S]*?-->/g, "");
-  return [...visible.matchAll(CHECKBOX_LINE)].some(
-    ([, mark, text]) =>
-      mark.toLowerCase() === "x" && NEW_DEPENDENCY_DECLARATION.test(text.replace(/[*_`]/g, "").trim())
+  const box = [...mergeDangerSection(visible).matchAll(CHECKBOX_LINE)].find(([, , text]) =>
+    NEW_DEPENDENCY_DECLARATION.test(text.replace(/[*_`]/g, "").trim())
   );
+  return box?.[1].toLowerCase() === "x";
 };
 
 /** The pull-request rule: a grown allowlist needs the ticked box. Returns the messages to fail with. */
@@ -106,8 +116,22 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** The `packages:` globs of pnpm-workspace.yaml, read without a YAML parser so the check needs no install. */
 const readWorkspaceGlobs = () => {
   const workspace = readFileSync(join(repoRoot, "pnpm-workspace.yaml"), "utf8");
-  const block = /^packages:\n((?:[ \t]+-.*\n)+)/m.exec(workspace)?.[1] ?? "";
-  return [...block.matchAll(/-\s*["']?([^"'\n]+)["']?/g)].map(([, glob]) => glob.trim());
+  // The `packages:` list: indented lines after the key, skipping blank and comment lines, up to the
+  // next top-level key.
+  const lines = workspace
+    .slice(workspace.search(/^packages:/m))
+    .split("\n")
+    .slice(1);
+  const end = lines.findIndex((line) => /^\S/.test(line) && !line.startsWith("#"));
+  return (end === -1 ? lines : lines.slice(0, end))
+    .map((line) => line.replace(/#.*/, "").trim())
+    .filter((line) => line.startsWith("-"))
+    .map((line) =>
+      line
+        .slice(1)
+        .trim()
+        .replace(/^["']|["']$/g, "")
+    );
 };
 
 const readManifests = () =>
@@ -162,7 +186,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(0);
   }
 
-  const violations = checkAllowlist(collectProductionDependencies(readManifests()), headAllowlist);
+  const violations = [
+    ...checkAllowlist(collectProductionDependencies(readManifests()), headAllowlist),
+    ...Object.keys(headAllowlist.vendored ?? {})
+      .filter((path) => !existsSync(join(repoRoot, path)))
+      .map(
+        (path) =>
+          `${path} is listed under "vendored" in ${ALLOWLIST_FILE} but does not exist. Update the entry.`
+      ),
+  ];
   if (violations.length > 0) {
     fail([
       ...violations,

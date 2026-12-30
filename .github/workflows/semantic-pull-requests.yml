@@ -114,4 +114,4 @@ jobs:
         if: steps.dependency-diff.outputs.artifact-path != ''
         env:
           ARTIFACT_PATH: ${{ steps.dependency-diff.outputs.artifact-path }}
-        run: node -e 'console.log(JSON.parse(require("node:fs").readFileSync(process.env.ARTIFACT_PATH, "utf8")).body)' >> "${GITHUB_STEP_SUMMARY}"
+        run: node -e 'console.log(JSON.parse(require("node:fs").readFileSync(process.env.ARTIFACT_PATH, "utf8")).body ?? "")' >> "${GITHUB_STEP_SUMMARY}"
