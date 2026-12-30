@@ -132,10 +132,10 @@ catalog:
 # version on its own, belongs out of this list: remove it with its comment.
 overrides:
   # ENG-1324 / GHSA-5375-pq7m-f5r2, ENG-1325 / GHSA-99f4-grh7-6pcq:
-  # @grpc/grpc-js 1.14.5 also fixes unauthorized certificate acceptance and error-message disclosure
-  # (CVE-2026-101916 / CVE-2026-101915), alongside the malformed-message crash fixes in 1.14.4.
+  # 1.14.4 fixes malformed-message crashes and 1.14.5 fixes unauthorized certificate acceptance (CVE-2026-101916).
+  # ENG-8664 / GHSA-f596-whhp-79r4: 1.14.6 fixes the remaining handler error disclosures (CVE-2026-101915).
   # load-bearing: @boxyhq/metrics resolves 1.14.3.
-  "@grpc/grpc-js": 1.14.5
+  "@grpc/grpc-js": 1.14.6
   # ENG-7423 / GHSA-7589-6fvf-x4pw (CVE-2026-121707): effect <=3.22.0 decodes Schema.TemplateLiteral with
   # backtracking regexes, so one input blocks the event loop for seconds. Not reachable here (the only consumer
   # validates its own config file and never uses TemplateLiteral); pinned to clear the alert.
