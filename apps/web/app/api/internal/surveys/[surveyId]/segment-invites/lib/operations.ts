@@ -253,7 +253,7 @@ export async function createSegmentInvitesOperation({
 
   const resource: TSurveySegmentInvitesResource = {
     fileName: `invites-${surveyId}-${Date.now()}.csv`,
-    csvContent: await convertToCsv(CSV_HEADERS, rows),
+    csvContent: convertToCsv(CSV_HEADERS, rows),
     count: made.length,
   };
   return successResponse(resource, { requestId, status: 201 });

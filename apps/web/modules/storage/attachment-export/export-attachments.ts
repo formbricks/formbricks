@@ -140,7 +140,7 @@ export const writeAttachmentArchive = async (
     await archive.add(TRUNCATION_NOTE_PATH, buildTruncationNote(appendedFiles));
   }
 
-  await archive.add(MANIFEST_PATH, await buildAttachmentManifestCsv(manifestRows));
+  await archive.add(MANIFEST_PATH, buildAttachmentManifestCsv(manifestRows));
 
   await archive.finish();
 

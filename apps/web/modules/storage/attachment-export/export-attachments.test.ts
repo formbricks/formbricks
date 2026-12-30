@@ -27,7 +27,7 @@ vi.mock("@/modules/storage/service", () => ({
 // rendered CSV through the archive's bytes would only work while entries are stored uncompressed;
 // manifest.test.ts covers the rendering itself.
 vi.mock("./manifest", () => ({
-  buildAttachmentManifestCsv: vi.fn(() => Promise.resolve("manifest-csv")),
+  buildAttachmentManifestCsv: vi.fn(() => "manifest-csv"),
 }));
 
 const mockedGetFileStream = vi.mocked(getFileStreamForDownload);
