@@ -17,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components
 import { isUnavailableValue, useAvailableValues } from "../hooks/use-available-values";
 import { useLabelledProperty } from "../hooks/use-value-labels";
 import { getFilterValuesQuery } from "../lib/filter-values-query";
+import { type TMovedHighlight, type TTypedItem, highlightedItem } from "../lib/picker-highlight";
 import type { TFilterOption, TFilterProperty } from "../lib/types";
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -101,21 +102,22 @@ type TPickSeveral = {
  * ticked stay listed whatever the search returns, so they can be unticked. A property that says which of
  * its values occur (`availableValues`) lists the others greyed, not to be picked.
  */
-/**
- * The picker's highlighted item. cmdk keeps the highlight when the list changes under it, so after typing,
- * Enter would still take the item highlighted before. The typed item is highlighted instead once the search
- * changes, where it `leads` and is `offered`; moving the highlight with the arrow keys or the pointer wins
- * until the next keystroke.
- */
-const useHighlightedItem = (
-  needle: string,
-  typed: Readonly<{ item: string; leads: boolean; offered: boolean }>
-) => {
-  const [moved, setMoved] = useState({ value: "", needle: "" });
-  const typedTakesOver = typed.leads && typed.offered && moved.needle !== needle;
+/** The cmdk item value of a listed option. */
+const optionItemValue = (value: string) => `option:${value}`;
+
+/** The cmdk item values of the options that can be picked, in list order. */
+const optionItemValues = (
+  shown: readonly TFilterOption[],
+  isUnavailable: (value: string) => boolean
+): string[] =>
+  shown.filter((option) => !isUnavailable(option.value)).map((option) => optionItemValue(option.value));
+
+/** The highlighted item, moved by a keystroke as `highlightedItem` says and by the arrow keys and pointer. */
+const useHighlightedItem = (needle: string, typed: TTypedItem, options: readonly string[]) => {
+  const [moved, setMoved] = useState<TMovedHighlight>({ value: "", needle: "" });
   return {
-    value: typedTakesOver ? typed.item : moved.value,
-    onChange: (value: string) => setMoved({ value, needle }),
+    value: highlightedItem({ moved, needle, typed, options }),
+    onChange: (next: string) => setMoved({ value: next, needle }),
   };
 };
 
@@ -168,11 +170,11 @@ export const FilterValuePicker = ({
   const shown = selection.multiple ? withPickedFirst(selected, listed, labelOf) : listed;
   const typedIsNew = isNewTypedValue(property, needle, shown);
   const typedItemValue = `typed:${needle}`;
-  const highlight = useHighlightedItem(needle, {
-    item: typedItemValue,
-    leads: typedLeads,
-    offered: typedIsNew,
-  });
+  const highlight = useHighlightedItem(
+    needle,
+    { item: typedItemValue, leads: typedLeads, offered: typedIsNew },
+    optionItemValues(shown, (value) => isUnavailableValue(available, value, selected))
+  );
   const isLoading = Boolean(loadOptions) && loaded.isLoading;
   const isSearching = Boolean(loadOptions) && (loaded.isFetching || needle !== debouncedSearch);
   const selectedLabel = selected.map(labelOf).join(", ");
@@ -289,7 +291,7 @@ export const FilterValuePicker = ({
                   return (
                     <CommandItem
                       key={option.value}
-                      value={`option:${option.value}`}
+                      value={optionItemValue(option.value)}
                       disabled={isUnavailableValue(available, option.value, selected)}
                       onSelect={() => pick(option.value, option.label)}
                       className="gap-2">

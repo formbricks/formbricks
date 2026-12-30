@@ -1,0 +1,43 @@
+import { describe, expect, test } from "vitest";
+import { highlightedItem } from "./picker-highlight";
+
+const typed = (leads: boolean, offered = true) => ({ item: "typed:app", leads, offered });
+const options = ["option:https://app.test/pricing", "option:https://app.test/signup"];
+const untouched = { value: "", needle: "" };
+
+describe("highlightedItem", () => {
+  test("a keystroke highlights the typed text where it leads (a partial-match rule)", () => {
+    expect(highlightedItem({ moved: untouched, needle: "app", typed: typed(true), options })).toBe(
+      "typed:app"
+    );
+  });
+
+  test("a keystroke highlights the first listed option on an exact rule", () => {
+    expect(highlightedItem({ moved: untouched, needle: "app", typed: typed(false), options })).toBe(
+      "option:https://app.test/pricing"
+    );
+  });
+
+  test("typed text that is not offered never leads", () => {
+    expect(highlightedItem({ moved: untouched, needle: "app", typed: typed(true, false), options })).toBe(
+      "option:https://app.test/pricing"
+    );
+  });
+
+  test("with nothing listed the typed text is highlighted, else nothing", () => {
+    expect(highlightedItem({ moved: untouched, needle: "app", typed: typed(false), options: [] })).toBe(
+      "typed:app"
+    );
+    expect(
+      highlightedItem({ moved: untouched, needle: "app", typed: typed(false, false), options: [] })
+    ).toBe("");
+  });
+
+  test("a highlight the arrow keys moved wins until the search changes", () => {
+    const moved = { value: "option:https://app.test/signup", needle: "app" };
+    expect(highlightedItem({ moved, needle: "app", typed: typed(true), options })).toBe(
+      "option:https://app.test/signup"
+    );
+    expect(highlightedItem({ moved, needle: "appl", typed: typed(true), options })).toBe("typed:app");
+  });
+});
