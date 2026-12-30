@@ -287,6 +287,18 @@ describe("deleteSharedEmbeddedData", () => {
     expect(resolveVisibleSurveyWhere).not.toHaveBeenCalled();
   });
 
+  test("a field someone else just deleted is not found, and any other error passes through", async () => {
+    const remove = () => deleteSharedEmbeddedData(fieldId, workspaceId, resolveVisibleSurveyWhere);
+    vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
+    vi.mocked(prisma.embeddedData.delete).mockRejectedValueOnce(
+      Object.assign(new Error("Record to delete does not exist"), { code: PrismaErrorType.RecordNotFound })
+    );
+    await expect(remove()).rejects.toThrow(ResourceNotFoundError);
+
+    vi.mocked(prisma.embeddedData.delete).mockRejectedValueOnce(new Error("connection lost"));
+    await expect(remove()).rejects.toThrow("connection lost");
+  });
+
   test("refuses while a survey links it, and says which", async () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
     vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([usageRow] as never);

@@ -428,7 +428,13 @@ export const deleteSharedEmbeddedData = async (
     }
   }
 
-  await prisma.embeddedData.delete({ where: { id, workspaceId } });
+  try {
+    await prisma.embeddedData.delete({ where: { id, workspaceId } });
+  } catch (error) {
+    // Deleted by someone else since the read above.
+    if (isRecordNotFound(error)) throw new ResourceNotFoundError("embeddedData", id);
+    throw error;
+  }
 
   return existing;
 };
