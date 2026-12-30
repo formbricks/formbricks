@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { StorageErrorCode } from "@formbricks/storage";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { readZip } from "@/lib/analysis-export/__fixtures__/read-zip";
 import type { TAttachmentEntry } from "@/modules/storage/lib/collect-response-attachments";
 import { getFileStreamForDownload } from "@/modules/storage/service";
 import { MAX_ATTACHMENT_BYTES } from "./constants";
@@ -161,6 +162,57 @@ describe("streamAttachmentsAsZip", () => {
     expect(manifestRows()).toEqual([
       expect.objectContaining({ responseId: "res-1", status: "ok", bytes: "photo-bytes".length }),
     ]);
+  });
+
+  test("reads back as a zip: each file's bytes at its path, then the manifest", async () => {
+    mockedGetFileStream
+      .mockResolvedValueOnce(streamOf("photo-bytes"))
+      .mockResolvedValueOnce(streamOf("Grüße aus Köln"));
+    const second = "2026-09-01T10-00-00_res-2/2_Foto hochladen/Straße ü.jpg";
+
+    const response = streamAttachmentsAsZip({
+      entries: [okEntry(), okEntry({ zipPath: second, responseId: "res-2" })],
+      survey,
+      now: NOW,
+    });
+    const entries = readZip(Buffer.from(await response.arrayBuffer()));
+
+    expect(entries.map((entry) => entry.name)).toEqual([
+      "2026-09-01T10-00-00_res-1/2_Upload a photo/photo.jpg",
+      second,
+      "manifest.csv",
+    ]);
+    expect(entries.map((entry) => entry.data.toString("utf8"))).toEqual([
+      "photo-bytes",
+      "Grüße aus Köln",
+      "manifest-csv",
+    ]);
+  });
+
+  test("reads back as a zip when truncated: the files that fit, the note, then the manifest", async () => {
+    const half = Math.floor(MAX_ATTACHMENT_BYTES / 2) + 1;
+    mockedGetFileStream.mockResolvedValue({
+      ok: true,
+      data: { body: streamOf("first").data.body, contentType: "image/jpeg", contentLength: half },
+    } as never);
+
+    const entries = readZip(
+      Buffer.from(
+        await streamAttachmentsAsZip({
+          entries: [okEntry(), okEntry({ zipPath: "res-2/photo.jpg", responseId: "res-2" })],
+          survey,
+          now: NOW,
+        }).arrayBuffer()
+      )
+    );
+
+    expect(entries.map((entry) => entry.name)).toEqual([
+      "2026-09-01T10-00-00_res-1/2_Upload a photo/photo.jpg",
+      "_TRUNCATED.txt",
+      "manifest.csv",
+    ]);
+    expect(entries[0].data.toString("utf8")).toBe("first");
+    expect(entries[1].data.toString("utf8")).toContain("truncated after 1 files");
   });
 
   test("asks storage for the decoded file name under the URL's storage id", async () => {

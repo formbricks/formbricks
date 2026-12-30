@@ -1,4 +1,5 @@
 import { AsyncParser } from "@json2csv/node";
+import { parse } from "csv-parse/sync";
 import { describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { convertToCsv, toCsvLine, toCsvRow } from "./file-conversion";
@@ -81,6 +82,24 @@ describe("convertToCsv", () => {
     const csv = await convertToCsv(["name"], [{ name: "Alice = Bob" }]);
     const lines = csv.trim().split("\n");
     expect(lines[1]).toBe('"Alice = Bob"');
+  });
+
+  test("reads back to the same cells, defanged, with quotes, commas, line breaks and blanks", async () => {
+    const columns = ["text", "n", "blank", "formula"];
+    const rows = [
+      { text: 'He said "hi", then\r\nleft', n: 3.5, blank: "", formula: "=SUM(A1:A9)" },
+      { text: "مرحبا 😀", n: -2, blank: "", formula: "@cmd" },
+    ];
+    const csv = await convertToCsv(columns, rows);
+    expect(parse(csv)).toEqual([
+      columns,
+      ['He said "hi", then\r\nleft', "3.5", "", "'=SUM(A1:A9)"],
+      ["مرحبا 😀", "-2", "", "'@cmd"],
+    ]);
+  });
+
+  test("writes the header alone when there are no rows", async () => {
+    expect(await convertToCsv(["a", "b"], [])).toBe('"a","b"');
   });
 
   test("should preserve distinct columns whose labels collide after sanitization", async () => {
