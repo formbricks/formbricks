@@ -1,6 +1,6 @@
 "use client";
 
-import { type Dispatch, type SetStateAction, useEffect, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { Language } from "@formbricks/database/prisma-browser";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
@@ -13,7 +13,7 @@ import { PublishedLockNotice } from "@/modules/survey/editor/components/publishe
 import { AITranslateButton } from "@/modules/translations/components/ai-translate-button";
 import { LanguagesTable, ManageLanguagesLink } from "@/modules/translations/components/languages-table";
 import { TranslationsDialog } from "@/modules/translations/components/translations-dialog";
-import { getLanguageRow, useAITranslationRun } from "@/modules/translations/hooks/use-ai-translation-run";
+import { getLanguageRow } from "@/modules/translations/hooks/use-ai-translation-run";
 import type { TTranslationField, TTranslationText } from "@/modules/translations/lib/translation-texts";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
@@ -26,8 +26,9 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { useSurveyLanguages } from "../hooks/use-survey-languages";
+import { useSurveyTranslationRun } from "../hooks/use-survey-translation-run";
 import { getTranslationPathOption, isTranslationPathLocked } from "../lib/published-translation-lock";
-import { fillTranslations, withTranslation } from "../lib/translation-texts";
+import { withTranslation } from "../lib/translation-texts";
 import { TranslationsWorkbookActions } from "./translations-workbook-actions";
 
 interface LanguageViewProps {
@@ -94,22 +95,14 @@ export const LanguageView = ({
   });
   const { unlockedOptionTexts, unlockOptionText } = useOptionTextUnlocks();
   const availability = useAITranslationAvailability(workspaceId);
-  const run = useAITranslationRun({
+  const { run, openCode, setOpenCode } = useSurveyTranslationRun({
     workspaceId,
     defaultLanguageCode: defaultLanguage?.code,
     texts: translationTexts,
-    applyTranslations: (code, results) =>
-      setLocalSurvey((current) => fillTranslations(current, code, results, t)),
-    canApply: !isWritePending,
+    setLocalSurvey,
+    isWritePending,
+    setIsGrouped,
   });
-  const [openCode, setOpenCode] = useState<string | null>(null);
-
-  // One undo takes back everything done while the dialog was open, or a whole AI run.
-  const isOneStep = openCode !== null || run.isRunning;
-  useEffect(() => {
-    setIsGrouped(isOneStep);
-    return () => setIsGrouped(false);
-  }, [isOneStep, setIsGrouped]);
 
   const withName = ({ code }: { code: string }) => ({ code, name: getLanguageLabel(code, locale) ?? code });
   const languageRows = otherLanguages.map(({ language, enabled }) => ({
