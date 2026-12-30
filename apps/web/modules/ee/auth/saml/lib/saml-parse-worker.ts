@@ -212,7 +212,7 @@ const WARM_UP =
 const WARM_UP_VERIFICATION: SamlIdpVerification = { publicKey: "warm-up" };
 
 /**
- * xml-encryption's warning when a response declares an insecure algorithm (RSA 1.5, Triple DES), which saml20 gives it
+ * xml-encryption's warning when a response declares an insecure algorithm (RSA 1.5, Triple DES, AES-CBC), which saml20 gives it
  * no option to turn off. Here that is whatever an anonymous sender chose, before jackson has checked who sent it, so
  * the worker drops that one message; jackson still warns when it decrypts a response naming a configured issuer, and
  * every other warning goes through.

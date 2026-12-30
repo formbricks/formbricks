@@ -45,13 +45,13 @@ export const SAML_RESPONSE_MAX_DEPTH = 64;
 /**
  * Most elements of each local name that a select in jackson's validation path matches (ENG-6648, ENG-4108).
  *
- * xpath 0.0.33, saml20's and xml-crypto's pin, builds every select's result set through `XNodeSet.add`, which scans
+ * xpath 0.0.33, pinned in pnpm-workspace.yaml, builds every select's result set through `XNodeSet.add`, which scans
  * the nodes already collected before each push, so a select whose result set grows with attacker-chosen elements
  * costs the square of their number. `saml20.parseIssuer` makes one such select on every callback, before any issuer,
  * connection or RelayState check: 4,000 `Issuer` elements (72 KiB) hold the main thread for ~1.9 s, inside the
- * markup budget and the length cap. xml-crypto's `loadSignature` and `checkSignature` select
- * `CanonicalizationMethod`, `SignatureMethod`, `SignatureValue`, `KeyInfo`, `SignedInfo` and `Reference` the same way,
- * as does its certificate lookup for `X509Certificate`.
+ * markup budget and the length cap. saml20 selects `Signature` the same way, and xml-crypto `CanonicalizationMethod`,
+ * `SignatureMethod` and `X509Certificate`. xml-crypto walks to `SignatureValue`, `KeyInfo`, `SignedInfo` and
+ * `Reference` without a select, but it checks a signature once per element, so they are capped too.
  *
  * Real responses carry one or two of each: one per signature for the XML Signature names, `Issuer` once in the
  * response and once in the assertion. These leave room for four signatures while keeping every select's result set

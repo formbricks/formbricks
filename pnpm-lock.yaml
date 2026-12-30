@@ -197,7 +197,8 @@ overrides:
   protobufjs@8: 8.8.0
   better-sqlite3: '-'
   sqlite3: '-'
-  '@boxyhq/saml20>@xmldom/xmldom': 0.9.12
+  '@boxyhq/saml-jackson>@boxyhq/saml20': 1.22.0
+  xpath: 0.0.33
   axios: 1.22.0
   postcss-selector-parser: 7.1.8
   lodash: 4.18.1
@@ -399,8 +400,8 @@ importers:
         specifier: 26.2.0
         version: 26.2.0(@types/node@26.6.6)(ioredis@5.11.1)(socks@2.8.7)(ts-node@10.9.2(@types/node@26.6.6)(typescript@5.9.3))
       '@boxyhq/saml20':
-        specifier: 1.13.2
-        version: 1.13.2
+        specifier: 1.22.0
+        version: 1.22.0
       '@codemirror/commands':
         specifier: 6.11.1
         version: 6.11.1
@@ -2595,8 +2596,9 @@ packages:
     resolution: {integrity: sha512-6+7dneWWj2nqXlCuTBYYVhVvWdHFApYLqkwdyMtd/mNwClf42IEeFlNsVvH6LCSztJDplrsoZvNyHgNXDeb49w==}
     engines: {node: '>=16', npm: '>=8'}
 
-  '@boxyhq/saml20@1.13.2':
-    resolution: {integrity: sha512-iMbFK2I/fB7Iu8qsUTfGBwd2KyVviRPwslxthWMHHSOLbty6GQvrqB07XO3w8kVZVUs20uHfa/azxZO8opMdHA==}
+  '@boxyhq/saml20@1.22.0':
+    resolution: {integrity: sha512-B0yPUdPDIvivVVFSS5k4EOtwwfk406mGrEcF2ogYym4CNEm7UwFbkDsc6jKvwsz71sjrWvhXl/iZtXv3+EDljA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
 
   '@bramus/specificity@2.4.2':
     resolution: {integrity: sha512-ctxtJ/eA+t+6q2++vj5j7FYX3nRu311q1wfYH3xjlLOsczhlhxAg2FWNUXhpGvAw3BWo1xBcvOV6/YLc2r5FJw==}
@@ -11341,12 +11343,12 @@ packages:
     engines: {node: '>=0.8'}
     hasBin: true
 
-  xml-crypto@6.1.2:
-    resolution: {integrity: sha512-leBOVQdVi8FvPJrMYoum7Ici9qyxfE4kVi+AkpUoYCSXaQF4IlBm1cneTK9oAxR61LpYxTx7lNcsnBIeRpGW2w==}
+  xml-crypto@6.3.3:
+    resolution: {integrity: sha512-qJnp4Dv5tH8CPzXKitFcLiCxPcy3SnPVQ9eY4qKKsHahf7/Ri7zDwjWaBACarMkT0T6FP+LWzdibO+19b136rg==}
     engines: {node: '>=16'}
 
-  xml-encryption@3.1.0:
-    resolution: {integrity: sha512-PV7qnYpoAMXbf1kvQkqMScLeQpjCMixddAKq9PtqVrho8HnYbBOWNfG0kA4R7zxQDo7w9kiYAyzS/ullAyO55Q==}
+  xml-encryption@6.0.1:
+    resolution: {integrity: sha512-hQSkWsiOKXxYB8FbSJhe/BRwobEt/lVcxzV699CdH7KLNv2nLEtNvkGkw5UTxYUkPQ3XQs65BvXtRfujJ/1OFA==}
 
   xml-name-validator@5.0.0:
     resolution: {integrity: sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==}
@@ -11370,10 +11372,6 @@ packages:
 
   xmlchars@2.2.0:
     resolution: {integrity: sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==}
-
-  xpath@0.0.32:
-    resolution: {integrity: sha512-rxMJhSIoiO8vXcWvSifKqhvV96GjiD5wYb8/QHdoRyQvraTpp4IEv944nhGausZZ3u7dhQXteZuZbaqfpB7uYw==}
-    engines: {node: '>=0.6.0'}
 
   xpath@0.0.33:
     resolution: {integrity: sha512-NNXnzrkDrAzalLhIUc01jO2mOzXGXh1JwPgkihcLLzw98c0WgYDmmjSh1Kl3wzaxSVWMuA+fe0WTWOBDWCBmNA==}
@@ -12791,7 +12789,7 @@ snapshots:
       '@aws-sdk/util-dynamodb': 3.996.2(@aws-sdk/client-dynamodb@3.1013.0)
       '@boxyhq/error-code-mnemonic': 0.1.1
       '@boxyhq/metrics': 0.2.12
-      '@boxyhq/saml20': 1.13.2
+      '@boxyhq/saml20': 1.22.0
       '@googleapis/admin': 30.3.0
       axios: 1.22.0
       encoding: 0.1.13
@@ -12833,13 +12831,14 @@ snapshots:
       - ts-node
       - typeorm-aurora-data-api-driver
 
-  '@boxyhq/saml20@1.13.2':
+  '@boxyhq/saml20@1.22.0':
     dependencies:
       '@xmldom/xmldom': 0.9.12
-      xml-crypto: 6.1.2
-      xml-encryption: 3.1.0
+      xml-crypto: 6.3.3
+      xml-encryption: 6.0.1
       xml2js: 0.6.2
       xmlbuilder: 15.1.1
+      xpath: 0.0.33
 
   '@bramus/specificity@2.4.2':
     dependencies:
@@ -22220,17 +22219,16 @@ snapshots:
 
   xlsx@file:apps/web/vendor/xlsx-0.20.3.tgz: {}
 
-  xml-crypto@6.1.2:
+  xml-crypto@6.3.3:
     dependencies:
       '@xmldom/is-dom-node': 1.0.1
       '@xmldom/xmldom': 0.8.15
       xpath: 0.0.33
 
-  xml-encryption@3.1.0:
+  xml-encryption@6.0.1:
     dependencies:
       '@xmldom/xmldom': 0.8.15
       escape-html: 1.0.3
-      xpath: 0.0.32
 
   xml-name-validator@5.0.0: {}
 
@@ -22246,8 +22244,6 @@ snapshots:
   xmlbuilder@15.1.1: {}
 
   xmlchars@2.2.0: {}
-
-  xpath@0.0.32: {}
 
   xpath@0.0.33: {}
 

@@ -1,4 +1,5 @@
 import { parseIssuer } from "@boxyhq/saml20/dist/response.js";
+import { DOMParser, Element, MIME_TYPE, type Node } from "@xmldom/xmldom";
 import { createRequire } from "node:module";
 import { describe, expect, test, vi } from "vitest";
 import { dropInsecureAlgorithmWarnings, parseSamlResponse } from "./saml-parse-worker";
@@ -86,16 +87,31 @@ describe("parseSamlResponse", () => {
   });
 
   test("decrypts with the saml20 release jackson validates with", () => {
-    // The worker times saml20's `decryptXml` as jackson's stand-in, so they must be the same release: bump the
-    // direct dependency in apps/web/package.json whenever a jackson upgrade moves its saml20.
+    // The worker times saml20's `decryptXml` as jackson's stand-in, so they must be the same release: the direct
+    // dependency in apps/web/package.json and the override of jackson's own pin in pnpm-workspace.yaml.
     const require = createRequire(import.meta.url);
-    const jacksonManifest = require("@boxyhq/saml-jackson/package.json") as {
-      dependencies: Record<string, string>;
-    };
+    const requireFromJackson = createRequire(require.resolve("@boxyhq/saml-jackson/package.json"));
 
-    expect(require("@boxyhq/saml20/package.json").version).toBe(
-      jacksonManifest.dependencies["@boxyhq/saml20"]
+    expect(requireFromJackson.resolve("@boxyhq/saml20/package.json")).toBe(
+      require.resolve("@boxyhq/saml20/package.json")
     );
+  });
+
+  // The xpath pin in pnpm-workspace.yaml: later releases also put the nodes a select only passes through in document
+  // order. Each comparison walks siblings, so a select that matches nothing costs the square of a response's values.
+  test.each(["@boxyhq/saml20", "xml-crypto"])("%s's selects order only the nodes they return", (name) => {
+    const requireFromSaml20 = createRequire(createRequire(import.meta.url).resolve("@boxyhq/saml20"));
+    const { select } = createRequire(requireFromSaml20.resolve(name))("xpath") as {
+      select: (expression: string, node: unknown) => unknown[];
+    };
+    const document = new DOMParser().parseFromString(
+      `<a>${"<b/>".repeat(10)}</a>`,
+      MIME_TYPE.XML_APPLICATION
+    );
+    const compare = vi.spyOn(Object.getPrototypeOf(Element.prototype) as Node, "compareDocumentPosition");
+
+    expect(select("//*[local-name(.)='c']", document)).toEqual([]);
+    expect(compare).not.toHaveBeenCalled();
   });
 
   // ENG-6646: the pool must know when decryption begins, since anything after it may depend on the plaintext.
