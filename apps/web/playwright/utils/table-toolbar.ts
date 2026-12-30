@@ -63,7 +63,18 @@ export const addAdvancedRule = async (
   await dialog.locator(`#condition-0-${index}-conditionOperator`).click();
   await page.getByRole("option", { name: rule.operator, exact: true }).click();
   if (rule.value !== undefined) {
-    await dialog.locator(`#condition-0-${index}-conditionMatchValue-input`).fill(rule.value);
+    // A property with values to pick from opens a searchable list; the rest take typed text.
+    const typed = dialog.locator(`#condition-0-${index}-conditionMatchValue-input`);
+    const picker = dialog.getByRole("button", { name: `${rule.property} value`, exact: true });
+    await expect(typed.or(picker)).toBeVisible();
+    if (await picker.isVisible()) {
+      await picker.click();
+      await page.getByRole("textbox", { name: `Search ${rule.property} values` }).fill(rule.value);
+      await page.getByRole("option", { name: rule.value, exact: true }).click();
+      await expect(picker).toHaveText(rule.value);
+    } else {
+      await typed.fill(rule.value);
+    }
   }
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
