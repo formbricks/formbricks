@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { isForeignKeyConstraintError, isUniqueConstraintError } from "@formbricks/database/errors";
 import type { DistributionStatus, DistributionType, Prisma } from "@formbricks/database/prisma";
+import type { TFinishLater } from "@formbricks/types/surveys/finish-later";
 import { ZSurveyRecaptcha } from "@formbricks/types/surveys/types";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { DEFAULT_V3_SURVEY_LANGUAGE } from "@/app/api/v3/surveys/schemas";
@@ -30,6 +31,7 @@ export const distributionSelect = {
   pin: true,
   isVerifyEmailEnabled: true,
   recaptcha: true,
+  finishLater: true,
   metadata: true,
   slug: true,
   createdAt: true,
@@ -104,6 +106,7 @@ export type TDistributionSettingsInput = {
   pin?: string | null;
   isVerifyEmailEnabled?: boolean;
   recaptcha?: { enabled: boolean; threshold: number } | null;
+  finishLater?: TFinishLater | null;
   shareCard?: Parameters<typeof writeDistributionShareCard>[0];
   slug?: string | null;
 };
@@ -154,6 +157,7 @@ const planSettings = (
       pin: input.pin,
       isVerifyEmailEnabled: input.isVerifyEmailEnabled,
       recaptcha: input.recaptcha,
+      finishLater: input.finishLater,
       metadata,
       slug: input.slug,
     },

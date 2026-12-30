@@ -7,6 +7,7 @@ import { ZId } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TJsWorkspaceStateActionClass, TJsWorkspaceStateWorkspaceSetting } from "@formbricks/types/js";
 import { getDisplayIntervalDays } from "@formbricks/types/surveys/display-interval";
+import type { TFinishLater } from "@formbricks/types/surveys/finish-later";
 import {
   MAX_TARGETING_SURVEYS,
   type TStoredKitLook,
@@ -39,6 +40,7 @@ import {
   toPopupPayloads,
 } from "@/modules/ee/creatives/lib/popup-delivery";
 import { getIsCreativesEnabled } from "@/modules/ee/license-check/lib/utils";
+import { readFinishLater } from "@/modules/finish-later/lib/in-progress";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
 
 /**
@@ -62,14 +64,17 @@ const targetingSurveySelect = {
   autoSelectLanguage: true,
   showConditions: true,
   workspaceOverwrites: true,
+  finishLater: true,
 } satisfies Prisma.SurveySelect;
 
 type TTargetingSurveyRow = Prisma.SurveyGetPayload<{ select: typeof targetingSurveySelect }>;
 
-export type TTargetingSurvey = Omit<TTargetingSurveyRow, "segment" | "displayPercentage"> & {
+export type TTargetingSurvey = Omit<TTargetingSurveyRow, "segment" | "displayPercentage" | "finishLater"> & {
   displayPercentage: number | null;
   segment: { id: string; hasFilters: boolean } | null;
   interactionRefresh?: { onDisplay: boolean; onResponse: boolean; onFinished: boolean };
+  /** Only while it is on (ADR 0124). Older scripts and SDKs ignore it. */
+  finishLater?: TFinishLater;
 };
 
 export interface TTargetingListData {
@@ -207,7 +212,8 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
         appSetupCompleted: workspaceData.appSetupCompleted,
         workspaceSettings: buildWorkspaceSettings(workspaceData, customCss.workspace),
       },
-      surveys: surveys.map(({ segment, displayPercentage, ...survey }) => {
+      surveys: surveys.map(({ segment, displayPercentage, finishLater: storedFinishLater, ...survey }) => {
+        const finishLater = readFinishLater(storedFinishLater);
         const interactionRefresh = hasAny ? refreshBySurveyId[survey.id] : undefined;
         return {
           ...survey,
@@ -215,6 +221,7 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
           displayPercentage: Number(displayPercentage) || null,
           segment: segment ? { id: segment.id, hasFilters: segmentHasFilters(segment) } : null,
           ...(interactionRefresh ? { interactionRefresh } : {}),
+          ...(finishLater?.enabled ? { finishLater } : {}),
         };
       }),
       actionClasses: workspaceData.actionClasses,

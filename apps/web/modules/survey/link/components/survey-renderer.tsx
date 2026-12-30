@@ -15,9 +15,9 @@ import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getCreativeAttribution } from "@/modules/ee/creatives/lib/attribution";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
+import { ContinuableSurvey } from "@/modules/survey/link/components/continuable-survey";
 import { InviteSurvey } from "@/modules/survey/link/components/invite-survey";
 import { PinScreen } from "@/modules/survey/link/components/pin-screen";
-import { SurveyClientWrapper } from "@/modules/survey/link/components/survey-client-wrapper";
 import { SurveyCompletedMessage } from "@/modules/survey/link/components/survey-completed-message";
 import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive";
 import { VerifyEmail } from "@/modules/survey/link/components/verify-email-lazy";
@@ -43,6 +43,10 @@ interface SurveyRendererProps {
    * pass none: their screens check the Survey link's.
    */
   distribution?: Pick<TLinkEntryDistribution, "id" | "isSurveyLink">;
+  /** The `/s/` distribution's Finish later setting; a page without one asks for no key. */
+  isFinishLaterOn?: boolean;
+  /** Whether `/s/` found this browser's key for the distribution (ADR 0124). */
+  mayContinue?: boolean;
   searchParams: TLinkSurveySearchParams;
   singleUseId?: string;
   singleUseResponse?: Pick<Response, "id" | "finished">;
@@ -78,6 +82,8 @@ interface SurveyRendererProps {
 export const renderSurvey = async ({
   survey,
   distribution,
+  isFinishLaterOn = false,
+  mayContinue = false,
   searchParams,
   singleUseId,
   singleUseResponse,
@@ -223,6 +229,8 @@ export const renderSurvey = async ({
       <PinScreen
         surveyId={survey.id}
         distributionId={distribution?.id}
+        isFinishLaterOn={isFinishLaterOn}
+        mayContinue={mayContinue}
         styling={styling}
         publicDomain={publicDomain}
         workspace={workspace}
@@ -251,7 +259,9 @@ export const renderSurvey = async ({
 
   // Render interactive survey with client component for interactivity
   return (
-    <SurveyClientWrapper
+    <ContinuableSurvey
+      isFinishLaterOn={isFinishLaterOn}
+      mayContinue={mayContinue}
       survey={publicSurvey}
       workspace={workspace}
       styling={styling}

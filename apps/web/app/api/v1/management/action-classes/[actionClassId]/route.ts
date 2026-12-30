@@ -11,6 +11,7 @@ import { deleteActionClass, getActionClass, updateActionClass } from "@/lib/acti
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 
 const fetchAndAuthorizeActionClass = async (
   authentication: TAuthenticationApiKey,
@@ -99,7 +100,10 @@ export const PUT = withV1ApiWrapper({
           };
         }
 
-        logger.error({ error: loggableError(error), url: req.url }, "Error parsing JSON");
+        logger.error(
+          { error: loggableError(error), url: sanitizeUrlForLogging(req.url) },
+          "Error parsing JSON"
+        );
         return {
           response: responses.badRequestResponse("Malformed JSON input, please check your request body"),
         };

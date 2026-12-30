@@ -24,6 +24,8 @@ type TResponseQuota = TResponseCreateResponseQuotaFull | TResponseCreateResponse
 
 type TResponseCreateResponse = {
   id: string;
+  /** Only when the create asked for one and the server gives one; see `requestContinueKey`. */
+  continueKey?: string;
 } & TResponseQuota;
 
 type TResponseUpdateResponse = Record<string, unknown> & TResponseQuota;
@@ -89,6 +91,14 @@ export class ApiClient {
     );
   }
 
+  /** Restart in a mobile app (ADR 0123): nobody gets the response's answers back with this key any more. */
+  async endContinueKey(input: {
+    surveyId: string;
+    key: string;
+  }): Promise<Result<Record<string, never>, ApiErrorResponse>> {
+    return makeRequest(this.appUrl, `/api/v2/client/${this.workspaceId}/survey-restarts`, "POST", input);
+  }
+
   async updateResponse({
     responseId,
     finished,
@@ -103,6 +113,7 @@ export class ApiClient {
     markLowQuality,
     notShown,
     choiceIds,
+    linkAnswers,
   }: TClientResponseUpdateInput & { responseId: string }): Promise<
     Result<TResponseUpdateResponse, ApiErrorResponse>
   > {
@@ -119,6 +130,7 @@ export class ApiClient {
       markLowQuality,
       notShown,
       choiceIds,
+      linkAnswers,
     });
   }
 

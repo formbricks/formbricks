@@ -5,6 +5,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { getDefaultAttributeKeys } from "@/modules/ee/contacts/directories/lib/constants";
 import { waitForAuthzedProjection } from "@/playwright/utils/authzed";
+import { configuredAppUrl } from "@/playwright/utils/sdk-host-page";
 
 export type LoginOptions = {
   /**
@@ -31,6 +32,8 @@ export const login = async (
   // page.goto sends it.
   const response = await page.context().request.post("/api/auth/sign-in/email", {
     data: { email: user.email, password: user.name },
+    // As a browser sends it: with any cookie in the jar, Better Auth refuses a sign-in without an Origin.
+    headers: { Origin: configuredAppUrl() },
   });
   expect(response.ok(), `Fixture sign-in failed with HTTP ${response.status()}`).toBe(true);
 

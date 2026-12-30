@@ -26,6 +26,7 @@ import {
   isStoredResponseShutOutByInviteOnly,
   withDistributionGates,
 } from "@/modules/distributions/lib/write-distribution";
+import { renewLinkKeyAfterSave } from "@/modules/finish-later/lib/link-saves";
 import { validateClientFileUploads } from "@/modules/storage/utils";
 import {
   checkSurveyInviteUpdate,
@@ -426,11 +427,11 @@ export const putResponseHandler = async ({
     return updatedResponseResult;
   }
   // `survey` is the stored response's own, so its workspace is the one the pipeline answers for.
-  return {
-    response: await answerClientResponseUpdate({
-      workspaceId: survey.workspaceId,
-      surveyId: survey.id,
-      updated: updatedResponseResult.updatedResponse,
-    }),
-  };
+  const answer = await answerClientResponseUpdate({
+    workspaceId: survey.workspaceId,
+    surveyId: survey.id,
+    updated: updatedResponseResult.updatedResponse,
+  });
+  const { linkAnswers } = responseUpdateInput;
+  return { response: await renewLinkKeyAfterSave(answer, req, { distribution, responseId, linkAnswers }) };
 };

@@ -4,13 +4,10 @@ import type { DistributionStatus, Prisma, SurveyInviteSelect } from "@formbricks
 import { logger } from "@formbricks/logger";
 import { getIngestedEmbeddedFields } from "@formbricks/types/embedded-data-fields";
 import { type TIngestFlag, applyIngestContract } from "@formbricks/types/embedded-data-ingest";
-import type { TSurveyContinuedResponse } from "@formbricks/types/formbricks-surveys";
-import { mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
-import type { TResponseData, TResponseMeta, TResponseTtc } from "@formbricks/types/responses";
+import type { TResponseData } from "@formbricks/types/responses";
 import { indexFieldsByName, matchDeclaredField } from "@/app/api/v3/responses/lib/write-plan";
 import type { TIngestContractSurvey } from "@/lib/response/ingest";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
-import { pickKeys } from "@/lib/utils/object";
 import type { TSurveyInviteEmbeddedData } from "./embedded-data";
 import type { TSurveyInviteGateInvite } from "./gate";
 import { type TSurveyInviteLinkSurface, recordSurveyInviteLinkLookup } from "./metrics";
@@ -205,38 +202,4 @@ export const resolveSurveyInviteEmbeddedData = (
     elementIds: getElementsFromBlocks(survey.blocks).map((element) => element.id),
   });
   return { data: result.data, flags: result.flags, heldKeys };
-};
-
-/**
- * What continuing an unfinished invite hands the browser (ADR 0090): the response's ID, its answers to
- * the survey's questions as they are now, the time spent per question and its language. Not its
- * Embedded Data, which reaches the browser only under ADR 0095, not what a Set value computed, and no
- * position: the survey replays its logic over the answers to find its place. The answer to a question
- * removed since is left out; it stays on the response. Null when the response is gone or finished.
- */
-export const getSurveyInviteContinuedResponse = async (
-  responseId: string,
-  survey: Pick<TIngestContractSurvey, "blocks">
-): Promise<TSurveyContinuedResponse | null> => {
-  const response = await prisma.response.findUnique({
-    where: { id: responseId },
-    select: { id: true, finished: true, data: true, ttc: true, language: true, meta: true },
-  });
-  if (!response || response.finished) return null;
-
-  const questionIds = new Set(getElementsFromBlocks(survey.blocks).map((element) => element.id));
-  const data = pickKeys(response.data as TResponseData, questionIds);
-  const choiceIds = mergeResponseChoiceIds(
-    undefined,
-    data,
-    (response.meta as TResponseMeta | null)?.choiceIds,
-    data
-  );
-  return {
-    id: response.id,
-    data,
-    ...(Object.keys(choiceIds).length > 0 ? { choiceIds } : {}),
-    ttc: pickKeys(response.ttc as TResponseTtc, questionIds),
-    language: response.language,
-  };
 };

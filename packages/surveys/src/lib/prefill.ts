@@ -9,7 +9,10 @@ import { validateElementResponse } from "@/lib/validation/evaluator";
  * A link can fill some fields of a form only, or fill one with text its rules refuse: the page then stays
  * open for the respondent to complete it.
  */
-const isPrefilled = (element: TSurveyBlock["elements"][number], answer: TResponseData[string] | undefined) =>
+export const isPrefilled = (
+  element: TSurveyBlock["elements"][number],
+  answer: TResponseData[string] | undefined
+) =>
   element.type === TSurveyElementTypeEnum.FormFields
     ? listFormFieldAnswers(element, answer).every(({ value }) => value !== undefined) &&
       validateElementResponse(element, answer, "default").valid

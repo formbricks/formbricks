@@ -3,6 +3,7 @@ import { Logger } from "@/lib/common/logger";
 import { setIsSurveyRunning } from "@/lib/survey/widget";
 import { type Result, okVoid } from "@/types/error";
 import { reconcileCreatives } from "@/web/creatives";
+import { reconcileInProgress } from "@/web/finish-later";
 import { cancelScheduledSurvey, checkTimeOnPage, getNoCodeActions, trackNoCode } from "@/web/no-code";
 import { matchesUrlFilters } from "@/web/url-filters";
 
@@ -19,6 +20,7 @@ import { matchesUrlFilters } from "@/web/url-filters";
 export const checkPageUrl = async (url: string): Promise<Result<void, unknown>> => {
   Logger.getInstance().debug(`Checking page url: ${url}`);
 
+  reconcileInProgress();
   reconcileCreatives();
 
   // No config (a reset while the page stays open): there is nothing to match.

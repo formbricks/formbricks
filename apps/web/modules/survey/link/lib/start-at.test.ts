@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { removeStartAtFromUrl } from "./start-at";
+import { removeParamsFromUrl, removeStartAtFromUrl } from "./start-at";
 
 const createWindow = (href: string, replaceState: History["replaceState"]) =>
   ({
@@ -46,5 +46,25 @@ describe("removeStartAtFromUrl", () => {
     expect(() =>
       removeStartAtFromUrl(createWindow("https://surveys.example.com/s/abc?startAt=gone", replaceState))
     ).toThrow(TypeError);
+  });
+});
+
+describe("removeParamsFromUrl", () => {
+  test("removes every named parameter, and writes nothing when the URL has none of them", () => {
+    const replaceState = vi.fn();
+    const win = createWindow(
+      "https://surveys.example.com/s/abc?q1=4&skipPrefilled=true&plan=pro",
+      replaceState
+    );
+
+    removeParamsFromUrl(win, ["startAt"]);
+    expect(replaceState).not.toHaveBeenCalled();
+
+    removeParamsFromUrl(win, ["q1", "skipPrefilled", "startAt"]);
+    expect(replaceState).toHaveBeenCalledExactlyOnceWith(
+      {},
+      "",
+      "https://surveys.example.com/s/abc?plan=pro"
+    );
   });
 });

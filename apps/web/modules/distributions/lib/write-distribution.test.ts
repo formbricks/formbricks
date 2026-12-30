@@ -19,6 +19,7 @@ const link: TWriteDistribution = {
   pin: "2222",
   isVerifyEmailEnabled: false,
   recaptcha: { enabled: true, threshold: 0.3 },
+  finishLater: null,
 };
 
 describe("withDistributionGates", () => {

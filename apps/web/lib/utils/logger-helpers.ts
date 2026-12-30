@@ -46,6 +46,10 @@ const SENSITIVE_KEY_NAMES = [
   "useragent",
   "value_text",
   "translated_text",
+  // Finish later's key, and its two private response fields (ADR 0124, 0125).
+  "continuekey",
+  "continuekeyhash",
+  "lastansweredat",
 ];
 
 const SENSITIVE_KEYS = new Set(SENSITIVE_KEY_NAMES.map(normalizeKey));
@@ -92,6 +96,12 @@ const CONTENT_CONTAINERS = new Set(["data", "variables", "contactattributes", "e
 
 /** Query parameters masked in logged URLs on top of credential-named ones: OAuth `code`/`state`, a bare `key`. */
 const URL_SENSITIVE_KEYS = new Set(["code", "state", "key"]);
+
+/** Whether a URL query parameter may carry a credential, so it never reaches a log as sent. */
+export const isSensitiveQueryParam = (key: string): boolean => {
+  const normalizedKey = normalizeKey(key);
+  return URL_SENSITIVE_KEYS.has(normalizedKey) || isCredentialName(normalizedKey);
+};
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value) && !(value instanceof Date);
@@ -184,15 +194,27 @@ export function deepDiff(oldObj: unknown, newObj: unknown): unknown {
 export const sanitizeUrlForLogging = (url: string): string => {
   try {
     const urlObj = new URL(url);
+    const base = urlObj.origin + urlObj.pathname;
 
-    for (const key of new Set(urlObj.searchParams.keys())) {
-      const normalizedKey = normalizeKey(key);
-      if (URL_SENSITIVE_KEYS.has(normalizedKey) || isCredentialName(normalizedKey)) {
-        urlObj.searchParams.set(key, "********");
+    // One pass over the parameters: `searchParams.set` rebuilds the whole query on every call, so
+    // masking key by key costs quadratic time in the parameter count on a request-controlled URL.
+    // Each sensitive key keeps its first position, masked once, and loses its duplicates, as `set` did.
+    const sanitized = new URLSearchParams();
+    const maskedKeys = new Set<string>();
+    for (const [key, value] of urlObj.searchParams) {
+      if (!isSensitiveQueryParam(key)) {
+        sanitized.append(key, value);
+      } else if (!maskedKeys.has(key)) {
+        maskedKeys.add(key);
+        sanitized.append(key, "********");
       }
     }
 
-    return urlObj.origin + urlObj.pathname + urlObj.search;
+    // Nothing to mask: log the query exactly as it arrived.
+    if (maskedKeys.size === 0) return base + urlObj.search;
+
+    const query = sanitized.toString();
+    return query ? `${base}?${query}` : base;
   } catch {
     return "[invalid-url]";
   }

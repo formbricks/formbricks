@@ -70,6 +70,7 @@ import {
 } from "./elements";
 import { validateElementLabels } from "./elements-validation";
 import { type TExpressionTypeContext, getSetValueExpressionIssues } from "./expression-types";
+import { ZFinishLater } from "./finish-later";
 import { ZSurveyFollowUp } from "./follow-up";
 import { getConditionFieldId, isFormRequired, toFormFieldPath } from "./form-fields";
 import {
@@ -1178,6 +1179,8 @@ export const ZSurveyBase = z.object({
    * rest. Nullish: `null` (the column default) and a missing key both mean none.
    */
   startLogic: z.array(ZSurveyBlockLogic).max(MAX_START_LOGIC_RULES).nullish(),
+  /** App surveys only: a link survey's distributions have their own. Nullish, and both mean off. */
+  finishLater: ZFinishLater.nullish(),
 });
 
 /**

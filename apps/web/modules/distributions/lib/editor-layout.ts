@@ -1,9 +1,9 @@
 import type { TDistribution } from "./api-client";
 
 /**
- * What a distribution's editor shows besides its name and the Protection card, which every type has. Only a
- * Link holds invites, so only it chooses who may answer, and only a Link has a pretty URL: the API refuses
- * both on other types.
+ * What a distribution's editor shows besides its name and the Protection and Finish later cards, which every
+ * type has. Only a Link holds invites, so only it chooses who may answer, and only a Link has a pretty URL:
+ * the API refuses both on other types.
  */
 export type TEditorLayout = {
   whoMayAnswer: boolean;

@@ -130,6 +130,7 @@ describe("serializeV3SurveyResource", () => {
       autoComplete: 100,
       delay: 5,
       showConditions: null,
+      finishLater: null,
       triggers: [{ actionClassId: "claa1234567890123456789012" }],
     });
     expect(resource.targeting).toEqual({

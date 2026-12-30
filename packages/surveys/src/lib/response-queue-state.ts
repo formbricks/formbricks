@@ -1,5 +1,6 @@
 import type { Result } from "@formbricks/types/error-handlers";
 import type { ApiErrorResponse } from "@formbricks/types/errors";
+import type { TSurveyResponseSave } from "@formbricks/types/formbricks-surveys";
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
@@ -27,6 +28,9 @@ export interface QueueConfig {
     responseId: string,
     details: { ownerUnproven: boolean; displayId: string | null }
   ) => void;
+  onResponseSaved?: (save: TSurveyResponseSave) => void;
+  /** Whether answers wait to be stored: true with each one added, false once the last of them is stored. */
+  onUnsentChange?: (hasUnsent: boolean) => void;
   onResponseSendingFailed?: (responseUpdate: TResponseUpdate, errorCode?: TResponseErrorCodesEnum) => void;
   onResponseSendingFinished?: () => void;
   /**

@@ -35,6 +35,7 @@ describe("surveyToV3Distribution", () => {
       autoComplete: 100,
       delay: 5,
       showConditions: null,
+      finishLater: null,
       triggers: [{ actionClassId: "claa1234567890123456789012" }],
     });
   });
@@ -48,6 +49,12 @@ describe("surveyToV3Distribution", () => {
     expect(daysOf({ displayOption: "displayOnce", displayIntervalDays: null })).toBeNull();
     expect(daysOf({ displayOption: "respondMultiple", displayIntervalDays: 30 })).toBeNull();
     expect(daysOf({ displayOption: "displayOnce", displayIntervalDays: 400 })).toBeNull();
+  });
+
+  test("returns the stored Finish later setting (ENG-8573)", () => {
+    const finishLater = { enabled: true, duration: "1m" } as const;
+
+    expect(surveyToV3Distribution({ ...appSurvey, finishLater }).finishLater).toEqual(finishLater);
   });
 
   test("returns stored show conditions as they are", () => {
@@ -116,6 +123,7 @@ describe("v3DistributionToScalars", () => {
       autoComplete: null,
       delay: 0,
       showConditions: null,
+      finishLater: null,
       triggers: [{ actionClassId: "claa1234567890123456789012" }],
     };
 
@@ -133,6 +141,7 @@ describe("v3DistributionToScalars", () => {
       autoComplete: null,
       delay: 0,
       showConditions: null,
+      finishLater: null,
     });
   });
 });

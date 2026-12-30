@@ -84,6 +84,31 @@ export type TResponseInput = z.infer<typeof ZResponseInput> & TWithCalBookings;
 export const ZResponseMarkLowQuality = z.literal(true);
 
 /**
+ * The page can keep a continue key (Finish later, ADR 0124), so the create should give one when it leaves the
+ * response unfinished. Only the client create routes take it. A page that doesn't ask gets none, so a link with
+ * offline support and older bundles work as before.
+ */
+export const ZResponseRequestContinueKey = z.literal(true).optional();
+
+/**
+ * The secret half of a key (Finish later, ADR 0124): 32 random bytes in base64url. In a mobile app SDK Core gets
+ * one before the survey opens and the create sends it, since the released SDKs can't pass a key back. Never log it.
+ */
+export const CONTINUE_SECRET_LENGTH = 43;
+export const ZResponseContinueSecret = z
+  .string()
+  .length(CONTINUE_SECRET_LENGTH)
+  .regex(/^[\w-]+$/)
+  .optional();
+
+/**
+ * The answers an email embed's link brought, as the link spells them (ADR 0124), on the save that stores one of
+ * them. The server keeps only a fingerprint, in the browser's cookie, and never stores or logs them.
+ */
+export const RESPONSE_LINK_ANSWERS_MAX_LENGTH = 4096;
+export const ZResponseLinkAnswers = z.string().max(RESPONSE_LINK_ANSWERS_MAX_LENGTH).optional();
+
+/**
  * The distribution whose link the survey runs on (ADR 0113), sent by the survey with every create and
  * update. The server only takes it after checking it is an Active distribution of the survey, and refuses
  * the write otherwise; an invite's response takes the invite's instead. Client routes only, like the flag
@@ -102,6 +127,9 @@ export const ZClientResponseInput = ZResponseInput.extend({
   notShown: ZResponseNotShownInput.optional(),
   inviteToken: ZSurveyInviteToken.nullish(),
   distributionId: ZResponseDistributionId,
+  requestContinueKey: ZResponseRequestContinueKey,
+  continueSecret: ZResponseContinueSecret,
+  linkAnswers: ZResponseLinkAnswers,
 });
 
 export type TClientResponseInput = z.infer<typeof ZClientResponseInput> & TWithCalBookings;
@@ -132,6 +160,7 @@ export const ZClientResponseUpdateInput = ZResponseUpdateInput.extend({
   notShown: ZResponseNotShownInput.optional(),
   inviteToken: ZSurveyInviteToken.nullish(),
   distributionId: ZResponseDistributionId,
+  linkAnswers: ZResponseLinkAnswers,
 });
 
 export type TClientResponseUpdateInput = z.infer<typeof ZClientResponseUpdateInput> & TWithCalBookings;
@@ -175,6 +204,7 @@ export const ZResponseUpdate = z.object({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   /** The whole current not-shown record (ENG-6936), sent with every create and update. */
   notShown: ZResponseNotShownInput.optional(),
+  linkAnswers: ZResponseLinkAnswers,
 });
 
 export type TResponseUpdate = z.infer<typeof ZResponseUpdate>;

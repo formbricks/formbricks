@@ -186,7 +186,7 @@ export function registerSurveyDistributionTools(server: McpServer): void {
     {
       title: "Update survey distribution",
       description:
-        "Rename a distribution or change its link settings: who may answer, PIN, email verification, reCAPTCHA, share card, pretty URL. A change to an active distribution applies at once. Status changes go through the publish, pause, resume, archive and unarchive tools.",
+        "Rename a distribution or change its link settings: who may answer, PIN, email verification, reCAPTCHA, Finish later, share card, pretty URL. A change to an active distribution applies at once. Status changes go through the publish, pause, resume, archive and unarchive tools.",
       inputSchema: ZMcpUpdateSurveyDistributionInput,
       outputSchema: ZMcpSurveyDistributionOutput,
       audit: { action: "updated", targetType: "distribution", targetIdArg: "distributionId" },

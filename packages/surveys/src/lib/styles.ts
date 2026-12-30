@@ -11,6 +11,7 @@ import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import { type TSurveyStyling } from "@formbricks/types/surveys/types";
 import { type TWorkspaceStyling } from "@formbricks/types/workspace";
 import { ensureReadable, isLight, mixColor } from "@/lib/color";
+import { getReadableSignatureColor, getSignatureColor } from "@/lib/signature-color";
 import global from "@/styles/global.css?inline";
 import preflight from "@/styles/preflight.css?inline";
 import editorCss from "../../../../apps/web/modules/ui/components/editor/styles-editor-frontend.css?inline";
@@ -145,7 +146,9 @@ export const getDarkThemeCss = (rawStyling: TWorkspaceStyling | TSurveyStyling):
   add("label-color", dark.elementUpperLabelColor);
   add("element-upper-label-color", dark.elementUpperLabelColor);
   if (text) {
-    add("signature-text-color", mixColor(text, "#000000", 0.2));
+    const signatureColor = mixColor(text, "#000000", 0.2);
+    add("signature-text-color", signatureColor);
+    add("progress-saved-text-color", card && ensureReadable(signatureColor, card));
     add("branding-text-color", mixColor(text, "#000000", 0.3));
   }
 
@@ -311,20 +314,23 @@ const appendBaseVariables = (
 
 /** Colors derived from the headline, input background and brand colors. */
 const appendDerivedColorVariables = (styling: TThemeStyling, append: TAppendCssVariable) => {
+  const headlineColor = styling.elementHeadlineColor?.light;
+  const cardColor = styling.cardBackgroundColor?.light;
+  if (headlineColor || cardColor) {
+    append(
+      "progress-saved-text-color",
+      getReadableSignatureColor(headlineColor ? getSignatureColor(headlineColor) : undefined, cardColor)
+    );
+  }
   if (styling.elementHeadlineColor?.light) {
     const isLightHeadlineColor = isLight(styling.elementHeadlineColor.light);
-    const signatureColor = mixColor(
-      styling.elementHeadlineColor.light,
-      isLightHeadlineColor ? "#000000" : "#ffffff",
-      0.2
-    );
     const brandingColor = mixColor(
       styling.elementHeadlineColor.light,
       isLightHeadlineColor ? "#000000" : "#ffffff",
       0.3
     );
 
-    append("signature-text-color", signatureColor);
+    append("signature-text-color", getSignatureColor(styling.elementHeadlineColor.light));
     append("branding-text-color", brandingColor);
   }
 

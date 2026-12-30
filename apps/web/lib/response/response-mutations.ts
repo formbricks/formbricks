@@ -20,6 +20,7 @@ import { loggableError } from "@/lib/utils/loggable-error";
 import { drainAfterCommit } from "@/modules/deletion-cleanup/lib/drain-after-commit";
 import { reduceQuotaLimits } from "@/modules/ee/quotas/lib/quotas";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
+import { getFinishLaterUpdateColumns } from "@/modules/finish-later/lib/respondent-save";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { deleteDisplay } from "../display/service";
 import { validateInputs } from "../utils/validate";
@@ -68,6 +69,9 @@ type TStoredResponseForUpdate = Pick<TResponse, "surveyId" | "data" | "variables
  * response without running the contract, and must not clear what a client ingest wrote. Passing it
  * unions by key: a key this payload rewrote takes its new verdict, including none at all, so a value
  * corrected on a later block stops being flagged.
+ *
+ * `answeredAt` is passed by the respondent's own save and by nothing else: Finish later counts its time from
+ * it (ADR 0125), so a teammate's edit must not move it.
  */
 
 export const updateResponse = async (
@@ -76,7 +80,8 @@ export const updateResponse = async (
   // management routes parse `ZResponseUpdateInput`, so theirs never carries one.
   responseInput: TClientResponseUpdateInput,
   tx?: Prisma.TransactionClient,
-  ingestFlags?: readonly TIngestFlag[]
+  ingestFlags?: readonly TIngestFlag[],
+  answeredAt?: Date
 ): Promise<TResponse> => {
   validateInputs([responseId, ZId], [responseInput, ZClientResponseUpdateInput]);
   try {
@@ -172,6 +177,7 @@ export const updateResponse = async (
         // `null` has to stay reserved for "no ingest boundary has written this".
         ...(mergedIngestFlags !== undefined && { ingestFlags: mergedIngestFlags }),
         ...(calBookingsChanged && { calBookings: mergedCalBookings }),
+        ...getFinishLaterUpdateColumns({ answeredAt, finished: responseInput.finished }),
         ...(updateChoiceIds && { meta: { ...currentResponse.meta, choiceIds } }),
       },
       select: responseSelection,

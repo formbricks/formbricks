@@ -43,6 +43,13 @@ site or page you want to count apart. Until it is published, or while it is paus
 Embeds you pasted before distributions existed point at the survey's own address, `/s/<surveyId>`. They keep
 working and count under the survey's Survey link.
 
+### Finishing an embedded survey later
+
+A new Website embed lets visitors leave and [finish later](/surveys/general-features/finish-later) in the same
+browser. This needs HTTPS and a browser that keeps cookies in embeds, see
+[Embeds on another website](/surveys/general-features/finish-later#embeds-on-another-website). Elsewhere the survey
+works as usual, but starts empty on every visit.
+
 ## Iframe Events
 
 The iframe fires a **formbricksSurveyCompleted** event when a user finishes a survey within the embedded iframe. This event can be captured through a message listener in your webpage's JavaScript
@@ -102,6 +109,9 @@ To embed a Formbricks survey in an email:
 
 The email shows the survey's first question. A click on an answer opens the survey through the Email embed's own
 link, so its opens and responses count under it.
+
+With [Finish later](/surveys/general-features/finish-later) on, which it is for a new Email embed, someone who clicks
+another answer in the same email replaces their first one and keeps the rest of their answers.
 
 ## Embedding the Survey in Emails
 

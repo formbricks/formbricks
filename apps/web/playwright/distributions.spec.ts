@@ -205,6 +205,18 @@ test.describe("Distribution editors", () => {
       await visitor.close();
     });
 
+    await test.step("respondents can finish later unless it is switched off, for as long as is picked", async () => {
+      const finishLater = page.getByRole("switch", { name: /Allow respondents to finish later/ });
+      await expect(finishLater).toBeChecked();
+      await expect(page.getByText("Invites can always be finished later, until they expire.")).toBeVisible();
+      await page.getByRole("combobox", { name: "Incomplete survey responses" }).click();
+      await page.getByRole("option", { name: "When the browser closes" }).click();
+      await expect(page.getByText("This ends after 24 hours at the latest")).toBeVisible();
+      await expect
+        .poll(async () => (await stored()).finishLater)
+        .toEqual({ enabled: true, duration: "browserClose" });
+    });
+
     await test.step("Back leads to the list, where a draft opens in its editor", async () => {
       await page.getByRole("button", { name: "Back" }).click();
       await expect(page).toHaveURL(/\/distributions$/);
@@ -258,6 +270,14 @@ test.describe("Distribution editors", () => {
       await expect(page.getByRole("dialog")).toContainText("Change who may answer?");
       await page.getByRole("button", { name: "Change", exact: true }).click();
       expect((await stored()).access).toBe("anyone");
+      // Invites can always be continued, so the switch is locked on and its lock says so.
+      const finishLater = page.getByRole("switch", { name: /Allow respondents to finish later/ });
+      await expect(finishLater).toBeDisabled();
+      await expect(finishLater).toBeChecked();
+      await expect(
+        page.getByRole("button", { name: "Invites can always be finished later, until they expire." })
+      ).toBeVisible();
+      await expect(page.getByRole("combobox", { name: "Incomplete survey responses" })).toHaveCount(0);
 
       await page.getByRole("button", { name: "Back" }).click();
       await expect(page.getByRole("dialog")).toContainText("Discard unsaved changes?");

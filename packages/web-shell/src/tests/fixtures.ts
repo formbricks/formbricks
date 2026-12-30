@@ -118,6 +118,7 @@ const TARGETING_FIELDS = new Set([
   "showConditions",
   "interactionRefresh",
   "workspaceOverwrites",
+  "finishLater",
 ]);
 
 /** The Targeting list of a workspace state: the same envelope, its surveys without content. */
@@ -157,10 +158,16 @@ export const createFakeServer = ({
   workspace,
   user = makeUserState(),
   hasTargetingList = false,
+  continuation,
+  restartStatus = 200,
 }: {
   workspace: TWorkspaceState;
   user?: TUserState;
   hasTargetingList?: boolean;
+  /** What `survey-continuations` answers (Finish later). */
+  continuation?: Record<string, unknown>;
+  /** The status `survey-restarts` answers with. */
+  restartStatus?: number;
 }) => {
   const requests: { method: string; url: string; body?: string }[] = [];
   const fetch = (
@@ -190,11 +197,18 @@ export const createFakeServer = ({
     if (method === "POST" && input.endsWith("/user")) {
       return Promise.resolve(new Response(JSON.stringify({ data: { state: user } }), { status: 200 }));
     }
+    if (continuation && method === "POST" && input.endsWith("/survey-continuations")) {
+      return Promise.resolve(new Response(JSON.stringify({ data: continuation }), { status: 200 }));
+    }
+    if (continuation && method === "POST" && input.endsWith("/survey-restarts")) {
+      return Promise.resolve(new Response(JSON.stringify({ data: {} }), { status: restartStatus }));
+    }
     return Promise.resolve(new Response("{}", { status: 404 }));
   };
   const hasRoute = (url: string, method: string): boolean =>
     url.includes("/environment") ||
     (method === "POST" && url.endsWith("/user")) ||
+    (!!continuation && /\/survey-(continuations|restarts)$/.test(url)) ||
     (hasTargetingList && (url.includes("/targeting") || url.includes("/surveys/")));
   return { fetch, requests };
 };

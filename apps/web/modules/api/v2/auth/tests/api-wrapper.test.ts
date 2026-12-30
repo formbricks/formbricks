@@ -1,13 +1,14 @@
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
+import { logger } from "@formbricks/logger";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { err, ok } from "@formbricks/types/error-handlers";
 import { DEFAULT_REQUEST_BODY_LIMIT_BYTES } from "@/app/lib/api/request-body";
 import { apiWrapper } from "@/modules/api/v2/auth/api-wrapper";
 import { authenticateRequest } from "@/modules/api/v2/auth/authenticate-request";
 import { handleApiError } from "@/modules/api/v2/lib/utils";
-import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { checkRateLimit } from "@/modules/core/rate-limit/rate-limit";
+import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 
 vi.mock("../authenticate-request", () => ({
   authenticateRequest: vi.fn(),
@@ -134,7 +135,7 @@ describe("apiWrapper", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  test("should handle malformed JSON input in request body", async () => {
+  test("counts malformed JSON against the API key's rate limit and returns 400", async () => {
     const request = new Request("http://localhost", {
       method: "POST",
       body: "{ invalid json }",
@@ -142,6 +143,7 @@ describe("apiWrapper", () => {
     });
 
     vi.mocked(authenticateRequest).mockResolvedValue(ok(mockAuthentication));
+    vi.mocked(checkRateLimit).mockResolvedValue(ok({ allowed: true }));
     vi.mocked(handleApiError).mockResolvedValue(new Response("error", { status: 400 }));
 
     const bodySchema = z.object({ key: z.string() });
@@ -150,10 +152,13 @@ describe("apiWrapper", () => {
     const response = await apiWrapper({
       request,
       schemas: { body: bodySchema },
-      rateLimit: false,
       handler,
     });
 
+    expect(checkRateLimit).toHaveBeenCalledExactlyOnceWith(
+      rateLimitConfigs.api.v2,
+      mockAuthentication.apiKeyId
+    );
     expect(response.status).toBe(400);
     expect(handler).not.toHaveBeenCalled();
     expect(handleApiError).toHaveBeenCalledWith(request, {
@@ -165,6 +170,64 @@ describe("apiWrapper", () => {
         },
       ],
     });
+  });
+
+  test.each(["null", "[]", '"text"', "1"])(
+    "sends a %s body to the schema without running the body transform",
+    async (rawBody) => {
+      const request = new Request("http://localhost", {
+        method: "POST",
+        body: rawBody,
+        headers: { "Content-Type": "application/json" },
+      });
+      vi.mocked(authenticateRequest).mockResolvedValue(ok(mockAuthentication));
+      vi.mocked(handleApiError).mockResolvedValue(new Response("error", { status: 422 }));
+      const bodyTransform = vi.fn();
+      const handler = vi.fn();
+
+      const response = await apiWrapper({
+        request,
+        schemas: { body: z.object({ workspaceId: z.string() }) },
+        rateLimit: false,
+        bodyTransform,
+        handler,
+      });
+
+      expect(response.status).toBe(422);
+      expect(bodyTransform).not.toHaveBeenCalled();
+      expect(handler).not.toHaveBeenCalled();
+      expect(handleApiError).toHaveBeenCalledWith(
+        request,
+        expect.objectContaining({ type: "unprocessable_entity" })
+      );
+    }
+  );
+
+  test("logs a malformed body's URL with credentials in its query masked", async () => {
+    const errorLog = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const request = new Request("http://localhost/api/v2/management/webhooks?api_key=secret-value&page=2", {
+      method: "POST",
+      body: "{ invalid json }",
+      headers: { "Content-Type": "application/json" },
+    });
+    vi.mocked(authenticateRequest).mockResolvedValue(ok(mockAuthentication));
+    vi.mocked(handleApiError).mockResolvedValue(new Response("error", { status: 400 }));
+
+    await apiWrapper({
+      request,
+      schemas: { body: z.object({ key: z.string() }) },
+      rateLimit: false,
+      handler: vi.fn(),
+    });
+
+    expect(errorLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: "http://localhost/api/v2/management/webhooks?api_key=********&page=2",
+      }),
+      "Error parsing JSON input"
+    );
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain("secret-value");
+    errorLog.mockRestore();
   });
 
   test("should handle oversized JSON input in request body", async () => {
@@ -344,25 +407,34 @@ describe("apiWrapper", () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  test("should handle rate limit exceeded", async () => {
+  test("returns 429 before reading the body or validating missing query and path parameters", async () => {
     const request = new Request("http://localhost", {
+      method: "POST",
+      body: "{}",
       headers: { "x-api-key": "valid-api-key" },
     });
 
     vi.mocked(authenticateRequest).mockResolvedValue(ok(mockAuthentication));
     vi.mocked(checkRateLimit).mockResolvedValue(ok({ allowed: false }));
-    vi.mocked(handleApiError).mockImplementation(
-      (_request: Request, _error: ApiErrorResponseV2): Response =>
-        new Response("rate limit exceeded", { status: 429 })
-    );
+    vi.mocked(handleApiError).mockReturnValue(new Response("rate limit exceeded", { status: 429 }));
 
     const handler = vi.fn();
     const response = await apiWrapper({
       request,
+      schemas: {
+        body: z.object({}),
+        query: z.object({ key: z.string() }),
+        params: z.object({ id: z.string() }),
+      },
       handler,
     });
 
+    expect(handleApiError).toHaveBeenCalledWith(
+      request,
+      expect.objectContaining({ type: "too_many_requests" })
+    );
     expect(response.status).toBe(429);
+    expect(request.bodyUsed).toBe(false);
     expect(handler).not.toHaveBeenCalled();
   });
 

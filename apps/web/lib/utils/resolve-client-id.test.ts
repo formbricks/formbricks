@@ -16,6 +16,29 @@ vi.mock("@formbricks/database", () => ({
   },
 }));
 
+describe("findWorkspaceByIdOrLegacyEnvId", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // ENG-8286: Prisma reads an object in `where` as a filter, so a value an unchecked caller passes through
+  // must never reach the query.
+  test.each([
+    ["a filter object", { startsWith: "c" }],
+    ["a match-anything filter", { not: "x" }],
+    ["a number", 123],
+    ["an array", ["a"]],
+    ["a boolean", true],
+    ["null", null],
+    ["an empty string", ""],
+  ])("finds nothing for %s, without a query", async (_label, value) => {
+    const result = await findWorkspaceByIdOrLegacyEnvId(value as unknown as string);
+
+    expect(result).toBeNull();
+    expect(prisma.workspace.findFirst).not.toHaveBeenCalled();
+  });
+});
+
 describe("resolveClientApiIds", () => {
   beforeEach(() => {
     vi.clearAllMocks();

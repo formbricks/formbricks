@@ -79,6 +79,15 @@ describe("ZSurveyDraft", () => {
     expect(ZSurveyDraft.safeParse(draft({ embeddedFields })).success).toBe(false);
   });
 
+  // The switch and its time are always complete, so a draft save checks them like a publish does.
+  test("accepts Finish later only as a whole setting (ENG-8573)", () => {
+    const accepts = (finishLater: unknown) => ZSurveyDraft.safeParse(draft({ finishLater })).success;
+
+    expect(accepts({ enabled: true, duration: "browserClose" })).toBe(true);
+    expect(accepts(null)).toBe(true);
+    expect(accepts({ enabled: true, duration: "1y" })).toBe(false);
+  });
+
   // Autosave sends whatever the editor holds, so a condition added but not filled in yet must not
   // refuse the whole draft. Publishing checks it in full through `ZSurvey`.
   test("accepts show conditions that are still being filled in", () => {

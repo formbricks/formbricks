@@ -45,6 +45,11 @@ https://app.formbricks.com/s/clny997dj087ho30fdzyf4nkl?startAt=q3
 - **Use the same survey in different parts of the user journey:** Reuse the survey at different stages, starting at different blocks to gather insights.
 - **Create a personalized survey experience:** Tailor the survey by starting at a particular block based on the user's past interactions or preferences.
 
+## Continuing an unfinished survey
+
+When a respondent [continues an unfinished survey](/surveys/general-features/finish-later), `startAt` is ignored. The
+survey opens on the first page they haven't submitted.
+
 ## Rules before the first question still run
 
 A `startAt` link skips the welcome card, but not the survey's [rules before the first question](/surveys/general-features/flow-tab#rules-before-the-first-question). They run first: a screen-out still sends the respondent to its ending, and a rule that jumps to a block takes priority over `startAt`.

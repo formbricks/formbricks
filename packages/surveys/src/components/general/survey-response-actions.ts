@@ -23,6 +23,20 @@ import type { useSurveyQuestionConfiguration } from "./survey-question-configura
 import type { useSurveyStartState } from "./survey-start-state";
 import { type VariableStackEntry } from "./survey-state-helpers";
 
+/**
+ * Named only by a save that stores one of the link's answers, so a click counts as applied once its answer is
+ * stored. After a Restart none is applied, and the save that creates the new response names them: a reload of the
+ * link would otherwise count as a new click and replace what the respondent answered since.
+ */
+const namesLinkAnswers = (
+  prefillResponseData: SurveyContainerProps["prefillResponseData"],
+  { data }: TResponseUpdate,
+  { responseId }: SurveyState
+): boolean =>
+  prefillResponseData
+    ? Object.keys(prefillResponseData).some((id) => Object.hasOwn(data, id))
+    : responseId === null;
+
 type TUseSurveyResponseActionsInputs = Readonly<{
   readonly appUrl: SurveyContainerProps["appUrl"];
   readonly isPreviewMode: Exclude<SurveyContainerProps["isPreviewMode"], undefined>;
@@ -30,6 +44,8 @@ type TUseSurveyResponseActionsInputs = Readonly<{
   readonly contactId: SurveyContainerProps["contactId"];
   readonly survey: SurveyContainerProps["survey"];
   readonly onResponse: SurveyContainerProps["onResponse"];
+  readonly prefillResponseData: SurveyContainerProps["prefillResponseData"];
+  readonly linkAnswers: SurveyContainerProps["linkAnswers"];
   readonly action: SurveyContainerProps["action"];
   readonly creativeId: SurveyContainerProps["creativeId"];
   readonly workspaceId: string | undefined;
@@ -67,6 +83,8 @@ export function useSurveyResponseActions(inputs: TUseSurveyResponseActionsInputs
     contactId,
     survey,
     onResponse,
+    prefillResponseData,
+    linkAnswers,
     action,
     creativeId,
     workspaceId,
@@ -226,6 +244,7 @@ export function useSurveyResponseActions(inputs: TUseSurveyResponseActionsInputs
           endingId: responseUpdate.endingId,
           notShown: responseUpdate.notShown,
           choiceIds: responseUpdate.choiceIds,
+          ...(namesLinkAnswers(prefillResponseData, responseUpdate, surveyState) && { linkAnswers }),
           // The filtered record, not the raw prop: `ResponseQueue` merges `hiddenFields` over `data`
           // on every submit, so sending the raw bag here would put the dropped and uncoerced values
           // straight back.
@@ -241,6 +260,8 @@ export function useSurveyResponseActions(inputs: TUseSurveyResponseActionsInputs
       surveyState,
       responseQueue,
       onResponse,
+      prefillResponseData,
+      linkAnswers,
       triggerResponseCreatedOnce,
       contactId,
       userId,

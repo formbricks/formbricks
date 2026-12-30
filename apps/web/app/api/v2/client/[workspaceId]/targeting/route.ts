@@ -10,6 +10,7 @@ import { readSdkClient } from "@/app/api/v1/client/[workspaceId]/environment/lib
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { getTargetingList } from "./lib/targeting-list";
 
 export { OPTIONS } from "@/app/api/v1/client/[workspaceId]/environment/route";
@@ -62,7 +63,7 @@ export const GET = withV1ApiWrapper({
 
       const error = err instanceof Error ? err : new Error(String(err));
       logger.error(
-        { err: loggableError(error), url: req.url, workspaceId: params.workspaceId },
+        { err: loggableError(error), url: sanitizeUrlForLogging(req.url), workspaceId: params.workspaceId },
         "Error in GET /api/v2/client/[workspaceId]/targeting"
       );
       return {

@@ -13,6 +13,7 @@ const selectWriteDistribution = {
   pin: true,
   isVerifyEmailEnabled: true,
   recaptcha: true,
+  finishLater: true,
 } satisfies Prisma.DistributionSelect;
 
 export type TWriteDistribution = Prisma.DistributionGetPayload<{ select: typeof selectWriteDistribution }>;

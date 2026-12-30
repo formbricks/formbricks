@@ -8,6 +8,7 @@ import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { cache } from "@/lib/cache";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 
 export { OPTIONS } from "@/app/api/v1/client/[workspaceId]/environment/route";
@@ -58,7 +59,12 @@ export const GET = withV1ApiWrapper({
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       logger.error(
-        { err: loggableError(error), url: req.url, workspaceId: idParam.data, surveyId: surveyId.data },
+        {
+          err: loggableError(error),
+          url: sanitizeUrlForLogging(req.url),
+          workspaceId: idParam.data,
+          surveyId: surveyId.data,
+        },
         "Error in GET /api/v2/client/[workspaceId]/surveys/[surveyId]"
       );
       return {

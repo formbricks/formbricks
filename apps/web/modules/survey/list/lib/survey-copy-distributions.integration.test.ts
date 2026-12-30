@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { seedDistribution } from "@/integration/distribution-fixture";
 import { resetDb } from "@/integration/reset-db";
@@ -155,6 +156,24 @@ describe("copying a link survey (ENG-8355)", () => {
 
     expect(await storedDistributions(copy.id)).toHaveLength(1);
     expect(copy).not.toHaveProperty("distributionNotice");
+  });
+
+  test.each([
+    ["switched off", { enabled: false, duration: "24h" }],
+    ["on with another time", { enabled: true, duration: "1m" }],
+    ["empty, from before the setting", null],
+  ] as const)("a copy keeps the source's Finish later: %s (ENG-8571)", async (_case, finishLater) => {
+    const s = await seed();
+    await prisma.distribution.updateMany({
+      where: { surveyId: s.source, isSurveyLink: true },
+      data: { finishLater: finishLater ?? Prisma.DbNull },
+    });
+
+    const copy = await copySurveyToOtherWorkspace(s.germany, s.source, s.sweden, s.owner);
+
+    expect(
+      await prisma.distribution.findMany({ where: { surveyId: copy.id }, select: { finishLater: true } })
+    ).toEqual([{ finishLater }]);
   });
 });
 

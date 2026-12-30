@@ -490,7 +490,7 @@ refresh interval, last-success validity, and degraded-job snooze are 10, 60, 120
 `hub.worker.embeddingPreflight` can override each value; omitted values use the Hub defaults or
 values supplied by the Hub Secret. `hub.worker.embeddingReadiness.enabled` adds a local exec probe
 and writable marker volume; it requires a Hub release containing
-[formbricks/hub#161](https://github.com/formbricks/hub/pull/161). The chart's pinned Hub 0.15.0
+[formbricks/hub#161](https://github.com/formbricks/hub/pull/161). The chart's pinned Hub 0.17.0
 image supports that command; explicit 0.14.0 through 0.14.2 digests or tags are rejected.
 The marker path must be an absolute path below `/`,
 configured only through `hub.worker.embeddingReadiness.path`.
@@ -1169,10 +1169,10 @@ These don't, and need a namespace exemption or a less strict level:
 | hub.existingSecret                                                 | string | `""`                                                                        |                                                           |
 | hub.extraVolumeMounts                                              | list   | `[]`                                                                        | Additional volume mounts for Hub API and worker.          |
 | hub.extraVolumes                                                   | list   | `[]`                                                                        | Additional pod volumes for Hub API and worker.            |
-| hub.image.digest                                                   | string | `"sha256:a243c35fab23817194b44a6ec7a23646e8da092d753fe16dcd1eb8008f6f9f65"` | When set, takes precedence over tag (immutable pin).      |
+| hub.image.digest                                                   | string | `"sha256:58c7386404aa0735b114a5ce647f99449882e19495bc8b66cc86ad5d9a4b9419"` | When set, takes precedence over tag (immutable pin).      |
 | hub.image.pullPolicy                                               | string | `"IfNotPresent"`                                                            |                                                           |
 | hub.image.repository                                               | string | `"ghcr.io/formbricks/hub"`                                                  |                                                           |
-| hub.image.tag                                                      | string | `"0.15.0"`                                                                  | Fallback when digest is empty.                            |
+| hub.image.tag                                                      | string | `"0.17.0"`                                                                  | Fallback when digest is empty.                            |
 | hub.migration.activeDeadlineSeconds                                | int    | `3600`                                                                      | All attempts together; Helm's `--timeout` also applies.   |
 | hub.migration.backoffLimit                                         | int    | `3`                                                                         |                                                           |
 | hub.migration.extraVolumeMounts                                    | list   | `[]`                                                                        | Mounts from `hub.extraVolumes` for Hub migrations.        |

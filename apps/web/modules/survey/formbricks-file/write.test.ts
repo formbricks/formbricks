@@ -143,6 +143,7 @@ const appSurvey = (): TSurvey =>
     autoComplete: null,
     delay: 0,
     showConditions: null,
+    finishLater: null,
     triggers: [{ actionClass: ACTION_CLASS }],
     segment: {
       id: "clsegment000000000000001",

@@ -21,6 +21,11 @@ properties:
     anyOf:
       - $ref: ./DistributionRecaptcha.yml
       - type: "null"
+  finishLater:
+    anyOf:
+      - $ref: ./FinishLater.yml
+      - type: "null"
+    description: "`null` switches it off."
   shareCard:
     $ref: ./DistributionShareCard.yml
   slug:

@@ -19,9 +19,9 @@ need Surveys at Read, the other eight at Write. No new permission or scope.
   default, 50 at most, oldest first, so the Survey link comes first.
 - `get_survey_distribution` — `{ surveyId, distributionId }`.
 - `create_survey_distribution` — `{ surveyId, name, type, access?, pin?, isVerifyEmailEnabled?, recaptcha?,
-  shareCard?, slug? }`. Starts as a draft. Only a Link can be invite-only or have a slug.
+  finishLater?, shareCard?, slug? }`. Starts as a draft. Only a Link can be invite-only or have a slug.
 - `update_survey_distribution` — `{ surveyId, distributionId, ...the create fields but type }`. On the Survey link the
-  settings are written back to the survey.
+  settings are written back to the survey, except `finishLater`.
 - `publish_`, `pause_`, `resume_`, `archive_`, `unarchive_survey_distribution` — `{ surveyId, distributionId }`. A move
   the status doesn't allow answers 409 `invalid_distribution_state`; repeating one changes nothing. The Survey link
   is never archived (409 `survey_link_not_removable`).

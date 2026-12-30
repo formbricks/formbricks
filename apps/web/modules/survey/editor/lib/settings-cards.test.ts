@@ -180,6 +180,18 @@ describe("getResponseOptionsSummary", () => {
     expect(getResponseOptionsSummary(appSurvey, false)).toEqual([]);
   });
 
+  // A link survey's distributions have their own; the survey's means nothing there.
+  test("only an app survey names Finish later, while it is on (ENG-8573)", () => {
+    const on = { finishLater: { enabled: true, duration: "1w" } } as const;
+    const off = { finishLater: { enabled: false, duration: "1w" } } as const;
+
+    expect(getResponseOptionsSummary({ ...responseSurvey, type: "app", ...on }, true)).toEqual([
+      "finishLater",
+    ]);
+    expect(getResponseOptionsSummary({ ...responseSurvey, type: "app", ...off }, true)).toEqual([]);
+    expect(getResponseOptionsSummary({ ...responseSurvey, type: "link", ...on }, true)).toEqual([]);
+  });
+
   test("anonymizing overrides IP capture", () => {
     expect(
       getResponseOptionsSummary(

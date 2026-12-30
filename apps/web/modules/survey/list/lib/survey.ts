@@ -127,6 +127,7 @@ const getExistingSurvey = async (surveyId: string) => {
       displayPercentage: true,
       showConditions: true,
       startLogic: true,
+      finishLater: true,
       showLanguageSwitch: true,
       autoSelectLanguage: true,
       pin: true,
@@ -148,6 +149,8 @@ const getExistingSurvey = async (surveyId: string) => {
       // the source's Survey link keeps in step (`updateDistributionLinkSettings`); its other distributions
       // stay behind.
       _count: { select: { distributions: { where: { isSurveyLink: false } } } },
+      // Its Survey link's Finish later is no survey column, so the copy writes it itself.
+      distributions: { where: { isSurveyLink: true }, select: { finishLater: true } },
       inlineTriggers: true,
       // `publishOn` and `closeOn` are the deliberate exceptions. The scheduler promotes a survey on
       // `paused` + publishOn <= now and closes it on `inProgress` + closeOn <= now, so a copy that
@@ -270,6 +273,7 @@ type TCopiedJson = Pick<
   | "styling"
   | "showConditions"
   | "startLogic"
+  | "finishLater"
   | "customCss"
   | "followUps"
 > & { inlineTriggers: TSurveyInlineTriggers | null };
@@ -676,6 +680,7 @@ export const copySurveyToOtherWorkspace = async (
       customCss: sourceCustomCss,
       brandKit: sourceBrandKit,
       _count: { distributions: otherDistributionCount },
+      distributions: sourceSurveyLinks,
       ...restExistingSurvey
     } = existingSurvey;
     const copiedCustomCss = await resolveCopiedSurveyCustomCss({
@@ -755,6 +760,7 @@ export const copySurveyToOtherWorkspace = async (
       showConditions: cloneJsonOr(existingSurvey.showConditions, Prisma.DbNull),
       // Names this survey's own blocks, endings and fields, whose ids the copy keeps.
       startLogic: cloneJsonOr(existingSurvey.startLogic, Prisma.DbNull),
+      finishLater: cloneJsonOr(existingSurvey.finishLater, Prisma.DbNull),
       // "replace" means "run only this survey's scripts, not the workspace's". In another workspace
       // that would silently switch off the target's own head scripts (analytics, consent), so the
       // copy keeps its scripts but adds them to the target's instead.
@@ -822,6 +828,14 @@ export const copySurveyToOtherWorkspace = async (
             },
           },
         });
+
+        // The trigger made the copy's Survey link with Finish later on. An app survey has none.
+        for (const { finishLater } of sourceSurveyLinks) {
+          await tx.distribution.updateMany({
+            where: { surveyId: createdSurvey.id, isSurveyLink: true },
+            data: { finishLater: cloneJsonOr(finishLater as TSurvey["finishLater"], Prisma.DbNull) },
+          });
+        }
 
         // ENG-1978: the copy carries the source survey's Embedded Data, so the new survey needs its
         // own rows and links. ENG-3228: from the plan built off the source's ROWS, which is what

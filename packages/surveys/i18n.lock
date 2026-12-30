@@ -7,6 +7,7 @@ checksums:
     common/close_enlarged_image: 7161deea1f17c46456ee3152c2067ca4
     common/close_survey: 36e6aaa19051cb253aa155ad69a9edbc
     common/company_logo: 82d5c0d5994508210ee02d684819f4b8
+    common/confirm: 90930b51154032f119fa75c1bd422d8b
     common/day: 47648cd60fc313bc3f05b70357a1d675
     common/enlarge_image_of: a3dfc90328e866b9adcba5d14166273b
     common/finish: ffa7a10f71182b48fefed7135bee24fa
@@ -22,12 +23,18 @@ checksums:
     common/please_retry_now_or_try_again_later: 949a3841e2eb01fa249790a42bf23aa5
     common/powered_by: 6b6f88e2fa5a1ecec6cebf813abaeebb
     common/privacy_policy: 7459744a63ef8af4e517a09024bd7c08
+    common/progress_saved: d7bfc189571f08bbb4d0240cb9363ffa
     common/protected_by_reCAPTCHA_and_the_Google: 32de026bff5d52e9edf5410d7d7b835f
     common/question: 0576462ce60d4263d7c482463fcc9547
     common/question_video: cc554b661fd62ac59db500307b3ba44e
     common/required: 04d7fb6f37ffe0a6ca97d49e2a8b6eb5
     common/respondents_will_not_see_this_card: 18c3dd44d6ff6ca2310ad196b84f30d3
     common/response_saved_offline: 882fc4fc8f7d4f7370fae8aa9293f21c
+    common/restart: bab6232e89f24e3129f8e48268739d5b
+    common/restart_deletes_answers: 3fb2b2e82c09fb61b614bbf68af84863
+    common/restart_failed: a06014df8e12100a65be1b93ca99e3ac
+    common/restart_keeps_answers: 5e9364a6861961e3add492514f3a9bd3
+    common/restart_survey: f74df215a3db67a18b90b0daa090d806
     common/retry: 6e44d18639560596569a1278f9c83676
     common/retrying: 40989361ea5f6b95897b95ac928b5bd9
     common/scheduling_calendar: 043c92144cbaa0fbe000d5c2ea234b9a

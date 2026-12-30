@@ -3517,6 +3517,36 @@
             }
           ]
         },
+        "finishLater": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "duration": {
+                  "type": "string",
+                  "enum": [
+                    "browserClose",
+                    "24h",
+                    "1w",
+                    "1m"
+                  ]
+                }
+              },
+              "required": [
+                "enabled",
+                "duration"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "triggers": {
           "default": [],
           "minItems": 0,

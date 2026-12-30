@@ -55,6 +55,11 @@ export type TWebToCore =
       /** The web build's own storage keys as the shell read them. A key that is missing could not be read. */
       stored: Partial<Record<string, string | null>>;
     }
+  /**
+   * The responses in progress this browser holds now (`inProgress.save`), survey ID → value. Sent before every
+   * other message, so SDK Core never decides on an entry another tab has changed.
+   */
+  | { type: "inProgress.entries"; entries: Record<string, string> }
   | { type: "page.facts"; page: TPageFacts }
   /** `stored` is the visit key as read now, so a visit the site cleared starts over; missing when blocked. */
   | { type: "visit"; event: TVisitEvent; page: TPageFacts; stored?: string | null }
@@ -69,7 +74,24 @@ export type TWebToCore =
   /** The visitor closed the Pop-up (X, Esc, backdrop), or the shell could not show it. Never for `popup.close`. */
   | { type: "popup.closed"; id: string }
   /** The survey inside the Pop-up switched its language: a code of the survey's, or `"default"`. */
-  | { type: "popup.language"; id: string; language: string };
+  | { type: "popup.language"; id: string; language: string }
+  /** The renderer drew a survey that continues a response, which saves no display (ADR 0121). */
+  | { type: "survey.continued"; id: string }
+  /** The survey is closing, by the X or by itself. Sent at once; `survey.closed` follows when it is off the page. */
+  | { type: "survey.closing"; id: string }
+  /** The visitor restarts the survey (ADR 0122). Answered with `survey.restarted`. */
+  | { type: "survey.restart"; id: string }
+  /**
+   * The server stored a save of this show's response (Finish later, ADR 0124): the one that created it may
+   * bring the browser's key. Answered with `survey.keyKept`.
+   */
+  | {
+      type: "survey.responseSaved";
+      id: string;
+      responseId: string;
+      continueKey?: string;
+      finished: boolean;
+    };
 
 /** Web build → shell. None needs an answer. */
 export type TWebToShell =
@@ -98,7 +120,26 @@ export type TWebToShell =
   /** Takes the Pop-up off the page, survey included; nothing is answered. */
   | { type: "popup.close" }
   /** The open Pop-up's own texts in the language its survey switched to (`popup.language`). */
-  | { type: "popup.update"; view: TPopupView };
+  | { type: "popup.update"; view: TPopupView }
+  /** Answers `survey.responseSaved`: the key SDK Core keeps for the response now, `null` for none. */
+  | { type: "survey.keyKept"; id: string; key: string | null }
+  /**
+   * Answers `survey.restart`. `isRestarted` is false when the response could not be ended. With
+   * `hiddenFieldsRecord`, the survey starts over with this page's values instead of the ended response's.
+   */
+  | {
+      type: "survey.restarted";
+      id: string;
+      isRestarted: boolean;
+      hiddenFieldsRecord?: TSurveyProps["hiddenFieldsRecord"];
+    }
+  /**
+   * Writes the survey's entry on the customer's site, in a session cookie or in localStorage, and removes it from
+   * the other; `null` removes both.
+   */
+  | { type: "inProgress.save"; surveyId: string; value: string | null; isSession: boolean }
+  /** Removes every entry: logout, a user switch. */
+  | { type: "inProgress.clear" };
 
 /** The web-only commands. They are queued and answered like the shared ones. */
 export interface TWebCommandArgs {

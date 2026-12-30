@@ -41,6 +41,7 @@ export const selectSurvey = {
   displayPercentage: true,
   showConditions: true,
   startLogic: true,
+  finishLater: true,
   autoComplete: true,
   publishOn: true,
   closeOn: true,

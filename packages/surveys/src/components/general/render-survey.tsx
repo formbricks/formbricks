@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
+import type {
+  SurveyContainerProps,
+  TSurveyResponseSave,
+  TSurveyRestartResult,
+} from "@formbricks/types/formbricks-surveys";
+import { useContinueSecret } from "@/lib/continue-secret";
 import { getEndingCloseDelay } from "@/lib/ending-close";
 import { getSurveyDisplayName, hasSurveyInstructions } from "@/lib/survey-page";
 import { getSurveyLanguageTag, isRTLLanguage } from "@/lib/utils";
@@ -10,7 +15,8 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
   const [isOpen, setIsOpen] = useState(true);
   const onFinishedTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const { onClose, onLanguageChange } = props;
+  const { onClose, onClosing, onLanguageChange } = props;
+  const { isProgressSaved, onResponseSaved, onRestart } = useContinueSecret(props);
   const [activeLanguageCode, setActiveLanguageCode] = useState(props.languageCode);
 
   // Direction is derived during render from the ACTIVE language and the survey, the same inputs the
@@ -45,6 +51,36 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
     [onLanguageChange]
   );
 
+  // A host that keeps the browser's key (Finish later) says after each save whether it did. Until then, and
+  // for every other host, `isProgressSaved` counts. Stable, since the survey's response queue is keyed on it.
+  const [isKeyKept, setIsKeyKept] = useState<boolean>();
+  // An answer about a save from before a Restart says nothing about the new response.
+  const restartCountRef = useRef(0);
+  const handleResponseSaved = useCallback(
+    async (save: TSurveyResponseSave) => {
+      const restartCount = restartCountRef.current;
+      const isKept = (await onResponseSaved?.(save)) ?? false;
+      if (restartCount === restartCountRef.current) setIsKeyKept(isKept);
+      return isKept;
+    },
+    [onResponseSaved]
+  );
+
+  // Restart (Finish later) mounts the survey anew, as opening it does. What the host returned wins over its
+  // props, which still describe the response that was just ended or emptied. The survey starts empty on its first
+  // page: what the link fills in and where it starts are for its first opening.
+  const [restarted, setRestarted] = useState<TSurveyRestartResult & { count: number; languageCode?: string }>(
+    { count: 0 }
+  );
+  const restart = async () => {
+    const result = (await onRestart?.()) ?? {};
+    restartCountRef.current += 1;
+    // The key is gone: the line returns once the next answer is saved.
+    if (onResponseSaved) setIsKeyKept(false);
+    setRestarted(({ count }) => ({ ...result, count: count + 1, languageCode: activeLanguageCode }));
+    return result;
+  };
+
   const languageTag = getSurveyLanguageTag(props.survey, activeLanguageCode);
 
   const close = useCallback(() => {
@@ -59,11 +95,12 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
     }
 
     setIsOpen(false);
+    onClosing?.();
 
     closeTimeoutRef.current = setTimeout(() => {
       onClose?.();
     }, 1000);
-  }, [onClose]);
+  }, [onClose, onClosing]);
 
   useEffect(() => {
     return () => {
@@ -107,10 +144,22 @@ export function RenderSurvey(props: Readonly<SurveyContainerProps>) {
       lang={languageTag}>
       <Survey
         {...props}
+        key={restarted.count}
+        {...(restarted.count > 0 && {
+          continuedResponse: restarted.continuedResponse,
+          hiddenFieldsRecord: restarted.hiddenFieldsRecord ?? props.hiddenFieldsRecord,
+          languageCode: restarted.languageCode ?? props.languageCode,
+          prefillResponseData: undefined,
+          skipPrefilled: undefined,
+          startAtQuestionId: undefined,
+        })}
+        onRestart={onRestart && restart}
+        isProgressSaved={isKeyKept ?? isProgressSaved}
+        onResponseSaved={onResponseSaved && handleResponseSaved}
         embedded={embedded}
         onLanguageChange={handleLanguageChange}
         // eslint-disable-next-line jsx-a11y/no-autofocus -- renamed to autoFocusEnabled; focus is imperative
-        autoFocus={autoFocus}
+        autoFocus={restarted.count > 0 || autoFocus}
         clickOutside={hasOverlay ? props.clickOutside : true}
         onClose={close}
         onFinished={(responseId?: string) => {

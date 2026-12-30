@@ -93,6 +93,7 @@ export type TResponseOptionPart =
   | "closesOnDate"
   | "responseLimit"
   | "spamProtection"
+  | "finishLater"
   | "closedMessage"
   | "autoAdvance"
   | "hideBackButton"
@@ -108,6 +109,7 @@ export const getResponseOptionsSummary = (
     | "closeOn"
     | "autoComplete"
     | "recaptcha"
+    | "finishLater"
     | "surveyClosedMessage"
     | "isAutoProgressingEnabled"
     | "isBackButtonHidden"
@@ -124,6 +126,7 @@ export const getResponseOptionsSummary = (
     // A link survey's reCAPTCHA, PIN and email verification belong to its Links (ADR 0116), so only an app
     // survey's card has spam protection.
     ["spamProtection", !isLink && isSpamProtectionAllowed && !!survey.recaptcha?.enabled],
+    ["finishLater", !isLink && !!survey.finishLater?.enabled],
     // The closed message only exists on link surveys.
     ["closedMessage", isLink && !!survey.surveyClosedMessage],
     ["autoAdvance", survey.isAutoProgressingEnabled],

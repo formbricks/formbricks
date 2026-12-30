@@ -1,11 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { callsOf } from "@/lib/__fixtures__/work";
-import {
-  isEmptyResponseValue,
-  isSubmissionTimeMoreThan5Minutes,
-  isValidValue,
-  splitRecallHighlights,
-} from "./util";
+import { isEmptyResponseValue, isValidValue, splitRecallHighlights } from "./util";
 
 describe("isValidValue", () => {
   test("returns false for an empty string", () => {
@@ -39,20 +34,6 @@ describe("isValidValue", () => {
 
   test("returns true for a non-empty object", () => {
     expect(isValidValue({ key: "value" })).toBe(true);
-  });
-});
-
-describe("isSubmissionTimeMoreThan5Minutes", () => {
-  test("returns true if submission time is more than 5 minutes ago", () => {
-    const currentTime = new Date();
-    const oldTime = new Date(currentTime.getTime() - 6 * 60 * 1000); // 6 minutes ago
-    expect(isSubmissionTimeMoreThan5Minutes(oldTime)).toBe(true);
-  });
-
-  test("returns false if submission time is less than or equal to 5 minutes ago", () => {
-    const currentTime = new Date();
-    const recentTime = new Date(currentTime.getTime() - 4 * 60 * 1000); // 4 minutes ago
-    expect(isSubmissionTimeMoreThan5Minutes(recentTime)).toBe(false);
   });
 });
 

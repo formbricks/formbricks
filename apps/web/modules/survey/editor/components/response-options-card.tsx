@@ -4,8 +4,10 @@ import { MessageSquareTextIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
+import { FINISH_LATER_OFF } from "@formbricks/types/surveys/finish-later";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
+import { FinishLaterSetting } from "@/modules/survey/components/finish-later-setting";
 import { useHistoryRevision } from "@/modules/survey/editor/components/history-revision-context";
 import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
 import {
@@ -316,6 +318,7 @@ export const ResponseOptionsCard = ({
       count: localSurvey.autoComplete ?? 0,
     }),
     spamProtection: t("workspace.surveys.edit.card_summary.spam_protection"),
+    finishLater: t("workspace.surveys.finish_later.title"),
     closedMessage: t("workspace.surveys.edit.card_summary.closed_message"),
     autoAdvance: t("workspace.surveys.edit.card_summary.auto_advance"),
     hideBackButton: t("workspace.surveys.edit.card_summary.hide_back_button"),
@@ -475,6 +478,21 @@ export const ResponseOptionsCard = ({
             feature="spam-protection"
             title={t("workspace.surveys.edit.enable_spam_protection")}
             description={t("workspace.surveys.edit.spam_protection_upsell_description")}
+          />
+        )}
+
+        {isAppSurvey && (
+          <FinishLaterSetting
+            htmlId="surveyFinishLater"
+            showsInApps
+            value={localSurvey.finishLater ?? FINISH_LATER_OFF}
+            onChange={(finishLater) => setLocalSurvey((prevSurvey) => ({ ...prevSurvey, finishLater }))}
+            note={
+              <>
+                <span className="block">{t("workspace.surveys.finish_later.needs_recent_sdk")}</span>
+                <span className="block">{t("workspace.surveys.finish_later.shows_again")}</span>
+              </>
+            }
           />
         )}
 

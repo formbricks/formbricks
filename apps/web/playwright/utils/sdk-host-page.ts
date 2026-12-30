@@ -142,27 +142,6 @@ export const serveSdkHostPage = async ({
 
 type TCspViolation = { directive: string; blockedURI: string; sourceFile: string; sample: string };
 
-/** Fires a code action; runs in the page, through `page.evaluate`. */
-export const trackAction = (key: string) => {
-  const sdk = (window as unknown as { formbricks?: { track: (actionKey: string) => Promise<unknown> } })
-    .formbricks;
-  if (!sdk) throw new Error("Formbricks SDK is not loaded");
-  return sdk.track(key);
-};
-
-/** Loads the host page and fires the seeded survey's code action once the SDK is there. */
-export const showSurveyOnHostPage = async (page: Page, hostUrl: string, actionKey: string) => {
-  await page.goto(hostUrl);
-  await page.waitForFunction(
-    () => Boolean((window as unknown as { formbricks?: unknown }).formbricks),
-    null,
-    {
-      timeout: 120000,
-    }
-  );
-  await page.evaluate(trackAction, actionKey);
-};
-
 /**
  * Waits until the SDK has saved a display of the survey. It does so a moment after the survey shows, and
  * that save writes its whole state, which would undo an `ageDisplays` that ran in between.
@@ -226,4 +205,24 @@ export const expectNoCspViolations = async (page: Page, consoleMessages: string[
     { violations, consoleMessages },
     `CSP violations on ${page.url()}:\n${JSON.stringify({ violations, consoleMessages }, null, 2)}`
   ).toEqual({ violations: [], consoleMessages: [] });
+};
+
+export const trackAction = (key: string) => {
+  const sdk = (window as unknown as { formbricks?: { track: (actionKey: string) => Promise<unknown> } })
+    .formbricks;
+  if (!sdk) throw new Error("Formbricks SDK is not loaded");
+  return sdk.track(key);
+};
+
+/** Loads the host page and fires the seeded survey's code action once the SDK is there. */
+export const showSurveyOnHostPage = async (page: Page, hostUrl: string, actionKey: string) => {
+  await page.goto(hostUrl);
+  await page.waitForFunction(
+    () => Boolean((window as unknown as { formbricks?: unknown }).formbricks),
+    null,
+    {
+      timeout: 120000,
+    }
+  );
+  await page.evaluate(trackAction, actionKey);
 };

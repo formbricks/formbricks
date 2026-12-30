@@ -42,6 +42,7 @@ export function surveyToV3Distribution(survey: TSurvey): TV3SurveyDistribution {
     delay: nonNegativeOrNull(survey.delay) ?? 0,
     // A draft can hold a row its author has not filled in yet; it never passes, so it is left out.
     showConditions: dropUnfinishedShowConditions(survey.showConditions),
+    finishLater: survey.finishLater ?? null,
     triggers: surveyTriggersToV3(survey.triggers),
   };
 }

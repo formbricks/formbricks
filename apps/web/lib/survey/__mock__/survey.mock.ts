@@ -287,6 +287,7 @@ export const mockSyncSurveyOutput: SurveyMock = {
   customCss: null,
   showConditions: null,
   startLogic: null,
+  finishLater: null,
   ownershipInitialized: true,
   variables: [],
 };
@@ -329,6 +330,7 @@ export const mockSurveyOutput: SurveyMock = {
   customCss: null,
   showConditions: null,
   startLogic: null,
+  finishLater: null,
   ownershipInitialized: true,
   variables: [],
 };

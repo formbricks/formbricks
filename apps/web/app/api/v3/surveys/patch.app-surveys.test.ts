@@ -46,6 +46,31 @@ describe("patchV3Survey", () => {
       return survey;
     };
 
+    test.each([
+      ["sent", { finishLater: { enabled: true, duration: "24h" } }, { enabled: true, duration: "24h" }],
+      ["left out of distribution, which replaces the stored one", {}, Prisma.DbNull],
+    ])("writes Finish later when it is %s (ENG-8573)", async (_case, distribution, stored) => {
+      await patchV3Survey(
+        { ...appCurrentSurvey, finishLater: { enabled: true, duration: "1m" } },
+        { distribution: { triggers: [], ...distribution } },
+        { requestId: "req_app_patch_fl", organizationId: "org_1" }
+      );
+
+      expect(vi.mocked(prisma.survey.update).mock.calls[0][0].data.finishLater).toEqual(stored);
+    });
+
+    test("a patch without distribution keeps Finish later (ENG-8573)", async () => {
+      const finishLater = { enabled: true, duration: "1m" } as const;
+
+      await patchV3Survey(
+        { ...appCurrentSurvey, finishLater },
+        { name: "Renamed" },
+        { requestId: "req_app_patch_fl2", organizationId: "org_1" }
+      );
+
+      expect(vi.mocked(prisma.survey.update).mock.calls[0][0].data.finishLater).toEqual(finishLater);
+    });
+
     test("writes distribution scalars and the trigger diff", async () => {
       vi.mocked(getActionClasses).mockResolvedValue([actionClass]);
 

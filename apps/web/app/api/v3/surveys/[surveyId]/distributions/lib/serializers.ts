@@ -1,5 +1,6 @@
 import "server-only";
 import type { DistributionZodType } from "@formbricks/api-v3-schemas";
+import { ZFinishLater } from "@formbricks/types/surveys/finish-later";
 import { ZSurveyRecaptcha } from "@formbricks/types/surveys/types";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import type { TDistributionRecord } from "@/modules/distributions/lib/service";
@@ -16,6 +17,7 @@ export const toV3DistributionResource = (
   { defaultLanguage, stats }: { defaultLanguage: string; stats: TDistributionStats }
 ): DistributionZodType => {
   const recaptcha = ZSurveyRecaptcha.safeParse(distribution.recaptcha);
+  const finishLater = ZFinishLater.safeParse(distribution.finishLater);
   return {
     id: distribution.id,
     surveyId: distribution.surveyId,
@@ -28,6 +30,7 @@ export const toV3DistributionResource = (
     hasPin: Boolean(distribution.pin),
     isVerifyEmailEnabled: distribution.isVerifyEmailEnabled,
     recaptcha: recaptcha.success && recaptcha.data ? recaptcha.data : null,
+    finishLater: finishLater.success ? finishLater.data : null,
     shareCard: readDistributionShareCard(distribution.metadata, defaultLanguage),
     slug: distribution.slug,
     stats,
