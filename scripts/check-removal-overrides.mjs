@@ -97,7 +97,10 @@ export const runtimeEntries = (packageDir) => {
   return files.map(({ file }) => file);
 };
 
-/** The file a relative specifier loads. Throws when none exists: code the trace can't reach could import anything. */
+/**
+ * The file a relative specifier loads. Throws when none exists: code the trace can't reach could import
+ * anything.
+ */
 const resolveRelative = (from, specifier, packageDir) => {
   const base = resolve(dirname(from), specifier);
   for (const extension of SOURCE_EXTENSIONS) {
