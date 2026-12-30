@@ -27,14 +27,17 @@ const reasonFor = (listed, dir, name) =>
  * Maps each workspace package directory to the names of its direct production dependencies. Workspace
  * links are ours, not external dependencies, so they are left out. A peer counts too: `autoInstallPeers`
  * installs it as a production dependency of the package, unless the package also lists it under
- * `devDependencies`, which installs it as dev and leaves production to whoever consumes the package.
+ * `devDependencies`, which installs it as dev and leaves production to whoever consumes the package, or
+ * marks it optional in `peerDependenciesMeta`, which pnpm never installs on its own.
  */
 export const collectProductionDependencies = (manifests) => {
   const result = new Map();
   for (const { dir, manifest } of manifests) {
     const names = new Set();
     const peers = Object.entries(manifest.peerDependencies ?? {}).filter(
-      ([name]) => !Object.hasOwn(manifest.devDependencies ?? {}, name)
+      ([name]) =>
+        !Object.hasOwn(manifest.devDependencies ?? {}, name) &&
+        manifest.peerDependenciesMeta?.[name]?.optional !== true
     );
     for (const [name, version] of [
       ...PRODUCTION_SECTIONS.flatMap((section) => Object.entries(manifest[section] ?? {})),

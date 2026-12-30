@@ -19,7 +19,11 @@ const manifests = [
   },
   {
     dir: "packages/ui",
-    manifest: { peerDependencies: { react: "19.0.0" }, devDependencies: { react: "19.0.0" } },
+    manifest: {
+      peerDependencies: { react: "19.0.0", "@types/react": "19.0.0" },
+      peerDependenciesMeta: { "@types/react": { optional: true } },
+      devDependencies: { react: "19.0.0" },
+    },
   },
   { dir: "packages/logger", manifest: { dependencies: { pino: "10.0.0" } } },
   { dir: "packages/types", manifest: { devDependencies: { zod: "4.0.0" } } },
@@ -55,7 +59,7 @@ describe("collectProductionDependencies", () => {
   });
 });
 
-test("leaves out a peer the package also installs as a dev dependency", () => {
+test("leaves out a peer the package also installs as a dev dependency, and an optional one", () => {
   expect(collectProductionDependencies(manifests).has("packages/ui")).toBe(false);
 });
 

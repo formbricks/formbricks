@@ -16,6 +16,7 @@ on:
   # merge group has none of, so they skip there, and a skipped job counts as passed. The queue only takes
   # a PR whose own run of these jobs passed.
   merge_group:
+    types: [checks_requested]
     branches:
       - main
 
@@ -109,10 +110,10 @@ jobs:
       # Reports what the PR adds to the install: package count, size, new duplicates, install scripts.
       # It covers dev dependencies too: with exclude-dev-dependencies the action walks only the root
       # manifest, so every workspace package drops out and the report always reads empty
-      # (e18e/action-dependency-diff#208). Warn-only: it never fails the job. Artifact mode needs no write token, so it
-      # also works for fork PRs; the report goes to the job summary rather than a PR comment, because
-      # posting one would need a workflow_run consumer of this run's artifact.
-      - name: Production dependency diff
+      # (e18e/action-dependency-diff#208). Warn-only: it never fails the job. Artifact mode needs no
+      # write token, so it also works for fork PRs; the report goes to the job summary rather than a PR
+      # comment, because posting one would need a workflow_run consumer of this run's artifact.
+      - name: Dependency diff
         id: dependency-diff
         continue-on-error: true
         # main at 2026-12-28: install-script detection (detect-install-scripts, on by default) is
