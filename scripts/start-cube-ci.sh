@@ -18,7 +18,7 @@ readonly HUB_IMAGE="${HUB_IMAGE_REF:-ghcr.io/formbricks/hub:0.17.0@sha256:58c738
 # (docker/docker-compose.yml, cube.image.tag) one step behind: cube-image.yml publishes a new tag only
 # from main, so a Cube bump PR can't pull it yet. Move it in a follow-up PR once that tag is published
 # ("Bumping Cube" in docker/cube-image/README.md).
-readonly CUBE_IMAGE="${CUBE_IMAGE_REF:-ghcr.io/formbricks/cube:1.8.45-1@sha256:88c2e3e31b8fbf042cb1078833ac198465344b59298664fb4b1452438d33ddbb}"
+readonly CUBE_IMAGE="${CUBE_IMAGE_REF:-ghcr.io/formbricks/cube:1.8.47-1@sha256:612a08bc8ba013f166013ed6ce63b33344dd1565e7da5597bbdea421b4660124}"
 
 read_env() {
   local name="$1"
