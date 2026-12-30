@@ -105,7 +105,7 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * SDK reports conflicts to the website and doesn't replay attribute writes whose outcome it can't confirm
  * (~470 B).
  *
- * Raised to 37,900 by the interval recontact option (ADR 0128; 37,815 B gz, same margin, to the next 100):
+ * Raised to 37,900 by the interval recontact option (ADR 0128; 37,881 B gz in CI, to the next 100):
  * a sync keeps the newest date of a display, so a survey seen before logging in isn't shown again too soon
  * (~70 B).
  */
