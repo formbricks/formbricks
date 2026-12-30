@@ -13,11 +13,11 @@ import { formatCubeColumnHeader } from "@/modules/ee/analysis/lib/schema-definit
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
 import { TooltipProvider } from "@/modules/ui/components/tooltip";
 
-/** A narrower section has no room for its number, which its tooltip still gives. */
-const MIN_LABELLED_PERCENT = 10;
 /** Best, middle, worst: white reads on the green only; amber and red need dark text for 4.5:1. */
 const SHARE_TEXT_CLASSES = ["text-white", "text-slate-950", "text-slate-950"] as const;
-const ROW_CLASS = "grid grid-cols-[minmax(4rem,8rem)_minmax(0,1fr)_3rem] items-center gap-3";
+/** Name, bar and score side by side; in a narrow tile the bar takes the line below the other two. */
+const ROW_CLASS =
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 @xs:grid-cols-[minmax(4rem,8rem)_minmax(0,1fr)_3rem]";
 
 /** A row's shares, or null when nobody in it answered. */
 const readShares = (row: TChartDataRow, family: TShareFamily): [number, number, number] | null => {
@@ -82,7 +82,7 @@ export function ShareBars({
         </span>
       </div>
       <TooltipProvider>
-        <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+        <ul className="@container flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
           {rows.map((row, rowIndex) => {
             const category = row[xAxisKey];
             const label = formatDimensionValue(category);
@@ -103,7 +103,7 @@ export function ShareBars({
                     {label}
                   </span>
                 )}
-                <div className="flex h-5 w-full gap-px">
+                <div className="order-last col-span-2 flex h-5 w-full gap-px @xs:order-none @xs:col-span-1">
                   {shares &&
                     sections.map(({ measureId, name, color, textClass }, index) => {
                       const share = shares[index];
@@ -121,8 +121,14 @@ export function ShareBars({
                           detail={formatted}
                           count={Number.isFinite(base) ? base : undefined}
                           pick={categoryPick && { field: categoryPick, value: category }}
-                          className={cn("h-full text-[11px] font-medium tabular-nums", textClass)}>
-                          {share >= MIN_LABELLED_PERCENT && formatted}
+                          className={cn(
+                            "flex h-full flex-wrap items-center justify-center text-[11px] font-medium tabular-nums",
+                            textClass
+                          )}>
+                          {/* Fills the section's one visible line, so a number too wide for the section wraps
+                              below it and is cut off whole. The tooltip still gives it. */}
+                          <span className="h-full w-0" aria-hidden="true" />
+                          <span className="px-0.5">{formatted}</span>
                         </DistributionSection>
                       );
                     })}

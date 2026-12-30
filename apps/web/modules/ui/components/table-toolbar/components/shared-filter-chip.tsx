@@ -1,6 +1,5 @@
 "use client";
 
-import { LockIcon } from "lucide-react";
 import { type SyntheticEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/modules/ui/components/button";
@@ -175,16 +174,18 @@ export const SharedFilterChip = ({
             )}
             {onMakeDefault && draftScope === "open" && (
               <TooltipRenderer
-                shouldRender={isDefault}
                 focusableTrigger={isDefault}
-                tooltipContent={t("common.table_toolbar.picks_are_default")}>
+                tooltipContent={
+                  isDefault
+                    ? t("common.table_toolbar.picks_are_default")
+                    : t("common.table_toolbar.set_as_default_hint")
+                }>
                 <Button
                   type="button"
                   size="sm"
                   variant="secondary"
                   disabled={isDefault}
                   onClick={() => finish(onMakeDefault)}>
-                  {isDefault && <LockIcon />}
                   {t("common.table_toolbar.set_as_default")}
                 </Button>
               </TooltipRenderer>
@@ -193,9 +194,6 @@ export const SharedFilterChip = ({
               {t("common.done")}
             </Button>
           </div>
-          {onMakeDefault && draftScope === "open" && (
-            <p className="text-xs text-slate-500">{t("common.table_toolbar.set_as_default_note")}</p>
-          )}
         </form>
       </PopoverContent>
     </Popover>

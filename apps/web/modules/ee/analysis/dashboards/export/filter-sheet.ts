@@ -85,16 +85,17 @@ export const buildFilterSheet = (
   };
 
   // A file read without a pick for an Open filter has other numbers than the app opens on: it says so.
-  const toPinnedRows = (filter: (typeof pinned)[number]): TXlsxCell[][] => {
+  const toPinnedRow = (filter: (typeof pinned)[number]): TXlsxCell[] => {
     const row = toRow(filter, t("workspace.analysis.dashboards.export_set_by_pinned"), getOpenChipParts);
-    if (filter.values.length > 0 || filter.defaultValues.length === 0) return [row];
+    if (filter.values.length > 0 || filter.defaultValues.length === 0) return row;
     const { value } = getOpenChipParts(
       toOpenToolbarFilter(filter, filter.defaultValues),
       toOpenFilterProperty(filter, properties),
       t,
       locale
     );
-    return [row, [null, t("workspace.analysis.dashboards.export_default_not_applied", { value }), null]];
+    const [label, , setBy] = row;
+    return [label, t("workspace.analysis.dashboards.export_all_but_default", { value }), setBy];
   };
 
   return {
@@ -130,7 +131,7 @@ export const buildFilterSheet = (
       ...filters.locked.map((filter) =>
         toRow(filter, t("workspace.analysis.dashboards.export_set_by_locked"))
       ),
-      ...pinned.flatMap(toPinnedRows),
+      ...pinned.map(toPinnedRow),
       ...own.map((filter) => toRow(filter, t("workspace.analysis.dashboards.export_set_by_you"))),
     ],
   };

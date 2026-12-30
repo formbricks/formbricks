@@ -10,7 +10,6 @@ import {
   ChartPieIcon,
   HashIcon,
   LineChartIcon,
-  LockIcon,
   PercentIcon,
   RectangleHorizontalIcon,
   SigmaIcon,
@@ -82,7 +81,7 @@ function ToggleSetting({ label, checked, onCheckedChange }: Readonly<Omit<TToggl
   );
 }
 
-/** What a Big number is compared with. Locked until the chart has a date range that can be moved. */
+/** What a Big number is compared with. Disabled until the chart has a date range that can be moved. */
 function ComparisonSetting({
   config,
   onChange,
@@ -90,7 +89,6 @@ function ComparisonSetting({
 }: Readonly<{ config: TChartConfig; onChange: (config: TChartConfig) => void; query?: TChartQuery }>) {
   const { t } = useTranslation();
   const labelId = useId();
-  const noteId = useId();
   // Which zone the range is cut in decides its dates, not whether it has any.
   const isAvailable = canCompare(query);
   const setCompareWith = (value: string) => {
@@ -104,39 +102,27 @@ function ComparisonSetting({
     samePeriodLastYear: t("workspace.analysis.charts.compare_with_same_period_last_year"),
   };
   // Saved, it waits: a dashboard's date range can still make the chart compare.
-  const isWaiting = !isAvailable && compareWith !== undefined;
+  const unavailableHint = compareWith
+    ? t("workspace.analysis.charts.compare_with_saved_needs_date_range", { comparison: labels[compareWith] })
+    : t("workspace.analysis.charts.compare_with_needs_date_range");
 
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <div className="flex min-w-0 items-center gap-3">
-        <Label id={labelId} className="flex shrink-0 items-center gap-1 text-xs text-slate-500">
-          {!isAvailable && <LockIcon className="size-3" aria-hidden="true" />}
-          {t("workspace.analysis.charts.compare_with")}
-        </Label>
-        <TooltipRenderer
-          shouldRender={!isAvailable && !isWaiting}
-          focusableTrigger
-          tooltipContent={t("workspace.analysis.charts.compare_with_needs_date_range")}>
-          <OptionsSwitch
-            aria-labelledby={labelId}
-            options={[
-              { value: NO_COMPARISON, label: t("workspace.analysis.charts.compare_with_none") },
-              { value: "previousPeriod", label: labels.previousPeriod },
-              { value: "samePeriodLastYear", label: labels.samePeriodLastYear },
-            ].map((option) => ({ ...option, disabled: !isAvailable }))}
-            aria-describedby={isWaiting ? noteId : undefined}
-            currentOption={compareWith ?? NO_COMPARISON}
-            handleOptionChange={setCompareWith}
-          />
-        </TooltipRenderer>
-      </div>
-      {isWaiting && (
-        <p id={noteId} className="text-xs text-slate-500">
-          {t("workspace.analysis.charts.compare_with_saved_needs_date_range", {
-            comparison: labels[compareWith],
-          })}
-        </p>
-      )}
+    <div className="flex min-w-0 items-center gap-3">
+      <Label id={labelId} className="shrink-0 text-xs text-slate-500">
+        {t("workspace.analysis.charts.compare_with")}
+      </Label>
+      <TooltipRenderer shouldRender={!isAvailable} focusableTrigger tooltipContent={unavailableHint}>
+        <OptionsSwitch
+          aria-labelledby={labelId}
+          options={[
+            { value: NO_COMPARISON, label: t("workspace.analysis.charts.compare_with_none") },
+            { value: "previousPeriod", label: labels.previousPeriod },
+            { value: "samePeriodLastYear", label: labels.samePeriodLastYear },
+          ].map((option) => ({ ...option, disabled: !isAvailable }))}
+          currentOption={compareWith ?? NO_COMPARISON}
+          handleOptionChange={setCompareWith}
+        />
+      </TooltipRenderer>
     </div>
   );
 }
