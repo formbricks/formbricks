@@ -14,9 +14,9 @@ lint reads (`-- --quiet` for errors only). A bare `oxlint` skips the type-aware 
 `--type-aware` flag.
 
 A new production dependency (`dependencies` or `optionalDependencies` of a workspace package, or a peer
-it doesn't also list under `devDependencies`) needs an entry with a one-line reason in
-`production-dependencies.json` and the ticked "This PR adds a production dependency" box in the PR body;
-`pnpm lint` and `Check PR` enforce both. Prefer Node or a dependency we already ship.
+it neither lists under `devDependencies` nor marks optional in `peerDependenciesMeta`) needs an entry
+with a one-line reason in `production-dependencies.json` and the ticked "This PR adds a production
+dependency" box in the PR body; `pnpm lint` and `Check PR` enforce both. Prefer Node or a dependency we already ship.
 
 Read `docs/agents/monorepo-builds.md` before changing workspace packages, shared dependencies, build
 configuration, workspace CSS, adding tests outside a workspace, or running integration tests. Also read
