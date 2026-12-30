@@ -22,7 +22,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modu
 import { useTimeSince } from "@/modules/ui/hooks/use-time-since";
 
 interface SingleResponseCardHeaderProps {
-  readonly canResponseBeDeleted: boolean;
   readonly pageType: "people" | "response";
   readonly response: TResponse & Pick<TResponseWithQuotas, "distribution">;
   readonly survey: TSurvey;
@@ -34,7 +33,6 @@ interface SingleResponseCardHeaderProps {
 }
 
 export const SingleResponseCardHeader = ({
-  canResponseBeDeleted,
   pageType,
   response,
   survey,
@@ -52,8 +50,6 @@ export const SingleResponseCardHeader = ({
   const timeSince = useTimeSince();
   const { workspace } = useWorkspace();
   const workspaceBasePath = `/workspaces/${workspace?.id}`;
-
-  const deleteSubmissionToolTip = <>{t("workspace.surveys.responses.this_response_is_in_progress")}</>;
 
   const contactId = response.contact?.id;
   let contactHeader: ReactNode;
@@ -136,42 +132,24 @@ export const SingleResponseCardHeader = ({
               actions={outcomeActions}
             />
           )}
-          {user &&
-            !isReadOnly &&
-            (canResponseBeDeleted ? (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      onClick={() => setDeleteDialogOpen(true)}
-                      aria-label={t("workspace.surveys.responses.delete_response")}>
-                      <TrashIcon className="size-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">
-                    {t("workspace.surveys.responses.delete_response")}
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            ) : (
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      disabled
-                      className="text-slate-400"
-                      aria-label={t("workspace.surveys.responses.cannot_delete_response_in_progress")}>
-                      <TrashIcon className="size-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="left">{deleteSubmissionToolTip}</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            ))}
+          {user && !isReadOnly && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => setDeleteDialogOpen(true)}
+                    aria-label={t("workspace.surveys.responses.delete_response")}>
+                    <TrashIcon className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="left">
+                  {t("workspace.surveys.responses.delete_response")}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
         </div>
       </div>
     </div>

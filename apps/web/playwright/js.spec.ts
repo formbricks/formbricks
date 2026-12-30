@@ -18,28 +18,10 @@ import {
   configuredAppUrl,
   expectNoCspViolations,
   serveSdkHostPage,
+  showSurveyOnHostPage,
+  trackAction,
 } from "./utils/sdk-host-page";
 import { OPEN_TEXT_PRESET_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
-
-const trackAction = (key: string) => {
-  const sdk = (window as unknown as { formbricks?: { track: (actionKey: string) => Promise<unknown> } })
-    .formbricks;
-  if (!sdk) throw new Error("Formbricks SDK is not loaded");
-  return sdk.track(key);
-};
-
-/** Loads the host page and fires the seeded survey's code action once the SDK is there. */
-const showSurveyOnHostPage = async (page: Page, hostUrl: string, actionKey: string) => {
-  await page.goto(hostUrl);
-  await page.waitForFunction(
-    () => Boolean((window as unknown as { formbricks?: unknown }).formbricks),
-    null,
-    {
-      timeout: 120000,
-    }
-  );
-  await page.evaluate(trackAction, actionKey);
-};
 
 type TFormbricksEvent = { event: string; surveyId: string; responseId?: string; finished?: boolean };
 

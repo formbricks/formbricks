@@ -51,6 +51,10 @@ type SelectedRowSettingsProps<T> = TDeleteProps & {
   readonly deleteDisabledReason?: string;
   /** A warning the delete dialog shows above its buttons, e.g. that the rows reach other workspaces too. */
   readonly deleteWarning?: string;
+  /** Told when the delete dialog opens, with the rows it would delete, and when it closes. */
+  readonly onDeleteDialogOpenChange?: (open: boolean, rowIds: string[]) => void;
+  /** Keeps the dialog's delete button disabled, e.g. until it is known whether to warn. */
+  readonly isDeleteCheckPending?: boolean;
 };
 
 /** Deletes the rows the way the caller asked: one call for the whole selection, or one per row. */
@@ -76,6 +80,8 @@ export const SelectedRowSettings = <T,>(props: SelectedRowSettingsProps<T>) => {
     renderExtraActions,
     deleteDisabledReason,
     deleteWarning,
+    onDeleteDialogOpenChange,
+    isDeleteCheckPending,
   } = props;
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -105,6 +111,14 @@ export const SelectedRowSettings = <T,>(props: SelectedRowSettingsProps<T>) => {
     setDecrementQuotas(hasQuotas);
   }
 
+  const changeDeleteDialogOpen = (open: boolean) => {
+    setIsDeleteDialogOpen(open);
+    onDeleteDialogOpenChange?.(
+      open,
+      table.getFilteredSelectedRowModel().rows.map((row) => row.id)
+    );
+  };
+
   // Handle deletion
   const handleDelete = async () => {
     const capitalizedType = type.charAt(0).toUpperCase() + type.slice(1);
@@ -126,7 +140,7 @@ export const SelectedRowSettings = <T,>(props: SelectedRowSettingsProps<T>) => {
       }
     } finally {
       setIsDeleting(false);
-      setIsDeleteDialogOpen(false);
+      changeDeleteDialogOpen(false);
     }
   };
 
@@ -209,7 +223,7 @@ export const SelectedRowSettings = <T,>(props: SelectedRowSettingsProps<T>) => {
             className="h-6 gap-1 px-2"
             aria-disabled={deleteDisabledReason ? true : undefined}
             onClick={() => {
-              if (!deleteDisabledReason) setIsDeleteDialogOpen(true);
+              if (!deleteDisabledReason) changeDeleteDialogOpen(true);
             }}>
             {t("common.delete")}
             <Trash2Icon />
@@ -218,13 +232,14 @@ export const SelectedRowSettings = <T,>(props: SelectedRowSettingsProps<T>) => {
       </div>
       <DeleteDialog
         open={isDeleteDialogOpen}
-        setOpen={setIsDeleteDialogOpen}
+        setOpen={changeDeleteDialogOpen}
         deleteWhat={deleteWhatText}
         onDelete={handleDelete}
         isDeleting={isDeleting}
+        disabled={isDeleteCheckPending}
         text={deleteDialogText}>
         {deleteWarning ? (
-          <Alert variant="warning" alertRole="status">
+          <Alert variant="warning" alertRole="status" className="mt-2">
             <AlertTitle>{deleteWarning}</AlertTitle>
           </Alert>
         ) : null}

@@ -34,6 +34,7 @@ import {
   loadQuotaEvaluationContext,
   lockQuotaResponseCompletion,
 } from "@/modules/ee/quotas/lib/evaluation-service";
+import { getFinishLaterUpdateColumns } from "@/modules/finish-later/lib/respondent-save";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 import {
@@ -628,6 +629,7 @@ export async function updateScopedResponse({
         data: {
           ...(prunedCalBookings && { calBookings: prunedCalBookings }),
           ...(patch.finished === undefined ? {} : { finished: patch.finished }),
+          ...getFinishLaterUpdateColumns({ finished: patch.finished }),
           ...(patch.endingId === undefined ? {} : { endingId: patch.endingId }),
           ...(patch.language === undefined ? {} : { language: patch.language }),
           ...(patch.outcome === undefined ? {} : { outcome: patch.outcome }),

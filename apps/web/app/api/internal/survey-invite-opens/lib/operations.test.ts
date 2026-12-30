@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { getSurveyInviteContinuedResponse, recordSurveyInviteOpen } from "@/modules/survey-invites/lib/link";
+import { getContinuedResponse } from "@/modules/finish-later/lib/continued-response";
+import { recordSurveyInviteOpen } from "@/modules/survey-invites/lib/link";
 import { getSurveyInviteLink } from "@/modules/survey/link/lib/invite-link";
 import { getLinkSurveyCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
 import { openSurveyInviteOperation } from "./operations";
@@ -12,9 +13,9 @@ import { openSurveyInviteOperation } from "./operations";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/modules/survey/link/lib/invite-link", () => ({ getSurveyInviteLink: vi.fn() }));
+vi.mock("@/modules/finish-later/lib/continued-response", () => ({ getContinuedResponse: vi.fn() }));
 vi.mock("@/modules/survey-invites/lib/link", () => ({
   recordSurveyInviteOpen: vi.fn(),
-  getSurveyInviteContinuedResponse: vi.fn(),
   // Matching values to the survey's fields is the link module's own subject; here every value matches.
   resolveSurveyInviteEmbeddedData: (_survey: unknown, embeddedData: Record<string, unknown>) => ({
     data: { ...embeddedData },
@@ -123,13 +124,14 @@ describe("openSurveyInviteOperation", () => {
 
   test("an unfinished invite continues its response; a finished or missing one returns none", async () => {
     allow({ invite: { ...INVITE, response: { id: "clresponse000000000000000" } } });
-    vi.mocked(getSurveyInviteContinuedResponse).mockResolvedValueOnce({
-      id: "clresponse000000000000000",
+    vi.mocked(getContinuedResponse).mockResolvedValueOnce({
+      continuedResponse: { id: "clresponse000000000000000" },
+      embeddedData: {},
     } as never);
-    vi.mocked(getSurveyInviteContinuedResponse).mockResolvedValueOnce(null);
+    vi.mocked(getContinuedResponse).mockResolvedValueOnce(null);
 
     expect((await open()).body.data.continuedResponse).toEqual({ id: "clresponse000000000000000" });
     expect((await open()).body.data).not.toHaveProperty("continuedResponse");
-    expect(getSurveyInviteContinuedResponse).toHaveBeenCalledWith("clresponse000000000000000", SURVEY);
+    expect(getContinuedResponse).toHaveBeenCalledWith("clresponse000000000000000", SURVEY);
   });
 });

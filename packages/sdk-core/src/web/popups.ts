@@ -28,7 +28,9 @@ import type { TTargetingSurvey, TWorkspaceStateSurvey } from "@/types/config";
 import type { TDebugPopupEvent } from "@/types/debug";
 import { countClick, countImpressions } from "@/web/creative-events";
 import { isDismissed, rememberDismissed } from "@/web/dismissed-creatives";
+import { getShownLanguage } from "@/web/finish-later";
 import { sendWebMessage } from "@/web/host";
+import { rememberClosed } from "@/web/show-unfinished";
 
 /**
  * Pop-ups that open on their own (spec 8.1, 8.3, 8.4). `reconcilePopups` runs wherever the other creatives
@@ -192,7 +194,9 @@ const showPopup = (
     return;
   }
   // With a survey inside, the survey's language decides (the editor hides the Pop-up's own setting).
-  const view = languageCode ? (inSurveyLanguage(ownView, languageCode) ?? ownView) : ownView;
+  const shownLanguage =
+    heldSurvey && languageCode ? getShownLanguage(heldSurvey, languageCode) : languageCode;
+  const view = shownLanguage ? (inSurveyLanguage(ownView, shownLanguage) ?? ownView) : ownView;
 
   setIsSurveyRunning(true);
   const shown: TOpenPopup = {
@@ -236,14 +240,16 @@ export const getOpeningPopupId = (): string | undefined => opening?.view.id;
 /**
  * Its survey's answers, as SDK Core received them: the first answers sent are the Pop-up's Click, once per
  * showing (a Welcome card's Start is not), also when they were saved after the Pop-up closed, and a survey
- * without an ending card closes it when it finishes.
+ * without an ending card closes it when it finishes. A continued response is not created again, so its first
+ * save stands for it.
  */
 export const watchPopupSurvey = (type: unknown, showId: string): void => {
   // A closed one only while its show may still report back: a logout or user switch forgot it.
   const closed = isClosedShow(showId) ? closedUnclicked.get(showId) : undefined;
   const shown = open?.showId === showId ? open : closed;
   if (!shown) return;
-  if (type === "survey.responseCreated" && !shown.isClicked) {
+  const isSave = type === "survey.responseCreated" || type === "survey.responseSaved";
+  if (isSave && !shown.isClicked) {
     shown.isClicked = true;
     countClick(shown.view.id);
   }
@@ -378,9 +384,18 @@ export const handlePopupShown = (id: string): void => {
   open.onShown?.();
 };
 
-/** `popup.closed`: the visitor closed it. Without a survey it stays closed for the visit. */
+/** Before the Pop-up ends, which works out anew which surveys can show. */
+const rememberClosedSurvey = ({ isShown, view }: TOpenPopup): void => {
+  if (isShown && view.survey) rememberClosed(view.survey.surveyId);
+};
+
+/**
+ * `popup.closed`: the visitor closed it. Without a survey, or with one left unfinished (Finish later), it stays
+ * closed for the visit.
+ */
 export const handlePopupClosed = (id: string): void => {
   if (open?.view.id !== id) return;
+  rememberClosedSurvey(open);
   const closed = endPopup(false);
   if (closed?.isShown && !closed.view.survey) rememberDismissed(id);
 };
@@ -411,6 +426,7 @@ export const getOpenPopupSurveyId = (): string | undefined => open?.view.survey?
  */
 export const closeClickedPopup = (id: string): void => {
   if (open?.view.id !== id) return;
+  rememberClosedSurvey(open);
   endPopup(true);
   rememberDismissed(id);
 };

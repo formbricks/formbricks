@@ -4,7 +4,8 @@ import { readStored, writeStored } from "@/web/page";
 /**
  * The banners and Pop-ups the visitor closed stay closed for the rest of the visit: sessionStorage, like
  * the visit store, so they survive the next page of a multi-page site (a fresh `setup()`) and a reload,
- * and a new tab starts over. With storage blocked a close lasts as long as this document.
+ * and a new tab starts over. With storage blocked a close lasts as long as this document. A survey closed
+ * unfinished (Finish later) is kept here too, by its own ID.
  */
 
 const { area: DISMISSED_AREA, key: DISMISSED_KEY } = WEB_STORAGE_KEYS.dismissedCreatives;
@@ -25,10 +26,17 @@ const getDismissed = (): Set<string> => {
 
 export const isDismissed = (id: string): boolean => getDismissed().has(id);
 
-export const rememberDismissed = (id: string): void => {
-  const ids = getDismissed();
-  ids.add(id);
+const save = (ids: Set<string>): void => {
   writeStored(DISMISSED_AREA, DISMISSED_KEY, JSON.stringify([...ids]));
+};
+
+export const rememberDismissed = (id: string): void => {
+  save(getDismissed().add(id));
+};
+
+export const forgetDismissedId = (id: string): void => {
+  const ids = getDismissed();
+  if (ids.delete(id)) save(ids);
 };
 
 /**

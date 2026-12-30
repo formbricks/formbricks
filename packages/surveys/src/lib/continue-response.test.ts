@@ -4,7 +4,7 @@ import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
 import { type TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
-import { type TContinueResponseInput, continueResponse, getContinuedLanguage } from "./continue-response";
+import { type TContinueResponseInput, continueResponse } from "./continue-response";
 
 /**
  * Continuing an unfinished survey invite (ADR 0090): the survey replays itself from the start over the
@@ -322,25 +322,88 @@ describe("an answer that no longer fits its question counts as not given", () =>
   });
 });
 
-describe("the language the survey continues in", () => {
-  const survey = makeSurvey([block("b1", [text("q1")])], {
-    languages: [
-      { language: { code: "en", alias: null }, default: true, enabled: true },
-      { language: { code: "de", alias: null }, default: false, enabled: true },
-      { language: { code: "fr", alias: null }, default: false, enabled: false },
-    ],
+/** An email embed's new click (ADR 0124): `linkAnswers` are the answers its link brings. */
+describe("answers from a new click in the same email", () => {
+  test("replace the earlier ones and keep the others, and only what a passed page submits is to be saved", () => {
+    const result = replay(
+      threeBlocks,
+      { q1: "4", q2: "b" },
+      { q1: 1000, q2: 5 },
+      { linkAnswers: { q1: "2", q3: "c" } }
+    );
+
+    expect(result?.blockId).toBe("b3");
+    expect(result?.responseData).toEqual({ q1: "2", q2: "b", q3: "c" });
+    expect(result?.submittedLinkAnswers).toEqual({ q1: "2" });
+    // The last page is the respondent's to submit, or the prefill's, as on a first click.
+    expect(result?.openLinkAnswers).toEqual({ q3: "c" });
   });
 
-  test("the response's language, whatever the link names", () => {
-    expect(getContinuedLanguage(survey, "de", "fr")).toBe("de");
+  test("a page the link answers completely is passed without having been submitted before, with no time", () => {
+    const result = replay(threeBlocks, { q1: "a" }, { q1: 1000 }, { linkAnswers: { q2: "b" } });
+
+    expect(result?.blockId).toBe("b3");
+    expect(result?.submittedLinkAnswers).toEqual({ q2: "b" });
+    expect(result?.ttc).toEqual({ q1: 1000, q2: 0 });
   });
 
-  test("the survey's default language is the renderer's default", () => {
-    expect(getContinuedLanguage(survey, "en", "de")).toBe("default");
+  test("a new answer that leads to another branch opens there and keeps the answers of the old one", () => {
+    const survey = makeSurvey([
+      block(
+        "b1",
+        [text("q1")],
+        [
+          {
+            id: "jump",
+            conditions: answerEquals("q1", "2"),
+            actions: [{ id: "j", objective: "jumpToBlock", target: "b3" }],
+          },
+        ]
+      ),
+      block("b2", [text("q2")]),
+      block("b3", [text("q3")]),
+      block("b4", [text("q4")]),
+    ]);
+
+    const result = replay(survey, { q1: "4", q2: "b" }, { q1: 1, q2: 1 }, { linkAnswers: { q1: "2" } });
+
+    expect(result?.blockId).toBe("b3");
+    expect(result?.history).toEqual(["b1"]);
+    expect(result?.responseData).toEqual({ q1: "2", q2: "b" });
+    expect(result?.notShownSteps.flatMap((step) => step.skippedBlockIds)).toEqual([]);
   });
 
-  test("a language the survey no longer offers keeps the page's language", () => {
-    expect(getContinuedLanguage(survey, "fr", "de")).toBe("de");
-    expect(getContinuedLanguage(survey, null, "de")).toBe("de");
+  test("an empty answer replaces too, as a consent dismissed in the email does", () => {
+    const consent = { id: "q1", type: TSurveyElementTypeEnum.Consent, headline: { default: "q1" } };
+    const survey = makeSurvey([block("b1", [consent]), block("b2", [text("q2")])]);
+
+    const result = replay(survey, { q1: "accepted" }, { q1: 1 }, { linkAnswers: { q1: "" } });
+
+    expect(result?.blockId).toBe("b2");
+    expect(result?.submittedLinkAnswers).toEqual({ q1: "" });
+  });
+
+  test("a form keeps the fields the link doesn't fill, and stays open for a value a field refuses", () => {
+    const form = {
+      id: "form",
+      type: TSurveyElementTypeEnum.FormFields,
+      headline: { default: "form" },
+      required: false,
+      fields: [
+        { id: "name", label: { default: "Name" }, inputType: "text", required: true },
+        { id: "mail", label: { default: "Mail" }, inputType: "email", required: true },
+      ],
+    };
+    const survey = makeSurvey([block("b1", [form]), block("b2", [text("q2")])]);
+    const earlier = { form: { name: "Kim", mail: "kim@example.com" } };
+
+    const valid = replay(survey, earlier, { form: 1 }, { linkAnswers: { form: { name: "Ada" } } });
+    expect(valid?.blockId).toBe("b2");
+    expect(valid?.submittedLinkAnswers).toEqual({ form: { name: "Ada", mail: "kim@example.com" } });
+
+    const refused = replay(survey, earlier, { form: 1 }, { linkAnswers: { form: { mail: "nope" } } });
+    expect(refused?.blockId).toBe("b1");
+    expect(refused?.submittedLinkAnswers).toEqual({});
+    expect(refused?.responseData).toEqual({ form: { name: "Kim", mail: "nope" } });
   });
 });

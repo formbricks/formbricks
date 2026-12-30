@@ -4,10 +4,10 @@ import { type TLinkEntryDistribution, getLinkEntry } from "@/modules/survey/link
 import type { TSingleUseLinkSurface } from "@/modules/survey/link/lib/single-use-link-metrics";
 
 /**
- * Loads the survey and distribution behind one of the link page's public gate routes (the PIN check and
- * the verify-email request), or `null` when it is "not found". The survey carries the distribution's link
+ * Loads the survey and distribution behind one of the link page's public routes (the PIN check, the
+ * verify-email request and `link-survey-continuations`), or `null` when it is "not found". The survey carries the distribution's link
  * settings. A paused, draft or archived distribution and an invite-only Link opened without an invite are
- * "not found" too. Both run without a session, so a survey respondents cannot take
+ * "not found" too. They run without a session, so a survey respondents cannot take
  * right now (a draft, archived, non-link, paused, scheduled or completed one) is "not found" here, before
  * anything else is checked, with the same answer as an unknown id. The page shows these as a 404 or as their
  * inactive screen, never their definition (ENG-4032).

@@ -1,4 +1,4 @@
-import { TResponseData } from "@formbricks/types/responses";
+import { RESPONSE_LINK_ANSWERS_MAX_LENGTH, TResponseData } from "@formbricks/types/responses";
 import { findElementByIdOrCode } from "@formbricks/types/surveys/element-lookup";
 import {
   type TSurveyElement,
@@ -139,4 +139,35 @@ export const getPrefillValue = (
     }
   });
   return Object.keys(prefillData).length > 0 ? prefillData : undefined;
+};
+
+const isQuestionParam = (elements: TSurveyElement[], name: string): boolean => {
+  if (FORBIDDEN_IDS.includes(name)) return false;
+  if (elements.some(({ id }) => id === name)) return true;
+  if (LINK_SURVEY_SYSTEM_PARAM_KEYS.has(name)) return false;
+  return Boolean(findElementByIdOrCode(elements, name) ?? findFormFieldByPathOrCode(elements, name));
+};
+
+/** The parameters that fill in an answer, submit it or choose the first page: for a link's first opening only. */
+export const getFirstOpeningParams = (survey: TSurvey, searchParams: URLSearchParams): string[] => {
+  const elements = getElementsFromBlocks(survey.blocks);
+  return [
+    ...[...searchParams.keys()].filter((name) => isQuestionParam(elements, name)),
+    "skipPrefilled",
+    "startAt",
+  ];
+};
+
+/**
+ * The parameters of the link that name a question, as the link spells them and in one order, or undefined when
+ * none does. It tells a new click in an email embed from a reload of the same link (ADR 0124). Whether a value
+ * fits its question is not checked: that depends on the page's language and on options the creator can rename.
+ */
+export const getLinkAnswers = (survey: TSurvey, searchParams: URLSearchParams): string | undefined => {
+  const elements = getElementsFromBlocks(survey.blocks);
+  const answers = new URLSearchParams(
+    [...searchParams].filter(([name, value]) => value.trim() !== "" && isQuestionParam(elements, name))
+  );
+  answers.sort();
+  return answers.toString().slice(0, RESPONSE_LINK_ANSWERS_MAX_LENGTH) || undefined;
 };

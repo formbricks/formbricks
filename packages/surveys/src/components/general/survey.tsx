@@ -7,6 +7,7 @@ import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
 import { TUploadFileConfig } from "@formbricks/types/storage";
 import { ApiClient } from "@/lib/api-client";
 import { getPageVisibility } from "@/lib/block-flow";
+import { hasEarlierAnswers } from "@/lib/continue-response";
 import { type TNotShownStep } from "@/lib/not-shown-record";
 import { type TPreselectionState, createPreselectionState, openPage } from "@/lib/preselection-state";
 import { useResponseProvenance } from "@/lib/response-provenance";
@@ -20,6 +21,7 @@ import { useSurveyDisplaySession } from "./survey-display-session";
 import { useSurveyFinishLifecycle } from "./survey-finish-lifecycle";
 import { useSurveyHostCallbacks } from "./survey-host-callbacks";
 import { useSurveyInteractionState } from "./survey-interaction-state";
+import { getKeptChoiceIds, useSurveyLinkAnswers } from "./survey-link-answers";
 import { createSurveyNavigationActions } from "./survey-navigation-actions";
 import { useSurveyOfflineLifecycle } from "./survey-offline-lifecycle";
 import { useSurveyQuestionConfiguration } from "./survey-question-configuration";
@@ -51,6 +53,7 @@ export function Survey({
   onRetry,
   onDisplayCreated,
   onResponseCreated,
+  onResponseSaved,
   onOpenExternalURL,
   isRedirectDisabled = false,
   prefillResponseData,
@@ -75,7 +78,13 @@ export function Survey({
   pinAuthToken,
   inviteToken,
   distributionId,
+  requestContinueKey,
+  continueSecret,
+  linkAnswers,
+  applyLinkAnswers = false,
   continuedResponse,
+  isProgressSaved = false,
+  onRestart,
   isWebEnvironment = true,
   getRecaptchaToken,
   isSpamProtectionEnabled,
@@ -113,6 +122,8 @@ export function Survey({
           pinAuthToken,
           inviteToken,
           distributionId,
+          requestContinueKey,
+          continueSecret,
         });
       }
 
@@ -123,6 +134,8 @@ export function Survey({
         pinAuthToken,
         inviteToken,
         distributionId,
+        requestContinueKey,
+        continueSecret,
       });
     }
     return null;
@@ -139,7 +152,14 @@ export function Survey({
     pinAuthToken,
     inviteToken,
     distributionId,
+    requestContinueKey,
+    continueSecret,
   ]);
+
+  // An invite's Restart empties its response (ADR 0122): that one opens like a new survey, though its answers
+  // go into the same response and it needs no new Display.
+  const earlierAnswers =
+    continuedResponse && hasEarlierAnswers(continuedResponse) ? continuedResponse : undefined;
 
   // Update the responseQueue to use the stored responseId
 
@@ -168,7 +188,8 @@ export function Survey({
     previewPageUrl,
     action,
     visit,
-    continuedResponse,
+    continuedResponse: earlierAnswers,
+    replacingAnswers: applyLinkAnswers ? prefillResponseData : undefined,
     isWebEnvironment,
     offlineSupport,
     workspaceId,
@@ -222,6 +243,7 @@ export function Survey({
     cardVisit,
   });
   const { acknowledgedResponseId, acknowledgeResponse } = useSurveyResponseAcknowledgement({ surveyState });
+  const [hasUnsentAnswers, setHasUnsentAnswers] = useState(false);
   const responseQueue = useMemo(() => {
     if (appUrl && workspaceId && surveyState) {
       return new ResponseQueue(
@@ -276,6 +298,8 @@ export function Survey({
               console.error("Formbricks: onResponseCreated handler threw", error);
             }
           },
+          onResponseSaved: (save) => void onResponseSaved?.(save),
+          onUnsentChange: setHasUnsentAnswers,
         },
         surveyState
       );
@@ -291,6 +315,7 @@ export function Survey({
     offlinePersistEnabled,
     persistSurveyStateSnapshot,
     triggerResponseCreatedOnce,
+    onResponseSaved,
     acknowledgeResponse,
     setBlockId,
     survey.id,
@@ -318,7 +343,10 @@ export function Survey({
   const [responseData, setResponseData] = useState<TResponseData>(
     continued?.responseData ?? ingestedFieldsRecord
   );
-  const responseProvenance = useResponseProvenance(continued?.responseData, continuedResponse?.choiceIds);
+  const responseProvenance = useResponseProvenance(
+    continued?.responseData,
+    continued ? getKeptChoiceIds(continued, earlierAnswers?.choiceIds) : undefined
+  );
   /**
    * Pre-select answer (ENG-7437): what rules pre-selected that no page opened with yet, what pages
    * opened with that is not submitted yet, and one step per submit so Back undoes it
@@ -440,6 +468,7 @@ export function Survey({
       surveyState,
       startOutcome,
       continued,
+      isContinuing: Boolean(continuedResponse),
       offlinePersistEnabled,
       persistSurveyStateSnapshot,
       responseQueue,
@@ -508,6 +537,8 @@ export function Survey({
     contactId,
     survey,
     onResponse,
+    prefillResponseData,
+    linkAnswers,
     action,
     creativeId,
     workspaceId,
@@ -528,6 +559,7 @@ export function Survey({
     setVariableStack,
     lowQualityFlagRef,
   });
+  useSurveyLinkAnswers({ survey, continued, startLanguage, responseProvenance, onResponseCreateOrUpdate });
   const { reservedValues, recallValues, endingRecallValues } = useSurveyRecallValues({
     survey,
     action,
@@ -623,6 +655,16 @@ export function Survey({
     reservedValues,
     blurOutgoingCard,
   });
+  const [isRestarting, setIsRestarting] = useState(false);
+  const restart = async () => {
+    setIsRestarting(true);
+    try {
+      await responseQueue?.waitUntilSent();
+      await onRestart?.();
+    } finally {
+      setIsRestarting(false);
+    }
+  };
   return renderSurveyCards({
     isPreviewMode,
     styling,
@@ -630,12 +672,16 @@ export function Survey({
     onClose,
     onOpenExternalURL,
     isRedirectDisabled,
-    prefillResponseData,
+    // The replay decides a continued response's pages (ADR 0090); only a new click's answers are left to apply.
+    prefillResponseData: earlierAnswers ? continued?.openLinkAnswers : prefillResponseData,
     skipPrefilled,
     responseCount,
     shouldResetQuestionId,
     fullSizeCards,
-    continuedResponse,
+    restart: isProgressSaved && onRestart && !isPreviewMode ? restart : undefined,
+    restartDeletesAnswers: Boolean(inviteToken),
+    isRestarting,
+    hasUnsentAnswers,
     isSpamProtectionEnabled,
     dir,
     setDir,

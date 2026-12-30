@@ -3,6 +3,7 @@ import {
   DEFAULT_SURVEY_LANGUAGE_KEY,
   MAX_BROWSER_LANGUAGE_CANDIDATES,
   type TMatchableSurveyLanguage,
+  getContinuedLanguage,
   getLatinAmericanSpanishRequests,
   matchSurveyLanguage,
   resolveSurveyLanguage,
@@ -347,5 +348,30 @@ describe("legacy duplicate entries from the client environment endpoint", () => 
     );
     expect(resolveSurveyLanguage({ ...sdk, explicitLanguage: "en" })).toBe(DEFAULT_SURVEY_LANGUAGE_KEY);
     expect(resolveSurveyLanguage({ ...sdk, explicitLanguage: "fr" })).toBeNull();
+  });
+});
+
+describe("getContinuedLanguage", () => {
+  const languages = withDefault(language("de"), language("fr-FR", { enabled: false }));
+
+  test("the response's language, whatever the page shows, also under the survey's legacy code", () => {
+    expect(getContinuedLanguage(languages, "de", "default")).toBe("de");
+    expect(getContinuedLanguage(languages, "de-DE", "default")).toBe("de");
+  });
+
+  test("a language switched off keeps the page's, also when the survey has another region of it", () => {
+    const withRegion = withDefault(language("fr-FR", { enabled: false }), language("fr-CA"));
+    expect(getContinuedLanguage(withRegion, "fr-FR", "default")).toBe("default");
+    expect(getContinuedLanguage(withRegion, "fr-CA", "default")).toBe("fr-CA");
+  });
+
+  test("the survey's default language is the renderer's default", () => {
+    expect(getContinuedLanguage(languages, "it-IT", "de")).toBe(DEFAULT_SURVEY_LANGUAGE_KEY);
+    expect(getContinuedLanguage([], "de-DE", "de")).toBe(DEFAULT_SURVEY_LANGUAGE_KEY);
+  });
+
+  test("a language the survey no longer offers keeps the page's language", () => {
+    expect(getContinuedLanguage(languages, "fr-FR", "de")).toBe("de");
+    expect(getContinuedLanguage(languages, null, "de")).toBe("de");
   });
 });

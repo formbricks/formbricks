@@ -172,6 +172,7 @@ const settingsOf = (
   pin: body.pin,
   isVerifyEmailEnabled: body.isVerifyEmailEnabled,
   recaptcha: body.recaptcha,
+  finishLater: body.finishLater,
   shareCard: body.shareCard,
   slug: body.slug,
 });

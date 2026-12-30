@@ -1,15 +1,15 @@
 import { describe, expect, test, vi } from "vitest";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
-import { openSurveyInviteWithRetry } from "./invite-open";
+import { openWithRetry } from "./open-with-retry";
 
 const apiError = (status: number) => new V3ApiError({ status, detail: `problem ${status}` });
 const noWait = () => Promise.resolve();
 
-describe("openSurveyInviteWithRetry", () => {
+describe("openWithRetry", () => {
   test("hands back what the open call answered", async () => {
     const open = vi.fn().mockResolvedValue("opened");
 
-    await expect(openSurveyInviteWithRetry(open, noWait)).resolves.toEqual({
+    await expect(openWithRetry(open, noWait)).resolves.toEqual({
       kind: "opened",
       value: "opened",
     });
@@ -19,7 +19,7 @@ describe("openSurveyInviteWithRetry", () => {
   test("a 404 means the link stopped being answerable: gone, not retried", async () => {
     const open = vi.fn().mockRejectedValue(apiError(404));
 
-    await expect(openSurveyInviteWithRetry(open, noWait)).resolves.toEqual({ kind: "gone" });
+    await expect(openWithRetry(open, noWait)).resolves.toEqual({ kind: "gone" });
     expect(open).toHaveBeenCalledTimes(1);
   });
 
@@ -30,7 +30,7 @@ describe("openSurveyInviteWithRetry", () => {
     const open = vi.fn().mockRejectedValueOnce(error).mockResolvedValueOnce("opened");
     const wait = vi.fn(noWait);
 
-    await expect(openSurveyInviteWithRetry(open, wait)).resolves.toEqual({ kind: "opened", value: "opened" });
+    await expect(openWithRetry(open, wait)).resolves.toEqual({ kind: "opened", value: "opened" });
     expect(open).toHaveBeenCalledTimes(2);
     expect(wait).toHaveBeenCalledTimes(1);
   });
@@ -39,7 +39,7 @@ describe("openSurveyInviteWithRetry", () => {
     const second = apiError(500);
     const open = vi.fn().mockRejectedValueOnce(apiError(0)).mockRejectedValueOnce(second);
 
-    await expect(openSurveyInviteWithRetry(open, noWait)).resolves.toEqual({ kind: "failed", error: second });
+    await expect(openWithRetry(open, noWait)).resolves.toEqual({ kind: "failed", error: second });
     expect(open).toHaveBeenCalledTimes(2);
   });
 
@@ -47,7 +47,7 @@ describe("openSurveyInviteWithRetry", () => {
     const error = apiError(400);
     const open = vi.fn().mockRejectedValue(error);
 
-    await expect(openSurveyInviteWithRetry(open, noWait)).resolves.toEqual({ kind: "failed", error });
+    await expect(openWithRetry(open, noWait)).resolves.toEqual({ kind: "failed", error });
     expect(open).toHaveBeenCalledTimes(1);
   });
 });

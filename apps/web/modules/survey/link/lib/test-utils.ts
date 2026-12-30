@@ -27,6 +27,7 @@ export const surveyLinkOf = (survey: TSurveyLinkSource): TLinkEntryDistribution 
   pin: survey.pin ?? null,
   isVerifyEmailEnabled: survey.isVerifyEmailEnabled ?? false,
   recaptcha: (survey.recaptcha ?? null) as TSurveyRecaptcha,
+  finishLater: null,
   metadata: (survey.metadata ?? {}) as TSurveyMetadata,
   slug: null,
 });

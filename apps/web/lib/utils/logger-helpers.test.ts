@@ -15,6 +15,13 @@ describe("redactPII", () => {
       label: "CI",
     });
   });
+  test("redacts Finish later's key and hash (ADR 0124)", () => {
+    expect(redactPII({ surveyId: "s1", continueKey: "r1.secret", continueKeyHash: "abc" })).toEqual({
+      surveyId: "s1",
+      continueKey: "********",
+      continueKeyHash: "********",
+    });
+  });
   test("redacts nested sensitive keys", () => {
     const input = { user: { password: "secret", profile: { address: "123 St" } } };
     expect(redactPII(input)).toEqual({ user: { password: "********", profile: { address: "********" } } });

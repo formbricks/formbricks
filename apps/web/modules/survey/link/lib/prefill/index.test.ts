@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { FORBIDDEN_IDS } from "@formbricks/types/surveys/validation";
-import { getPrefillValue } from "./index";
+import { getFirstOpeningParams, getLinkAnswers, getPrefillValue } from "./index";
 
 describe("prefill integration tests", () => {
   const mockSurvey = {
@@ -467,5 +467,35 @@ describe("prefill by answer code", () => {
     expect(prefill("nocodes=1")).toBeUndefined();
     expect(prefill("nocodes=undefined")).toBeUndefined();
     expect(prefill("nocodes=Yes")).toEqual({ q5id: "Yes" });
+  });
+
+  // What tells a new click in an email embed from a reload of the same link (ADR 0124).
+  test("getFirstOpeningParams names a link's answers and where it starts, not its other parameters", () => {
+    const params = new URLSearchParams("hello=2&swap=1&utm_source=mail&lang=de&startAt=swap");
+    expect(getFirstOpeningParams(survey, params)).toEqual(["hello", "swap", "skipPrefilled", "startAt"]);
+  });
+
+  describe("getLinkAnswers", () => {
+    const linkAnswers = (query: string) => getLinkAnswers(survey, new URLSearchParams(query));
+
+    test("holds only the parameters that answer a question, in any order", () => {
+      const answers = linkAnswers("skipPrefilled=true&hello=2&swap=1&utm_source=mail&lang=de");
+      expect(answers).toBe("hello=2&swap=1");
+      expect(linkAnswers("swap=1&source=x&hello=2&skipPrefilled=true")).toBe(answers);
+      expect(linkAnswers("hello=1&swap=1")).not.toBe(answers);
+    });
+
+    test("a link that names no question, or gives it no value, brings none", () => {
+      expect(linkAnswers("hello=&unknown=1&skipPrefilled=true")).toBeUndefined();
+    });
+
+    test("keeps a value no option has: one renamed since, or a label in another language", () => {
+      expect(prefill("hello=Ja")).toBeUndefined();
+      expect(linkAnswers("hello=Ja&swap=1")).toBe("hello=Ja&swap=1");
+    });
+
+    test("stays within what the server takes", () => {
+      expect(linkAnswers(`withother=${"x".repeat(5000)}`)).toHaveLength(4096);
+    });
   });
 });

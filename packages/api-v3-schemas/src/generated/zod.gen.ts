@@ -394,6 +394,16 @@ export const zFeedbackRecordTopicAssignments = z.strictObject({
 export type FeedbackRecordTopicAssignmentsZodType = z.infer<typeof zFeedbackRecordTopicAssignments>;
 
 /**
+ * "Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser or app. Each distribution of a link survey has its own, and an app survey has one in its `distribution` object. Survey invites can always be continued until they expire, whatever this says.
+ */
+export const zFinishLater = z.strictObject({
+  enabled: z.boolean(),
+  duration: z.enum(["browserClose", "24h", "1w", "1m"]),
+});
+
+export type FinishLaterZodType = z.infer<typeof zFinishLater>;
+
+/**
  * Custom CSS **source** as a caller writes it (ENG-3641). Both keys are required. `light` is base CSS that applies in both appearances; `dark` adds overrides on top of it when the survey renders dark. `null`, an empty string or whitespace means "no CSS" for that field. Source only: compiled output and the processor version are computed by the server on every write, and a request that supplies either is rejected. The combined source is limited to 100 000 UTF-8 bytes for a workspace and 20 000 for a survey; larger CSS is a **422** with error code `source_too_large`.
  */
 export const zCustomCssInput = z.strictObject({
@@ -507,6 +517,7 @@ export const zDistribution = z.strictObject({
   hasPin: z.boolean(),
   isVerifyEmailEnabled: z.boolean(),
   recaptcha: zDistributionRecaptcha.nullable(),
+  finishLater: zFinishLater.nullable(),
   shareCard: zDistributionShareCard,
   slug: z.string().nullable(),
   stats: zDistributionStats,
@@ -528,7 +539,7 @@ export const zCountedListMeta = z.strictObject({
 export type CountedListMetaZodType = z.infer<typeof zCountedListMeta>;
 
 /**
- * A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, the survey's own share card, no pretty URL.
+ * A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, respondents can finish later for one week, the survey's own share card, no pretty URL.
  *
  */
 export const zCreateDistributionRequest = z.strictObject({
@@ -541,6 +552,7 @@ export const zCreateDistributionRequest = z.strictObject({
     .nullish(),
   isVerifyEmailEnabled: z.boolean().optional(),
   recaptcha: zDistributionRecaptcha.nullish(),
+  finishLater: zFinishLater.nullish(),
   shareCard: zDistributionShareCard.optional(),
   slug: z
     .string()
@@ -564,6 +576,7 @@ export const zPatchDistributionRequest = z.strictObject({
     .nullish(),
   isVerifyEmailEnabled: z.boolean().optional(),
   recaptcha: zDistributionRecaptcha.nullish(),
+  finishLater: zFinishLater.nullish(),
   shareCard: zDistributionShareCard.optional(),
   slug: z
     .string()

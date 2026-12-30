@@ -27,7 +27,11 @@ import { withoutNotShownAnswers } from "@/lib/response/not-shown-answers";
 import { calculateTtcTotal } from "@/lib/response/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { validateInputs } from "@/lib/utils/validate";
+import { type TRespondentSave, getRespondentSaveColumns } from "@/modules/finish-later/lib/respondent-save";
 import { getContactByUserId } from "./contact";
+
+/** The parsed input plus what the route stores for Finish later, which no input names. */
+type TClientResponseCreateInput = TClientResponseInput & { respondentSave?: TRespondentSave };
 
 export const responseSelection = {
   id: true,
@@ -69,7 +73,7 @@ export const responseSelection = {
 } satisfies Prisma.ResponseSelect;
 
 export const createResponseWithQuotaEvaluation = async (
-  responseInput: TClientResponseInput,
+  responseInput: TClientResponseCreateInput,
   ingestFlags?: readonly TIngestFlag[],
   // Optional caller-owned transaction — see the comment on the client helper this delegates to.
   txContext?: TCreateResponseTxContext,
@@ -107,7 +111,7 @@ export const resolveCreateResponseContext = async ({
 };
 
 export const createResponse = async (
-  responseInput: TClientResponseInput,
+  responseInput: TClientResponseCreateInput,
   { contact }: TClientResponseCreateContext,
   tx: Prisma.TransactionClient,
   ingestFlags?: readonly TIngestFlag[]
@@ -160,6 +164,7 @@ export const createResponse = async (
         ...(responseInput.distributionId && {
           distribution: { connect: { id: responseInput.distributionId } },
         }),
+        ...getRespondentSaveColumns(responseInput.respondentSave),
       },
       select: responseSelection,
     });

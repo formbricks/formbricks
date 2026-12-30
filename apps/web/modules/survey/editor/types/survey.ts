@@ -2,6 +2,7 @@ import { z } from "zod";
 import { ZId } from "@formbricks/types/common";
 import { ZLinkedEmbeddedField } from "@formbricks/types/embedded-data";
 import type { TShowConditions } from "@formbricks/types/show-conditions";
+import { ZFinishLater } from "@formbricks/types/surveys/finish-later";
 import { ZSurveyBase, ZSurveyStyling, ZSurveyType } from "@formbricks/types/surveys/types";
 
 type TLenientSurveyShape = { [K in keyof typeof ZSurveyBase.shape]: z.ZodOptional<z.ZodUnknown> };
@@ -48,6 +49,9 @@ export const ZSurveyDraft = z.object({
   // Its free-text values are written into the survey's CSS, so a draft save checks them like a
   // publish does: a value that is not valid for its property cannot add declarations (ENG-2950).
   styling: ZSurveyStyling.nullish(),
+
+  // Never half filled in, so it is checked here: nothing else would keep a bad value out of its JSON column.
+  finishLater: ZFinishLater.nullish(),
 
   // Loose like `blocks`: autosave sends a condition the author has added but not filled in yet, and a
   // strict check would refuse the whole draft every tick. A draft never reaches the SDK; publishing

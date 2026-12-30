@@ -1,5 +1,6 @@
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { ApiErrorResponse } from "@formbricks/types/errors";
+import type { TSurveyResponseSave } from "@formbricks/types/formbricks-surveys";
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
@@ -38,6 +39,9 @@ import {
   syncingBySurvey,
 } from "./response-queue-state";
 import { SurveyState } from "./survey-state";
+
+/** Longer than the four tries of a failing save with their pauses (15 seconds). */
+const WAIT_UNTIL_SENT_TIMEOUT_MS = 30_000;
 
 export class ResponseQueue {
   private readonly ownQueue: TResponseUpdate[] = [];
@@ -193,6 +197,7 @@ export class ResponseQueue {
     }
     // add response to queue
     this.queue.push(responseUpdate);
+    this.config.onUnsentChange?.(true);
 
     // persist to IndexedDB if offline persistence is enabled,
     // then start processing only after the DB write completes
@@ -215,6 +220,18 @@ export class ResponseQueue {
         });
     } else {
       this.processQueueInBackground("Failed to process queue after adding response");
+    }
+  }
+
+  /**
+   * Resolves once nothing is being sent: every queued page has arrived, or sending them failed. Rejects when a
+   * request hangs, which nothing else ends.
+   */
+  async waitUntilSent(): Promise<void> {
+    const deadline = Date.now() + WAIT_UNTIL_SENT_TIMEOUT_MS;
+    while (this.isRequestInProgress) {
+      if (Date.now() >= deadline) throw new Error("The last save got no answer in time");
+      await delay(50);
     }
   }
 
@@ -399,6 +416,7 @@ export class ResponseQueue {
       }
 
       removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
+      this.reportIfAllSent();
     } catch (error) {
       this.logOfflinePersistenceError("Failed to sync persisted responses from IndexedDB", error);
       return { success: false, syncedCount };
@@ -541,6 +559,7 @@ export class ResponseQueue {
     }
 
     this.isRequestInProgress = false;
+    this.reportIfAllSent();
 
     if (quotaFullResponse) {
       // A full endSurvey quota finishes the response on the server, whatever this page sent.
@@ -549,6 +568,10 @@ export class ResponseQueue {
     }
 
     this.processQueueInBackground("Failed to process next queued response");
+  }
+
+  private reportIfAllSent() {
+    if (this.queue.length === 0) this.config.onUnsentChange?.(false);
   }
 
   private acknowledgeFinishedResponse() {
@@ -581,10 +604,13 @@ export class ResponseQueue {
   ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
     try {
       let response;
-      if (state.responseId !== null) {
+      let { responseId } = state;
+      let continueKey: string | undefined;
+      let { finished } = responseUpdate;
+      if (responseId !== null) {
         response = await this.api.updateResponse({
           ...responseUpdate,
-          responseId: state.responseId,
+          responseId,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
           pinAuthToken: state.pinAuthToken || null,
           inviteToken: state.inviteToken ?? undefined,
@@ -610,6 +636,8 @@ export class ResponseQueue {
           pinAuthToken: state.pinAuthToken || null,
           inviteToken: state.inviteToken ?? undefined,
           distributionId: state.distributionId ?? undefined,
+          requestContinueKey: state.requestContinueKey || undefined,
+          continueSecret: state.continueSecret,
           recaptchaToken: this.responseRecaptchaToken ?? undefined,
         });
 
@@ -617,7 +645,11 @@ export class ResponseQueue {
           return err(response.error);
         }
 
-        state.updateResponseId(response.data.id);
+        // A bootstrap create sends the accumulated `finished`, which can be true while this update's is false.
+        finished = createPayload.finished;
+        continueKey = response.data.continueKey;
+        responseId = response.data.id;
+        state.updateResponseId(responseId);
         // A response created for a page whose owner is unproven stays unproven for every later save.
         state.responseOwnerUnproven = !acknowledgeFinished;
         state.disableBootstrapResponseCreate();
@@ -627,11 +659,11 @@ export class ResponseQueue {
             displayId: state.displayId,
           });
           this.config.setSurveyState?.(state);
-          // A bootstrap create sends the accumulated `finished`, which can be true while this
-          // update's own flag is false: the server has then accepted the finished write.
-          if (acknowledgeFinished && createPayload.finished) this.acknowledgeFinishedResponse();
+          if (acknowledgeFinished && finished) this.acknowledgeFinishedResponse();
         }
       }
+
+      this.reportSave(state, { responseId, finished, continueKey }, response.data);
 
       // Check for quota-full response
       if (response.ok && response.data.quotaFull) {
@@ -651,6 +683,25 @@ export class ResponseQueue {
         message: "An error occurred while sending the response.",
         status: 500,
       });
+    }
+  }
+
+  /** Tells the host a save of the live response was stored. Its own failure never makes the save look failed. */
+  private reportSave(
+    state: SurveyState,
+    { responseId, finished, continueKey }: TSurveyResponseSave,
+    saved: { quotaFull: false } | { quotaFull: true; quota: { action: TQuotaFullResponse["action"] } }
+  ): void {
+    if (state !== this.surveyState) return;
+    const isEndedByQuota = saved.quotaFull && saved.quota.action === "endSurvey";
+    try {
+      this.config.onResponseSaved?.({
+        responseId,
+        ...(continueKey && { continueKey }),
+        finished: finished || isEndedByQuota,
+      });
+    } catch (error) {
+      console.error("Formbricks: onResponseSaved handler threw", error);
     }
   }
 

@@ -20,6 +20,7 @@ const distribution = (overrides: Partial<TDistribution> = {}): TDistribution => 
   hasPin: false,
   isVerifyEmailEnabled: false,
   recaptcha: null,
+  finishLater: { enabled: true, duration: "1w" },
   shareCard: {},
   slug: null,
   stats: { opens: 0, responses: 0, completedResponses: 0, completionRate: 0, invites: 0 },
@@ -113,6 +114,28 @@ describe("buildLinkPatch", () => {
     });
   });
 
+  test("Finish later is sent once it is switched or its time changes", () => {
+    const d = distribution({ finishLater: { enabled: true, duration: "24h" } });
+    const form = toLinkEditorForm(base(d));
+    expect(form.finishLater).toEqual({ enabled: true, duration: "24h" });
+    expect(buildLinkPatch(form, base(d), "en")).toEqual({});
+
+    expect(
+      buildLinkPatch({ ...form, finishLater: { enabled: false, duration: "24h" } }, base(d), "en")
+    ).toEqual({ finishLater: { enabled: false, duration: "24h" } });
+    expect(
+      buildLinkPatch({ ...form, finishLater: { enabled: true, duration: "browserClose" } }, base(d), "en")
+    ).toEqual({ finishLater: { enabled: true, duration: "browserClose" } });
+  });
+
+  test("a distribution from before Finish later shows it off, for one week once switched on", () => {
+    const d = distribution({ finishLater: null });
+    const form = toLinkEditorForm(base(d));
+
+    expect(form.finishLater).toEqual({ enabled: false, duration: "1w" });
+    expect(buildLinkPatch(form, base(d), "en")).toEqual({});
+  });
+
   test("the share card goes whole, without empty texts, and keeps the default language's key", () => {
     const d = distribution({ shareCard: { title: { en: "Hi" }, ogImage: "https://cdn.example.com/a.png" } });
     const form = toLinkEditorForm(base(d));
@@ -152,10 +175,15 @@ describe("baselineAfterPublish", () => {
   test("a change made elsewhere keeps the old updatedAt, so the next save is refused", () => {
     const d = distribution();
 
-    expect(baselineAfterPublish(d, distribution({ ...published, name: "Renamed elsewhere" }))).toEqual({
-      ...d,
-      status: "active",
-    });
+    for (const change of [
+      { name: "Renamed elsewhere" },
+      { finishLater: { enabled: false, duration: "1w" } },
+    ] satisfies Partial<TDistribution>[]) {
+      expect(baselineAfterPublish(d, distribution({ ...published, ...change }))).toEqual({
+        ...d,
+        status: "active",
+      });
+    }
   });
 });
 

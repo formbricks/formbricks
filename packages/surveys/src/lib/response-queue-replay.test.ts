@@ -102,6 +102,21 @@ test("replay sends an answer queued during the last offline update without anoth
   );
 });
 
+test("a replay that stores the live answer says nothing is left unsent, and not before", async () => {
+  vi.stubGlobal("navigator", { onLine: false });
+  const surveyId = "unsent-replay";
+  const { config, live } = await setupReplay(surveyId);
+  const onUnsentChange = vi.fn<NonNullable<QueueConfig["onUnsentChange"]>>();
+  const queue = new ResponseQueue({ ...config, onUnsentChange }, live);
+  queue.add({ data: { color: "Red" }, finished: false });
+  await vi.waitFor(async () => expect(await getPendingResponsesStrict(surveyId)).toHaveLength(3));
+  expect(onUnsentChange.mock.calls).toEqual([[true]]);
+
+  vi.stubGlobal("navigator", { onLine: true });
+  expect(await queue.syncPersistedResponses()).toEqual({ success: true, syncedCount: 3 });
+  expect(onUnsentChange.mock.calls).toEqual([[true], [false]]);
+});
+
 test("after a reload without progress, interleaved live and older pages retry their own responses", async () => {
   const surveyId = "live-replay";
   const { config, live, create, update } = await setupReplay(surveyId);

@@ -2,11 +2,8 @@ import "server-only";
 import type { TRequestMeta } from "@/app/api/internal/lib/types";
 import { problemNotFound, successResponse } from "@/app/api/v3/lib/response";
 import { pickKeys } from "@/lib/utils/object";
-import {
-  getSurveyInviteContinuedResponse,
-  recordSurveyInviteOpen,
-  resolveSurveyInviteEmbeddedData,
-} from "@/modules/survey-invites/lib/link";
+import { getContinuedResponse } from "@/modules/finish-later/lib/continued-response";
+import { recordSurveyInviteOpen, resolveSurveyInviteEmbeddedData } from "@/modules/survey-invites/lib/link";
 import { getBrowserReadStorageKeys } from "@/modules/survey/lib/field-use";
 import { getSurveyInviteLink } from "@/modules/survey/link/lib/invite-link";
 import { getLinkSurveyCustomCss, omitCustomCssSource } from "@/modules/survey/link/lib/respondent-custom-css";
@@ -47,9 +44,7 @@ export async function openSurveyInviteOperation({
   });
   const { data } = resolveSurveyInviteEmbeddedData(survey, opened.embeddedData);
   // ADR 0090: the link alone continues an unfinished response, in any browser.
-  const continuedResponse = invite.response
-    ? await getSurveyInviteContinuedResponse(invite.response.id, survey)
-    : null;
+  const continued = invite.response ? await getContinuedResponse(invite.response.id, survey) : null;
 
   return successResponse(
     serializeSurveyInviteOpen({
@@ -57,7 +52,7 @@ export async function openSurveyInviteOperation({
       customCss,
       // Only what the browser reads (ADR 0095): the rest of an invite's values stay on the server.
       embeddedData: pickKeys(data, getBrowserReadStorageKeys(survey)),
-      continuedResponse,
+      continuedResponse: continued?.continuedResponse ?? null,
       distributionId: invite.distributionId,
     }),
     { requestId }

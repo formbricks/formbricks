@@ -411,6 +411,115 @@ describe("ResponseQueue", () => {
     );
   });
 
+  test("the create asks for a continue key only when the page can keep one, and no update does (ADR 0124)", async () => {
+    apiMock.createResponse.mockResolvedValue(createdResponse);
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.createResponse).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requestContinueKey: undefined })
+    );
+
+    surveyState.requestContinueKey = true;
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.createResponse).toHaveBeenLastCalledWith(
+      expect.objectContaining({ requestContinueKey: true })
+    );
+
+    surveyState.responseId = "resp1";
+    apiMock.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.updateResponse.mock.lastCall?.[0]).not.toHaveProperty("requestContinueKey");
+  });
+
+  test("waiting for the last save gives up when the server never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const hanging = new ResponseQueue(getConfig({ surveyId: "s-hangs" }), surveyState);
+      vi.mocked(hanging.api.createResponse).mockReturnValue(new Promise(() => {}));
+      hanging.add(responseUpdate);
+      const settled = vi.fn<(result: unknown) => void>();
+      void hanging.waitUntilSent().then(() => settled("sent"), settled);
+
+      // The four tries of a failing save, with their pauses, still fit.
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(settled).toHaveBeenCalledWith(expect.any(Error));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  describe("telling the host about a save (ADR 0124)", () => {
+    const onResponseSaved = vi.fn<NonNullable<QueueConfig["onResponseSaved"]>>();
+    const partial = { ...responseUpdate, finished: false };
+
+    beforeEach(() => {
+      onResponseSaved.mockReset();
+      queue.config.onResponseSaved = onResponseSaved;
+    });
+
+    test("hands over the key of the create, and reports every later save without one", async () => {
+      apiMock.createResponse.mockResolvedValue({
+        ok: true,
+        data: { id: "newid", continueKey: "newid.k", quotaFull: false },
+      });
+      await queue.sendResponse(partial);
+      expect(onResponseSaved).toHaveBeenLastCalledWith({
+        responseId: "newid",
+        continueKey: "newid.k",
+        finished: false,
+      });
+
+      surveyState.responseId = "newid";
+      apiMock.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
+      await queue.sendResponse(partial);
+      expect(onResponseSaved).toHaveBeenLastCalledWith({ responseId: "newid", finished: false });
+
+      await queue.sendResponse(responseUpdate);
+      expect(onResponseSaved).toHaveBeenLastCalledWith({ responseId: "newid", finished: true });
+      expect(onResponseSaved).toHaveBeenCalledTimes(3);
+    });
+
+    test("reports the end when the create carried it from an earlier page", async () => {
+      apiMock.createResponse.mockResolvedValue(createdResponse);
+      surveyState.shouldCreateResponseFromState = true;
+      surveyState.responseAcc = responseUpdate;
+
+      await queue.sendResponse(partial);
+
+      expect(onResponseSaved).toHaveBeenCalledWith(expect.objectContaining({ finished: true }));
+    });
+
+    test("reports the end when a quota ends the survey", async () => {
+      const quota = { id: "q1", action: "endSurvey", endingCardId: "e1" } as const;
+      apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid", quotaFull: true, quota } });
+
+      await queue.sendResponse(partial);
+
+      expect(onResponseSaved).toHaveBeenCalledWith({ responseId: "newid", finished: true });
+    });
+
+    test("says nothing about a save that failed", async () => {
+      apiMock.createResponse.mockResolvedValue({
+        ok: false,
+        error: { code: "network_error", status: 500, message: "offline" },
+      });
+
+      await queue.sendResponse(partial);
+
+      expect(onResponseSaved).not.toHaveBeenCalled();
+    });
+
+    test("a host that throws does not turn the save into a failure", async () => {
+      onResponseSaved.mockImplementation(() => {
+        throw new Error("host");
+      });
+      apiMock.createResponse.mockResolvedValue(createdResponse);
+
+      expect((await queue.sendResponse(partial)).ok).toBe(true);
+    });
+  });
+
   test("without an invite, no token is sent", async () => {
     apiMock.createResponse.mockResolvedValue(createdResponse);
     await queue.sendResponse(responseUpdate);

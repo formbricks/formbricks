@@ -38,7 +38,11 @@ describe("endpoint-validator", () => {
       const gateRoutes = [
         "/api/internal/link-survey-verification-emails",
         "/api/internal/link-survey-pin-verifications",
+        "/api/internal/link-survey-continuations",
+        "/api/internal/link-survey-continuation-checks",
+        "/api/internal/link-survey-restarts",
         "/api/internal/survey-invite-opens",
+        "/api/internal/survey-invite-restarts",
       ];
 
       test("are served on the public domain, where the link-survey page calls them", () => {

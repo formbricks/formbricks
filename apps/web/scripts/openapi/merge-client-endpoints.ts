@@ -282,6 +282,133 @@ const v1ClientEndpoints = {
       ],
     },
   },
+  "/client/{workspaceId}/survey-continuations": {
+    post: {
+      security: [],
+      description:
+        "Hands an SDK the earlier answers of the unfinished response a respondent's key continues, for a Website & App survey with Finish later switched on. On a website, the key comes from the `continueKey` in the answer of the save that created the response. A mobile SDK sends `requestSecret` and, when there is nothing to continue, gets a `secret`: the survey sends it as `continueSecret` when it creates its response, whose key is then `<response ID>.<secret>`. The key is sent in the body, never in the URL. The body needs `key`, `requestSecret` or both. `continuedResponse` is null for every reason not to continue: an unknown key, a finished response, or one whose time ran out.",
+      parameters: [
+        {
+          in: "path",
+          name: "workspaceId",
+          required: true,
+          schema: { type: "string" },
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              example: { surveyId: "survey123", key: "response123.secret" },
+              type: "object",
+              required: ["surveyId"],
+              anyOf: [{ required: ["key"] }, { required: ["requestSecret"] }],
+              additionalProperties: false,
+              properties: {
+                surveyId: { type: "string" },
+                key: { type: "string", minLength: 1, maxLength: 128 },
+                requestSecret: { type: "boolean", enum: [true] },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          content: {
+            "application/json": {
+              example: {
+                data: {
+                  continuedResponse: {
+                    id: "response123",
+                    data: { question123: "Earlier answer" },
+                    ttc: { question123: 1200 },
+                    language: "en-US",
+                  },
+                  embeddedData: { plan: "pro" },
+                },
+              },
+              schema: { type: "object" },
+            },
+          },
+          description: "OK",
+        },
+        "400": { description: "Bad Request - The body or the Workspace ID is malformed." },
+        "404": {
+          description:
+            "Not Found - No in-progress app survey with this ID in the Workspace, whatever the key.",
+        },
+        "413": { description: "Payload Too Large - The body is larger than 16 KB." },
+        "429": { description: "Too Many Requests" },
+      },
+      summary: "Continue Survey Response",
+      tags: ["Client API - Response"],
+      servers: [
+        {
+          url: "https://app.formbricks.com/api/v2",
+          description: "Formbricks Client",
+        },
+      ],
+    },
+  },
+  "/client/{workspaceId}/survey-restarts": {
+    post: {
+      security: [],
+      description:
+        "Restarts a Website & App survey with Finish later: ends the key a browser or app holds for its unfinished response, which stays as a partial response. The next answer creates a new one. The answer is the same for an unknown key, and repeating the call does no harm.",
+      parameters: [
+        {
+          in: "path",
+          name: "workspaceId",
+          required: true,
+          schema: { type: "string" },
+          description: "The ID of the Workspace. Deprecated alias `environmentId`.",
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: {
+          "application/json": {
+            schema: {
+              example: { surveyId: "survey123", key: "response123.secret" },
+              type: "object",
+              required: ["surveyId", "key"],
+              additionalProperties: false,
+              properties: {
+                surveyId: { type: "string" },
+                key: { type: "string", minLength: 1, maxLength: 128 },
+              },
+            },
+          },
+        },
+      },
+      responses: {
+        "200": {
+          content: {
+            "application/json": {
+              example: { data: {} },
+              schema: { type: "object" },
+            },
+          },
+          description: "OK",
+        },
+        "400": { description: "Bad Request - The body or the Workspace ID is malformed." },
+        "404": { description: "Not Found - No Workspace with this ID." },
+        "413": { description: "Payload Too Large - The body is larger than 16 KB." },
+        "429": { description: "Too Many Requests" },
+      },
+      summary: "Restart Survey",
+      tags: ["Client API - Response"],
+      servers: [
+        {
+          url: "https://app.formbricks.com/api/v2",
+          description: "Formbricks Client",
+        },
+      ],
+    },
+  },
   "/client/{workspaceId}/user": {
     post: {
       security: [],
