@@ -159,6 +159,7 @@ checksums:
     auth/oauth/grant/permissions/contacts: d5b6c3f890b3904eaf5754081945c03d
     auth/oauth/grant/permissions/creatives: e94aee9424bcb3e5fb5884184f510639
     auth/oauth/grant/permissions/dashboards: 4bc47e48559a6b688684dcb7ac4babc9
+    auth/oauth/grant/permissions/embedded_data: 14a61ee4103a7b2fcc020f6ff8bed9ca
     auth/oauth/grant/permissions/feedback_datasets: 231c23b7f5dfefb852191b8d0ed5939e
     auth/oauth/grant/permissions/feedback_records: cbf2df8d1e609331329398c45f33b873
     auth/oauth/grant/permissions/invites: a6d48e72e03ce736cf222234130bf918

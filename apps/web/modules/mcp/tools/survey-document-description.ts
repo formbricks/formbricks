@@ -297,7 +297,7 @@ export const SURVEY_EMBEDDED_FIELDS_DESCRIPTION = [
   "and both are left out of the legacy `variables`) or `ingested` (arrives by URL parameter or SDK:",
   "`hiddenField` operands name its storageKey, which defaults to its name; dataType string, number, boolean",
   "or date; only these can be `locked`). Link a workspace library field by sending `{ key }` alone: the",
-  "server fills in its definition. This list is the survey's complete set and the legacy",
+  "server fills in its definition (list_embedded_data_fields has the keys). This list is the survey's complete set and the legacy",
   "`variables` / `hiddenFields` are derived from it; send either format, or both describing the same",
   "fields — a mismatch is refused with 400 naming the path.",
 ].join(" ");

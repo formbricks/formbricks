@@ -310,6 +310,7 @@ describe("Authorized apps' Edit", () => {
       creatives: "read",
       surveyStyling: "read",
       invites: "read",
+      embeddedData: "read",
     });
   });
 
