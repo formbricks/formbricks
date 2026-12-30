@@ -181,7 +181,7 @@ overrides:
   # prismjs and tailwindcss; every name below is CLI-only (socket.io brought engine.io, ENG-7821). The email
   # package's `dev` script runs the CLI through `pnpm dlx` instead. ADR 0128; `pnpm removal-overrides:check` fails
   # if react-email's runtime entry starts reaching one of them.
-  # upstream: https://github.com/resend/react-email/issues/UPSTREAM_ISSUE
+  # upstream: https://github.com/resend/react-email/issues/4090
   "react-email>@babel/parser": "-"
   "react-email>@babel/traverse": "-"
   "react-email>chokidar": "-"
