@@ -5,6 +5,8 @@ import { TApiOwner, callRoute, createOwnerApiKey, seedOwner } from "@/integratio
 import { resetDb } from "@/integration/reset-db";
 import { invalidIdIssue } from "@/modules/api/v2/management/lib/workspace-resolver";
 import { POST as createV2Webhook } from "@/modules/api/v2/management/webhooks/route";
+import { POST as createV2ContactAttributeKey } from "@/modules/ee/contacts/api/v2/management/contact-attribute-keys/route";
+import { PUT as uploadV2Contacts } from "@/modules/ee/contacts/api/v2/management/contacts/bulk/route";
 import { POST as createV2Contact } from "@/modules/ee/contacts/api/v2/management/contacts/route";
 
 /**
@@ -61,24 +63,69 @@ beforeEach(async () => {
   });
 });
 
-const createWebhookV2 = (target: Record<string, unknown>) =>
-  callRoute(createV2Webhook, {
+/** Every v2 management route that resolves a body workspace ID, with an otherwise valid body for it. */
+const V2_ROUTES = [
+  {
+    name: "POST /webhooks",
+    handler: createV2Webhook,
     method: "POST",
     path: "/api/v2/management/webhooks",
-    apiKey,
     body: {
-      ...target,
       name: "Webhook",
       url: "https://example.com/webhook",
       source: "user",
       triggers: ["responseFinished"],
       surveyIds: [],
     },
+  },
+  {
+    name: "POST /contacts",
+    handler: createV2Contact,
+    method: "POST",
+    path: "/api/v2/management/contacts",
+    body: { attributes: { email: "probe@example.com" } },
+  },
+  {
+    name: "PUT /contacts/bulk",
+    handler: uploadV2Contacts,
+    method: "PUT",
+    path: "/api/v2/management/contacts/bulk",
+    body: {
+      contacts: [{ attributes: [{ attributeKey: { key: "email", name: "Email" }, value: "a@example.com" }] }],
+    },
+  },
+  {
+    name: "POST /contact-attribute-keys",
+    handler: createV2ContactAttributeKey,
+    method: "POST",
+    path: "/api/v2/management/contact-attribute-keys",
+    body: { key: "plan", name: "Plan" },
+  },
+] as const;
+
+type TV2Route = (typeof V2_ROUTES)[number];
+
+const callV2 = (route: TV2Route, target: Record<string, unknown>) =>
+  callRoute(route.handler, {
+    method: route.method,
+    path: route.path,
+    apiKey,
+    body: { ...target, ...route.body },
   });
 
-describe("v2 management body workspaceId", () => {
+const createWebhookV2 = (target: Record<string, unknown>) => callV2(V2_ROUTES[0], target);
+
+/** What each route may have written, so a refused request is proven to have written nothing. */
+const countWrites = async () => ({
+  webhooks: await prisma.webhook.count(),
+  contacts: await prisma.contact.count(),
+  attributeKeys: await prisma.contactAttributeKey.count(),
+});
+
+describe.each(V2_ROUTES)("v2 management body workspaceId: $name", (route) => {
   test("answers a workspace in another organization exactly as a missing one", async () => {
-    const missing = await createWebhookV2({ workspaceId: MISSING_WORKSPACE });
+    const before = await countWrites();
+    const missing = await callV2(route, { workspaceId: MISSING_WORKSPACE });
     expect(missing.status).toBe(404);
 
     for (const target of [
@@ -86,18 +133,19 @@ describe("v2 management body workspaceId", () => {
       { workspaceId: OTHER_LEGACY_ENV },
       { environmentId: OTHER_LEGACY_ENV },
     ]) {
-      const response = await createWebhookV2(target);
+      const response = await callV2(route, target);
       expect({ status: response.status, body: response.body }, JSON.stringify(target)).toEqual({
         status: missing.status,
         body: missing.body,
       });
     }
-    expect(await prisma.webhook.count()).toBe(0);
+    expect(await countWrites()).toEqual(before);
   });
 
   test("refuses a filter or any other non-ID value with 422, before it reaches the database", async () => {
     const otherPrefix = other.workspaceId.slice(0, 8);
     expect(owner.workspaceId.startsWith(otherPrefix)).toBe(false);
+    const before = await countWrites();
 
     const probes: Record<string, unknown>[] = [
       { workspaceId: { startsWith: otherPrefix } },
@@ -113,22 +161,16 @@ describe("v2 management body workspaceId", () => {
     ];
 
     for (const target of probes) {
-      const response = await createWebhookV2(target);
+      const response = await callV2(route, target);
       expect(response.status, JSON.stringify(target)).toBe(422);
       const field = Object.keys(target)[0] as "workspaceId" | "environmentId";
       expect(response.body.error.details).toEqual([{ field, issue: invalidIdIssue(field) }]);
     }
-
-    const contact = await callRoute(createV2Contact, {
-      method: "POST",
-      path: "/api/v2/management/contacts",
-      apiKey,
-      body: { workspaceId: { startsWith: otherPrefix }, attributes: { email: "probe@example.com" } },
-    });
-    expect(contact.status).toBe(422);
-    expect(await prisma.webhook.count()).toBe(0);
+    expect(await countWrites()).toEqual(before);
   });
+});
 
+describe("v2 management body workspaceId", () => {
   test("answers a body that is not a JSON object with 422, not a 500", async () => {
     for (const body of [null, [], "workspace", 1]) {
       const response = await callRoute(createV2Webhook, {
@@ -181,6 +223,19 @@ describe("v1 management body workspaceId", () => {
       expect(JSON.stringify(response.body).replaceAll(id, "<id>")).toBe(
         JSON.stringify(missing.body).replaceAll(MISSING_WORKSPACE, "<id>")
       );
+    }
+    expect(await prisma.webhook.count()).toBe(0);
+  });
+
+  test("answers a body that is not a JSON object with 400, not a 500", async () => {
+    for (const body of [null, [], "workspace", 1]) {
+      const response = await callRoute(createV1Webhook, {
+        method: "POST",
+        path: "/api/v1/webhooks",
+        apiKey,
+        body,
+      });
+      expect(response.status, JSON.stringify(body)).toBe(400);
     }
     expect(await prisma.webhook.count()).toBe(0);
   });

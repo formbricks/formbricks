@@ -4,7 +4,7 @@ import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { findWorkspaceByIdOrLegacyEnvId } from "@/lib/utils/resolve-client-id";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
-import { MAX_WORKSPACE_ID_LENGTH, ZBodyWorkspaceId } from "@/modules/api/v2/types/workspace-id-alias";
+import { BODY_WORKSPACE_ID_RULE, ZBodyWorkspaceId } from "@/modules/api/v2/types/workspace-id-alias";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -12,7 +12,7 @@ type TIdField = "workspaceId" | "environmentId";
 
 /** Names the shape and the length cap, as a cap's error must (CODING_STANDARDS.md, "Input Limits"). */
 export const invalidIdIssue = (field: TIdField): string =>
-  `${field} must be an ID: lowercase letters and digits, at most ${MAX_WORKSPACE_ID_LENGTH} characters`;
+  `${field} must be an ID: ${BODY_WORKSPACE_ID_RULE}`;
 
 /**
  * The same answer for a workspace that does not exist and one in another organization (ENG-8286), so the

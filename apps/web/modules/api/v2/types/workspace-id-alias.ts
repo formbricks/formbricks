@@ -11,6 +11,9 @@ export const MAX_WORKSPACE_ID_LENGTH = 64;
 /** A workspace or legacy environment ID in a v2 body: what `resolveBodyIdsV2` looks up (ENG-8286). */
 export const ZBodyWorkspaceId = ZId.max(MAX_WORKSPACE_ID_LENGTH);
 
+/** What `ZBodyWorkspaceId` accepts, in words, for error messages and the OpenAPI description. */
+export const BODY_WORKSPACE_ID_RULE = `lowercase letters and digits, at most ${MAX_WORKSPACE_ID_LENGTH} characters`;
+
 // The documented shape of a lone alias, generated from `ZBodyWorkspaceId` so the two cannot drift.
 const { pattern: BODY_WORKSPACE_ID_PATTERN } = z.toJSONSchema(ZBodyWorkspaceId) as { pattern: string };
 
@@ -40,12 +43,16 @@ export const workspaceIdOrAliasFields = {
   workspaceId: ZBodyWorkspaceId.optional().describe(
     "The ID of the workspace. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present."
   ),
-  environmentId: z.string().min(1).nullish().catch(undefined).meta({
-    deprecated: true,
-    description:
-      "Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present. Any value is accepted beside a workspaceId and ignored; sent alone, it must be a workspace or legacy environment ID: lowercase letters and digits, at most 64 characters.",
-    override: documentAsAnyValue,
-  }),
+  environmentId: z
+    .string()
+    .min(1)
+    .nullish()
+    .catch(undefined)
+    .meta({
+      deprecated: true,
+      description: `Deprecated alias for workspaceId. Provide either workspaceId or environmentId; workspaceId takes precedence when both are present. Any value is accepted beside a workspaceId and ignored; sent alone, it must be a workspace or legacy environment ID: ${BODY_WORKSPACE_ID_RULE}.`,
+      override: documentAsAnyValue,
+    }),
 };
 
 /** Rejects a body that names neither `workspaceId` nor its `environmentId` alias. */
