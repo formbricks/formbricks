@@ -1,10 +1,10 @@
-import { type Archiver, ZipArchive } from "archiver";
 import { once } from "node:events";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
+import { createZipWriter } from "@/lib/utils/zip-writer";
 import type { TAnalysisFileOptions } from "./analysis-workbook";
 import { rowCells } from "./analysis-workbook";
 import { createColumnStats } from "./column-stats";
@@ -14,50 +14,23 @@ import { DATAMAP_HEADERS, buildDatamap } from "./datamap";
 import { buildSpssSyntax } from "./spss-syntax";
 import type { TAnalysisExport } from "./types";
 import { UNMAPPED_HEADERS, buildUnmappedValuesTable, unmappedColumnNames } from "./unmapped-values";
-import { appendStreamedEntry } from "./zip-entry";
-
-/** Resolves when archiver has taken the entry; rejects if the archive is closed or fails first. */
-const appendEntry = (archive: Archiver, source: Readable | string, name: string): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const cleanup = () => {
-      if (typeof source !== "string") source.off("error", onFail);
-      archive.off("entry", onEntry);
-      archive.off("error", onFail);
-      archive.off("close", onClose);
-    };
-    const onEntry = (entry: { name: string }) => {
-      if (entry.name !== name) return;
-      cleanup();
-      resolve();
-    };
-    const onFail = (error: Error) => {
-      cleanup();
-      reject(error);
-    };
-    const onClose = () => onFail(new Error("The export was cancelled before it finished"));
-    archive.on("entry", onEntry);
-    archive.on("error", onFail);
-    archive.on("close", onClose);
-    // Archiver does not forward an error of the stream it reads, so listen here.
-    if (typeof source !== "string") source.on("error", onFail);
-    archive.append(source, { name });
-  });
 
 /**
  * A zip of one file: the Standard export's CSV when "Compress into .zip" is ticked. The CSV bytes are
  * unchanged. A stream is deflated as it is read, so the file never has to be held whole.
  */
 export const createSingleFileZip = (name: string, contents: string | Readable): Readable => {
-  const archive = new ZipArchive({ zlib: { level: 6 } });
-  if (typeof contents === "string") archive.append(contents, { name });
-  else appendStreamedEntry(archive, contents, name);
-  void archive.finalize();
-  return archive;
+  const zip = createZipWriter({ level: 6 });
+  zip
+    .add(name, contents)
+    .then(() => zip.finish())
+    .catch(zip.abort);
+  return zip.stream;
 };
 
 /**
  * The zip of an Analysis export: `data.csv` (or `labels.csv` plus `codes.csv`), `datamap.csv`,
- * `unmapped-values.csv` and `labels.sps`. Streams: rows are pulled as archiver drains the stream, so
+ * `unmapped-values.csv` and `labels.sps`. Streams: rows are pulled as the reader drains the stream, so
  * memory holds one batch of rows. The Datamap, the Unmapped values and the syntax come last, because
  * they need the whole row pass (the unmapped list, the widths of the columns).
  *
@@ -72,7 +45,7 @@ export const createAnalysisZip = (
   exported: TAnalysisExport,
   { display, questions, timeZone, include }: TAnalysisFileOptions
 ): Readable => {
-  const archive = new ZipArchive({ zlib: { level: 6 } });
+  const zip = createZipWriter({ level: 6 });
   const parts = dataParts(display);
   const stats = createColumnStats(exported.columns.length);
   const statsKind: TDataPart["kind"] = display === "text" ? "labels" : "codes";
@@ -109,12 +82,12 @@ export const createAnalysisZip = (
         }
       }
 
-      await appendEntry(archive, Readable.from(primaryCsv(), { objectMode: false }), primary.csvName);
+      await zip.add(primary.csvName, Readable.from(primaryCsv(), { objectMode: false }));
 
       if (spool && spooled) {
         spool.end();
         await once(spool, "finish");
-        await appendEntry(archive, createReadStream(/* turbopackIgnore: true */ spoolPath), spooled.csvName);
+        await zip.add(spooled.csvName, createReadStream(/* turbopackIgnore: true */ spoolPath));
         // Read to the end by now: free the disk before the rest is written.
         await rm(spoolDir!, { recursive: true, force: true });
         spoolDir = null;
@@ -128,7 +101,7 @@ export const createAnalysisZip = (
           analysisCsvLine([...DATAMAP_HEADERS]),
           ...buildDatamap(exported.columns, { unmappedColumns }).map(analysisCsvLine),
         ].join("");
-        await appendEntry(archive, CSV_BOM + datamap, "datamap.csv");
+        await zip.add("datamap.csv", CSV_BOM + datamap);
       }
 
       if (include?.unmappedValues !== false) {
@@ -136,7 +109,7 @@ export const createAnalysisZip = (
           analysisCsvLine([...UNMAPPED_HEADERS]),
           ...buildUnmappedValuesTable(summary).map(analysisCsvLine),
         ].join("");
-        await appendEntry(archive, CSV_BOM + unmapped, "unmapped-values.csv");
+        await zip.add("unmapped-values.csv", CSV_BOM + unmapped);
       }
 
       if (include?.spssSyntax !== false) {
@@ -147,17 +120,17 @@ export const createAnalysisZip = (
           unmappedColumns,
           timeZone,
         });
-        await appendEntry(archive, CSV_BOM + syntax, "labels.sps");
+        await zip.add("labels.sps", CSV_BOM + syntax);
       }
 
-      await archive.finalize();
+      await zip.finish();
     } finally {
       if (spoolDir) await rm(spoolDir, { recursive: true, force: true });
     }
   };
 
   run().catch((error: unknown) => {
-    archive.destroy(error instanceof Error ? error : new Error(String(error)));
+    zip.abort(error);
   });
-  return archive;
+  return zip.stream;
 };

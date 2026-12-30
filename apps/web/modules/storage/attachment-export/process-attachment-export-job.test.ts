@@ -35,24 +35,19 @@ vi.mock("@/modules/storage/lib/collect-response-attachments", () => ({
   collectResponseAttachments: vi.fn(),
 }));
 
-const archiveStub = vi.hoisted(() => ({
-  pointer: vi.fn(() => 4096),
-  abort: vi.fn(),
-  destroyActiveSource: vi.fn(),
-}));
+const archiveStub = await vi.hoisted(async () => {
+  const { PassThrough } = await import("node:stream");
+  return { PassThrough, bytesWritten: vi.fn(() => 4096), abort: vi.fn() };
+});
 
 vi.mock("./export-attachments", () => ({
   buildAttachmentArchiveFileName: vi.fn(() => "survey-1-attachments-2026-11-03.zip"),
   buildAttachmentArchiveContentDisposition: (fileName: string) =>
     `attachment; filename="${fileName}"; filename*=UTF-8''${fileName}`,
   createAttachmentArchive: vi.fn(() => ({
-    archive: {
-      pointer: archiveStub.pointer,
-      abort: archiveStub.abort,
-      pipe: <T>(destination: T) => destination,
-    },
-    activeSource: { stream: null },
-    destroyActiveSource: archiveStub.destroyActiveSource,
+    stream: new archiveStub.PassThrough(),
+    bytesWritten: archiveStub.bytesWritten,
+    abort: archiveStub.abort,
   })),
   writeAttachmentArchive: vi.fn(),
 }));
@@ -138,7 +133,7 @@ describe("processAttachmentExportJob", () => {
       maxFiles: MAX_ATTACHMENT_FILES,
       timeZone: "Asia/Riyadh",
     });
-    // A Node Readable, not archiver's own stream: the SDK's upload rejects anything else at runtime.
+    // A Node Readable: the SDK's upload rejects anything else at runtime.
     expect(mockedUpload.mock.calls[0][1]).toBeInstanceOf(Readable);
     expect(mockedUpload).toHaveBeenCalledWith(STORAGE_KEY, expect.anything(), {
       contentType: "application/zip",

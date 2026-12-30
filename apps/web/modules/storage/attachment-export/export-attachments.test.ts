@@ -87,14 +87,14 @@ describe("writeAttachmentArchive", () => {
 
   /** Writes the archive while draining it, as the upload does, and returns the writer's summary. */
   const writeAndDrain = async (entries: TAttachmentEntry[]) => {
-    const { archive, activeSource } = createAttachmentArchive();
+    const archive = createAttachmentArchive();
     const chunks: Buffer[] = [];
-    archive.on("data", (chunk: Buffer) => chunks.push(chunk));
-    // Listened for before writing: the archive can end before `finalize()` resolves.
-    const ended = new Promise((resolve) => archive.once("end", resolve));
-    const summary = await writeAttachmentArchive(entries, archive, activeSource);
+    archive.stream.on("data", (chunk: Buffer) => chunks.push(chunk));
+    // Listened for before writing: the archive can end before `finish()` resolves.
+    const ended = new Promise((resolve) => archive.stream.once("end", resolve));
+    const summary = await writeAttachmentArchive(entries, archive);
     await ended;
-    return { summary, size: archive.pointer(), bytes: Buffer.concat(chunks) };
+    return { summary, size: archive.bytesWritten(), bytes: Buffer.concat(chunks) };
   };
 
   test("reports what the archive holds", async () => {

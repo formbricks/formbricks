@@ -10,10 +10,9 @@
  * `createXlsxWorkbook` builds the workbook whole in memory; the caller caps its size. `streamXlsxSheet`
  * writes one sheet row by row instead, for an export too big to hold: memory stays at one batch.
  */
-import { ZipArchive } from "archiver";
 import { Readable } from "node:stream";
 import { truncateForXlsxCell } from "@/lib/utils/xlsx-cell";
-import { appendStreamedEntry } from "./zip-entry";
+import { type TZipWriter, createZipWriter } from "@/lib/utils/zip-writer";
 
 export type TXlsxCell = string | number | null;
 
@@ -83,10 +82,12 @@ const XML_HEADER = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n`;
 
 /**
  * Everything of the package except the sheets themselves: content types, relationships, the workbook
- * and its styles. `xl/worksheets/sheetN.xml` is appended by the caller, one entry per name.
+ * and its styles. `xl/worksheets/sheetN.xml` is added by the caller, one entry per name.
+ * `[Content_Types].xml` goes first, as Office writes it.
  */
-const appendWorkbookParts = (archive: ZipArchive, sheetNames: readonly string[]): void => {
-  archive.append(
+const addWorkbookParts = async (zip: TZipWriter, sheetNames: readonly string[]): Promise<void> => {
+  await zip.add(
+    "[Content_Types].xml",
     `${XML_HEADER}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
       `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
       `<Default Extension="xml" ContentType="application/xml"/>` +
@@ -98,25 +99,25 @@ const appendWorkbookParts = (archive: ZipArchive, sheetNames: readonly string[])
             `<Override PartName="/xl/worksheets/sheet${index + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
         )
         .join("") +
-      `</Types>`,
-    { name: "[Content_Types].xml" }
+      `</Types>`
   );
-  archive.append(
+  await zip.add(
+    "_rels/.rels",
     `${XML_HEADER}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
       `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
-      `</Relationships>`,
-    { name: "_rels/.rels" }
+      `</Relationships>`
   );
   const sheetEntries = sheetNames
     .map((name, index) => `<sheet name="${escapeXml(name)}" sheetId="${index + 1}" r:id="rId${index + 1}"/>`)
     .join("");
-  archive.append(
+  await zip.add(
+    "xl/workbook.xml",
     `${XML_HEADER}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
       `<sheets>${sheetEntries}</sheets>` +
-      `</workbook>`,
-    { name: "xl/workbook.xml" }
+      `</workbook>`
   );
-  archive.append(
+  await zip.add(
+    "xl/_rels/workbook.xml.rels",
     `${XML_HEADER}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
       sheetNames
         .map(
@@ -125,13 +126,13 @@ const appendWorkbookParts = (archive: ZipArchive, sheetNames: readonly string[])
         )
         .join("") +
       `<Relationship Id="rId${sheetNames.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
-      `</Relationships>`,
-    { name: "xl/_rels/workbook.xml.rels" }
+      `</Relationships>`
   );
   // Style 0 is plain (numbers), style 1 is a bold Text header, style 2 is Text. No fills with colour,
   // no borders: bold is the only thing the formatting says, and a screen reader or a filter does not
   // need it.
-  archive.append(
+  await zip.add(
+    "xl/styles.xml",
     `${XML_HEADER}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
       `<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>` +
       `<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>` +
@@ -139,8 +140,7 @@ const appendWorkbookParts = (archive: ZipArchive, sheetNames: readonly string[])
       `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
       `<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs>` +
       `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>` +
-      `</styleSheet>`,
-    { name: "xl/styles.xml" }
+      `</styleSheet>`
   );
 };
 
@@ -213,23 +213,29 @@ export const createXlsxWorkbook = ({ limits = XLSX_LIMITS }: { limits?: TLimits 
     );
   };
 
-  const toBuffer = (): Promise<Buffer> =>
-    new Promise((resolve, reject) => {
-      const archive = new ZipArchive({ zlib: { level: 6 } });
-      const chunks: Buffer[] = [];
-      archive.on("data", (chunk: Buffer) => chunks.push(chunk));
-      archive.on("error", reject);
-      archive.on("end", () => resolve(Buffer.concat(chunks)));
-
-      appendWorkbookParts(
-        archive,
+  const toBuffer = async (): Promise<Buffer> => {
+    const zip = createZipWriter({ level: 6 });
+    const chunks: Buffer[] = [];
+    const read = (async () => {
+      for await (const chunk of zip.stream) chunks.push(chunk as Buffer);
+    })();
+    try {
+      await addWorkbookParts(
+        zip,
         sheets.map((sheet) => sheet.name)
       );
-      sheets.forEach((sheet, index) => {
-        archive.append(sheetXml(sheet), { name: `xl/worksheets/sheet${index + 1}.xml` });
-      });
-      void archive.finalize();
-    });
+      for (const [index, sheet] of sheets.entries()) {
+        await zip.add(`xl/worksheets/sheet${index + 1}.xml`, sheetXml(sheet));
+      }
+      await zip.finish();
+    } catch (error) {
+      zip.abort(error);
+      await read.catch(() => undefined);
+      throw error;
+    }
+    await read;
+    return Buffer.concat(chunks);
+  };
 
   return { addSheet, toBuffer, cellCount: () => cells };
 };
@@ -248,8 +254,8 @@ export type TXlsxRowBatch = readonly (readonly TXlsxCell[])[];
  * filter, no widths. Those need the row count up front (`dimension`, `autoFilter`) and the whole header
  * pass; nothing in a plain sheet does.
  *
- * Fails the archive with `XlsxLimitError` past Excel's sheet limits; check them before the response is
- * started, as the route does, so that is a refusal and not a broken download. Closing the archive early
+ * Fails the stream with `XlsxLimitError` past Excel's sheet limits; check them before the response is
+ * started, as the route does, so that is a refusal and not a broken download. Closing the stream early
  * (the client left) stops reading `batches`.
  */
 export const streamXlsxSheet = ({
@@ -287,10 +293,12 @@ export const streamXlsxSheet = ({
     yield "</sheetData></worksheet>";
   }
 
-  const archive = new ZipArchive({ zlib: { level: 6 } });
-  appendWorkbookParts(archive, [sheetName]);
-  const sheet = Readable.from(sheetXml(), { objectMode: false });
-  appendStreamedEntry(archive, sheet, "xl/worksheets/sheet1.xml");
-  void archive.finalize();
-  return archive;
+  const zip = createZipWriter({ level: 6 });
+  const write = async () => {
+    await addWorkbookParts(zip, [sheetName]);
+    await zip.add("xl/worksheets/sheet1.xml", Readable.from(sheetXml(), { objectMode: false }));
+    await zip.finish();
+  };
+  write().catch(zip.abort);
+  return zip.stream;
 };

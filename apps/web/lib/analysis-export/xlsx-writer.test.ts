@@ -297,8 +297,10 @@ describe("streamXlsxSheet", () => {
   });
 
   test("closing the stream early stops reading the batches", async () => {
+    let started = false;
     let finished = false;
     async function* endless(): AsyncGenerator<(string | number | null)[][]> {
+      started = true;
       try {
         for (;;) yield Promise.resolve([["x".repeat(1000)]]);
       } finally {
@@ -306,7 +308,8 @@ describe("streamXlsxSheet", () => {
       }
     }
     const archive = streamXlsxSheet({ sheetName: "S", header: ["a"], batches: endless() });
-    for await (const _chunk of archive) break;
+    // Read until the sheet is being written: the batches are only read once its turn comes.
+    for await (const _chunk of archive) if (started) break;
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(finished).toBe(true);
   });

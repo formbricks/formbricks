@@ -3,11 +3,11 @@ import { readdirSync } from "node:fs";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import { describe, expect, test } from "vitest";
 import { readZip } from "./__fixtures__/read-zip";
 import { LONG_ARABIC_TEXT, buildSampleExport } from "./__fixtures__/sample-export";
-import { createAnalysisZip } from "./analysis-zip";
+import { createAnalysisZip, createSingleFileZip } from "./analysis-zip";
 import { DATAMAP_HEADERS } from "./datamap";
 import type { TAnalysisExport } from "./types";
 import { UNMAPPED_HEADERS } from "./unmapped-values";
@@ -189,5 +189,18 @@ describe("createAnalysisZip", () => {
       "datamap.csv",
       "labels.sps",
     ]);
+  });
+});
+
+describe("createSingleFileZip", () => {
+  test("zips a stream into one file, bytes unchanged", async () => {
+    const entries = readZip(await collect(createSingleFileZip("r.csv", Readable.from(['"a"\n', "1"]))));
+    expect(entries.map((entry) => entry.name)).toEqual(["r.csv"]);
+    expect(entries[0].data.toString()).toBe('"a"\n1');
+  });
+
+  test("still zips a string", async () => {
+    const entries = readZip(await collect(createSingleFileZip("r.csv", "x")));
+    expect(entries[0].data.toString()).toBe("x");
   });
 });
