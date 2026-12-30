@@ -45,6 +45,7 @@ import {
 } from "./boolean-assign";
 import { validateSurveyCodes } from "./codes";
 import { getCopiedOptionsIssues } from "./copied-options";
+import { ZSurveyDisplayIntervalDays } from "./display-interval";
 import {
   type TSurveyElement,
   TSurveyElementTypeEnum,
@@ -1031,6 +1032,9 @@ export const ZSurveyBase = z.object({
   brandKitId: z.cuid2().optional(),
   status: ZSurveyStatus,
   displayOption: ZSurveyDisplayOption,
+  // Counts only with `displayOnce` (ADR 0128); see `getDisplayIntervalDays`. Optional, because v1 callers
+  // and surveys built in memory don't carry it.
+  displayIntervalDays: ZSurveyDisplayIntervalDays.optional(),
   autoClose: z.number().nullable(),
   // App surveys close 3 seconds after the ending card unless this is on, in which case the ending card
   // stays until the respondent closes it (WCAG 2.2.1). Not the inactivity `autoClose` above. Optional so

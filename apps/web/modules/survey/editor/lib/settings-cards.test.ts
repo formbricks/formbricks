@@ -210,6 +210,7 @@ describe("getRecontactSummary", () => {
       kind: "options",
       displayOption: "displayOnce",
       displayLimit: null,
+      displayIntervalDays: null,
       cooldown: { kind: "workspace" },
     });
     expect(
@@ -224,6 +225,7 @@ describe("getRecontactSummary", () => {
       kind: "options",
       displayOption: "displaySome",
       displayLimit: 3,
+      displayIntervalDays: null,
       cooldown: { kind: "days", days: 7 },
     });
   });

@@ -106,6 +106,7 @@ describe("GET /api/v2/client/[workspaceId]/targeting", () => {
       id: "survey-001",
       triggers: [{ actionClass: { name: "Login completed" } }],
       displayOption: "displayOnce",
+      displayIntervalDays: 30,
       displayLimit: null,
       recontactDays: 7,
       displayPercentage: 50,
@@ -118,6 +119,17 @@ describe("GET /api/v2/client/[workspaceId]/targeting", () => {
       autoSelectLanguage: true,
       showConditions: { connector: "and", conditions: [] },
       workspaceOverwrites: { placement: "center" },
+    });
+  });
+
+  test("carries no days for a survey whose option isn't displayOnce, whatever is stored (ADR 0128)", async () => {
+    serveWorkspace(1, { edit: (survey) => ({ ...survey, displayOption: "displayMultiple" }) });
+
+    const body = (await (await callGet()).json()) as TBody;
+
+    expect(body.data.data.surveys[0]).toMatchObject({
+      displayOption: "displayMultiple",
+      displayIntervalDays: null,
     });
   });
 

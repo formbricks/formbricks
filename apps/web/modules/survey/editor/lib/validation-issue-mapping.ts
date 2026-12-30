@@ -181,6 +181,7 @@ const SURVEY_LEVEL_TABS = new Map<string, TIssueTab>([
   ["publishOn", "settings"],
   ["surveyClosedMessage", "settings"],
   ["displayOption", "settings"],
+  ["displayIntervalDays", "settings"],
   ["displayLimit", "settings"],
   ["displayPercentage", "settings"],
   ["recontactDays", "settings"],

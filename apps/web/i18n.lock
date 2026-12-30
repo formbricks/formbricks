@@ -5041,6 +5041,7 @@ checksums:
     workspace/surveys/edit/card_summary/cooldown_days: 452ff0c2d4fbf047a7a3b3eeb16cf823
     workspace/surveys/edit/card_summary/delay: 9d220a22996b75145fe76a2385ae5ef7
     workspace/surveys/edit/card_summary/embedded_fields: 8ce1fe4d7904ab6a40e387697cf19a79
+    workspace/surveys/edit/card_summary/every_n_days_until_they_respond: 8abf0a05b27182b2cef73b59870950a4
     workspace/surveys/edit/card_summary/everyone: 2112aa71b568773e8e8a792c63f4d413
     workspace/surveys/edit/card_summary/filters: 421424dc3dc62df63d542b6c827a1409
     workspace/surveys/edit/card_summary/head_scripts_added: 2b0f3735a417758a6ccc5c2bbc6199c5
@@ -5722,6 +5723,9 @@ checksums:
     workspace/surveys/edit/set_background_color: ed034e249c91edf4ed702040e052caa8
     workspace/surveys/edit/set_test_values: e4db0b751d79b96e9bbe1d9d31d1cd64
     workspace/surveys/edit/seven_points: 4ead50fdfda45e8710767e1b1a84bf42
+    workspace/surveys/edit/show_again_after_n_days: 3f086e0749605e106132f5e28b33026a
+    workspace/surveys/edit/show_at_intervals_until_they_respond: 0e8e51af09301ae9f6ce0690530c73ab
+    workspace/surveys/edit/show_at_intervals_until_they_respond_description: 580a21571cbdf366327ad6474873f2ea
     workspace/surveys/edit/show_button: 04cf19ed96d36b2afaabb176a9fcccfa
     workspace/surveys/edit/show_checkmark_icon: bf625ac12995bd173f4e634e0769189f
     workspace/surveys/edit/show_checkmark_icon_description: 0385ccad74b7af18173b1970fffaebe3

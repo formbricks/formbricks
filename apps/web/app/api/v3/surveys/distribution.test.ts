@@ -28,6 +28,7 @@ describe("surveyToV3Distribution", () => {
       displayOption: "respondMultiple",
       displayPercentage: 25,
       displayLimit: 3,
+      displayIntervalDays: null,
       recontactDays: 7,
       autoClose: 30,
       keepEndingCardOpen: true,
@@ -37,6 +38,17 @@ describe("surveyToV3Distribution", () => {
       finishLater: null,
       triggers: [{ actionClassId: "claa1234567890123456789012" }],
     });
+  });
+
+  // A release that doesn't know the days leaves them in the row when it changes the option (ADR 0128).
+  test("returns the days of a displayOnce survey, and none that don't count", () => {
+    const daysOf = (fields: Partial<TSurvey>) =>
+      surveyToV3Distribution({ ...appSurvey, ...fields }).displayIntervalDays;
+
+    expect(daysOf({ displayOption: "displayOnce", displayIntervalDays: 30 })).toBe(30);
+    expect(daysOf({ displayOption: "displayOnce", displayIntervalDays: null })).toBeNull();
+    expect(daysOf({ displayOption: "respondMultiple", displayIntervalDays: 30 })).toBeNull();
+    expect(daysOf({ displayOption: "displayOnce", displayIntervalDays: 400 })).toBeNull();
   });
 
   test("returns the stored Finish later setting (ENG-8573)", () => {
@@ -104,6 +116,7 @@ describe("v3DistributionToScalars", () => {
       displayOption: "displaySome",
       displayPercentage: 50,
       displayLimit: null,
+      displayIntervalDays: null,
       recontactDays: null,
       autoClose: null,
       keepEndingCardOpen: false,
@@ -121,6 +134,7 @@ describe("v3DistributionToScalars", () => {
       displayOption: "displaySome",
       displayPercentage: 50,
       displayLimit: null,
+      displayIntervalDays: null,
       recontactDays: null,
       autoClose: null,
       keepEndingCardOpen: false,

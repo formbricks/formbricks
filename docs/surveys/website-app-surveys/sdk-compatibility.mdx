@@ -1,6 +1,6 @@
 ---
 title: "SDK Compatibility"
-description: "Which SDK versions support dark mode and Custom CSS, how each platform resolves the survey appearance, and what respondents see when versions are mixed."
+description: "Which SDK versions support dark mode, Custom CSS and showing a survey at intervals, how each platform resolves the survey appearance, and what respondents see when versions are mixed."
 icon: "code-compare"
 ---
 
@@ -31,6 +31,32 @@ are independent. A server release does not mean every mobile package has been pu
 Publication checked on 26 October 2026. The React Native 3.3.0 package includes these features; 3.2.0
 does not. For platforms without a verified minimum, confirm the installed package's release notes
 before adopting the feature. Source code alone is not publication evidence.
+
+## Show at intervals until they respond
+
+The recontact option [Show at intervals until they respond](/surveys/website-app-surveys/recontact#show-at-intervals-until-they-respond)
+needs Formbricks **6.4** or later and one of these versions. Older ones show such a survey only once.
+
+| Where | Follows the days from |
+| --- | --- |
+| Website, HTML snippet | `/js/sdk/web.umd.cjs`, not the older `/js/formbricks.umd.cjs` |
+| Website, npm `@formbricks/js` | 5.4.0 |
+| iOS `FormbricksSDK` | 2.4.0 |
+| Android `com.formbricks:android` | 2.4.0 |
+| React Native `@formbricks/react-native` | 3.4.0 |
+| Flutter `formbricks` | 1.4.0 |
+
+Published versions checked on 29 December 2026.
+
+These mobile SDKs download the rules that decide which survey shows from your Formbricks server, so the
+option needs no further app release. An app that was opened before your server moved to 6.4 downloads the
+new rules the next time it starts, and uses them from the start after that. Until then it shows the survey
+only once.
+
+Displays recorded by an older version are kept. After the site or app moves to a version in the table, the
+days count from the last of them. A browser or app renews its saved list of surveys about once an hour, so
+someone who used it just before the switch still gets the survey only once until then. This takes longer if
+the list can't be loaded, for example offline, or if an app still has to be restarted, as described above.
 
 ## Embedded Data on mobile
 

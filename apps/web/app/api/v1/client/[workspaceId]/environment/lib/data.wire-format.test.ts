@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { transformPrismaSurvey } from "@/modules/survey/lib/utils";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
+import { appSurveySelect } from "./app-survey-select";
 import { getWorkspaceStateData } from "./data";
 
 /**
@@ -79,6 +80,26 @@ describe("legacy Embedded Data shape on the wire (ENG-1838)", () => {
     expect(survey.variables).toEqual([]);
     expect(survey.hiddenFields).toEqual({ enabled: false, fieldIds: [] });
   });
+});
+
+/**
+ * ADR 0128: an Old SDK shows an interval survey only once, and its response doesn't change. The days are
+ * neither read nor added by the transform that every survey read shares.
+ */
+test("a survey carries no displayIntervalDays key, whatever its display option", async () => {
+  const actual = await vi.importActual<typeof import("@/modules/survey/lib/utils")>(
+    "@/modules/survey/lib/utils"
+  );
+  vi.mocked(transformPrismaSurvey).mockImplementation(actual.transformPrismaSurvey);
+  mockWorkspaceRow({
+    ...mockWorkspaceData,
+    surveys: [{ ...mockWorkspaceData.surveys[0], displayOption: "displayMultiple" }],
+  });
+
+  const [survey] = (await getWorkspaceStateData(workspaceId)).surveys;
+
+  expect(appSurveySelect).not.toHaveProperty("displayIntervalDays");
+  expect(survey).not.toHaveProperty("displayIntervalDays");
 });
 
 /**

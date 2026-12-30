@@ -152,6 +152,7 @@ const TARGETING_FIELDS = [
   "id",
   "triggers",
   "displayOption",
+  "displayIntervalDays",
   "displayLimit",
   "recontactDays",
   "displayPercentage",

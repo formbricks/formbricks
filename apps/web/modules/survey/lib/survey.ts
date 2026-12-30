@@ -32,6 +32,7 @@ export const selectSurvey = {
   highestQuestionNumber: true,
   endings: true,
   displayOption: true,
+  displayIntervalDays: true,
   recontactDays: true,
   displayLimit: true,
   autoClose: true,

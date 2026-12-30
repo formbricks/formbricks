@@ -82,6 +82,10 @@ describe("registerSurveyTools", () => {
     expect(tools.get("create_survey")?.config.description).toContain(
       "add the remaining blocks with edit_survey_blocks `insert` ops"
     );
+    // ENG-8622: the interval option is two fields of the free-form `data`, so only the text names it.
+    const patchDescription = String(tools.get("patch_survey")?.config.description);
+    expect(patchDescription).toContain("displayOnce with `distribution.displayIntervalDays` (1-365 days");
+    expect(patchDescription).toContain("`distribution.recontactDays` is something else");
     expect(tools.get("get_survey")?.config).toMatchObject({
       title: "Get survey",
       annotations: {

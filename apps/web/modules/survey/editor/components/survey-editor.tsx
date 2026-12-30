@@ -485,18 +485,21 @@ export const SurveyEditor = ({
 
   useDocumentVisibility(refreshOnVisible);
 
-  // Recovery only: `localSurvey` is seeded from `survey` in its `useState` initializer, so this is a
-  // no-op unless something ever resets it to null (the `LoadingSkeleton` guard below is the state it
-  // recovers from). Written as an updater rather than reading `localSurvey`, because depending on it
-  // would re-run this on every keystroke in the editor to do nothing — and that shape becomes a real
-  // loop the moment someone edits the guard. The active element is not set here: the
-  // `[localSurvey?.type]` effect below already picks the first element whenever `localSurvey`
-  // appears.
+  // Recovery only: `localSurvey` is seeded from `survey` in its `useState` initializer, so this does
+  // nothing unless something ever resets it to null (the `LoadingSkeleton` guard below is the state it
+  // recovers from). It must not queue an update otherwise, not even one that returns `current`: queued
+  // while the page hydrates, that update gets idle priority, and React runs every later `setLocalSurvey`
+  // updater again on each render until it is done. Each run is a new survey for the undo history to
+  // follow, so opening Settings at that moment crashed the editor (maximum update depth). The active
+  // element is not set here: the `[localSurvey?.type]` effect below already picks the first element
+  // whenever `localSurvey` appears.
+  const isLocalSurveyMissing = localSurvey === null;
   useEffect(() => {
+    if (!isLocalSurveyMissing) return;
     // Must stay identical to the `useState` initializer above: the working copy is compared
     // against `survey` key-for-key by the menu bar, so any reshaping has to apply to both or neither.
-    setLocalSurvey((current) => current ?? structuredClone(survey));
-  }, [survey]);
+    setLocalSurvey(structuredClone(survey));
+  }, [isLocalSurveyMissing, survey]);
 
   // when the survey type changes, we need to reset the active element id to the first element
   useEffect(() => {

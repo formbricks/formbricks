@@ -63,6 +63,10 @@ programming or UI concepts, and no implementation details.
 
 **Display** — One showing of a survey to a respondent, whether or not they answer it. Showing it again so they can continue a response in progress doesn't add another.
 
+**Recontact options** — The survey setting for how often one person can be shown a website & app survey, based on that person's displays of it and whether they responded. _Avoid_: display option, frequency cap.
+
+**Cooldown Period** — The workspace-wide number of days one person must wait between any two website & app surveys. A survey can follow it, ignore it or set its own. _Avoid_: recontact days, waiting period.
+
 **Block** — One card of a survey holding one or more elements. Logic rules and a fallback hang off a block.
 
 **Element** — One input inside a block, which the editor calls a question. Its id, which the editor shows as Question ID, is the key responses are stored under, so it never changes once a survey is published.
@@ -207,7 +211,7 @@ programming or UI concepts, and no implementation details.
 
 **Creative** — A page element Formbricks shows on a customer's site next to surveys (a Feedback button, a Banner or a Pop-up), with its own content, look, display rules and schedule. It is separate from the survey it may open or show. _Avoid_: widget, prompt, intercept, launcher.
 
-**Pop-up** — A creative that opens in the middle of the page, over a backdrop, on its own or when a Feedback button or a Banner opens it, and shows content built from Sections. It can hold one Intercept survey, which then runs inside it from its first card to its ending, or one Button, never both. A Pop-up that holds a survey opens on its own only when that survey's Display & Recontact options allow it. _Avoid_: overlay (names the backdrop), modal, lightbox, pop-over, intercept (the survey type it can hold, not the Pop-up).
+**Pop-up** — A creative that opens in the middle of the page, over a backdrop, on its own or when a Feedback button or a Banner opens it, and shows content built from Sections. It can hold one Intercept survey, which then runs inside it from its first card to its ending, or one Button, never both. A Pop-up that holds a survey opens on its own only when that survey's Recontact options and Cooldown Period allow it. _Avoid_: overlay (names the backdrop), modal, lightbox, pop-over, intercept (the survey type it can hold, not the Pop-up).
 
 **Section** — A band of a Pop-up that holds its content items, one above the other. It has a background (none, a color or a photo), places its content left, in the middle or right, and can draw a content background behind the items only, such as a white card on a photo. Sections stack and do not nest. _Avoid_: block (a card of a survey), row, container, column.
 
@@ -221,7 +225,7 @@ programming or UI concepts, and no implementation details.
 
 **Impression** — One page view on which a creative was shown. Showing it again on the same page doesn't add another; a new page (including a single-page-app route change) does. _Avoid_: view, display (a Display is a survey being shown).
 
-**Click** — One press on a creative that opened its Destination. On a Pop-up that holds a survey, the visitor sending their first answers. Closing a creative is not a Click. A press always opens the Destination, whatever the Show when of a Pop-up or the Display & Recontact options of a survey say. _Avoid_: conversion, interaction.
+**Click** — One press on a creative that opened its Destination. On a Pop-up that holds a survey, the visitor sending their first answers. Closing a creative is not a Click. A press always opens the Destination, whatever the Show when of a Pop-up or the Recontact options and Cooldown Period of a survey say. _Avoid_: conversion, interaction.
 
 ## Recoding and exports
 

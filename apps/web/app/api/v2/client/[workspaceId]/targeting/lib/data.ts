@@ -6,6 +6,7 @@ import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TJsWorkspaceStateActionClass, TJsWorkspaceStateWorkspaceSetting } from "@formbricks/types/js";
+import { getDisplayIntervalDays } from "@formbricks/types/surveys/display-interval";
 import type { TFinishLater } from "@formbricks/types/surveys/finish-later";
 import {
   MAX_TARGETING_SURVEYS,
@@ -51,6 +52,7 @@ const targetingSurveySelect = {
   id: true,
   triggers: { select: { actionClass: { select: { name: true } } } },
   displayOption: true,
+  displayIntervalDays: true,
   displayLimit: true,
   recontactDays: true,
   displayPercentage: true,
@@ -215,6 +217,7 @@ export const getTargetingListData = async (workspaceId: string): Promise<TTarget
         const interactionRefresh = hasAny ? refreshBySurveyId[survey.id] : undefined;
         return {
           ...survey,
+          displayIntervalDays: getDisplayIntervalDays(survey),
           displayPercentage: Number(displayPercentage) || null,
           segment: segment ? { id: segment.id, hasFilters: segmentHasFilters(segment) } : null,
           ...(interactionRefresh ? { interactionRefresh } : {}),

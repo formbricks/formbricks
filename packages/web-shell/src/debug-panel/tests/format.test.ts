@@ -65,6 +65,10 @@ describe("debug panel text", () => {
       { outcome: "excluded", exclusion: "alreadyDisplayed" },
       "Not shown (its survey): already shown to this visitor (show only once)",
     ],
+    [
+      { outcome: "excluded", exclusion: "insideDisplayInterval" },
+      "Not shown (its survey): already shown to this visitor within the set number of days",
+    ],
     [{ outcome: "anotherPopup" }, "Not shown: a newer Pop-up opens on this page view"],
     [{ outcome: "shown" }, "Shown"],
     [{ outcome: "somethingNew" as TDebugPopupEvent["outcome"] }, "somethingNew"],

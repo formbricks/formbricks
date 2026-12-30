@@ -117,6 +117,21 @@ describe("patchV3Survey", () => {
       );
     });
 
+    // ADR 0128: days count only with displayOnce, and an older release can leave them beside another option.
+    test.each([
+      ["another option is picked", "displayOnce", { distribution: { displayOption: "respondMultiple" } }],
+      ["leftover days sit beside another option", "displayMultiple", { name: "Renamed" }],
+    ] as const)("empties the interval days when %s", async (_case, displayOption, patch) => {
+      vi.mocked(getActionClasses).mockResolvedValue([actionClass]);
+
+      await patchV3Survey({ ...appCurrentSurvey, displayOption, displayIntervalDays: 30 }, patch, {
+        requestId: "req_app_patch_days",
+        organizationId: "org_1",
+      });
+
+      expect(vi.mocked(prisma.survey.update).mock.calls[0][0].data.displayIntervalDays).toBeNull();
+    });
+
     describe("show conditions", () => {
       const finished = {
         id: "cnd1",

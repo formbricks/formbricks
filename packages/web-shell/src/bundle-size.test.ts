@@ -120,8 +120,12 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * Raised to 40,400 by the two-tab fixes of Finish later (40,279 B gz, same margin, to the next 100): a save that
  * returns late, or a Restart, leaves the key of a newer response another tab started, and a logout in another
  * tab keeps this one from storing a key again (~170 B).
+ *
+ * Raised to 40,500 by the interval recontact option (ADR 0128; 40,373 B gz, same margin, to the next 100):
+ * a sync keeps the newest date of a display, so a survey seen before logging in isn't shown again too soon
+ * (~70 B).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 40_400;
+const WEB_SHELL_MAX_GZIP_BYTES = 40_500;
 
 /**
  * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0110): 4,444 B gz when it moved out of the shell,
