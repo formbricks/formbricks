@@ -212,12 +212,16 @@ describe("promoteSurveyEmbeddedFieldOperation", () => {
       key: "plan_tier",
     });
     expect(ctx.auditLog).toMatchObject({ targetId: FIELD_ID, organizationId: ORG_ID });
+    expect(ctx.auditLog?.newObject).toMatchObject({ id: FIELD_ID });
   });
 
   test("without write on the survey, answers 403 before looking at its fields", async () => {
     mocks.can.mockResolvedValue(false);
+    const ctx = context();
 
-    expect((await promote()).status).toBe(403);
+    expect((await promote(ctx)).status).toBe(403);
+    // The refused probe is audited with what it aimed at.
+    expect(ctx.auditLog?.newObject).toEqual({ surveyId: SURVEY_ID, storageKey: "plan" });
     expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "survey.write", {
       type: "survey",
       id: SURVEY_ID,

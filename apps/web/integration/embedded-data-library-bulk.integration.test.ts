@@ -200,9 +200,9 @@ describe("the list with usage (real Postgres)", () => {
   });
 
   test("costs the same statements for 2 fields and for 30", async () => {
-    const seedLinked = async (workspaceId: string, count: number) => {
+    const seedLinked = async (workspaceId: string, count: number, surveyCount: number) => {
       const surveys = await prisma.survey.createManyAndReturn({
-        data: Array.from({ length: 3 }, (_, index) => ({ name: `S${String(index)}`, workspaceId })),
+        data: Array.from({ length: surveyCount }, (_, index) => ({ name: `S${String(index)}`, workspaceId })),
       });
       const fields = await prisma.embeddedData.createManyAndReturn({
         data: Array.from({ length: count }, (_, index) => ({ ...field(`f_${String(index)}`), workspaceId })),
@@ -219,15 +219,15 @@ describe("the list with usage (real Postgres)", () => {
         ),
       });
     };
-    await seedLinked(ids.workspaceId, 2);
-    await seedLinked(ids.otherWorkspaceId, 30);
+    await seedLinked(ids.workspaceId, 2, 2);
+    await seedLinked(ids.otherWorkspaceId, 30, 40);
 
     const few = await countQueries(() => getSharedEmbeddedDataWithUsage(ids.workspaceId, {}));
     const many = await countQueries(() => getSharedEmbeddedDataWithUsage(ids.otherWorkspaceId, {}));
 
     expect(few.result).toHaveLength(2);
     expect(many.result).toHaveLength(30);
-    expect(many.result.every(({ surveys, surveyCount }) => surveys.length === 3 && surveyCount === 3)).toBe(
+    expect(many.result.every(({ surveys, surveyCount }) => surveys.length === 20 && surveyCount === 40)).toBe(
       true
     );
     expectFlatQueryCount("library list with usage", ["2 fields", few], ["30 fields", many]);

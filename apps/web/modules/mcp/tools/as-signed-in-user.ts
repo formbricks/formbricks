@@ -4,8 +4,8 @@ import { MCP_API_ROUTE } from "@/modules/mcp/constants";
 
 /**
  * Runs an operation whose HTTP route is session-only, for a tool that offers it over OAuth. An OAuth
- * connection acts as its user; an API key gets a 403 with `refusal`, as it would over HTTP, so MCP never
- * widens what a key can do.
+ * connection acts as its user; an API key is refused with a 403 saying `refusal`, as the route
+ * refuses it over HTTP, so MCP never widens what a key can do.
  */
 export const asSignedInUser = (
   { authentication, requestId }: { authentication: TV3Authentication; requestId: string },
