@@ -30,8 +30,16 @@ export const pickRecontactOption = (
   };
 };
 
-/** What was typed, as whole days in the allowed range. */
-export const parseDisplayIntervalDays = (typed: string): number => {
-  const days = Math.trunc(Number(typed)) || MIN_DISPLAY_INTERVAL_DAYS;
+/** What was typed, as whole days in the allowed range; null while there is no number to read yet. */
+export const parseDisplayIntervalDays = (typed: string): number | null => {
+  const days = Math.trunc(Number(typed));
+  if (typed.trim() === "" || Number.isNaN(days)) return null;
   return Math.min(Math.max(days, MIN_DISPLAY_INTERVAL_DAYS), MAX_DISPLAY_INTERVAL_DAYS);
 };
+
+/**
+ * What the days field shows while it is edited: the typed text, so it can be cleared before a new number is
+ * typed. An undo changes the days under it, and then the field shows those.
+ */
+export const getDisplayIntervalDaysText = (typed: string | null, days: number): string =>
+  typed !== null && (parseDisplayIntervalDays(typed) ?? days) === days ? typed : days.toString();

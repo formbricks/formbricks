@@ -5944,7 +5944,7 @@
         "set_default_language_question": "{language} als Standardsprache festlegen?",
         "set_test_values": "Testwerte festlegen",
         "seven_points": "7 Punkte",
-        "show_again_after_n_days": "Nach <displayIntervalDaysInput /> Tagen erneut anzeigen.",
+        "show_again_after_n_days": "Nach <displayIntervalDaysInput /> {count, plural, one {Tag} other {Tagen}} erneut anzeigen.",
         "show_at_intervals_until_they_respond": "In regelmäßigen Abständen anzeigen, bis eine Antwort vorliegt",
         "show_at_intervals_until_they_respond_description": "Höchstens einmal pro Intervall anzeigen. Wird nicht mehr angezeigt, sobald eine Antwort vorliegt.",
         "show_button": "Button anzeigen",

@@ -5944,7 +5944,7 @@
         "set_default_language_question": "Definir {language} como idioma predefinido?",
         "set_test_values": "Definir valores de teste",
         "seven_points": "7 pontos",
-        "show_again_after_n_days": "Voltar a mostrar após <displayIntervalDaysInput /> dias.",
+        "show_again_after_n_days": "Voltar a mostrar após <displayIntervalDaysInput /> {count, plural, one {dia} many {dias} other {dias}}.",
         "show_at_intervals_until_they_respond": "Mostrar periodicamente até obter uma resposta",
         "show_at_intervals_until_they_respond_description": "Mostrar, no máximo, uma vez por intervalo. Deixa de aparecer assim que houver uma resposta.",
         "show_button": "Mostrar botão",

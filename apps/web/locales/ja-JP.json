@@ -5944,7 +5944,7 @@
         "set_default_language_question": "{language}をデフォルトの言語に設定しますか？",
         "set_test_values": "テスト値を設定",
         "seven_points": "7点",
-        "show_again_after_n_days": "<displayIntervalDaysInput />日後に再表示する。",
+        "show_again_after_n_days": "<displayIntervalDaysInput />{count, plural, other {日後に再表示する。}}",
         "show_at_intervals_until_they_respond": "回答があるまで一定の間隔で表示する",
         "show_at_intervals_until_they_respond_description": "各期間に最大1回表示します。回答があると表示を停止します。",
         "show_button": "ボタンを表示",

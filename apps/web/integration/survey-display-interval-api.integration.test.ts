@@ -144,12 +144,9 @@ describe("API v3", () => {
     expect(await stored(surveyId)).toEqual(SHOW_ONLY_ONCE);
   });
 
-  test.each([
-    ["0 days", { displayOption: "displayOnce", displayIntervalDays: 0 }],
-    ["366 days", { displayOption: "displayOnce", displayIntervalDays: 366 }],
-    ["a fraction", { displayOption: "displayOnce", displayIntervalDays: 1.5 }],
-    ["days with another option", { displayOption: "respondMultiple", displayIntervalDays: 30 }],
-  ])("refuses %s on create and update, naming the field, and writes nothing", async (_name, distribution) => {
+  // Which values are refused is tested in `schemas.app-surveys.test.ts`.
+  test("a refused value names the field on create and update, and writes nothing", async () => {
+    const distribution = { displayOption: "respondMultiple", displayIntervalDays: 30 };
     const surveyId = await store(EVERY_30_DAYS);
     const surveys = await prisma.survey.count();
 

@@ -5944,7 +5944,7 @@
         "set_default_language_question": "{language} varsayılan dil olarak ayarlansın mı?",
         "set_test_values": "Test değerlerini ayarla",
         "seven_points": "7 nokta",
-        "show_again_after_n_days": "<displayIntervalDaysInput /> gün sonra tekrar göster.",
+        "show_again_after_n_days": "<displayIntervalDaysInput /> {count, plural, one {gün} other {gün}} sonra tekrar göster.",
         "show_at_intervals_until_they_respond": "Yanıt verene kadar belirli aralıklarla göster",
         "show_at_intervals_until_they_respond_description": "Her aralıkta en fazla bir kez göster. Yanıt verdiklerinde gösterim durur.",
         "show_button": "Düğmeyi göster",

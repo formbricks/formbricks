@@ -5944,7 +5944,7 @@
         "set_default_language_question": "Ange {language} som standardspråk?",
         "set_test_values": "Ange testvärden",
         "seven_points": "7 poäng",
-        "show_again_after_n_days": "Visa igen efter <displayIntervalDaysInput /> dagar.",
+        "show_again_after_n_days": "Visa igen efter <displayIntervalDaysInput /> {count, plural, one {dag} other {dagar}}.",
         "show_at_intervals_until_they_respond": "Visa med jämna mellanrum tills besökaren svarar",
         "show_at_intervals_until_they_respond_description": "Visa högst en gång per intervall. Sluta visa när besökaren har svarat.",
         "show_button": "Visa knapp",

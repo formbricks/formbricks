@@ -13,6 +13,7 @@ import type { TCreativeOpenedMode } from "@/modules/ee/creatives/lib/survey-side
 import { useSettingsCardIssues, useSettingsCardOpen } from "@/modules/survey/editor/hooks/use-settings-card";
 import {
   type TRecontactOption,
+  getDisplayIntervalDaysText,
   getRecontactOption,
   parseDisplayIntervalDays,
   pickRecontactOption,
@@ -123,6 +124,7 @@ export const RecontactOptionsCard = ({
     localSurvey.recontactDays !== null && localSurvey.recontactDays > 0 ? localSurvey.recontactDays : 1
   );
   const [displayLimit, setDisplayLimit] = useState(localSurvey.displayLimit ?? 1);
+  const [typedIntervalDays, setTypedIntervalDays] = useState<string | null>(null);
 
   const recontactOption = getRecontactOption(localSurvey);
 
@@ -330,6 +332,7 @@ export const RecontactOptionsCard = ({
                   <Label htmlFor="displayIntervalDays" className="block leading-5 font-normal text-slate-700">
                     <Trans
                       i18nKey="workspace.surveys.edit.show_again_after_n_days"
+                      count={localSurvey.displayIntervalDays ?? undefined}
                       components={{
                         displayIntervalDaysInput: (
                           <Input
@@ -338,11 +341,17 @@ export const RecontactOptionsCard = ({
                             max={MAX_DISPLAY_INTERVAL_DAYS}
                             id="displayIntervalDays"
                             disabled={isDisabled}
-                            value={(localSurvey.displayIntervalDays ?? "").toString()}
+                            value={getDisplayIntervalDaysText(
+                              typedIntervalDays,
+                              localSurvey.displayIntervalDays ?? MIN_DISPLAY_INTERVAL_DAYS
+                            )}
                             onChange={(event) => {
+                              setTypedIntervalDays(event.target.value);
                               const displayIntervalDays = parseDisplayIntervalDays(event.target.value);
+                              if (displayIntervalDays === null) return;
                               setLocalSurvey((survey) => ({ ...survey, displayIntervalDays }));
                             }}
+                            onBlur={() => setTypedIntervalDays(null)}
                             className="mr-2 ml-2 inline w-20 bg-white text-center text-sm"
                           />
                         ),

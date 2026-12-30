@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   type TRecontactOption,
+  getDisplayIntervalDaysText,
   getRecontactOption,
   parseDisplayIntervalDays,
   pickRecontactOption,
@@ -53,9 +54,24 @@ describe("parseDisplayIntervalDays", () => {
     ["-3", 1],
     ["366", 365],
     ["12.9", 12],
-    ["", 1],
-    ["abc", 1],
   ])("typing %j gives %i days", (typed, days) => {
     expect(parseDisplayIntervalDays(typed)).toBe(days);
+  });
+
+  // Reading a cleared field as 1 would put a "1" in it, and typing 45 next would make 145.
+  test.each(["", " ", "abc"])("typing %j gives no days yet", (typed) => {
+    expect(parseDisplayIntervalDays(typed)).toBeNull();
+  });
+});
+
+describe("getDisplayIntervalDaysText", () => {
+  test.each([
+    ["the days when nothing is being typed", null, 30, "30"],
+    ["a cleared field as empty", "", 30, ""],
+    ["the typed number", "45", 45, "45"],
+    ["a typed number out of range as typed", "400", 365, "400"],
+    ["the days an undo brought back", "45", 30, "30"],
+  ])("shows %s", (_name, typed, days, text) => {
+    expect(getDisplayIntervalDaysText(typed, days)).toBe(text);
   });
 });
