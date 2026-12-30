@@ -190,14 +190,27 @@ export function deepDiff(oldObj: unknown, newObj: unknown): unknown {
 export const sanitizeUrlForLogging = (url: string): string => {
   try {
     const urlObj = new URL(url);
+    const base = urlObj.origin + urlObj.pathname;
 
-    for (const key of new Set(urlObj.searchParams.keys())) {
-      if (isSensitiveQueryParam(key)) {
-        urlObj.searchParams.set(key, "********");
+    // One pass over the parameters: `searchParams.set` rebuilds the whole query on every call, so
+    // masking key by key costs quadratic time in the parameter count on a request-controlled URL.
+    // Each sensitive key keeps its first position, masked once, and loses its duplicates, as `set` did.
+    const sanitized = new URLSearchParams();
+    const maskedKeys = new Set<string>();
+    for (const [key, value] of urlObj.searchParams) {
+      if (!isSensitiveQueryParam(key)) {
+        sanitized.append(key, value);
+      } else if (!maskedKeys.has(key)) {
+        maskedKeys.add(key);
+        sanitized.append(key, "********");
       }
     }
 
-    return urlObj.origin + urlObj.pathname + urlObj.search;
+    // Nothing to mask: log the query exactly as it arrived.
+    if (maskedKeys.size === 0) return base + urlObj.search;
+
+    const query = sanitized.toString();
+    return query ? `${base}?${query}` : base;
   } catch {
     return "[invalid-url]";
   }
