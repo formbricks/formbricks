@@ -4,6 +4,7 @@ import { TSegment } from "@formbricks/types/segment";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import { TSurvey, TSurveyFilterCriteria } from "@formbricks/types/surveys/types";
 import { withInlinedEmbeddedFields } from "@/lib/embedded-data/survey-fields";
+import { escapeLikePattern } from "@/lib/utils/like-pattern";
 
 /** The survey row as Prisma returns it, before {@link transformPrismaSurvey} reshapes it. */
 type TPrismaSurveyRead = Record<string, unknown> &
@@ -104,9 +105,8 @@ const buildPinProtectedClause = (pinProtected: boolean): Prisma.SurveyWhereInput
 export const buildWhereClause = (filterCriteria?: TSurveyFilterCriteria) => {
   const whereClause: Prisma.SurveyWhereInput["AND"] = [];
 
-  // for name
   if (filterCriteria?.name) {
-    whereClause.push({ name: { contains: filterCriteria.name, mode: "insensitive" } });
+    whereClause.push({ name: { contains: escapeLikePattern(filterCriteria.name), mode: "insensitive" } });
   }
 
   whereClause.push(...buildStatusArchivedClauses(filterCriteria));
