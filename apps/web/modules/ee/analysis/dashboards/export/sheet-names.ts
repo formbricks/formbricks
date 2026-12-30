@@ -11,6 +11,15 @@ const cut = (text: string, max: number): string => {
   return result.trimEnd();
 };
 
+/** What reads as cut off when it stands right before "…". */
+const DANGLING = new Set([" ", ",", ";", "–", "-"]);
+
+const trimDangling = (text: string): string => {
+  let end = text.length;
+  while (DANGLING.has(text.charAt(end - 1))) end -= 1;
+  return text.slice(0, end);
+};
+
 /** `text` in `max` units at most: cut after a whole word where there is one, and marked with "…". */
 const shorten = (text: string, max: number): string => {
   if (text.length <= max) return text;
@@ -18,7 +27,7 @@ const shorten = (text: string, max: number): string => {
   const lastSpace = start.lastIndexOf(" ");
   const endsOnWord = text[start.length] === " ";
   const words = endsOnWord || lastSpace <= 0 ? start : start.slice(0, lastSpace);
-  return `${words.replace(/[ ,;–-]+$/, "")}…`;
+  return `${trimDangling(words)}…`;
 };
 
 const isEdgeCharacter = (character: string | undefined): boolean => character === "'" || character === " ";

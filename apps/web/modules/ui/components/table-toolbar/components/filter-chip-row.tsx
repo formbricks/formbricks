@@ -1,7 +1,7 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
-import { type ComponentProps, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
@@ -18,6 +18,7 @@ import {
 import { isSameValues, lockedFilterAsShown, quickFilterAsRule, ruleAsQuickFilter } from "../lib/simple-rule";
 import type {
   TFilterProperty,
+  TFilterScope,
   TLockedFilters,
   TOpenFilters,
   TOwnFilterScope,
@@ -163,7 +164,7 @@ const LockedChip = ({
   hint: string;
   onRemove?: () => void;
   onChange?: (values: string[]) => void;
-  onChangeScope?: ComponentProps<typeof SharedFilterChip>["onChangeScope"];
+  onChangeScope?: (values: string[], scope: TFilterScope) => void;
   disabled?: boolean;
 }>) => {
   const { t, i18n } = useTranslation();

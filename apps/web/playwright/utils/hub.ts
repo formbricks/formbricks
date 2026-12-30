@@ -165,7 +165,8 @@ export const seedSentiments = async (
   const hub = hubDatabase();
   try {
     for (const sentiment of sentiments) {
-      await hub.$executeRaw`UPDATE feedback_records SET sentiment = ${sentiment}, sentiment_score = ${sentiment === "positive" ? 0.6 : -0.6} WHERE tenant_id = ${tenantId} AND submission_id = ${`response-${sentiment}`}`;
+      const submissionId = `response-${sentiment}`;
+      await hub.$executeRaw`UPDATE feedback_records SET sentiment = ${sentiment}, sentiment_score = ${sentiment === "positive" ? 0.6 : -0.6} WHERE tenant_id = ${tenantId} AND submission_id = ${submissionId}`;
     }
   } finally {
     await hub.$disconnect();
