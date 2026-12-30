@@ -1,4 +1,3 @@
-import { getNodeAutoInstrumentations } from "@opentelemetry/auto-instrumentations-node";
 import { NodeSDK } from "@opentelemetry/sdk-node";
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
 import * as Sentry from "@sentry/nextjs";
@@ -6,7 +5,7 @@ import { once } from "node:events";
 import { type IncomingHttpHeaders, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test, vi } from "vitest";
-import { nodeAutoInstrumentationConfig } from "@/instrumentation-node-config";
+import { createNodeInstrumentations, selectNodeInstrumentations } from "@/instrumentation-node-config";
 import { sendWorkflowHttpRequest } from "@/modules/ee/workflows/lib/http-request/send-http-request";
 import { sendSignedWebhookRequest } from "@/modules/integrations/webhooks/lib/send-signed-webhook";
 
@@ -36,7 +35,7 @@ test("workflow requests and webhook deliveries keep configured headers without p
     autoDetectResources: false,
     metricReaders: [],
     logRecordProcessors: [],
-    instrumentations: getNodeAutoInstrumentations(nodeAutoInstrumentationConfig),
+    instrumentations: createNodeInstrumentations(selectNodeInstrumentations({}, () => undefined)),
     traceExporter: new InMemorySpanExporter(),
   });
   try {

@@ -1,42 +1,97 @@
-import { type InstrumentationConfigMap } from "@opentelemetry/auto-instrumentations-node";
+import { AwsInstrumentation } from "@opentelemetry/instrumentation-aws-sdk";
+import { GrpcInstrumentation } from "@opentelemetry/instrumentation-grpc";
+import { HttpInstrumentation, type HttpInstrumentationConfig } from "@opentelemetry/instrumentation-http";
+import { IORedisInstrumentation } from "@opentelemetry/instrumentation-ioredis";
+import { PinoInstrumentation, type PinoInstrumentationConfig } from "@opentelemetry/instrumentation-pino";
+import { RedisInstrumentation } from "@opentelemetry/instrumentation-redis";
+import { RuntimeNodeInstrumentation } from "@opentelemetry/instrumentation-runtime-node";
+import {
+  UndiciInstrumentation,
+  type UndiciInstrumentationConfig,
+} from "@opentelemetry/instrumentation-undici";
+import { type NodeSDKConfiguration } from "@opentelemetry/sdk-node";
 import { isUntracedFetch } from "./lib/utils/outbound-tracing";
 
-export const nodeAutoInstrumentationConfig: InstrumentationConfigMap = {
-  "@opentelemetry/instrumentation-fs": {
-    enabled: false,
-  },
-  "@opentelemetry/instrumentation-dns": {
-    enabled: false,
-  },
-  "@opentelemetry/instrumentation-net": {
-    enabled: false,
-  },
-  // PrismaInstrumentation handles database tracing.
-  "@opentelemetry/instrumentation-pg": {
-    enabled: false,
-  },
-  "@opentelemetry/instrumentation-undici": {
-    ignoreRequestHook: isUntracedFetch,
-  },
-  "@opentelemetry/instrumentation-http": {
-    ignoreIncomingRequestHook: (req) => {
-      const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
-      return (
-        pathname === "/health" ||
-        pathname === "/api/v2/health" ||
-        pathname === "/metrics" ||
-        pathname.startsWith("/metrics/")
-      );
-    },
-  },
-  "@opentelemetry/instrumentation-pino": {
-    // The dedicated Pino transport is gated by OTEL_LOGS_ENABLED and owns log export.
-    disableLogSending: true,
-  },
-  "@opentelemetry/instrumentation-runtime-node": {
-    enabled: true,
+type Instrumentation = Exclude<NonNullable<NodeSDKConfiguration["instrumentations"]>[number], unknown[]>;
+
+export const httpInstrumentationConfig: HttpInstrumentationConfig = {
+  ignoreIncomingRequestHook: (req) => {
+    const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
+    return (
+      pathname === "/health" ||
+      pathname === "/api/v2/health" ||
+      pathname === "/metrics" ||
+      pathname.startsWith("/metrics/")
+    );
   },
 };
+
+export const undiciInstrumentationConfig: UndiciInstrumentationConfig = {
+  ignoreRequestHook: isUntracedFetch,
+};
+
+export const pinoInstrumentationConfig: PinoInstrumentationConfig = {
+  // The dedicated Pino transport is gated by OTEL_LOGS_ENABLED and owns log export.
+  disableLogSending: true,
+};
+
+/**
+ * The instrumentations Formbricks bundles, by the short name `OTEL_NODE_ENABLED_INSTRUMENTATIONS` and
+ * `OTEL_NODE_DISABLED_INSTRUMENTATIONS` use (`@opentelemetry/instrumentation-<name>`). They cover every
+ * library our server loads that OpenTelemetry instruments; Prisma has its own instrumentation, and pg, fs,
+ * dns and net stay off as before. `alwaysOn` ignores both settings, as `enabled: true` did with
+ * @opentelemetry/auto-instrumentations-node.
+ */
+const BUNDLED_INSTRUMENTATIONS: Record<string, { create: () => Instrumentation; alwaysOn?: boolean }> = {
+  http: { create: () => new HttpInstrumentation(httpInstrumentationConfig) },
+  undici: { create: () => new UndiciInstrumentation(undiciInstrumentationConfig) },
+  ioredis: { create: () => new IORedisInstrumentation() },
+  redis: { create: () => new RedisInstrumentation() },
+  pino: { create: () => new PinoInstrumentation(pinoInstrumentationConfig) },
+  "runtime-node": { create: () => new RuntimeNodeInstrumentation(), alwaysOn: true },
+  grpc: { create: () => new GrpcInstrumentation() },
+  "aws-sdk": { create: () => new AwsInstrumentation() },
+};
+
+export const BUNDLED_INSTRUMENTATION_NAMES = Object.keys(BUNDLED_INSTRUMENTATIONS);
+
+/** A comma-separated instrumentation list; an unset or empty value is no list, as upstream reads it. */
+const parseInstrumentationList = (value: string | undefined): string[] | undefined =>
+  value ? value.split(",").map((name) => name.trim()) : undefined;
+
+/**
+ * Picks the bundled instrumentations the environment asks for, with the precedence of
+ * @opentelemetry/auto-instrumentations-node: a name in `OTEL_NODE_DISABLED_INSTRUMENTATIONS` is off; when
+ * `OTEL_NODE_ENABLED_INSTRUMENTATIONS` is set, only the names it lists are on; otherwise all are. A name in
+ * either setting that Formbricks doesn't bundle is reported through `warn` and ignored.
+ */
+export const selectNodeInstrumentations = (
+  env: Record<string, string | undefined>,
+  warn: (message: string) => void
+): string[] => {
+  const enabled = parseInstrumentationList(env.OTEL_NODE_ENABLED_INSTRUMENTATIONS);
+  const disabled = parseInstrumentationList(env.OTEL_NODE_DISABLED_INSTRUMENTATIONS) ?? [];
+  for (const [setting, names] of [
+    ["OTEL_NODE_ENABLED_INSTRUMENTATIONS", enabled ?? []],
+    ["OTEL_NODE_DISABLED_INSTRUMENTATIONS", disabled],
+  ] as const) {
+    const unbundled = names.filter((name) => !BUNDLED_INSTRUMENTATIONS[name]);
+    if (unbundled.length > 0) {
+      warn(
+        `${setting} names ${unbundled.join(", ")}, which Formbricks does not bundle; ignored. Bundled: ${BUNDLED_INSTRUMENTATION_NAMES.join(", ")}.`
+      );
+    }
+  }
+  return BUNDLED_INSTRUMENTATION_NAMES.filter(
+    (name) =>
+      BUNDLED_INSTRUMENTATIONS[name].alwaysOn === true ||
+      (!disabled.includes(name) && (enabled === undefined || enabled.includes(name)))
+  );
+};
+
+/** Creates the instrumentations `selectNodeInstrumentations` picks. */
+export const createNodeInstrumentations = (names: string[]): Instrumentation[] =>
+  names.map((name) => BUNDLED_INSTRUMENTATIONS[name].create());
 
 const DEFAULT_METRIC_EXPORT_INTERVAL_MS = 60_000;
 /** Node's timer limit; a longer interval silently fires after 1 ms and turns every export into a busy loop. */
