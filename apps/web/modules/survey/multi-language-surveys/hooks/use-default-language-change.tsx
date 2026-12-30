@@ -1,14 +1,12 @@
 "use client";
 
-import type { Dispatch, ReactNode, SetStateAction } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { Language } from "@formbricks/database/prisma-browser";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
-import { DropdownMenuItem } from "@/modules/ui/components/dropdown-menu";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { hasLockedTranslations } from "../lib/published-translation-lock";
 import type { TranslatableString } from "../lib/types";
 import {
@@ -41,7 +39,7 @@ interface UseDefaultLanguageChangeInput {
   locale: TUserLocale;
   updateLocalSurvey: (survey: TSurvey) => void;
   /** Toasts and returns true when the published lock refuses removing translations. */
-  isRemovalLocked: (languageCode?: string) => boolean;
+  isRemovalLocked: () => boolean;
   setConfirmationModalInfo: Dispatch<SetStateAction<TConfirmationModalInfo>>;
 }
 
@@ -63,7 +61,8 @@ export const useDefaultLanguageChange = ({
 }: UseDefaultLanguageChangeInput): {
   handleChangeDefault: () => void;
   handleMakeDefault: (code: string) => void;
-  renderDefaultChangeItem: (label: string, onSelect: () => void) => ReactNode;
+  /** Why the default can't change at all; undefined when it can. */
+  defaultChangeLockedReason: string | undefined;
 } => {
   const { t } = useTranslation();
 
@@ -101,18 +100,10 @@ export const useDefaultLanguageChange = ({
 
   // Without the swap, changing the default removes every translation, which the published lock refuses on
   // save. Offering it would only end in an error, so the menu item is disabled and explains why.
-  const isDefaultChangeLocked = !canSwapDefault && hasLockedTranslations(persistedSurvey);
-
-  const renderDefaultChangeItem = (label: string, onSelect: () => void) => (
-    <TooltipRenderer
-      shouldRender={isDefaultChangeLocked}
-      triggerClass="block"
-      tooltipContent={t("workspace.surveys.edit.change_default_locked")}>
-      <DropdownMenuItem disabled={isDefaultChangeLocked} onClick={onSelect}>
-        {label}
-      </DropdownMenuItem>
-    </TooltipRenderer>
-  );
+  const defaultChangeLockedReason =
+    !canSwapDefault && hasLockedTranslations(persistedSurvey)
+      ? t("workspace.surveys.edit.change_default_locked")
+      : undefined;
 
   const openSwapDefaultConfirmation = (code: string, oldDefaultCode: string, swapped: TSurvey) => {
     setConfirmationModalInfo({
@@ -144,6 +135,7 @@ export const useDefaultLanguageChange = ({
     if (result.ok) {
       openSwapDefaultConfirmation(code, defaultLanguage.code, result.survey);
     } else if (result.reason === "incomplete") {
+      // The table offers only complete languages; this is a text it doesn't list, e.g. a disabled welcome card's.
       toast.error(
         t("workspace.surveys.edit.change_default_incomplete", {
           language: getLanguageLabel(code, locale) ?? code,
@@ -163,5 +155,5 @@ export const useDefaultLanguageChange = ({
     openChangeDefaultConfirmation(() => updateLocalSurvey(makeLanguageSoleDefault(localSurvey, language)));
   };
 
-  return { handleChangeDefault, handleMakeDefault, renderDefaultChangeItem };
+  return { handleChangeDefault, handleMakeDefault, defaultChangeLockedReason };
 };

@@ -8,6 +8,8 @@ export interface TranslatableString {
   fieldLabel: string;
   value: TI18nString;
   isRichText: boolean;
+  /** Whether the save refuses a shown language without it. */
+  isRequired: boolean;
   elementId: string;
 }
 

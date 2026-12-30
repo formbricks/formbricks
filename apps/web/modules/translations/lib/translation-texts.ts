@@ -15,6 +15,8 @@ export interface TTranslationText {
   /** The default language's text: plain, or HTML when `isRichText`. */
   original: string;
   isRichText: boolean;
+  /** Whether the owner refuses to save a shown language without it. */
+  isRequired?: boolean;
   /** The other languages' texts by language code, in the same form as `original`. */
   translations: Readonly<Record<string, string | undefined>>;
   /** Whether a translation breaks a cap its owner refuses on save, so the AI's answer is not taken. */
@@ -39,6 +41,8 @@ export interface TLanguageRow extends TTranslationLanguage {
 export interface TTranslationField {
   /** Shown but not editable, e.g. an option text of a published survey. */
   isLocked?: boolean;
+  /** Marked while it is missing: saving needs it. */
+  isRequired?: boolean;
   maxLength?: number;
   /** Beside the field, e.g. the lock that unlocks it. */
   aside?: ReactNode;

@@ -11,7 +11,11 @@ import { useAITranslationAvailability } from "@/modules/ee/ai-translation/hooks/
 import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { PublishedLockNotice } from "@/modules/survey/editor/components/published-lock-notice";
 import { AITranslateButton } from "@/modules/translations/components/ai-translate-button";
-import { LanguagesTable, ManageLanguagesLink } from "@/modules/translations/components/languages-table";
+import {
+  LanguageMenuItem,
+  LanguagesTable,
+  ManageLanguagesLink,
+} from "@/modules/translations/components/languages-table";
 import { TranslationsDialog } from "@/modules/translations/components/translations-dialog";
 import { getLanguageRow } from "@/modules/translations/hooks/use-ai-translation-run";
 import type { TTranslationField, TTranslationText } from "@/modules/translations/lib/translation-texts";
@@ -82,7 +86,8 @@ export const LanguageView = ({
     handleRemoveLanguage,
     handleChangeDefault,
     handleMakeDefault,
-    renderDefaultChangeItem,
+    defaultChangeLockedReason,
+    getRemoveLockedReason,
   } = useSurveyLanguages({
     localSurvey,
     persistedSurvey,
@@ -126,9 +131,12 @@ export const LanguageView = ({
     if (text) setLocalSurvey((current) => withTranslation(current, text, code, value));
   };
 
-  /** An option text the published survey already has in this language is locked until it is unlocked. */
-  const getField = ({ key }: TTranslationText, code: string): TTranslationField => {
-    if (!isTranslationPathLocked(localSurvey, persistedSurvey, key, code, unlockedOptionTexts)) return {};
+  /** Whether saving needs the text. An option text the published survey already has in this language is locked until it is unlocked. */
+  const getField = ({ key, isRequired }: TTranslationText, code: string): TTranslationField => {
+    if (!isTranslationPathLocked(localSurvey, persistedSurvey, key, code, unlockedOptionTexts)) {
+      // A hidden language may have gaps.
+      return { isRequired: isRequired && enabledLanguages.some(({ language }) => language.code === code) };
+    }
     return {
       isLocked: true,
       aside: (
@@ -183,15 +191,14 @@ export const LanguageView = ({
               onOpen={setOpenCode}
               onShownChange={handleShownChange}
               onRemove={handleRemoveLanguage}
-              renderMakeDefaultItem={(code) =>
-                renderDefaultChangeItem(t("workspace.surveys.edit.make_default"), () =>
-                  handleMakeDefault(code)
-                )
-              }
-              defaultLanguageMenu={renderDefaultChangeItem(
-                t("workspace.surveys.edit.change_default"),
-                handleChangeDefault
-              )}>
+              getRemoveLockedReason={getRemoveLockedReason}
+              onMakeDefault={handleMakeDefault}
+              makeDefaultLockedReason={defaultChangeLockedReason}
+              defaultLanguageMenu={
+                <LanguageMenuItem lockedReason={defaultChangeLockedReason} onSelect={handleChangeDefault}>
+                  {t("workspace.surveys.edit.change_default")}
+                </LanguageMenuItem>
+              }>
               {/* Offered even before any other language: sending an English-only survey out for translation is
                   the main use, and a new column in the file adds the language. */}
               <TranslationsWorkbookActions

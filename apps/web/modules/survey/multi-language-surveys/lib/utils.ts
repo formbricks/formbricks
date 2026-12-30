@@ -1,9 +1,12 @@
 import { type TFunction } from "i18next";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { TSurvey, TSurveyLanguage } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import {
   type TSurveyText,
   type TSurveyTextOwner,
+  type TSurveyTextProperty,
+  type TSurveyTextSubField,
   getSurveyTextFieldLabel,
   hasDefaultText,
   isRichTextProperty,
@@ -59,8 +62,35 @@ const getOwnerLabel = (owner: TSurveyTextOwner, survey: TSurvey, t: TFunction): 
   throw new Error("Unhandled survey text owner", { cause: owner satisfies never });
 };
 
+const OPTIONAL_ELEMENT_PROPERTIES = new Set<TSurveyTextProperty>([
+  "lowerLabel",
+  "upperLabel",
+  "html",
+  "otherOptionPlaceholder",
+]);
+
 const isOtherOptionPlaceholder = (text: TSurveyText): boolean =>
   text.field.kind === "property" && text.field.property === "otherOptionPlaceholder";
+
+/**
+ * Whether the survey schema refuses a shown language that lacks this text. The rest may stay empty: the
+ * respondent then sees the default language's. `utils.required-texts.test.ts` holds this to the schema.
+ */
+const isRequiredToSave = ({ owner, field }: TSurveyText): boolean => {
+  if (owner.kind === "block") return false;
+  if (owner.kind !== "element") return true;
+  const { element } = owner;
+  if (field.kind === "subField") {
+    // An address or contact field the question doesn't show.
+    const subFields = element as unknown as Partial<Record<TSurveyTextSubField, { show: boolean }>>;
+    return subFields[field.subField]?.show === true;
+  }
+  if (field.kind !== "property") return true;
+  if (field.property === "ctaButtonLabel") {
+    return element.type === TSurveyElementTypeEnum.CTA && element.buttonExternal;
+  }
+  return !OPTIONAL_ELEMENT_PROPERTIES.has(field.property);
+};
 
 /**
  * The texts the Translations dialog lists: every text of {@link walkSurveyTexts} with a default to
@@ -87,6 +117,7 @@ export const extractTranslatableStrings = (survey: TSurvey, t: TFunction): Trans
         fieldLabel: getSurveyTextFieldLabel(text.field, t),
         value,
         isRichText: text.isRichText,
+        isRequired: isRequiredToSave(text),
         elementId: getOwnerId(text.owner),
       },
     ];

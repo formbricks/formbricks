@@ -152,6 +152,22 @@ describe("removing a language", () => {
     expect(german(tab)).toBeUndefined();
   });
 
+  test("is locked with a reason once the stored survey is active and holds its option texts", () => {
+    const options = (status: TSurvey["status"]): TSurvey => {
+      const survey = makeSurvey("Wie geht's?");
+      Object.assign(survey, { status });
+      Object.assign(survey.blocks[0].elements[0], {
+        type: TSurveyElementTypeEnum.MultipleChoiceSingle,
+        choices: [{ id: "c1", label: { default: "Good", "de-DE": "Gut" } }],
+      });
+      return survey;
+    };
+    const reasonFor = (status: TSurvey["status"]) =>
+      renderLanguageTab(options(status)).result.current.languages.getRemoveLockedReason("de-DE");
+    expect(reasonFor("inProgress")).toBe("workspace.surveys.edit.remove_language_locked");
+    expect(reasonFor("draft")).toBeUndefined();
+  });
+
   test("needs no confirmation when nothing is translated", () => {
     const tab = renderLanguageTab(makeSurvey(""));
     act(() => tab.result.current.languages.handleRemoveLanguage("de-DE"));

@@ -5688,6 +5688,7 @@ checksums:
     workspace/surveys/edit/remove_and_change_default: 0afda5be3027bc0465f6336bacbfa3c5
     workspace/surveys/edit/remove_description: b52de820b4bbcb354eb62246c4112a9a
     workspace/surveys/edit/remove_language_body: 1662933f7ce79af43dba7832638de9f0
+    workspace/surveys/edit/remove_language_locked: c648c15d553236a8105f383d253fa8fd
     workspace/surveys/edit/reorder_field: 129929deb6ba7e4c98a626ca8e199717
     workspace/surveys/edit/require_answer: 72c6cb994c613c5ce8e4c3230d15c836
     workspace/surveys/edit/required: 04d7fb6f37ffe0a6ca97d49e2a8b6eb5
@@ -6812,6 +6813,7 @@ checksums:
     workspace/translations/edit_translations: 719a3b7a3e5867e985d2201a07845e10
     workspace/translations/every_text_translated: 2b185929b82428edece80dc16b2583b1
     workspace/translations/failed_for: 385532064c79c2e3e4cdc660bf618af7
+    workspace/translations/make_default_incomplete: 01c93d0caf9cd5f59ffd4d79eacf58d4
     workspace/translations/missing_count: 8f5c1c8a7e5fc08c84d978b57198e411
     workspace/translations/missing_only: a97d09c410535e89b6165b302e83e6b9
     workspace/translations/remove_language_title: e1166502585c7577e81fb32f6615b69e

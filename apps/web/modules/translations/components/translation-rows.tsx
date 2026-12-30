@@ -1,15 +1,18 @@
 "use client";
 
 import DOMPurify from "isomorphic-dompurify";
-import { useId } from "react";
+import { memo, useId } from "react";
 import { useTranslation } from "react-i18next";
+import { Badge } from "@/modules/ui/components/badge";
 import { Input } from "@/modules/ui/components/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/modules/ui/components/table";
+import { type TTranslationRowProps, isSameTranslationRow } from "../lib/translation-row-props";
 import {
   type TTranslationField,
   type TTranslationLanguage,
   type TTranslationText,
   groupTexts,
+  isTranslationMissing,
 } from "../lib/translation-texts";
 import { RichTextTranslationInput, type TRichTextOptions } from "./rich-text-translation-input";
 
@@ -17,6 +20,7 @@ export interface TranslationRowsProps {
   readonly texts: readonly TTranslationText[];
   readonly defaultLanguageName: string;
   readonly language: TTranslationLanguage;
+  /** Applies to the texts as they are when it is called: a row may hold on to an earlier one. */
   readonly onChange: (key: string, value: string) => void;
   readonly getField?: (text: TTranslationText) => TTranslationField;
   readonly getRichTextOptions: (text: TTranslationText) => TRichTextOptions;
@@ -41,21 +45,20 @@ const OriginalText = ({ text }: { readonly text: TTranslationText }) => {
   );
 };
 
-const TranslationRow = ({
+interface TranslationRowProps extends TTranslationRowProps {
+  readonly onChange: TranslationRowsProps["onChange"];
+  readonly getRichTextOptions: TranslationRowsProps["getRichTextOptions"];
+}
+
+const TranslationRowComponent = ({
   text,
   language,
   onChange,
   field,
-  richTextOptions,
+  getRichTextOptions,
   isBusy,
-}: {
-  readonly text: TTranslationText;
-  readonly language: TTranslationLanguage;
-  readonly onChange: (key: string, value: string) => void;
-  readonly field: TTranslationField;
-  readonly richTextOptions: TRichTextOptions | null;
-  readonly isBusy: boolean;
-}) => {
+}: TranslationRowProps) => {
+  const { t } = useTranslation();
   const id = useId();
   const labelId = `${id}-label`;
   const belowId = `${id}-below`;
@@ -64,8 +67,13 @@ const TranslationRow = ({
 
   return (
     <TableRow data-testid={`translation-row-${text.key}`}>
-      <TableCell id={labelId} className="px-3 py-2.5 align-top text-xs font-medium text-slate-500">
-        {text.label}
+      <TableCell className="space-y-1 px-3 py-2.5 align-top text-xs font-medium text-slate-500">
+        <span id={labelId} className="block">
+          {text.label}
+        </span>
+        {field.isRequired && isTranslationMissing(text, language.code) && (
+          <Badge type="warning" size="tiny" text={t("common.required")} />
+        )}
       </TableCell>
       <TableCell className="px-3 py-2.5 align-top text-slate-700" dir="auto">
         <OriginalText text={text} />
@@ -73,7 +81,7 @@ const TranslationRow = ({
       <TableCell className="px-3 py-2.5 align-top">
         <div className="flex items-start gap-1">
           <div className="min-w-0 flex-1 space-y-1.5">
-            {richTextOptions ? (
+            {text.isRichText ? (
               // Keyed by language: the editor reads its text once, on mount.
               <RichTextTranslationInput
                 key={language.code}
@@ -81,7 +89,7 @@ const TranslationRow = ({
                 onChange={(next) => onChange(text.key, next)}
                 labelledBy={labelId}
                 isDisabled={isDisabled}
-                options={richTextOptions}
+                options={getRichTextOptions(text)}
               />
             ) : (
               <Input
@@ -91,6 +99,7 @@ const TranslationRow = ({
                 maxLength={field.maxLength}
                 disabled={isDisabled}
                 aria-labelledby={labelId}
+                aria-required={field.isRequired}
                 aria-describedby={field.below ? belowId : undefined}
               />
             )}
@@ -102,6 +111,12 @@ const TranslationRow = ({
     </TableRow>
   );
 };
+
+/**
+ * Typing changes one text, but hands every row new props. A long survey has a rich-text editor in dozens of
+ * rows, so only the rows that show something else render again.
+ */
+const TranslationRow = memo(TranslationRowComponent, isSameTranslationRow);
 
 /** Every text with the default language's wording beside its field in `language`, under what it belongs to. */
 export const TranslationRows = ({
@@ -149,7 +164,7 @@ export const TranslationRows = ({
                 language={language}
                 onChange={onChange}
                 field={getField?.(text) ?? {}}
-                richTextOptions={text.isRichText ? getRichTextOptions(text) : null}
+                getRichTextOptions={getRichTextOptions}
                 isBusy={busyKeys?.has(text.key) ?? false}
               />
             ))}

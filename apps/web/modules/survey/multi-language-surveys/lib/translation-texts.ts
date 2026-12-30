@@ -10,12 +10,13 @@ import { extractTranslatableStrings, setTranslationAtPathMutable } from "./utils
 
 /** The survey's texts as the languages table and the Translations dialog read them. */
 export const toTranslationTexts = (strings: readonly TranslatableString[]): TTranslationText[] =>
-  strings.map(({ path, elementId, displayId, ownerLabel, fieldLabel, value, isRichText }) => ({
+  strings.map(({ path, elementId, displayId, ownerLabel, fieldLabel, value, isRichText, isRequired }) => ({
     key: path,
     group: { id: elementId, label: ownerLabel, displayId },
     label: fieldLabel,
     original: value.default,
     isRichText,
+    isRequired,
     translations: value,
   }));
 

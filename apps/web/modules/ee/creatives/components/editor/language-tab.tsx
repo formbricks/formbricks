@@ -17,7 +17,6 @@ import {
 import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
-import { DropdownMenuItem } from "@/modules/ui/components/dropdown-menu";
 import { Switch } from "@/modules/ui/components/switch";
 import { BANNER_EXCLUDED_TOOLBAR_ITEMS, bannerRunsToHtml } from "../../lib/banner-text";
 import type { TDestinationSurveyOption } from "../../lib/destination-options";
@@ -191,11 +190,7 @@ export const LanguageTab = ({
             setLanguages((current) => setCreativeLanguageEnabled(current, code, isShown))
           }
           onRemove={(code) => (hasTranslations(texts, code) ? setRemovingCode(code) : remove(code))}
-          renderMakeDefaultItem={(code) => (
-            <DropdownMenuItem onClick={() => updateForm((current) => makeDefaultLanguage(current, code))}>
-              {t("workspace.surveys.edit.make_default")}
-            </DropdownMenuItem>
-          )}
+          onMakeDefault={(code) => updateForm((current) => makeDefaultLanguage(current, code))}
         />
 
         {survey && surveyCodesToAdd.length > 0 && (

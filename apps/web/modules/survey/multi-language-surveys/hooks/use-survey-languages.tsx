@@ -107,8 +107,8 @@ export const useSurveyLanguages = ({
 
   // Answers are stored as the option text, so a published survey keeps the translations it already has:
   // removing a language, or changing the default (which removes them all), would be refused on save.
-  const isRemovalLocked = (languageCode?: string): boolean => {
-    if (!hasLockedTranslations(persistedSurvey, languageCode)) return false;
+  const isRemovalLocked = (): boolean => {
+    if (!hasLockedTranslations(persistedSurvey)) return false;
     toast.error(t("workspace.surveys.edit.lock_explanation_language_removal"));
     return true;
   };
@@ -167,8 +167,12 @@ export const useSurveyLanguages = ({
       languages: localSurvey.languages.filter((l) => l.language.code !== code),
     });
 
+  const getRemoveLockedReason = (code: string): string | undefined =>
+    hasLockedTranslations(persistedSurvey, code)
+      ? t("workspace.surveys.edit.remove_language_locked")
+      : undefined;
+
   const handleRemoveLanguage = (code: string) => {
-    if (isRemovalLocked(code)) return;
     if (!hasTextInLanguage(localSurvey, code)) {
       removeLanguage(code);
       return;
@@ -190,7 +194,7 @@ export const useSurveyLanguages = ({
     });
   };
 
-  const { handleChangeDefault, handleMakeDefault, renderDefaultChangeItem } = useDefaultLanguageChange({
+  const { handleChangeDefault, handleMakeDefault, defaultChangeLockedReason } = useDefaultLanguageChange({
     localSurvey,
     persistedSurvey,
     responseCount,
@@ -219,6 +223,7 @@ export const useSurveyLanguages = ({
     handleRemoveLanguage,
     handleChangeDefault,
     handleMakeDefault,
-    renderDefaultChangeItem,
+    defaultChangeLockedReason,
+    getRemoveLockedReason,
   };
 };

@@ -38,8 +38,11 @@ interface LanguagesTableProps {
   readonly onOpen: (code: string) => void;
   readonly onShownChange: (code: string, isShown: boolean) => void;
   readonly onRemove: (code: string) => void;
-  /** The "Make default" item: whether a default may change, and why not, is the owner's rule. */
-  readonly renderMakeDefaultItem: (code: string) => ReactNode;
+  /** Why this language can't be removed; undefined when it can. */
+  readonly getRemoveLockedReason?: (code: string) => string | undefined;
+  readonly onMakeDefault: (code: string) => void;
+  /** Why no language can become the default, e.g. on a published survey. */
+  readonly makeDefaultLockedReason?: string;
   /** The default row's menu, when it has one. */
   readonly defaultLanguageMenu?: ReactNode;
   /** More actions for all translations, at the end of the row under the table. */
@@ -94,6 +97,28 @@ const LanguageMenu = ({
   );
 };
 
+/** An item of a language's menu. With a `lockedReason` it is disabled, and its tooltip says why. */
+export const LanguageMenuItem = ({
+  lockedReason,
+  isDestructive = false,
+  onSelect,
+  children,
+}: {
+  readonly lockedReason?: string;
+  readonly isDestructive?: boolean;
+  readonly onSelect: () => void;
+  readonly children: ReactNode;
+}) => (
+  <TooltipRenderer shouldRender={!!lockedReason} triggerClass="block" tooltipContent={lockedReason}>
+    <DropdownMenuItem
+      className={cn(isDestructive && !lockedReason && "text-red-600 focus:text-red-600")}
+      disabled={!!lockedReason}
+      onClick={onSelect}>
+      {children}
+    </DropdownMenuItem>
+  </TooltipRenderer>
+);
+
 const TranslatedCell = ({ language }: { readonly language: TLanguageRow }) => {
   const { t } = useTranslation();
 
@@ -141,12 +166,20 @@ export const LanguagesTable = ({
   onOpen,
   onShownChange,
   onRemove,
-  renderMakeDefaultItem,
+  getRemoveLockedReason,
+  onMakeDefault,
+  makeDefaultLockedReason,
   defaultLanguageMenu,
   children,
 }: LanguagesTableProps) => {
   const { t } = useTranslation();
   const headClass = "h-9 px-4 text-xs font-medium text-slate-500";
+  // The default is what every other language falls back to, so it can't have gaps of its own.
+  const getMakeDefaultLockedReason = ({ missingCount }: TLanguageRow) =>
+    makeDefaultLockedReason ??
+    (missingCount > 0
+      ? t("workspace.translations.make_default_incomplete", { count: missingCount })
+      : undefined);
 
   return (
     <div className="space-y-4">
@@ -201,15 +234,20 @@ export const LanguagesTable = ({
                 </TableCell>
                 <TableCell className="px-4 py-2.5" onClick={(event) => event.stopPropagation()}>
                   <LanguageMenu language={language} isDisabled={isDisabled}>
-                    <DropdownMenuItem onClick={() => onOpen(language.code)}>
+                    <LanguageMenuItem onSelect={() => onOpen(language.code)}>
                       {t("workspace.translations.edit_translations")}
-                    </DropdownMenuItem>
-                    {renderMakeDefaultItem(language.code)}
-                    <DropdownMenuItem
-                      className="text-red-600 focus:text-red-600"
-                      onClick={() => onRemove(language.code)}>
+                    </LanguageMenuItem>
+                    <LanguageMenuItem
+                      lockedReason={getMakeDefaultLockedReason(language)}
+                      onSelect={() => onMakeDefault(language.code)}>
+                      {t("workspace.surveys.edit.make_default")}
+                    </LanguageMenuItem>
+                    <LanguageMenuItem
+                      isDestructive
+                      lockedReason={getRemoveLockedReason?.(language.code)}
+                      onSelect={() => onRemove(language.code)}>
                       {t("common.remove")}
-                    </DropdownMenuItem>
+                    </LanguageMenuItem>
                   </LanguageMenu>
                 </TableCell>
               </TableRow>
