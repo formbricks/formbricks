@@ -100,7 +100,8 @@ export function KeyDriversChart({
         </span>
       </div>
       <TooltipProvider>
-        <ul className="min-h-0 flex-1 space-y-2 overflow-y-auto text-xs">
+        {/* Widened by the rows' own padding, so a highlight has room and the names still line up with the header. */}
+        <ul className="-mx-2 min-h-0 flex-1 space-y-2 overflow-y-auto text-xs">
           {data.map((row, index) => {
             const topic = String(row[drivers.dimension]);
             const isPicked = picked.has(topic);
@@ -117,7 +118,7 @@ export function KeyDriversChart({
                     value={topic}
                     aria-label={`${topic}: ${points}, ${records}`}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-md py-0.5 focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:outline-hidden focus-visible:ring-inset",
+                      "flex w-full items-center gap-2 rounded-md px-2 py-0.5 focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:outline-hidden focus-visible:ring-inset",
                       pick ? "cursor-pointer hover:bg-slate-50" : "cursor-default",
                       isPicked && "bg-slate-100 ring-1 ring-slate-300 ring-inset"
                     )}>
