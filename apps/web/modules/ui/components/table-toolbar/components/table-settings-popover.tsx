@@ -9,7 +9,6 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import {
   SortableContext,
   sortableKeyboardCoordinates,
@@ -32,6 +31,7 @@ import {
 } from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import { restrictToVerticalAxis } from "@/modules/ui/lib/restrict-to-vertical-axis";
 import type { TSortOption } from "../lib/types";
 
 export type TTableColumnSetting = {

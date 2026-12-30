@@ -9,7 +9,6 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import {
   SortableContext,
   sortableKeyboardCoordinates,
@@ -37,6 +36,7 @@ import { MultiSelect } from "@/modules/ui/components/multi-select";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { focusOnOpen } from "@/modules/ui/lib/focus-on-open";
+import { restrictToVerticalAxis } from "@/modules/ui/lib/restrict-to-vertical-axis";
 import { PageNameInput } from "./page-name-input";
 
 interface ManagePagesDialogProps {

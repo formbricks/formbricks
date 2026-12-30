@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { TUserLocale } from "@formbricks/types/user";
 import { getLocale } from "@/lingodotdev/language";
 import { getTranslate } from "./server";
 
@@ -25,5 +26,15 @@ describe("lingodotdev server", () => {
     vi.mocked(getLocale).mockResolvedValue("fr-FR");
     await getTranslate();
     expect(getLocale).toHaveBeenCalled();
+  });
+
+  test("translates with the requested locale's catalogue", async () => {
+    const translate = await getTranslate("de-DE");
+    expect(translate("common.cancel")).toBe("Abbrechen");
+  });
+
+  test("falls back to the default locale when the requested catalogue cannot load", async () => {
+    const translate = await getTranslate("xx-XX" as TUserLocale);
+    expect(translate("common.cancel")).toBe("Cancel");
   });
 });
