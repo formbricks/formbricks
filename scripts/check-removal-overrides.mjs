@@ -4,19 +4,21 @@
 // A removal override drops a dependency that a package declares but that our use of it never loads, such as
 // the CLI half of a library we only render with. pnpm installs the parent without it, so if a later release
 // starts loading the removed name from the parent's runtime entry, production breaks with a missing module.
-// This check traces each parent's runtime entry (its `exports`, `main` and `module`, never `bin`) through its
-// own files and fails when a removed name is reachable. It also fails on:
+// This check traces each parent's runtime entry (its `exports`; without them `main`, or the `index.js`
+// require() loads, and `module`; never `bin`) through its own files and fails when a removed name is
+// reachable. It also fails on:
 //   - an unscoped removal (`name: "-"`), which drops the name for every consumer, unless exempted below;
 //   - a scoped removal without an `# upstream: <GitHub issue or PR URL>` comment in its block, the issue asking
 //     the parent to split the dependency out;
 //   - a parent that is no longer installed, whose overrides are dead;
-//   - a parent whose runtime entry has a wildcard export, which the trace can't enumerate.
+//   - a parent it can't trace in full, so it fails closed: a wildcard export, an entry missing from disk, no
+//     code entry, a relative import that resolves to no file, or a `#x` import with no exact key in `imports`
+//     (a wildcard or unmapped one).
 //
 // The trace reads specifiers with regular expressions: `from "x"`, `import "x"`, `import("x")`, `require("x")`,
 // bundler wrappers such as `__require("x")` and `module.require("x")`, `require.resolve("x")`,
 // `new URL("./x", import.meta.url)`, and `#x` subpath imports through the manifest's `imports`. It errs toward
-// reading too much: a string that only looks like an import can fail the check, never pass it, and a relative
-// import it can't resolve fails it too. A specifier built at runtime is invisible to it, so the parent's own
+// reading too much: a string that only looks like an import can fail the check, never pass it. A specifier built at runtime is invisible to it, so the parent's own
 // tests (for react-email, the email render suites) are the second line, as ADR 0128 says.
 import yaml from "js-yaml";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -85,10 +87,10 @@ const legacyMainEntries = (packageDir, manifest) => {
 };
 
 /**
- * The runtime entry files of an installed package: its exports, main and module, never its bin. Throws when
- * the entry can't be traced in full, so the check fails closed: on a wildcard export, which can't be
- * enumerated without guessing what the parent loads through it; on a target missing from disk, which means
- * the package changed shape; and when no code entry is left to trace.
+ * The runtime entry files of an installed package: its exports, or else its main (or the index.js require()
+ * loads) and module; never its bin. Throws when the entry can't be traced in full, so the check fails closed:
+ * on a wildcard export, which can't be enumerated without guessing what the parent loads through it; on a
+ * target missing from disk, which means the package changed shape; and when no code entry is left to trace.
  */
 export const runtimeEntries = (packageDir) => {
   const manifest = readManifest(packageDir);
@@ -130,7 +132,8 @@ const specifiersIn = (source) =>
 /**
  * What one specifier in `file` points at: `{ file }` for a file of the package, `{ name }` for another
  * package, or nothing for a Node builtin. A `#x` subpath import maps through the manifest's `imports` to
- * either. A relative path that resolves to no file throws.
+ * either. Throws on a relative path that resolves to no file, and on a `#x` import with no exact key in
+ * `imports`.
  */
 const resolveSpecifier = (specifier, file, packageDir, subpathImports) => {
   if (specifier.startsWith("#")) {
