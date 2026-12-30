@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { POST as uploadV1Storage } from "@/app/api/v1/management/storage/route";
+import { POST as createV1Survey } from "@/app/api/v1/management/surveys/route";
 import { POST as createV1Webhook } from "@/app/api/v1/webhooks/route";
 import { TApiOwner, callRoute, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
 import { resetDb } from "@/integration/reset-db";
@@ -227,17 +229,17 @@ describe("v1 management body workspaceId", () => {
     expect(await prisma.webhook.count()).toBe(0);
   });
 
-  test("answers a body that is not a JSON object with 400, not a 500", async () => {
+  test.each([
+    { path: "/api/v1/webhooks", handler: createV1Webhook },
+    { path: "/api/v1/management/surveys", handler: createV1Survey },
+    { path: "/api/v1/management/storage", handler: uploadV1Storage },
+  ])("answers a body that is not a JSON object with 400, not a 500: $path", async ({ path, handler }) => {
     for (const body of [null, [], "workspace", 1]) {
-      const response = await callRoute(createV1Webhook, {
-        method: "POST",
-        path: "/api/v1/webhooks",
-        apiKey,
-        body,
-      });
+      const response = await callRoute(handler, { method: "POST", path, apiKey, body });
       expect(response.status, JSON.stringify(body)).toBe(400);
     }
     expect(await prisma.webhook.count()).toBe(0);
+    expect(await prisma.survey.count()).toBe(0);
   });
 
   test("still resolves the key's own legacy environment ID", async () => {

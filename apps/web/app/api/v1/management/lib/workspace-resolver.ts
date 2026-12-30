@@ -7,6 +7,10 @@ import { findWorkspaceByIdOrLegacyEnvId } from "@/lib/utils/resolve-client-id";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
+/** The answer to a JSON body of `null`, an array or a primitive: it holds no fields to read. */
+export const nonObjectBodyResponse = (): Response =>
+  responses.badRequestResponse("Request body must be a JSON object");
+
 /**
  * Given a request body that must contain workspaceId (or legacy environmentId),
  * validates workspace-level permission and returns the authorized body.
@@ -24,7 +28,7 @@ export const resolveBodyIds = async <T extends Record<string, unknown>>(
 > => {
   // A JSON body of `null`, an array or a primitive holds no ID; reading a field off it would throw.
   if (!isJsonObject(body)) {
-    return { ok: false, response: responses.badRequestResponse("Request body must be a JSON object") };
+    return { ok: false, response: nonObjectBodyResponse() };
   }
 
   // Accept workspaceId or environmentId (legacy alias)

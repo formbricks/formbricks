@@ -35,7 +35,10 @@ const handleError = (err: unknown, url: string): { response: Response; error?: u
     return { response: responses.conflictResponse(err.message, undefined, true) };
   }
 
-  logger.error({ ...loggableError(err), url }, "Error in POST /api/v1/client/[workspaceId]/user");
+  logger.error(
+    { ...loggableError(err), url: sanitizeUrlForLogging(url) },
+    "Error in POST /api/v1/client/[workspaceId]/user"
+  );
   return {
     response: responses.internalServerErrorResponse("Unable to fetch user state", true),
     error: err,

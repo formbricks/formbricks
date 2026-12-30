@@ -2,7 +2,7 @@ import { logger } from "@formbricks/logger";
 import { collectDeclaredFieldNames } from "@formbricks/types/surveys/declared-field-guard";
 import { ZSurveyCreateInputWithWorkspaceId } from "@formbricks/types/surveys/types";
 import { parseV1Pagination } from "@/app/api/v1/management/lib/pagination";
-import { resolveBodyIds } from "@/app/api/v1/management/lib/workspace-resolver";
+import { nonObjectBodyResponse, resolveBodyIds } from "@/app/api/v1/management/lib/workspace-resolver";
 import { checkSurveyWritePermissions } from "@/app/api/v1/management/surveys/lib/utils";
 import {
   addLegacyProjectOverwrites,
@@ -35,6 +35,7 @@ import { WorkspaceSurveyLimitError, assertWorkspaceSurveyLimit } from "@/lib/sur
 import { SurveyWriteAfterCommitError } from "@/lib/survey/write-transaction";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
+import { isJsonObject } from "@/lib/utils/object";
 import { resolveStorageUrlsInObject } from "@/modules/storage/utils";
 import { getSurveys } from "./lib/surveys";
 
@@ -122,6 +123,7 @@ export const POST = withV1ApiWrapper({
       const parsedBody = await parseSurveyBody(req);
       if ("response" in parsedBody) return { response: parsedBody.response };
       let surveyInput = parsedBody.body;
+      if (!isJsonObject(surveyInput)) return { response: nonObjectBodyResponse() };
 
       // Backwards compat: accept projectOverwrites as alias for workspaceOverwrites
       surveyInput = normaliseProjectOverwritesToWorkspace(surveyInput);

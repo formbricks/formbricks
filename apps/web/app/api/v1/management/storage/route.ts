@@ -1,6 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { ZUploadPublicFileRequest } from "@formbricks/types/storage";
-import { resolveBodyIds } from "@/app/api/v1/management/lib/workspace-resolver";
+import { nonObjectBodyResponse, resolveBodyIds } from "@/app/api/v1/management/lib/workspace-resolver";
 import { checkAuth } from "@/app/api/v1/management/storage/lib/utils";
 import { RequestBodyTooLargeError, parseJsonBodyWithLimit } from "@/app/lib/api/request-body";
 import { responses } from "@/app/lib/api/response";
@@ -8,6 +8,7 @@ import { transformErrorToDetails } from "@/app/lib/api/validator";
 import { withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
+import { isJsonObject } from "@/lib/utils/object";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getSignedUrlForUpload } from "@/modules/storage/service";
 import { getErrorResponseFromStorageError } from "@/modules/storage/utils";
@@ -38,6 +39,8 @@ export const POST = withV1ApiWrapper({
         response: responses.badRequestResponse("Malformed JSON input, please check your request body"),
       };
     }
+
+    if (!isJsonObject(storageInput)) return { response: nonObjectBodyResponse() };
 
     // Accept workspaceId
     if (authentication && "apiKeyId" in authentication) {
