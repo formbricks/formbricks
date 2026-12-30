@@ -10,21 +10,8 @@ import {
   user,
 } from "../__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
-import jsQR from "jsqr";
-import sharp from "sharp";
 import { describe, expect, test } from "vitest";
-
-/** Rasterizes the image a data URL carries and reads the QR code in it, as a phone camera would. */
-const decodeQrDataUrl = async (dataUrl: string): Promise<string | undefined> => {
-  const image = Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
-  const { data, info } = await sharp(image)
-    .resize({ width: 400, kernel: "nearest" })
-    .flatten({ background: "#ffffff" })
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  return jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data;
-};
+import { decodeQrDataUrl } from "../lib/__fixtures__/decode-qr";
 
 /** `POST /api/internal/users/me/two-factor/enrollment`. */
 describe("POST /api/internal/users/me/two-factor/enrollment", () => {
@@ -43,7 +30,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
     const { data } = await response.json();
     expect(data).toEqual({
       totpUri: TOTP_URI,
-      qrCodeDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
+      qrCodeDataUrl: expect.stringMatching(/^data:image\/svg\+xml;base64,/),
       secret: "JBSWY3DPEHPK3PXP",
     });
     expect(mocks.enableTwoFactor).toHaveBeenCalledWith({

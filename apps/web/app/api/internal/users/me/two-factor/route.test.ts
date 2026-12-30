@@ -11,7 +11,6 @@ import {
 } from "./__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
 import { NextRequest } from "next/server";
-import qrcode from "qrcode";
 import { describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -97,17 +96,17 @@ describe.each([
     expect(released).toBeGreaterThan(betterAuthCall().mock.invocationCallOrder.at(-1) ?? Infinity);
   });
 
-  // The last awaited step before each route builds its answer: the QR code, or the other sessions' sign-out.
+  // The last awaited step before each route builds its answer: clearing the pending row's claimed step, or
+  // the other sessions' sign-out.
   const holdLastStep = () => {
     let finish!: () => void;
     const held = new Promise<void>((resolve) => {
       finish = resolve;
     });
     if (_name === "enrollment") {
-      const toDataURL = qrcode.toDataURL.bind(qrcode) as (text: string) => Promise<string>;
-      vi.spyOn(qrcode, "toDataURL").mockImplementationOnce((async (text: string) => {
+      prisma.twoFactor.updateMany.mockImplementationOnce((async () => {
         await held;
-        return toDataURL(text);
+        return { count: 1 };
       }) as never);
     } else {
       mocks.revokeUserSessionsExcept.mockImplementationOnce(async () => {
@@ -128,7 +127,9 @@ describe.each([
       const pending = send();
       joined = pending.catch(() => undefined);
       await vi.waitFor(() =>
-        expect(_name === "enrollment" ? qrcode.toDataURL : mocks.revokeUserSessionsExcept).toHaveBeenCalled()
+        expect(
+          _name === "enrollment" ? prisma.twoFactor.updateMany : mocks.revokeUserSessionsExcept
+        ).toHaveBeenCalled()
       );
       expect(mocks.releaseLock).not.toHaveBeenCalled();
 
@@ -137,10 +138,9 @@ describe.each([
       expect(mocks.releaseLock).toHaveBeenCalledOnce();
     } finally {
       finish();
-      // The request finishes before the spy is restored and the next test resets the mocks it calls; an
-      // assertion that failed above is still the error the test reports.
+      // The request finishes before the next test resets the mocks it calls; an assertion that failed above
+      // is still the error the test reports.
       await joined;
-      if (vi.isMockFunction(qrcode.toDataURL)) vi.mocked(qrcode.toDataURL).mockRestore();
     }
   });
 

@@ -123,7 +123,7 @@
       "posthog-node": "Server-side product analytics events to PostHog",
       "prismjs": "Syntax-highlights code snippets in the CodeBlock component",
       "qr-code-styling": "Renders styled QR codes for survey distribution links",
-      "qrcode": "Renders the 2FA enrollment QR code",
+      "qrcode-generator": "Renders the 2FA enrollment QR code as SVG; qr-code-styling builds on it",
       "re2js": "Linear-time regex for survey pattern validation on the server (ReDoS guard)",
       "react": "UI library for the whole web app",
       "react-colorful": "Color picker for survey and brand styling",
