@@ -1,7 +1,9 @@
 name: "Check PR"
 
 # PR Label Sync uses this hint to find the PR even when workflow_run.pull_requests is empty.
-run-name: "PR #${{ github.event.pull_request.number }} ${{ github.event.pull_request.title }}"
+run-name: >-
+  ${{ github.event_name == 'merge_group' && format('Merge queue {0}', github.event.merge_group.head_ref)
+  || format('PR #{0} {1}', github.event.pull_request.number, github.event.pull_request.title) }}
 
 on:
   pull_request:
@@ -10,12 +12,19 @@ on:
       - reopened
       - edited
       - synchronize
+  # A required check must also report on the merge queue's commit. Both jobs read the PR itself, which a
+  # merge group has none of, so they skip there, and a skipped job counts as passed. The queue only takes
+  # a PR whose own run of these jobs passed.
+  merge_group:
+    branches:
+      - main
 
 permissions: {}
 
 jobs:
   validate-pr:
     name: PR title
+    if: github.event_name == 'pull_request'
     permissions:
       pull-requests: read
     runs-on: ubuntu-latest
@@ -49,6 +58,7 @@ jobs:
   # turns the check green without a new push.
   production-dependencies:
     name: Production dependencies
+    if: github.event_name == 'pull_request'
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -96,19 +106,20 @@ jobs:
           git cat-file -e "${EVENT_BASE_SHA}^{commit}" 2>/dev/null ||
             git fetch --no-tags --depth=1 origin "${EVENT_BASE_SHA}"
 
-      # Reports what the PR adds to the production install: package count, size, new duplicates,
-      # install scripts. Warn-only: it never fails the job. Artifact mode needs no write token, so it
+      # Reports what the PR adds to the install: package count, size, new duplicates, install scripts.
+      # It covers dev dependencies too: with exclude-dev-dependencies the action walks only the root
+      # manifest, so every workspace package drops out and the report always reads empty
+      # (e18e/action-dependency-diff#208). Warn-only: it never fails the job. Artifact mode needs no write token, so it
       # also works for fork PRs; the report goes to the job summary rather than a PR comment, because
       # posting one would need a workflow_run consumer of this run's artifact.
       - name: Production dependency diff
         id: dependency-diff
         continue-on-error: true
-        # main at 2026-12-28: exclude-dev-dependencies and detect-install-scripts are unreleased
-        # (v1.7.1 rejects them as unexpected inputs). Move to the next release once it ships.
+        # main at 2026-12-28: install-script detection (detect-install-scripts, on by default) is
+        # unreleased in v1.7.1. Move to the next release once it ships.
         uses: e18e/action-dependency-diff@35bf3bbdc6e6a799405d5479849c16a3b57bb778 # main 2026-12-28
         with:
           mode: artifact
-          exclude-dev-dependencies: "true"
 
       - name: Publish the dependency diff
         if: steps.dependency-diff.outputs.artifact-path != ''

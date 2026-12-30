@@ -149,8 +149,7 @@
       "undici": "HTTP agents: outbound proxy and SSRF-safe webhook delivery",
       "uuid": "Generates request ids in proxy.ts and webhook/validation-rule ids",
       "xlsx": "Vendored SheetJS: reads/writes Excel for survey export, translations and import",
-      "zod": "Schema validation for API input, forms and env",
-      "zod-openapi": "Generates the v2 management API OpenAPI document from zod schemas"
+      "zod": "Schema validation for API input, forms and env"
     },
     "packages/ai": {
       "@ai-sdk/amazon-bedrock": "AI provider adapter for AWS Bedrock models",

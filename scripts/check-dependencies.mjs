@@ -19,18 +19,28 @@ export const ALLOWLIST_FILE = "production-dependencies.json";
 
 const PRODUCTION_SECTIONS = ["dependencies", "optionalDependencies"];
 
+/** The reason the allowlist gives for one entry, read as an own key so `constructor` is just a name. */
+const reasonFor = (listed, dir, name) =>
+  Object.hasOwn(listed, dir) && Object.hasOwn(listed[dir], name) ? listed[dir][name] : undefined;
+
 /**
  * Maps each workspace package directory to the names of its direct production dependencies. Workspace
- * links are ours, not external dependencies, so they are left out.
+ * links are ours, not external dependencies, so they are left out. A peer counts too: `autoInstallPeers`
+ * installs it as a production dependency of the package, unless the package also lists it under
+ * `devDependencies`, which installs it as dev and leaves production to whoever consumes the package.
  */
 export const collectProductionDependencies = (manifests) => {
   const result = new Map();
   for (const { dir, manifest } of manifests) {
     const names = new Set();
-    for (const section of PRODUCTION_SECTIONS) {
-      for (const [name, version] of Object.entries(manifest[section] ?? {})) {
-        if (!String(version).startsWith("workspace:")) names.add(name);
-      }
+    const peers = Object.entries(manifest.peerDependencies ?? {}).filter(
+      ([name]) => !Object.hasOwn(manifest.devDependencies ?? {}, name)
+    );
+    for (const [name, version] of [
+      ...PRODUCTION_SECTIONS.flatMap((section) => Object.entries(manifest[section] ?? {})),
+      ...peers,
+    ]) {
+      if (!String(version).startsWith("workspace:")) names.add(name);
     }
     if (names.size > 0) result.set(dir, names);
   }
@@ -43,7 +53,7 @@ export const checkAllowlist = (productionDependencies, allowlist) => {
   const violations = [];
   for (const [dir, names] of productionDependencies) {
     for (const name of names) {
-      const reason = listed[dir]?.[name];
+      const reason = reasonFor(listed, dir, name);
       if (reason === undefined) {
         violations.push(`${dir}: "${name}" is a production dependency but is not in ${ALLOWLIST_FILE}.`);
       } else if (typeof reason !== "string" || reason.trim() === "") {
@@ -68,7 +78,7 @@ export const findAddedEntries = (baseAllowlist, headAllowlist) => {
   const base = baseAllowlist.packages ?? {};
   return Object.entries(headAllowlist.packages ?? {}).flatMap(([dir, entries]) =>
     Object.keys(entries)
-      .filter((name) => base[dir]?.[name] === undefined)
+      .filter((name) => reasonFor(base, dir, name) === undefined)
       .map((name) => `${dir}: ${name}`)
   );
 };

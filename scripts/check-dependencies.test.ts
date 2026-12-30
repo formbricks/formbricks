@@ -14,8 +14,12 @@ const manifests = [
       dependencies: { next: "16.0.0", "@formbricks/logger": "workspace:*" },
       optionalDependencies: { sharp: "0.34.0" },
       devDependencies: { vitest: "4.0.0" },
-      peerDependencies: { react: "19.0.0" },
+      peerDependencies: { react: "19.0.0", "react-dom": "19.0.0" },
     },
+  },
+  {
+    dir: "packages/ui",
+    manifest: { peerDependencies: { react: "19.0.0" }, devDependencies: { react: "19.0.0" } },
   },
   { dir: "packages/logger", manifest: { dependencies: { pino: "10.0.0" } } },
   { dir: "packages/types", manifest: { devDependencies: { zod: "4.0.0" } } },
@@ -23,7 +27,12 @@ const manifests = [
 
 const allowlist = {
   packages: {
-    "apps/web": { next: "The app framework", sharp: "Resizes uploaded images" },
+    "apps/web": {
+      next: "The app framework",
+      sharp: "Resizes uploaded images",
+      react: "Renders the UI",
+      "react-dom": "Renders the UI to the DOM",
+    },
     "packages/logger": { pino: "Structured server logs" },
   },
 };
@@ -36,14 +45,18 @@ const tickedBody = `## Merge danger
 Why: sharp resizes uploads; nothing we ship does that.`;
 
 describe("collectProductionDependencies", () => {
-  test("takes dependencies and optionalDependencies, skipping workspace links, dev and peer entries", () => {
+  test("takes dependencies, optionalDependencies and peers, skipping workspace links and dev entries", () => {
     expect(collectProductionDependencies(manifests)).toEqual(
       new Map([
-        ["apps/web", new Set(["next", "sharp"])],
+        ["apps/web", new Set(["next", "sharp", "react", "react-dom"])],
         ["packages/logger", new Set(["pino"])],
       ])
     );
   });
+});
+
+test("leaves out a peer the package also installs as a dev dependency", () => {
+  expect(collectProductionDependencies(manifests).has("packages/ui")).toBe(false);
 });
 
 describe("checkAllowlist", () => {
@@ -68,6 +81,13 @@ describe("checkAllowlist", () => {
       expect.stringContaining(
         'packages/logger: "pino-pretty" is in production-dependencies.json but is no longer'
       ),
+    ]);
+  });
+
+  test("reads a dependency named like an object property as unlisted", () => {
+    const withConstructor = new Map([["packages/logger", new Set(["pino", "constructor"])]]);
+    expect(checkAllowlist(withConstructor, { packages: { "packages/logger": { pino: "Logs" } } })).toEqual([
+      expect.stringContaining('packages/logger: "constructor" is a production dependency but is not in'),
     ]);
   });
 
@@ -99,7 +119,7 @@ describe("isNewDependencyBoxTicked", () => {
 
   test("ignores a ticked example inside an HTML comment", () => {
     expect(
-      isNewDependencyBoxTicked("## Merge danger\n\n<!-- - [x] This PR adds a production dependency -->")
+      isNewDependencyBoxTicked("## Merge danger\n\n<!--\n- [x] This PR adds a production dependency\n-->")
     ).toBe(false);
   });
 
@@ -113,7 +133,7 @@ describe("isNewDependencyBoxTicked", () => {
     expect(isNewDependencyBoxTicked("## Testing\n\n- [x] This PR adds a production dependency")).toBe(false);
     expect(
       isNewDependencyBoxTicked(
-        "## Merge danger\n\n- [ ] This PR adds a production dependency\n\n## Notes\n\n- [x] This PR adds a production dependency"
+        "## Merge danger\n\n- [ ] This PR contains breaking changes\n\n## Notes\n\n- [x] This PR adds a production dependency"
       )
     ).toBe(false);
   });
@@ -160,6 +180,15 @@ describe("checkPullRequest", () => {
     expect(checkPullRequest({ baseAllowlist: allowlist, headAllowlist: moved, body: "" })[0]).toContain(
       "packages/cache: pino"
     );
+  });
+
+  test("counts an entry named like an object property as added", () => {
+    const grownByConstructor = {
+      packages: { ...allowlist.packages, "packages/logger": { pino: "Logs", constructor: "Aliased ms" } },
+    };
+    expect(
+      checkPullRequest({ baseAllowlist: allowlist, headAllowlist: grownByConstructor, body: "" })[0]
+    ).toContain("packages/logger: constructor");
   });
 
   test("passes without the box when entries are only removed or reworded", () => {
