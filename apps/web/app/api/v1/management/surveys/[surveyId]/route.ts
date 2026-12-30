@@ -8,6 +8,7 @@ import {
   getZSurveyUpdateInput,
 } from "@formbricks/types/surveys/types";
 import { handleErrorResponse } from "@/app/api/v1/auth";
+import { nonObjectBodyResponse } from "@/app/api/v1/management/lib/workspace-resolver";
 import { deleteSurvey } from "@/app/api/v1/management/surveys/[surveyId]/lib/surveys";
 import { checkSurveyWritePermissions } from "@/app/api/v1/management/surveys/lib/utils";
 import {
@@ -37,6 +38,7 @@ import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context
 import { SURVEY_ACTION_FOR_METHOD, canApiKeyReachSurveyResource } from "@/lib/survey/visibility/api-key";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
+import { isJsonObject } from "@/lib/utils/object";
 import { resolveStorageUrlsInObject } from "@/modules/storage/utils";
 
 type TSurveyUpdateBody = Record<string, unknown> & {
@@ -159,6 +161,33 @@ export const DELETE = withV1ApiWrapper({
   targetType: "survey",
 });
 
+/**
+ * Reads the survey update body: 413 over the size cap, 400 for malformed JSON or a body that is not a JSON
+ * object, else the body with `projectOverwrites` accepted as the old name of `workspaceOverwrites`.
+ */
+const parseSurveyUpdateBody = async (
+  req: Request
+): Promise<{ surveyUpdate: TSurveyUpdateBody } | { response: Response }> => {
+  let body: unknown;
+  try {
+    body = await parseJsonBodyWithLimit(req);
+  } catch (error) {
+    if (error instanceof RequestBodyTooLargeError) {
+      return { response: responses.payloadTooLargeResponse("Payload Too Large", { error: error.message }) };
+    }
+
+    logger.error(
+      { error: loggableError(error), url: sanitizeUrlForLogging(req.url) },
+      "Error parsing JSON input"
+    );
+    return { response: responses.badRequestResponse("Malformed JSON input, please check your request body") };
+  }
+
+  if (!isJsonObject(body)) return { response: nonObjectBodyResponse() };
+
+  return { surveyUpdate: normaliseProjectOverwritesToWorkspace(body as TSurveyUpdateBody) };
+};
+
 export const PUT = withV1ApiWrapper({
   handler: async ({
     req,
@@ -192,27 +221,9 @@ export const PUT = withV1ApiWrapper({
         };
       }
 
-      let surveyUpdate: TSurveyUpdateBody;
-      try {
-        surveyUpdate = await parseJsonBodyWithLimit<TSurveyUpdateBody>(req);
-      } catch (error) {
-        if (error instanceof RequestBodyTooLargeError) {
-          return {
-            response: responses.payloadTooLargeResponse("Payload Too Large", { error: error.message }),
-          };
-        }
-
-        logger.error(
-          { error: loggableError(error), url: sanitizeUrlForLogging(req.url) },
-          "Error parsing JSON input"
-        );
-        return {
-          response: responses.badRequestResponse("Malformed JSON input, please check your request body"),
-        };
-      }
-
-      // Backwards compat: accept projectOverwrites as alias for workspaceOverwrites
-      surveyUpdate = normaliseProjectOverwritesToWorkspace(surveyUpdate);
+      const parsed = await parseSurveyUpdateBody(req);
+      if ("response" in parsed) return { response: parsed.response };
+      const surveyUpdate = parsed.surveyUpdate;
 
       const validateResult = validateSurveyInput({ ...surveyUpdate, updateOnly: true });
       if (!validateResult.ok) {

@@ -13,7 +13,8 @@ export type TResolvedClientIds = {
  *
  * Anything but a non-empty string finds nothing, without a query: Prisma reads an object in `where` as a
  * filter (`{ startsWith }`, `{ not }`), so an unchecked value from a request body would match workspaces it
- * does not name (ENG-8286). Callers validate their input first; this guard keeps a new one from reopening it.
+ * does not name (ENG-8286). The v1 and v2 body resolvers validate first; other callers pass path or stored IDs
+ * and rely on this guard.
  */
 export const findWorkspaceByIdOrLegacyEnvId = async (
   id: string

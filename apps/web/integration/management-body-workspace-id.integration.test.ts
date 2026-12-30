@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { POST as uploadV1Storage } from "@/app/api/v1/management/storage/route";
+import { PUT as updateV1Survey } from "@/app/api/v1/management/surveys/[surveyId]/route";
 import { POST as createV1Survey } from "@/app/api/v1/management/surveys/route";
 import { POST as createV1Webhook } from "@/app/api/v1/webhooks/route";
 import { TApiOwner, callRoute, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
@@ -243,6 +244,25 @@ describe("v1 management body workspaceId", () => {
     }
     expect(await prisma.webhook.count()).toBe(0);
     expect(await prisma.survey.count()).toBe(0);
+  });
+
+  test("answers a survey update whose body is not a JSON object with 400 and leaves the survey alone", async () => {
+    const survey = await prisma.survey.create({ data: { name: "Survey", workspaceId: owner.workspaceId } });
+    const path = `/api/v1/management/surveys/${survey.id}`;
+    for (const body of [null, [], "workspace", 1, true]) {
+      const response = await callRoute(updateV1Survey, {
+        method: "PUT",
+        path,
+        apiKey,
+        body,
+        params: { surveyId: survey.id },
+      });
+      expect(response.status, JSON.stringify(body)).toBe(400);
+    }
+    expect(await prisma.survey.findUniqueOrThrow({ where: { id: survey.id } })).toMatchObject({
+      name: "Survey",
+      updatedAt: survey.updatedAt,
+    });
   });
 
   test("still resolves the key's own legacy environment ID", async () => {
