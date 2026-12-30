@@ -37,15 +37,15 @@ const timeOf = ({ createdAt }: TDisplay, latest = Infinity): number => {
  */
 const mergeDisplays = (local: readonly TDisplay[], server: readonly TDisplay[]): TDisplay[] => {
   const latest = Date.now() + 24 * 60 * 60 * 1000;
-  // Local displays are appended as they happen, so each survey's list is oldest first.
+  // Local displays are appended as they happen, so each survey's list ends with its oldest, for `pop`.
   const bySurvey = new Map<string, TDisplay[]>();
-  for (const display of local) {
+  for (const display of [...local].reverse()) {
     if (!bySurvey.get(display.surveyId)?.push(display)) bySurvey.set(display.surveyId, [display]);
   }
   const localOnly = new Set(local);
   // The server lists its newest first.
   const known = [...server].reverse().map((display) => {
-    const seenHere = bySurvey.get(display.surveyId)?.shift();
+    const seenHere = bySurvey.get(display.surveyId)?.pop();
     if (!seenHere) return display;
     localOnly.delete(seenHere);
     return timeOf(seenHere, latest) > timeOf(display) ? seenHere : display;
