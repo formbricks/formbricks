@@ -15,11 +15,12 @@
 // The trace reads specifiers with regular expressions: `from "x"`, `import "x"`, `import("x")`, `require("x")`,
 // bundler wrappers such as `__require("x")` and `module.require("x")`, `require.resolve("x")`,
 // `new URL("./x", import.meta.url)`, and `#x` subpath imports through the manifest's `imports`. It errs toward
-// reading too much: a string that only looks like an import can fail the check, never pass it. A specifier built at runtime is invisible to it, so the parent's own tests (for
-// react-email, the email render suites) are the second line, as ADR 0128 says.
+// reading too much: a string that only looks like an import can fail the check, never pass it, and a relative
+// import it can't resolve fails it too. A specifier built at runtime is invisible to it, so the parent's own
+// tests (for react-email, the email render suites) are the second line, as ADR 0128 says.
 import yaml from "js-yaml";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -84,7 +85,7 @@ export const runtimeEntries = (packageDir) => {
   const manifest = readManifest(packageDir);
   const targets = manifest.exports
     ? exportTargets(manifest.exports)
-    : [manifest.main ?? "index.js", manifest.module].filter(Boolean);
+    : [manifest.main ?? (manifest.module ? undefined : "index.js"), manifest.module].filter(Boolean);
   const wildcard = targets.find((target) => target.includes("*"));
   if (wildcard) throw new Error(`a wildcard export (${wildcard}) the check can't trace`);
   const files = [...new Set(targets)]
@@ -96,13 +97,16 @@ export const runtimeEntries = (packageDir) => {
   return files.map(({ file }) => file);
 };
 
-const resolveRelative = (from, specifier) => {
+/** The file a relative specifier loads. Throws when none exists: code the trace can't reach could import anything. */
+const resolveRelative = (from, specifier, packageDir) => {
   const base = resolve(dirname(from), specifier);
   for (const extension of SOURCE_EXTENSIONS) {
     const candidate = base + extension;
     if (existsSync(candidate) && statSync(candidate).isFile()) return candidate;
   }
-  return null;
+  throw new Error(
+    `a relative import (${specifier} in ${relative(packageDir, from)}) the check can't resolve`
+  );
 };
 
 /** The specifiers a source file names as string literals. */
@@ -113,8 +117,8 @@ const specifiersIn = (source) =>
 
 /**
  * What one specifier in `file` points at: `{ file }` for a file of the package, `{ name }` for another
- * package, or nothing for a Node builtin or an unresolvable path. A `#x` subpath import maps through the
- * manifest's `imports` to either.
+ * package, or nothing for a Node builtin. A `#x` subpath import maps through the manifest's `imports` to
+ * either. A relative path that resolves to no file throws.
  */
 const resolveSpecifier = (specifier, file, packageDir, subpathImports) => {
   if (specifier.startsWith("#")) {
@@ -124,10 +128,7 @@ const resolveSpecifier = (specifier, file, packageDir, subpathImports) => {
         : resolveSpecifier(target, file, packageDir, {})
     );
   }
-  if (specifier.startsWith(".")) {
-    const next = resolveRelative(file, specifier);
-    return next ? [{ file: next }] : [];
-  }
+  if (specifier.startsWith(".")) return [{ file: resolveRelative(file, specifier, packageDir) }];
   return specifier.startsWith("node:") ? [] : [{ name: packageName(specifier) }];
 };
 

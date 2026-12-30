@@ -40,6 +40,9 @@ beforeAll(() => {
       'const member = module.require("member-dep");',
       'const worker = new URL("./worker.mjs", import.meta.url);',
       "const banner = `\n,\n`;",
+      "const note = `copied from `;",
+      'import { swallowed } from "swallowed-dep";',
+      "const end = `end`;",
       "export const render = x;",
     ].join("\n")
   );
@@ -74,6 +77,7 @@ describe("reachablePackages", () => {
       "resolved-dep",
       "runtime-dep",
       "subpath-dep",
+      "swallowed-dep",
       "template-dep",
       "worker-dep",
     ]);
@@ -135,6 +139,24 @@ describe("checkRemovalOverrides", () => {
     expect(checkRemovalOverrides(text, (name: string) => (name === "moved" ? moved : null))).toEqual([
       "moved>x: moved's runtime entry has an entry (./dist/index.mjs) missing from the installed package.",
     ]);
+  });
+
+  test("fails on a relative import it can't resolve", () => {
+    const broken = join(root, "broken");
+    write(join(broken, "package.json"), JSON.stringify({ name: "broken", exports: "./dist/index.mjs" }));
+    write(join(broken, "dist/index.mjs"), 'import "./lib";\n');
+    write(join(broken, "dist/lib/package.json"), JSON.stringify({ main: "main.mjs" }));
+    const text = workspace('  # upstream: https://github.com/o/r/issues/1\n  "broken>x": "-"\n');
+    expect(checkRemovalOverrides(text, (name: string) => (name === "broken" ? broken : null))).toEqual([
+      "broken>x: broken's runtime entry has a relative import (./lib in dist/index.mjs) the check can't resolve.",
+    ]);
+  });
+
+  test("traces a package with only a module entry", () => {
+    const esm = join(root, "esm");
+    write(join(esm, "package.json"), JSON.stringify({ name: "esm", module: "./esm.mjs" }));
+    write(join(esm, "esm.mjs"), 'import "esm-dep";\n');
+    expect([...reachablePackages(esm)]).toEqual(["esm-dep"]);
   });
 
   test("fails when no code entry is left to trace", () => {
