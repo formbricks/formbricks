@@ -201,7 +201,7 @@ overrides:
   axios: 1.22.0
   postcss-selector-parser: 7.1.8
   lodash: 4.18.1
-  node-forge: 1.4.4
+  node-forge: 1.5.0
   mongodb: 7.9.0
   minimatch@10: 11.0.10
   minimatch@9: 11.0.10
@@ -450,8 +450,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/email
       '@formbricks/hub':
-        specifier: 0.14.0
-        version: 0.14.0(zod@4.6.6)
+        specifier: 0.17.0
+        version: 0.17.0(zod@4.6.6)
       '@formbricks/i18n-utils':
         specifier: workspace:*
         version: link:../../packages/i18n-utils
@@ -2994,8 +2994,8 @@ packages:
   '@formatjs/intl-localematcher@0.6.2':
     resolution: {integrity: sha512-XOMO2Hupl0wdd172Y06h6kLpBz6Dv+J4okPLl4LPtzbr8f66WbIoy4ev98EBuZ6ZK4h5ydTN6XneT4QVpD7cdA==}
 
-  '@formbricks/hub@0.14.0':
-    resolution: {integrity: sha512-X1UwB1LDxqzaZWMZzeHaZImdoDCHf9nOvls62wfGpd39jW6LY8JLLOtsFOTeS+PZ8BduM6KdLQwTlJre3sie/Q==}
+  '@formbricks/hub@0.17.0':
+    resolution: {integrity: sha512-TXvTZz/0NHy7EDb7ywKRf+m1uOsBe+F0olvwH4PVMiamsyxaYZ/fhIpr7piAOJa/3tUmhkH+iJFoHtVnema4Pg==}
     engines: {node: '>=22'}
     peerDependencies:
       zod: ^4.0.0
@@ -9424,8 +9424,8 @@ packages:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-gyp-build-optional-packages@5.2.2:
@@ -12802,7 +12802,7 @@ snapshots:
       mongodb: 7.9.0(@aws-sdk/credential-providers@3.1013.0)(socks@2.8.7)
       mssql: 12.7.0
       mysql2: 3.25.0(@types/node@26.6.6)
-      node-forge: 1.4.4
+      node-forge: 1.5.0
       openid-client: 6.8.2
       pg: 8.20.0
       redis: 4.7.1
@@ -13219,7 +13219,7 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
-  '@formbricks/hub@0.14.0(zod@4.6.6)':
+  '@formbricks/hub@0.17.0(zod@4.6.6)':
     optionalDependencies:
       zod: 4.6.6
 
@@ -20040,7 +20040,7 @@ snapshots:
       fetch-blob: 3.2.0
       formdata-polyfill: 4.0.10
 
-  node-forge@1.4.4: {}
+  node-forge@1.5.0: {}
 
   node-gyp-build-optional-packages@5.2.2:
     dependencies:

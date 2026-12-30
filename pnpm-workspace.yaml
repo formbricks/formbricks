@@ -214,8 +214,14 @@ overrides:
   # nor Ed25519, so none of the four is reachable, but the pin keeps the tree clean.
   # ENG-7704 / GHSA-w73w-hhm4-q25p (Dependabot #1028): RSA multi-prime private keys are read as two-prime keys, and
   # signatures leak a factor of the modulus; covers <=1.4.3 and is patched in 1.4.4 (raises the pin from 1.4.3).
+  # ENG-8625-ENG-8631 (Dependabot #1087-#1093): GHSA-8vcw-c7rf-mfwq (SmtpUTF8Mailbox names skip name constraints),
+  # GHSA-9qhm-wq3j-j774 (forge.http ignores subjectAltName), GHSA-4f24-j528-49r3 (signature checked over re-encoded
+  # DER) and GHSA-j9p8-jr9h-jf4f (CA store issuer restrictions not enforced) cover <1.5.0. GHSA-cr65-7wx4-q5vw
+  # (multi-valued RDNs bypass name constraints), GHSA-v27q-xm59-5w47 (names above 0xFF truncated) and
+  # GHSA-q5xr-2c22-5qfr (misplaced "=" in base64) cover <=1.4.5 and are patched in 1.4.6. 1.5.0 is the lowest version
+  # that closes all seven (raises the pin from 1.4.4).
   # load-bearing: @boxyhq/saml-jackson resolves 1.3.3, still vulnerable (GHSA-2328-f5f3-gj25 + GHSA-5m6q-g25r-mvwx).
-  node-forge: 1.4.4
+  node-forge: 1.5.0
   # ENG-7878 / GHSA-qmhq-mh7j-xr7c (CVE-2026-126837, SRV validation) and ENG-7879 / GHSA-77w5-j825-v4qm
   # (CVE-2026-119179, timeoutMS reply mix-up): mongodb <7.8.0 is vulnerable, patched in 7.8.0. Formbricks never
   # creates a MongoClient (Jackson runs on `engine: "sql"`), so neither is reachable; the pin clears the image scanners.
