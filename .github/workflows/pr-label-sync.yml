@@ -7,6 +7,9 @@ name: PR Label Sync
 # Currently configured:
 #   - the checkbox in the "Merge danger" section -> `breaking-change`
 #     Release notes and the self-hoster migration guide are compiled from the PRs carrying it.
+#   - the "adds a production dependency" checkbox in the same section -> `new-dependency`
+#     scripts/check-dependencies.mjs reads the same box: a PR that grows production-dependencies.json
+#     fails "Check PR" until it is ticked.
 #
 # Check PR also runs on title/body edits. Keep writes on the default branch, including
 # for forks. Never check out PR code or consume artifacts from the triggering run.
@@ -97,6 +100,12 @@ jobs:
                 // Prefix, not exact: an author who appends a clause ("… (see the table)") still gets a
                 // working label, while "I read the list above" still does not match.
                 isActive: checkboxFor(/^this pr contains breaking changes/i),
+              },
+              {
+                headings: ["Merge danger"],
+                label: "new-dependency",
+                // Same text scripts/check-dependencies.mjs matches, so the label and the check agree.
+                isActive: checkboxFor(/^this pr adds a production dependency/i),
               },
             ];
 

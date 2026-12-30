@@ -1,0 +1,178 @@
+#!/usr/bin/env node
+// Keeps production dependencies a deliberate choice. Every direct production dependency of a workspace
+// package must be listed in production-dependencies.json with a one-line reason, and every listed entry
+// must still be in its manifest, so the list only shrinks unless someone grows it on purpose.
+//
+//   node scripts/check-dependencies.mjs        Runs in `pnpm lint`: compares the manifests with the list
+//                                              and prints the production package totals.
+//   node scripts/check-dependencies.mjs --pr   Runs on pull requests (semantic-pull-requests.yml): fails
+//                                              when the list gains an entry and the PR body does not tick
+//                                              "This PR adds a production dependency". Reads BASE_SHA and
+//                                              PR_BODY from the environment.
+import { execFileSync, spawnSync } from "node:child_process";
+import { globSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const ALLOWLIST_FILE = "production-dependencies.json";
+
+// Lint and format presets: their dependencies only run in development tooling.
+const IGNORED_PACKAGE = /^packages\/config-/;
+const PRODUCTION_SECTIONS = ["dependencies", "optionalDependencies"];
+
+/**
+ * Maps each workspace package directory to the names of its direct production dependencies. Workspace
+ * links are ours, not external dependencies, so they are left out.
+ */
+export const collectProductionDependencies = (manifests) => {
+  const result = new Map();
+  for (const { dir, manifest } of manifests) {
+    if (IGNORED_PACKAGE.test(dir)) continue;
+    const names = new Set();
+    for (const section of PRODUCTION_SECTIONS) {
+      for (const [name, version] of Object.entries(manifest[section] ?? {})) {
+        if (!String(version).startsWith("workspace:")) names.add(name);
+      }
+    }
+    if (names.size > 0) result.set(dir, names);
+  }
+  return result;
+};
+
+/** Lists every way the manifests and the allowlist disagree, as messages naming the package and dependency. */
+export const checkAllowlist = (productionDependencies, allowlist) => {
+  const listed = allowlist.packages ?? {};
+  const violations = [];
+  for (const [dir, names] of productionDependencies) {
+    for (const name of names) {
+      const reason = listed[dir]?.[name];
+      if (reason === undefined) {
+        violations.push(`${dir}: "${name}" is a production dependency but is not in ${ALLOWLIST_FILE}.`);
+      } else if (typeof reason !== "string" || reason.trim() === "") {
+        violations.push(`${dir}: "${name}" needs a one-line reason in ${ALLOWLIST_FILE}.`);
+      }
+    }
+  }
+  for (const [dir, entries] of Object.entries(listed)) {
+    for (const name of Object.keys(entries)) {
+      if (!productionDependencies.get(dir)?.has(name)) {
+        violations.push(
+          `${dir}: "${name}" is in ${ALLOWLIST_FILE} but is no longer a production dependency. Remove the entry.`
+        );
+      }
+    }
+  }
+  return violations;
+};
+
+/** Entries ("<dir>: <name>") present in the head allowlist and absent from the base one. */
+export const findAddedEntries = (baseAllowlist, headAllowlist) => {
+  const base = baseAllowlist.packages ?? {};
+  return Object.entries(headAllowlist.packages ?? {}).flatMap(([dir, entries]) =>
+    Object.keys(entries)
+      .filter((name) => base[dir]?.[name] === undefined)
+      .map((name) => `${dir}: ${name}`)
+  );
+};
+
+const CHECKBOX_LINE = /^[ \t]*[-*+][ \t]+\[([ xX])\][ \t]*(.*)$/gm;
+const NEW_DEPENDENCY_DECLARATION = /^this pr adds a production dependency/i;
+
+/**
+ * Whether the PR body ticks "This PR adds a production dependency". Matches the checkbox by its text,
+ * the way .github/workflows/pr-label-sync.yml does, so the `new-dependency` label and this check agree.
+ * HTML comments are template guidance, never an answer.
+ */
+export const isNewDependencyBoxTicked = (body) => {
+  const visible = (body ?? "").replace(/<!--[\s\S]*?-->/g, "");
+  return [...visible.matchAll(CHECKBOX_LINE)].some(
+    ([, mark, text]) =>
+      mark.toLowerCase() === "x" && NEW_DEPENDENCY_DECLARATION.test(text.replace(/[*_`]/g, "").trim())
+  );
+};
+
+/** The pull-request rule: a grown allowlist needs the ticked box. Returns the messages to fail with. */
+export const checkPullRequest = ({ baseAllowlist, headAllowlist, body }) => {
+  const added = findAddedEntries(baseAllowlist, headAllowlist);
+  if (added.length === 0 || isNewDependencyBoxTicked(body)) return [];
+  return [
+    `This PR adds production dependencies to ${ALLOWLIST_FILE}: ${added.join(", ")}.`,
+    'Tick "This PR adds a production dependency" under "Merge danger" in the PR body, and say on its "Why:" line what each one does that our existing dependencies or Node cannot.',
+  ];
+};
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+/** The `packages:` globs of pnpm-workspace.yaml, read without a YAML parser so the check needs no install. */
+const readWorkspaceGlobs = () => {
+  const workspace = readFileSync(join(repoRoot, "pnpm-workspace.yaml"), "utf8");
+  const block = /^packages:\n((?:[ \t]+-.*\n)+)/m.exec(workspace)?.[1] ?? "";
+  return [...block.matchAll(/-\s*["']?([^"'\n]+)["']?/g)].map(([, glob]) => glob.trim());
+};
+
+const readManifests = () =>
+  [".", ...readWorkspaceGlobs().flatMap((pattern) => globSync(pattern, { cwd: repoRoot }))].flatMap((dir) => {
+    try {
+      return [{ dir, manifest: JSON.parse(readFileSync(join(repoRoot, dir, "package.json"), "utf8")) }];
+    } catch (error) {
+      if (error.code === "ENOENT" || error.code === "ENOTDIR") return [];
+      throw error;
+    }
+  });
+
+/** Production package names and components from pnpm's SBOM, or null when pnpm cannot produce one. */
+const readSbomTotals = () => {
+  const run = spawnSync("pnpm", ["sbom", "--prod", "--lockfile-only", "--sbom-format", "cyclonedx"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    maxBuffer: 256 * 1024 * 1024,
+  });
+  if (run.status !== 0) return null;
+  const components = JSON.parse(run.stdout).components ?? [];
+  const names = new Set(components.map(({ group, name }) => (group ? `${group}/${name}` : name)));
+  return { names: names.size, components: components.length };
+};
+
+const fail = (messages) => {
+  for (const message of messages) console.error(message);
+  process.exit(1);
+};
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const headAllowlist = JSON.parse(readFileSync(join(repoRoot, ALLOWLIST_FILE), "utf8"));
+
+  if (process.argv.includes("--pr")) {
+    const baseSha = process.env.BASE_SHA ?? "";
+    if (!/^[0-9a-f]{40}$/.test(baseSha)) fail([`BASE_SHA must be a commit SHA, got "${baseSha}".`]);
+    let baseAllowlist;
+    try {
+      baseAllowlist = JSON.parse(
+        execFileSync("git", ["show", `${baseSha}:${ALLOWLIST_FILE}`], {
+          cwd: repoRoot,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+        })
+      );
+    } catch {
+      console.log(`${ALLOWLIST_FILE} does not exist at ${baseSha}; nothing to compare yet.`);
+      process.exit(0);
+    }
+    const violations = checkPullRequest({ baseAllowlist, headAllowlist, body: process.env.PR_BODY });
+    if (violations.length > 0) fail(violations);
+    process.exit(0);
+  }
+
+  const violations = checkAllowlist(collectProductionDependencies(readManifests()), headAllowlist);
+  if (violations.length > 0) {
+    fail([
+      ...violations,
+      `A new production dependency needs an entry with a one-line reason in ${ALLOWLIST_FILE} and the ticked "This PR adds a production dependency" box in the PR body.`,
+    ]);
+  }
+  const totals = readSbomTotals();
+  console.log(
+    totals
+      ? `Production packages: ${totals.names} names, ${totals.components} components (pnpm sbom --prod).`
+      : "Production package totals unavailable: `pnpm sbom` failed."
+  );
+}

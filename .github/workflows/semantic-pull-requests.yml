@@ -44,3 +44,74 @@ jobs:
             ci
             revert
             ossgg
+
+  # Runs here, not in Lint, because this workflow re-runs when the PR body is edited: ticking the box
+  # turns the check green without a new push.
+  production-dependencies:
+    name: Production dependencies
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
+        with:
+          egress-policy: audit
+
+      # The merge commit and both parents: HEAD^1 is the base it merged with, HEAD^2 the PR head
+      # the dependency diff reads.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Setup Node.js (version from .nvmrc)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".nvmrc"
+
+      # Fails when production-dependencies.json gains an entry and the PR body does not tick
+      # "This PR adds a production dependency". The body goes through the environment, never into
+      # the script text.
+      - name: New production dependencies are declared
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_SHA="$(git rev-parse HEAD^1)"
+          export BASE_SHA
+          node scripts/check-dependencies.mjs --pr
+
+      # The diff reads the base lockfile at the event's base SHA, which can be older than HEAD^1.
+      - name: Fetch the base commit for the dependency diff
+        env:
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "${EVENT_BASE_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid base SHA: ${EVENT_BASE_SHA}"
+            exit 1
+          fi
+          git cat-file -e "${EVENT_BASE_SHA}^{commit}" 2>/dev/null ||
+            git fetch --no-tags --depth=1 origin "${EVENT_BASE_SHA}"
+
+      # Reports what the PR adds to the production install: package count, size, new duplicates,
+      # install scripts. Warn-only: it never fails the job. Artifact mode needs no write token, so it
+      # also works for fork PRs; the report goes to the job summary rather than a PR comment, because
+      # posting one would need a workflow_run consumer of this run's artifact.
+      - name: Production dependency diff
+        id: dependency-diff
+        continue-on-error: true
+        uses: e18e/action-dependency-diff@9a7f09f5f2993256322e0db17ee4c8d9339dab77 # v1.7.1
+        with:
+          mode: artifact
+          exclude-dev-dependencies: "true"
+
+      - name: Publish the dependency diff
+        if: steps.dependency-diff.outputs.artifact-path != ''
+        env:
+          ARTIFACT_PATH: ${{ steps.dependency-diff.outputs.artifact-path }}
+        run: node -e 'console.log(JSON.parse(require("node:fs").readFileSync(process.env.ARTIFACT_PATH, "utf8")).body)' >> "${GITHUB_STEP_SUMMARY}"

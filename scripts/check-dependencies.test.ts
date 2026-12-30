@@ -1,0 +1,136 @@
+import { describe, expect, test } from "vitest";
+import {
+  checkAllowlist,
+  checkPullRequest,
+  collectProductionDependencies,
+  isNewDependencyBoxTicked,
+} from "./check-dependencies.mjs";
+
+const manifests = [
+  {
+    dir: "apps/web",
+    manifest: {
+      dependencies: { next: "16.0.0", "@formbricks/logger": "workspace:*" },
+      optionalDependencies: { sharp: "0.34.0" },
+      devDependencies: { vitest: "4.0.0" },
+      peerDependencies: { react: "19.0.0" },
+    },
+  },
+  { dir: "packages/logger", manifest: { dependencies: { pino: "10.0.0" } } },
+  { dir: "packages/config-oxlint", manifest: { dependencies: { oxlint: "1.0.0" } } },
+  { dir: "packages/types", manifest: { devDependencies: { zod: "4.0.0" } } },
+];
+
+const allowlist = {
+  packages: {
+    "apps/web": { next: "The app framework", sharp: "Resizes uploaded images" },
+    "packages/logger": { pino: "Structured server logs" },
+  },
+};
+
+const tickedBody = `## Merge danger
+
+- [ ] This PR contains breaking changes
+- [x] This PR adds a production dependency
+
+Why: sharp resizes uploads; nothing we ship does that.`;
+
+describe("collectProductionDependencies", () => {
+  test("takes dependencies and optionalDependencies, skipping workspace links, dev and peer entries", () => {
+    expect(collectProductionDependencies(manifests)).toEqual(
+      new Map([
+        ["apps/web", new Set(["next", "sharp"])],
+        ["packages/logger", new Set(["pino"])],
+      ])
+    );
+  });
+
+  test("ignores the lint and format presets", () => {
+    expect(collectProductionDependencies(manifests).has("packages/config-oxlint")).toBe(false);
+  });
+});
+
+describe("checkAllowlist", () => {
+  const production = collectProductionDependencies(manifests);
+
+  test("passes when every production dependency is listed with a reason", () => {
+    expect(checkAllowlist(production, allowlist)).toEqual([]);
+  });
+
+  test("fails on a production dependency missing from the list", () => {
+    const { sharp: _sharp, ...web } = allowlist.packages["apps/web"];
+    const violations = checkAllowlist(production, { packages: { ...allowlist.packages, "apps/web": web } });
+    expect(violations).toHaveLength(1);
+    expect(violations[0]).toContain('apps/web: "sharp" is a production dependency but is not in');
+  });
+
+  test("fails on an entry whose dependency is gone", () => {
+    const violations = checkAllowlist(production, {
+      packages: { ...allowlist.packages, "packages/logger": { pino: "Logs", "pino-pretty": "Pretty logs" } },
+    });
+    expect(violations).toEqual([
+      expect.stringContaining(
+        'packages/logger: "pino-pretty" is in production-dependencies.json but is no longer'
+      ),
+    ]);
+  });
+
+  test("fails on an entry for a dev dependency", () => {
+    const violations = checkAllowlist(production, {
+      packages: { ...allowlist.packages, "packages/types": { zod: "Schemas" } },
+    });
+    expect(violations).toEqual([expect.stringContaining('packages/types: "zod" is in')]);
+  });
+
+  test("fails on an empty reason", () => {
+    const violations = checkAllowlist(production, {
+      packages: { ...allowlist.packages, "packages/logger": { pino: "  " } },
+    });
+    expect(violations).toEqual([expect.stringContaining('packages/logger: "pino" needs a one-line reason')]);
+  });
+});
+
+describe("isNewDependencyBoxTicked", () => {
+  test("reads the ticked box", () => {
+    expect(isNewDependencyBoxTicked(tickedBody)).toBe(true);
+  });
+
+  test("reads an unticked box, an absent box and an empty body as not ticked", () => {
+    expect(isNewDependencyBoxTicked(tickedBody.replace("[x] This PR adds", "[ ] This PR adds"))).toBe(false);
+    expect(isNewDependencyBoxTicked("- [x] This PR contains breaking changes")).toBe(false);
+    expect(isNewDependencyBoxTicked(undefined)).toBe(false);
+  });
+
+  test("ignores a ticked example inside an HTML comment", () => {
+    expect(isNewDependencyBoxTicked("<!-- - [x] This PR adds a production dependency -->")).toBe(false);
+  });
+
+  test("accepts an uppercase mark, markdown emphasis and an appended clause", () => {
+    expect(isNewDependencyBoxTicked("* [X] **This PR adds a production dependency** (sharp)")).toBe(true);
+  });
+});
+
+describe("checkPullRequest", () => {
+  const grown = {
+    packages: {
+      ...allowlist.packages,
+      "packages/logger": { pino: "Logs", "pino-roll": "Rotates log files" },
+    },
+  };
+
+  test("fails when the list gains an entry without the ticked box", () => {
+    const violations = checkPullRequest({ baseAllowlist: allowlist, headAllowlist: grown, body: "" });
+    expect(violations[0]).toContain("packages/logger: pino-roll");
+  });
+
+  test("passes when the list gains an entry and the box is ticked", () => {
+    expect(checkPullRequest({ baseAllowlist: allowlist, headAllowlist: grown, body: tickedBody })).toEqual(
+      []
+    );
+  });
+
+  test("passes without the box when entries are only removed or reworded", () => {
+    const shrunk = { packages: { "apps/web": { next: "Renders the app" } } };
+    expect(checkPullRequest({ baseAllowlist: allowlist, headAllowlist: shrunk, body: "" })).toEqual([]);
+  });
+});
