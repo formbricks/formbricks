@@ -10,10 +10,31 @@ import {
   user,
 } from "../__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
+import jsQR from "jsqr";
+import sharp from "sharp";
 import { describe, expect, test } from "vitest";
+
+/** Rasterizes the image a data URL carries and reads the QR code in it, as a phone camera would. */
+const decodeQrDataUrl = async (dataUrl: string): Promise<string | undefined> => {
+  const image = Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
+  const { data, info } = await sharp(image)
+    .resize({ width: 400, kernel: "nearest" })
+    .flatten({ background: "#ffffff" })
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return jsQR(new Uint8ClampedArray(data), info.width, info.height)?.data;
+};
 
 /** `POST /api/internal/users/me/two-factor/enrollment`. */
 describe("POST /api/internal/users/me/two-factor/enrollment", () => {
+  test("the QR code decodes to the same otpauth:// URI", async () => {
+    const response = await enroll({ password: "Correct-horse-1" });
+
+    const { data } = await response.json();
+    expect(await decodeQrDataUrl(data.qrCodeDataUrl)).toBe(TOTP_URI);
+  });
+
   test("starts a setup and answers 201 with the URI, a QR code and the key, but no backup codes", async () => {
     const response = await enroll({ password: "Correct-horse-1" });
 
