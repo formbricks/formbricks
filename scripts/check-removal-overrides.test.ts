@@ -37,10 +37,14 @@ beforeAll(() => {
       "const lazy = import(`template-dep`);",
       'import "#internal";',
       'import "#dep";',
+      'const member = module.require("member-dep");',
+      'const worker = new URL("./worker.mjs", import.meta.url);',
+      "const banner = `\n,\n`;",
       "export const render = x;",
     ].join("\n")
   );
   write(join(parent, "dist/internal.mjs"), 'import "internal-dep";\n');
+  write(join(parent, "dist/worker.mjs"), 'import "worker-dep";\n');
   write(join(parent, "dist/index.cjs"), 'const s = require("@scope/runtime-cjs");\nmodule.exports = s;\n');
   write(join(parent, "dist/cli.mjs"), 'import "cli-dep";\nimport "./render.mjs";\n');
 });
@@ -66,10 +70,12 @@ describe("reachablePackages", () => {
       "@scope/runtime-cjs",
       "bundled-dep",
       "internal-dep",
+      "member-dep",
       "resolved-dep",
       "runtime-dep",
       "subpath-dep",
       "template-dep",
+      "worker-dep",
     ]);
   });
 });
@@ -119,6 +125,25 @@ describe("checkRemovalOverrides", () => {
     const text = workspace('  # upstream: https://github.com/o/r/issues/1\n  "wild>x": "-"\n');
     expect(checkRemovalOverrides(text, (name: string) => (name === "wild" ? wild : null))).toEqual([
       "wild>x: wild's runtime entry has a wildcard export (./dist/*.mjs) the check can't trace.",
+    ]);
+  });
+
+  test("fails when an entry is missing from the installed package", () => {
+    const moved = join(root, "moved");
+    write(join(moved, "package.json"), JSON.stringify({ name: "moved", exports: "./dist/index.mjs" }));
+    const text = workspace('  # upstream: https://github.com/o/r/issues/1\n  "moved>x": "-"\n');
+    expect(checkRemovalOverrides(text, (name: string) => (name === "moved" ? moved : null))).toEqual([
+      "moved>x: moved's runtime entry has an entry (./dist/index.mjs) missing from the installed package.",
+    ]);
+  });
+
+  test("fails when no code entry is left to trace", () => {
+    const data = join(root, "data");
+    write(join(data, "package.json"), JSON.stringify({ name: "data", exports: "./data.json" }));
+    write(join(data, "data.json"), "{}");
+    const text = workspace('  # upstream: https://github.com/o/r/issues/1\n  "data>x": "-"\n');
+    expect(checkRemovalOverrides(text, (name: string) => (name === "data" ? data : null))).toEqual([
+      "data>x: data's runtime entry has no code entry the check can trace.",
     ]);
   });
 

@@ -14,7 +14,7 @@
     ]
   },
   "scripts": {
-    "dev": "./scripts/preview.sh",
+    "preview": "./scripts/preview.sh",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",

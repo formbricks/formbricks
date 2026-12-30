@@ -32,13 +32,14 @@ Two consequences worth remembering when editing this package:
 
 ### Preview Server
 
-Run the React Email preview server:
+Run the React Email preview server from the repository root:
 
 ```bash
-pnpm dev
+pnpm --filter @formbricks/email preview
 ```
 
-Visit `localhost:3456` to preview all email templates with mock data.
+Visit `localhost:3456` to preview all email templates with mock data. The root `pnpm dev` doesn't start it: the
+preview CLI runs from a `pnpm dlx` download (see `scripts/preview.sh`), so it starts only when asked.
 
 ### Styling
 

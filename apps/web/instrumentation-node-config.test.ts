@@ -86,6 +86,14 @@ describe("selectNodeInstrumentations", () => {
     ]);
   });
 
+  test("treats inherited object keys as names it does not bundle", () => {
+    const warn = vi.fn<(message: string) => void>();
+    expect(
+      selectNodeInstrumentations({ OTEL_NODE_ENABLED_INSTRUMENTATIONS: "toString,constructor" }, warn)
+    ).toEqual(["runtime-node"]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("names toString, constructor, which"));
+  });
+
   test("ignores empty items, such as a trailing comma", () => {
     const warn = vi.fn();
     expect(selectNodeInstrumentations({ OTEL_NODE_ENABLED_INSTRUMENTATIONS: "http," }, warn)).toEqual([

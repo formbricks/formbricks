@@ -40,8 +40,8 @@ export const pinoInstrumentationConfig: PinoInstrumentationConfig = {
  * `OTEL_NODE_DISABLED_INSTRUMENTATIONS` use (`@opentelemetry/instrumentation-<name>`). They cover the
  * libraries our request paths use; Prisma has its own instrumentation, and pg, fs, dns and net stay off as
  * before. The auto-instrumentations bundle also loaded generic-pool (pool acquires inside @redis/client) and
- * the drivers jackson never loads with Postgres (mysql2, mongodb, tedious); those are dropped (ENG-8653). `alwaysOn` ignores both settings, as `enabled: true` did with
- * @opentelemetry/auto-instrumentations-node.
+ * the drivers jackson never loads with Postgres (mysql2, mongodb, tedious); those are dropped (ENG-8653).
+ * `alwaysOn` ignores both settings, as `enabled: true` did with @opentelemetry/auto-instrumentations-node.
  */
 const BUNDLED_INSTRUMENTATIONS: Record<string, { create: () => Instrumentation; alwaysOn?: boolean }> = {
   http: { create: () => new HttpInstrumentation(httpInstrumentationConfig) },
@@ -81,10 +81,12 @@ export const selectNodeInstrumentations = (
     ["OTEL_NODE_ENABLED_INSTRUMENTATIONS", enabled ?? []],
     ["OTEL_NODE_DISABLED_INSTRUMENTATIONS", disabled],
   ] as const) {
-    const unbundled = names.filter((name) => !BUNDLED_INSTRUMENTATIONS[name]);
+    // Own keys only: `toString` or `constructor` is not an instrumentation.
+    const unbundled = names.filter((name) => !Object.hasOwn(BUNDLED_INSTRUMENTATIONS, name));
     if (unbundled.length > 0) {
       warn(
-        `${setting} names ${unbundled.join(", ")}, which Formbricks does not bundle; ignored. Bundled: ${BUNDLED_INSTRUMENTATION_NAMES.join(", ")}.`
+        `${setting} names ${unbundled.join(", ")}, which Formbricks does not bundle; ignored. ` +
+          `Bundled: ${BUNDLED_INSTRUMENTATION_NAMES.join(", ")}.`
       );
     }
   }

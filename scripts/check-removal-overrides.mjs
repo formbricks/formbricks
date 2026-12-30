@@ -13,8 +13,9 @@
 //   - a parent whose runtime entry has a wildcard export, which the trace can't enumerate.
 //
 // The trace reads specifiers with regular expressions: `from "x"`, `import "x"`, `import("x")`, `require("x")`,
-// bundler wrappers such as `__require("x")`, `require.resolve("x")`, and `#x` subpath imports through the
-// manifest's `imports`. A specifier built at runtime is invisible to it, so the parent's own tests (for
+// bundler wrappers such as `__require("x")` and `module.require("x")`, `require.resolve("x")`,
+// `new URL("./x", import.meta.url)`, and `#x` subpath imports through the manifest's `imports`. It errs toward
+// reading too much: a string that only looks like an import can fail the check, never pass it. A specifier built at runtime is invisible to it, so the parent's own tests (for
 // react-email, the email render suites) are the second line, as ADR 0128 says.
 import yaml from "js-yaml";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -30,14 +31,16 @@ export const UNSCOPED_EXEMPT = new Set([
   "sqlite3",
 ]);
 
-// A string literal in quotes, or in backticks without interpolation.
-const LITERAL = String.raw`(?:"([^"]+)"|'([^']+)'|\x60([^\x60$]+)\x60)`;
+// A one-line string literal in quotes, or in backticks without interpolation.
+const LITERAL = String.raw`(?:"([^"\n]+)"|'([^'\n]+)'|\x60([^\x60$\n]+)\x60)`;
 const SPECIFIER_PATTERNS = [
   String.raw`\bfrom\s*${LITERAL}`,
   String.raw`\bimport\s*${LITERAL}`,
   String.raw`\bimport\(\s*${LITERAL}\s*\)`,
-  // `require`, bundler wrappers ending in it (`__require`), and `require.resolve`.
-  String.raw`(?:^|[^\w$.])\w*require(?:\.resolve)?\(\s*${LITERAL}\s*\)`,
+  // `require`, bundler wrappers ending in it (`__require`, `module.require`), and `require.resolve`.
+  String.raw`(?:^|[^\w$])\w*require(?:\.resolve)?\(\s*${LITERAL}\s*\)`,
+  // A file the module loads by URL, such as a worker or a chunk.
+  String.raw`\bnew\s+URL\(\s*${LITERAL}\s*,\s*import\.meta\.url\s*\)`,
 ].map((pattern) => new RegExp(pattern, "gm"));
 const SOURCE_EXTENSIONS = ["", ".mjs", ".js", ".cjs", "/index.mjs", "/index.js", "/index.cjs"];
 
@@ -72,8 +75,10 @@ const exportTargets = (value) => {
 const readManifest = (packageDir) => JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
 
 /**
- * The runtime entry files of an installed package: its exports, main and module, never its bin. Throws on a
- * wildcard export, which can't be enumerated without guessing what the parent loads through it.
+ * The runtime entry files of an installed package: its exports, main and module, never its bin. Throws when
+ * the entry can't be traced in full, so the check fails closed: on a wildcard export, which can't be
+ * enumerated without guessing what the parent loads through it; on a target missing from disk, which means
+ * the package changed shape; and when no code entry is left to trace.
  */
 export const runtimeEntries = (packageDir) => {
   const manifest = readManifest(packageDir);
@@ -82,10 +87,13 @@ export const runtimeEntries = (packageDir) => {
     : [manifest.main ?? "index.js", manifest.module].filter(Boolean);
   const wildcard = targets.find((target) => target.includes("*"));
   if (wildcard) throw new Error(`a wildcard export (${wildcard}) the check can't trace`);
-  return [...new Set(targets)]
+  const files = [...new Set(targets)]
     .filter((target) => !target.endsWith(".json"))
-    .map((target) => join(packageDir, target))
-    .filter((file) => existsSync(file));
+    .map((target) => ({ target, file: join(packageDir, target) }));
+  const missing = files.find(({ file }) => !existsSync(file));
+  if (missing) throw new Error(`an entry (${missing.target}) missing from the installed package`);
+  if (files.length === 0) throw new Error("no code entry the check can trace");
+  return files.map(({ file }) => file);
 };
 
 const resolveRelative = (from, specifier) => {
@@ -206,7 +214,8 @@ export const checkRemovalOverrides = (workspaceText, packageDir) => {
       return UNSCOPED_EXEMPT.has(child)
         ? []
         : [
-            `${key}: an unscoped removal drops ${child} for every consumer. Scope it to the parent that doesn't load it ("parent>${child}").`,
+            `${key}: an unscoped removal drops ${child} for every consumer. ` +
+              `Scope it to the parent that doesn't load it ("parent>${child}").`,
           ];
     });
 };

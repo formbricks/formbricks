@@ -179,7 +179,7 @@ overrides:
   # react-email ships its preview CLI (`email dev`, `email build`) in the package we use to render. Its runtime
   # entry (`render` and the components, dist/index.{mjs,cjs}) reaches only @react-email/render, css-tree, marked,
   # prismjs and tailwindcss; every name below is CLI-only (socket.io brought engine.io, ENG-7821). The email
-  # package's `dev` script runs the CLI through `pnpm dlx` instead. ADR 0128; `pnpm removal-overrides:check` fails
+  # package's `preview` script runs the CLI through `pnpm dlx` instead. ADR 0128; `pnpm removal-overrides:check` fails
   # if react-email's runtime entry starts reaching one of them.
   # upstream: https://github.com/resend/react-email/issues/4090
   "react-email>@babel/parser": "-"
@@ -309,7 +309,8 @@ overrides:
   # ENG-1111 / GHSA-58qx-3vcg-4xpx: ws is patched in 8.20.1+. GHSA-96hv-2xvq-fx4p raises that to 8.21.0.
   # GHSA-37g9-w4hg-h9qr (CVE-2026-140009): unbounded automatic pong responses exhaust memory; patched in
   # 8.23.0. Not exercised at runtime: only storybook and happy-dom (tests) reach ws; no production process
-  # opens a WebSocket. react-email's socket.io chain is removed above (ENG-8653).
+  # opens a WebSocket. react-email's socket.io chain is removed above (ENG-8653); the email preview gets it from
+  # `pnpm dlx`, outside these overrides, where socket.io's own ranges resolve a patched ws.
   # load-bearing: storybook declares ^8.21.1 and happy-dom ^8.21.0, both of which accept vulnerable 8.21/8.22.
   # No ws 7 is left in the tree: its only consumer was @redocly/cli 1.x (ENG-7822).
   ws@8: 8.23.0
