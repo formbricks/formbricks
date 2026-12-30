@@ -1,5 +1,6 @@
 import {
   fieldId,
+  otherPrismaError,
   recordNotFound,
   resolveVisibleSurveyWhere,
   sharedRow,
@@ -124,11 +125,10 @@ describe("createSharedEmbeddedData", () => {
   });
 
   test("rethrows a prisma error that is not the key conflict", async () => {
-    vi.mocked(prisma.embeddedData.create).mockRejectedValue(
-      Object.assign(new Error("boom"), { code: "P2003" })
-    );
+    const failure = otherPrismaError();
+    vi.mocked(prisma.embeddedData.create).mockRejectedValue(failure);
 
-    await expect(createSharedEmbeddedData(workspaceId, createInput)).rejects.toThrow("boom");
+    await expect(createSharedEmbeddedData(workspaceId, createInput)).rejects.toBe(failure);
   });
 });
 
@@ -151,14 +151,15 @@ describe("updateSharedEmbeddedData", () => {
   });
 
   test("a field deleted during the edit is not found, and any other error passes through", async () => {
+    const failure = otherPrismaError();
     const edit = () =>
       updateSharedEmbeddedData(fieldId, workspaceId, { name: "Tier" }, { resolveVisibleSurveyWhere });
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
     vi.mocked(prisma.embeddedData.update).mockRejectedValueOnce(recordNotFound());
     await expect(edit()).rejects.toThrow(ResourceNotFoundError);
 
-    vi.mocked(prisma.embeddedData.update).mockRejectedValueOnce(new Error("connection lost"));
-    await expect(edit()).rejects.toThrow("connection lost");
+    vi.mocked(prisma.embeddedData.update).mockRejectedValueOnce(failure);
+    await expect(edit()).rejects.toBe(failure);
   });
 
   test("keeps a stored key that has since become reserved, so the field stays editable", async () => {
@@ -286,13 +287,14 @@ describe("deleteSharedEmbeddedData", () => {
   });
 
   test("a field someone else just deleted is not found, and any other error passes through", async () => {
+    const failure = otherPrismaError();
     const remove = () => deleteSharedEmbeddedData(fieldId, workspaceId, resolveVisibleSurveyWhere);
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
     vi.mocked(prisma.embeddedData.delete).mockRejectedValueOnce(recordNotFound());
     await expect(remove()).rejects.toThrow(ResourceNotFoundError);
 
-    vi.mocked(prisma.embeddedData.delete).mockRejectedValueOnce(new Error("connection lost"));
-    await expect(remove()).rejects.toThrow("connection lost");
+    vi.mocked(prisma.embeddedData.delete).mockRejectedValueOnce(failure);
+    await expect(remove()).rejects.toBe(failure);
   });
 
   test("refuses while a survey links it, and says which", async () => {

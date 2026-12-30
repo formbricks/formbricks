@@ -55,6 +55,8 @@ export const resolveVisibleSurveyWhere = vi.fn<() => Promise<typeof visibleSurve
 const prismaError = (code: PrismaErrorType) =>
   new Prisma.PrismaClientKnownRequestError("Prisma refused the write", { code, clientVersion: "test" });
 export const uniqueViolation = () => prismaError(PrismaErrorType.UniqueConstraintViolation);
+/** A Prisma error the library has no answer of its own for. */
+export const otherPrismaError = () => prismaError(PrismaErrorType.ForeignKeyConstraintViolation);
 export const recordNotFound = () => prismaError(PrismaErrorType.RecordNotFound);
 
 beforeEach(() => {

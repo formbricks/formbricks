@@ -1,4 +1,4 @@
-import { sharedRow, uniqueViolation, workspaceId } from "./__mocks__/library-setup";
+import { otherPrismaError, sharedRow, uniqueViolation, workspaceId } from "./__mocks__/library-setup";
 import { describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { EMBEDDED_DATA_LIBRARY_MAX_FIELDS } from "../limits";
@@ -139,9 +139,10 @@ describe("bulkCreateSharedEmbeddedData", () => {
 
   test("any other database error passes through", async () => {
     vi.mocked(prisma.embeddedData.findMany).mockResolvedValue([]);
-    vi.mocked(prisma.embeddedData.createManyAndReturn).mockRejectedValue(new Error("connection lost"));
+    const failure = otherPrismaError();
+    vi.mocked(prisma.embeddedData.createManyAndReturn).mockRejectedValue(failure);
 
-    await expect(bulkCreateSharedEmbeddedData(workspaceId, [field("a")])).rejects.toThrow("connection lost");
+    await expect(bulkCreateSharedEmbeddedData(workspaceId, [field("a")])).rejects.toBe(failure);
   });
 
   test("a row the database doesn't return is an error, not a silent gap", async () => {
