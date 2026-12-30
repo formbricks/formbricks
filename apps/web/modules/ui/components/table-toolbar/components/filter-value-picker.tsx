@@ -20,10 +20,10 @@ import { getFilterValuesQuery } from "../lib/filter-values-query";
 import {
   type TMovedHighlight,
   type TTypedItem,
-  highlightCandidates,
   highlightedItem,
   isFreshList,
   optionItemValue,
+  pickerRows,
 } from "../lib/picker-highlight";
 import type { TFilterOption, TFilterProperty } from "../lib/types";
 
@@ -62,18 +62,6 @@ const listedOptions = (
   const lowered = needle.toLowerCase();
   return (property.options ?? []).filter((option) => option.label.toLowerCase().includes(lowered));
 };
-
-/** The listed values, after every picked one the search did not return, so each can still be unticked. */
-const withPickedFirst = (
-  picked: readonly string[],
-  listed: readonly TFilterOption[],
-  labelOf: (value: string) => string
-): TFilterOption[] => [
-  ...picked
-    .filter((value) => !listed.some((option) => option.value === value))
-    .map((value) => ({ value, label: labelOf(value) })),
-  ...listed,
-];
 
 /**
  * Whether what is typed can be taken as a value of its own: the property takes free values (not an enum),
@@ -164,22 +152,25 @@ export const FilterValuePicker = ({
   const lookedUp = useLabelledProperty(property, selected).valueLabels;
   const labelOf = (value: string) =>
     labelFor(value, { fixed: staticOptions, picked: pickedLabels, listed, lookedUp });
-  const shown = selection.multiple ? withPickedFirst(selected, listed, labelOf) : listed;
+  const { shown, candidates } = pickerRows({
+    listed,
+    selected,
+    multiple: Boolean(selection.multiple),
+    labelOf,
+    isUnavailable: (value) => isUnavailableValue(available, value, selected),
+    fresh: isFreshList({
+      loads: Boolean(loadOptions),
+      needle,
+      searched: debouncedSearch,
+      previousShown: loaded.isPlaceholderData,
+    }),
+  });
   const typedIsNew = isNewTypedValue(property, needle, shown);
   const typedItemValue = `typed:${needle}`;
   const highlight = useHighlightedItem(
     needle,
     { item: typedItemValue, leads: typedLeads, offered: typedIsNew },
-    highlightCandidates({
-      listed: listed.map((option) => option.value),
-      isUnavailable: (value) => isUnavailableValue(available, value, selected),
-      fresh: isFreshList({
-        loads: Boolean(loadOptions),
-        needle,
-        searched: debouncedSearch,
-        previousShown: loaded.isPlaceholderData,
-      }),
-    })
+    candidates
   );
   const isLoading = Boolean(loadOptions) && loaded.isLoading;
   const isSearching = Boolean(loadOptions) && (loaded.isFetching || needle !== debouncedSearch);

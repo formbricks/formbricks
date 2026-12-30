@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { highlightCandidates, highlightedItem, isFreshList } from "./picker-highlight";
+import { highlightedItem, isFreshList, pickerRows } from "./picker-highlight";
 
 const typed = (leads: boolean, offered = true) => ({ item: "typed:app", leads, offered });
 const options = ["option:https://app.test/pricing", "option:https://app.test/signup"];
@@ -42,17 +42,43 @@ describe("highlightedItem", () => {
   });
 });
 
-describe("highlightCandidates", () => {
-  const listed = ["https://app.test/pricing", "https://app.test/signup"];
+describe("pickerRows", () => {
+  const listed = [
+    { value: "https://app.test/pricing", label: "Pricing" },
+    { value: "https://app.test/signup", label: "Signup" },
+  ];
+  const base = {
+    listed,
+    selected: [] as string[],
+    multiple: false,
+    labelOf: (value: string) => `label of ${value}`,
+    isUnavailable: () => false,
+    fresh: true,
+  };
 
-  test("the search's results, as cmdk item values, without the unavailable ones", () => {
-    expect(
-      highlightCandidates({ listed, isUnavailable: (value) => value.endsWith("pricing"), fresh: true })
-    ).toEqual(["option:https://app.test/signup"]);
+  test("a multi-select lists a ticked value the search did not return first, but never highlights it", () => {
+    const rows = pickerRows({ ...base, multiple: true, selected: ["https://ticked.test"] });
+    expect(rows.shown.map((option) => option.value)).toEqual([
+      "https://ticked.test",
+      "https://app.test/pricing",
+      "https://app.test/signup",
+    ]);
+    expect(rows.shown[0].label).toBe("label of https://ticked.test");
+    expect(rows.candidates).toEqual(["option:https://app.test/pricing", "option:https://app.test/signup"]);
   });
 
-  test("none while the list still holds an earlier search's results", () => {
-    expect(highlightCandidates({ listed, isUnavailable: () => false, fresh: false })).toEqual([]);
+  test("a single pick lists only the search's results", () => {
+    expect(pickerRows({ ...base, selected: ["https://ticked.test"] }).shown).toEqual(listed);
+  });
+
+  test("an unavailable value is listed but not highlighted", () => {
+    const rows = pickerRows({ ...base, isUnavailable: (value) => value.endsWith("pricing") });
+    expect(rows.shown).toEqual(listed);
+    expect(rows.candidates).toEqual(["option:https://app.test/signup"]);
+  });
+
+  test("nothing is highlighted while the list holds an earlier search's results", () => {
+    expect(pickerRows({ ...base, fresh: false }).candidates).toEqual([]);
   });
 });
 
