@@ -65,7 +65,10 @@ beforeEach(async () => {
   });
 });
 
-/** Every v2 management route that resolves a body workspace ID, with an otherwise valid body for it. */
+/**
+ * Every v2 management route that resolves a body workspace ID, with a body shaped for its schema. The resolver
+ * answers before the schema runs, so only webhooks is shown to succeed with its body (the own-workspace test).
+ */
 const V2_ROUTES = [
   {
     name: "POST /webhooks",

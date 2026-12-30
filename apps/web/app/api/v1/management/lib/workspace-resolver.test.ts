@@ -13,19 +13,20 @@ vi.mock("@/lib/utils/resolve-client-id", () => ({
 const ORG = "clorgown0000000000000000";
 const WORKSPACE = "clworkspaceown0000000000";
 
-const authentication = {
+const authentication: TAuthenticationApiKey = {
   type: "apiKey",
   apiKeyId: "api-key-1",
   organizationId: ORG,
   organizationAccess: { accessControl: { read: false, write: false } },
   workspacePermissions: [],
-} as unknown as TAuthenticationApiKey;
+};
 
 describe("resolveBodyIds", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
+  // Only `null` answered 500 before the guard; the other rows already found no ID and answered 400.
   test.each([null, [], ["x"], "workspace", 1, true])(
     "answers a body of %j with 400 and looks nothing up",
     async (body) => {
