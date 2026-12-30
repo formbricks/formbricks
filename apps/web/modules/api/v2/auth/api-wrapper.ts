@@ -159,6 +159,13 @@ export const apiWrapper = async <S extends ExtendedSchemas>({
     auditLog.organizationId = authentication.data.organizationId;
   }
 
+  if (rateLimit) {
+    const rateLimitResponse = await checkRateLimit(request, authentication.data.apiKeyId);
+    if (rateLimitResponse) {
+      return rateLimitResponse;
+    }
+  }
+
   const parsedInput: ParsedSchemas<S> = {} as ParsedSchemas<S>;
 
   if (schemas?.body) {
@@ -192,13 +199,6 @@ export const apiWrapper = async <S extends ExtendedSchemas>({
       });
     }
     parsedInput.params = paramsResult.data as ParsedSchemas<S>["params"];
-  }
-
-  if (rateLimit) {
-    const rateLimitResponse = await checkRateLimit(request, authentication.data.apiKeyId);
-    if (rateLimitResponse) {
-      return rateLimitResponse;
-    }
   }
 
   return withAuthorizationSurface("api_v2", () =>

@@ -58,7 +58,6 @@
     "file_input": {
       "duplicate_files": "درج ذیل فائلیں پہلے ہی اپ لوڈ ہیں: {duplicateNames}۔ نقل فائلوں کی اجازت نہیں ہے۔",
       "file_size_exceeded": "درج ذیل فائل(یں) {maxSizeInMB} MB کی زیادہ سے زیادہ حد سے تجاوز کرتی ہیں اور ہٹا دی گئی ہیں: {fileNames}",
-      "file_size_exceeded_alert": "فائل {maxSizeInMB} MB سے کم ہونی چاہیے",
       "invalid_file_name": "فائل کے نام میں غلط حروف ہیں۔ براہ کرم فائل کا نام تبدیل کریں اور دوبارہ کوشش کریں۔",
       "no_valid_file_types_selected": "کوئی درست فائل کی قسم منتخب نہیں کی گئی۔ براہ کرم ایک درست فائل کی قسم منتخب کریں۔",
       "only_one_file_can_be_uploaded_at_a_time": "ایک وقت میں صرف ایک فائل اپ لوڈ کی جا سکتی ہے۔",

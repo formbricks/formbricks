@@ -719,6 +719,7 @@ export const ZSurveyFileUploadQuestion = ZSurveyCodedQuestionBase.extend({
   type: z.literal(TSurveyQuestionTypeEnum.FileUpload),
   allowMultipleFiles: z.boolean(),
   maxSizeInMB: z.number().optional(),
+  optimizePhotos: z.boolean().optional(),
   allowedFileExtensions: z.array(ZAllowedFileExtension).optional(),
 });
 
