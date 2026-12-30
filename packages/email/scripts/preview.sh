@@ -8,7 +8,10 @@
 set -eu
 version=$(node -p 'require("./package.json").dependencies["react-email"]')
 emails_dir="$(pwd)/emails"
-exec pnpm --package="react-email@${version}" --package="@react-email/ui@${version}" dlx sh -c '
+# dlx resolves the CLI's dependencies outside our lockfile, so it gets the workspace's release cooldown
+# (minimumReleaseAge in pnpm-workspace.yaml) explicitly.
+exec pnpm --config.minimum-release-age=2880 \
+  --package="react-email@${version}" --package="@react-email/ui@${version}" dlx sh -c '
   cd "$(dirname "$(command -v email)")/../@react-email/ui"
   exec email dev --dir "$(node -p "require(\"node:path\").relative(process.cwd(), process.argv[1])" "$1")" --port 3456
 ' preview "$emails_dir"

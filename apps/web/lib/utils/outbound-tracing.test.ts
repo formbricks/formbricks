@@ -35,7 +35,10 @@ test("workflow requests and webhook deliveries keep configured headers without p
     autoDetectResources: false,
     metricReaders: [],
     logRecordProcessors: [],
-    instrumentations: createNodeInstrumentations(selectNodeInstrumentations({}, () => undefined)),
+    instrumentations: createNodeInstrumentations(
+      selectNodeInstrumentations({}, () => undefined),
+      () => undefined
+    ),
     traceExporter: new InMemorySpanExporter(),
   });
   try {

@@ -7,13 +7,15 @@
 // This check traces each parent's runtime entry (its `exports`, `main` and `module`, never `bin`) through its
 // own files and fails when a removed name is reachable. It also fails on:
 //   - an unscoped removal (`name: "-"`), which drops the name for every consumer, unless exempted below;
-//   - a scoped removal without an `# upstream: <url>` comment in its block, the issue asking the parent to
-//     split the dependency out;
-//   - a parent that is no longer installed, whose overrides are dead.
+//   - a scoped removal without an `# upstream: <GitHub issue or PR URL>` comment in its block, the issue asking
+//     the parent to split the dependency out;
+//   - a parent that is no longer installed, whose overrides are dead;
+//   - a parent whose runtime entry has a wildcard export, which the trace can't enumerate.
 //
-// The trace reads import and require specifiers with a regular expression, so it sees every specifier written
-// as a string literal. A specifier built at runtime is invisible to it; ADR 0128 asks for an import of the
-// parent's runtime entry in a test for that reason.
+// The trace reads specifiers with regular expressions: `from "x"`, `import "x"`, `import("x")`, `require("x")`,
+// bundler wrappers such as `__require("x")`, `require.resolve("x")`, and `#x` subpath imports through the
+// manifest's `imports`. A specifier built at runtime is invisible to it, so the parent's own tests (for
+// react-email, the email render suites) are the second line, as ADR 0128 says.
 import yaml from "js-yaml";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -28,13 +30,15 @@ export const UNSCOPED_EXEMPT = new Set([
   "sqlite3",
 ]);
 
-// Specifiers written as string literals: `from "x"`, a side-effect `import "x"`, `import("x")` and `require("x")`.
+// A string literal in quotes, or in backticks without interpolation.
+const LITERAL = String.raw`(?:"([^"]+)"|'([^']+)'|\x60([^\x60$]+)\x60)`;
 const SPECIFIER_PATTERNS = [
-  /\bfrom\s*["']([^"']+)["']/g,
-  /\bimport\s*["']([^"']+)["']/g,
-  /\bimport\(\s*["']([^"']+)["']\s*\)/g,
-  /\brequire\(\s*["']([^"']+)["']\s*\)/g,
-];
+  String.raw`\bfrom\s*${LITERAL}`,
+  String.raw`\bimport\s*${LITERAL}`,
+  String.raw`\bimport\(\s*${LITERAL}\s*\)`,
+  // `require`, bundler wrappers ending in it (`__require`), and `require.resolve`.
+  String.raw`(?:^|[^\w$.])\w*require(?:\.resolve)?\(\s*${LITERAL}\s*\)`,
+].map((pattern) => new RegExp(pattern, "gm"));
 const SOURCE_EXTENSIONS = ["", ".mjs", ".js", ".cjs", "/index.mjs", "/index.js", "/index.cjs"];
 
 /** The package name a bare specifier imports: `@scope/name/sub` → `@scope/name`. */
@@ -65,14 +69,21 @@ const exportTargets = (value) => {
   return [];
 };
 
-/** The runtime entry files of an installed package: its exports, main and module, never its bin. */
+const readManifest = (packageDir) => JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
+
+/**
+ * The runtime entry files of an installed package: its exports, main and module, never its bin. Throws on a
+ * wildcard export, which can't be enumerated without guessing what the parent loads through it.
+ */
 export const runtimeEntries = (packageDir) => {
-  const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
+  const manifest = readManifest(packageDir);
   const targets = manifest.exports
     ? exportTargets(manifest.exports)
     : [manifest.main ?? "index.js", manifest.module].filter(Boolean);
+  const wildcard = targets.find((target) => target.includes("*"));
+  if (wildcard) throw new Error(`a wildcard export (${wildcard}) the check can't trace`);
   return [...new Set(targets)]
-    .filter((target) => !target.includes("*") && !target.endsWith(".json"))
+    .filter((target) => !target.endsWith(".json"))
     .map((target) => join(packageDir, target))
     .filter((file) => existsSync(file));
 };
@@ -86,52 +97,77 @@ const resolveRelative = (from, specifier) => {
   return null;
 };
 
-/** The bare package names reachable from the given entry files through the package's own relative imports. */
-export const reachablePackages = (entries) => {
+/** The specifiers a source file names as string literals. */
+const specifiersIn = (source) =>
+  SPECIFIER_PATTERNS.flatMap((pattern) =>
+    [...source.matchAll(pattern)].map((match) => match[1] ?? match[2] ?? match[3])
+  );
+
+/**
+ * What one specifier in `file` points at: `{ file }` for a file of the package, `{ name }` for another
+ * package, or nothing for a Node builtin or an unresolvable path. A `#x` subpath import maps through the
+ * manifest's `imports` to either.
+ */
+const resolveSpecifier = (specifier, file, packageDir, subpathImports) => {
+  if (specifier.startsWith("#")) {
+    return exportTargets(subpathImports[specifier]).flatMap((target) =>
+      target.startsWith("./")
+        ? [{ file: join(packageDir, target) }]
+        : resolveSpecifier(target, file, packageDir, {})
+    );
+  }
+  if (specifier.startsWith(".")) {
+    const next = resolveRelative(file, specifier);
+    return next ? [{ file: next }] : [];
+  }
+  return specifier.startsWith("node:") ? [] : [{ name: packageName(specifier) }];
+};
+
+/** The bare package names reachable from a package's runtime entry through its own files. */
+export const reachablePackages = (packageDir) => {
+  const subpathImports = readManifest(packageDir).imports ?? {};
   const visited = new Set();
   const names = new Set();
-  const pending = [...entries];
+  const pending = runtimeEntries(packageDir);
   while (pending.length > 0) {
     const file = pending.pop();
     if (visited.has(file)) continue;
     visited.add(file);
-    const source = readFileSync(file, "utf8");
-    for (const specifier of SPECIFIER_PATTERNS.flatMap((pattern) =>
-      [...source.matchAll(pattern)].map((match) => match[1])
-    )) {
-      if (specifier.startsWith(".")) {
-        const next = resolveRelative(file, specifier);
-        if (next) pending.push(next);
-      } else if (!specifier.startsWith("node:") && !specifier.startsWith("#")) {
-        names.add(packageName(specifier));
+    for (const specifier of specifiersIn(readFileSync(file, "utf8"))) {
+      for (const target of resolveSpecifier(specifier, file, packageDir, subpathImports)) {
+        if (target.file) pending.push(target.file);
+        else names.add(target.name);
       }
     }
   }
   return names;
 };
 
-/** Whether the comment block holding this override line names an upstream issue. */
-const hasUpstreamLink = (lines, keyLine) => {
-  for (let index = keyLine; index >= 0; index -= 1) {
+const UPSTREAM_LINK = /^#\s*upstream:\s*https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+\b/;
+const REMOVAL_LINE = /^["']?([^"'#]+?)["']?:\s*["']-["']\s*$/;
+
+/**
+ * Whether the comment block holding this override names an upstream issue. The block is the comments and the
+ * removals of the same parent directly above the line.
+ */
+const hasUpstreamLink = (lines, keyLine, parent) => {
+  for (let index = keyLine - 1; index >= 0; index -= 1) {
     const line = lines[index].trim();
-    if (/^#\s*upstream:\s*https?:\/\/\S+/.test(line)) return true;
-    const isRemoval = /^["']?[^"'#]+["']?:\s*["']-["']\s*$/.test(line);
-    if (index !== keyLine && !line.startsWith("#") && !isRemoval) return false;
+    if (UPSTREAM_LINK.test(line)) return true;
+    if (line.startsWith("#")) continue;
+    const removal = REMOVAL_LINE.exec(line);
+    if (!removal || parseOverrideKey(removal[1]).parent !== parent) return false;
   }
   return false;
 };
 
-/**
- * Checks the removal overrides in a pnpm-workspace.yaml text. `packageDir(name)` returns the installed
- * directory of a package, or null when it isn't installed.
- */
 /** The violations of one scoped removal, `parent>child: "-"`, on line `keyLine`. */
 const checkScopedRemoval = ({ key, parent, child, lines, packageDir, reachableByParent }) => {
   const violations = [];
   const keyLine = lines.findIndex((line) => line.trim().replace(/^["']|["']?:.*$/g, "") === key);
-  if (keyLine === -1 || !hasUpstreamLink(lines, keyLine)) {
+  if (keyLine === -1 || !hasUpstreamLink(lines, keyLine, parent)) {
     violations.push(
-      `${key}: its comment block needs an "# upstream: <url>" line linking the upstream issue.`
+      `${key}: its comment block needs an "# upstream: <url>" line linking the upstream GitHub issue or PR.`
     );
   }
   const dir = packageDir(parent);
@@ -139,9 +175,16 @@ const checkScopedRemoval = ({ key, parent, child, lines, packageDir, reachableBy
     return [...violations, `${key}: ${parent} is not installed, so the override is dead. Remove it.`];
   }
   if (!reachableByParent.has(parent)) {
-    reachableByParent.set(parent, reachablePackages(runtimeEntries(dir)));
+    try {
+      reachableByParent.set(parent, reachablePackages(dir));
+    } catch (error) {
+      reachableByParent.set(parent, error);
+    }
   }
-  if (reachableByParent.get(parent).has(child)) {
+  const reachable = reachableByParent.get(parent);
+  if (reachable instanceof Error) {
+    violations.push(`${key}: ${parent}'s runtime entry has ${reachable.message}.`);
+  } else if (reachable.has(child)) {
     violations.push(`${key}: ${parent}'s runtime entry imports ${child}, so removing it breaks ${parent}.`);
   }
   return violations;

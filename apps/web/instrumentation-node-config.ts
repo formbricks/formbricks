@@ -37,9 +37,10 @@ export const pinoInstrumentationConfig: PinoInstrumentationConfig = {
 
 /**
  * The instrumentations Formbricks bundles, by the short name `OTEL_NODE_ENABLED_INSTRUMENTATIONS` and
- * `OTEL_NODE_DISABLED_INSTRUMENTATIONS` use (`@opentelemetry/instrumentation-<name>`). They cover every
- * library our server loads that OpenTelemetry instruments; Prisma has its own instrumentation, and pg, fs,
- * dns and net stay off as before. `alwaysOn` ignores both settings, as `enabled: true` did with
+ * `OTEL_NODE_DISABLED_INSTRUMENTATIONS` use (`@opentelemetry/instrumentation-<name>`). They cover the
+ * libraries our request paths use; Prisma has its own instrumentation, and pg, fs, dns and net stay off as
+ * before. The auto-instrumentations bundle also loaded generic-pool (pool acquires inside @redis/client) and
+ * the drivers jackson never loads with Postgres (mysql2, mongodb, tedious); those are dropped (ENG-8653). `alwaysOn` ignores both settings, as `enabled: true` did with
  * @opentelemetry/auto-instrumentations-node.
  */
 const BUNDLED_INSTRUMENTATIONS: Record<string, { create: () => Instrumentation; alwaysOn?: boolean }> = {
@@ -57,7 +58,12 @@ export const BUNDLED_INSTRUMENTATION_NAMES = Object.keys(BUNDLED_INSTRUMENTATION
 
 /** A comma-separated instrumentation list; an unset or empty value is no list, as upstream reads it. */
 const parseInstrumentationList = (value: string | undefined): string[] | undefined =>
-  value ? value.split(",").map((name) => name.trim()) : undefined;
+  value
+    ? value
+        .split(",")
+        .map((name) => name.trim())
+        .filter(Boolean)
+    : undefined;
 
 /**
  * Picks the bundled instrumentations the environment asks for, with the precedence of
@@ -89,9 +95,22 @@ export const selectNodeInstrumentations = (
   );
 };
 
-/** Creates the instrumentations `selectNodeInstrumentations` picks. */
-export const createNodeInstrumentations = (names: string[]): Instrumentation[] =>
-  names.map((name) => BUNDLED_INSTRUMENTATIONS[name].create());
+/**
+ * Creates the instrumentations `selectNodeInstrumentations` picks. One that throws is reported through
+ * `onError` and skipped, as the auto-instrumentations bundle did: telemetry must never take the app down.
+ */
+export const createNodeInstrumentations = (
+  names: string[],
+  onError: (name: string, error: unknown) => void
+): Instrumentation[] =>
+  names.flatMap((name) => {
+    try {
+      return [BUNDLED_INSTRUMENTATIONS[name].create()];
+    } catch (error) {
+      onError(name, error);
+      return [];
+    }
+  });
 
 const DEFAULT_METRIC_EXPORT_INTERVAL_MS = 60_000;
 /** Node's timer limit; a longer interval silently fires after 1 ms and turns every export into a busy loop. */

@@ -151,7 +151,11 @@ const sdk = new NodeSDK({
     : [],
   metricReaders: metricReaders.length > 0 ? metricReaders : undefined,
   instrumentations: [
-    ...createNodeInstrumentations(selectNodeInstrumentations(process.env, (message) => logger.warn(message))),
+    ...createNodeInstrumentations(
+      selectNodeInstrumentations(process.env, (message) => logger.warn(message)),
+      (name, error) =>
+        logger.error(loggableError(error), `Skipping the ${name} OpenTelemetry instrumentation`)
+    ),
     // Prisma instrumentation for database query tracing
     new PrismaInstrumentation(),
   ],

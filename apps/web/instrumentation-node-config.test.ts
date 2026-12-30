@@ -86,8 +86,30 @@ describe("selectNodeInstrumentations", () => {
     ]);
   });
 
+  test("ignores empty items, such as a trailing comma", () => {
+    const warn = vi.fn();
+    expect(selectNodeInstrumentations({ OTEL_NODE_ENABLED_INSTRUMENTATIONS: "http," }, warn)).toEqual([
+      "http",
+      "runtime-node",
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test("skips an instrumentation whose constructor throws and reports it", async () => {
+    const http = await import("@opentelemetry/instrumentation-http");
+    const failure = new Error("boom");
+    const spy = vi.spyOn(http, "HttpInstrumentation").mockImplementationOnce(function throwing() {
+      throw failure;
+    });
+    const onError = vi.fn();
+    const names = createNodeInstrumentations(["http", "pino"], onError).map((i) => i.instrumentationName);
+    expect(names).toEqual(["@opentelemetry/instrumentation-pino"]);
+    expect(onError).toHaveBeenCalledWith("http", failure);
+    spy.mockRestore();
+  });
+
   test("creates one instrumentation per selected name", () => {
-    const names = createNodeInstrumentations(["http", "pino"]).map((i) => i.instrumentationName);
+    const names = createNodeInstrumentations(["http", "pino"], vi.fn()).map((i) => i.instrumentationName);
     expect(names).toEqual(["@opentelemetry/instrumentation-http", "@opentelemetry/instrumentation-pino"]);
   });
 });

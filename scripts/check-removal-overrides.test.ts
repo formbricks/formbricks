@@ -2,12 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import {
-  checkRemovalOverrides,
-  parseOverrideKey,
-  reachablePackages,
-  runtimeEntries,
-} from "./check-removal-overrides.mjs";
+import { checkRemovalOverrides, parseOverrideKey, reachablePackages } from "./check-removal-overrides.mjs";
 
 // A parent whose runtime entry (exports) reaches `runtime-dep` through a relative import, and whose CLI (bin)
 // is the only thing importing `cli-dep`.
@@ -25,6 +20,7 @@ beforeAll(() => {
     JSON.stringify({
       name: "parent",
       bin: { parent: "./dist/cli.mjs" },
+      imports: { "#internal": "./dist/internal.mjs", "#dep": { node: "subpath-dep" } },
       exports: {
         import: { types: "./dist/index.d.mts", default: "./dist/index.mjs" },
         require: { default: "./dist/index.cjs" },
@@ -32,7 +28,19 @@ beforeAll(() => {
     })
   );
   write(join(parent, "dist/index.mjs"), 'export { render } from "./render.mjs";\nimport "node:fs";\n');
-  write(join(parent, "dist/render.mjs"), 'import { x } from "runtime-dep/sub";\nexport const render = x;\n');
+  write(
+    join(parent, "dist/render.mjs"),
+    [
+      'import { x } from "runtime-dep/sub";',
+      'const bundled = __require("bundled-dep");',
+      'const path = require.resolve("resolved-dep");',
+      "const lazy = import(`template-dep`);",
+      'import "#internal";',
+      'import "#dep";',
+      "export const render = x;",
+    ].join("\n")
+  );
+  write(join(parent, "dist/internal.mjs"), 'import "internal-dep";\n');
   write(join(parent, "dist/index.cjs"), 'const s = require("@scope/runtime-cjs");\nmodule.exports = s;\n');
   write(join(parent, "dist/cli.mjs"), 'import "cli-dep";\nimport "./render.mjs";\n');
 });
@@ -53,8 +61,16 @@ describe("parseOverrideKey", () => {
 
 describe("reachablePackages", () => {
   test("follows the runtime entry, not the bin", () => {
-    const names = reachablePackages(runtimeEntries(join(root, "parent")));
-    expect([...names].sort((a, b) => a.localeCompare(b))).toEqual(["@scope/runtime-cjs", "runtime-dep"]);
+    const names = reachablePackages(join(root, "parent"));
+    expect([...names].sort((a, b) => a.localeCompare(b))).toEqual([
+      "@scope/runtime-cjs",
+      "bundled-dep",
+      "internal-dep",
+      "resolved-dep",
+      "runtime-dep",
+      "subpath-dep",
+      "template-dep",
+    ]);
   });
 });
 
@@ -76,7 +92,33 @@ describe("checkRemovalOverrides", () => {
   test("fails without an upstream link", () => {
     const text = workspace('  # CLI only\n  "parent>cli-dep": "-"\n');
     expect(checkRemovalOverrides(text, packageDir)).toEqual([
-      'parent>cli-dep: its comment block needs an "# upstream: <url>" line linking the upstream issue.',
+      'parent>cli-dep: its comment block needs an "# upstream: <url>" line linking the upstream GitHub issue or PR.',
+    ]);
+  });
+
+  test("fails on an upstream link that isn't a GitHub issue or PR", () => {
+    const text = workspace('  # upstream: https://github.com/o/r/issues/TODO\n  "parent>cli-dep": "-"\n');
+    expect(checkRemovalOverrides(text, packageDir)).toHaveLength(1);
+  });
+
+  test("does not take the link of a removal block for another parent", () => {
+    const text = workspace(
+      '  # upstream: https://github.com/o/r/issues/1\n  "other>x": "-"\n  "parent>cli-dep": "-"\n'
+    );
+    expect(
+      checkRemovalOverrides(text, (name: string) => (name === "other" ? null : packageDir(name)))
+    ).toEqual([
+      "other>x: other is not installed, so the override is dead. Remove it.",
+      'parent>cli-dep: its comment block needs an "# upstream: <url>" line linking the upstream GitHub issue or PR.',
+    ]);
+  });
+
+  test("fails on a parent with a wildcard export", () => {
+    const wild = join(root, "wild");
+    write(join(wild, "package.json"), JSON.stringify({ name: "wild", exports: { "./*": "./dist/*.mjs" } }));
+    const text = workspace('  # upstream: https://github.com/o/r/issues/1\n  "wild>x": "-"\n');
+    expect(checkRemovalOverrides(text, (name: string) => (name === "wild" ? wild : null))).toEqual([
+      "wild>x: wild's runtime entry has a wildcard export (./dist/*.mjs) the check can't trace.",
     ]);
   });
 
@@ -85,7 +127,7 @@ describe("checkRemovalOverrides", () => {
       '  # upstream: https://github.com/o/r/issues/1\n  "parent>cli-dep": "-"\n  effect: 3.22.1\n  "parent>other": "-"\n'
     );
     expect(checkRemovalOverrides(text, packageDir)).toEqual([
-      'parent>other: its comment block needs an "# upstream: <url>" line linking the upstream issue.',
+      'parent>other: its comment block needs an "# upstream: <url>" line linking the upstream GitHub issue or PR.',
     ]);
   });
 
