@@ -6,6 +6,7 @@ import { TApiAuditLog } from "@/app/lib/api/with-api-logging";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
+import { isJsonObject } from "@/lib/utils/object";
 import { formatZodError, handleApiError } from "@/modules/api/v2/lib/utils";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -81,9 +82,6 @@ const readJsonBody = async (request: Request): Promise<unknown> => {
     });
   }
 };
-
-const isJsonObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The body, transformed and validated against `schema`, or the error response that rejects it. */
 const parseBody = async (

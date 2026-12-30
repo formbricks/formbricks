@@ -2,6 +2,7 @@ import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { responses } from "@/app/lib/api/response";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
+import { isJsonObject } from "@/lib/utils/object";
 import { findWorkspaceByIdOrLegacyEnvId } from "@/lib/utils/resolve-client-id";
 
 type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -21,6 +22,11 @@ export const resolveBodyIds = async <T extends Record<string, unknown>>(
   | { ok: true; body: T & { workspaceId: string }; alreadyAuthorized: boolean }
   | { ok: false; response: Response }
 > => {
+  // A JSON body of `null`, an array or a primitive holds no ID; reading a field off it would throw.
+  if (!isJsonObject(body)) {
+    return { ok: false, response: responses.badRequestResponse("Request body must be a JSON object") };
+  }
+
   // Accept workspaceId or environmentId (legacy alias)
   const rawId = (body.workspaceId ?? body.environmentId) as string | undefined;
 

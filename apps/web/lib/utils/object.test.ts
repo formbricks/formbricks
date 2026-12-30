@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isDeepEqual, isDeepEqualIgnoringUndefined, omitKeys, pickKeys } from "./object";
+import { isDeepEqual, isDeepEqualIgnoringUndefined, isJsonObject, omitKeys, pickKeys } from "./object";
 
 describe("isDeepEqual", () => {
   test("compares dates by time, arrays in order and objects key by key", () => {
@@ -53,5 +53,15 @@ describe("pickKeys and omitKeys", () => {
 
   test("omitKeys keeps only the entries whose key is not in the set", () => {
     expect(omitKeys(record, new Set(["a", "missing"]))).toEqual({ b: 2, c: 3 });
+  });
+});
+
+describe("isJsonObject", () => {
+  test("accepts an object and refuses null, arrays and primitives", () => {
+    expect(isJsonObject({})).toBe(true);
+    expect(isJsonObject({ workspaceId: "x" })).toBe(true);
+    for (const value of [null, undefined, [], ["x"], "x", 1, true]) {
+      expect(isJsonObject(value), JSON.stringify(value)).toBe(false);
+    }
   });
 });
