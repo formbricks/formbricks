@@ -6,7 +6,7 @@ import { toast } from "react-hot-toast";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import type { TTranslationResult, TTranslationText } from "../lib/translation-texts";
-import { useAITranslationRun } from "./use-ai-translation-run";
+import { getLanguageRow, useAITranslationRun } from "./use-ai-translation-run";
 
 type TRequest = { fields: { path: string }[]; targetLanguage: string };
 type TAnswer = { translations: Record<string, string>; errorCode?: string };
@@ -144,7 +144,7 @@ describe("useAITranslationRun", () => {
     expect(toast.error).toHaveBeenCalledWith("workspace.translations.ai_result_too_long");
   });
 
-  test("cancel drops the answer still on its way", async () => {
+  test("stop drops the answer still on its way and says so", async () => {
     const pending = deferred();
     translateTexts.mockReturnValue(pending.promise);
     const { result, applied } = renderRun([text("a")]);
@@ -156,7 +156,7 @@ describe("useAITranslationRun", () => {
     expect(result.current.runningCode).toBe("de-DE");
     expect(result.current.runningKeys.has("a")).toBe(true);
 
-    act(() => result.current.cancel());
+    act(() => result.current.stop());
     await act(async () => {
       pending.resolve({ translations: { a: "A" } });
       await run;
@@ -164,7 +164,41 @@ describe("useAITranslationRun", () => {
 
     expect(applied).toEqual([]);
     expect(result.current.isRunning).toBe(false);
+    expect(vi.mocked(toast.success).mock.calls).toEqual([["workspace.translations.stopped"]]);
+  });
+
+  test("leaving the page says that it stopped a run, and nothing when none was on", () => {
+    renderRun([text("a")]).unmount();
     expect(toast.success).not.toHaveBeenCalled();
+
+    translateTexts.mockReturnValue(deferred().promise);
+    const { result, unmount } = renderRun([text("a")]);
+    act(() => void result.current.translateOne(GERMAN));
+    unmount();
+    expect(toast.success).toHaveBeenCalledWith("workspace.translations.stopped");
+  });
+
+  test("shows how far a language is, and which ones wait", async () => {
+    const answers = [deferred(), deferred()];
+    translateTexts.mockReturnValueOnce(answers[0].promise).mockReturnValueOnce(answers[1].promise);
+    // One request takes 24 texts.
+    const texts = Array.from({ length: 30 }, (_, index) =>
+      text(`t${index}`, { translations: { "es-ES": "listo" } })
+    );
+    const { result } = renderRun(texts);
+    const row = (code: string) => getLanguageRow(texts, code, result.current);
+
+    act(() => void result.current.translateAll([GERMAN, FRENCH, { code: "es-ES", name: "Spanish" }]));
+    expect(row("de-DE")).toMatchObject({ status: "translating", progress: { done: 0, total: 30 } });
+    expect(row("fr-FR").status).toBe("queued");
+    expect(row("es-ES").status).toBeUndefined();
+
+    await act(async () => {
+      answers[0].resolve({ translations: {} });
+      await answers[0].promise;
+    });
+    expect(row("de-DE").progress).toEqual({ done: 24, total: 30 });
+    expect([...result.current.runningKeys]).toEqual(["t24", "t25", "t26", "t27", "t28", "t29"]);
   });
 
   test("holds an answer back until the draft can be written", async () => {

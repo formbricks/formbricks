@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRightIcon, EllipsisVerticalIcon, Loader2Icon } from "lucide-react";
+import { ArrowUpRightIcon, EllipsisVerticalIcon, Loader2Icon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,13 +14,6 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { EditorPanelAttentionDot } from "@/modules/ui/components/editor-panel";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/modules/ui/components/table";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
@@ -123,20 +116,23 @@ const TranslatedCell = ({ language }: { readonly language: TLanguageRow }) => {
   const { t } = useTranslation();
 
   if (language.status === "translating") {
+    const { done, total } = language.progress ?? { done: 0, total: language.missingCount };
     return (
       <span className="flex items-center gap-1.5 text-xs text-slate-500">
         <Loader2Icon className="size-3.5 animate-spin" aria-hidden="true" />
-        {t("workspace.translations.translating")}
+        {t("workspace.translations.translating_progress", { done, total })}
       </span>
     );
   }
+  if (language.status === "queued") return <Badge type="gray" size="normal" text={t("common.queued")} />;
   if (language.missingCount === 0) {
     return <Badge type="success" size="normal" text={t("workspace.translations.complete")} />;
   }
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {/* Nobody gets a hidden language, so its gaps are not urgent. */}
       <Badge
-        type="warning"
+        type={language.isShown ? "warning" : "gray"}
         size="normal"
         text={t("workspace.translations.missing_count", { count: language.missingCount })}
       />
@@ -147,9 +143,20 @@ const TranslatedCell = ({ language }: { readonly language: TLanguageRow }) => {
   );
 };
 
-/** Puts the focus on a language's menu, e.g. after its translations close. */
+/** Puts the focus on a language's menu after its translations close, or on Stop while a run disables the menu. */
 export const focusLanguageMenu = (code: string) =>
-  document.querySelector<HTMLElement>(`[data-language-menu="${CSS.escape(code)}"]`)?.focus();
+  (
+    document.querySelector<HTMLElement>(`[data-language-menu="${CSS.escape(code)}"]:enabled`) ??
+    document.querySelector<HTMLElement>("[data-stop-translation]")
+  )?.focus();
+
+/** A language to pick in a list, its code muted. The name can have brackets of its own. */
+export const LanguageOption = ({ name, code }: TTranslationLanguage) => (
+  <span className="flex items-baseline gap-2">
+    {name}
+    <span className="text-xs font-normal text-slate-500">{code}</span>
+  </span>
+);
 
 /**
  * The languages a survey or a creative has, the default first: how much of each is translated, whether
@@ -259,18 +266,21 @@ export const LanguagesTable = ({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           {addableLanguages.length > 0 && (
-            <Select value="" onValueChange={onAdd} disabled={isDisabled}>
-              <SelectTrigger className="w-48 bg-white" aria-label={t("workspace.translations.add_language")}>
-                <SelectValue placeholder={t("workspace.translations.add_language")} />
-              </SelectTrigger>
-              <SelectContent>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" size="sm" variant="secondary" disabled={isDisabled}>
+                  <PlusIcon />
+                  {t("workspace.translations.add_language")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
                 {addableLanguages.map(({ code, name }) => (
-                  <SelectItem key={code} value={code}>
-                    {name} ({code})
-                  </SelectItem>
+                  <DropdownMenuItem key={code} onClick={() => onAdd(code)}>
+                    <LanguageOption name={name} code={code} />
+                  </DropdownMenuItem>
                 ))}
-              </SelectContent>
-            </Select>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           <ManageLanguagesLink workspaceId={workspaceId} />
         </div>

@@ -83,7 +83,7 @@ test.describe("Survey authoring", () => {
     await test.step("add German and translate the survey into it", async () => {
       await page.getByText("Language").click();
       // A survey without a default language asks for one first.
-      const addLanguage = page.getByRole("combobox", { name: "Add language" });
+      const addLanguage = page.getByRole("button", { name: "Add language" });
       const defaultLanguage = page.getByRole("combobox", { name: "Default language" });
       await expect(addLanguage.or(defaultLanguage)).toBeVisible();
       if (await defaultLanguage.isVisible()) {
@@ -91,7 +91,7 @@ test.describe("Survey authoring", () => {
         await page.getByRole("option", { name: /^English/ }).click();
       }
       await addLanguage.click();
-      await page.getByRole("option", { name: /^German/ }).click();
+      await page.getByRole("menuitem", { name: /^German/ }).click();
 
       // Adding only adds the row; clicking it opens the texts.
       const germanRow = page.getByRole("row", { name: /German/ });

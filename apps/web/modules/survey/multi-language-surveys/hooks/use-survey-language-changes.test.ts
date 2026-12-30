@@ -45,12 +45,14 @@ const makeSurvey = (german: string): TSurvey =>
   });
 
 const setIsGrouped = vi.fn<(isGrouped: boolean) => void>();
+const onRequestClosed = vi.fn<() => void>();
+const setHasIncompleteTranslations = vi.fn<(has: boolean) => void>();
 const noop = () => undefined;
 
 /** The Language tab's hooks, wired to a survey in state as the editor holds it. */
 const renderLanguageTab = (initial: TSurvey) =>
   renderHook(
-    ({ isWritePending }: { isWritePending: boolean }) => {
+    ({ isWritePending, requestedCode }: { isWritePending: boolean; requestedCode: string | null }) => {
       const [survey, setSurvey] = useState(initial);
       const languages = useSurveyLanguages({
         localSurvey: survey,
@@ -60,7 +62,7 @@ const renderLanguageTab = (initial: TSurvey) =>
         startUndoStep: noop,
         workspaceLanguages: [],
         locale: "en-US",
-        setHasIncompleteTranslations: noop,
+        setHasIncompleteTranslations,
       });
       const translation = useSurveyTranslationRun({
         workspaceId: "w1",
@@ -69,10 +71,12 @@ const renderLanguageTab = (initial: TSurvey) =>
         setLocalSurvey: setSurvey,
         isWritePending,
         setIsGrouped,
+        requestedCode,
+        onRequestClosed,
       });
       return { survey, setSurvey, languages, ...translation };
     },
-    { initialProps: { isWritePending: false } }
+    { initialProps: { isWritePending: false, requestedCode: null as string | null } }
   );
 
 type TTab = ReturnType<typeof renderLanguageTab>;
@@ -114,28 +118,49 @@ describe("useSurveyTranslationRun", () => {
 
   test("a dialog session is one undo step, also when a run inside it ends", async () => {
     const tab = renderLanguageTab(makeSurvey(""));
-    act(() => tab.result.current.setOpenCode("de-DE"));
+    act(() => tab.result.current.openDialog("de-DE"));
     await startRun(tab)();
     expect(setIsGrouped).toHaveBeenLastCalledWith(true);
 
-    act(() => tab.result.current.setOpenCode(null));
+    act(() => tab.result.current.closeDialog());
     expect(setIsGrouped).toHaveBeenLastCalledWith(false);
   });
 
   test("an answer that arrives during a save is written once the saved survey is in", async () => {
     const tab = renderLanguageTab(makeSurvey(""));
     const answer = startRun(tab);
-    tab.rerender({ isWritePending: true });
+    tab.rerender({ isWritePending: true, requestedCode: null });
     await answer();
     expect(german(tab)).toBe("");
 
     // The save's response replaces the survey: anything written before it would be gone.
     act(() => tab.result.current.setSurvey(makeSurvey("")));
     await act(() => {
-      tab.rerender({ isWritePending: false });
+      tab.rerender({ isWritePending: false, requestedCode: null });
       return Promise.resolve();
     });
     expect(german(tab)).toBe("Wie geht's?");
+  });
+});
+
+describe("opening translations from the error list", () => {
+  test("opens the requested language as one undo step and hands the request back when it closes", () => {
+    const tab = renderLanguageTab(makeSurvey(""));
+    tab.rerender({ isWritePending: false, requestedCode: "de-DE" });
+    expect(tab.result.current.openCode).toBe("de-DE");
+    expect(setIsGrouped).toHaveBeenLastCalledWith(true);
+
+    act(() => tab.result.current.closeDialog());
+    expect(onRequestClosed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the tab's warning icon", () => {
+  test("is about shown languages only", () => {
+    const tab = renderLanguageTab(makeSurvey(""));
+    expect(setHasIncompleteTranslations).toHaveBeenLastCalledWith(true);
+    act(() => tab.result.current.languages.handleShownChange("de-DE", false));
+    expect(setHasIncompleteTranslations).toHaveBeenLastCalledWith(false);
   });
 });
 

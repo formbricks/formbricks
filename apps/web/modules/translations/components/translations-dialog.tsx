@@ -30,6 +30,8 @@ import { TranslationRows, type TranslationRowsProps } from "./translation-rows";
 interface TranslationsDialogProps {
   /** The language to open on. The dialog is mounted while it is open, so its filter starts off each time. */
   readonly initialCode: string;
+  /** Whether it opens on the missing texts only, e.g. from an error about them. */
+  readonly initialMissingOnly?: boolean;
   readonly onClose: () => void;
   readonly defaultLanguageName: string;
   readonly languages: readonly TTranslationLanguage[];
@@ -53,10 +55,12 @@ const getKeys = (texts: readonly TTranslationText[]): ReadonlySet<string> =>
 
 /**
  * Every text of a survey or a creative in one language at a time. Each change goes straight into the
- * owner's draft, so switching the language or closing the dialog, however it is closed, keeps it.
+ * owner's draft, so switching the language or closing the dialog, however it is closed, keeps it. A run
+ * goes on after closing: the languages table shows it and can stop it.
  */
 export const TranslationsDialog = ({
   initialCode,
+  initialMissingOnly = false,
   onClose,
   defaultLanguageName,
   languages,
@@ -74,7 +78,9 @@ export const TranslationsDialog = ({
   const [code, setCode] = useState(initialCode);
   // "Missing only" lists what was missing when it was ticked, or when the language changed: a row must
   // not vanish under the cursor once its first letter is typed.
-  const [missingOnlyKeys, setMissingOnlyKeys] = useState<ReadonlySet<string> | null>(null);
+  const [missingOnlyKeys, setMissingOnlyKeys] = useState<ReadonlySet<string> | null>(() =>
+    initialMissingOnly ? getKeys(getMissingTexts(texts, initialCode)) : null
+  );
 
   const language = languages.find((candidate) => candidate.code === code) ?? languages[0];
   if (!language) return null;
@@ -85,11 +91,6 @@ export const TranslationsDialog = ({
   const changeLanguage = (nextCode: string) => {
     setCode(nextCode);
     if (missingOnlyKeys) setMissingOnlyKeys(getKeys(getMissingTexts(texts, nextCode)));
-  };
-
-  const close = () => {
-    run.cancel();
-    onClose();
   };
 
   const renderBody = () => {
@@ -109,13 +110,13 @@ export const TranslationsDialog = ({
         onChange={(key, value) => onChange(language.code, key, value)}
         getField={getField ? (text) => getField(text, language.code) : undefined}
         getRichTextOptions={(text) => getRichTextOptions(text, language.code)}
-        busyKeys={run.runningKeys}
+        busyKeys={run.runningCode === language.code ? run.runningKeys : undefined}
       />
     );
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && close()}>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         width="wide"
         className={fitsContent ? "min-h-80" : "h-[90dvh]"}
@@ -159,6 +160,7 @@ export const TranslationsDialog = ({
               <AITranslateButton
                 label={t("workspace.translations.translate_missing", { count: missingTexts.length })}
                 onClick={() => void run.translateOne(language)}
+                onStop={run.stop}
                 availability={availability}
                 hasMissing={missingTexts.length > 0}
                 isRunning={run.isRunning}
@@ -170,7 +172,7 @@ export const TranslationsDialog = ({
         <DialogBody>{renderBody()}</DialogBody>
 
         <DialogFooter>
-          <Button onClick={close}>{t("common.done")}</Button>
+          <Button onClick={onClose}>{t("common.done")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

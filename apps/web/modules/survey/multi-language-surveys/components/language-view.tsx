@@ -10,9 +10,10 @@ import { md } from "@/lib/markdownIt";
 import { useAITranslationAvailability } from "@/modules/ee/ai-translation/hooks/use-ai-translation-availability";
 import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { PublishedLockNotice } from "@/modules/survey/editor/components/published-lock-notice";
-import { AITranslateButton } from "@/modules/translations/components/ai-translate-button";
+import { LanguagesPanel } from "@/modules/translations/components/languages-panel";
 import {
   LanguageMenuItem,
+  LanguageOption,
   LanguagesTable,
   ManageLanguagesLink,
 } from "@/modules/translations/components/languages-table";
@@ -35,6 +36,8 @@ import { getTranslationPathOption, isTranslationPathLocked } from "../lib/publis
 import { withTranslation } from "../lib/translation-texts";
 import { TranslationsWorkbookActions } from "./translations-workbook-actions";
 
+const LANGUAGES_DOCS_URL = "https://formbricks.com/docs/surveys/general-features/multi-language-surveys";
+
 interface LanguageViewProps {
   readonly localSurvey: TSurvey;
   /** The survey as stored: what the published lock compares the translations against. */
@@ -52,6 +55,11 @@ interface LanguageViewProps {
   readonly isWritePending: boolean;
   readonly locale: TUserLocale;
   readonly setHasIncompleteTranslations: (has: boolean) => void;
+  /** The languages the last refused save or publish named: they carry a red dot. */
+  readonly blockingCodes: readonly string[];
+  /** The language whose missing texts the author asked for from the editor's error list. */
+  readonly requestedCode: string | null;
+  readonly onRequestClosed: () => void;
 }
 
 export const LanguageView = ({
@@ -66,6 +74,9 @@ export const LanguageView = ({
   isWritePending,
   locale,
   setHasIncompleteTranslations,
+  blockingCodes,
+  requestedCode,
+  onRequestClosed,
 }: LanguageViewProps) => {
   const { t } = useTranslation();
   const { workspaceId } = localSurvey;
@@ -100,19 +111,22 @@ export const LanguageView = ({
   });
   const { unlockedOptionTexts, unlockOptionText } = useOptionTextUnlocks();
   const availability = useAITranslationAvailability(workspaceId);
-  const { run, openCode, setOpenCode } = useSurveyTranslationRun({
+  const { run, openCode, openDialog, closeDialog } = useSurveyTranslationRun({
     workspaceId,
     defaultLanguageCode: defaultLanguage?.code,
     texts: translationTexts,
     setLocalSurvey,
     isWritePending,
     setIsGrouped,
+    requestedCode,
+    onRequestClosed,
   });
 
   const withName = ({ code }: { code: string }) => ({ code, name: getLanguageLabel(code, locale) ?? code });
   const languageRows = otherLanguages.map(({ language, enabled }) => ({
     ...withName(language),
     isShown: enabled,
+    hasError: blockingCodes.includes(language.code),
     ...getLanguageRow(translationTexts, language.code, run),
   }));
 
@@ -162,20 +176,37 @@ export const LanguageView = ({
           <ManageLanguagesLink workspaceId={workspaceId} />
         </div>
       ) : (
-        <div className="space-y-6 rounded-lg border border-slate-300 bg-white p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-base font-semibold text-slate-900">{t("common.survey_languages")}</h3>
-            {languageRows.length > 0 && (
-              <AITranslateButton
-                label={t("workspace.translations.translate_all_missing")}
-                onClick={() => void run.translateAll(languageRows)}
-                availability={availability}
-                hasMissing={languageRows.some(({ missingCount }) => missingCount > 0)}
-                isRunning={run.isRunning}
+        <LanguagesPanel
+          description={t("workspace.translations.survey_description")}
+          docsUrl={LANGUAGES_DOCS_URL}
+          languages={languageRows}
+          availability={availability}
+          run={run}
+          options={
+            <>
+              <AdvancedOptionToggle
+                customContainerClass="px-0 pt-0"
+                htmlId="languageSwitch"
+                disabled={enabledLanguages.length <= 1 || run.isRunning}
+                isChecked={!!localSurvey.showLanguageSwitch}
+                onToggle={handleLanguageSwitchToggle}
+                title={t("workspace.surveys.edit.show_language_switch")}
+                description={t(
+                  "workspace.surveys.edit.enable_participants_to_switch_the_survey_language_at_any_point_during_the_survey"
+                )}
               />
-            )}
-          </div>
 
+              <AdvancedOptionToggle
+                customContainerClass="px-0 pt-0"
+                htmlId="autoSelectLanguage"
+                disabled={enabledLanguages.length <= 1 || run.isRunning}
+                isChecked={!!localSurvey.autoSelectLanguage}
+                onToggle={handleAutoSelectLanguageToggle}
+                title={t("workspace.surveys.edit.auto_select_browser_language")}
+                description={t("workspace.surveys.edit.auto_select_browser_language_description")}
+              />
+            </>
+          }>
           {defaultLanguage ? (
             <LanguagesTable
               workspaceId={workspaceId}
@@ -188,7 +219,7 @@ export const LanguageView = ({
                 run.clearFailure(code);
                 handleAddLanguage(code);
               }}
-              onOpen={setOpenCode}
+              onOpen={openDialog}
               onShownChange={handleShownChange}
               onRemove={handleRemoveLanguage}
               getRemoveLockedReason={getRemoveLockedReason}
@@ -223,7 +254,7 @@ export const LanguageView = ({
                   <SelectContent>
                     {workspaceLanguages.map(withName).map(({ code, name }) => (
                       <SelectItem key={code} value={code}>
-                        {name} ({code})
+                        <LanguageOption name={name} code={code} />
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -232,29 +263,7 @@ export const LanguageView = ({
               </div>
             </div>
           )}
-
-          <AdvancedOptionToggle
-            customContainerClass="px-0 pt-0"
-            htmlId="languageSwitch"
-            disabled={enabledLanguages.length <= 1 || run.isRunning}
-            isChecked={!!localSurvey.showLanguageSwitch}
-            onToggle={handleLanguageSwitchToggle}
-            title={t("workspace.surveys.edit.show_language_switch")}
-            description={t(
-              "workspace.surveys.edit.enable_participants_to_switch_the_survey_language_at_any_point_during_the_survey"
-            )}
-          />
-
-          <AdvancedOptionToggle
-            customContainerClass="px-0 pt-0"
-            htmlId="autoSelectLanguage"
-            disabled={enabledLanguages.length <= 1 || run.isRunning}
-            isChecked={!!localSurvey.autoSelectLanguage}
-            onToggle={handleAutoSelectLanguageToggle}
-            title={t("workspace.surveys.edit.auto_select_browser_language")}
-            description={t("workspace.surveys.edit.auto_select_browser_language_description")}
-          />
-        </div>
+        </LanguagesPanel>
       )}
 
       <ConfirmationModal
@@ -274,7 +283,8 @@ export const LanguageView = ({
       {openCode !== null && defaultLanguage && (
         <TranslationsDialog
           initialCode={openCode}
-          onClose={() => setOpenCode(null)}
+          initialMissingOnly={requestedCode !== null}
+          onClose={closeDialog}
           defaultLanguageName={withName(defaultLanguage).name}
           languages={languageRows}
           texts={translationTexts}

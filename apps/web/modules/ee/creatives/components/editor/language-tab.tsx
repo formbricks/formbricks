@@ -1,11 +1,11 @@
 "use client";
 
-import { LanguagesIcon } from "lucide-react";
+import Link from "next/link";
 import { type Dispatch, type SetStateAction, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import { useAITranslationAvailability } from "@/modules/ee/ai-translation/hooks/use-ai-translation-availability";
-import { AITranslateButton } from "@/modules/translations/components/ai-translate-button";
+import { LanguagesPanel } from "@/modules/translations/components/languages-panel";
 import { LanguagesTable } from "@/modules/translations/components/languages-table";
 import { TranslationsDialog } from "@/modules/translations/components/translations-dialog";
 import { getLanguageRow, useAITranslationRun } from "@/modules/translations/hooks/use-ai-translation-run";
@@ -14,10 +14,10 @@ import {
   type TTranslationText,
   hasTranslations,
 } from "@/modules/translations/lib/translation-texts";
+import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
-import { Switch } from "@/modules/ui/components/switch";
 import { BANNER_EXCLUDED_TOOLBAR_ITEMS, bannerRunsToHtml } from "../../lib/banner-text";
 import type { TDestinationSurveyOption } from "../../lib/destination-options";
 import type { TCreativeEditorForm } from "../../lib/editor-form";
@@ -41,9 +41,10 @@ import {
   withCreativeTranslation,
 } from "../../lib/translation-texts";
 import { getUiLocale } from "../../lib/ui-locale";
-import { EditorPanel } from "./editor-primitives";
 import { PopupTextLimit, showsPopupTextLimit } from "./popup/popup-text-limit";
 import { SurveyLanguageWarning } from "./survey-language-warning";
+
+const LANGUAGES_DOCS_URL = "https://formbricks.com/docs/surveys/creatives/overview#languages";
 
 type TSetForm = Dispatch<SetStateAction<TCreativeEditorForm>>;
 
@@ -112,6 +113,7 @@ export const LanguageTab = ({
     applyTranslations: (code, results) =>
       setForm((current) => fillCreativeTranslations(current, code, results, t)),
   });
+  const defaultLanguageName = nameOf(languages.defaultLanguage);
   const withName = (code: string) => ({ code, name: nameOf(code) });
   const languageRows = languages.others.map(({ code, enabled }) => ({
     ...withName(code),
@@ -156,23 +158,41 @@ export const LanguageTab = ({
 
   return (
     <>
-      <EditorPanel
-        title={t("workspace.creatives.editor.languages_title")}
-        icon={LanguagesIcon}
-        description={t("workspace.creatives.editor.languages_description")}
-        action={
-          languageRows.length > 0 && (
-            <AITranslateButton
-              label={t("workspace.translations.translate_all_missing")}
-              onClick={() => void run.translateAll(languageRows)}
-              availability={availability}
-              hasMissing={languageRows.some(({ missingCount }) => missingCount > 0)}
-              isRunning={run.isRunning}
+      <LanguagesPanel
+        description={
+          holdsSurvey
+            ? t("workspace.translations.popup_with_survey_description", { language: defaultLanguageName })
+            : t("workspace.translations.creative_description", { language: defaultLanguageName })
+        }
+        docsUrl={LANGUAGES_DOCS_URL}
+        languages={languageRows}
+        availability={availability}
+        run={run}
+        options={
+          !holdsSurvey && (
+            <AdvancedOptionToggle
+              customContainerClass="px-0 pt-0"
+              htmlId={autoSelectId}
+              disabled={!canAutoSelectLanguage(languages) || run.isRunning}
+              isChecked={!!languages.autoSelectLanguage}
+              onToggle={(autoSelectLanguage) =>
+                setLanguages((current) => ({ ...current, autoSelectLanguage }))
+              }
+              title={t("workspace.creatives.editor.use_visitor_language")}
+              description={t("workspace.creatives.editor.auto_select_browser_language_description")}
             />
           )
         }>
-        {holdsSurvey && (
-          <p className="text-xs text-slate-500">{t("workspace.creatives.popup.survey_languages_note")}</p>
+        {holdsSurvey && survey && (
+          <p className="text-xs text-slate-500">
+            {t("workspace.translations.survey_texts_elsewhere")}{" "}
+            <Link
+              href={`/workspaces/${workspaceId}/surveys/${survey.id}/edit`}
+              target="_blank"
+              className="underline">
+              {t("workspace.translations.open_survey")}
+            </Link>
+          </p>
         )}
         <SurveyLanguageWarning languages={languages} survey={survey} />
         <LanguagesTable
@@ -207,28 +227,7 @@ export const LanguageTab = ({
             </AlertButton>
           </Alert>
         )}
-
-        {!holdsSurvey && (
-          <div className="flex items-center justify-between gap-4 border-t border-slate-100 pt-4">
-            <label htmlFor={autoSelectId} className="space-y-0.5">
-              <span className="block text-sm font-medium text-slate-900">
-                {t("workspace.creatives.editor.use_visitor_language")}
-              </span>
-              <span className="block text-xs text-slate-500">
-                {t("workspace.creatives.editor.auto_select_browser_language_description")}
-              </span>
-            </label>
-            <Switch
-              id={autoSelectId}
-              checked={!!languages.autoSelectLanguage}
-              disabled={!canAutoSelectLanguage(languages) || run.isRunning}
-              onCheckedChange={(autoSelectLanguage) =>
-                setLanguages((current) => ({ ...current, autoSelectLanguage }))
-              }
-            />
-          </div>
-        )}
-      </EditorPanel>
+      </LanguagesPanel>
 
       <ConfirmationModal
         open={removingCode !== null}
@@ -252,7 +251,7 @@ export const LanguageTab = ({
         <TranslationsDialog
           initialCode={openCode}
           onClose={() => setOpenCode(null)}
-          defaultLanguageName={nameOf(languages.defaultLanguage)}
+          defaultLanguageName={defaultLanguageName}
           languages={languageRows}
           texts={texts}
           onChange={setTranslation}

@@ -15,13 +15,25 @@ import {
   withNewStep,
 } from "@/lib/editor-history";
 import { isDeepEqualIgnoringUndefined } from "@/lib/utils/object";
-import { withAdoptedSegment } from "@/modules/survey/editor/lib/history-segment";
+import { type TSurveyStep, withAdoptedSegment } from "@/modules/survey/editor/lib/history-segment";
 
 type TUseSurveyEditorHistoryProps = {
   localSurvey: TSurvey | null;
   setLocalSurvey: Dispatch<SetStateAction<TSurvey | null>>;
   /** False while the survey must not change (a save or publish in flight): no undo, redo or shortcut. */
   canEdit: boolean;
+  /** Told of every undo and redo, e.g. to say what a step that holds many changes took back. */
+  onStepApplied?: (applied: TAppliedStep) => void;
+};
+
+export type TAppliedStep = {
+  action: "undo" | "redo";
+  /** Whether the step was recorded while `setIsGrouped(true)` held. */
+  isGroup: boolean;
+  from: TSurvey;
+  to: TSurvey;
+  /** Redoes from whatever the history holds when it is called. */
+  redo: () => void;
 };
 
 /**
@@ -50,8 +62,9 @@ export const useSurveyEditorHistory = ({
   localSurvey,
   setLocalSurvey,
   canEdit,
+  onStepApplied,
 }: TUseSurveyEditorHistoryProps) => {
-  const [history, setHistory] = useState<TEditorHistory<TSurvey>>(EMPTY_HISTORY);
+  const [history, setHistory] = useState<TEditorHistory<TSurveyStep>>(EMPTY_HISTORY);
   const [revision, setRevision] = useState(0);
   const [isGrouped, setIsGrouped] = useState(false);
   const group = useRef({ isOpen: false, hasStep: false });
@@ -84,13 +97,15 @@ export const useSurveyEditorHistory = ({
       if (isDeepEqualIgnoringUndefined(last, current)) return;
       const extendsGroup = group.current.hasStep;
       group.current.hasStep = true;
-      setHistory((recorded) => (extendsGroup ? extendStep(recorded, now) : recordEdit(recorded, last, now)));
+      setHistory((recorded) =>
+        extendsGroup ? extendStep(recorded, now) : recordEdit(recorded, { survey: last, isGroup: true }, now)
+      );
       return;
     }
     setHistory((recorded) =>
       startsNewStep(recorded, now) && isDeepEqualIgnoringUndefined(last, current)
         ? recorded
-        : recordEdit(recorded, last, now)
+        : recordEdit(recorded, { survey: last, isGroup: false }, now)
     );
   }, [localSurvey]);
 
@@ -115,22 +130,33 @@ export const useSurveyEditorHistory = ({
     [setLocalSurvey]
   );
 
+  const latestRedo = useRef(() => {});
   const apply = useCallback(
-    (step: typeof undoStep<TSurvey>) => {
+    (action: TAppliedStep["action"]) => {
       if (!canEdit || isGrouped || !localSurvey) return;
-      const result = step(history, localSurvey);
+      const isUndo = action === "undo";
+      // The step keeps its kind on whichever side of the present it ends up.
+      const isGroup = (isUndo ? history.past.at(-1) : history.future[0])?.isGroup ?? false;
+      const result = (isUndo ? undoStep : redoStep)(history, { survey: localSurvey, isGroup });
       if (!result) return;
       // Undo edits, but keep the server's record of numbers already assigned by a save.
-      const restored = { ...result.value, highestQuestionNumber: localSurvey.highestQuestionNumber };
+      const restored = {
+        ...result.value.survey,
+        highestQuestionNumber: localSurvey.highestQuestionNumber,
+      };
       unrecorded.current.set(restored, "history");
       setHistory(result.history);
       setLocalSurvey(restored);
       setRevision((count) => count + 1);
+      onStepApplied?.({ action, isGroup, from: localSurvey, to: restored, redo: () => latestRedo.current() });
     },
-    [canEdit, history, isGrouped, localSurvey, setLocalSurvey]
+    [canEdit, history, isGrouped, localSurvey, onStepApplied, setLocalSurvey]
   );
-  const undo = useCallback(() => apply(undoStep), [apply]);
-  const redo = useCallback(() => apply(redoStep), [apply]);
+  const undo = useCallback(() => apply("undo"), [apply]);
+  const redo = useCallback(() => apply("redo"), [apply]);
+  useEffect(() => {
+    latestRedo.current = redo;
+  }, [redo]);
 
   useEffect(() => {
     if (!canEdit) return undefined;

@@ -1,6 +1,6 @@
 "use client";
 
-import { LockIcon, SparklesIcon } from "lucide-react";
+import { Loader2Icon, LockIcon, SparklesIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getAIUnavailableMessage } from "@/lib/ai/availability";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
@@ -15,15 +15,20 @@ export interface TAIAvailability {
 interface AITranslateButtonProps {
   readonly label: string;
   readonly onClick: () => void;
+  readonly onStop: () => void;
   readonly availability: TAIAvailability;
   readonly hasMissing: boolean;
   readonly isRunning: boolean;
 }
 
-/** Fills missing translations with AI. While it can't, it stays in place and its tooltip says why. */
+/**
+ * Fills missing translations with AI. While it can't, it stays in place and its tooltip says why. While it
+ * runs, a Stop button is beside it.
+ */
 export const AITranslateButton = ({
   label,
   onClick,
+  onStop,
   availability,
   hasMissing,
   isRunning,
@@ -35,11 +40,25 @@ export const AITranslateButton = ({
   } else if (!hasMissing) {
     disabledReason = t("workspace.surveys.edit.ai_translation_all_fields_populated");
   }
-  const showsReason = disabledReason !== null && !isRunning;
+
+  if (isRunning) {
+    return (
+      <div className="flex items-center gap-2">
+        {/* Not the button's own loading state, which hides the label. */}
+        <Button type="button" size="sm" variant="secondary" disabled>
+          <Loader2Icon className="animate-spin" aria-hidden="true" />
+          {label}
+        </Button>
+        <Button type="button" size="sm" variant="secondary" onClick={onStop} data-stop-translation>
+          {t("workspace.translations.stop")}
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <TooltipRenderer
-      shouldRender={showsReason}
+      shouldRender={disabledReason !== null}
       tooltipContent={disabledReason}
       triggerClass="inline-block"
       focusableTrigger>
@@ -48,7 +67,6 @@ export const AITranslateButton = ({
         size="sm"
         variant="secondary"
         onClick={onClick}
-        loading={isRunning}
         disabled={disabledReason !== null}>
         {/* Only once the reason is known: the check is still loading right after the editor opens. */}
         {availability.aiUnavailableReason ? (

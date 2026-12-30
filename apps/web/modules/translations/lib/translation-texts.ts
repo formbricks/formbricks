@@ -32,7 +32,9 @@ export interface TTranslationLanguage {
 export interface TLanguageRow extends TTranslationLanguage {
   isShown: boolean;
   missingCount: number;
-  status?: "translating" | "failed";
+  status?: "queued" | "translating" | "failed";
+  /** How many of the texts being translated are done, while `status` is "translating". */
+  progress?: { done: number; total: number };
   /** A translation breaks a rule that blocks saving, so the row carries a red dot. */
   hasError?: boolean;
 }

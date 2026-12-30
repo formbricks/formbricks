@@ -6,17 +6,24 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { HISTORY_COALESCE_MS } from "@/lib/editor-history";
-import { useSurveyEditorHistory } from "./use-survey-editor-history";
+import { type TAppliedStep, useSurveyEditorHistory } from "./use-survey-editor-history";
 
 const makeSurvey = (overrides: Partial<TSurvey> = {}) =>
   ({ id: "survey-1", name: "Survey", status: "draft", ...overrides }) as unknown as TSurvey;
+
+const onStepApplied = vi.fn<(applied: TAppliedStep) => void>();
 
 /** The editor's own shape: `localSurvey` in state, the history watching it. */
 const renderEditor = (initial: TSurvey, canEdit = true) =>
   renderHook(
     ({ canEdit: editable }: { canEdit: boolean }) => {
       const [localSurvey, setLocalSurvey] = useState<TSurvey | null>(initial);
-      const history = useSurveyEditorHistory({ localSurvey, setLocalSurvey, canEdit: editable });
+      const history = useSurveyEditorHistory({
+        localSurvey,
+        setLocalSurvey,
+        canEdit: editable,
+        onStepApplied,
+      });
       return { localSurvey, setLocalSurvey, history };
     },
     { initialProps: { canEdit } }
@@ -68,6 +75,37 @@ describe("useSurveyEditorHistory", () => {
     act(() => editor.result.current.history.redo());
     expect(editor.result.current.localSurvey?.name).toBe("B");
     expect(editor.result.current.history.canRedo).toBe(false);
+  });
+
+  test("a grouped step says so on every undo and redo, an ordinary one doesn't", () => {
+    onStepApplied.mockClear();
+    const editor = renderEditor(makeSurvey({ name: "A" }));
+    rename(editor, "B");
+    act(() => editor.result.current.history.setIsGrouped(true));
+    rename(editor, "C");
+    pause();
+    rename(editor, "D");
+    act(() => editor.result.current.history.setIsGrouped(false));
+
+    act(() => editor.result.current.history.undo());
+    act(() => editor.result.current.history.redo());
+    act(() => editor.result.current.history.undo());
+    act(() => editor.result.current.history.undo());
+    const steps = onStepApplied.mock.calls.map(([{ action, isGroup, from, to }]) => [
+      action,
+      isGroup,
+      `${from.name}${to.name}`,
+    ]);
+    expect(steps).toEqual([
+      ["undo", true, "DB"],
+      ["redo", true, "BD"],
+      ["undo", true, "DB"],
+      ["undo", false, "BA"],
+    ]);
+
+    // The redo it hands out is the current one, not the one of the undo it came with.
+    act(() => onStepApplied.mock.calls[0][0].redo());
+    expect(editor.result.current.localSurvey?.name).toBe("B");
   });
 
   test("undo and redo keep the latest saved question number", () => {
