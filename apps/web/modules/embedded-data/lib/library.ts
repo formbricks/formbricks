@@ -2,7 +2,6 @@ import "server-only";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
-import { PrismaErrorType } from "@formbricks/database/types/error";
 import { type TEmbeddedData, getEmbeddedDataRowIssues } from "@formbricks/types/embedded-data";
 import { isLegacySayableComputedType } from "@formbricks/types/embedded-data-mapping";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
@@ -25,9 +24,10 @@ import {
 import {
   SELECT_SHARED_FIELD,
   asSharedField,
-  assertLibraryHasRoom,
+  assertLibraryWithinCap,
   candidateRow,
   isKeyConflict,
+  isRecordNotFound,
   newLibraryRow,
   toCreateData,
   toStoredDefaultValue,
@@ -292,10 +292,12 @@ export const createSharedEmbeddedData = async (
 
   try {
     return await withLibraryLock(workspaceId, async (tx) => {
-      await assertLibraryHasRoom(tx, workspaceId, 1);
-      return asSharedField(
-        await tx.embeddedData.create({ data: toCreateData(row), select: SELECT_SHARED_FIELD })
-      );
+      const created = await tx.embeddedData.create({
+        data: toCreateData(row),
+        select: SELECT_SHARED_FIELD,
+      });
+      await assertLibraryWithinCap(tx, workspaceId);
+      return asSharedField(created);
     });
   } catch (error) {
     // In practice the only unique index a fresh row can violate: the other two are on `id`, which
@@ -348,19 +350,25 @@ export const updateSharedEmbeddedData = async (
     await assertNoResponsesUnderField(id, workspaceId, options.resolveVisibleSurveyWhere);
   }
 
-  const updated = await prisma.embeddedData.update({
-    where: { id, workspaceId },
-    data: {
-      name: merged.name,
-      description: merged.description,
-      dataType: merged.dataType,
-      defaultValue: toStoredDefaultValue(merged.defaultValue),
-      locked: merged.locked,
-    },
-    select: SELECT_SHARED_FIELD,
-  });
+  try {
+    const updated = await prisma.embeddedData.update({
+      where: { id, workspaceId },
+      data: {
+        name: merged.name,
+        description: merged.description,
+        dataType: merged.dataType,
+        defaultValue: toStoredDefaultValue(merged.defaultValue),
+        locked: merged.locked,
+      },
+      select: SELECT_SHARED_FIELD,
+    });
 
-  return asSharedField(updated);
+    return asSharedField(updated);
+  } catch (error) {
+    // Deleted since the read above: the same answer as a field that was never there.
+    if (isRecordNotFound(error)) throw new ResourceNotFoundError("embeddedData", id);
+    throw error;
+  }
 };
 
 /**
@@ -521,7 +529,6 @@ export const promoteEmbeddedDataToShared = async (
 
   try {
     return await withLibraryLock(workspaceId, async (tx) => {
-      await assertLibraryHasRoom(tx, workspaceId, 1);
       const updated = await tx.embeddedData.update({
         // `surveyId: { not: null }` a second time, so the write enforces what the read above checked
         // rather than trusting it to still hold. Two authors promoting the same field would otherwise
@@ -531,14 +538,13 @@ export const promoteEmbeddedDataToShared = async (
         data: { key: promoted.key, description: promoted.description, surveyId: null },
         select: SELECT_SHARED_FIELD,
       });
+      await assertLibraryWithinCap(tx, workspaceId);
 
       return asSharedField(updated);
     });
   } catch (error) {
     // Nothing matched the predicate: the row was promoted or deleted between the read and the write.
-    if (error instanceof Error && "code" in error && error.code === PrismaErrorType.RecordNotFound) {
-      throw new ResourceNotFoundError("embeddedData", id);
-    }
+    if (isRecordNotFound(error)) throw new ResourceNotFoundError("embeddedData", id);
 
     if (!isKeyConflict(error)) throw error;
 

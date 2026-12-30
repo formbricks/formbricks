@@ -60,8 +60,10 @@ describe("getSurveyEmbeddedField", () => {
 
 describe("a full library", () => {
   test("refuses one more field, created or promoted", async () => {
-    vi.mocked(prisma.embeddedData.count).mockResolvedValue(EMBEDDED_DATA_LIBRARY_MAX_FIELDS);
+    vi.mocked(prisma.embeddedData.count).mockResolvedValue(EMBEDDED_DATA_LIBRARY_MAX_FIELDS + 1);
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue({ ...sharedRow, key: null, surveyId });
+    vi.mocked(prisma.embeddedData.create).mockResolvedValue({ ...sharedRow, key: "region" });
+    vi.mocked(prisma.embeddedData.update).mockResolvedValue({ ...sharedRow, key: "region" });
 
     await expect(
       createSharedEmbeddedData(workspaceId, { key: "region", name: "Region", source: "ingested" })
@@ -69,7 +71,5 @@ describe("a full library", () => {
     await expect(promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "region" })).rejects.toThrow(
       EmbeddedDataLibraryFullError
     );
-    expect(prisma.embeddedData.create).not.toHaveBeenCalled();
-    expect(prisma.embeddedData.update).not.toHaveBeenCalled();
   });
 });

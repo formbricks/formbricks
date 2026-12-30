@@ -102,11 +102,15 @@ export const toCreateData = (row: TEmbeddedData) => ({
 export const isKeyConflict = (error: unknown): boolean =>
   error instanceof Error && "code" in error && error.code === PrismaErrorType.UniqueConstraintViolation;
 
+/** Whether a Prisma error says the row a write names is gone. Keyed on the code, as {@link isKeyConflict}. */
+export const isRecordNotFound = (error: unknown): boolean =>
+  error instanceof Error && "code" in error && error.code === PrismaErrorType.RecordNotFound;
+
 const LIBRARY_LOCK_PREFIX = "embedded-data-library:";
 
 /**
  * Run a write that adds rows to a workspace's library while holding that library's lock, so the count
- * {@link assertLibraryHasRoom} reads can't be overtaken by another create or promote before the write.
+ * {@link assertLibraryWithinCap} reads can't miss rows another create or promote is adding.
  */
 export const withLibraryLock = <T>(
   workspaceId: string,
@@ -117,12 +121,15 @@ export const withLibraryLock = <T>(
     return write(tx);
   });
 
-/** Refuses a write that would take the library past its cap. Call it inside {@link withLibraryLock}. */
-export const assertLibraryHasRoom = async (
+/**
+ * Refuses a write that took the library past its cap; the throw rolls it back. Call it inside
+ * {@link withLibraryLock} after the write, so a taken key or a missing field answers as itself rather than
+ * as a full library.
+ */
+export const assertLibraryWithinCap = async (
   tx: Prisma.TransactionClient,
-  workspaceId: string,
-  adding: number
+  workspaceId: string
 ): Promise<void> => {
-  const current = await tx.embeddedData.count({ where: { workspaceId, key: { not: null } } });
-  if (current + adding > EMBEDDED_DATA_LIBRARY_MAX_FIELDS) throw new EmbeddedDataLibraryFullError();
+  const stored = await tx.embeddedData.count({ where: { workspaceId, key: { not: null } } });
+  if (stored > EMBEDDED_DATA_LIBRARY_MAX_FIELDS) throw new EmbeddedDataLibraryFullError();
 };

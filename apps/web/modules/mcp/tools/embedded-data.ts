@@ -165,7 +165,8 @@ export function registerEmbeddedDataTools(server: McpServer): void {
       inputSchema: ZMcpPromoteSurveyEmbeddedFieldInput,
       outputSchema: ZMcpEmbeddedDataFieldOutput,
       audit: { action: "updated", targetType: "embeddedData" },
-      annotations: WRITE_ANNOTATIONS,
+      // Irreversible, and a new description replaces one the result doesn't show.
+      annotations: DESTRUCTIVE_WRITE_ANNOTATIONS,
     },
     // The survey loses a field of its own.
     [

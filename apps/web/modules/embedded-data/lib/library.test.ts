@@ -9,6 +9,7 @@ import {
 } from "./__mocks__/library-setup";
 import { describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import {
   EmbeddedDataInUseError,
@@ -147,6 +148,19 @@ describe("updateSharedEmbeddedData", () => {
     expect(prisma.embeddedData.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: fieldId, workspaceId } })
     );
+  });
+
+  test("a field deleted during the edit is not found, and any other error passes through", async () => {
+    const edit = () =>
+      updateSharedEmbeddedData(fieldId, workspaceId, { name: "Tier" }, { resolveVisibleSurveyWhere });
+    vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
+    vi.mocked(prisma.embeddedData.update).mockRejectedValueOnce(
+      Object.assign(new Error("Record to update not found"), { code: PrismaErrorType.RecordNotFound })
+    );
+    await expect(edit()).rejects.toThrow(ResourceNotFoundError);
+
+    vi.mocked(prisma.embeddedData.update).mockRejectedValueOnce(new Error("connection lost"));
+    await expect(edit()).rejects.toThrow("connection lost");
   });
 
   test("keeps a stored key that has since become reserved, so the field stays editable", async () => {

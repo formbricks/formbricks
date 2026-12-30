@@ -44,6 +44,7 @@ enters the library, the app included, and are checked under a lock, so parallel 
 **Prompt injection.** Field names, descriptions, default values and survey names are text workspace members wrote,
 returned to the agent as data; every description says so. A hostile one can ask the agent to add or edit fields. The
 reach is what the user may already change, and only with an Embedded Data write grant. The worst case is an edited
-default value or lock, which changes what every linked survey reads until someone sets it back; the edit is annotated
-destructive, so a client can ask first, and it is in the audit log. No tool deletes a field, changes a data type, or
+default value or lock, which changes what every linked survey reads until someone sets it back, or a promoted
+field, which can't be moved back. Both tools are annotated destructive, so a client can ask first, and every write is
+in the audit log. No tool deletes a field, changes a data type, or
 returns a response's values.

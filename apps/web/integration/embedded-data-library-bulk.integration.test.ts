@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { countQueries, expectFlatQueryCount } from "@/integration/query-count";
 import { resetDb } from "@/integration/reset-db";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
@@ -13,7 +14,7 @@ import {
   EMBEDDED_DATA_LIBRARY_MAX_FIELDS,
   EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS,
 } from "@/modules/embedded-data/limits";
-import { EmbeddedDataLibraryFullError } from "@/modules/embedded-data/types";
+import { EmbeddedDataKeyConflictError, EmbeddedDataLibraryFullError } from "@/modules/embedded-data/types";
 
 /**
  * The library's bulk create, its cap and its list with usage against real Postgres (ENG-8404): that the
@@ -116,6 +117,48 @@ describe("the library's cap (real Postgres)", () => {
     const refused = results.filter((result) => result.status === "rejected");
     expect(refused.length).toBeGreaterThan(0);
     for (const { reason } of refused) expect(reason).toBeInstanceOf(EmbeddedDataLibraryFullError);
+  });
+
+  test("a refused write leaves a full library, and the survey's field, as they were", async () => {
+    await fillLibrary(ids.workspaceId, 1);
+    const survey = await prisma.survey.create({ data: { name: "S", workspaceId: ids.workspaceId } });
+    const own = {
+      name: "Own",
+      source: "ingested" as const,
+      workspaceId: ids.workspaceId,
+      surveyId: survey.id,
+    };
+    const [twice, local] = await Promise.all([
+      prisma.embeddedData.create({ data: own }),
+      prisma.embeddedData.create({ data: own }),
+    ]);
+
+    await expect(
+      bulkCreateSharedEmbeddedData(ids.workspaceId, [field("a1"), field("a2")])
+    ).rejects.toBeInstanceOf(EmbeddedDataLibraryFullError);
+    expect(await countLibrary(ids.workspaceId)).toBe(EMBEDDED_DATA_LIBRARY_MAX_FIELDS - 1);
+
+    // The same field promoted twice at once fills the last place; the later call finds it gone, not the library full.
+    const promotes = await Promise.allSettled([
+      promoteEmbeddedDataToShared(twice.id, ids.workspaceId, { key: "last" }),
+      promoteEmbeddedDataToShared(twice.id, ids.workspaceId, { key: "last" }),
+    ]);
+    const refused = promotes.filter((result) => result.status === "rejected");
+    expect(refused).toHaveLength(1);
+    expect(refused[0].reason).toBeInstanceOf(ResourceNotFoundError);
+
+    // A taken key says so, also when the library is full.
+    const promoteLocal = (key: string) => promoteEmbeddedDataToShared(local.id, ids.workspaceId, { key });
+    await expect(promoteLocal("last")).rejects.toMatchObject({ existingId: twice.id });
+    await expect(createSharedEmbeddedData(ids.workspaceId, field("last"))).rejects.toBeInstanceOf(
+      EmbeddedDataKeyConflictError
+    );
+
+    await expect(promoteLocal("fresh")).rejects.toBeInstanceOf(EmbeddedDataLibraryFullError);
+    expect(await prisma.embeddedData.findUnique({ where: { id: local.id } })).toMatchObject({
+      key: null,
+      surveyId: survey.id,
+    });
   });
 
   test("a full library leaves other workspaces and surveys' own fields alone", async () => {

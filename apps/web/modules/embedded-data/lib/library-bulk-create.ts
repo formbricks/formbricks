@@ -12,7 +12,7 @@ import {
 import {
   SELECT_SHARED_FIELD,
   asSharedField,
-  assertLibraryHasRoom,
+  assertLibraryWithinCap,
   isKeyConflict,
   newLibraryRow,
   toCreateData,
@@ -79,7 +79,6 @@ export const bulkCreateSharedEmbeddedData = async (
       if (issues.length > 0) return { ok: false, issues };
 
       const newRows = rows.filter((row) => !storedByKey.has(row.key));
-      if (newRows.length > 0) await assertLibraryHasRoom(tx, workspaceId, newRows.length);
       const created =
         newRows.length > 0
           ? await tx.embeddedData.createManyAndReturn({
@@ -87,6 +86,7 @@ export const bulkCreateSharedEmbeddedData = async (
               select: SELECT_SHARED_FIELD,
             })
           : [];
+      if (created.length > 0) await assertLibraryWithinCap(tx, workspaceId);
       const createdByKey = new Map(created.map((row) => [row.key, asSharedField(row)]));
 
       return {

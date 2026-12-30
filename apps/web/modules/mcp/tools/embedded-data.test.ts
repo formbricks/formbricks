@@ -158,12 +158,15 @@ describe("the registered surface", () => {
     expect([...createToolServer().keys()].sort()).toEqual(Object.keys(INPUTS).sort());
   });
 
-  /** An edit overwrites a definition every linked survey reads, so a client should ask before it. */
-  test("only the edit is annotated destructive", () => {
+  /** An edit overwrites what every linked survey reads and a promote can't be undone: a client should ask first. */
+  test("the edit and the promote are annotated destructive", () => {
     const destructive = [...createToolServer()].filter(
       ([, { config }]) => (config.annotations as { destructiveHint: boolean }).destructiveHint
     );
-    expect(destructive.map(([name]) => name)).toEqual(["update_embedded_data_field"]);
+    expect(destructive.map(([name]) => name).sort()).toEqual([
+      "promote_survey_embedded_field",
+      "update_embedded_data_field",
+    ]);
   });
 });
 

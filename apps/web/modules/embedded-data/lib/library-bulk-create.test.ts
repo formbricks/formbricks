@@ -115,16 +115,17 @@ describe("bulkCreateSharedEmbeddedData", () => {
 
   test("fills the library to its cap and not past it", async () => {
     vi.mocked(prisma.embeddedData.findMany).mockResolvedValue([]);
-    vi.mocked(prisma.embeddedData.count).mockResolvedValue(EMBEDDED_DATA_LIBRARY_MAX_FIELDS - 1);
+    vi.mocked(prisma.embeddedData.count).mockResolvedValue(EMBEDDED_DATA_LIBRARY_MAX_FIELDS);
     echoInserts();
 
     await expect(bulkCreateSharedEmbeddedData(workspaceId, [field("a")])).resolves.toMatchObject({
       ok: true,
     });
+    // Counted after the insert; the throw rolls it back.
+    vi.mocked(prisma.embeddedData.count).mockResolvedValue(EMBEDDED_DATA_LIBRARY_MAX_FIELDS + 1);
     await expect(bulkCreateSharedEmbeddedData(workspaceId, [field("a"), field("b")])).rejects.toThrow(
       EmbeddedDataLibraryFullError
     );
-    expect(prisma.embeddedData.createManyAndReturn).toHaveBeenCalledTimes(1);
   });
 
   test("a key taken between the read and the write is a key conflict", async () => {
