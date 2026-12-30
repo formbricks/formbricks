@@ -129,7 +129,12 @@ jobs:
             core.setOutput("current-title", run.display_title === `PR #${pr.number} ${pr.title}`);
 
             // Strip HTML comments so template guidance and example rows never count as content.
-            const body = (pr.body || "").replace(/<!--[\s\S]*?-->/g, "");
+            // Repeat until stable, as scripts/check-dependencies.mjs does, so both read the same body.
+            let body = pr.body || "";
+            for (let previous; previous !== body; ) {
+              previous = body;
+              body = body.replace(/<!--[\s\S]*?-->/g, "");
+            }
 
             // Content under a "## <heading>" up to the next H2 (or end of body); null when absent.
             const sectionContent = (heading) => {

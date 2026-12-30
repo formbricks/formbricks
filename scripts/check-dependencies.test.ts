@@ -4,6 +4,7 @@ import {
   checkPullRequest,
   collectProductionDependencies,
   isNewDependencyBoxTicked,
+  stripHtmlComments,
 } from "./check-dependencies.mjs";
 
 const manifests = [
@@ -123,6 +124,13 @@ describe("isNewDependencyBoxTicked", () => {
         "## Merge danger\n\n- [ ] This PR adds a production dependency\n- [x] This PR adds a production dependency"
       )
     ).toBe(false);
+  });
+});
+
+describe("stripHtmlComments", () => {
+  test("removes comments, including one rebuilt by removing another", () => {
+    expect(stripHtmlComments("a<!-- x -->b")).toBe("ab");
+    expect(stripHtmlComments("<!<!-- -->-- - [x] hidden -->")).toBe("");
   });
 });
 

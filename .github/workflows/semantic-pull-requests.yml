@@ -72,11 +72,9 @@ jobs:
           node-version-file: ".nvmrc"
 
       # Fails when production-dependencies.json gains an entry and the PR body does not tick
-      # "This PR adds a production dependency". The body goes through the environment, never into
-      # the script text.
+      # "This PR adds a production dependency". The script reads the body from the event payload
+      # (GITHUB_EVENT_PATH), so it never enters the script text or the step's logged environment.
       - name: New production dependencies are declared
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
         shell: bash
         run: |
           set -euo pipefail
@@ -105,7 +103,9 @@ jobs:
       - name: Production dependency diff
         id: dependency-diff
         continue-on-error: true
-        uses: e18e/action-dependency-diff@9a7f09f5f2993256322e0db17ee4c8d9339dab77 # v1.7.1
+        # main at 2026-12-28: exclude-dev-dependencies and detect-install-scripts are unreleased
+        # (v1.7.1 rejects them as unexpected inputs). Move to the next release once it ships.
+        uses: e18e/action-dependency-diff@35bf3bbdc6e6a799405d5479849c16a3b57bb778 # main 2026-12-28
         with:
           mode: artifact
           exclude-dev-dependencies: "true"

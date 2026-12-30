@@ -7,9 +7,10 @@
 //                                              and prints the production package totals.
 //   node scripts/check-dependencies.mjs --pr   Runs on pull requests (semantic-pull-requests.yml): fails
 //                                              when the list gains an entry and the PR body does not tick
-//                                              "This PR adds a production dependency". Reads BASE_SHA and
-//                                              PR_BODY from the environment.
-import { execFileSync, spawnSync } from "node:child_process";
+//                                              "This PR adds a production dependency". Reads BASE_SHA from
+//                                              the environment and the PR body from the event payload at
+//                                              GITHUB_EVENT_PATH (or PR_BODY, for a local run).
+import { spawnSync } from "node:child_process";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,6 +76,20 @@ export const findAddedEntries = (baseAllowlist, headAllowlist) => {
 const CHECKBOX_LINE = /^[ \t]*[-*+][ \t]+\[([ xX])\][ \t]*(.*)$/gm;
 const NEW_DEPENDENCY_DECLARATION = /^this pr adds a production dependency/i;
 
+/**
+ * The body without HTML comments: template guidance, never an answer. Repeats until nothing changes, so
+ * removing one comment can't splice the halves of another into a new one.
+ */
+export const stripHtmlComments = (text) => {
+  let previous;
+  let current = text;
+  do {
+    previous = current;
+    current = current.replace(/<!--[\s\S]*?-->/g, "");
+  } while (current !== previous);
+  return current;
+};
+
 /** The text under "## Merge danger", up to the next H2, read the way pr-label-sync.yml reads it. */
 const mergeDangerSection = (body) => {
   const match = /^##\s+Merge danger\s*$/im.exec(body);
@@ -91,7 +106,7 @@ const mergeDangerSection = (body) => {
  * answer.
  */
 export const isNewDependencyBoxTicked = (body) => {
-  const visible = (body ?? "").replace(/<!--[\s\S]*?-->/g, "");
+  const visible = stripHtmlComments(body ?? "");
   const box = [...mergeDangerSection(visible).matchAll(CHECKBOX_LINE)].find(([, , text]) =>
     NEW_DEPENDENCY_DECLARATION.test(text.replace(/[*_`]/g, "").trim())
   );
@@ -165,20 +180,25 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes("--pr")) {
     const baseSha = process.env.BASE_SHA ?? "";
     if (!/^[0-9a-f]{40}$/.test(baseSha)) fail([`BASE_SHA must be a commit SHA, got "${baseSha}".`]);
-    let baseAllowlist;
-    try {
-      baseAllowlist = JSON.parse(
-        execFileSync("git", ["show", `${baseSha}:${ALLOWLIST_FILE}`], {
-          cwd: repoRoot,
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "ignore"],
-        })
-      );
-    } catch {
+    const git = (...args) =>
+      spawnSync("git", args, { cwd: repoRoot, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+    // Fail closed: a base commit that isn't here is a broken checkout, not a pass.
+    if (git("cat-file", "-e", `${baseSha}^{commit}`).status !== 0) {
+      fail([`Base commit ${baseSha} is not in this checkout; fetch it before running the check.`]);
+    }
+    const base = git("show", `${baseSha}:${ALLOWLIST_FILE}`);
+    if (base.status !== 0) {
       console.log(`${ALLOWLIST_FILE} does not exist at ${baseSha}; nothing to compare yet.`);
       process.exit(0);
     }
-    const violations = checkPullRequest({ baseAllowlist, headAllowlist, body: process.env.PR_BODY });
+    const body = process.env.GITHUB_EVENT_PATH
+      ? JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8")).pull_request?.body
+      : process.env.PR_BODY;
+    const violations = checkPullRequest({
+      baseAllowlist: JSON.parse(base.stdout),
+      headAllowlist,
+      body,
+    });
     if (violations.length > 0) fail(violations);
     process.exit(0);
   }
