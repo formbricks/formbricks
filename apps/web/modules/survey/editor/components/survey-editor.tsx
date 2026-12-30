@@ -634,8 +634,12 @@ export const SurveyEditor = ({
   const goToIssue = (issue: TEditorIssue) => {
     setActiveView(issue.tab);
 
-    if (issue.tab === "language" && issue.languageCode) {
-      setTranslationsToFix(issue.languageCode);
+    // The list trails the survey a little: the language may be gone already.
+    if (
+      issue.tab === "language" &&
+      localSurvey.languages.some(({ language }) => language.code === issue.languageCode)
+    ) {
+      setTranslationsToFix(issue.languageCode ?? null);
       return;
     }
     if (!issue.targetId) {

@@ -140,7 +140,9 @@ test.describe("Survey authoring", () => {
       await expect(germanRow.getByText("Complete")).toBeVisible();
       await page.getByRole("button", { name: "Undo" }).click();
       await expect(missing).toHaveText(missingBefore);
-      await page.getByRole("button", { name: "Redo" }).click();
+      // The step holds more than the author sees, so a toast says what went and offers it back.
+      const undone = page.getByRole("status").filter({ hasText: /^Undid: \d+ German translations/ });
+      await undone.getByRole("button", { name: "Redo" }).click();
       await expect(germanRow.getByText("Complete")).toBeVisible();
     });
 

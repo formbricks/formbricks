@@ -102,6 +102,8 @@ On the same page, **Default survey language** sets the language new surveys star
 The **Translated** column says **Complete** or how many texts are missing. It counts every translatable text on
 the survey: headlines, descriptions, choices, placeholders, button labels and ending cards. While a shown
 language is incomplete, the **Language** tab carries an amber warning icon so you can see it from any other tab.
+If missing translations stop you from activating the survey, their languages get a red dot, and each error in the
+list opens the texts that language is missing.
 
 To remove a language, choose **⋮ → Remove** on its row. This deletes its translation; **Undo** brings it back.
 **Remove** is off on an active survey whose option texts are translated into that language: turn **Shown** off instead.
@@ -117,7 +119,7 @@ under its question: the default language on the left, the translation on the rig
 - Tick **Missing only** to list just the texts without a translation. **Required** marks the ones a shown
   language needs before the survey can be activated; the others may stay empty.
 - Everything you type goes into the survey right away, however you close the dialog. One **Undo** afterwards
-  takes back everything you changed while it was open. A draft without an activation date is saved
+  takes back everything you changed while it was open, and a message says how many translations that was. A draft without an activation date is saved
   automatically; otherwise, save the survey to store your changes.
 
 To translate outside Formbricks, for example with a human translator, use **Download translations** and
@@ -139,6 +141,9 @@ translated are left untouched, so you can run it again after adding a question a
   </Step>
 
   <Step title="Wait for the result">
+    The table shows how many texts are done and which languages are still queued. You can close the dialog
+    meanwhile. **Stop**, or leaving the **Language** tab, ends the translation and keeps the texts finished so far.
+
     Formatting is kept. If a language fails, its row says **Translation failed** and the other languages keep
     their translations. Click the button again to retry what is still missing.
   </Step>

@@ -5,6 +5,7 @@ import { type Dispatch, type SetStateAction, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import { useAITranslationAvailability } from "@/modules/ee/ai-translation/hooks/use-ai-translation-availability";
+import { getSurveyEditorPath } from "@/modules/survey/lib/open-survey-editor";
 import { LanguagesPanel } from "@/modules/translations/components/languages-panel";
 import { LanguagesTable } from "@/modules/translations/components/languages-table";
 import { TranslationsDialog } from "@/modules/translations/components/translations-dialog";
@@ -185,9 +186,10 @@ export const LanguageTab = ({
         }>
         {holdsSurvey && survey && (
           <p className="text-xs text-slate-500">
+            {/* A new tab: the creative may have unsaved changes. */}
             {t("workspace.translations.survey_texts_elsewhere")}{" "}
             <Link
-              href={`/workspaces/${workspaceId}/surveys/${survey.id}/edit`}
+              href={getSurveyEditorPath({ workspaceId, surveyId: survey.id })}
               target="_blank"
               className="underline">
               {t("workspace.translations.open_survey")}
