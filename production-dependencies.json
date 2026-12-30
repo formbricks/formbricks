@@ -1,5 +1,5 @@
 {
-  "$comment": "Every direct production dependency of a workspace package, with why we ship it. scripts/check-dependencies.mjs (pnpm lint) keeps this in sync with the manifests; a PR that adds an entry ticks 'This PR adds a production dependency'. See AGENTS.md.",
+  "$comment": "Every direct production dependency of a workspace package, with why we ship it. scripts/check-dependencies.mjs (pnpm lint) keeps this in sync with the manifests; a PR that adds an entry ticks 'This PR adds a production dependency'. See docs/agents/monorepo-builds.md (Production dependencies).",
   "packages": {
     "apps/deployment-check": {
       "@playwright/test": "Drives the real browser in the post-deploy self-hosting health check",
