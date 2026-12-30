@@ -3,7 +3,6 @@
 import type { TFunction } from "i18next";
 import { ArrowUpFromLineIcon } from "lucide-react";
 import Link from "next/link";
-import Papa, { type ParseResult } from "papaparse";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -29,6 +28,7 @@ import {
   planMemberCsvImport,
   toBulkAttributeRows,
 } from "@/modules/organization/settings/teams/lib/member-csv-import";
+import { type BulkCsvRow, parseMemberCsv } from "@/modules/organization/settings/teams/lib/parse-member-csv";
 import { ZInvitees } from "@/modules/organization/settings/teams/types/invites";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
@@ -71,12 +71,12 @@ type TAttributeImportContext = {
   ) => Promise<{ updatedMembers: number; updatedInvites: number; unknownEmails: number; invalid: number }>;
 };
 
-export type BulkCsvRow = Record<string, string | undefined>;
+export type { BulkCsvRow };
 
 const PREVIEW_ROW_LIMIT = 11;
 
 // Guards ENG-1596: a missing/misnamed CSV column yields undefined at runtime (the
-// PapaParse generic is a compile-time lie), so cell access must never assume string.
+// parser's row type is a compile-time lie), so cell access must never assume string.
 // Returning "" lets ZInvitees validation reject the row and surface the CSV error
 // instead of a TypeError crash that silently closes the modal.
 export const readCell = (row: BulkCsvRow, ...keys: string[]): string => {
@@ -249,26 +249,23 @@ const BulkInviteTabBody = ({
     setError("");
     setCSVFile(file);
 
-    Papa.parse<BulkCsvRow>(file, {
-      skipEmptyLines: true,
-      header: true,
-      complete: (results: ParseResult<BulkCsvRow>) => {
-        // FieldMismatch (TooFewFields/TooManyFields) is non-fatal: the row still parses,
-        // missing cells come back undefined and are caught by schema validation on import.
-        const fatalErrors = results.errors.filter((parseError) => parseError.type !== "FieldMismatch");
-        if (fatalErrors.length > 0) {
-          setError(t("workspace.settings.general.please_check_csv_file"));
-          setPreviewRows([]);
+    const showCsvError = () => {
+      setError(t("workspace.settings.general.please_check_csv_file"));
+      setPreviewRows([]);
+    };
+    // `text()` decodes UTF-8 and drops a byte order mark, as the browser's file reader did.
+    file
+      .text()
+      .then((text) => {
+        const parsed = parseMemberCsv(text);
+        if (!parsed.ok) {
+          showCsvError();
           return;
         }
-        setPreviewRows(results.data);
-        setHeaders(results.meta.fields ?? []);
-      },
-      error: () => {
-        setError(t("workspace.settings.general.please_check_csv_file"));
-        setPreviewRows([]);
-      },
-    });
+        setPreviewRows(parsed.rows);
+        setHeaders(parsed.headers);
+      })
+      .catch(showCsvError);
   };
 
   const handleDragOver = (e: React.DragEvent<HTMLLabelElement>) => {
