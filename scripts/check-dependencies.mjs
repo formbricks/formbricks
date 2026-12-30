@@ -37,7 +37,10 @@ export const collectProductionDependencies = (manifests) => {
     const peers = Object.entries(manifest.peerDependencies ?? {}).filter(
       ([name]) =>
         !Object.hasOwn(manifest.devDependencies ?? {}, name) &&
-        manifest.peerDependenciesMeta?.[name]?.optional !== true
+        !(
+          Object.hasOwn(manifest.peerDependenciesMeta ?? {}, name) &&
+          manifest.peerDependenciesMeta[name]?.optional === true
+        )
     );
     for (const [name, version] of [
       ...PRODUCTION_SECTIONS.flatMap((section) => Object.entries(manifest[section] ?? {})),

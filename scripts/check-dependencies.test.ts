@@ -15,6 +15,7 @@ const manifests = [
       optionalDependencies: { sharp: "0.34.0" },
       devDependencies: { vitest: "4.0.0" },
       peerDependencies: { react: "19.0.0", "react-dom": "19.0.0" },
+      peerDependenciesMeta: { react: { optional: false } },
     },
   },
   {

@@ -17,7 +17,8 @@ A new external production dependency (in `dependencies` or `optionalDependencies
 package, or a peer it neither lists under `devDependencies` nor marks optional in `peerDependenciesMeta`;
 `workspace:` links don't count) needs two things: an entry with a one-line reason in
 `production-dependencies.json`, which `pnpm lint` checks, and the ticked "This PR adds a production
-dependency" box in the PR body, which `Check PR` checks. Prefer Node or a dependency we already ship.
+dependency" box in the PR body, which `Check PR` checks. Removing one means deleting its entry. Prefer
+Node or a dependency we already ship.
 
 Read `docs/agents/monorepo-builds.md` before changing workspace packages, shared dependencies, build
 configuration, workspace CSS, adding tests outside a workspace, or running integration tests. Also read
