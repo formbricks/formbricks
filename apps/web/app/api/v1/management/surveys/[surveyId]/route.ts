@@ -36,6 +36,7 @@ import { getSurvey, updateSurvey } from "@/lib/survey/service";
 import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { SURVEY_ACTION_FOR_METHOD, canApiKeyReachSurveyResource } from "@/lib/survey/visibility/api-key";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { resolveStorageUrlsInObject } from "@/modules/storage/utils";
 
 type TSurveyUpdateBody = Record<string, unknown> & {
@@ -201,7 +202,10 @@ export const PUT = withV1ApiWrapper({
           };
         }
 
-        logger.error({ error: loggableError(error), url: req.url }, "Error parsing JSON input");
+        logger.error(
+          { error: loggableError(error), url: sanitizeUrlForLogging(req.url) },
+          "Error parsing JSON input"
+        );
         return {
           response: responses.badRequestResponse("Malformed JSON input, please check your request body"),
         };
