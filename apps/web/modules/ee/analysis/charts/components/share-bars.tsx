@@ -8,7 +8,7 @@ import { stripSharedLabelPrefix } from "@/modules/ee/analysis/charts/lib/chart-s
 import { CHART_BRAND_DARK, getSemanticMeasureColor } from "@/modules/ee/analysis/charts/lib/chart-utils";
 import { NO_DATA_PLACEHOLDER } from "@/modules/ee/analysis/charts/lib/matrix-pivot";
 import { formatMeasureValue } from "@/modules/ee/analysis/charts/lib/measure-format";
-import type { TShareFamily } from "@/modules/ee/analysis/charts/lib/share-family";
+import { type TShareFamily, readShares } from "@/modules/ee/analysis/charts/lib/share-family";
 import { formatCubeColumnHeader } from "@/modules/ee/analysis/lib/schema-definition";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
 import { TooltipProvider } from "@/modules/ui/components/tooltip";
@@ -18,14 +18,6 @@ const SHARE_TEXT_CLASSES = ["text-white", "text-slate-950", "text-slate-950"] as
 /** Name, bar and score side by side; in a narrow tile the bar takes the line below the other two. */
 const ROW_CLASS =
   "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 @xs:grid-cols-[minmax(4rem,8rem)_minmax(0,1fr)_3rem]";
-
-/** A row's shares, or null when nobody in it answered. */
-const readShares = (row: TChartDataRow, family: TShareFamily): [number, number, number] | null => {
-  const shares = family.shares.map(({ measureId }) => row[measureId]);
-  if (shares.some((share) => share === null || share === undefined || share === "")) return null;
-  const [best, middle, worst] = shares.map(Number);
-  return best + middle + worst > 0 ? [best, middle, worst] : null;
-};
 
 /**
  * The three shares of NPS or CSAT per group: one 100% bar each, the shares printed inside, and the score

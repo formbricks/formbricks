@@ -1,6 +1,6 @@
 import type { TChartQuery } from "@formbricks/types/analysis";
 import { HUB_SENTIMENT_VALUES } from "@formbricks/types/feedback-source";
-import { getShareFamily } from "@/modules/ee/analysis/charts/lib/share-family";
+import { type TShareFamily, getShareFamily } from "@/modules/ee/analysis/charts/lib/share-family";
 import {
   EMOTIONS_DIMENSION_ID,
   EMOTION_MEASURE_ORDER,
@@ -11,7 +11,7 @@ import {
   VALUE_TEXT_DIMENSION_ID,
   getFieldById,
 } from "@/modules/ee/analysis/lib/schema-definition";
-import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
+import type { TChartDataRow, TChartType } from "@/modules/ee/analysis/types/analysis";
 
 // ── Empty grouping values ─────────────────────────────────────────────────────
 
@@ -467,6 +467,16 @@ export const drawsShareBars = (query: TChartQuery | null | undefined): boolean =
   const isPlainCategory = Boolean(categoryKey) && !isTimeCategory && groupKeys.length === 0;
   return isPlainCategory && getShareFamily(query?.measures ?? []) !== undefined;
 };
+
+/** The shares a chart draws as one 100% bar per category with their score at its end, or undefined. */
+export const getShareBarsFamily = (
+  chartType: TChartType,
+  query: TChartQuery,
+  isStacked: boolean
+): TShareFamily | undefined =>
+  chartType === "bar" && isStacked && drawsShareBars(query)
+    ? getShareFamily(query.measures ?? [])
+    : undefined;
 
 // ── Series styling ────────────────────────────────────────────────────────────
 

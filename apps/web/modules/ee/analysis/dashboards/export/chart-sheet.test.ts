@@ -69,6 +69,47 @@ describe("buildChartSheet", () => {
     expect(sheet.rows[1][0]).toBeTruthy();
   });
 
+  test("shares drawn as 100% bars come with the score at the end of each bar, and other charts of them do not", () => {
+    const segment = "FeedbackRecords.sentiment";
+    const [promoters, passives, detractors] = [
+      "FeedbackRecords.npsPromoterPercent",
+      "FeedbackRecords.npsPassivePercent",
+      "FeedbackRecords.npsDetractorPercent",
+    ];
+    const data = {
+      query: { measures: [promoters, passives, detractors], dimensions: [segment] },
+      rows: [
+        { [segment]: "positive", [promoters]: "33.33333", [passives]: "13.33333", [detractors]: "53.33333" },
+        { [segment]: "negative", [promoters]: null, [passives]: null, [detractors]: null },
+      ],
+    };
+    const nps = sheetOf(data);
+    expect(nps.header.slice(-2)).toEqual([expect.stringContaining("%"), "NPS: Score"]);
+    expect(nps.rows).toEqual([
+      ["Positive", 33.33, 13.33, 53.33, -20],
+      ["Negative", null, null, null, null],
+    ]);
+
+    const [satisfied, neutral, dissatisfied] = [
+      "FeedbackRecords.csatSatisfiedPercent",
+      "FeedbackRecords.csatNeutralPercent",
+      "FeedbackRecords.csatDissatisfiedPercent",
+    ];
+    const csat = sheetOf({
+      query: { measures: [satisfied, neutral, dissatisfied], dimensions: [segment] },
+      rows: [{ [segment]: "positive", [satisfied]: "75", [neutral]: "0", [dissatisfied]: "25" }],
+    });
+    expect(csat.header.at(-1)).toContain("CSAT: Score");
+    expect(csat.rows).toEqual([["Positive", 75, 0, 25, 75]]);
+
+    const withoutScore = [
+      sheetOf(data, "matrix"),
+      sheetOf(data, "bar", [], { stacked: false }),
+      sheetOf({ ...data, query: { ...data.query, measures: [promoters, detractors] } }),
+    ];
+    for (const { header } of withoutScore) expect(header).not.toContain("NPS: Score");
+  });
+
   test("names its measure even when no record fell in any of its hours", () => {
     const hour = "FeedbackRecords.collectedAt.hour";
     const sheet = sheetOf({

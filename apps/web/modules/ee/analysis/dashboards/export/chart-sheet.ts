@@ -5,7 +5,7 @@ import { formatDateTimeForDisplay, formatStoredDateValue } from "@/lib/utils/dat
 import { computeBigNumberValue } from "@/modules/ee/analysis/charts/lib/big-number";
 import { resolveChartDisplay, supportsEmptyValues } from "@/modules/ee/analysis/charts/lib/chart-display";
 import { isChartResultEmpty } from "@/modules/ee/analysis/charts/lib/chart-emptiness";
-import { isEmptyGroupValue } from "@/modules/ee/analysis/charts/lib/chart-series";
+import { getShareBarsFamily, isEmptyGroupValue } from "@/modules/ee/analysis/charts/lib/chart-series";
 import { formatPeriod } from "@/modules/ee/analysis/charts/lib/comparison-change";
 import { getChartDimensionValueLabel } from "@/modules/ee/analysis/charts/lib/dimension-value-label";
 import {
@@ -15,6 +15,7 @@ import {
 } from "@/modules/ee/analysis/charts/lib/key-drivers-texts";
 import { getMeasureFormat } from "@/modules/ee/analysis/charts/lib/measure-format";
 import { isInjectedResponseBaseColumn } from "@/modules/ee/analysis/charts/lib/response-base";
+import { type TShareFamily, readShares } from "@/modules/ee/analysis/charts/lib/share-family";
 import { formatTimeBucket, getTimeGranularityFromKey } from "@/modules/ee/analysis/charts/lib/time-axis";
 import { COLLECTED_AT_DIMENSION } from "@/modules/ee/analysis/dashboards/lib/dashboard-date-filter";
 import { formatFilterLabels } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-editing";
@@ -148,6 +149,20 @@ const groupedTable = (chart: TChartOnDashboard, data: TExportChartData, context:
   };
 };
 
+/** Shares drawn as 100% bars, with the score each bar has at its end in a column after them. */
+const withShareScores = (
+  { header, rows }: TTable,
+  family: TShareFamily,
+  data: TExportChartData,
+  context: TExportContext
+): TTable => ({
+  header: [...header, measureHeader(family.scoreMeasureId, context)],
+  rows: rows.map((row, index) => {
+    const shares = readShares(data.rows[index], family);
+    return [...row, shares && toNumberCell(family.getScore(...shares))];
+  }),
+});
+
 /** A Big number: its value, and beside it the earlier one it is compared with and the dates of both. */
 const bigNumberTable = (data: TExportChartData, context: TExportContext): TTable => {
   const { t, locale, timeZone } = context;
@@ -279,7 +294,11 @@ const toTable = (chart: TChartOnDashboard, data: TExportChartData, context: TExp
     return { header: [], rows: [], notes: [context.t("workspace.analysis.charts.no_data_available")] };
   }
   if (data.table) return responseTable(data.table, data, context);
-  return chart.type === "big_number" ? bigNumberTable(data, context) : groupedTable(chart, data, context);
+  if (chart.type === "big_number") return bigNumberTable(data, context);
+  const { stacked } = resolveChartDisplay(chart.config);
+  const shareFamily = getShareBarsFamily(chart.type, data.query, stacked);
+  const table = groupedTable(chart, data, context);
+  return shareFamily ? withShareScores(table, shareFamily, data, context) : table;
 };
 
 const leftOutText = (reason: "size" | "time", t: TExportContext["t"]): string =>

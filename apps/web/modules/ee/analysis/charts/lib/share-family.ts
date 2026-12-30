@@ -1,3 +1,5 @@
+import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
+
 /** The three shares of NPS or CSAT, which together are every answer: 100%. */
 export interface TShareFamily {
   id: "nps" | "csat";
@@ -45,3 +47,11 @@ export const getShareFamily = (measureIds: readonly string[]): TShareFamily | un
       new Set(measureIds).size === shares.length &&
       shares.every(({ measureId }) => measureIds.includes(measureId))
   );
+
+/** A row's shares, or null when nobody in it answered. */
+export const readShares = (row: TChartDataRow, family: TShareFamily): [number, number, number] | null => {
+  const shares = family.shares.map(({ measureId }) => row[measureId]);
+  if (shares.some((share) => share === null || share === undefined || share === "")) return null;
+  const [best, middle, worst] = shares.map(Number);
+  return best + middle + worst > 0 ? [best, middle, worst] : null;
+};

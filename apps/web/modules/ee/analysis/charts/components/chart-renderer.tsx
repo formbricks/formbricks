@@ -21,8 +21,8 @@ import { isChartResultEmpty } from "@/modules/ee/analysis/charts/lib/chart-empti
 import {
   type TChartGrouping,
   canStackBars,
-  drawsShareBars,
   getChartGrouping,
+  getShareBarsFamily,
   prepareGroupedRows,
   stripSharedLabelPrefix,
 } from "@/modules/ee/analysis/charts/lib/chart-series";
@@ -46,7 +46,6 @@ import {
   getSeriesValueScales,
   orderMeasureKeys,
 } from "@/modules/ee/analysis/charts/lib/series-model";
-import { getShareFamily } from "@/modules/ee/analysis/charts/lib/share-family";
 import { formatTimeBucket, getTimeGranularityFromKey } from "@/modules/ee/analysis/charts/lib/time-axis";
 import {
   formatCubeColumnHeader,
@@ -177,12 +176,6 @@ const resolveLocale = ({ resolvedLanguage, language }: i18n): string =>
 const drawsGroupsAsSeries = (chartType: TChartType, { categoryKey, groupKeys }: TChartGrouping): boolean =>
   groupKeys.length > 0 && Boolean(categoryKey) && (chartType === "bar" || chartType === "area");
 
-/** The shares a stacked bar chart draws as one 100% bar per category, or undefined for ordinary bars. */
-const resolveShareFamily = (chartType: TChartType, query: TChartQuery, isStacked: boolean) =>
-  chartType === "bar" && isStacked && drawsShareBars(query)
-    ? getShareFamily(query.measures ?? [])
-    : undefined;
-
 function SeriesChart({
   chartType,
   data,
@@ -280,7 +273,7 @@ function SeriesChart({
   const dataKey = dataKeys[0];
   const isMultiSeries = dataKeys.length > 1;
   const isStacked = stacked && isMultiSeries && canStackBars(measureKeys, grouping.groupKeys);
-  const shareFamily = resolveShareFamily(chartType, query, isStacked);
+  const shareFamily = getShareBarsFamily(chartType, query, isStacked);
   const { barScale, areaScale } = getSeriesValueScales({
     data,
     rows: chartRows,
