@@ -18,8 +18,9 @@
 // The trace reads specifiers with regular expressions: `from "x"`, `import "x"`, `import("x")`, `require("x")`,
 // bundler wrappers such as `__require("x")` and `module.require("x")`, `require.resolve("x")`,
 // `new URL("./x", import.meta.url)`, and `#x` subpath imports through the manifest's `imports`. It errs toward
-// reading too much: a string that only looks like an import can fail the check, never pass it. A specifier built at runtime is invisible to it, so the parent's own
-// tests (for react-email, the email render suites) are the second line, as ADR 0128 says.
+// reading too much: a string that only looks like an import can fail the check, never pass it. A specifier
+// built at runtime is invisible to it, so the parent's own tests (for react-email, the email render suites)
+// are the second line, as ADR 0128 says.
 import yaml from "js-yaml";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
