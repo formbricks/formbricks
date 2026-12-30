@@ -76,6 +76,15 @@ const exportTargets = (value) => {
 const readManifest = (packageDir) => JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
 
 /**
+ * What `require(package)` loads without `exports`: `main`, else `index.js`. Node ignores `module`, so a
+ * package with only `module` still loads its `index.js` when one exists.
+ */
+const legacyMainEntries = (packageDir, manifest) => {
+  if (manifest.main) return [manifest.main];
+  return !manifest.module || existsSync(join(packageDir, "index.js")) ? ["index.js"] : [];
+};
+
+/**
  * The runtime entry files of an installed package: its exports, main and module, never its bin. Throws when
  * the entry can't be traced in full, so the check fails closed: on a wildcard export, which can't be
  * enumerated without guessing what the parent loads through it; on a target missing from disk, which means
@@ -85,7 +94,7 @@ export const runtimeEntries = (packageDir) => {
   const manifest = readManifest(packageDir);
   const targets = manifest.exports
     ? exportTargets(manifest.exports)
-    : [manifest.main ?? (manifest.module ? undefined : "index.js"), manifest.module].filter(Boolean);
+    : [...legacyMainEntries(packageDir, manifest), manifest.module].filter(Boolean);
   const wildcard = targets.find((target) => target.includes("*"));
   if (wildcard) throw new Error(`a wildcard export (${wildcard}) the check can't trace`);
   const files = [...new Set(targets)]
@@ -125,6 +134,10 @@ const specifiersIn = (source) =>
  */
 const resolveSpecifier = (specifier, file, packageDir, subpathImports) => {
   if (specifier.startsWith("#")) {
+    // Exact keys only: a wildcard or unmapped subpath import could load anything.
+    if (!Object.hasOwn(subpathImports, specifier)) {
+      throw new Error(`a subpath import (${specifier}) the check can't map through "imports"`);
+    }
     return exportTargets(subpathImports[specifier]).flatMap((target) =>
       target.startsWith("./")
         ? [{ file: join(packageDir, target) }]

@@ -152,6 +152,30 @@ describe("checkRemovalOverrides", () => {
     ]);
   });
 
+  test("traces index.js beside a module entry, as require() loads it", () => {
+    const dual = join(root, "dual");
+    write(join(dual, "package.json"), JSON.stringify({ name: "dual", module: "./esm.mjs" }));
+    write(join(dual, "esm.mjs"), 'import "esm-dep";\n');
+    write(join(dual, "index.js"), 'require("hidden-dep");\n');
+    expect([...reachablePackages(dual)].sort((a, b) => a.localeCompare(b))).toEqual([
+      "esm-dep",
+      "hidden-dep",
+    ]);
+  });
+
+  test("fails on a subpath import it can't map", () => {
+    const wild = join(root, "wild-imports");
+    write(
+      join(wild, "package.json"),
+      JSON.stringify({ name: "wild-imports", exports: "./index.mjs", imports: { "#int/*": "./int/*.mjs" } })
+    );
+    write(join(wild, "index.mjs"), 'import "#int/x";\n');
+    const text = workspace('  # upstream: https://github.com/o/r/issues/1\n  "wild-imports>x": "-"\n');
+    expect(checkRemovalOverrides(text, (name: string) => (name === "wild-imports" ? wild : null))).toEqual([
+      "wild-imports>x: wild-imports's runtime entry has a subpath import (#int/x) the check can't map through \"imports\".",
+    ]);
+  });
+
   test("traces a package with only a module entry", () => {
     const esm = join(root, "esm");
     write(join(esm, "package.json"), JSON.stringify({ name: "esm", module: "./esm.mjs" }));
