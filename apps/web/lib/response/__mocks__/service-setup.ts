@@ -41,10 +41,6 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) =>
   getWorkspaceContactDirectoryId: vi.fn(() => Promise.resolve("directory-current")),
 }));
 
-vi.mock("../filtering-values", () => ({
-  getSurveyFilteringValues: vi.fn(),
-}));
-
 vi.mock("../../survey/service", () => ({
   getSurvey: vi.fn(() =>
     Promise.resolve({

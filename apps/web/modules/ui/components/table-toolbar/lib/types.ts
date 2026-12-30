@@ -81,11 +81,6 @@ export type TFilterProperty = {
   /** Fixed values for an enum quick filter. */
   options?: TFilterOption[];
   /**
-   * Values worth offering while a free-text rule is typed (values already seen). Unlike `options`
-   * they never limit what the rule may hold.
-   */
-  suggestions?: readonly string[];
-  /**
    * Values loaded on demand, for value lists too long or too dynamic to ship with the page. A loader
    * that returns only the first values of a longer list says so with `hasMore`, and the list asks for
    * a search. `signal` aborts when the search is superseded.
@@ -97,6 +92,12 @@ export type TFilterProperty = {
    * refreshes the list too.
    */
   queryKey?: (search: string) => QueryKey;
+  /**
+   * A free-text property whose `loadOptions` values are worth offering on its partial-match rules too
+   * (contains, starts with, …): those rules pick from the same searched list, and what is typed is still
+   * a value of its own, so the list suggests and never limits.
+   */
+  suggestOnTextRules?: boolean;
   /**
    * The values `loadOptions` lists are ids shown by a label of their own (an answer's option, a survey):
    * a chip or picker naming a picked value looks its label up in the list (`useLabelledProperty`), so the

@@ -8,7 +8,7 @@ import {
   SquareFunctionIcon,
   UserIcon,
 } from "lucide-react";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { OptionsType } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/response-filter-options";
@@ -133,15 +133,16 @@ describe("applicableResponseFilters", () => {
   });
 });
 
-describe("suggested values", () => {
-  test("a meta rule suggests the values seen, without limiting what can be typed", () => {
+describe("seen values", () => {
+  const buildWithSeenValues = () => {
+    const load = vi.fn((propertyId: string, search: string) =>
+      Promise.resolve({ options: [{ value: `${propertyId}:${search}`, label: "x" }], hasMore: true })
+    );
+    const queryKey = vi.fn((propertyId: string, search: string) => ["values", propertyId, search]);
     const seen = generateElementAndFilterOptions({
       survey,
       environmentTags: [],
-      attributes: {},
-      reservedValues: { utmSource: ["newsletter", "ads"] },
-      hiddenFields: {},
-      variableValues: {},
+      attributeKeys: ["plan"],
       quotas: [],
       t,
     });
@@ -150,12 +151,45 @@ describe("suggested values", () => {
       elementOptions: seen.elementOptions,
       elementFilterOptions: seen.elementFilterOptions,
       tagNames: [],
+      seenValues: { load, queryKey },
       t,
     });
+    return { properties, load, queryKey };
+  };
+
+  test("a property loads its own values, one search at a time, and nothing for another property", async () => {
+    const { properties, load, queryKey } = buildWithSeenValues();
     const utm = properties.find((item) => item.id === "meta.utmSource");
 
-    expect(utm?.suggestions).toEqual(["newsletter", "ads"]);
+    expect(load).not.toHaveBeenCalled();
+    await expect(utm?.loadOptions?.("ne")).resolves.toEqual({
+      options: [{ value: "meta.utmSource:ne", label: "x" }],
+      hasMore: true,
+    });
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith("meta.utmSource", "ne", undefined);
+    expect(utm?.queryKey?.("ne")).toEqual(["values", "meta.utmSource", "ne"]);
+    expect(queryKey).toHaveBeenCalledWith("meta.utmSource", "ne");
+    // A text field ships no values of its own, and suggests its seen values on contains / starts with too.
     expect(utm?.options).toBeUndefined();
+    expect(utm?.suggestOnTextRules).toBe(true);
+  });
+
+  test("attributes load their values the same way", async () => {
+    const { properties, load } = buildWithSeenValues();
+    const plan = properties.find((item) => item.id === "attribute.plan");
+
+    await plan?.loadOptions?.("");
+    expect(load).toHaveBeenCalledWith("attribute.plan", "", undefined);
+    expect(plan?.valueType).toBe("enum");
+    expect(plan?.suggestOnTextRules).toBe(false);
+  });
+
+  test("a number field and the invite ID list no values", () => {
+    const { properties } = buildWithSeenValues();
+
+    expect(properties.find((item) => item.id === "meta.durationSeconds")?.loadOptions).toBeUndefined();
+    expect(properties.find((item) => item.id === "meta.inviteId")?.loadOptions).toBeUndefined();
   });
 });
 
@@ -183,10 +217,7 @@ describe("field icons", () => {
     const seen = generateElementAndFilterOptions({
       survey: withFields,
       environmentTags: [],
-      attributes: { plan: ["Pro"] },
-      reservedValues: { utmSource: ["newsletter"] },
-      hiddenFields: {},
-      variableValues: {},
+      attributeKeys: ["plan"],
       quotas: [{ id: "quota1", name: "Germany" }],
       t,
     });

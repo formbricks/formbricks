@@ -58,10 +58,7 @@ export const survey = {
 export const options = generateElementAndFilterOptions({
   survey,
   environmentTags: [{ id: "tag1", name: "vip" }],
-  attributes: { plan: ["Pro", "Free"] },
-  reservedValues: {},
-  hiddenFields: {},
-  variableValues: {},
+  attributeKeys: ["plan"],
   quotas: [{ id: "quota1", name: "Germany" }],
   t,
 });

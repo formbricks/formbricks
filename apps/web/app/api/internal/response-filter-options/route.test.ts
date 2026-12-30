@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   resolveWorkspace: vi.fn(),
   getSurvey: vi.fn(),
-  getResponseFilteringValues: vi.fn(),
+  getResponseContactAttributeKeys: vi.fn(),
   getTagsByWorkspaceId: vi.fn(),
   getIsQuotasEnabled: vi.fn(),
   getQuotas: vi.fn(),
@@ -24,7 +24,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/authorization", () => ({ can: mocks.can, assertCan: mocks.assertCan }));
 vi.mock("@/app/api/v3/lib/workspace-context", () => ({ resolveV3WorkspaceContext: mocks.resolveWorkspace }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: mocks.getSurvey }));
-vi.mock("@/lib/response/service", () => ({ getResponseFilteringValues: mocks.getResponseFilteringValues }));
+vi.mock("@/lib/response/filter-values", () => ({
+  getResponseContactAttributeKeys: mocks.getResponseContactAttributeKeys,
+}));
 vi.mock("@/lib/tag/service", () => ({ getTagsByWorkspaceId: mocks.getTagsByWorkspaceId }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsQuotasEnabled: mocks.getIsQuotasEnabled }));
 vi.mock("@/modules/ee/quotas/lib/quotas", () => ({ getQuotas: mocks.getQuotas }));
@@ -61,13 +63,7 @@ const QUOTA = {
   createdAt: CREATED_AT,
   updatedAt: CREATED_AT,
 };
-const VALUES = {
-  contactAttributes: { plan: ["Pro", "Free"] },
-  meta: { source: ["web"] },
-  hiddenFields: { ref: ["newsletter"] },
-  reservedValues: { utmSource: ["google"] },
-  variableValues: { score: ["3"] },
-};
+const ATTRIBUTE_KEYS = ["email", "plan"];
 
 const DISTRIBUTIONS = [
   { id: "clsurveylink000000000000", name: "Survey link" },
@@ -103,7 +99,7 @@ beforeEach(() => {
   mocks.getOrganizationBilling.mockResolvedValue({ plan: "free" });
   mocks.getIsQuotasEnabled.mockResolvedValue(true);
   mocks.getTagsByWorkspaceId.mockResolvedValue([TAG]);
-  mocks.getResponseFilteringValues.mockResolvedValue(VALUES);
+  mocks.getResponseContactAttributeKeys.mockResolvedValue(ATTRIBUTE_KEYS);
   mocks.getQuotas.mockResolvedValue([QUOTA]);
   mocks.getSurveyDistributionOptions.mockResolvedValue(DISTRIBUTIONS);
   mocks.applyRateLimit.mockResolvedValue(undefined);
@@ -115,19 +111,16 @@ describe("GET /api/internal/response-filter-options", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    // Tags and quotas narrowed to what the filter shows; `meta` was never read by the filter.
+    // Tags and quotas narrowed to what the filter shows, and no property's values (ENG-6706).
     expect((await response.json()).data).toEqual({
       tags: [{ id: TAG.id, name: "vip" }],
-      attributes: VALUES.contactAttributes,
-      hiddenFields: VALUES.hiddenFields,
-      reservedValues: VALUES.reservedValues,
-      variableValues: VALUES.variableValues,
+      attributeKeys: ATTRIBUTE_KEYS,
       quotas: [{ id: QUOTA.id, name: "Germany" }],
       distributions: DISTRIBUTIONS,
     });
     expect(mocks.getTagsByWorkspaceId).toHaveBeenCalledWith(WORKSPACE_ID);
     expect(mocks.getSurveyDistributionOptions).toHaveBeenCalledWith(SURVEY_ID);
-    expect(mocks.getResponseFilteringValues).toHaveBeenCalledWith(SURVEY_ID);
+    expect(mocks.getResponseContactAttributeKeys).toHaveBeenCalledWith(SURVEY_ID);
     expect(mocks.getQuotas).toHaveBeenCalledWith(SURVEY_ID);
   });
 
@@ -162,7 +155,7 @@ describe("GET /api/internal/response-filter-options", () => {
     mocks.getSession.mockResolvedValue(null);
 
     expect((await getOptions()).status).toBe(401);
-    expect(mocks.getResponseFilteringValues).not.toHaveBeenCalled();
+    expect(mocks.getResponseContactAttributeKeys).not.toHaveBeenCalled();
   });
 
   test("refuses a caller without survey.response_read with 403 and reads nothing", async () => {
@@ -170,7 +163,7 @@ describe("GET /api/internal/response-filter-options", () => {
 
     expect((await getOptions()).status).toBe(403);
     expect(mocks.getSurvey).not.toHaveBeenCalled();
-    expect(mocks.getResponseFilteringValues).not.toHaveBeenCalled();
+    expect(mocks.getResponseContactAttributeKeys).not.toHaveBeenCalled();
     expect(mocks.getTagsByWorkspaceId).not.toHaveBeenCalled();
   });
 
@@ -178,7 +171,7 @@ describe("GET /api/internal/response-filter-options", () => {
     mocks.assertCan.mockRejectedValue(new AuthorizationError("Not authorized"));
 
     expect((await getOptions()).status).toBe(403);
-    expect(mocks.getResponseFilteringValues).not.toHaveBeenCalled();
+    expect(mocks.getResponseContactAttributeKeys).not.toHaveBeenCalled();
     expect(mocks.getTagsByWorkspaceId).not.toHaveBeenCalled();
   });
 
@@ -193,14 +186,14 @@ describe("GET /api/internal/response-filter-options", () => {
     expect(otherTenant.status).toBe(403);
     expect(missing.status).toBe(403);
     expect(await withoutRequestId(otherTenant)).toEqual(await withoutRequestId(missing));
-    expect(mocks.getResponseFilteringValues).not.toHaveBeenCalled();
+    expect(mocks.getResponseContactAttributeKeys).not.toHaveBeenCalled();
   });
 
   test("an organization without billing answers 403, as the action refused it", async () => {
     mocks.getOrganizationBilling.mockResolvedValue(null);
 
     expect((await getOptions()).status).toBe(403);
-    expect(mocks.getResponseFilteringValues).not.toHaveBeenCalled();
+    expect(mocks.getResponseContactAttributeKeys).not.toHaveBeenCalled();
   });
 
   test.each([
@@ -213,7 +206,7 @@ describe("GET /api/internal/response-filter-options", () => {
   });
 
   test("a failed read is mapped, not leaked", async () => {
-    mocks.getResponseFilteringValues.mockRejectedValue(new DatabaseError("connection reset"));
+    mocks.getResponseContactAttributeKeys.mockRejectedValue(new DatabaseError("connection reset"));
 
     const response = await getOptions();
 

@@ -253,10 +253,7 @@ describe("shown / not shown (ENG-6951)", () => {
   const flowOptions = generateElementAndFilterOptions({
     survey: flowSurvey,
     environmentTags: [],
-    attributes: {},
-    reservedValues: {},
-    hiddenFields: {},
-    variableValues: {},
+    attributeKeys: [],
     quotas: [],
     t,
   });
@@ -444,10 +441,7 @@ describe("form fields", () => {
   const { elementOptions, elementFilterOptions } = generateElementAndFilterOptions({
     survey: formSurvey,
     environmentTags: [],
-    attributes: {},
-    reservedValues: {},
-    hiddenFields: {},
-    variableValues: {},
+    attributeKeys: [],
     quotas: [],
     t,
   });

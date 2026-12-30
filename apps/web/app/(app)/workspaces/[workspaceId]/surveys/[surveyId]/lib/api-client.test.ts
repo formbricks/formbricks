@@ -1,16 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { jsonResponse as json, routeFetch } from "@/modules/api/lib/hook-test-utils";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
-import { getResponseFilterOptions } from "./api-client";
+import { getResponseFilterOptions, getResponseFilterValues } from "./api-client";
 
 const SURVEY_ID = "clsrv11111111111111111111";
 const OPTIONS = {
   tags: [{ id: "cltag1111111111111111111", name: "vip" }],
-  attributes: { plan: ["Pro"] },
-  hiddenFields: {},
-  reservedValues: {},
-  variableValues: {},
+  attributeKeys: ["plan"],
   quotas: [],
+  distributions: [],
 };
 const PATH = `GET /api/internal/response-filter-options?surveyId=${SURVEY_ID}`;
 
@@ -36,5 +34,24 @@ describe("survey responses API client", () => {
 
     expect(error).toBeInstanceOf(V3ApiError);
     expect((error as V3ApiError).status).toBe(403);
+  });
+
+  test("reads one property's values, with the search when one is typed", async () => {
+    const page = { values: ["Germany"], hasMore: true };
+    routeFetch({
+      [`GET /api/internal/surveys/${SURVEY_ID}/responses/filter-values?property=meta.country&search=ger`]: [
+        json({ data: page }),
+      ],
+      [`GET /api/internal/surveys/${SURVEY_ID}/responses/filter-values?property=meta.country`]: [
+        json({ data: page }),
+      ],
+    });
+
+    await expect(
+      getResponseFilterValues(SURVEY_ID, { property: "meta.country", search: "ger" })
+    ).resolves.toEqual(page);
+    await expect(
+      getResponseFilterValues(SURVEY_ID, { property: "meta.country", search: "" })
+    ).resolves.toEqual(page);
   });
 });

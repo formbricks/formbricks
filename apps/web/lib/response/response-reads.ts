@@ -3,7 +3,7 @@ import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { ZId, ZOptionalNumber, ZString } from "@formbricks/types/common";
-import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { DatabaseError } from "@formbricks/types/errors";
 import {
   TResponse,
   TResponseContact,
@@ -24,7 +24,6 @@ import {
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { getSurvey } from "../survey/service";
 import { validateInputs } from "../utils/validate";
-import { getSurveyFilteringValues } from "./filtering-values";
 import { TResponseCursor, ZResponseCursor, whereAfterResponseCursor } from "./pagination";
 import { getResponseContact, mapResponsePrismaToResponse, responseSelection } from "./response-selection";
 import { toResultsResponseContact } from "./results-contact";
@@ -261,27 +260,6 @@ export const getResponseSnapshotForPipeline = async (responseId: string): Promis
     throw error;
   }
 };
-
-export const getResponseFilteringValues = reactCache(async (surveyId: string) => {
-  validateInputs([surveyId, ZId]);
-
-  try {
-    const survey = await getSurvey(surveyId);
-    if (!survey) {
-      throw new ResourceNotFoundError("Survey", surveyId);
-    }
-
-    // Distinct-value queries scoped to the survey just loaded, not a read of every response;
-    // no cache, see `getSurveyFilteringValues` for the freshness and cost trade-off (ENG-3755).
-    return await getSurveyFilteringValues(survey);
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError) {
-      throw new DatabaseError(error.message);
-    }
-
-    throw error;
-  }
-});
 
 export const getResponses = reactCache(
   async (

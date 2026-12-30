@@ -8,7 +8,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { OptionsType } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/response-filter-options";
-import { getResponseFilterOptions } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/lib/api-client";
+import {
+  getResponseFilterOptions,
+  getResponseFilterValues,
+} from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/lib/api-client";
 import { useResponseTableFilters } from "./use-response-table-filters";
 
 const navigation = vi.hoisted(() => ({ query: "" }));
@@ -26,10 +29,7 @@ vi.mock("@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/lib/api-client"
     filterData.resolve
       ? {
           tags: [{ id: "tag1", name: "vip" }],
-          attributes: { plan: ["Pro"] },
-          reservedValues: {},
-          hiddenFields: {},
-          variableValues: {},
+          attributeKeys: ["plan"],
           quotas: [],
           distributions: [
             { id: "clsurveylink000000000000", name: "Survey link" },
@@ -37,6 +37,9 @@ vi.mock("@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/lib/api-client"
           ],
         }
       : new Promise(() => undefined)
+  ),
+  getResponseFilterValues: vi.fn((_surveyId: string, { property }: { property: string }) =>
+    Promise.resolve({ values: property === "attribute.plan" ? ["Pro", "Free"] : [], hasMore: false })
   ),
 }));
 
@@ -224,5 +227,39 @@ describe("useResponseTableFilters", () => {
     expect(result.current.isReady).toBe(false);
     await waitFor(() => expect(result.current.isReady).toBe(true));
     expect(result.current.selectedFilter.filter).toHaveLength(1);
+  });
+
+  test("opening a property loads that property's values alone, and the filter data carries none", async () => {
+    const { result } = render();
+
+    act(() => result.current.requestFilterData());
+    await waitFor(() =>
+      expect(result.current.properties.some((property) => property.id === "attribute.plan")).toBe(true)
+    );
+    expect(getResponseFilterValues).not.toHaveBeenCalled();
+
+    const plan = result.current.properties.find((property) => property.id === "attribute.plan");
+    const controller = new AbortController();
+    await expect(plan?.loadOptions?.("pr", controller.signal)).resolves.toEqual({
+      options: [
+        { value: "Pro", label: "Pro" },
+        { value: "Free", label: "Free" },
+      ],
+      hasMore: false,
+    });
+    expect(getResponseFilterValues).toHaveBeenCalledOnce();
+    expect(getResponseFilterValues).toHaveBeenCalledWith(
+      "survey1",
+      { property: "attribute.plan", search: "pr" },
+      { signal: controller.signal }
+    );
+    expect(plan?.queryKey?.("pr")).toEqual([
+      "surveys",
+      "survey1",
+      "filter-data",
+      "values",
+      "attribute.plan",
+      "pr",
+    ]);
   });
 });

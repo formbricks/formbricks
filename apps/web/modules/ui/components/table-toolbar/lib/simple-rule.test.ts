@@ -140,13 +140,21 @@ describe("rule drafts", () => {
       value: "",
       values: [],
     });
+    // A text field that suggests on partial matches picks on both, so "is" → "contains" keeps the text.
+    const referrer: TFilterProperty = {
+      id: "referrer",
+      label: "Referrer",
+      valueType: "string",
+      loadOptions: () => Promise.resolve({ options: [], hasMore: false }),
+      suggestOnTextRules: true,
+    };
+    const typed = { operator: "equals" as const, value: "https://ref.test", values: [] };
+    expect(switchDraftOperator(referrer, typed, "contains")).toEqual({ ...typed, operator: "contains" });
   });
 
   test("the popover draws a control wherever the dialog would fall back to its own combobox", () => {
     expect(getPopoverValueControl(tags, "includesOneOf")).toBe("multiPicker");
-    expect(getPopoverValueControl({ ...score, valueType: "string", suggestions: ["a"] }, "greaterThan")).toBe(
-      "text"
-    );
+    expect(getPopoverValueControl({ ...score, valueType: "string" }, "greaterThan")).toBe("text");
     expect(getPopoverValueControl(region, "equals")).toBe("multiPicker");
     expect(getPopoverValueControl(country, "equals")).toBe("picker");
     expect(getPopoverValueControl(score, "greaterThan")).toBe("number");

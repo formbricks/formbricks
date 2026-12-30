@@ -32,6 +32,7 @@ import { getElementIcon } from "@/modules/survey/lib/elements";
 import { resolveDateFilterBounds } from "@/modules/ui/components/table-toolbar/lib/date-filter";
 import type {
   TFilterOption,
+  TFilterOptionsPage,
   TFilterProperty,
   TFilterValueType,
   TRuleOperator,
@@ -51,10 +52,17 @@ import type {
 const STATUS_PROPERTY = "status";
 const CREATED_AT_PROPERTY = "createdAt";
 const TAG_PROPERTY = "tag";
-/** Seen values offered while typing a hidden-field, variable or meta rule; the rest stay typeable. */
-const MAX_SUGGESTIONS = 100;
 const LANGUAGE_PROPERTY = "language";
 const DISTRIBUTION_PROPERTY = "distribution";
+
+/**
+ * Where a property that lists the values its responses hold loads them, one search at a time (ENG-6706):
+ * `load` asks the server for one property's values, `queryKey` says where each search is cached.
+ */
+export type TSeenValuesSource = {
+  load: (propertyId: string, search: string, signal?: AbortSignal) => Promise<TFilterOptionsPage>;
+  queryKey: (propertyId: string, search: string) => readonly unknown[];
+};
 
 /** A distribution of the survey as the filter offers it: rules name its id, chips show its name. */
 export type TFilterDistribution = { id: string; name: string };
@@ -232,6 +240,7 @@ type TBuildContext = {
     id: string
   ) => ElementFilterOptions | undefined;
   surveyElements: ReturnType<typeof getElementsFromBlocks>;
+  seenValues?: TSeenValuesSource;
 };
 
 /** A matrix filters per row: one property for each, keyed by the row's id. */
@@ -284,6 +293,30 @@ const elementEntries = (
   ];
 };
 
+/**
+ * Where a typed field's values come from. Seen values load from the server when the property is opened,
+ * so no property ships the values of another (ENG-6706); fixed values (a true/false field's, a quota's)
+ * are listed as they are. A free-text field takes any typed value either way.
+ */
+const fieldValues = (
+  propertyId: string,
+  filterOption: ElementFilterOptions,
+  valueType: TFilterValueType,
+  seenValues: TSeenValuesSource | undefined
+): Pick<TFilterProperty, "options" | "loadOptions" | "queryKey" | "suggestOnTextRules"> => {
+  if (filterOption.listsSeenValues && seenValues) {
+    return {
+      loadOptions: (search, signal) => seenValues.load(propertyId, search, signal),
+      queryKey: (search) => seenValues.queryKey(propertyId, search),
+      // A text field's contains / starts with rules suggest the same seen values; typing still counts.
+      suggestOnTextRules: valueType === "string",
+    };
+  }
+  const options = toOptions(filterOption.filterComboBoxOptions);
+  if (valueType !== "enum" || options.length === 0) return {};
+  return { options, loadOptions: () => Promise.resolve({ options, hasMore: false }) };
+};
+
 /** Attributes, hidden fields, variables, meta fields and quotas. */
 const typedFieldEntries = (
   id: string,
@@ -298,19 +331,16 @@ const typedFieldEntries = (
   const valueType = isEnum ? "enum" : fieldValueType(filterOption.fieldDataType);
   const ruleOperators: TRuleOperator[] =
     typed === "quota" ? ["equals"] : mapOperators(filterOption.filterOptions, FIELD_OPERATORS);
-  const options = toOptions(filterOption.filterComboBoxOptions);
+  const propertyId = `${typed}.${id}`;
   return [
     {
       property: {
-        id: `${typed}.${id}`,
+        id: propertyId,
         label,
         group: groupLabel(typed, context.t),
         icon: fieldIcon(typed, id),
         valueType,
-        // Observed values: the only values of an enum, suggestions for a free-text field.
-        ...(valueType === "enum"
-          ? { options, loadOptions: () => Promise.resolve({ options, hasMore: false }) }
-          : { suggestions: options.map((option) => option.value).slice(0, MAX_SUGGESTIONS) }),
+        ...fieldValues(propertyId, filterOption, valueType, context.seenValues),
         ruleOperators,
       },
       field: { kind: typed, id, label },
@@ -456,6 +486,7 @@ export const buildResponseFilterModel = ({
   elementFilterOptions,
   tagNames,
   distributions = [],
+  seenValues,
   t,
 }: {
   survey: TSurvey;
@@ -463,10 +494,13 @@ export const buildResponseFilterModel = ({
   elementFilterOptions: readonly ElementFilterOptions[];
   tagNames: readonly string[];
   distributions?: readonly TFilterDistribution[];
+  /** Where attribute, hidden field, variable and meta properties load the values their responses hold. */
+  seenValues?: TSeenValuesSource;
   t: TFunction;
 }): TResponseFilterModel => {
   const context: TBuildContext = {
     t,
+    seenValues,
     filterOptionFor: (type, id) =>
       elementFilterOptions.find((option) => option.type === type && option.id === id),
     surveyElements: getElementsFromBlocks(survey.blocks),

@@ -9,10 +9,7 @@ import { TSurveyQuota } from "@formbricks/types/quota";
 import {
   TResponseFilterCriteria,
   TResponseFilterCriteriaShown,
-  TResponseHiddenFieldsFilter,
   TResponseStatusFilter,
-  TSurveyContactAttributes,
-  TSurveyMetaFieldFilter,
 } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum, type TSurveyFormField } from "@formbricks/types/surveys/elements";
 import { toFormFieldPath } from "@formbricks/types/surveys/form-fields";
@@ -32,7 +29,7 @@ import {
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/components/response-filter-options";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { getFormFieldLabel } from "@/lib/response/form-fields";
-import { getReservedFilterEntries } from "@/lib/response/utils";
+import { getReservedFilterEntries, getReservedFilterValueEntries } from "@/lib/response/utils";
 import { recallToHeadline } from "@/lib/utils/recall";
 import { getReservedFieldLabel } from "@/modules/embedded-data/lib/field-display";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
@@ -318,20 +315,15 @@ const buildTypedFieldCondition = (
 export const generateElementAndFilterOptions = ({
   survey,
   environmentTags,
-  attributes,
-  reservedValues,
-  hiddenFields,
-  variableValues,
+  attributeKeys,
   quotas,
   t,
 }: {
   survey: TSurvey;
   /** Only the id (what a rule names) and the name (what it shows) are read. */
   environmentTags: Pick<TTag, "id" | "name">[] | undefined;
-  attributes: TSurveyContactAttributes;
-  reservedValues: TSurveyMetaFieldFilter;
-  hiddenFields: TResponseHiddenFieldsFilter;
-  variableValues: TSurveyMetaFieldFilter;
+  /** The contact attribute keys the survey's responses hold; their values load when one is opened. */
+  attributeKeys: readonly string[];
   quotas: Pick<TSurveyQuota, "id" | "name">[];
   t: TFunction;
 }): {
@@ -398,21 +390,22 @@ export const generateElementAndFilterOptions = ({
     });
   }
 
-  if (attributes) {
+  if (attributeKeys.length > 0) {
     elementOptions = [
       ...elementOptions,
       {
         header: OptionsType.ATTRIBUTES,
-        option: Object.keys(attributes).map((a) => {
+        option: attributeKeys.map((a) => {
           return { label: a, type: OptionsType.ATTRIBUTES, id: a };
         }),
       },
     ];
-    Object.keys(attributes).forEach((a) => {
+    attributeKeys.forEach((a) => {
       elementFilterOptions.push({
         type: "Attributes",
         filterOptions: conditionOptions.userAttributes,
-        filterComboBoxOptions: attributes[a],
+        filterComboBoxOptions: [],
+        listsSeenValues: true,
         id: a,
       });
     });
@@ -435,8 +428,8 @@ export const generateElementAndFilterOptions = ({
       elementFilterOptions.push({
         type: "Hidden Fields",
         filterOptions: getTypedFieldOperators(field.dataType),
-        filterComboBoxOptions:
-          field.dataType === "boolean" ? ["true", "false"] : (hiddenFields[link.storageKey] ?? []),
+        filterComboBoxOptions: field.dataType === "boolean" ? ["true", "false"] : [],
+        listsSeenValues: field.dataType === "string",
         fieldDataType: field.dataType,
         id: link.storageKey,
       });
@@ -459,8 +452,8 @@ export const generateElementAndFilterOptions = ({
       elementFilterOptions.push({
         type: "Variables",
         filterOptions: getTypedFieldOperators(field.dataType),
-        filterComboBoxOptions:
-          field.dataType === "boolean" ? ["true", "false"] : (variableValues[link.storageKey] ?? []),
+        filterComboBoxOptions: field.dataType === "boolean" ? ["true", "false"] : [],
+        listsSeenValues: field.dataType === "string",
         fieldDataType: field.dataType,
         id: link.storageKey,
       });
@@ -473,6 +466,7 @@ export const generateElementAndFilterOptions = ({
   // table's localized labels and operators per dataType — no longer whatever meta keys the stored
   // responses happened to hold.
   const reservedEntries = getReservedFilterEntries(survey);
+  const reservedWithSeenValues = new Set(getReservedFilterValueEntries(survey).map((entry) => entry.name));
   if (reservedEntries.length > 0) {
     elementOptions = [
       ...elementOptions,
@@ -487,7 +481,8 @@ export const generateElementAndFilterOptions = ({
       elementFilterOptions.push({
         type: "Meta",
         filterOptions: getTypedFieldOperators(entry.dataType),
-        filterComboBoxOptions: reservedValues[entry.name] ?? [],
+        filterComboBoxOptions: [],
+        listsSeenValues: reservedWithSeenValues.has(entry.name),
         fieldDataType: entry.dataType,
         id: entry.name,
       });

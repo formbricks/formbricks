@@ -141,12 +141,9 @@ export const AdvancedFilterDialog = ({
           ],
         };
       }
-      const suggested = property.suggestions?.map((value) => ({ label: value, value })) ?? [];
       return {
         show: true,
-        // Values seen before, to pick from; typing anything else still makes a valid rule.
-        options:
-          suggested.length > 0 ? [{ label: property.label, value: property.id, options: suggested }] : [],
+        options: [],
         showInput: true,
         inputType: INPUT_TYPE_BY_VALUE_TYPE[property.valueType],
       };
