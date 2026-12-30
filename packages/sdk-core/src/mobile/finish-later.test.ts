@@ -255,7 +255,8 @@ describe("when the key goes", () => {
     const harness = await startApp([survey("24h")]);
     await track(harness);
     report(harness, "responseCreated", "response-1");
-    await harness.advance(HOUR_MS);
+    // At the first check, the key is over a month old only if cleanup counts from creation.
+    await harness.advance(2 * HOUR_MS);
     report(harness, "closed");
 
     await advanceHoursWithRefresh(harness, 30 * 24 - 1);
