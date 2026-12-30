@@ -1,0 +1,1802 @@
+{
+  "app/(app)/(onboarding)/lib/onboarding-workspace.ts#getOnboardingWorkspace": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/workspaces?organizationId=... (id and name only)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Oldest workspace of the organization the user can reach",
+    "verdict": "add field"
+  },
+  "app/(app)/(onboarding)/lib/onboarding-workspace.ts#getOnboardingWorkspaceContext": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Onboarding workspace plus AI flags (also turns AI smart tools on when entitled)",
+    "verdict": "new endpoint"
+  },
+  "app/(app)/(onboarding)/lib/redirect-if-onboarding-complete.ts#getOnboardingRedirectPath": {
+    "class": "page guard",
+    "endpoint": "GET /api/v3/surveys?workspaceId=... (list; a count was not confirmed)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Where onboarding should continue, from the workspace survey count",
+    "verdict": "add field"
+  },
+  "app/(app)/(onboarding)/lib/redirect-if-onboarding-complete.ts#redirectIfOnboardingComplete": {
+    "class": "page guard",
+    "endpoint": "GET /api/v3/surveys?workspaceId=... (list; a count was not confirmed)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Whether the workspace already has a survey",
+    "verdict": "add field"
+  },
+  "app/(app)/workspaces/[workspaceId]/settings/account/notifications/lib/notification-settings.ts#getNotificationSettingsView": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/users/me/notification-settings",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Notification settings and the memberships they apply to",
+    "verdict": "covered"
+  },
+  "app/(app)/workspaces/[workspaceId]/settings/account/notifications/lib/notification-settings.ts#getNotificationTarget": {
+    "class": "data read",
+    "endpoint": "none for reading (PATCH /api/internal/users/me/notification-settings uses it)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "The membership or workspace one notification toggle points at (opt-out page)",
+    "verdict": "new endpoint"
+  },
+  "app/(app)/workspaces/[workspaceId]/settings/lib/redirect-billing-role.ts#redirectBillingRoleFromRestrictedSettings": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Redirects billing-role members away from workspace settings",
+    "verdict": "cross-cutting"
+  },
+  "app/(app)/workspaces/[workspaceId]/settings/workspace/integrations/lib/surveys.ts#getSurveys": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys (list items in the v3 shape)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Visible, not completed surveys of a workspace (full TSurvey) for integration mappings",
+    "verdict": "add field"
+  },
+  "app/(app)/workspaces/[workspaceId]/settings/workspace/integrations/lib/webhook.ts#getWebhookCountBySource": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Count of a workspace webhooks by source",
+    "verdict": "new endpoint"
+  },
+  "app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/summary/lib/surveySummary.ts#getSurveySummary": {
+    "class": "data read",
+    "endpoint": "POST /api/internal/surveys/{surveyId}/summary/queries",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Survey summary under a filter",
+    "verdict": "covered"
+  },
+  "app/api/internal/api-keys/lib/operations.ts#listApiKeysForOrganization": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/api-keys",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "API keys of an organization",
+    "verdict": "covered"
+  },
+  "app/api/internal/embedded-data/lib/operations.ts#listEmbeddedDataForWorkspace": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/embedded-data",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Embedded data fields of a workspace",
+    "verdict": "covered"
+  },
+  "app/api/v3/dashboards/lib/service.ts#getDashboardWorkspaceRow": {
+    "class": "page guard",
+    "endpoint": "not needed: dashboard endpoints do the same lookup before answering",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Workspace id of a dashboard, used for the access check",
+    "verdict": "not needed"
+  },
+  "app/middleware/root-redirect.ts#getUnauthenticatedRootRedirectPath": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "instance",
+    "inferred": false,
+    "match": "none",
+    "reads": "Fresh instance or not, to pick the redirect at /",
+    "verdict": "new endpoint"
+  },
+  "app/plain/lib/customer.ts#getIsActiveCustomer": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Whether the user belongs to an organization on a paid plan (support chat)",
+    "verdict": "new endpoint"
+  },
+  "lib/actionClass/service.ts#getActionClasses": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/action-classes",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Action classes of a workspace",
+    "verdict": "covered"
+  },
+  "lib/ai/service.ts#getOrganizationAIConfig": {
+    "class": "entitlement",
+    "endpoint": "GET /api/internal/ai-translations/availability (same function; returns one available/reason answer; needs workspace read-write)",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "AI smart tools: enabled, entitled, instance configured",
+    "verdict": "cross-cutting"
+  },
+  "lib/airtable/service.ts#getAirtableTables": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Airtable bases, fetched with the stored token",
+    "verdict": "new endpoint"
+  },
+  "lib/authorization/index.ts#assertCan": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "permission",
+    "inferred": false,
+    "match": "none",
+    "reads": "One permission decision; throws when denied",
+    "verdict": "cross-cutting"
+  },
+  "lib/authorization/index.ts#can": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "permission",
+    "inferred": false,
+    "match": "none",
+    "reads": "One permission decision for an actor on a resource (SpiceDB)",
+    "verdict": "cross-cutting"
+  },
+  "lib/authzed/scope-readiness.ts#isSurveyVisibilityReady": {
+    "class": "page guard",
+    "endpoint": "not needed: only an input to getNotificationTarget on the opt-out page",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Survey visibility rollout readiness flag",
+    "verdict": "not needed"
+  },
+  "lib/display/service.ts#getDisplayCountByContactId": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Display count of a contact",
+    "verdict": "new endpoint"
+  },
+  "lib/feedback-source/service.ts#getFeedbackSourcesWithMappings": {
+    "class": "data read",
+    "endpoint": "none (POST, PATCH, DELETE only under /api/internal/feedback-sources)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Feedback sources of a workspace with field mappings",
+    "verdict": "new endpoint"
+  },
+  "lib/instance/service.ts#getHasNoOrganizations": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "instance",
+    "inferred": false,
+    "match": "none",
+    "reads": "Whether the instance has no organization",
+    "verdict": "new endpoint"
+  },
+  "lib/instance/service.ts#getIsFreshInstance": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "instance",
+    "inferred": false,
+    "match": "none",
+    "reads": "Whether the instance is fresh (no user yet)",
+    "verdict": "new endpoint"
+  },
+  "lib/integration/service.ts#getIntegrationByType": {
+    "class": "data read",
+    "endpoint": "GET /api/workspaces/{workspaceId}/integrations/{type} (same note)",
+    "group": "",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "One integration of a workspace",
+    "verdict": "covered"
+  },
+  "lib/integration/service.ts#getIntegrations": {
+    "class": "data read",
+    "endpoint": "GET /api/workspaces/{workspaceId}/integrations/{type} (one type per call, credentials redacted; lives in the app/api/(internal) route group, not under /api/internal)",
+    "group": "",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "Integrations of a workspace",
+    "verdict": "covered"
+  },
+  "lib/membership/service.ts#getMembershipByUserIdOrganizationId": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Membership (role) of a user in an organization",
+    "verdict": "cross-cutting"
+  },
+  "lib/membership/user-management.ts#canManageUsers": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "permission",
+    "inferred": false,
+    "match": "none",
+    "reads": "organization.manage_access decision",
+    "verdict": "cross-cutting"
+  },
+  "lib/notion/service.ts#getNotionDatabases": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Notion databases, fetched with the stored token",
+    "verdict": "new endpoint"
+  },
+  "lib/organization/auth.ts#canUserAccessOrganization": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "permission",
+    "inferred": false,
+    "match": "none",
+    "reads": "organization.read decision",
+    "verdict": "cross-cutting"
+  },
+  "lib/organization/service.ts#getMonthlyOrganizationResponseCount": {
+    "class": "data read",
+    "endpoint": "none (GET /api/organizations/{organizationId}/usage is self-hosted only and aggregates differently)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Responses in the current billing cycle",
+    "verdict": "new endpoint"
+  },
+  "lib/organization/service.ts#getMonthlyOrganizationWorkflowRunCount": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Workflow runs in the current billing cycle",
+    "verdict": "new endpoint"
+  },
+  "lib/organization/service.ts#getOrganization": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/organizations/{organizationId} (id, name, defaultBrandKitId, updatedAt only)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Organization row: name, billing, whitelabel, AI flags",
+    "verdict": "add field"
+  },
+  "lib/organization/service.ts#getOrganizationsByUserId": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/organizations (same function; returns id and name only)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Organizations the user can reach (full rows with billing)",
+    "verdict": "add field"
+  },
+  "lib/organization/service.ts#getOrganizationsWhereUserIsSingleOwner": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Organizations where the user is the only owner (account deletion warning)",
+    "verdict": "new endpoint"
+  },
+  "lib/response/response-reads.ts#getResponseCountByContactId": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Response count of a contact",
+    "verdict": "new endpoint"
+  },
+  "lib/response/response-reads.ts#getResponseCountBySurveyId": {
+    "class": "data read",
+    "endpoint": "POST /api/internal/surveys/{surveyId}/responses/counts",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Response count of a survey under a filter",
+    "verdict": "covered"
+  },
+  "lib/response/response-reads.ts#getResponses": {
+    "class": "data read",
+    "endpoint": "POST /api/internal/surveys/{surveyId}/responses/queries",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "A page of survey responses under a filter",
+    "verdict": "covered"
+  },
+  "lib/survey/service.ts#getSurvey": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys/{surveyId} (public v3 shape); GET /api/internal/surveys/{surveyId}/preview-survey (preview shape)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Full survey (internal TSurvey shape)",
+    "verdict": "add field"
+  },
+  "lib/survey/service.ts#getSurveys": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys (list items in the v3 shape)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Visible surveys of a workspace (full TSurvey)",
+    "verdict": "add field"
+  },
+  "lib/survey/visibility/actor-context.ts#getUserVisibleSurveyWhere": {
+    "class": "page guard",
+    "endpoint": "not needed: the endpoints build the same filter themselves (seen in segments, languages, contact activity operations)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Survey-visibility filter for the user, passed to other reads",
+    "verdict": "not needed"
+  },
+  "lib/survey/visibility/actor-context.ts#getUserWritableSurveyWhere": {
+    "class": "page guard",
+    "endpoint": "not needed: the endpoint builds it (GET /api/internal/contacts/{contactId}/activity)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Writable-survey filter for the user, passed to other reads",
+    "verdict": "not needed"
+  },
+  "lib/survey/visibility/actor-context.ts#resolveSurveyActorContext": {
+    "class": "page guard",
+    "endpoint": "not needed: input to a read",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Survey visibility context of the user, passed to other reads",
+    "verdict": "not needed"
+  },
+  "lib/tag/service.ts#getTagsByWorkspaceId": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/tags",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Tags of a workspace",
+    "verdict": "covered"
+  },
+  "lib/user/service.ts#getUser": {
+    "class": "data read",
+    "endpoint": "none (PATCH /api/internal/users/me only; get-session returns id, email, name)",
+    "group": "user",
+    "inferred": false,
+    "match": "none",
+    "reads": "Signed-in user profile row (public user fields)",
+    "verdict": "cross-cutting"
+  },
+  "lib/user/service.ts#getUserLocale": {
+    "class": "locale",
+    "endpoint": "none",
+    "group": "locale",
+    "inferred": false,
+    "match": "none",
+    "reads": "user.locale",
+    "verdict": "cross-cutting"
+  },
+  "lib/user/two-factor-account.ts#getTwoFactorAccount": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Two-factor state of the user account",
+    "verdict": "new endpoint"
+  },
+  "lib/utils/helper.ts#getOrganizationIdFromWorkspaceId": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/workspaces/{workspaceId} (organizationId field)",
+    "group": "",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "Organization id of a workspace",
+    "verdict": "covered"
+  },
+  "lib/workspace/service.ts#getOrganizationWorkspacesCount": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/workspaces?organizationId=... (count the list; no count field)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Number of workspaces in an organization",
+    "verdict": "add field"
+  },
+  "lib/workspace/service.ts#getUserWorkspaces": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/workspaces?organizationId=... (id and name only); GET /api/v3/workspaces",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Workspaces of an organization the user can reach (full rows)",
+    "verdict": "add field"
+  },
+  "lib/workspace/service.ts#getUserWorkspacesByOrganizationIds": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/workspaces (workspaces of the caller)",
+    "group": "",
+    "inferred": true,
+    "match": "same data via another function",
+    "reads": "Ids of the workspaces the user can reach",
+    "verdict": "covered"
+  },
+  "lib/workspace/service.ts#getWorkspace": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/workspaces/{workspaceId} (every column but custom CSS; requires workspace.write); GET /api/v3/workspaces/{workspaceId} (5 fields)",
+    "group": "",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "Workspace row",
+    "verdict": "add field"
+  },
+  "lingodotdev/language.ts#getLocale": {
+    "class": "locale",
+    "endpoint": "none",
+    "group": "locale",
+    "inferred": false,
+    "match": "none",
+    "reads": "Viewer locale: user.locale when signed in, Accept-Language otherwise",
+    "verdict": "cross-cutting"
+  },
+  "lingodotdev/server.ts#getTranslate": {
+    "class": "locale",
+    "endpoint": "none",
+    "group": "locale",
+    "inferred": false,
+    "match": "none",
+    "reads": "Translation function for the viewer locale; the database is touched only to find that locale (session, then user.locale)",
+    "verdict": "cross-cutting"
+  },
+  "modules/auth/invite/lib/invite.ts#getInvite": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Invite with its creator, for the accept-invite page",
+    "verdict": "new endpoint"
+  },
+  "modules/auth/lib/auth.ts#auth": {
+    "class": "data read",
+    "endpoint": "none confirmed (Better Auth native endpoints under /api/auth were not enumerated)",
+    "group": "",
+    "inferred": true,
+    "match": "none",
+    "reads": "OAuth client public metadata through the Better Auth instance (consent page)",
+    "verdict": "new endpoint"
+  },
+  "modules/auth/lib/session.ts#getSession": {
+    "class": "page guard",
+    "endpoint": "GET /api/auth/get-session (Better Auth native endpoint; no liveness re-check)",
+    "group": "session",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "Session cookie to session row; returns user id, email, name and expiry",
+    "verdict": "covered"
+  },
+  "modules/auth/lib/setup-authorization.ts#isSetupAuthorized": {
+    "class": "page guard",
+    "endpoint": "POST /api/internal/setup-token-verifications (not read)",
+    "group": "instance",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Whether the setup token or proof cookie is valid",
+    "verdict": "add field"
+  },
+  "modules/auth/signup/lib/invite.ts#getIsValidInviteToken": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Whether an invite is still valid, for signup",
+    "verdict": "new endpoint"
+  },
+  "modules/brand-kits/lib/authorization.ts#assertCanManageBrandKit": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "permission",
+    "inferred": false,
+    "match": "none",
+    "reads": "Brand kit exists and brandKit.manage decision",
+    "verdict": "cross-cutting"
+  },
+  "modules/brand-kits/lib/authorization.ts#canManageBrandKits": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "permission",
+    "inferred": false,
+    "match": "none",
+    "reads": "organization.manage decision",
+    "verdict": "cross-cutting"
+  },
+  "modules/brand-kits/lib/kit-usage.ts#getBrandKitPreviewWorkspaceId": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/workspaces (rows not compared)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "A workspace that uses the brand kit, for the preview",
+    "verdict": "add field"
+  },
+  "modules/brand-kits/lib/kits.ts#getBrandKit": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/organizations/{organizationId}/brand-kits/{brandKitId}; GET /api/v3/brand-kits/{brandKitId}",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "One brand kit",
+    "verdict": "covered"
+  },
+  "modules/brand-kits/lib/respondent-email-branding.ts#getShowFormbricksBrandingInRespondentEmails": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "organization.emailBranding combined with the hide-branding entitlement",
+    "verdict": "cross-cutting"
+  },
+  "modules/brand-kits/lib/service.ts#getSurveyBrandKit": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/surveys/{surveyId}/brand-kit (look only)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Brand kit of a survey: look, name, custom CSS, default flag",
+    "verdict": "add field"
+  },
+  "modules/brand-kits/lib/service.ts#getSurveyBrandKitLook": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/surveys/{surveyId}/brand-kit",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Look of the brand kit of a survey",
+    "verdict": "covered"
+  },
+  "modules/brand-kits/lib/service.ts#getWorkspaceDefaultBrandKit": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/workspaces/{workspaceId}/brand-kits (usable kit looks; which one is the default was not confirmed)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Default brand kit of a workspace: look and name",
+    "verdict": "add field"
+  },
+  "modules/distributions/lib/edit-access.ts#canEditDistributions": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "permission",
+    "inferred": false,
+    "match": "none",
+    "reads": "survey.write decision",
+    "verdict": "cross-cutting"
+  },
+  "modules/distributions/lib/service.ts#getDistribution": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys/{surveyId}/distributions/{distributionId}",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "One distribution of a survey",
+    "verdict": "covered"
+  },
+  "modules/distributions/lib/service.ts#getDistributionSurvey": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys/{surveyId} (v3 shape)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Survey fields the distribution pages need (type, languages, archived)",
+    "verdict": "add field"
+  },
+  "modules/distributions/lib/service.ts#getSurveyLinkDistribution": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys/{surveyId}/distributions (list; items carry isSurveyLink)",
+    "group": "",
+    "inferred": true,
+    "match": "same data via another function",
+    "reads": "The survey-link distribution of a survey",
+    "verdict": "covered"
+  },
+  "modules/distributions/lib/stats.ts#getDistributionStats": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys/{surveyId}/distributions (stats on each item)",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Stats per distribution",
+    "verdict": "covered"
+  },
+  "modules/ee/analysis/dashboards/lib/dashboards-unavailable.ts#getDashboardsUnavailable": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Membership, organization and user for the dashboards-unavailable page",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/analysis/lib/dashboard-viewer-access.ts#isDashboardViewerOnly": {
+    "class": "page guard",
+    "endpoint": "GET /api/internal/mcp-grants (isDashboardViewer field)",
+    "group": "access",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Whether the user only holds dashboard-viewer memberships",
+    "verdict": "covered"
+  },
+  "modules/ee/analysis/lib/dashboard-viewer-access.ts#listDashboardViewerOrganizations": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/organizations (merged into the list)",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Organizations where the user is a dashboard viewer",
+    "verdict": "covered"
+  },
+  "modules/ee/analysis/lib/dashboard-viewer-access.ts#listDashboardViewerWorkspacesForUser": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/workspaces",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Workspaces a dashboard viewer can open",
+    "verdict": "covered"
+  },
+  "modules/ee/analysis/lib/dashboards-page-auth.ts#getDashboardsPageAuth": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Dashboards access: session, workspace, membership, dashboard-viewer state",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/analysis/lib/feedback-data-availability.ts#getFeedbackDataAvailability": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Whether a workspace has feedback datasets, sources and records",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/billing/lib/cloud-billing-display.ts#getCloudBillingDisplayContext": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Billing page context: plan, usage cycle, limits",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/billing/lib/organization-billing.ts#getOrganizationBillingWithReadThroughSync": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Organization billing record, synced from Stripe when stale",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/contacts/[contactId]/lib/activity-page.ts#getContactActivityPage": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/contacts/{contactId}/activity",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "One page of a contact activity",
+    "verdict": "covered"
+  },
+  "modules/ee/contacts/directories/lib/directory-service.ts#getContactDirectoryUploadDestination": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/contact-directories/{directoryId} (addressed by directory id, organization-level access)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Directory name and the workspaces that share it",
+    "verdict": "add field"
+  },
+  "modules/ee/contacts/directories/lib/directory-service.ts#getSharedContactDirectoryName": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/contact-directories/{directoryId} (directory with its workspaces; addressed by directory id, organization-level access)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Name of the workspace contact directory when several workspaces share it",
+    "verdict": "add field"
+  },
+  "modules/ee/contacts/lib/contact-attribute-keys.ts#getContactAttributeKeys": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/contact-directories/{id}/contact-attribute-keys (same select; addressed by directory id, paginated)",
+    "group": "",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "Attribute keys of the workspace contact directory",
+    "verdict": "covered"
+  },
+  "modules/ee/contacts/lib/contact-attributes.ts#getContactAttributesWithKeyInfo": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/contact-directories/{id}/contacts/{contactId} (serializer not compared)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Attributes of one contact with key name and type",
+    "verdict": "add field"
+  },
+  "modules/ee/contacts/lib/contact-auth.ts#getContactAuth": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Workspace auth plus contact is in the workspace directory",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/contacts/lib/contact-directory.ts#getWorkspaceContactDirectory": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/contact-directories?organizationId=... (directories with their workspaces; organization-level access; matching key not confirmed)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Contact directory id and matching key of a workspace",
+    "verdict": "add field"
+  },
+  "modules/ee/contacts/lib/contact-directory.ts#getWorkspaceContactDirectoryId": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/contact-directories?organizationId=... (directories with their workspaces; organization-level access)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Contact directory id of a workspace",
+    "verdict": "add field"
+  },
+  "modules/ee/contacts/lib/contacts.ts#getContactInWorkspace": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/contact-directories/{id}/contacts/{contactId} (addressed by directory id)",
+    "group": "",
+    "inferred": true,
+    "match": "same data via another function",
+    "reads": "One contact",
+    "verdict": "covered"
+  },
+  "modules/ee/contacts/lib/surveys.ts#getPublishedLinkSurveys": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys (list; the needed filters were not confirmed)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Published link surveys the user may write, for contact links",
+    "verdict": "add field"
+  },
+  "modules/ee/contacts/segments/lib/readable-linked-workspaces.ts#getUserReadableLinkedWorkspaceIds": {
+    "class": "page guard",
+    "endpoint": "not needed: input to a read",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Ids of the workspaces linked to a directory that the user can read, passed to getSegments",
+    "verdict": "not needed"
+  },
+  "modules/ee/contacts/segments/lib/segments.ts#getSegments": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/contact-directories/{id}/segments (same table and visibility filter; serializer not compared)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Segments of the workspace contact directory with the surveys that use them",
+    "verdict": "add field"
+  },
+  "modules/ee/contacts/segments/lib/segments.ts#redactSurveySegmentForViewer": {
+    "class": "page guard",
+    "endpoint": "not needed: post-processing of a survey already read; segment endpoints serialize per viewer",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Redacts the private parts of a survey segment the viewer may not see",
+    "verdict": "not needed"
+  },
+  "modules/ee/creatives/lib/access.ts#getCreativesAccess": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Creatives entitlement for a workspace",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/creatives/lib/attribution.ts#getCreativeAttribution": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Creative a link survey was opened from",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/creatives/lib/authorization.ts#authorizeCreativePage": {
+    "class": "page guard",
+    "endpoint": "none (the record itself: GET /api/v3/creatives/{creativeId})",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Workspace auth plus the creative record",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/creatives/lib/route-auth.ts#getCreativesRouteAuth": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Workspace auth plus creatives entitlement",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/creatives/lib/survey-linked-creatives.ts#getSurveyLinkedCreatives": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/creatives?surveyId=... (same record query)",
+    "group": "",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "Creatives linked to a survey",
+    "verdict": "covered"
+  },
+  "modules/ee/dashboard-access/lib/dashboard-access-overview.ts#getViewAsMember": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/dashboards/{dashboardId}/access (members list; needs manage access)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "One member (role, name, email) for the dashboard view-as mode",
+    "verdict": "add field"
+  },
+  "modules/ee/dashboard-access/lib/spicedb-access.ts#canManageDashboardAccess": {
+    "class": "page guard",
+    "endpoint": "GET /api/internal/dashboards/{dashboardId}/page-access (canManageAccess field; needs dashboard write)",
+    "group": "permission",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "dashboard.manage_access decision",
+    "verdict": "covered"
+  },
+  "modules/ee/data-retention/lib/survey-context.ts#getSurveyDataRetentionContext": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/survey-retention/{surveyId} (retention plan; the may-exempt flag was not found in it)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Data retention enabled, whether the user may exempt, display time zone",
+    "verdict": "add field"
+  },
+  "modules/ee/feedback-directory/lib/feedback-directory.ts#getFeedbackDirectories": {
+    "class": "data read",
+    "endpoint": "none (no list route)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Feedback datasets of an organization",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/feedback-directory/lib/feedback-directory.ts#getWorkspaceFeedbackDirectoryAccess": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Which workspaces are assigned to which feedback dataset",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/knowledge-graphs/lib/workspace-assignments.ts#getDatasetKnowledgeGraph": {
+    "class": "data read",
+    "endpoint": "none found (GET /api/internal/feedback-datasets/{datasetId} does not mention it)",
+    "group": "",
+    "inferred": true,
+    "match": "none",
+    "reads": "Knowledge graph (id, name) of a feedback dataset",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/license-check/lib/license.ts#getEnterpriseLicense": {
+    "class": "entitlement",
+    "endpoint": "POST /api/internal/license-checks (forces a recheck; returns active and status only; self-hosted only)",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Enterprise license details and status",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getAccessControlPermission": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: access control",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getIsContactsEnabled": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: contacts",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getIsDashboardViewerRoleEnabled": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: dashboard viewer role",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getIsDashboardsEnabled": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: dashboards",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getIsDataRetentionEnabled": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: data retention",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getIsFeedbackDirectoriesEnabled": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: feedback datasets",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getIsMultiOrgEnabled": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "License flag: multiple organizations",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getIsQuotasEnabled": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: quotas",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getIsSpamProtectionEnabled": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: spam protection (and reCAPTCHA configured)",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getIsTwoFactorAuthEnabled": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "License flag: two-factor auth",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getIsWorkflowsEnabled": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: workflows",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getOrganizationWorkspacesLimit": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Workspace limit of the organization plan",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/license-check/lib/utils.ts#getRemoveBrandingPermission": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: hide branding",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/member-attributes/lib/service.ts#getMemberAttributes": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/organizations/{organizationId}/member-attributes (rows for all members) and /member-attribute-keys",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Attribute keys and values of one member",
+    "verdict": "add field"
+  },
+  "modules/ee/quotas/lib/quotas.ts#getQuotas": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/response-filter-options?surveyId=... (same function; quotas serialized as filter options)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Quotas of a survey",
+    "verdict": "add field"
+  },
+  "modules/ee/sso/lib/recovery-confirm.ts#resolveSsoRecoveryConfirmView": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "State of an SSO recovery request, for the confirm page",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/sso/lib/saml-connection.ts#getSamlConnectionExists": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "instance",
+    "inferred": false,
+    "match": "none",
+    "reads": "Whether exactly one SAML connection is configured (login and signup pages, unauthenticated)",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/sso/lib/sso-availability.ts#getSsoAvailability": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "License SSO flags combined with configured providers (unauthenticated)",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/teams/lib/roles.ts#getTeamsWhereUserIsAdmin": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Ids of the teams where the user is admin",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/teams/team-list/lib/team.ts#getTeams": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/teams?organizationId=... (id and name; requires organization.manage)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Teams of an organization split into the user teams and the others",
+    "verdict": "add field"
+  },
+  "modules/ee/teams/team-list/lib/team.ts#getTeamsByOrganizationId": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/teams?organizationId=... (requires organization.manage and the access-control entitlement)",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Teams of an organization (id, name)",
+    "verdict": "covered"
+  },
+  "modules/ee/teams/team-list/lib/workspace.ts#getWorkspacesByOrganizationId": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/workspaces?organizationId=...",
+    "group": "",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "Workspaces of an organization (id, name)",
+    "verdict": "covered"
+  },
+  "modules/ee/teams/workspace-teams/lib/team.ts#getTeamsByWorkspaceId": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Teams with access to a workspace and their permission",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/unify-feedback/lib/access.ts#getAuthorizedWorkspaceFeedbackDirectories": {
+    "class": "data read",
+    "endpoint": "none (GET /api/internal/feedback-datasets/{datasetId} reads one dataset by id)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Feedback datasets (id, name) assigned to a workspace, access asserted",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/unify-feedback/lib/survey-names.ts#getWorkspaceSurveyNames": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/workspaces/{workspaceId}/segment-filter-surveys (id, name, status of visible surveys)",
+    "group": "",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "Names of given surveys of a workspace",
+    "verdict": "covered"
+  },
+  "modules/ee/unify-feedback/topics-subtopics/lib/entitlement.ts#getIsTopicLabelingEnabled": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: topic labeling",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/unify-feedback/topics-subtopics/lib/organization-ai.ts#isTopicOrganizationAIConfigured": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Topic labeling entitlement and the policy token is configured",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/whitelabel/remove-branding/lib/organization.ts#getOrganizationBranding": {
+    "class": "data read",
+    "endpoint": "none for reading (PATCH /api/internal/organizations/{organizationId}/branding only)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Branding settings of an organization",
+    "verdict": "new endpoint"
+  },
+  "modules/ee/workflows/lib/auth.ts#getWorkflowsRouteAuth": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Workspace auth, billing-role redirect and workflows entitlement",
+    "verdict": "cross-cutting"
+  },
+  "modules/ee/workflows/lib/email-authoring-context.ts#getWorkflowEmailAuthoringContext": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Everything the workflow e-mail step editor needs: brand kits, sender, branding flags",
+    "verdict": "new endpoint"
+  },
+  "modules/entitlements/lib/feature-access.ts#getFeatureAccess": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Access state of one feature for an organization",
+    "verdict": "cross-cutting"
+  },
+  "modules/entitlements/lib/feature-access.ts#getFeatureAccessMap": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Access state of every feature for an organization (billing plan and license)",
+    "verdict": "cross-cutting"
+  },
+  "modules/entitlements/lib/feature-metadata.ts#organizationFeatureMetadata": {
+    "class": "page metadata",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Page title, blank when the feature is hidden for the organization",
+    "verdict": "cross-cutting"
+  },
+  "modules/entitlements/lib/feature-metadata.ts#workspaceFeatureMetadata": {
+    "class": "page metadata",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Page title, blank when the feature is hidden for the organization",
+    "verdict": "cross-cutting"
+  },
+  "modules/entitlements/lib/hidden-feature.ts#notFoundWhenFeatureHidden": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "404 when a feature is hidden for the organization",
+    "verdict": "cross-cutting"
+  },
+  "modules/integrations/webhooks/lib/surveys.ts#getWebhookSurveys": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys (list items in the v3 shape)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Visible surveys of a workspace (full TSurvey) for the webhook form",
+    "verdict": "add field"
+  },
+  "modules/integrations/webhooks/lib/webhook.ts#getWebhooks": {
+    "class": "data read",
+    "endpoint": "none in /api/internal or /api/v3 (write routes and the secret only; v1 and v2 list webhooks for API keys)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Webhooks of a workspace",
+    "verdict": "new endpoint"
+  },
+  "modules/mcp/access-options.ts#listMcpGrantAccessOptions": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/mcp-grants (accessOptions field)",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Organizations and workspaces the user can grant an MCP client",
+    "verdict": "covered"
+  },
+  "modules/mcp/grant-store.ts#getMcpGrant": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/mcp-grants (authorized clients with their grants; one-client lookup not confirmed)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Stored MCP grant of one client",
+    "verdict": "add field"
+  },
+  "modules/organization/lib/utils.ts#getOrganizationAuth": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Session, organization, membership role flags; 404s when access is missing",
+    "verdict": "cross-cutting"
+  },
+  "modules/organization/settings/api-keys/lib/workspaces.ts#getWorkspacesByOrganizationId": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/workspaces?organizationId=...",
+    "group": "",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "Workspaces of an organization (id, name)",
+    "verdict": "covered"
+  },
+  "modules/organization/settings/teams/lib/invite.ts#getInvitesByOrganizationId": {
+    "class": "data read",
+    "endpoint": "none (write routes only under /api/internal/invites)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Pending invites of an organization",
+    "verdict": "new endpoint"
+  },
+  "modules/organization/settings/teams/lib/member-teams.ts#getMemberTeamsByOrganizationId": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Teams of every member and invite of an organization",
+    "verdict": "new endpoint"
+  },
+  "modules/organization/settings/teams/lib/membership.ts#getMembersByOrganizationId": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "All members of an organization",
+    "verdict": "new endpoint"
+  },
+  "modules/organization/settings/teams/lib/membership.ts#getMembershipByOrganizationId": {
+    "class": "data read",
+    "endpoint": "none (write routes only under /api/internal/members)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Members of an organization, one page",
+    "verdict": "new endpoint"
+  },
+  "modules/organization/settings/teams/lib/membership.ts#getMembershipsByUserId": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Memberships of the user",
+    "verdict": "new endpoint"
+  },
+  "modules/settings/lib/metadata.ts#getSettingsPageMetadata": {
+    "class": "page metadata",
+    "endpoint": "none",
+    "group": "locale",
+    "inferred": false,
+    "match": "none",
+    "reads": "Page title from a translation key",
+    "verdict": "cross-cutting"
+  },
+  "modules/settings/lib/navigation-data.ts#getSettingsLayoutData": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Settings navigation data: user, organization, membership, license, entitlements, monthly response count",
+    "verdict": "new endpoint"
+  },
+  "modules/settings/lib/redirect-billing-role.ts#redirectBillingRoleFromRestrictedOrgSettings": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Redirects billing-role members away from organization settings",
+    "verdict": "cross-cutting"
+  },
+  "modules/setup/organization/[organizationId]/invite/lib/authorization.ts#hasSetupInviteAccess": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "permission",
+    "inferred": false,
+    "match": "none",
+    "reads": "Setup-invite and manage-access decisions",
+    "verdict": "cross-cutting"
+  },
+  "modules/setup/organization/lib/setup-organization-policy.ts#resolveSetupOrganizationCreation": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "instance",
+    "inferred": false,
+    "match": "none",
+    "reads": "Whether the user may create an organization during setup",
+    "verdict": "new endpoint"
+  },
+  "modules/storage/attachment-export/requester-export.ts#getRequesterAttachmentExport": {
+    "class": "data read",
+    "endpoint": "none (GET /api/surveys/{surveyId}/attachment-exports/{exportId}/download serves the file)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Attachment export job the user requested",
+    "verdict": "new endpoint"
+  },
+  "modules/survey-preview-link/lib/service.ts#findSurveyIdByPreviewToken": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Survey id behind a preview token",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/editor/lib/segment-directory.ts#getOtherDirectorySegmentId": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Segment of the survey when it belongs to another contact directory",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/editor/lib/team.ts#getFollowUpTeamMemberDetails": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Name and e-mail of the members of given teams (follow-up recipients)",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/editor/lib/user.ts#getUserEmail": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "user",
+    "inferred": false,
+    "match": "none",
+    "reads": "user.email",
+    "verdict": "cross-cutting"
+  },
+  "modules/survey/editor/lib/user.ts#getUserLocale": {
+    "class": "locale",
+    "endpoint": "none",
+    "group": "locale",
+    "inferred": false,
+    "match": "none",
+    "reads": "user.locale",
+    "verdict": "cross-cutting"
+  },
+  "modules/survey/editor/lib/workspace.ts#getWorkspaceLanguages": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/languages",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "Languages of a workspace",
+    "verdict": "covered"
+  },
+  "modules/survey/follow-ups/lib/utils.ts#getSurveyFollowUpsPermission": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: survey follow-ups",
+    "verdict": "cross-cutting"
+  },
+  "modules/survey/lib/action-class.ts#getActionClasses": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/action-classes",
+    "group": "",
+    "inferred": false,
+    "match": "same data via another function",
+    "reads": "Action classes of a workspace",
+    "verdict": "covered"
+  },
+  "modules/survey/lib/get-survey-ai-availability.ts#getSurveyAIAvailability": {
+    "class": "entitlement",
+    "endpoint": "GET /api/internal/ai-translations/availability (same inputs, translation wording)",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Whether AI survey tools are available, and the reason when not",
+    "verdict": "cross-cutting"
+  },
+  "modules/survey/lib/permission.ts#getExternalUrlsPermission": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Entitlement: external URLs in surveys",
+    "verdict": "cross-cutting"
+  },
+  "modules/survey/lib/response.ts#getResponseCountBySurveyId": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Response count of a survey (invite page)",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/lib/response.ts#getResponseCountsBySurveyId": {
+    "class": "data read",
+    "endpoint": "POST /api/internal/surveys/{surveyId}/responses/counts (one count per filter; two calls)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Total and finished response counts of a survey",
+    "verdict": "add field"
+  },
+  "modules/survey/lib/slug.ts#getSurveysWithSlugsByOrganizationId": {
+    "class": "data read",
+    "endpoint": "none (the v3 survey list is per workspace)",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Surveys with a custom slug across an organization",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/lib/survey-auth.ts#canReadSurveyInWorkspace": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "permission",
+    "inferred": false,
+    "match": "none",
+    "reads": "Survey belongs to workspace and survey.read decision",
+    "verdict": "cross-cutting"
+  },
+  "modules/survey/lib/survey-auth.ts#getSurveyAuth": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Workspace auth plus survey read, write and manage permissions",
+    "verdict": "cross-cutting"
+  },
+  "modules/survey/lib/survey.ts#getOrganizationBilling": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Organization billing record",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/lib/survey.ts#getSurvey": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys/{surveyId} (public v3 shape); internal survey routes are write-only",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Full survey for the editor (internal TSurvey shape)",
+    "verdict": "add field"
+  },
+  "modules/survey/lib/workspace.ts#getWorkspaceWithTeamIds": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/workspaces/{workspaceId} (workspace columns; team ids not confirmed)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Workspace with team ids, default brand kit and organization branding",
+    "verdict": "add field"
+  },
+  "modules/survey/link/lib/data.ts#getExistingContactResponse": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Existing response of a contact to a survey",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/lib/data.ts#getResponseBySingleUseId": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Existing response for a single-use id",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/lib/data.ts#getSurveyWithMetadata": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Survey as the link page renders it",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/lib/invite-link.ts#getSurveyInvitePageLink": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Survey invite behind a token",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/lib/link-entry.ts#getLinkPageEntry": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Distribution, survey and single-use state behind a link id",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/lib/link-entry.ts#getLinkPathForSlug": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Link path behind a custom slug",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/lib/link-entry.ts#getSurveyLinkPauseReason": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Why the survey link is paused",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/lib/metadata-utils.ts#getBasicSurveyMetadata": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Title, description and image of a survey for Open Graph tags",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/lib/response-count.ts#getLinkSurveyResponseCount": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Cached response count of a link survey",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/lib/servable-survey.ts#getServableLinkSurvey": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Survey for a public link page, null when missing",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/lib/workspace.ts#getWorkspaceById": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Workspace name, scripts, branding, styling and logo for a link page",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/lib/workspace.ts#getWorkspaceContextForLinkSurvey": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Workspace, organization branding, brand kit and billing limits for a link survey page",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/metadata.ts#getMetadataForContactSurvey": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Open Graph metadata of a contact survey",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/metadata.ts#getMetadataForInviteSurvey": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Open Graph metadata of an invite survey",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/metadata.ts#getMetadataForLinkSurvey": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Open Graph metadata of a link survey",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/metadata.ts#getMetadataForSurveyPreview": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Open Graph metadata of a survey preview",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/link/survey-preview/lib/widget-settings.ts#getWorkspaceWidgetSettings": {
+    "class": "link survey",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Widget placement settings and branding of a workspace (survey preview)",
+    "verdict": "new endpoint"
+  },
+  "modules/survey/list/lib/prefetch-survey-list.ts#prefetchSurveyList": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys (the page calls the function the route answers with)",
+    "group": "",
+    "inferred": false,
+    "match": "exact same function",
+    "reads": "First page of the survey list",
+    "verdict": "covered"
+  },
+  "modules/survey/visibility/lib/gate.ts#getSurveyVisibilityUiGate": {
+    "class": "entitlement",
+    "endpoint": "none",
+    "group": "entitlement",
+    "inferred": false,
+    "match": "none",
+    "reads": "Whether the survey visibility UI is available",
+    "verdict": "cross-cutting"
+  },
+  "modules/survey/visibility/lib/gate.ts#getSurveyVisibilityViewer": {
+    "class": "data read",
+    "endpoint": "GET /api/v3/surveys/{surveyId}/visibility (state, blockers, collaborators; field parity not compared)",
+    "group": "",
+    "inferred": true,
+    "match": "partial, missing fields",
+    "reads": "Survey visibility state, the viewer access level and the owner name",
+    "verdict": "add field"
+  },
+  "modules/workspaces/lib/utils.ts#getWorkspaceAuth": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Session, workspace, organization, membership role flags and workspace permission flags; 404s or throws when access is missing",
+    "verdict": "cross-cutting"
+  },
+  "modules/workspaces/lib/utils.ts#getWorkspaceLayoutData": {
+    "class": "data read",
+    "endpoint": "none",
+    "group": "",
+    "inferred": false,
+    "match": "none",
+    "reads": "Workspace shell data: user, organization, memberships, workspaces, entitlements, limits",
+    "verdict": "new endpoint"
+  },
+  "modules/workspaces/lib/utils.ts#workspaceIdLayoutChecks": {
+    "class": "page guard",
+    "endpoint": "none",
+    "group": "access",
+    "inferred": false,
+    "match": "none",
+    "reads": "Session, user, workspace access checks of the workspace layout",
+    "verdict": "cross-cutting"
+  },
+  "modules/workspaces/settings/general/lib/contact-directory-emptied-on-delete.ts#getContactDirectoryEmptiedOnDelete": {
+    "class": "data read",
+    "endpoint": "GET /api/internal/contact-directories/{directoryId} (addressed by directory id, organization-level access)",
+    "group": "",
+    "inferred": false,
+    "match": "partial, missing fields",
+    "reads": "Directory name when the workspace is its last user",
+    "verdict": "add field"
+  }
+}
