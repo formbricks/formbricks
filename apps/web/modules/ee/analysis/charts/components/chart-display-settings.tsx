@@ -40,9 +40,9 @@ import { type TMatrixCellValue, resolveMatrixDisplay } from "@/modules/ee/analys
 import { type TCompareWith, canCompare } from "@/modules/ee/analysis/lib/comparison-period";
 import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
-import { ControlBar, type TControlBarItem } from "@/modules/ui/components/control-bar";
 import { Label } from "@/modules/ui/components/label";
 import { OptionsSwitch } from "@/modules/ui/components/options-switch";
+import { Switch } from "@/modules/ui/components/switch";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 const NO_COMPARISON = "none";
@@ -61,6 +61,26 @@ const canLeaveOutEmptyValues = (query: TChartQuery): boolean =>
   isResponseTableQuery(query)
     ? query.columns.some(({ type }) => type === "answer")
     : getChartGrouping(query).dimensionKeys.length > 0;
+
+interface TToggleSetting {
+  value: string;
+  label: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}
+
+/** An on/off setting: label then switch, in line with the option settings beside it. */
+function ToggleSetting({ label, checked, onCheckedChange }: Readonly<Omit<TToggleSetting, "value">>) {
+  const id = useId();
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <Label htmlFor={id} className="shrink-0 cursor-pointer text-xs text-slate-500">
+        {label}
+      </Label>
+      <Switch id={id} size="sm" checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
+  );
+}
 
 /** What a Big number is compared with. Locked until the chart has a date range that can be moved. */
 function ComparisonSetting({
@@ -121,7 +141,7 @@ function ComparisonSetting({
   );
 }
 
-/** What a matrix cell prints; its on/off settings live in the shared control bar. */
+/** What a matrix cell prints; its on/off settings follow as switches. */
 function MatrixDisplaySettings({
   config,
   onChange,
@@ -164,12 +184,12 @@ function MatrixDisplaySettings({
   );
 }
 
-/** The on/off settings a matrix adds to the control bar: tint, totals, and which way round. */
+/** The on/off settings a matrix adds: tint, totals, and which way round. */
 const getMatrixToggleItems = (
   config: TChartConfig,
   onChange: (config: TChartConfig) => void,
   t: TFunction
-): TControlBarItem[] => {
+): TToggleSetting[] => {
   const { colorScale, showTotals, transpose } = resolveMatrixDisplay(config);
   return [
     {
@@ -225,7 +245,7 @@ export function ChartDisplaySettings({
   const pieDisplayLabelId = useId();
   const areaDisplayLabelId = useId();
 
-  const toggleItems: TControlBarItem[] = [
+  const toggleItems: TToggleSetting[] = [
     ...(showMatrixDisplay ? getMatrixToggleItems(config, onChange, t) : []),
     ...(showEmptyValuesToggle
       ? [
@@ -368,7 +388,9 @@ export function ChartDisplaySettings({
           </div>
         </div>
       )}
-      <ControlBar items={toggleItems} />
+      {toggleItems.map(({ value, ...item }) => (
+        <ToggleSetting key={value} {...item} />
+      ))}
     </div>
   );
 }
