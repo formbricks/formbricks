@@ -5,7 +5,7 @@ import { StorageErrorCode } from "@formbricks/storage";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { buildAttachmentContentDisposition } from "@/lib/utils/content-disposition";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { type TZipWriter, createZipWriter } from "@/lib/utils/zip-writer";
+import { type TZipWriter, ZipArchiveClosedError, createZipWriter } from "@/lib/utils/zip-writer";
 import { type TAttachmentEntry } from "@/modules/storage/lib/collect-response-attachments";
 import { getFileStreamForDownload } from "@/modules/storage/service";
 import { MAX_ATTACHMENT_BYTES } from "./constants";
@@ -167,7 +167,12 @@ export const streamAttachmentsAsZip = ({
 
   // Not awaited: the Response must be returned before the archive drains, or no bytes ever flow.
   void writeAttachmentArchive(entries, archive).catch((error: unknown) => {
-    logger.error({ err: loggableError(error), surveyId: survey.id }, "Attachment export failed mid-stream");
+    if (error instanceof ZipArchiveClosedError) {
+      // The client cancelled the download: routine, not a server fault.
+      logger.info({ surveyId: survey.id }, "Attachment export cancelled by the client");
+    } else {
+      logger.error({ err: loggableError(error), surveyId: survey.id }, "Attachment export failed mid-stream");
+    }
     // The download fails rather than ending as a truncated zip.
     archive.abort(error);
   });

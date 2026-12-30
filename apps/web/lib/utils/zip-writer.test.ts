@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { PassThrough, Readable } from "node:stream";
 import { describe, expect, test, vi } from "vitest";
 import { readZip } from "@/lib/analysis-export/__fixtures__/read-zip";
-import { createZipWriter } from "./zip-writer";
+import { ZipArchiveClosedError, createZipWriter } from "./zip-writer";
 
 const collect = async (stream: Readable): Promise<Buffer> => {
   const chunks: Buffer[] = [];
@@ -151,6 +151,37 @@ describe("createZipWriter", () => {
 
     writer.abort(new Error("read failed"));
     await expect(reading).rejects.toThrow("read failed");
+  });
+
+  test("a source destroyed without an error fails its entry instead of leaving it pending", async () => {
+    const writer = createZipWriter({ level: 6 });
+    void collect(writer.stream).catch(() => undefined);
+    const source = new PassThrough();
+    const added = writer.add("a.txt", source);
+    source.write("part");
+    await settled();
+
+    source.destroy();
+
+    await expect(added).rejects.toThrow("The source of a.txt closed before it ended");
+    await expect(writer.finish()).rejects.toThrow("closed before it ended");
+    writer.abort(new Error("done"));
+  });
+
+  test("a stream added after the archive closed or finished is destroyed, not left open", async () => {
+    const closed = createZipWriter({ level: 0 });
+    closed.stream.destroy();
+    await settled();
+    const late = new PassThrough();
+    await expect(closed.add("late.bin", late)).rejects.toBeInstanceOf(ZipArchiveClosedError);
+    expect(late.destroyed).toBe(true);
+
+    const finished = createZipWriter({ level: 0 });
+    void collect(finished.stream);
+    await finished.finish();
+    const after = new PassThrough();
+    await expect(finished.add("after.bin", after)).rejects.toThrow("already finished");
+    expect(after.destroyed).toBe(true);
   });
 
   test("abort stops the source being read", async () => {

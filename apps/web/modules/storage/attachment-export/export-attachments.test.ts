@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { logger } from "@formbricks/logger";
 import { StorageErrorCode } from "@formbricks/storage";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { readZip } from "@/lib/analysis-export/__fixtures__/read-zip";
@@ -16,7 +17,7 @@ import { buildAttachmentManifestCsv } from "./manifest";
 vi.mock("server-only", () => ({}));
 
 vi.mock("@formbricks/logger", () => ({
-  logger: { warn: vi.fn(), error: vi.fn() },
+  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 vi.mock("@/modules/storage/service", () => ({
@@ -175,8 +176,13 @@ describe("streamAttachmentsAsZip", () => {
       survey,
       now: NOW,
     });
-    const entries = readZip(Buffer.from(await response.arrayBuffer()));
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const entries = readZip(bytes);
 
+    // Zip64 on every entry and at the end, as archiver wrote it, so the archive may pass 4 GiB.
+    const central = bytes.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    expect(bytes.readUInt16LE(central + 6)).toBe(45);
+    expect(bytes.includes(Buffer.from([0x50, 0x4b, 0x06, 0x06]))).toBe(true);
     expect(entries.map((entry) => entry.name)).toEqual([
       "2026-09-01T10-00-00_res-1/2_Upload a photo/photo.jpg",
       second,
@@ -332,6 +338,38 @@ describe("streamAttachmentsAsZip", () => {
       expect.objectContaining({ responseId: "res-1", status: "skipped_export_truncated" }),
       expect.objectContaining({ responseId: "res-2", status: "skipped_foreign_workspace" }),
     ]);
+  });
+
+  test("a client that cancels the download stops the storage body and is logged as routine", async () => {
+    const cancelled = vi.fn();
+    mockedGetFileStream.mockResolvedValueOnce({
+      ok: true as const,
+      data: {
+        // Never closes on its own: a large object still downloading.
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(1024));
+          },
+          cancel: cancelled,
+        }),
+        contentType: "image/jpeg",
+        contentLength: 10_000_000,
+      },
+    });
+
+    const response = streamAttachmentsAsZip({ entries: [okEntry()], survey, now: NOW });
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(logger.info).toHaveBeenCalledWith(
+        { surveyId: survey.id },
+        "Attachment export cancelled by the client"
+      )
+    );
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   test("cancels the storage body it refuses, instead of leaving the connection open", async () => {

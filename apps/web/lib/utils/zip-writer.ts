@@ -47,6 +47,14 @@ const FILE_MODE = 0o100644;
 const MAX_NAME_BYTES = 0xffff;
 const CLOSED_EARLY = "The archive was closed before it finished";
 
+/** The reader went away (a client that cancelled the download) before the archive was finished. */
+export class ZipArchiveClosedError extends Error {
+  constructor(cause?: unknown) {
+    super(CLOSED_EARLY, cause === undefined || cause === null ? undefined : { cause });
+    this.name = "ZipArchiveClosedError";
+  }
+}
+
 const asError = (error: unknown): Error => (error instanceof Error ? error : new Error(String(error)));
 
 const toReadable = (source: AsyncIterable<string | Uint8Array>): Readable =>
@@ -96,7 +104,9 @@ export const createZipWriter = ({ level, zip64 = false }: TZipWriterOptions): TZ
     if (!stream.destroyed) stream.destroy(failure ?? error);
   });
   stream.on("close", () => {
-    if (!ended) fail(stream.errored ?? new Error(CLOSED_EARLY));
+    // Our own `abort` set the failure first; otherwise the reader closed it (a cancelled Web stream
+    // destroys it with an AbortError).
+    if (!ended) fail(new ZipArchiveClosedError(stream.errored));
   });
   output.on("end", () => {
     ended = true;
@@ -117,6 +127,10 @@ export const createZipWriter = ({ level, zip64 = false }: TZipWriterOptions): TZ
         pending.delete(source);
         resolve();
       });
+      // A source destroyed without an error ends with 'close' alone: the entry would never finish.
+      source.once("close", () => {
+        if (pending.has(source)) fail(new Error(`The source of ${name} closed before it ended`));
+      });
       try {
         zipfile.addReadStreamLazy(name, entryOptions, (callback) => {
           if (failure) return;
@@ -129,13 +143,18 @@ export const createZipWriter = ({ level, zip64 = false }: TZipWriterOptions): TZ
       }
     });
 
+  /** Refuses an entry; a stream source the caller already opened is not left open (an S3 body, a file). */
+  const refuse = (source: TZipSource, error: Error): never => {
+    if (source instanceof Readable) source.destroy();
+    throw error;
+  };
+
   const addEntry = async (name: string, source: TZipSource): Promise<void> => {
-    if (finishing) throw new Error("The archive is already finished");
-    if (failure) throw failure;
+    if (finishing) refuse(source, new Error("The archive is already finished"));
+    if (failure) refuse(source, failure);
     // yazl's own check for this throws a ReferenceError (3.3.1).
     if (Buffer.byteLength(name, "utf8") > MAX_NAME_BYTES) {
-      if (source instanceof Readable) source.destroy();
-      throw new Error("A zip entry name is too long: at most 65,535 bytes");
+      refuse(source, new Error("A zip entry name is too long: at most 65,535 bytes"));
     }
     if (typeof source === "string" || source instanceof Uint8Array) {
       const bytes = typeof source === "string" ? Buffer.from(source, "utf8") : Buffer.from(source);

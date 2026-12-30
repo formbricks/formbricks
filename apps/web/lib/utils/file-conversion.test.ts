@@ -13,7 +13,7 @@ describe("convertToCsv", () => {
   test("should convert JSON array to CSV string with header", () => {
     const csv = convertToCsv(fields, data);
     const lines = csv.trim().split("\n");
-    // json2csv quotes headers by default
+    // Headers are quoted, as json2csv wrote them
     expect(lines[0]).toBe('"name","age"');
     expect(lines[1]).toBe('"Alice",30');
     expect(lines[2]).toBe('"Bob",25');
@@ -117,17 +117,14 @@ describe("toCsvRow", () => {
     expect(toCsvLine(cells)).toBe(`${toCsvRow(cells)}\r\n`);
   });
 
-  test("writes the same cells as convertToCsv for strings, numbers and blanks", () => {
-    const fields = ["a", "b", "c"];
-    const rows = [
-      { a: 'He said "hi"', b: 7, c: "+1" },
-      { a: "line\nbreak", b: -0.5, c: "" },
-    ];
-    const csv = convertToCsv(fields, rows);
-    const expected = [
-      toCsvRow(fields),
-      ...rows.map((row) => toCsvRow(fields.map((f) => row[f as "a"]))),
-    ].join("\n");
-    expect(csv).toBe(expected);
+  test("convertToCsv writes the bytes json2csv wrote for strings, numbers and blanks", () => {
+    const csv = convertToCsv(
+      ["a", "b", "c"],
+      [
+        { a: 'He said "hi"', b: 7, c: "+1" },
+        { a: "line\nbreak", b: -0.5, c: "" },
+      ]
+    );
+    expect(csv).toBe('"a","b","c"\n"He said ""hi""",7,"\'+1"\n"line\nbreak",-0.5,""');
   });
 });
