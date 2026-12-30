@@ -2275,14 +2275,17 @@ paths:
                     environmentId; workspaceId takes precedence when both are
                     present.
                   type: string
+                  maxLength: 64
                   format: cuid2
                   pattern: ^[0-9a-z]+$
                 environmentId:
                   deprecated: true
-                  description: Deprecated alias for workspaceId. Provide either workspaceId or
+                  description: "Deprecated alias for workspaceId. Provide either workspaceId or
                     environmentId; workspaceId takes precedence when both are
                     present. Any value is accepted beside a workspaceId and
-                    ignored; sent alone, it must be a non-empty string.
+                    ignored; sent alone, it must be a workspace or legacy
+                    environment ID: lowercase letters and digits, at most 64
+                    characters."
                 contacts:
                   maxItems: 250
                   type: array
@@ -2322,6 +2325,8 @@ paths:
                     environmentId:
                       type: string
                       minLength: 1
+                      maxLength: 64
+                      pattern: ^[0-9a-z]+$
       responses:
         "200":
           description: Contacts uploaded successfully.
@@ -2421,14 +2426,17 @@ paths:
                     environmentId; workspaceId takes precedence when both are
                     present.
                   type: string
+                  maxLength: 64
                   format: cuid2
                   pattern: ^[0-9a-z]+$
                 environmentId:
                   deprecated: true
-                  description: Deprecated alias for workspaceId. Provide either workspaceId or
+                  description: "Deprecated alias for workspaceId. Provide either workspaceId or
                     environmentId; workspaceId takes precedence when both are
                     present. Any value is accepted beside a workspaceId and
-                    ignored; sent alone, it must be a non-empty string.
+                    ignored; sent alone, it must be a workspace or legacy
+                    environment ID: lowercase letters and digits, at most 64
+                    characters."
                 attributes:
                   type: object
                   propertyNames:
@@ -2446,6 +2454,8 @@ paths:
                     environmentId:
                       type: string
                       minLength: 1
+                      maxLength: 64
+                      pattern: ^[0-9a-z]+$
       responses:
         "201":
           description: Contact created successfully.
@@ -3400,14 +3410,17 @@ paths:
                     environmentId; workspaceId takes precedence when both are
                     present.
                   type: string
+                  maxLength: 64
                   format: cuid2
                   pattern: ^[0-9a-z]+$
                 environmentId:
                   deprecated: true
-                  description: Deprecated alias for workspaceId. Provide either workspaceId or
+                  description: "Deprecated alias for workspaceId. Provide either workspaceId or
                     environmentId; workspaceId takes precedence when both are
                     present. Any value is accepted beside a workspaceId and
-                    ignored; sent alone, it must be a non-empty string.
+                    ignored; sent alone, it must be a workspace or legacy
+                    environment ID: lowercase letters and digits, at most 64
+                    characters."
               required:
                 - name
                 - url
@@ -3423,6 +3436,8 @@ paths:
                     environmentId:
                       type: string
                       minLength: 1
+                      maxLength: 64
+                      pattern: ^[0-9a-z]+$
       responses:
         "201":
           description: Webhook created successfully.
@@ -5303,6 +5318,7 @@ components:
           description: The ID of the workspace. Provide either workspaceId or
             environmentId; workspaceId takes precedence when both are present.
           type: string
+          maxLength: 64
           format: cuid2
           pattern: ^[0-9a-z]+$
         dataType:
@@ -5315,10 +5331,11 @@ components:
           description: The data type of the attribute (string, number, date)
         environmentId:
           deprecated: true
-          description: Deprecated alias for workspaceId. Provide either workspaceId or
+          description: "Deprecated alias for workspaceId. Provide either workspaceId or
             environmentId; workspaceId takes precedence when both are present.
             Any value is accepted beside a workspaceId and ignored; sent alone,
-            it must be a non-empty string.
+            it must be a workspace or legacy environment ID: lowercase letters
+            and digits, at most 64 characters."
       required:
         - key
         - name
@@ -5333,6 +5350,8 @@ components:
             environmentId:
               type: string
               minLength: 1
+              maxLength: 64
+              pattern: ^[0-9a-z]+$
     contactAttributeKeyId:
       type: string
       format: cuid2

@@ -10,6 +10,7 @@ import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging
 import { MAX_CONTACT_ATTRIBUTES_PER_REQUEST } from "@/lib/constants";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { NULL_BYTE_REASON, hasNullByte } from "@/lib/utils/postgres-text";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
@@ -34,7 +35,10 @@ const handleError = (err: unknown, url: string): { response: Response; error?: u
     return { response: responses.conflictResponse(err.message, undefined, true) };
   }
 
-  logger.error({ ...loggableError(err), url }, "Error in POST /api/v1/client/[workspaceId]/user");
+  logger.error(
+    { ...loggableError(err), url: sanitizeUrlForLogging(url) },
+    "Error in POST /api/v1/client/[workspaceId]/user"
+  );
   return {
     response: responses.internalServerErrorResponse("Unable to fetch user state", true),
     error: err,
@@ -159,7 +163,7 @@ export const POST = withV1ApiWrapper({
         logger.warn(
           {
             workspaceId: params.workspaceId,
-            url: req.url,
+            url: sanitizeUrlForLogging(req.url),
             validationError: cuidValidation.error.issues[0]?.message,
           },
           "Invalid CUID format detected"

@@ -1,6 +1,10 @@
 /** Narrow only the container. Each element still needs its own check. */
 export const isUnknownArray: (value: unknown) => value is unknown[] = Array.isArray;
 
+/** A JSON object: not `null`, not an array, not a primitive. Each value still needs its own check. */
+export const isJsonObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 export const capitalize = (value: string): string => {
   if (!value) return "";
 

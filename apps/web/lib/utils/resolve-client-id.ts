@@ -10,10 +10,16 @@ export type TResolvedClientIds = {
  * Finds a workspace by its primary id or by legacyEnvironmentId in a single query.
  * Both columns have unique indexes so the query planner will use index scans.
  * Returns the workspace id and its owning organizationId if found, null otherwise.
+ *
+ * Anything but a non-empty string finds nothing, without a query: Prisma reads an object in `where` as a
+ * filter (`{ startsWith }`, `{ not }`), so an unchecked value from a request body would match workspaces it
+ * does not name (ENG-8286). The v1 and v2 body resolvers validate first; other callers pass path or stored IDs
+ * and rely on this guard.
  */
 export const findWorkspaceByIdOrLegacyEnvId = async (
   id: string
 ): Promise<{ id: string; organizationId: string } | null> => {
+  if (typeof id !== "string" || id === "") return null;
   return await prisma.workspace.findFirst({
     where: { OR: [{ id }, { legacyEnvironmentId: id }] },
     select: { id: true, organizationId: true },

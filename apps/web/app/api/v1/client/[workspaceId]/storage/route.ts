@@ -10,6 +10,7 @@ import { MAX_FILE_UPLOAD_SIZES } from "@/lib/constants";
 import { getOrganization } from "@/lib/organization/service";
 import { getSurvey } from "@/lib/survey/service";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -207,7 +208,10 @@ export const POST = withV1ApiWrapper({
 
     if ("response" in parsedInputResult) {
       logger.error(
-        { error: parsedInputResult.logError ?? parsedInputResult.details, url: req.url },
+        {
+          error: parsedInputResult.logError ?? parsedInputResult.details,
+          url: sanitizeUrlForLogging(req.url),
+        },
         parsedInputResult.issue === "invalid_json"
           ? "Error parsing JSON input"
           : "Fields are missing or incorrectly formatted"

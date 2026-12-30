@@ -228,6 +228,27 @@ describe("sanitizeUrlForLogging", () => {
     expect(sanitizeUrlForLogging("https://example.com")).toBe("https://example.com/");
   });
 
+  test("masks a repeated sensitive key once, at its first position", () => {
+    expect(sanitizeUrlForLogging("https://example.com/p?token=a&page=2&token=b&q=x")).toBe(
+      "https://example.com/p?token=********&page=2&q=x"
+    );
+  });
+
+  test("leaves a query with no sensitive key exactly as it arrived", () => {
+    expect(sanitizeUrlForLogging("https://example.com/p?q=a%20b&page=2")).toBe(
+      "https://example.com/p?q=a%20b&page=2"
+    );
+  });
+
+  test("masks thousands of distinct sensitive keys in linear time", () => {
+    const count = 20_000;
+    const query = Array.from({ length: count }, (_, i) => `token${i}=x`).join("&");
+    const sanitized = sanitizeUrlForLogging(`https://example.com/p?${query}`);
+    // Quadratic masking takes tens of seconds at this size; one pass takes milliseconds.
+    expect(sanitized.split("=********").length - 1).toBe(count);
+    expect(sanitized).not.toContain("=x");
+  });
+
   test("returns sanitized URL with invalid URL", () => {
     expect(sanitizeUrlForLogging("not-a-valid-url")).toBe("[invalid-url]");
   });
