@@ -122,8 +122,8 @@ catalog:
 # --lockfile-only`, once per override against the committed lockfile): the natural resolution
 # is a version the advisory covers, so each one is still load-bearing. That says the pin is
 # needed, not that it is high enough: `pnpm audit` is the check for that, and it reports
-# nothing on this lockfile as of 2026-12-04. The one exception is
-# `browserslist`, which is redundant but kept because dropping it adds six lockfile entries
+# nothing on this lockfile as of 2026-12-04. The exceptions are
+# the saml20 and xpath entries, which pin behaviour rather than an advisory, and `browserslist`, which is redundant but kept because dropping it adds six lockfile entries
 # (browserslist, caniuse-lite, electron-to-chromium, node-releases, update-browserslist-db,
 # baseline-browser-mapping) for no gain.
 # The `load-bearing:` notes record the consumer that keeps the vulnerable version in the
@@ -174,20 +174,22 @@ overrides:
   better-sqlite3: "-"
   sqlite3: "-"
   # SAML and XML processing chains.
-  # ENG-2846 / GHSA-6gmq-8vp8-gcm6 (CVE-2026-83610): an EntityReference created via
-  # createEntityReference(name) with a name containing `; <tag/> &` breaks out of the `&name;` form when
-  # serialized with `requireWellFormed: true`, injecting attacker-controlled XML markup; patched in 0.9.12.
-  # load-bearing for @boxyhq/saml20, which resolves 0.9.8 without it and is still vulnerable to the original chain
-  # (GHSA-2v35-w6hq-6mfw + 4 more).
-  # ENG-4045: scoped to saml20 on purpose. xml-crypto stays on the 0.8 line it declares (`^0.8`, still so in 6.4.0).
-  # It calls `parseFromString(xml)` without a mimeType, which every 0.9 release throws on, so on 0.9 jackson can
-  # neither sign an AuthnRequest nor check a response's signature: SAML sign-in fails outright. xml-encryption makes
-  # the same call but is only ever handed a node by saml20; it stays on its declared `^0.8` as well, as upstream
-  # saml20 1.22 ships it. Both resolve 0.8.15 on their own, the patched 0.8 release (`pnpm audit` reports no xmldom
-  # advisory against it), so they need no pin of their own. saml20 parses on 0.9.12 and hands its nodes to both,
-  # which works (modules/ee/auth/saml/api/sp-initiated-sign-in.test.ts). With `nodeLinker: hoisted` either version
-  # can land at the root, so any workspace that imports @xmldom/xmldom must declare it (apps/web does).
-  "@boxyhq/saml20>@xmldom/xmldom": 0.9.12
+  # saml-jackson 26.2.0 (the latest) pins saml20 1.13.2; 1.22.0 is the last 1.x release.
+  # Keep it equal to the direct dependency in apps/web/package.json: the SAML parse worker times the same release.
+  # Drop once jackson ships saml20 1.22.0 or later. 2.0.0 removes deprecated API, so this stays on 1.x.
+  # load-bearing: @boxyhq/saml-jackson 26.2.0 pins 1.13.2.
+  "@boxyhq/saml-jackson>@boxyhq/saml20": 1.22.0
+  # xmldom has no override: saml20 1.22.0 pins the patched 0.9.12 (ENG-2846 / GHSA-6gmq-8vp8-gcm6) itself.
+  # ENG-4045: never override xmldom for xml-crypto. It declares `^0.8` (still so in 6.4.0) and calls
+  # `parseFromString(xml)` without a mimeType, which every 0.9 release throws on, so jackson could neither sign an
+  # AuthnRequest nor check a signature. With `nodeLinker: hoisted` either version can land at the root, so any
+  # workspace that imports @xmldom/xmldom must declare it (apps/web does).
+  # xpath: later releases put every node a select passes through in document order, not only its result. Each
+  # comparison walks siblings, so even a select that matches nothing costs the square of an element's children, and a
+  # response with 1,000 groups takes several times longer to check. Guarded by
+  # apps/web/modules/ee/auth/saml/lib/saml-parse-worker.test.ts.
+  # load-bearing: @boxyhq/saml20 1.22.0 pins 0.0.35.
+  xpath: 0.0.33
   # 1.20.0 fixed HTTP adapter DoS, redirect-control bypass and prototype-pollution gadgets.
   # ENG-8452 / GHSA-6746-99mh-37fc: <1.21.0 calls a prototype-polluted `unsubscribe` in fetch signal cleanup.
   # Not reachable here: jackson's axios calls pass no signal and use the HTTP adapter.

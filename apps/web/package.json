@@ -36,7 +36,7 @@
     "@better-auth/oauth-provider": "1.7.30",
     "@better-auth/utils": "0.5.1",
     "@boxyhq/saml-jackson": "26.2.0",
-    "@boxyhq/saml20": "1.13.2",
+    "@boxyhq/saml20": "1.22.0",
     "@codemirror/commands": "6.11.1",
     "@codemirror/lang-json": "6.0.2",
     "@codemirror/language": "6.13.1",

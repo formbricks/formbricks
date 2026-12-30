@@ -203,6 +203,27 @@ describe("SP-initiated SAML sign-in (ENG-4045)", () => {
     30_000
   );
 
+  test("refuses an assertion that does not answer this sign-in", async () => {
+    const { relayState, requestId } = await startSignIn();
+    const otherRequestId = `_${randomUUID()}`;
+    const signed = Buffer.from(
+      testIdp.signedResponse({
+        requestId: otherRequestId,
+        acsUrl: ACS_URL,
+        audience: SAML_AUDIENCE,
+        email: "ada@example.com",
+      }),
+      "base64"
+    ).toString("utf8");
+    const response = signed.replace(`InResponseTo="${otherRequestId}"`, `InResponseTo="${requestId}"`);
+    expect(response).toContain(`InResponseTo="${otherRequestId}"`);
+
+    const callbackResponse = await postToCallback(Buffer.from(response).toString("base64"), relayState);
+
+    expect(callbackResponse.status).toBe(400);
+    expect(callbackResponse.headers.get("location")).toBeNull();
+  }, 30_000);
+
   // ENG-7315: the connection allows one redirect_uri, Better Auth's callback. Jackson compares only the origin unless
   // told to match the path too, so before this any page on the Formbricks origin could receive the code.
   test.each([
