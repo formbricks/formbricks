@@ -1,4 +1,5 @@
 import "server-only";
+import { isUniqueConstraintError } from "@formbricks/database/errors";
 import type { TEmbeddedData } from "@formbricks/types/embedded-data";
 import { getEmbeddedDataRowIssues } from "@formbricks/types/embedded-data";
 import { assertNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
@@ -13,7 +14,6 @@ import {
   SELECT_SHARED_FIELD,
   asSharedField,
   assertLibraryWithinCap,
-  isKeyConflict,
   newLibraryRow,
   toCreateData,
   withLibraryLock,
@@ -105,7 +105,7 @@ export const bulkCreateSharedEmbeddedData = async (
   } catch (error) {
     // Only a writer that does not take the library's lock can get here: a pod of the previous release
     // during a rolling deploy. Nothing was written, so the caller can send the same request again.
-    if (isKeyConflict(error)) throw new EmbeddedDataKeyConflictError();
+    if (isUniqueConstraintError(error)) throw new EmbeddedDataKeyConflictError();
     throw error;
   }
 };

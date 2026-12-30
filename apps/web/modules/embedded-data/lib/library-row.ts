@@ -2,7 +2,6 @@ import "server-only";
 import { createId } from "@paralleldrive/cuid2";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
-import { PrismaErrorType } from "@formbricks/database/types/error";
 import type { TEmbeddedData, TEmbeddedDataDefaultValue } from "@formbricks/types/embedded-data";
 import { EMBEDDED_DATA_LIBRARY_MAX_FIELDS } from "../limits";
 import {
@@ -91,20 +90,6 @@ export const toCreateData = (row: TEmbeddedData) => ({
   surveyId: null,
   workspaceId: row.workspaceId,
 });
-
-/**
- * Whether a Prisma error is the unique violation on `@@unique([workspaceId, key])`.
- *
- * Keyed on the code rather than on `instanceof PrismaClientKnownRequestError`, matching
- * `createContactAttributeKey`: the class identity is the Prisma runtime's, and this has to hold for
- * an error that crossed a module boundary as well as one thrown in process.
- */
-export const isKeyConflict = (error: unknown): boolean =>
-  error instanceof Error && "code" in error && error.code === PrismaErrorType.UniqueConstraintViolation;
-
-/** Whether a Prisma error says the row a write names is gone. Keyed on the code, as {@link isKeyConflict}. */
-export const isRecordNotFound = (error: unknown): boolean =>
-  error instanceof Error && "code" in error && error.code === PrismaErrorType.RecordNotFound;
 
 const LIBRARY_LOCK_PREFIX = "embedded-data-library:";
 

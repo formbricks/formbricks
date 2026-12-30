@@ -1,7 +1,13 @@
-import { fieldId, sharedRow, surveyId, uniqueViolation, workspaceId } from "./__mocks__/library-setup";
+import {
+  fieldId,
+  recordNotFound,
+  sharedRow,
+  surveyId,
+  uniqueViolation,
+  workspaceId,
+} from "./__mocks__/library-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { PrismaErrorType } from "@formbricks/database/types/error";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { EmbeddedDataKeyConflictError } from "../types";
 import { promoteEmbeddedDataToShared } from "./library";
@@ -28,9 +34,7 @@ describe("promoteEmbeddedDataToShared", () => {
 
   test("answers a row promoted out from under it the same way it answers a missing one", async () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(localRow);
-    vi.mocked(prisma.embeddedData.update).mockRejectedValue(
-      Object.assign(new Error("Record to update not found"), { code: PrismaErrorType.RecordNotFound })
-    );
+    vi.mocked(prisma.embeddedData.update).mockRejectedValue(recordNotFound());
 
     await expect(promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "plan_tier" })).rejects.toThrow(
       ResourceNotFoundError

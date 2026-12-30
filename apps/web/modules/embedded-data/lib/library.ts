@@ -1,7 +1,9 @@
 import "server-only";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
 import type { Prisma } from "@formbricks/database/prisma";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import { type TEmbeddedData, getEmbeddedDataRowIssues } from "@formbricks/types/embedded-data";
 import { isLegacySayableComputedType } from "@formbricks/types/embedded-data-mapping";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
@@ -26,8 +28,6 @@ import {
   asSharedField,
   assertLibraryWithinCap,
   candidateRow,
-  isKeyConflict,
-  isRecordNotFound,
   newLibraryRow,
   toCreateData,
   toStoredDefaultValue,
@@ -302,7 +302,7 @@ export const createSharedEmbeddedData = async (
   } catch (error) {
     // In practice the only unique index a fresh row can violate: the other two are on `id`, which
     // was just minted.
-    if (isKeyConflict(error)) throw new EmbeddedDataKeyConflictError();
+    if (isUniqueConstraintError(error)) throw new EmbeddedDataKeyConflictError();
     throw error;
   }
 };
@@ -366,7 +366,9 @@ export const updateSharedEmbeddedData = async (
     return asSharedField(updated);
   } catch (error) {
     // Deleted since the read above: the same answer as a field that was never there.
-    if (isRecordNotFound(error)) throw new ResourceNotFoundError("embeddedData", id);
+    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
+      throw new ResourceNotFoundError("embeddedData", id);
+    }
     throw error;
   }
 };
@@ -432,7 +434,9 @@ export const deleteSharedEmbeddedData = async (
     await prisma.embeddedData.delete({ where: { id, workspaceId } });
   } catch (error) {
     // Deleted by someone else since the read above.
-    if (isRecordNotFound(error)) throw new ResourceNotFoundError("embeddedData", id);
+    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
+      throw new ResourceNotFoundError("embeddedData", id);
+    }
     throw error;
   }
 
@@ -550,9 +554,11 @@ export const promoteEmbeddedDataToShared = async (
     });
   } catch (error) {
     // Nothing matched the predicate: the row was promoted or deleted between the read and the write.
-    if (isRecordNotFound(error)) throw new ResourceNotFoundError("embeddedData", id);
+    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
+      throw new ResourceNotFoundError("embeddedData", id);
+    }
 
-    if (!isKeyConflict(error)) throw error;
+    if (!isUniqueConstraintError(error)) throw error;
 
     // The id of the row already holding the key, not just the fact of the clash: it is what the
     // editor needs to offer "use the library field instead". A second read rather than a lookup

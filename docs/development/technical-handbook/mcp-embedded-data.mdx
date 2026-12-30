@@ -46,4 +46,5 @@ returned to the agent as data; every description says so. A hostile one can ask 
 reach is what the user may already change, and only with an Embedded Data write grant. The worst case is an edited
 default value or lock, which changes what every linked survey reads until someone sets it back, or a promoted
 field, which can't be moved back. Both tools are annotated destructive, so a client can ask first, and every write is
-in the audit log. No tool deletes a field, changes a data type, or returns a response's values.
+in the audit log where the instance has audit logging. No tool deletes a field, changes a data type, or returns a
+response's values.

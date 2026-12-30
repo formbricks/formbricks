@@ -1,5 +1,6 @@
 import {
   fieldId,
+  recordNotFound,
   resolveVisibleSurveyWhere,
   sharedRow,
   surveyId,
@@ -9,7 +10,6 @@ import {
 } from "./__mocks__/library-setup";
 import { describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { PrismaErrorType } from "@formbricks/database/types/error";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import {
   EmbeddedDataInUseError,
@@ -154,9 +154,7 @@ describe("updateSharedEmbeddedData", () => {
     const edit = () =>
       updateSharedEmbeddedData(fieldId, workspaceId, { name: "Tier" }, { resolveVisibleSurveyWhere });
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
-    vi.mocked(prisma.embeddedData.update).mockRejectedValueOnce(
-      Object.assign(new Error("Record to update not found"), { code: PrismaErrorType.RecordNotFound })
-    );
+    vi.mocked(prisma.embeddedData.update).mockRejectedValueOnce(recordNotFound());
     await expect(edit()).rejects.toThrow(ResourceNotFoundError);
 
     vi.mocked(prisma.embeddedData.update).mockRejectedValueOnce(new Error("connection lost"));
@@ -290,9 +288,7 @@ describe("deleteSharedEmbeddedData", () => {
   test("a field someone else just deleted is not found, and any other error passes through", async () => {
     const remove = () => deleteSharedEmbeddedData(fieldId, workspaceId, resolveVisibleSurveyWhere);
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
-    vi.mocked(prisma.embeddedData.delete).mockRejectedValueOnce(
-      Object.assign(new Error("Record to delete does not exist"), { code: PrismaErrorType.RecordNotFound })
-    );
+    vi.mocked(prisma.embeddedData.delete).mockRejectedValueOnce(recordNotFound());
     await expect(remove()).rejects.toThrow(ResourceNotFoundError);
 
     vi.mocked(prisma.embeddedData.delete).mockRejectedValueOnce(new Error("connection lost"));

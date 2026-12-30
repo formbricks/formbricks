@@ -1,5 +1,6 @@
 import { beforeEach, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 
 vi.mock("server-only", () => ({}));
@@ -51,10 +52,10 @@ export const visibleSurveyWhere = {
 /** Resolved lazily: only the refusals that name surveys ask for it. */
 export const resolveVisibleSurveyWhere = vi.fn<() => Promise<typeof visibleSurveyWhere>>();
 
-export const uniqueViolation = () =>
-  Object.assign(new Error("Unique constraint failed"), {
-    code: PrismaErrorType.UniqueConstraintViolation,
-  });
+const prismaError = (code: PrismaErrorType) =>
+  new Prisma.PrismaClientKnownRequestError("Prisma refused the write", { code, clientVersion: "test" });
+export const uniqueViolation = () => prismaError(PrismaErrorType.UniqueConstraintViolation);
+export const recordNotFound = () => prismaError(PrismaErrorType.RecordNotFound);
 
 beforeEach(() => {
   vi.resetAllMocks();
