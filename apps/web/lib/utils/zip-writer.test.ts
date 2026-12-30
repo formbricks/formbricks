@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { PassThrough, Readable } from "node:stream";
 import { describe, expect, test, vi } from "vitest";
 import { readZip } from "@/lib/analysis-export/__fixtures__/read-zip";
-import { ZipLimitError, createZipWriter } from "./zip-writer";
+import { createZipWriter } from "./zip-writer";
 
 const collect = async (stream: Readable): Promise<Buffer> => {
   const chunks: Buffer[] = [];
@@ -87,12 +87,14 @@ describe("createZipWriter", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-01T10:20:31.000Z"));
     try {
-      const header = firstCentralHeader(await writeAll([["ü.txt", "x"]], { level: 6 }));
+      const zip = await writeAll([["ü.txt", "x"]], { level: 6 });
+      const header = firstCentralHeader(zip);
       expect(header.flags & 0x0800).toBe(0x0800);
-      expect(header.dosTime).toBe(
-        ((2026 - 1980) << 25) | (9 << 21) | (1 << 16) | (10 << 11) | (20 << 5) | Math.floor(31 / 2)
-      );
       expect(header.externalAttributes >>> 16).toBe(0o100644);
+      // The Info-ZIP "UT" extra field carries the time in UTC, whatever the server's time zone.
+      const ut = zip.indexOf(Buffer.from([0x55, 0x54, 0x05, 0x00]));
+      expect(ut).toBeGreaterThan(-1);
+      expect(zip.readUInt32LE(ut + 5)).toBe(Date.parse("2026-09-01T10:20:31.000Z") / 1000);
     } finally {
       vi.useRealTimers();
     }
@@ -195,17 +197,22 @@ describe("createZipWriter", () => {
     void writer.add("a.bin", many());
     void writer.finish();
     await settled();
-    expect(pulled).toBeLessThan(20);
+    // What the pipe buffers between the source and the reader hold (about 1 MB), not the source.
+    expect(pulled).toBeLessThan(60);
 
     const zip = await collect(writer.stream);
     expect(pulled).toBe(400);
     expect(readZip(zip)[0].data).toHaveLength(400 * 30_000);
   });
 
-  test("refuses an entry added after finish, and a name too long for the format", async () => {
+  test("refuses an entry added after finish, and a name the format cannot hold", async () => {
     const writer = createZipWriter({ level: 6 });
     void collect(writer.stream).catch(() => undefined);
-    await expect(writer.add("x".repeat(70_000), "x")).rejects.toBeInstanceOf(ZipLimitError);
+    await expect(writer.add("x".repeat(70_000), "x")).rejects.toThrow("too long");
+    const source = new PassThrough();
+    await expect(writer.add("../escape.txt", source)).rejects.toThrow("invalid relative path");
+    // A stream yazl refused is not left open.
+    expect(source.destroyed).toBe(true);
     writer.abort(new Error("done"));
 
     const finished = createZipWriter({ level: 6 });

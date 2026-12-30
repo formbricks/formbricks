@@ -185,6 +185,7 @@
     "undici": "catalog:",
     "uuid": "catalog:",
     "xlsx": "file:vendor/xlsx-0.20.3.tgz",
+    "yazl": "3.3.1",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -204,6 +205,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@types/sanitize-html": "2.16.1",
+    "@types/yazl": "3.3.1",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "babel-plugin-react-compiler": "1.0.0",

@@ -146,6 +146,7 @@
       "undici": "HTTP agents: outbound proxy and SSRF-safe webhook delivery",
       "uuid": "Generates request ids in proxy.ts and webhook/validation-rule ids",
       "xlsx": "Vendored SheetJS: reads/writes Excel for survey export, translations and import",
+      "yazl": "Streams zip files: response exports, Analysis zips, xlsx files, attachment exports (Zip64)",
       "zod": "Schema validation for API input, forms and env"
     },
     "packages/ai": {
