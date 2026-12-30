@@ -100,45 +100,64 @@ export const getSharedEmbeddedData = reactCache(
 );
 
 /**
- * The workspace's library with each field's usage, in two queries however many fields there are.
+ * The workspace's library with each field's usage, in four statements however many fields there are.
  *
  * Named and counted by the same rule as {@link getEmbeddedDataUsage}, except that at most
- * `EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS` surveys are named per field. The visible ones are counted by the
- * database, so a cut-off list never passes its missing names off as hidden surveys.
+ * `EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS` surveys are named per field; all of them are counted, so a cut-off
+ * list never passes its missing names off as hidden surveys.
+ *
+ * Links and surveys are read flat and joined here. As relations of the field, Prisma would load every
+ * link to apply a per-field `take` in memory, send one parameter per linked survey, and count the links of
+ * every workspace.
  */
 export const getSharedEmbeddedDataWithUsage = async (
   workspaceId: string,
   visibleSurveyWhere: Prisma.SurveyWhereInput
 ): Promise<TSharedEmbeddedDataWithUsage[]> => {
-  const [rows, visibleCounts] = await Promise.all([
+  const inLibrary = { key: { not: null } };
+  const [rows, linkCounts, visibleLinks, visibleSurveys] = await Promise.all([
     prisma.embeddedData.findMany({
-      where: { workspaceId, key: { not: null } },
-      select: {
-        ...SELECT_SHARED_FIELD,
-        _count: { select: { surveyLinks: true } },
-        surveyLinks: {
-          where: { survey: visibleSurveyWhere },
-          select: { survey: { select: { id: true, name: true, status: true } } },
-          orderBy: [{ survey: { name: "asc" } }, { surveyId: "asc" }],
-          take: EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS,
-        },
-      },
+      where: { workspaceId, ...inLibrary },
+      select: SELECT_SHARED_FIELD,
       orderBy: { key: "asc" },
     }),
     prisma.surveyEmbeddedData.groupBy({
       by: ["embeddedDataId"],
-      where: { workspaceId, embeddedData: { key: { not: null } }, survey: visibleSurveyWhere },
+      where: { workspaceId, embeddedData: inLibrary },
       _count: { _all: true },
     }),
+    prisma.surveyEmbeddedData.findMany({
+      where: { workspaceId, embeddedData: inLibrary, survey: visibleSurveyWhere },
+      select: { embeddedDataId: true, surveyId: true },
+    }),
+    prisma.survey.findMany({
+      where: {
+        AND: [visibleSurveyWhere, { workspaceId, embeddedDataLinks: { some: { embeddedData: inLibrary } } }],
+      },
+      select: { id: true, name: true, status: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    }),
   ]);
-  const visibleCountById = new Map(visibleCounts.map((group) => [group.embeddedDataId, group._count._all]));
+  const linkCountById = new Map(linkCounts.map((group) => [group.embeddedDataId, group._count._all]));
+  const visibleSurveyIdsById = new Map<string, string[]>();
+  for (const { embeddedDataId, surveyId } of visibleLinks) {
+    const surveyIds = visibleSurveyIdsById.get(embeddedDataId);
+    if (surveyIds) surveyIds.push(surveyId);
+    else visibleSurveyIdsById.set(embeddedDataId, [surveyId]);
+  }
+  const surveyRank = new Map(visibleSurveys.map(({ id }, index) => [id, index]));
 
-  return rows.map(({ _count, surveyLinks, ...row }) => ({
-    ...asSharedField(row),
-    surveyCount: _count.surveyLinks,
-    surveys: surveyLinks.map((link) => link.survey),
-    hiddenSurveyCount: Math.max(0, _count.surveyLinks - (visibleCountById.get(row.id) ?? 0)),
-  }));
+  return rows.map((row) => {
+    const surveyIds = visibleSurveyIdsById.get(row.id) ?? [];
+    const surveyCount = linkCountById.get(row.id) ?? 0;
+    const ranks = surveyIds.flatMap((id) => surveyRank.get(id) ?? []).sort((a, b) => a - b);
+    return {
+      ...asSharedField(row),
+      surveyCount,
+      surveys: ranks.slice(0, EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS).map((rank) => visibleSurveys[rank]),
+      hiddenSurveyCount: Math.max(0, surveyCount - surveyIds.length),
+    };
+  });
 };
 
 /**

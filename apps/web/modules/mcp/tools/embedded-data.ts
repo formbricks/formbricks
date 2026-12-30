@@ -5,10 +5,9 @@ import {
   promoteSurveyEmbeddedFieldOperation,
   updateEmbeddedDataOperation,
 } from "@/app/api/internal/embedded-data/lib/operations";
-import { problemForbidden } from "@/app/api/v3/lib/response";
-import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { MCP_API_ROUTE } from "@/modules/mcp/constants";
 import { responseToMcpToolResult } from "../errors";
+import { asSignedInUser } from "./as-signed-in-user";
 import {
   ZMcpEmbeddedDataBulkCreateOutput,
   ZMcpEmbeddedDataFieldListOutput,
@@ -53,16 +52,6 @@ import { EMBEDDED_DATA_TEXT_NOTE } from "./user-text-notes";
 const API_KEY_REFUSAL =
   "The Embedded Data library can only be managed by a signed-in user. Connect over OAuth; API keys have no access to it.";
 
-/** The operation's answer, or a 403 for an API key, which the internal routes don't accept either. */
-const asUser = (
-  authentication: TV3Authentication,
-  requestId: string,
-  operation: () => Promise<Response>
-): Promise<Response> =>
-  authentication && "apiKeyId" in authentication
-    ? Promise.resolve(problemForbidden(requestId, API_KEY_REFUSAL, MCP_API_ROUTE))
-    : operation();
-
 export function registerEmbeddedDataTools(server: McpServer): void {
   registerMcpTool(
     server,
@@ -78,10 +67,14 @@ export function registerEmbeddedDataTools(server: McpServer): void {
       outputSchema: ZMcpEmbeddedDataFieldListOutput,
       annotations: READ_ANNOTATIONS,
     },
-    [{ permission: "embeddedData", level: "read" }],
+    // The result names surveys.
+    [
+      { permission: "embeddedData", level: "read" },
+      { permission: "surveys", level: "read" },
+    ],
     async ({ workspaceId }: TMcpListEmbeddedDataFieldsInput, ctx) => {
       const context = toolContext(ctx);
-      const response = await asUser(context.authentication, context.requestId, () =>
+      const response = await asSignedInUser(context, API_KEY_REFUSAL, () =>
         listEmbeddedDataWithUsageOperation({ workspaceId, ...context })
       );
       return await responseToMcpToolResult(response, context.requestId);
@@ -95,7 +88,7 @@ export function registerEmbeddedDataTools(server: McpServer): void {
       title: "Create Embedded Data fields",
       description: [
         "Add fields to a workspace's Embedded Data library, for any of its surveys to link by key.",
-        "If any field is invalid or a key repeats in the request, nothing is created and every problem is named.",
+        "If any field breaks a library rule or repeats a key, nothing is created and each such field is named.",
         "A key the library already has is left as it is: its row says unchanged, or conflict with the stored definition when that differs, so the call is safe to repeat.",
         "Fields can't be removed here; the user does that in the app.",
         EMBEDDED_DATA_TEXT_NOTE,
@@ -111,7 +104,7 @@ export function registerEmbeddedDataTools(server: McpServer): void {
         ctx,
         { action: "bulkCreated", resource: "embeddedData", logContext: { workspaceId } },
         ({ authentication, requestId, auditLog }) =>
-          asUser(authentication, requestId, () =>
+          asSignedInUser({ authentication, requestId }, API_KEY_REFUSAL, () =>
             bulkCreateEmbeddedDataOperation({
               workspaceId,
               body: { fields },
@@ -131,7 +124,7 @@ export function registerEmbeddedDataTools(server: McpServer): void {
       title: "Update Embedded Data field",
       description: [
         "Change a library field's name, description, default value or lock. The change applies to every survey that uses the field, published ones included; list_embedded_data_fields shows which.",
-        "The key and source can't change; the data type changes only in the app.",
+        "The key and source can't change, as surveys and collected values depend on them; the data type changes only in the app.",
         EMBEDDED_DATA_TEXT_NOTE,
       ].join(" "),
       inputSchema: ZMcpUpdateEmbeddedDataFieldInput,
@@ -145,7 +138,7 @@ export function registerEmbeddedDataTools(server: McpServer): void {
         ctx,
         { action: "updated", resource: "embeddedData", logContext: { embeddedDataId } },
         ({ authentication, requestId, auditLog }) =>
-          asUser(authentication, requestId, () =>
+          asSignedInUser({ authentication, requestId }, API_KEY_REFUSAL, () =>
             updateEmbeddedDataOperation({
               embeddedDataId,
               body,
@@ -174,13 +167,17 @@ export function registerEmbeddedDataTools(server: McpServer): void {
       audit: { action: "updated", targetType: "embeddedData" },
       annotations: WRITE_ANNOTATIONS,
     },
-    [{ permission: "embeddedData", level: "write" }],
+    // The survey loses a field of its own.
+    [
+      { permission: "embeddedData", level: "write" },
+      { permission: "surveys", level: "write" },
+    ],
     async ({ surveyId, storageKey, ...body }: TMcpPromoteSurveyEmbeddedFieldInput, ctx) =>
       runMcpMutation(
         ctx,
         { action: "updated", resource: "embeddedData", logContext: { surveyId } },
         ({ authentication, requestId, auditLog }) =>
-          asUser(authentication, requestId, () =>
+          asSignedInUser({ authentication, requestId }, API_KEY_REFUSAL, () =>
             promoteSurveyEmbeddedFieldOperation({
               surveyId,
               storageKey,

@@ -26,7 +26,8 @@ export type TEmbeddedDataUsageResource = TEmbeddedDataUsage;
 
 /**
  * Why a write was refused with a 409, in the problem's `details`: a key another field already holds
- * (`existingId` is that field, set only by promote), or surveys that depend on the field as it is.
+ * (`existingId` is that field, set only by promote), or surveys that depend on the field as it is. Promoting
+ * by storage key, which only MCP does, also answers `already_shared` for a field already in the library.
  */
 export type TEmbeddedDataConflictDetails =
   | { reason: "key_conflict"; existingId: string | null }

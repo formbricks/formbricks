@@ -18,7 +18,7 @@ vi.mock("@formbricks/database", () => ({
       delete: vi.fn(),
     },
     surveyEmbeddedData: { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
-    survey: { findFirst: vi.fn(), findUnique: vi.fn() },
+    survey: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn() },
     response: { findFirst: vi.fn() },
   },
 }));

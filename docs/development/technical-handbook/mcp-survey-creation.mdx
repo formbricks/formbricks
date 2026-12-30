@@ -333,7 +333,8 @@ both. An entry is `{ storageKey, key, name, source, dataType, defaultValue, lock
 - `source: "ingested"` arrives by URL parameter or SDK. Operands of type `hiddenField` name its
   `storageKey`, which defaults to its name. Only ingested fields can be `locked`.
 - A workspace library field is linked by sending `{ "key": "plan_tier" }` alone: the server fills in the
-  library's definition. A key the library does not have is a `400` at `embeddedFields.<i>.key`.
+  library's definition. A key the library does not have is a `400` at `embeddedFields.<i>.key`; the
+  [library tools](/development/technical-handbook/mcp-embedded-data) list the keys and add new ones.
 
 `embeddedFields` is the complete set, and the legacy pair is derived from it. Either format alone works.
 Sent together, they have to describe the same fields, or the call fails with a `400` naming each path

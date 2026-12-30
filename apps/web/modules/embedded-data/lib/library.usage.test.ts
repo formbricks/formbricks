@@ -12,25 +12,28 @@ import {
 
 describe("getSharedEmbeddedDataWithUsage", () => {
   test("counts the surveys the reader can't see, not the visible ones a long list leaves out", async () => {
-    const survey = { id: surveyId, name: "Onboarding", status: "inProgress" };
+    const surveys = Array.from({ length: 28 }, (_, index) => ({
+      id: `survey_${String(index)}`,
+      name: `Survey ${String(index)}`,
+      status: "inProgress",
+    }));
     const unused = { ...sharedRow, id: "clff9999567890123456789012", key: "region" };
-    vi.mocked(prisma.embeddedData.findMany).mockResolvedValue([
-      // 30 links, 28 of them visible, one named here.
-      { ...sharedRow, _count: { surveyLinks: 30 }, surveyLinks: [{ survey }] },
-      { ...unused, _count: { surveyLinks: 0 }, surveyLinks: [] },
-    ] as never);
+    vi.mocked(prisma.embeddedData.findMany).mockResolvedValue([sharedRow, unused] as never);
+    vi.mocked(prisma.survey.findMany).mockResolvedValue(surveys as never);
+    // In another order than the surveys' names, which is the order they are named in.
+    vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue(
+      surveys.map(({ id }) => ({ embeddedDataId: fieldId, surveyId: id })).reverse() as never
+    );
     vi.mocked(prisma.surveyEmbeddedData.groupBy).mockResolvedValue([
-      { embeddedDataId: fieldId, _count: { _all: 28 } },
+      { embeddedDataId: fieldId, _count: { _all: 30 } },
     ] as never);
 
     const fields = await getSharedEmbeddedDataWithUsage(workspaceId, visibleSurveyWhere);
 
     expect(fields).toEqual([
-      { ...sharedRow, surveyCount: 30, surveys: [survey], hiddenSurveyCount: 2 },
+      { ...sharedRow, surveyCount: 30, surveys: surveys.slice(0, 20), hiddenSurveyCount: 2 },
       { ...unused, surveyCount: 0, surveys: [], hiddenSurveyCount: 0 },
     ]);
-    expect(prisma.embeddedData.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.surveyEmbeddedData.groupBy).toHaveBeenCalledTimes(1);
   });
 });
 

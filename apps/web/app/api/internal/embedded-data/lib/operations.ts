@@ -425,6 +425,8 @@ export async function promoteSurveyEmbeddedFieldOperation({
   body: TEmbeddedDataPromoteBody;
 }): Promise<Response> {
   const { requestId, instance, auditLog } = context;
+  // Before the check, so a refused probe still says what it aimed at; a promote that lands replaces it.
+  if (auditLog) auditLog.newObject = { surveyId, storageKey };
   const surveyAccess = await requireSurveyActionAccess({ ...context, surveyId, action: "survey.write" });
   if (surveyAccess instanceof Response) return surveyAccess;
   const survey = await getSurveyEmbeddedField(surveyId, storageKey);

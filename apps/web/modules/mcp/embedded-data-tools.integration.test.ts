@@ -138,8 +138,19 @@ describe("the grant", () => {
     expect(await libraryCount()).toBe(0);
   });
 
+  test("Embedded Data without Surveys neither names surveys nor takes a survey's field", async () => {
+    await setGrant({ embeddedData: "write" });
+
+    expect(problemOf(await list()).detail).toContain("Surveys: Read");
+    expect(problemOf(await promote()).detail).toContain("Surveys: Write");
+    expect(createdOf(await create([FIELD])).summary).toMatchObject({ created: 1 });
+    expect(await prisma.embeddedData.findUnique({ where: { id: setup.ownFieldId } })).toMatchObject({
+      key: null,
+    });
+  });
+
   test("Embedded Data: Read lists, and can't write", async () => {
-    await setGrant({ embeddedData: "read" });
+    await setGrant({ embeddedData: "read", surveys: "write" });
 
     expect(dataOf(await list())).toEqual([]);
     expect(problemOf(await create([FIELD])).status).toBe(403);

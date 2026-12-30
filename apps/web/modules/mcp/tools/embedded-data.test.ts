@@ -73,7 +73,7 @@ const OPERATIONS = [
 /** An OAuth connection: a signed-in user, with a grant that gives Embedded Data at `level`. */
 const oauthAuthInfo = (
   scopes = ["surveys:read", "surveys:write"],
-  permissions: Record<string, string> = { embeddedData: "write" }
+  permissions: Record<string, string> = { embeddedData: "write", surveys: "write" }
 ) => ({
   token: "tok",
   clientId: "client_1",
@@ -225,7 +225,10 @@ describe("the permission gate", () => {
 
   test.each([
     ["a surveys:read token", oauthAuthInfo(["surveys:read"])],
-    ["a grant with Embedded Data: Read", oauthAuthInfo(undefined, { embeddedData: "read" })],
+    [
+      "a grant with Embedded Data: Read",
+      oauthAuthInfo(undefined, { embeddedData: "read", surveys: "write" }),
+    ],
   ])("%s lists but can't write", async (_label, authInfo) => {
     expect((await call("list_embedded_data_fields", authInfo)).isError).toBeFalsy();
     vi.clearAllMocks();
@@ -241,6 +244,16 @@ describe("the permission gate", () => {
       expect((await call(name, authInfo)).isError, name).toBe(true);
     }
     expectNoOperation();
+  });
+
+  /** Both reach surveys: the list names them, a promote takes a field from one. */
+  test("Embedded Data: Write without Surveys can't list or promote", async () => {
+    const authInfo = oauthAuthInfo(undefined, { embeddedData: "write" });
+    for (const name of ["list_embedded_data_fields", "promote_survey_embedded_field"] as const) {
+      expect((await call(name, authInfo)).isError, name).toBe(true);
+    }
+    expectNoOperation();
+    expect((await call("create_embedded_data_fields", authInfo)).isError).toBeFalsy();
   });
 
   /** `/api/internal/embedded-data` is session-only, and the tools keep that line. */

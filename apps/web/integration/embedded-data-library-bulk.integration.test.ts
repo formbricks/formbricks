@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { countQueries, expectFlatQueryCount } from "@/integration/query-count";
 import { resetDb } from "@/integration/reset-db";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
@@ -183,5 +184,54 @@ describe("the list with usage (real Postgres)", () => {
         (_, index) => `Open ${String(index).padStart(2, "0")}`
       )
     );
+  });
+
+  test("leaves out other workspaces' fields and surveys' own", async () => {
+    await createSharedEmbeddedData(ids.workspaceId, field("ours"));
+    await createSharedEmbeddedData(ids.otherWorkspaceId, field("theirs"));
+    const survey = await prisma.survey.create({ data: { name: "S", workspaceId: ids.workspaceId } });
+    await prisma.embeddedData.create({
+      data: { name: "Own", source: "ingested", workspaceId: ids.workspaceId, surveyId: survey.id },
+    });
+
+    const fields = await getSharedEmbeddedDataWithUsage(ids.workspaceId, {});
+
+    expect(fields.map(({ key }) => key)).toEqual(["ours"]);
+  });
+
+  test("costs the same statements for 2 fields and for 30", async () => {
+    const seedLinked = async (workspaceId: string, count: number) => {
+      const surveys = await prisma.survey.createManyAndReturn({
+        data: Array.from({ length: 3 }, (_, index) => ({ name: `S${String(index)}`, workspaceId })),
+      });
+      const fields = await prisma.embeddedData.createManyAndReturn({
+        data: Array.from({ length: count }, (_, index) => ({ ...field(`f_${String(index)}`), workspaceId })),
+      });
+      await prisma.surveyEmbeddedData.createMany({
+        data: surveys.flatMap(({ id: surveyId }) =>
+          fields.map(({ id, key }, order) => ({
+            workspaceId,
+            surveyId,
+            embeddedDataId: id,
+            storageKey: key ?? id,
+            order,
+          }))
+        ),
+      });
+    };
+    await seedLinked(ids.workspaceId, 2);
+    await seedLinked(ids.otherWorkspaceId, 30);
+
+    const few = await countQueries(() => getSharedEmbeddedDataWithUsage(ids.workspaceId, {}));
+    const many = await countQueries(() => getSharedEmbeddedDataWithUsage(ids.otherWorkspaceId, {}));
+
+    expect(few.result).toHaveLength(2);
+    expect(many.result).toHaveLength(30);
+    expect(many.result.every(({ surveys, surveyCount }) => surveys.length === 3 && surveyCount === 3)).toBe(
+      true
+    );
+    expectFlatQueryCount("library list with usage", ["2 fields", few], ["30 fields", many]);
+    // A parameter per linked survey would pass PostgreSQL's limit in a large workspace.
+    expect(Math.max(...many.statements.map((sql) => sql.match(/\$\d+/g)?.length ?? 0))).toBeLessThan(20);
   });
 });

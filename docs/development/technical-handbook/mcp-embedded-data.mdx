@@ -12,7 +12,8 @@ the answer.
 
 **Permission.** Embedded Data, in the Surveys category, on the existing `surveys:*` scope: Read lists, Write does the
 rest. It is apart from Surveys because one edit reaches every survey that uses the field. A grant made before the
-permission existed doesn't have it: its user raises Embedded Data with **Edit**.
+permission existed doesn't have it: its user raises Embedded Data with **Edit**. Two tools reach surveys and need that
+permission too: listing names surveys (Surveys: Read), and promoting takes a field from one (Surveys: Write).
 
 **OAuth callers only.** `/api/internal/embedded-data` is session-only, so an API key has never had library access, and
 the tools refuse one with a `403`. The library has no `/api/v3` route.
@@ -20,8 +21,10 @@ the tools refuse one with a `403`. The library has no `/api/v3` route.
 - `list_embedded_data_fields` — `{ workspaceId }`. Every library field by key, not paged: a library holds at most
   1,000. Each carries `surveyCount`, up to 20 `surveys` by name, and `hiddenSurveyCount`, the ones the caller may not
   see.
-- `create_embedded_data_fields` — `{ workspaceId, fields }`, at most 100 fields. If any field is invalid or a key
-  repeats in the request, the answer is a `422` naming each one (`fields.<index>.<property>`) and nothing is created.
+- `create_embedded_data_fields` — `{ workspaceId, fields }`, at most 100 fields. If any field breaks a library
+  rule (key format, reserved key, default of the wrong type) or repeats a key, the answer is a `422` naming each one
+  (`fields.<index>.<property>`). Input that doesn't fit the tool's schema, such as a name over 255 characters, is refused
+  before that. Either way nothing is created.
   A key the library already has is never overwritten and never fails the call: its row says `unchanged`, or `conflict`
   with the `stored` definition when that differs. Repeating a call is therefore safe. One audit event covers the call.
 - `update_embedded_data_field` — `{ embeddedDataId, name?, description?, defaultValue?, locked? }`. Applies to every
