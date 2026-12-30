@@ -48,7 +48,7 @@ const redactedIntegration = {
   },
 } as TIntegrationGoogleSheets;
 
-// ENG-2303: a blank refresh token reached googleapis, which surfaced it as a bare "No refresh token is
+// ENG-2303: a blank refresh token reached the Google client, which surfaced it as a bare "No refresh token is
 // set." straight into a user-facing toast. It has to fail as the reconnect case instead, which the modal
 // maps to a real message. Nothing here touches the network: the guard short-circuits before any Google
 // call, which is also what keeps this test hermetic.
@@ -116,7 +116,7 @@ describe("getSpreadsheetNameById", () => {
   });
 });
 
-// ENG-2250: both writes used to `throw` from inside the node-style googleapis callback, so the error
+// ENG-2250: both writes used to `throw` from inside googleapis' node-style callback, so the error
 // escaped `writeData`'s own `try/catch` and surfaced as an unhandled rejection while `writeData` itself
 // resolved — the pipeline recorded a success and the customer's sheet quietly stopped filling up.
 describe("writeData", () => {
@@ -152,7 +152,7 @@ describe("writeData", () => {
     expect(sheetsMock.append).not.toHaveBeenCalled();
   });
 
-  // ENG-3765: googleapis sets no timeout, so a hung Google would hold the response pipeline worker.
+  // ENG-3765: google-auth-library sets no timeout, so a hung Google would hold the response pipeline worker.
   test("bounds the token check, a token refresh and every Sheets call", async () => {
     sheetsMock.update.mockImplementation(respondAsync(null));
     sheetsMock.append.mockImplementation(respondAsync(null));
@@ -163,9 +163,11 @@ describe("writeData", () => {
     expect(googleClientOptions.oAuth2).toHaveBeenCalledWith(
       expect.objectContaining({ transporterOptions: { timeout: GOOGLE_REQUEST_TIMEOUT_MS } })
     );
-    expect(googleClientOptions.sheets).toHaveBeenCalledWith(
-      expect.objectContaining({ timeout: GOOGLE_REQUEST_TIMEOUT_MS })
-    );
+    // The header read, the header write and the append, each bounded and each retried as googleapis did.
+    expect(googleClientOptions.request).toHaveBeenCalledTimes(3);
+    for (const [options] of googleClientOptions.request.mock.calls) {
+      expect(options).toMatchObject({ timeout: GOOGLE_REQUEST_TIMEOUT_MS, retry: true });
+    }
   });
 
   // ENG-3765: a refresh saves the integration as this job loaded it, so a timed-out check must not start

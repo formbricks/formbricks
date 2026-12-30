@@ -1,4 +1,4 @@
-import { google } from "googleapis";
+import { OAuth2Client } from "google-auth-library";
 import { logger } from "@formbricks/logger";
 import { TIntegrationGoogleSheetsConfig } from "@formbricks/types/integration/google-sheet";
 import { responses } from "@/app/lib/api/response";
@@ -8,6 +8,8 @@ import {
   GOOGLE_SHEETS_REDIRECT_URL,
   WEBAPP_URL,
 } from "@/lib/constants";
+import { GOOGLE_REQUEST_TIMEOUT_MS } from "@/lib/googleSheet/service";
+import { getGoogleAccountEmail } from "@/lib/googleSheet/sheets-client";
 import { createOrUpdateIntegration, getIntegrationByType } from "@/lib/integration/service";
 import {
   IntegrationOAuthStateError,
@@ -56,7 +58,7 @@ const getGoogleSheetsOAuthClient = () => {
     return { response: responses.internalServerErrorResponse("Google redirect url is missing") };
   }
 
-  return { client: new google.auth.OAuth2(client_id, client_secret, redirect_uri) };
+  return { client: new OAuth2Client(client_id, client_secret, redirect_uri) };
 };
 
 const captureGoogleSheetsConnectedEvent = async (userId: string, workspaceId: string) => {
@@ -135,9 +137,7 @@ export const GET = async (req: Request) => {
   }
 
   oAuth2Client.setCredentials({ access_token: key.access_token });
-  const oauth2 = google.oauth2({ auth: oAuth2Client, version: "v2" });
-  const userInfo = await oauth2.userinfo.get();
-  const userEmail = userInfo.data.email;
+  const userEmail = await getGoogleAccountEmail(oAuth2Client, GOOGLE_REQUEST_TIMEOUT_MS);
 
   if (!userEmail) {
     return responses.internalServerErrorResponse("Failed to get user email");

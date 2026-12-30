@@ -100,7 +100,7 @@
       "fflate": "Inflates zip entries when importing surveys from .xlsx/.docx files",
       "framer-motion": "Animates the survey preview and its controls",
       "get-nonce": "Passes the CSP nonce to Radix scroll-lock styles",
-      "googleapis": "Google Sheets integration: OAuth and writing responses",
+      "google-auth-library": "Google Sheets integration: OAuth and authorized calls to the Sheets REST API",
       "heic-convert": "Converts uploaded HEIC images to JPEG",
       "heic-decode": "Decodes HEIC images to check pixel limits before conversion",
       "i18next": "Translation runtime for app UI and emails",

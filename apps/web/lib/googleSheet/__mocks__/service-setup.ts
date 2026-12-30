@@ -69,26 +69,67 @@ const sheetsMock = vi.hoisted(() => ({
 }));
 
 const spreadsheetsGetMock = vi.hoisted(() => vi.fn());
-const googleClientOptions = vi.hoisted(() => ({ oAuth2: vi.fn(), sheets: vi.fn() }));
+const googleClientOptions = vi.hoisted(() => ({ oAuth2: vi.fn(), request: vi.fn() }));
 const refreshAccessTokenMock = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ credentials: { access_token: "refreshed-token", expiry_date: 0 } })
 );
 
-vi.mock("googleapis", () => ({
-  google: {
-    auth: {
-      OAuth2: class {
-        constructor(options: unknown) {
-          googleClientOptions.oAuth2(options);
-        }
-        setCredentials() {}
-        refreshAccessToken = refreshAccessTokenMock;
-      },
-    },
-    sheets: (options: unknown) => {
-      googleClientOptions.sheets(options);
-      return { spreadsheets: { values: sheetsMock, get: spreadsheetsGetMock } };
-    },
+type TSheetsCallback = (err: Error | null, res?: { data?: unknown } | null) => void;
+type TSheetsMock = (params: Record<string, unknown>, callback: TSheetsCallback) => void;
+
+/**
+ * The real `sheets-client` runs on top of this: each authorized request is routed by its URL and method
+ * to the mock for that Sheets method, called with the parameters googleapis took. A test then sees the
+ * spreadsheet, the decoded range and the body the client sent.
+ */
+const routeSheetsRequest = vi.hoisted(
+  () =>
+    (
+      opts: { url: string; method: string; params?: Record<string, unknown>; data?: unknown },
+      mocks: { get: TSheetsMock; update: TSheetsMock; append: TSheetsMock; spreadsheetsGet: TSheetsMock }
+    ): Promise<{ data: unknown }> => {
+      const match = /^\/v4\/spreadsheets\/([^/]+)(?:\/values\/([^/:]+)(:append)?)?$/.exec(
+        new URL(opts.url).pathname
+      );
+      if (!match) throw new Error(`Unexpected Google request: ${opts.method} ${opts.url}`);
+      const [, spreadsheetId, range, append] = match;
+      const params: Record<string, unknown> = {
+        spreadsheetId: decodeURIComponent(spreadsheetId),
+        ...opts.params,
+      };
+      if (range !== undefined) params.range = decodeURIComponent(range);
+      if (opts.data !== undefined) params.requestBody = opts.data;
+
+      let mock: TSheetsMock;
+      if (range === undefined) mock = mocks.spreadsheetsGet;
+      else if (append) mock = mocks.append;
+      else mock = opts.method === "PUT" ? mocks.update : mocks.get;
+
+      return new Promise((resolve, reject) => {
+        mock(params, (err, res) => {
+          if (err) reject(err);
+          else resolve({ data: res?.data ?? {} });
+        });
+      });
+    }
+);
+
+vi.mock("google-auth-library", () => ({
+  OAuth2Client: class {
+    constructor(options: unknown) {
+      googleClientOptions.oAuth2(options);
+    }
+    setCredentials() {}
+    refreshAccessToken = refreshAccessTokenMock;
+    request(opts: { url: string; method: string; params?: Record<string, unknown>; data?: unknown }) {
+      googleClientOptions.request(opts);
+      return routeSheetsRequest(opts, {
+        get: sheetsMock.get,
+        update: sheetsMock.update,
+        append: sheetsMock.append,
+        spreadsheetsGet: spreadsheetsGetMock,
+      });
+    }
   },
 }));
 
@@ -113,9 +154,8 @@ export const authorizedIntegration = {
   },
 } as TIntegrationGoogleSheets;
 /**
- * googleapis never calls back on the same tick, and that is the whole bug: a synchronous callback
- * would carry the old `throw` back into `writeData`'s `try/catch` and hide it. Every mock here defers
- * like the real client does.
+ * Google never answers on the same tick: every mock here defers like a real request does, so a write
+ * that fails is seen failing after `writeData` has moved on, as it would be in production (ENG-2250).
  */
 export const respondAsync =
   (err: Error | null, onCall?: () => void) => (_params: unknown, callback: (err: Error | null) => void) => {
@@ -185,6 +225,7 @@ export const resetServiceMocks = () => {
   lockStore.clear();
   lockExpiresAt.clear();
   renewalsFail.current = false;
+  googleClientOptions.request.mockClear();
   cacheMock.tryLock.mockClear();
   cacheMock.runRedisOperation.mockClear();
   sheetsMock.get.mockReset();
