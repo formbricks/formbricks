@@ -44,6 +44,8 @@ interface TranslationsDialogProps {
   readonly run: TAITranslationRun;
   /** Shown instead of the rows when there is nothing to translate at all. */
   readonly emptyMessage?: string;
+  /** As tall as its texts, for an owner with few of them. Otherwise it keeps one height while filtering. */
+  readonly fitsContent?: boolean;
 }
 
 const getKeys = (texts: readonly TTranslationText[]): ReadonlySet<string> =>
@@ -65,6 +67,7 @@ export const TranslationsDialog = ({
   availability,
   run,
   emptyMessage,
+  fitsContent = false,
 }: TranslationsDialogProps) => {
   const { t } = useTranslation();
   const missingOnlyId = useId();
@@ -115,7 +118,7 @@ export const TranslationsDialog = ({
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent
         width="wide"
-        className="h-[90dvh]"
+        className={fitsContent ? "min-h-80" : "h-[90dvh]"}
         disableCloseOnOutsideClick
         closeOnEscape
         onCloseAutoFocus={(event) => {

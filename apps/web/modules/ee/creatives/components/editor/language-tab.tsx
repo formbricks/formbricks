@@ -273,6 +273,7 @@ export const LanguageTab = ({
           availability={availability}
           run={run}
           emptyMessage={t("workspace.creatives.popup.no_texts_to_translate")}
+          fitsContent
         />
       )}
     </>
