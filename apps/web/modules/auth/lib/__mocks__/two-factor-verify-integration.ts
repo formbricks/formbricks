@@ -5,8 +5,8 @@ import { allSettledOrThrow, startWhileLocked } from "@/integration/postgres-lock
 import { resetDb } from "@/integration/reset-db";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { hashSecret, symmetricEncrypt } from "@/lib/crypto";
+import { generateTotpSecret } from "@/modules/auth/lib/__fixtures__/totp-secret";
 import { auth } from "@/modules/auth/lib/auth";
-import { generateTotpSecret } from "@/modules/auth/lib/totp";
 import { TOTP_WINDOW } from "@/modules/auth/lib/totp-step";
 import * as auditHandler from "@/modules/ee/audit-logs/lib/handler";
 import { runWithSsoRequestContext } from "@/modules/ee/sso/lib/sso-request-context";

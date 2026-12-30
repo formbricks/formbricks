@@ -1,6 +1,6 @@
 import { ScureBase32Plugin } from "otplib";
 import { describe, expect, test } from "vitest";
-import { generateTotpSecret } from "./totp";
+import { generateTotpSecret } from "./totp-secret";
 
 const base32 = new ScureBase32Plugin();
 

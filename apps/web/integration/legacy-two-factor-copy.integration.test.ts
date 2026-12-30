@@ -7,9 +7,9 @@ import { migrationPrisma } from "@/integration/migration-context";
 import { resetDb } from "@/integration/reset-db";
 import { AUTH_SECRET, ENCRYPTION_KEY } from "@/lib/constants";
 import { symmetricEncrypt } from "@/lib/crypto";
+import { generateTotpSecret } from "@/modules/auth/lib/__fixtures__/totp-secret";
 import { auth } from "@/modules/auth/lib/auth";
 import { buildReencodedTwoFactorData } from "@/modules/auth/lib/cutover/reencode-two-factor";
-import { generateTotpSecret } from "@/modules/auth/lib/totp";
 // The data migration under test (auto-discovered by the migration runner).
 import {
   copyLegacyTwoFactor,

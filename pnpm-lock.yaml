@@ -764,9 +764,6 @@ importers:
       nodemailer:
         specifier: 10.2.1
         version: 10.2.1
-      otplib:
-        specifier: 13.5.0
-        version: 13.5.0
       papaparse:
         specifier: 5.7.1
         version: 5.7.1
@@ -945,6 +942,9 @@ importers:
       jsdom:
         specifier: 'catalog:'
         version: 29.1.1(@noble/hashes@2.3.0)
+      otplib:
+        specifier: 13.5.0
+        version: 13.5.0
       playwright:
         specifier: 1.60.0
         version: 1.60.0

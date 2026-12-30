@@ -118,7 +118,6 @@
       "mcp-handler": "Serves the MCP server over HTTP from a Next.js route",
       "next": "Next.js framework that serves the web app and API",
       "nodemailer": "Sends transactional email over SMTP",
-      "otplib": "Generates and verifies TOTP codes for two-factor auth",
       "papaparse": "Parses CSV files for bulk team member invites",
       "posthog-js": "Browser product analytics and identify calls to PostHog",
       "posthog-node": "Server-side product analytics events to PostHog",
