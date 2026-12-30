@@ -57,7 +57,7 @@ The Key fills itself in from the Name as you type, so you usually only write one
   shows, and the Key is how surveys refer to it in recall and logic. Its storage address is still generated.
 </Note>
 
-A library field's key is workspace-unique, so two library fields can share a display name but never a key. A survey field has no library key: a passed-in one lives under the Key you gave it on that survey, a calculated one under its generated address.
+A workspace's library holds up to 1,000 fields. A library field's key is workspace-unique, so two library fields can share a display name but never a key. A survey field has no library key: a passed-in one lives under the Key you gave it on that survey, a calculated one under its generated address.
 
 ## The Library Page
 
@@ -143,4 +143,4 @@ None of these blocks a save. They are there because the addresses values are alr
 
 The library changes nothing about the older keys of the survey resource. `hiddenFields` and `variables` keep the same keys (only `hiddenFields.enabled` is derived), whether a field was declared on the survey or linked from the library, so integrations built against the management API keep working untouched.
 
-`GET /api/v3/surveys/{id}` and the MCP `get_survey` tool also return `embeddedFields`, the survey's full list of fields with each one's name, source, type, default and lock. A linked library field carries its library `key`; for a field of the survey's own, `key` is `null`. The library itself has no public API endpoint.
+`GET /api/v3/surveys/{id}` and the MCP `get_survey` tool also return `embeddedFields`, the survey's full list of fields with each one's name, source, type, default and lock. A linked library field carries its library `key`; for a field of the survey's own, `key` is `null`. The library itself has no public API endpoint, but an [MCP client](/platform/mcp/overview) you sign in can list the library, add and edit fields, and move a survey's own field into it. Deleting a field and changing its type are done in the app.
