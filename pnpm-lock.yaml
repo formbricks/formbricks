@@ -1131,6 +1131,10 @@ importers:
 
   packages/config-oxlint:
     dependencies:
+      oxlint:
+        specifier: '*'
+        version: 1.93.0(oxlint-tsgolint@7.0.2007)
+    devDependencies:
       eslint-plugin-sonarjs:
         specifier: 3.0.7
         version: 3.0.7(eslint@9.39.5(jiti@2.7.0))
@@ -1140,9 +1144,6 @@ importers:
       eslint-plugin-unicorn:
         specifier: 65.0.1
         version: 65.0.1(eslint@9.39.5(jiti@2.7.0))
-      oxlint:
-        specifier: '*'
-        version: 1.93.0(oxlint-tsgolint@7.0.2007)
 
   packages/config-prettier:
     devDependencies:

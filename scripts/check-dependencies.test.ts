@@ -17,7 +17,6 @@ const manifests = [
     },
   },
   { dir: "packages/logger", manifest: { dependencies: { pino: "10.0.0" } } },
-  { dir: "packages/config-oxlint", manifest: { dependencies: { oxlint: "1.0.0" } } },
   { dir: "packages/types", manifest: { devDependencies: { zod: "4.0.0" } } },
 ];
 
@@ -43,10 +42,6 @@ describe("collectProductionDependencies", () => {
         ["packages/logger", new Set(["pino"])],
       ])
     );
-  });
-
-  test("ignores the lint and format presets", () => {
-    expect(collectProductionDependencies(manifests).has("packages/config-oxlint")).toBe(false);
   });
 });
 

@@ -14,7 +14,7 @@
     "./sonar-parity": "./sonar-parity.mjs",
     "./testing": "./testing.mjs"
   },
-  "dependencies": {
+  "devDependencies": {
     "eslint-plugin-sonarjs": "3.0.7",
     "eslint-plugin-turbo": "2.8.21",
     "eslint-plugin-unicorn": "65.0.1"

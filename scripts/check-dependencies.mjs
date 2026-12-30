@@ -16,8 +16,6 @@ import { fileURLToPath } from "node:url";
 
 export const ALLOWLIST_FILE = "production-dependencies.json";
 
-// Lint and format presets: their dependencies only run in development tooling.
-const IGNORED_PACKAGE = /^packages\/config-/;
 const PRODUCTION_SECTIONS = ["dependencies", "optionalDependencies"];
 
 /**
@@ -27,7 +25,6 @@ const PRODUCTION_SECTIONS = ["dependencies", "optionalDependencies"];
 export const collectProductionDependencies = (manifests) => {
   const result = new Map();
   for (const { dir, manifest } of manifests) {
-    if (IGNORED_PACKAGE.test(dir)) continue;
     const names = new Set();
     for (const section of PRODUCTION_SECTIONS) {
       for (const [name, version] of Object.entries(manifest[section] ?? {})) {
