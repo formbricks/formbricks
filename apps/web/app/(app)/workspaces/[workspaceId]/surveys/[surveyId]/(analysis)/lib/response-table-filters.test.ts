@@ -3,6 +3,7 @@ import {
   element as makeElement,
   model,
   options,
+  seenValues,
   survey,
   t,
 } from "./__mocks__/response-table-filters-fixtures";
@@ -258,6 +259,7 @@ describe("shown / not shown (ENG-6951)", () => {
     t,
   });
   const flowModel = buildResponseFilterModel({
+    seenValues,
     survey: flowSurvey,
     elementOptions: flowOptions.elementOptions,
     elementFilterOptions: flowOptions.elementFilterOptions,
@@ -320,6 +322,7 @@ describe("distribution (ENG-8347)", () => {
   ];
   const withDistributions = (forSurvey: TSurvey) =>
     buildResponseFilterModel({
+      seenValues,
       survey: forSurvey,
       elementOptions: options.elementOptions,
       elementFilterOptions: options.elementFilterOptions,
@@ -359,6 +362,7 @@ describe("distribution (ENG-8347)", () => {
       return found;
     };
     const beforeData = buildResponseFilterModel({
+      seenValues,
       survey,
       elementOptions: options.elementOptions,
       elementFilterOptions: options.elementFilterOptions,
@@ -446,6 +450,7 @@ describe("form fields", () => {
     t,
   });
   const formModel = buildResponseFilterModel({
+    seenValues,
     survey: formSurvey,
     elementOptions,
     elementFilterOptions,

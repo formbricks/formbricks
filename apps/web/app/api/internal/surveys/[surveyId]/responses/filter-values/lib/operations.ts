@@ -1,7 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { authorizeSurveyResponseAccess } from "@/app/api/internal/response-filter-options/lib/access";
+import { authorizeSurveyResponseAccess } from "@/app/api/internal/lib/survey-response-access";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { problemUnprocessableContent, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";

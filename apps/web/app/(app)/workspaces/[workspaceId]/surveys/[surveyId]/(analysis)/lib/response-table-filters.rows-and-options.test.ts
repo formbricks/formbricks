@@ -1,4 +1,4 @@
-import { criteriaFor, survey, t } from "./__mocks__/response-table-filters-fixtures";
+import { criteriaFor, seenValues, survey, t } from "./__mocks__/response-table-filters-fixtures";
 import type { TFunction } from "i18next";
 import {
   EyeOffIcon,
@@ -222,6 +222,7 @@ describe("field icons", () => {
       t,
     });
     const { properties } = buildResponseFilterModel({
+      seenValues,
       survey: withFields,
       elementOptions: seen.elementOptions,
       elementFilterOptions: seen.elementFilterOptions,

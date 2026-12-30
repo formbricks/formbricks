@@ -240,7 +240,7 @@ type TBuildContext = {
     id: string
   ) => ElementFilterOptions | undefined;
   surveyElements: ReturnType<typeof getElementsFromBlocks>;
-  seenValues?: TSeenValuesSource;
+  seenValues: TSeenValuesSource;
 };
 
 /** A matrix filters per row: one property for each, keyed by the row's id. */
@@ -302,9 +302,9 @@ const fieldValues = (
   propertyId: string,
   filterOption: ElementFilterOptions,
   valueType: TFilterValueType,
-  seenValues: TSeenValuesSource | undefined
+  seenValues: TSeenValuesSource
 ): Pick<TFilterProperty, "options" | "loadOptions" | "queryKey" | "suggestOnTextRules"> => {
-  if (filterOption.listsSeenValues && seenValues) {
+  if (filterOption.listsSeenValues) {
     return {
       loadOptions: (search, signal) => seenValues.load(propertyId, search, signal),
       queryKey: (search) => seenValues.queryKey(propertyId, search),
@@ -495,7 +495,7 @@ export const buildResponseFilterModel = ({
   tagNames: readonly string[];
   distributions?: readonly TFilterDistribution[];
   /** Where attribute, hidden field, variable and meta properties load the values their responses hold. */
-  seenValues?: TSeenValuesSource;
+  seenValues: TSeenValuesSource;
   t: TFunction;
 }): TResponseFilterModel => {
   const context: TBuildContext = {

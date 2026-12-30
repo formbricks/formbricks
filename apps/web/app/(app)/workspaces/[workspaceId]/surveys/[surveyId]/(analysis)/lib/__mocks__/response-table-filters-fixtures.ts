@@ -3,9 +3,19 @@ import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { generateElementAndFilterOptions, getFormattedFilters } from "@/app/lib/surveys/surveys";
 import type { TTableFilter } from "@/modules/ui/components/table-toolbar/lib/types";
-import { buildResponseFilterModel, toResponseFilterState } from "../response-table-filters";
+import {
+  type TSeenValuesSource,
+  buildResponseFilterModel,
+  toResponseFilterState,
+} from "../response-table-filters";
 
 export const t = ((key: string) => key) as unknown as TFunction;
+
+/** A seen-values source that lists nothing, for tests that never open a property. */
+export const seenValues: TSeenValuesSource = {
+  load: () => Promise.resolve({ options: [], hasMore: false }),
+  queryKey: (propertyId, search) => ["seen-values", propertyId, search],
+};
 
 export const element = (overrides: Record<string, unknown>) => ({
   headline: { default: String(overrides.id) },
@@ -64,6 +74,7 @@ export const options = generateElementAndFilterOptions({
 });
 
 export const model = buildResponseFilterModel({
+  seenValues,
   survey,
   elementOptions: options.elementOptions,
   elementFilterOptions: options.elementFilterOptions,

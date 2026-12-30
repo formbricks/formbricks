@@ -206,7 +206,7 @@ const queryDistinctValues = (
 ): Promise<{ value: string }[]> => {
   const json = jsonbAt(property.source);
   const text = property.cutUrlQuery
-    ? Prisma.sql`regexp_replace(substring(${json} #>> '{}' from '^[^?#]*'), '^([A-Za-z][A-Za-z0-9+.-]*://)[^/@]*@', '\\1')`
+    ? Prisma.sql`regexp_replace(substring(${json} #>> '{}' from '^[^?#]*'), '^([A-Za-z][A-Za-z0-9+.-]*://)[^/]*@', '\\1')`
     : Prisma.sql`(${json} #>> '{}')`;
   // The cut keeps only text; a URL field holding a number or boolean is not a URL and shows as itself.
   const value = property.cutUrlQuery
