@@ -104,7 +104,8 @@ jobs:
               {
                 headings: ["Merge danger"],
                 label: "new-dependency",
-                // Same text scripts/check-dependencies.mjs matches, so the label and the check agree.
+                // Same patterns as scripts/check-dependencies.mjs, so the label and the check agree;
+                // scripts/check-dependencies.test.ts fails if the two copies drift.
                 isActive: checkboxFor(/^this pr adds a production dependency/i),
               },
             ];

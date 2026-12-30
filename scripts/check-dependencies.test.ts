@@ -1,9 +1,12 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
+  PR_BODY_PATTERNS,
   checkAllowlist,
   checkPullRequest,
   collectProductionDependencies,
   isNewDependencyBoxTicked,
+  parseWorkspaceGlobs,
   stripHtmlComments,
 } from "./check-dependencies.mjs";
 
@@ -199,5 +202,35 @@ describe("checkPullRequest", () => {
   test("passes without the box when entries are only removed or reworded", () => {
     const shrunk = { packages: { "apps/web": { next: "Renders the app" } } };
     expect(checkPullRequest({ baseAllowlist: allowlist, headAllowlist: shrunk, body: "" })).toEqual([]);
+  });
+});
+
+describe("pr-label-sync.yml", () => {
+  const workflow = readFileSync(new URL("../.github/workflows/pr-label-sync.yml", import.meta.url), "utf8");
+
+  test("reads the PR body with the same patterns as the check", () => {
+    const { checkboxLine, newDependency, emphasis, htmlComment, nextH2 } = PR_BODY_PATTERNS;
+    for (const snippet of [
+      `const CHECKBOX_LINE = ${checkboxLine};`,
+      `checkboxFor(${newDependency})`,
+      `text.replace(${emphasis}, "")`,
+      `body.replace(${htmlComment}, "")`,
+      `after.search(${nextH2})`,
+    ]) {
+      expect(workflow).toContain(snippet);
+    }
+  });
+});
+
+describe("parseWorkspaceGlobs", () => {
+  test("reads the packages list up to the next top-level key", () => {
+    const yaml = 'packages:\n  - "apps/*"\n  # tools\n  - packages/* # shared\n\ncatalog:\n  zod: 4.0.0\n';
+    expect(parseWorkspaceGlobs(yaml)).toEqual(["apps/*", "packages/*"]);
+  });
+
+  test("refuses an exclusion it cannot apply", () => {
+    expect(() => parseWorkspaceGlobs('packages:\n  - "packages/*"\n  - "!packages/legacy"\n')).toThrow(
+      /excludes "!packages\/legacy"/
+    );
   });
 });

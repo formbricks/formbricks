@@ -89,8 +89,18 @@ export const findAddedEntries = (baseAllowlist, headAllowlist) => {
   );
 };
 
-const CHECKBOX_LINE = /^[ \t]*[-*+][ \t]+\[([ xX])\][ \t]*(.*)$/gm;
-const NEW_DEPENDENCY_DECLARATION = /^this pr adds a production dependency/i;
+/**
+ * The patterns that read the PR body. .github/workflows/pr-label-sync.yml repeats them inline, since it
+ * runs from the default branch and can't import this file; a test keeps the two copies equal, so the
+ * `new-dependency` label and this check always agree.
+ */
+export const PR_BODY_PATTERNS = {
+  checkboxLine: /^[ \t]*[-*+][ \t]+\[([ xX])\][ \t]*(.*)$/gm,
+  newDependency: /^this pr adds a production dependency/i,
+  emphasis: /[*_`]/g,
+  htmlComment: /<!--[\s\S]*?-->/g,
+  nextH2: /^##\s/m,
+};
 
 /**
  * The body without HTML comments: template guidance, never an answer. Repeats until nothing changes, so
@@ -101,7 +111,7 @@ export const stripHtmlComments = (text) => {
   let current = text;
   do {
     previous = current;
-    current = current.replace(/<!--[\s\S]*?-->/g, "");
+    current = current.replace(PR_BODY_PATTERNS.htmlComment, "");
   } while (current !== previous);
   return current;
 };
@@ -111,7 +121,7 @@ const mergeDangerSection = (body) => {
   const match = /^##\s+Merge danger\s*$/im.exec(body);
   if (!match) return "";
   const after = body.slice(match.index + match[0].length);
-  const nextH2 = after.search(/^##\s/m);
+  const nextH2 = after.search(PR_BODY_PATTERNS.nextH2);
   return nextH2 === -1 ? after : after.slice(0, nextH2);
 };
 
@@ -123,8 +133,8 @@ const mergeDangerSection = (body) => {
  */
 export const isNewDependencyBoxTicked = (body) => {
   const visible = stripHtmlComments(body ?? "");
-  const box = [...mergeDangerSection(visible).matchAll(CHECKBOX_LINE)].find(([, , text]) =>
-    NEW_DEPENDENCY_DECLARATION.test(text.replace(/[*_`]/g, "").trim())
+  const box = [...mergeDangerSection(visible).matchAll(PR_BODY_PATTERNS.checkboxLine)].find(([, , text]) =>
+    PR_BODY_PATTERNS.newDependency.test(text.replace(PR_BODY_PATTERNS.emphasis, "").trim())
   );
   return box?.[1].toLowerCase() === "x";
 };
@@ -141,9 +151,12 @@ export const checkPullRequest = ({ baseAllowlist, headAllowlist, body }) => {
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-/** The `packages:` globs of pnpm-workspace.yaml, read without a YAML parser so the check needs no install. */
-const readWorkspaceGlobs = () => {
-  const workspace = readFileSync(join(repoRoot, "pnpm-workspace.yaml"), "utf8");
+/**
+ * The `packages:` globs of a pnpm-workspace.yaml, read without a YAML parser so the check needs no
+ * install. Throws on a `!` exclusion: the reader can't apply one, and reading it as a path would let the
+ * check see packages pnpm doesn't.
+ */
+export const parseWorkspaceGlobs = (workspace) => {
   // The `packages:` list: indented lines after the key, skipping blank and comment lines, up to the
   // next top-level key.
   const lines = workspace
@@ -159,11 +172,24 @@ const readWorkspaceGlobs = () => {
         .slice(1)
         .trim()
         .replace(/^["']|["']$/g, "")
-    );
+    )
+    .map((pattern) => {
+      if (pattern.startsWith("!")) {
+        throw new Error(
+          `pnpm-workspace.yaml excludes "${pattern}", which scripts/check-dependencies.mjs can't apply. Teach readManifests to honour it.`
+        );
+      }
+      return pattern;
+    });
 };
 
 const readManifests = () =>
-  [".", ...readWorkspaceGlobs().flatMap((pattern) => globSync(pattern, { cwd: repoRoot }))].flatMap((dir) => {
+  [
+    ".",
+    ...parseWorkspaceGlobs(readFileSync(join(repoRoot, "pnpm-workspace.yaml"), "utf8")).flatMap((pattern) =>
+      globSync(pattern, { cwd: repoRoot })
+    ),
+  ].flatMap((dir) => {
     try {
       return [{ dir, manifest: JSON.parse(readFileSync(join(repoRoot, dir, "package.json"), "utf8")) }];
     } catch (error) {
