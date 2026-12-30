@@ -78,29 +78,30 @@ type TSurveysTableProps = {
   onDeleteBlocked: (blockers: TSurveyVisibilityBlocker[]) => void;
 };
 
-type TSurveyColumnContext = Pick<TSurveysTableProps, "locale"> & {
-  t: TFunction;
+type TSurveyRowMenuProps = Omit<ComponentProps<typeof SurveyDropDownMenu>, "isReadOnly" | "survey">;
+
+type TSurveyTableContext = Pick<TSurveysTableProps, "locale"> & {
+  rowStates: ReadonlyMap<string, TSurveyRowState>;
+  rowMenuProps: TSurveyRowMenuProps;
   timeSince: ReturnType<typeof useTimeSince>;
   timeZone: string;
-  rowStates: Map<string, ReturnType<typeof getSurveyRowState>>;
 };
 
-/** What every row's menu shares; the row adds its survey. */
-type TSurveyRowMenuProps = Omit<ComponentProps<typeof SurveyDropDownMenu>, "isReadOnly" | "survey"> &
-  Readonly<{ rowStates: ReadonlyMap<string, TSurveyRowState> }>;
+const SurveyTableContext = createContext<TSurveyTableContext | null>(null);
 
-const SurveyRowMenuContext = createContext<TSurveyRowMenuProps | null>(null);
+const useSurveyTable = () => {
+  const context = useContext(SurveyTableContext);
+  if (!context) throw new Error("Survey cells render inside SurveysTable");
+  return context;
+};
 
 /**
- * The row menu's cell, defined once. `flexRender` mounts a cell function as a component, so a cell
- * written inline in the columns gets a new component type each time the columns are rebuilt — every
- * list render, since the handlers are new — and React remounts it: an open menu, or a dialog it opened,
- * closed under the user (ENG-7777). This cell keeps its type and reads what changes from context.
+ * flexRender mounts each cell function as a component. Replacing it when the dates hydrate can
+ * remove a link between pointer down and pointer up (ENG-8633), or close an open menu (ENG-7777).
+ * Keep the cell types stable and read changing values from context.
  */
 const SurveyActionsCell = ({ row }: CellContext<TSurveyListItem, unknown>) => {
-  const menuProps = useContext(SurveyRowMenuContext);
-  if (!menuProps) throw new Error("SurveyActionsCell renders inside SurveysTable");
-  const { rowStates, ...rowMenuProps } = menuProps;
+  const { rowStates, rowMenuProps } = useSurveyTable();
   const isReadOnly = rowStates.get(row.id)?.isReadOnly ?? true;
   return (
     <div className="flex w-full justify-end">
@@ -109,52 +110,64 @@ const SurveyActionsCell = ({ row }: CellContext<TSurveyListItem, unknown>) => {
   );
 };
 
-/** The table's columns, built outside the component so each cell renderer is not a nested component. */
-const getSurveyColumns = ({
-  t,
-  rowStates,
-  locale,
-  timeSince,
-  timeZone,
-}: TSurveyColumnContext): ColumnDef<TSurveyListItem>[] => [
+const SurveyLinkCell = ({ row }: CellContext<TSurveyListItem, unknown>) => {
+  const { rowStates } = useSurveyTable();
+  const state = rowStates.get(row.id);
+  const nameCell = (
+    <SurveyNameCell
+      name={row.original.name}
+      marker={state?.visibilityMarker ?? null}
+      author={getRestrictedAuthor(row.original.access?.via === "owner", row.original.owner?.name ?? null)}
+      collaborators={row.original.collaborators}
+    />
+  );
+  // The name is the row's link, so the row opens with a keyboard and in a new tab too.
+  const linkClassName =
+    "flex min-w-0 items-center gap-1 font-medium text-slate-900 hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden";
+  switch (state?.destination?.type) {
+    case "editor":
+      return (
+        <SurveyEditorLink
+          workspaceId={row.original.workspaceId}
+          surveyId={row.original.id}
+          className={linkClassName}>
+          {nameCell}
+        </SurveyEditorLink>
+      );
+    case "summary":
+      return (
+        <Link href={state.destination.href} className={linkClassName}>
+          {nameCell}
+        </Link>
+      );
+    default:
+      return <div className="flex min-w-0 items-center gap-1 font-medium text-slate-900">{nameCell}</div>;
+  }
+};
+
+const SurveyCreatedAtCell = ({ row }: CellContext<TSurveyListItem, unknown>) => {
+  const { locale, timeZone } = useSurveyTable();
+  return (
+    <span className="truncate text-slate-500">
+      {formatDateForDisplay(row.original.createdAt, locale, { ...DATE_DISPLAY_OPTIONS, timeZone })}
+    </span>
+  );
+};
+
+const SurveyUpdatedAtCell = ({ row }: CellContext<TSurveyListItem, unknown>) => {
+  const { locale, timeSince } = useSurveyTable();
+  return (
+    <span className="truncate text-slate-500">{timeSince(row.original.updatedAt.toString(), locale)}</span>
+  );
+};
+
+const getSurveyColumns = (t: TFunction): ColumnDef<TSurveyListItem>[] => [
   {
     id: "name",
     header: t("common.name"),
     meta: { label: t("common.name") },
     size: 235,
-    cell: ({ row }) => {
-      const state = rowStates.get(row.original.id);
-      const nameCell = (
-        <SurveyNameCell
-          name={row.original.name}
-          marker={state?.visibilityMarker ?? null}
-          author={getRestrictedAuthor(row.original.access?.via === "owner", row.original.owner?.name ?? null)}
-          collaborators={row.original.collaborators}
-        />
-      );
-      // The name is the row's link, so the row opens with a keyboard and in a new tab too.
-      const linkClassName =
-        "flex min-w-0 items-center gap-1 font-medium text-slate-900 hover:underline focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-hidden";
-      switch (state?.destination?.type) {
-        case "editor":
-          return (
-            <SurveyEditorLink
-              workspaceId={row.original.workspaceId}
-              surveyId={row.original.id}
-              className={linkClassName}>
-              {nameCell}
-            </SurveyEditorLink>
-          );
-        case "summary":
-          return (
-            <Link href={state.destination.href} className={linkClassName}>
-              {nameCell}
-            </Link>
-          );
-        default:
-          return <div className="flex min-w-0 items-center gap-1 font-medium text-slate-900">{nameCell}</div>;
-      }
-    },
+    cell: SurveyLinkCell,
   },
   {
     id: "status",
@@ -182,20 +195,14 @@ const getSurveyColumns = ({
     header: t("common.created_at"),
     meta: { label: t("common.created_at") },
     size: 150,
-    cell: ({ row }) => (
-      <span className="truncate text-slate-500">
-        {formatDateForDisplay(row.original.createdAt, locale, { ...DATE_DISPLAY_OPTIONS, timeZone })}
-      </span>
-    ),
+    cell: SurveyCreatedAtCell,
   },
   {
     id: "updatedAt",
     header: t("common.updated_at"),
     meta: { label: t("common.updated_at") },
     size: 150,
-    cell: ({ row }) => (
-      <span className="truncate text-slate-500">{timeSince(row.original.updatedAt.toString(), locale)}</span>
-    ),
+    cell: SurveyUpdatedAtCell,
   },
   {
     id: "createdBy",
@@ -262,16 +269,12 @@ export const SurveysTable = ({
     [surveys, isReadOnly, surveyVisibilityGate, workspaceBasePath]
   );
 
-  const columns = useMemo(
-    () => getSurveyColumns({ t, rowStates, locale, timeSince, timeZone }),
-    [t, rowStates, locale, timeSince, timeZone]
-  );
+  const columns = useMemo(() => getSurveyColumns(t), [t]);
 
   const rowMenuProps = useMemo<TSurveyRowMenuProps>(
     () => ({
       publicDomain,
       isSurveyCreationDisabled: isReadOnly,
-      rowStates,
       deleteSurvey,
       updateSurveyStatus,
       archiveSurvey,
@@ -285,7 +288,6 @@ export const SurveysTable = ({
     [
       publicDomain,
       isReadOnly,
-      rowStates,
       deleteSurvey,
       updateSurveyStatus,
       archiveSurvey,
@@ -298,6 +300,11 @@ export const SurveysTable = ({
     ]
   );
 
+  const context = useMemo(
+    () => ({ rowStates, rowMenuProps, locale, timeSince, timeZone }),
+    [rowStates, rowMenuProps, locale, timeSince, timeZone]
+  );
+
   const table = useReactTable({
     data: surveys,
     columns,
@@ -308,7 +315,7 @@ export const SurveysTable = ({
   });
 
   return (
-    <SurveyRowMenuContext.Provider value={rowMenuProps}>
+    <SurveyTableContext.Provider value={context}>
       <ListTable
         table={table}
         testId="survey-list-table"
@@ -339,6 +346,6 @@ export const SurveysTable = ({
         isFetchingNextPage={isFetchingNextPage}
         onLoadMore={onLoadMore}
       />
-    </SurveyRowMenuContext.Provider>
+    </SurveyTableContext.Provider>
   );
 };
