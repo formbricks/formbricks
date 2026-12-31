@@ -8,6 +8,9 @@ import type { TRequestCookies } from "@/lib/request-scope/cookies";
  * version Next.js bundles) and follows the same steps: reads see the request's cookies with this
  * request's writes on top, and the writes are merged into the response the way Next.js merges them.
  */
+/** What reading a request's cookies needs. */
+export type TCookieReader = Pick<TRequestCookies, "get">;
+
 export type TCookieJar = TRequestCookies & {
   /**
    * Add what the handler wrote to the response's headers. As in Next.js, a cookie the response sets

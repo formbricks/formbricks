@@ -7,7 +7,7 @@ import { setProcessRole } from "@/lib/telemetry/process-identity";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { parseRouteGroups } from "./config";
 import { type TUpstreamTarget, createUpstream, startNextChild, waitForUpstream } from "./next-upstream";
-import { halveHeapOption, splitDatabaseUrl } from "./resources";
+import { splitDatabaseUrl } from "./resources";
 
 /**
  * The API server's entry point (ADR 0130): the main process of the container in split mode. It starts
@@ -68,7 +68,6 @@ const startNext = (databaseUrl: string | undefined): TNextProcess => {
       ...process.env,
       FORMBRICKS_NEXT_SOCKET: socketPath,
       FORMBRICKS_BEHIND_API_SERVER: "1",
-      NODE_OPTIONS: halveHeapOption(process.env.NODE_OPTIONS),
       ...(databaseUrl !== undefined && { DATABASE_URL: databaseUrl }),
       // Two exporters cannot share a port: Next.js takes the next one.
       ...(process.env.PROMETHEUS_ENABLED === "1" && {
@@ -177,7 +176,12 @@ const start = async (): Promise<void> => {
     import("@/app/middleware/endpoint-validator"),
     import("./report-error"),
   ]);
-  const workerReadiness = await import("@/lib/health/worker-readiness");
+  const [workerReadiness, csp, cspHeaders, proxySession] = await Promise.all([
+    import("@/lib/health/worker-readiness"),
+    import("@/lib/csp/request-csp"),
+    import("@/lib/csp/content-security-policy"),
+    import("@/modules/auth/lib/proxy-session"),
+  ]);
 
   const app = await createApiApp({
     routes: mountableRoutes,
@@ -191,6 +195,13 @@ const start = async (): Promise<void> => {
     isAllowedForDomain: (path, headers) =>
       !domain.isPublicDomainConfigured() ||
       endpoints.isRouteAllowedForDomain(path, domain.isRequestFromPublicDomain({ headers })),
+    getPolicyHeaders: (path, cookies) => {
+      const policy = csp.getRequestCsp(path, proxySession.getSessionTokenFromRequest({ cookies }) !== null);
+      const headers: [string, string][] = [];
+      if (policy.policy) headers.push([cspHeaders.CSP_HEADER, policy.policy]);
+      if (policy.reportOnlyPolicy) headers.push([cspHeaders.CSP_REPORT_ONLY_HEADER, policy.reportOnlyPolicy]);
+      return headers;
+    },
     onHandlerError: errors.reportHandlerError,
     onAfterTaskError: (error) => {
       logger.error({ err: loggableError(error) }, "A task scheduled after a response failed");

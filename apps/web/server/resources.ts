@@ -28,15 +28,3 @@ export const splitDatabaseUrl = (
     next: withLimit(Math.max(1, Math.floor(total / 2))),
   };
 };
-
-const HEAP_OPTION = /--max[-_]old[-_]space[-_]size=(\d+)/;
-
-/**
- * `NODE_OPTIONS` for one of the two processes: an explicit heap limit is halved, and anything else is
- * passed on as it is. Without an explicit limit Node sizes each heap from the container's memory.
- */
-export const halveHeapOption = (nodeOptions: string | undefined): string | undefined =>
-  nodeOptions?.replace(
-    HEAP_OPTION,
-    (_match, megabytes: string) => `--max-old-space-size=${Math.max(64, Math.floor(Number(megabytes) / 2))}`
-  );

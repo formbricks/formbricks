@@ -57,6 +57,7 @@ const start = async (routes: TMountedRoute[], overrides: Partial<TApiAppOptions>
       headers.delete("x-formbricks-client-ip");
     },
     isAllowedForDomain: () => true,
+    getPolicyHeaders: () => [],
     onHandlerError,
     onAfterTaskError: vi.fn(),
     ...overrides,
@@ -254,34 +255,77 @@ describe("answering a mounted route", () => {
   });
 });
 
-describe("compression", () => {
-  const big = JSON.stringify({ items: Array.from({ length: 400 }, (_, index) => `item-${index}`) });
-  const encodingFor = (port: number, acceptEncoding: string) =>
-    new Promise<[string | undefined, string | undefined]>((resolve, reject) => {
-      httpRequest(
-        { port, host: "127.0.0.1", path: "/api/v3/big", headers: { "accept-encoding": acceptEncoding } },
-        (response) => {
-          response.resume();
-          resolve([response.headers["content-encoding"], response.headers.vary]);
-        }
-      )
-        .on("error", reject)
-        .end();
-    });
+describe("policy headers", () => {
+  test("puts the request's policy on what it answers, from the cookies the client sent, over a handler's own", async () => {
+    const getPolicyHeaders = vi.fn(
+      (path: string, cookies: { get: (name: string) => { value: string } | undefined }) => [
+        [
+          "content-security-policy",
+          `policy for ${path} session=${cookies.get("session")?.value ?? "none"}`,
+        ] as [string, string],
+      ]
+    );
+    const { url } = await start(
+      [
+        route("api/v3/surveys/route.ts", {
+          GET: async () => {
+            (await getRequestCookies()).set("session", "new");
+            return new Response("ok", { headers: { "content-security-policy": "handler's own" } });
+          },
+        }),
+      ],
+      { getPolicyHeaders }
+    );
 
-  test("compresses a large body for a client that accepts it", async () => {
-    const { port, url } = await start([
+    const signedOut = await fetch(url("/api/v3/surveys"));
+    expect(signedOut.headers.get("content-security-policy")).toBe("policy for /api/v3/surveys session=none");
+    const signedIn = await fetch(url("/api/v3/surveys"), { headers: { cookie: "session=abc" } });
+    expect(signedIn.headers.get("content-security-policy")).toBe("policy for /api/v3/surveys session=abc");
+    expect((await fetch(url("/health"))).headers.get("content-security-policy")).toBe(
+      "policy for /health session=none"
+    );
+    // What Next.js answers gets its policy from Next.js.
+    expect(getPolicyHeaders).toHaveBeenCalledTimes(3);
+    await fetch(url("/some/page"));
+    expect(getPolicyHeaders).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("vary", () => {
+  test("sends the Vary header Next.js sends on a route response, before a handler's own", async () => {
+    const { url } = await start([
+      route("api/v3/plain/route.ts", { GET: () => new Response("ok") }),
+      route("api/v3/cors/route.ts", { GET: () => new Response("ok", { headers: { vary: "Origin" } }) }),
+    ]);
+    const base = "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch";
+
+    expect((await fetch(url("/api/v3/plain"))).headers.get("vary")).toBe(base);
+    expect((await fetch(url("/api/v3/cors"))).headers.get("vary")).toBe(`${base}, Origin`);
+    expect((await fetch(url("/health"))).headers.get("vary")).toBe(base);
+  });
+});
+
+describe("response bodies", () => {
+  test("is not compressed, as a Next.js route handler's response is not", async () => {
+    const big = JSON.stringify({ items: Array.from({ length: 400 }, (_, index) => `item-${index}`) });
+    const { port } = await start([
       route("api/v3/big/route.ts", {
         GET: () => new Response(big, { headers: { "content-type": "application/json" } }),
       }),
     ]);
 
-    expect(await encodingFor(port, "gzip, deflate")).toEqual(["gzip", "Accept-Encoding"]);
-    // Next.js stops at gzip; a client that offers Brotli gets it here.
-    expect(await encodingFor(port, "gzip, deflate, br")).toEqual(["br", "Accept-Encoding"]);
-    expect(await encodingFor(port, "identity")).toEqual([undefined, "Accept-Encoding"]);
-    // fetch decompresses: the body is intact.
-    expect(await (await fetch(url("/api/v3/big"))).text()).toBe(big);
+    const encoding = await new Promise<string | undefined>((resolve, reject) => {
+      httpRequest(
+        { port, host: "127.0.0.1", path: "/api/v3/big", headers: { "accept-encoding": "gzip, deflate, br" } },
+        (response) => {
+          response.resume();
+          resolve(response.headers["content-encoding"]);
+        }
+      )
+        .on("error", reject)
+        .end();
+    });
+    expect(encoding).toBeUndefined();
   });
 
   test("sends a streamed event to the client before the stream ends", async () => {

@@ -54,8 +54,6 @@ To go back, set `FORMBRICKS_SERVER_MODE=single` (or remove it) and recreate the 
   for the container: each process gets half.
 - **Idle connections.** Set `KEEP_ALIVE_TIMEOUT` (milliseconds) above your load balancer's idle
   timeout. For an AWS Application Load Balancer with the default 60 seconds, use `70000`.
-- **Compression.** API responses of 1 kB and more are compressed as before. A client that accepts
-  Brotli now gets Brotli from the API server; Next.js sends gzip.
 - **Metrics.** With `PROMETHEUS_ENABLED=1` the API server exports on `PROMETHEUS_EXPORTER_PORT`
   (default `9464`) and Next.js on the next port (`9465`). Scrape both. The
   `formbricks.process.role` attribute (`api` or `web`) tells the two apart. See

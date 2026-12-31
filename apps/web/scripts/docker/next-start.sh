@@ -35,7 +35,26 @@ run_with_timeout 60 "SAML database setup" node packages/database/dist/scripts/cr
 echo "✅ Database setup completed"
 # Split mode (ADR 0130): the API server is the main process and starts Next.js behind it.
 # The environment check above has already refused any other value.
+# An explicit heap limit in NODE_OPTIONS is the budget for the container. Two processes share it in
+# split mode, so each gets half (at least 64 MB): the API server from here, and Next.js inherits it.
+# heap-split:start
+halve_heap_option() {
+  _heap_megabytes=$(printf '%s' "$1" | sed -n 's/.*--max[-_]old[-_]space[-_]size=\([0-9][0-9]*\).*/\1/p')
+  if [ -z "$_heap_megabytes" ]; then
+    printf '%s' "$1"
+    return
+  fi
+  _heap_half=$((_heap_megabytes / 2))
+  if [ "$_heap_half" -lt 64 ]; then _heap_half=64; fi
+  printf '%s' "$1" | sed "s/--max[-_]old[-_]space[-_]size=[0-9][0-9]*/--max-old-space-size=$_heap_half/"
+}
+# heap-split:end
+
 if [ "${FORMBRICKS_SERVER_MODE:-single}" = "split" ]; then
+  if [ -n "${NODE_OPTIONS:-}" ]; then
+    NODE_OPTIONS=$(halve_heap_option "$NODE_OPTIONS")
+    export NODE_OPTIONS
+  fi
   echo "🚀 Starting the API server (Next.js behind it)..."
   exec node apps/web/dist/api-server/index.mjs
 fi

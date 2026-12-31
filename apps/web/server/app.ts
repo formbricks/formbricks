@@ -10,10 +10,9 @@ import {
   toWebHeaders,
   toWebRequest,
 } from "./bridge";
-import { startCompression } from "./compression";
 import type { TRouteGroup } from "./config";
 import { toControlFlowResponse } from "./control-flow";
-import { createCookieJar } from "./cookie-jar";
+import { type TCookieReader, createCookieJar } from "./cookie-jar";
 import type { TUpstream } from "./next-upstream";
 import { applyApiRewrites, findApiRedirect, getConfiguredResponseHeaders } from "./response-rules";
 import {
@@ -46,6 +45,11 @@ export type TApiAppOptions = {
   stampRequestHeaders: (headers: Headers) => void;
   /** Whether a path may be answered on the domain the request came to. */
   isAllowedForDomain: (path: string, headers: Headers) => boolean;
+  /**
+   * The headers the front of the application puts on every response it lets through: the content
+   * security policy of the request. Proxy sets them in a single-process container.
+   */
+  getPolicyHeaders: (path: string, cookies: TCookieReader) => [name: string, value: string][];
   onHandlerError: (error: unknown, request: Request) => void;
   onAfterTaskError: (error: unknown) => void;
   bodyLimitBytes?: number;
@@ -84,6 +88,17 @@ const fillForwardedHeaders = (headers: Headers, request: IncomingMessage, port: 
  * route groups with the same handler modules the Next.js route files export, through the bridge, and
  * hands everything else to Next.js.
  */
+/**
+ * Next.js puts this on every App Router response (`base-server` `setVaryHeader`), route handlers
+ * included, before the handler's own. A cache between the client and the container keys on it, so the
+ * API server sends the same.
+ */
+const NEXT_VARY = "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch";
+const addNextVary = (headers: Headers): void => {
+  const own = headers.get("vary");
+  headers.set("vary", own ? `${NEXT_VARY}, ${own}` : NEXT_VARY);
+};
+
 export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInstance> => {
   const bodyLimitBytes = options.bodyLimitBytes ?? REQUEST_BODY_LIMIT_BYTES;
   const pendingAfterTasks = new Set<Promise<void>>();
@@ -148,6 +163,13 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     else response.once("close", start);
   };
 
+  // Next.js applies the configured headers first and Proxy's after them, so Proxy's win.
+  const getResponseHeaders = async (path: string, policyHeaders: [string, string][]): Promise<Headers> => {
+    const headers = await getConfiguredResponseHeaders(path);
+    for (const [name, value] of policyHeaders) headers.set(name, value);
+    return headers;
+  };
+
   const answer = async (
     route: TMountedRoute,
     request: FastifyRequest,
@@ -156,7 +178,6 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     reply.hijack();
     const nodeRequest = request.raw;
     const nodeResponse = reply.raw;
-    startCompression(nodeRequest, nodeResponse);
     const send: typeof sendWebResponse = (response, webResponse, sendOptions) => {
       // While draining, tell the client this connection is ending, so it opens no new request on it.
       if (lifecycle.draining) response.shouldKeepAlive = false;
@@ -169,8 +190,11 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     fillForwardedHeaders(headers, nodeRequest, options.listenPort);
     options.stampRequestHeaders(headers);
 
+    const cookies = createCookieJar(headers.get("cookie"));
+    // Decided from the cookies the client sent, as Proxy decides it, not from what the handler sets.
+    const policyHeaders = options.getPolicyHeaders(path, cookies);
     if (!options.isAllowedForDomain(path, headers)) {
-      nodeResponse.writeHead(404, { "content-length": "0" });
+      nodeResponse.writeHead(404, { ...Object.fromEntries(policyHeaders), "content-length": "0" });
       nodeResponse.end();
       return;
     }
@@ -182,7 +206,6 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     const protocol = headers.get("x-forwarded-proto")?.includes("https") ? "https" : "http";
     const url = new URL(`${protocol}://${options.listenHost}:${options.listenPort}${path}${original.search}`);
     const webRequest = toWebRequest(nodeRequest, nodeResponse, { url, headers, bodyLimitBytes });
-    const cookies = createCookieJar(headers.get("cookie"));
     const afterTasks: (() => unknown)[] = [];
 
     let webResponse: Response;
@@ -215,10 +238,11 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
       webResponse = controlFlow;
     }
 
-    const extraHeaders = await getConfiguredResponseHeaders(path);
+    const extraHeaders = await getResponseHeaders(path, policyHeaders);
     // A response from `fetch` or `Response.redirect` has headers that cannot be changed: copy it.
     webResponse = new Response(webResponse.body, webResponse);
     cookies.applyTo(webResponse.headers);
+    addNextVary(webResponse.headers);
     runAfterTasks(afterTasks, nodeResponse);
     try {
       await send(nodeResponse, webResponse, {
@@ -244,10 +268,14 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
   // Written as Next.js writes its own: the same body, content type and configured headers.
   app.get("/health", async (request, reply) => {
     reply.hijack();
-    startCompression(request.raw, reply.raw);
-    await sendWebResponse(reply.raw, Response.json({ status: "ok" }), {
+    const health = Response.json({ status: "ok" });
+    addNextVary(health.headers);
+    await sendWebResponse(reply.raw, health, {
       headOnly: false,
-      extraHeaders: await getConfiguredResponseHeaders("/health"),
+      extraHeaders: await getResponseHeaders(
+        "/health",
+        options.getPolicyHeaders("/health", createCookieJar(request.headers.cookie ?? null))
+      ),
     });
   });
   // Ready means both processes can serve: this one is not shutting down, and Next.js answers its own
@@ -265,7 +293,6 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
       const location = `${options.basePath}${redirect.location}${original.search}`;
       // Next.js sends the target as the body, and `Refresh` with a permanent redirect for old clients.
       reply.hijack();
-      startCompression(request.raw, reply.raw);
       reply.raw.writeHead(redirect.status, {
         location,
         ...(redirect.status === 308 && { refresh: `0;url=${location}` }),
