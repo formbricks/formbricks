@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckIcon, ChevronDownIcon, CornerDownLeftIcon, SearchIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import {
@@ -20,8 +20,12 @@ import { getFilterValuesQuery } from "../lib/filter-values-query";
 import {
   type TMovedHighlight,
   type TTypedItem,
+  createMoveGate,
+  enterTakesTyped,
+  highlightableItems,
   highlightedItem,
   isFreshList,
+  movesHighlight,
   optionItemValue,
   pickerRows,
 } from "../lib/picker-highlight";
@@ -89,12 +93,24 @@ type TPickSeveral = {
   onChange: (values: string[]) => void;
 };
 
-/** The highlighted item, moved by a keystroke as `highlightedItem` says and by the arrow keys and pointer. */
-const useHighlightedItem = (needle: string, typed: TTypedItem, options: readonly string[]) => {
+/**
+ * The highlighted item, moved by a keystroke as `highlightedItem` says and by the arrow keys and pointer.
+ * cmdk's own automatic picks are ignored: only a change `onUserMove` let through is recorded.
+ */
+const useHighlightedItem = (
+  needle: string,
+  typed: TTypedItem,
+  options: readonly string[],
+  rendered: readonly string[]
+) => {
   const [moved, setMoved] = useState<TMovedHighlight>({ value: "", needle: "" });
+  const gate = useMemo(() => createMoveGate(), []);
   return {
-    value: highlightedItem({ moved, needle, typed, options }),
-    onChange: (next: string) => setMoved({ value: next, needle }),
+    value: highlightedItem({ moved, needle, typed, options, rendered }),
+    onChange: (next: string) => {
+      if (gate.take()) setMoved({ value: next, needle });
+    },
+    onUserMove: gate.open,
   };
 };
 
@@ -167,12 +183,19 @@ export const FilterValuePicker = ({
   });
   const typedIsNew = isNewTypedValue(property, needle, shown);
   const typedItemValue = `typed:${needle}`;
+  const isLoading = Boolean(loadOptions) && loaded.isLoading;
+  const rendered = highlightableItems({
+    loading: isLoading,
+    typed: typedIsNew ? typedItemValue : undefined,
+    shown,
+    isUnavailable: (value) => isUnavailableValue(available, value, selected),
+  });
   const highlight = useHighlightedItem(
     needle,
     { item: typedItemValue, leads: typedLeads, offered: typedIsNew },
-    candidates
+    candidates,
+    rendered
   );
-  const isLoading = Boolean(loadOptions) && loaded.isLoading;
   const isSearching = Boolean(loadOptions) && (loaded.isFetching || needle !== debouncedSearch);
   const selectedLabel = selected.map(labelOf).join(", ");
 
@@ -227,7 +250,14 @@ export const FilterValuePicker = ({
           event.preventDefault();
           searchRef.current?.focus();
         }}>
-        <Command shouldFilter={false} loop value={highlight.value} onValueChange={highlight.onChange}>
+        <Command
+          shouldFilter={false}
+          loop
+          value={highlight.value}
+          onValueChange={highlight.onChange}
+          onKeyDown={(event) => {
+            if (movesHighlight(event.key, event.ctrlKey)) highlight.onUserMove();
+          }}>
           <div className="flex items-center gap-2 border-b border-slate-100 px-3">
             {isSearching && !isLoading ? (
               <LoadingSpinner className="size-3.5 shrink-0" />
@@ -243,7 +273,16 @@ export const FilterValuePicker = ({
                 // Enter confirms an IME candidate while composing; the text is not the value yet.
                 if (event.nativeEvent.isComposing) return;
                 // Enter with nothing highlighted takes what was typed, for a property that accepts it.
-                if (event.key === "Enter" && typedIsNew && shown.length === 0) {
+                if (
+                  event.key === "Enter" &&
+                  enterTakesTyped({
+                    typedIsNew,
+                    typedLeads,
+                    needle,
+                    highlighted: highlight.value,
+                    shownCount: shown.length,
+                  })
+                ) {
                   event.preventDefault();
                   pick(needle);
                 }
@@ -255,6 +294,7 @@ export const FilterValuePicker = ({
           </div>
           <CommandList
             id={listboxId}
+            onPointerMoveCapture={highlight.onUserMove}
             className="max-h-64 overflow-y-auto overscroll-contain rounded-none border-0 bg-transparent p-1 shadow-none">
             {isLoading && (
               <div className="flex justify-center py-6">

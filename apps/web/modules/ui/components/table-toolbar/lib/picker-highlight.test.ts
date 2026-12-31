@@ -1,33 +1,42 @@
 import { describe, expect, test } from "vitest";
-import { highlightedItem, isFreshList, pickerRows } from "./picker-highlight";
+import {
+  createMoveGate,
+  enterTakesTyped,
+  highlightableItems,
+  highlightedItem,
+  isFreshList,
+  movesHighlight,
+  pickerRows,
+} from "./picker-highlight";
 
 const typed = (leads: boolean, offered = true) => ({ item: "typed:app", leads, offered });
 const options = ["option:https://app.test/pricing", "option:https://app.test/signup"];
 const untouched = { value: "", needle: "" };
+const rendered = ["typed:app", ...options];
 
 describe("highlightedItem", () => {
   test("a keystroke highlights the typed text where it leads (a partial-match rule)", () => {
-    expect(highlightedItem({ moved: untouched, needle: "app", typed: typed(true), options })).toBe(
+    expect(highlightedItem({ moved: untouched, needle: "app", typed: typed(true), options, rendered })).toBe(
       "typed:app"
     );
   });
 
   test("a keystroke highlights the first listed option on an exact rule", () => {
-    expect(highlightedItem({ moved: untouched, needle: "app", typed: typed(false), options })).toBe(
+    expect(highlightedItem({ moved: untouched, needle: "app", typed: typed(false), options, rendered })).toBe(
       "option:https://app.test/pricing"
     );
   });
 
   test("typed text that is not offered never leads", () => {
-    expect(highlightedItem({ moved: untouched, needle: "app", typed: typed(true, false), options })).toBe(
-      "option:https://app.test/pricing"
-    );
+    expect(
+      highlightedItem({ moved: untouched, needle: "app", typed: typed(true, false), options, rendered })
+    ).toBe("option:https://app.test/pricing");
   });
 
   test("with nothing listed the typed text is highlighted, else nothing", () => {
-    expect(highlightedItem({ moved: untouched, needle: "app", typed: typed(false), options: [] })).toBe(
-      "typed:app"
-    );
+    expect(
+      highlightedItem({ moved: untouched, needle: "app", typed: typed(false), options: [], rendered })
+    ).toBe("typed:app");
     expect(
       highlightedItem({ moved: untouched, needle: "app", typed: typed(false, false), options: [] })
     ).toBe("");
@@ -35,10 +44,101 @@ describe("highlightedItem", () => {
 
   test("a highlight the arrow keys moved wins until the search changes", () => {
     const moved = { value: "option:https://app.test/signup", needle: "app" };
-    expect(highlightedItem({ moved, needle: "app", typed: typed(true), options })).toBe(
+    expect(highlightedItem({ moved, needle: "app", typed: typed(true), options, rendered })).toBe(
       "option:https://app.test/signup"
     );
-    expect(highlightedItem({ moved, needle: "appl", typed: typed(true), options })).toBe("typed:app");
+    expect(highlightedItem({ moved, needle: "appl", typed: typed(true), options, rendered })).toBe(
+      "typed:app"
+    );
+  });
+
+  test("a moved highlight whose row is gone gives way to the default", () => {
+    const moved = { value: "option:https://app.test/gone", needle: "app" };
+    expect(highlightedItem({ moved, needle: "app", typed: typed(false), options, rendered })).toBe(
+      "option:https://app.test/pricing"
+    );
+  });
+
+  test("a moved highlight on a row that is listed but never a candidate stays", () => {
+    const moved = { value: "option:https://ticked.test", needle: "app" };
+    expect(
+      highlightedItem({
+        moved,
+        needle: "app",
+        typed: typed(false),
+        options,
+        rendered: [...rendered, "option:https://ticked.test"],
+      })
+    ).toBe("option:https://ticked.test");
+  });
+});
+
+describe("highlightableItems", () => {
+  const shown = [
+    { value: "https://ticked.test", label: "Ticked" },
+    { value: "https://app.test/pricing", label: "Pricing" },
+    { value: "https://app.test/greyed", label: "Greyed" },
+  ];
+  const isUnavailable = (value: string) => value.endsWith("greyed");
+
+  test("the offered typed item, then every pickable shown row, ticked ones included", () => {
+    expect(highlightableItems({ loading: false, typed: "typed:app", shown, isUnavailable })).toEqual([
+      "typed:app",
+      "option:https://ticked.test",
+      "option:https://app.test/pricing",
+    ]);
+    expect(highlightableItems({ loading: false, typed: undefined, shown, isUnavailable })).toEqual([
+      "option:https://ticked.test",
+      "option:https://app.test/pricing",
+    ]);
+  });
+
+  test("nothing while the list loads", () => {
+    expect(highlightableItems({ loading: true, typed: "typed:app", shown, isUnavailable })).toEqual([]);
+  });
+});
+
+describe("createMoveGate", () => {
+  test("lets through only the change that follows a user move, once", () => {
+    const gate = createMoveGate();
+    expect(gate.take()).toBe(false);
+    gate.open();
+    expect(gate.take()).toBe(true);
+    expect(gate.take()).toBe(false);
+  });
+
+  test("closes at the end of the task when the move changed nothing", async () => {
+    const gate = createMoveGate();
+    gate.open();
+    await Promise.resolve();
+    expect(gate.take()).toBe(false);
+  });
+});
+
+describe("movesHighlight", () => {
+  test("the arrows, Home, End and Ctrl+N/J/P/K move it; typing does not", () => {
+    for (const key of ["ArrowDown", "ArrowUp", "Home", "End"]) expect(movesHighlight(key, false)).toBe(true);
+    for (const key of ["n", "j", "p", "k"]) expect(movesHighlight(key, true)).toBe(true);
+    for (const key of ["n", "a", "Enter", "Backspace"]) expect(movesHighlight(key, false)).toBe(false);
+  });
+});
+
+describe("enterTakesTyped", () => {
+  const base = { typedIsNew: false, typedLeads: false, needle: "banana", highlighted: "", shownCount: 2 };
+
+  test("an offered typed value with nothing else listed", () => {
+    expect(enterTakesTyped({ ...base, typedIsNew: true, shownCount: 0 })).toBe(true);
+    expect(enterTakesTyped({ ...base, typedIsNew: true, highlighted: "typed:banana" })).toBe(false);
+  });
+
+  test("on a partial-match rule, the typed text while nothing is highlighted, even if an old list holds it", () => {
+    expect(enterTakesTyped({ ...base, typedLeads: true })).toBe(true);
+    expect(enterTakesTyped({ ...base, typedLeads: true, highlighted: "option:banana" })).toBe(false);
+    expect(enterTakesTyped({ ...base, typedLeads: true, needle: "" })).toBe(false);
+  });
+
+  test("an exact rule with an unhighlighted list takes nothing", () => {
+    expect(enterTakesTyped(base)).toBe(false);
   });
 });
 
