@@ -1,7 +1,6 @@
 import { fieldId, sharedRow, surveyId, uniqueViolation, workspaceId } from "./__mocks__/library-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { PrismaErrorType } from "@formbricks/database/types/error";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { EmbeddedDataKeyConflictError } from "../types";
 import { promoteEmbeddedDataToShared } from "./library";
@@ -13,28 +12,15 @@ describe("promoteEmbeddedDataToShared", () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(localRow);
     vi.mocked(prisma.embeddedData.update).mockResolvedValue(sharedRow);
 
-    const field = await promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "plan_tier" });
+    const edit = await promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "plan_tier" });
 
-    expect(field).toEqual(sharedRow);
+    expect(edit).toEqual({ before: localRow, after: sharedRow });
     // The survey's link and its storageKey live on SurveyEmbeddedData, which promote never writes.
-    // `surveyId: { not: null }` in the predicate is what makes the write a compare-and-set against
-    // the state the read checked, rather than a blind overwrite a second promote could race.
     expect(prisma.embeddedData.update).toHaveBeenCalledWith({
-      where: { id: fieldId, workspaceId, surveyId: { not: null } },
+      where: { id: fieldId, workspaceId },
       data: { key: "plan_tier", description: null, surveyId: null },
       select: expect.anything(),
     });
-  });
-
-  test("answers a row promoted out from under it the same way it answers a missing one", async () => {
-    vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(localRow);
-    vi.mocked(prisma.embeddedData.update).mockRejectedValue(
-      Object.assign(new Error("Record to update not found"), { code: PrismaErrorType.RecordNotFound })
-    );
-
-    await expect(promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "plan_tier" })).rejects.toThrow(
-      ResourceNotFoundError
-    );
   });
 
   test("refuses a field that is already shared, or lives in another workspace", async () => {
@@ -84,9 +70,9 @@ describe("promoteEmbeddedDataToShared", () => {
     test("promotes it under any other name", async () => {
       vi.mocked(prisma.embeddedData.update).mockResolvedValue(sharedRow);
 
-      await expect(promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "plan_tier" })).resolves.toEqual(
-        sharedRow
-      );
+      await expect(
+        promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "plan_tier" })
+      ).resolves.toMatchObject({ after: sharedRow });
       expect(prisma.embeddedData.update).toHaveBeenCalled();
     });
   });
@@ -101,7 +87,9 @@ describe("promoteEmbeddedDataToShared", () => {
         dataType: "number",
       } as never);
       vi.mocked(prisma.surveyEmbeddedData.findFirst).mockResolvedValue(null);
-      vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([{ storageKey: "Plan" }] as never);
+      vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([
+        { embeddedDataId: "clff9999567890123456789012", storageKey: "Plan" },
+      ] as never);
       vi.mocked(prisma.survey.findFirst).mockResolvedValue({
         blocks: [{ id: "clbk1234567890123456789012", elements: [{ id: "satisfaction" }] }],
         endings: [{ id: "clnd1234567890123456789012" }],
@@ -121,9 +109,37 @@ describe("promoteEmbeddedDataToShared", () => {
     test("promotes it under a key nothing in the survey uses", async () => {
       vi.mocked(prisma.embeddedData.update).mockResolvedValue(sharedRow);
 
-      await expect(promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "score" })).resolves.toEqual(
-        sharedRow
-      );
+      await expect(
+        promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "score" })
+      ).resolves.toMatchObject({ after: sharedRow });
+    });
+  });
+
+  // A number or string field is a legacy variable, whose id is its storage key and whose name is its
+  // library key: equal, the survey fails v3's own duplicate check. Dates and true/false are not variables.
+  describe("a computed field promoted under its own storage key", () => {
+    const promoteOwnKey = (dataType: string) => {
+      vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue({
+        ...localRow,
+        source: "computed",
+        dataType,
+      } as never);
+      vi.mocked(prisma.surveyEmbeddedData.findFirst).mockResolvedValue(null);
+      vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([
+        { embeddedDataId: fieldId, storageKey: "Score" },
+      ] as never);
+      vi.mocked(prisma.survey.findFirst).mockResolvedValue({ blocks: [], endings: [] } as never);
+      vi.mocked(prisma.embeddedData.update).mockResolvedValue(sharedRow);
+      return promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "score" });
+    };
+
+    test.each(["number", "string"])("is refused for a %s", async (dataType) => {
+      await expect(promoteOwnKey(dataType)).rejects.toThrow("Key matches this field's own storage key");
+      expect(prisma.embeddedData.update).not.toHaveBeenCalled();
+    });
+
+    test.each(["date", "boolean"])("is allowed for a %s", async (dataType) => {
+      await expect(promoteOwnKey(dataType)).resolves.toMatchObject({ after: sharedRow });
     });
   });
 

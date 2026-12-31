@@ -8,6 +8,7 @@ import * as contactDirectorySchemas from "./contact-directory-schemas";
 import * as contactSchemas from "./contact-schemas";
 import * as creativeSchemas from "./creative-schemas";
 import * as distributionSchemas from "./distribution-schemas";
+import * as embeddedDataSchemas from "./embedded-data-schemas";
 import * as inviteSchemas from "./invite-schemas";
 import * as knowledgeGraphSchemas from "./knowledge-graph-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
@@ -139,6 +140,7 @@ const allExports: [string, unknown][] = Object.entries({
   ...audienceSchemas,
   ...knowledgeGraphSchemas,
   ...memberAttributeSchemas,
+  ...embeddedDataSchemas,
   ...inviteSchemas,
   ...distributionSchemas,
   ...previewLinkSchemas,

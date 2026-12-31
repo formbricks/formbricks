@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { startWhileLocked } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
@@ -110,7 +112,7 @@ describe("promoting a local field (real Postgres)", () => {
     const { workspaceA, surveyId } = await seed();
     const { fieldId, linkId } = await seedLocalField(workspaceA, surveyId);
 
-    const promoted = await promoteEmbeddedDataToShared(fieldId, workspaceA, { key: "plan_tier" });
+    const { after: promoted } = await promoteEmbeddedDataToShared(fieldId, workspaceA, { key: "plan_tier" });
 
     expect(promoted).toMatchObject({ id: fieldId, key: "plan_tier", surveyId: null });
     // The survey keeps the field: same link row, same address, so its stored responses still resolve.
@@ -151,7 +153,9 @@ describe("promoting a local field (real Postgres)", () => {
     });
 
     await expect(promoteEmbeddedDataToShared(score.id, workspaceA, { key: "score" })).resolves.toMatchObject({
-      key: "score",
+      after: {
+        key: "score",
+      },
     });
   });
 
@@ -263,7 +267,7 @@ describe("changing a field's data type (real Postgres)", () => {
         { dataType: "number" },
         { resolveVisibleSurveyWhere: seesEverything, acknowledgeExistingResponses: true }
       )
-    ).resolves.toMatchObject({ dataType: "number" });
+    ).resolves.toMatchObject({ after: { dataType: "number" } });
   });
 
   test("a rename is never blocked by responses, only a type change is", async () => {
@@ -276,8 +280,87 @@ describe("changing a field's data type (real Postgres)", () => {
         { name: "Tier" },
         { resolveVisibleSurveyWhere: seesEverything }
       )
-    ).resolves.toMatchObject({
+    ).resolves.toMatchObject({ after: { name: "Tier" } });
+  });
+});
+
+describe("editing a field someone else is changing (real Postgres)", () => {
+  const seedShared = async () => {
+    const { workspaceA, surveyId } = await seed();
+    const { id } = await createSharedEmbeddedData(workspaceA, {
+      key: "seats",
+      name: "Seats",
+      source: "ingested",
+      defaultValue: "one",
+    });
+    const rename = () =>
+      updateSharedEmbeddedData(
+        id,
+        workspaceA,
+        { name: "Tier" },
+        { resolveVisibleSurveyWhere: seesEverything }
+      );
+    return { workspaceA, surveyId, id, rename };
+  };
+
+  test("keeps what the other edit wrote, its data type included", async () => {
+    const { id, rename } = await seedShared();
+
+    const edit = await startWhileLocked(
+      (tx) =>
+        tx.embeddedData.update({
+          where: { id },
+          data: { dataType: "number", defaultValue: 1, locked: true },
+        }),
+      rename
+    );
+
+    const theirs = { dataType: "number", defaultValue: 1, locked: true };
+    expect(await prisma.embeddedData.findUnique({ where: { id } })).toMatchObject({
       name: "Tier",
+      ...theirs,
+    });
+    // What the audit entry compares: only the rename is this edit's.
+    expect(edit).toMatchObject({ before: { name: "Seats", ...theirs }, after: { name: "Tier", ...theirs } });
+  });
+
+  test("a field deleted meanwhile is not found", async () => {
+    const { id, rename } = await seedShared();
+
+    await expect(startWhileLocked((tx) => tx.embeddedData.delete({ where: { id } }), rename)).rejects.toThrow(
+      ResourceNotFoundError
+    );
+  });
+
+  test("a promote or a delete audits the row it replaced, not an earlier read of it", async () => {
+    const { workspaceA, surveyId, id } = await seedShared();
+    const { fieldId: localId } = await seedLocalField(workspaceA, surveyId);
+    const renameTo = (rowId: string) => (tx: Prisma.TransactionClient) =>
+      tx.embeddedData.update({ where: { id: rowId }, data: { name: "Theirs" } });
+
+    const promoted = await startWhileLocked(renameTo(localId), () =>
+      promoteEmbeddedDataToShared(localId, workspaceA, { key: "tier" })
+    );
+    const deleted = await startWhileLocked(renameTo(id), () =>
+      deleteSharedEmbeddedData(id, workspaceA, seesEverything)
+    );
+
+    expect(promoted).toMatchObject({
+      before: { name: "Theirs", key: null, surveyId },
+      after: { name: "Theirs", key: "tier", surveyId: null },
+    });
+    expect(deleted.name).toBe("Theirs");
+  });
+
+  test("doesn't wait for a survey save that links the field", async () => {
+    const { workspaceA, surveyId, id, rename } = await seedShared();
+
+    await prisma.$transaction(async (tx) => {
+      await tx.surveyEmbeddedData.create({
+        data: { workspaceId: workspaceA, surveyId, embeddedDataId: id, storageKey: "seats", order: 0 },
+      });
+      // Were it to wait, this transaction would be waiting on itself and time out.
+      await expect(rename()).resolves.toMatchObject({ after: { name: "Tier" } });
     });
   });
 });

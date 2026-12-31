@@ -59,12 +59,13 @@ describe("a connection's grant", () => {
         creatives: "read",
         surveyStyling: "read",
         invites: "read",
+        embeddedData: "read",
         responses: "write",
         tags: "write",
       },
     });
     expect(Object.keys(stored?.permissions ?? {}).sort()).toEqual(
-      ["creatives", "invites", "responses", "surveyStyling", "surveys", "tags"].sort()
+      ["creatives", "embeddedData", "invites", "responses", "surveyStyling", "surveys", "tags"].sort()
     );
     expect(queueAuditEventBackground).toHaveBeenCalledWith(
       expect.objectContaining({

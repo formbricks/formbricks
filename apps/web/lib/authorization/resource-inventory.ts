@@ -183,7 +183,8 @@ export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   distribution: "parent_derived_or_data_integrity",
   // Every write to a shared Embedded Data field is authorized as `workspace.read` / `workspace.write`
   // against the workspace resolved from the row, so the audit target inherits from the workspace even
-  // though the Prisma model also carries survey-owned rows.
+  // though the Prisma model also carries survey-owned rows. Promoting one by its survey
+  // (`promoteSurveyEmbeddedFieldOperation`) asks for `survey.write` first.
   embeddedData: "workspace_inherited_resource",
   feedbackDirectory: "direct_authorization_resource",
   feedbackRecord: "parent_derived_or_data_integrity",

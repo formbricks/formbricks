@@ -8,6 +8,7 @@ import { POST as CREATE } from "../route";
 
 const mocks = vi.hoisted(() => ({
   assertCan: vi.fn(),
+  can: vi.fn(),
   getSession: vi.fn(),
   resolveWorkspace: vi.fn(),
   getOrganizationId: vi.fn(),
@@ -17,9 +18,9 @@ const mocks = vi.hoisted(() => ({
   library: {
     getSharedEmbeddedData: vi.fn(),
     getEmbeddedDataUsage: vi.fn(),
+    getSharedEmbeddedDataWithUsage: vi.fn(),
+    getSurveyEmbeddedField: vi.fn(),
     getEmbeddedDataWorkspaceId: vi.fn(),
-    getSharedEmbeddedDataById: vi.fn(),
-    getLocalEmbeddedDataById: vi.fn(),
     createSharedEmbeddedData: vi.fn(),
     updateSharedEmbeddedData: vi.fn(),
     deleteSharedEmbeddedData: vi.fn(),
@@ -27,7 +28,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: vi.fn() }));
+vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: mocks.can }));
 vi.mock("@/app/api/v3/lib/workspace-context", () => ({ resolveV3WorkspaceContext: mocks.resolveWorkspace }));
 vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromWorkspaceId: mocks.getOrganizationId }));
 vi.mock("@/modules/embedded-data/lib/library", () => mocks.library);
@@ -109,6 +110,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
+  mocks.can.mockResolvedValue(true);
   mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
     Promise.resolve({
       workspaceId,
@@ -121,14 +123,16 @@ beforeEach(() => {
   mocks.library.getSharedEmbeddedData.mockResolvedValue([{ ...row(), surveyCount: 2 }]);
   mocks.library.getEmbeddedDataUsage.mockResolvedValue(USAGE_ITEMS);
   mocks.getUserVisibleSurveyWhere.mockResolvedValue(VISIBLE_SURVEY_WHERE);
-  mocks.library.getSharedEmbeddedDataById.mockResolvedValue(row());
-  mocks.library.getLocalEmbeddedDataById.mockResolvedValue(
-    row({ key: null, surveyId: "clsurv1111111111111111111" })
-  );
   mocks.library.createSharedEmbeddedData.mockResolvedValue(row());
-  mocks.library.updateSharedEmbeddedData.mockResolvedValue(row({ name: "Renamed" }));
+  mocks.library.updateSharedEmbeddedData.mockResolvedValue({
+    before: row(),
+    after: row({ name: "Renamed" }),
+  });
   mocks.library.deleteSharedEmbeddedData.mockResolvedValue(row());
-  mocks.library.promoteEmbeddedDataToShared.mockResolvedValue(row());
+  mocks.library.promoteEmbeddedDataToShared.mockResolvedValue({
+    before: row({ key: null, surveyId: "clsurv1111111111111111111" }),
+    after: row(),
+  });
 });
 
 export { mocks };

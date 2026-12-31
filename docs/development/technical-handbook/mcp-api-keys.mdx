@@ -44,6 +44,7 @@ API key permissions use the same authority checks as the v3 REST API. Knowledge 
 | `batch_delete_responses` | `manage` |
 | `set_responses_outcome` | `write` or `manage` |
 | `list_tags`, `update_tag`, `merge_tags` | not available: `/api/internal/tags` is session-only, so the tag tools refuse API keys and answer only OAuth callers |
+| `list_embedded_data_fields`, `create_embedded_data_fields`, `update_embedded_data_field`, `promote_survey_embedded_field` | not available: `/api/internal/embedded-data` is session-only, so these answer only OAuth callers |
 | `list_surveys` | `read` |
 | `get_survey` | `read` |
 | `create_survey` | `write` or `manage` |

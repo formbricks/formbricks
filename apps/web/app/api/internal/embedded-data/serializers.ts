@@ -1,7 +1,9 @@
 import type {
+  TBulkCreateRow,
   TEmbeddedDataUsage,
   TSharedEmbeddedData,
   TSharedEmbeddedDataListItem,
+  TSharedEmbeddedDataWithUsage,
 } from "@/modules/embedded-data/types";
 
 /**
@@ -24,7 +26,8 @@ export type TEmbeddedDataUsageResource = TEmbeddedDataUsage;
 
 /**
  * Why a write was refused with a 409, in the problem's `details`: a key another field already holds
- * (`existingId` is that field, set only by promote), or surveys that depend on the field as it is.
+ * (`existingId` is that field, set only by promote), or surveys that depend on the field as it is. Promoting
+ * by storage key, which only MCP does, also answers `already_shared` for a field already in the library.
  */
 export type TEmbeddedDataConflictDetails =
   | { reason: "key_conflict"; existingId: string | null }
@@ -46,3 +49,46 @@ export const serializeEmbeddedData = (field: TSharedEmbeddedData): TEmbeddedData
 export const serializeEmbeddedDataListItem = (
   field: TSharedEmbeddedDataListItem
 ): TEmbeddedDataListItemResource => ({ ...serializeEmbeddedData(field), surveyCount: field.surveyCount });
+
+/** A library row with its usage in the same read: at most the first few visible surveys are named. */
+export type TEmbeddedDataWithUsageResource = TEmbeddedDataListItemResource & TEmbeddedDataUsageResource;
+
+export const serializeEmbeddedDataWithUsage = (
+  field: TSharedEmbeddedDataWithUsage
+): TEmbeddedDataWithUsageResource => ({
+  ...serializeEmbeddedDataListItem(field),
+  surveys: field.surveys.map(({ id, name, status }) => ({ id, name, status })),
+  hiddenSurveyCount: field.hiddenSurveyCount,
+});
+
+/** One requested field of a bulk create. `stored` is there only on a conflict: the definition that stays. */
+export type TEmbeddedDataBulkCreateRowResource = {
+  index: number;
+  key: string;
+  id: string;
+  status: TBulkCreateRow["status"];
+  stored?: TEmbeddedDataResource;
+};
+
+export type TEmbeddedDataBulkCreateResource = {
+  summary: Record<TBulkCreateRow["status"], number>;
+  rows: TEmbeddedDataBulkCreateRowResource[];
+};
+
+export const serializeEmbeddedDataBulkCreate = (rows: TBulkCreateRow[]): TEmbeddedDataBulkCreateResource => {
+  const countOf = (status: TBulkCreateRow["status"]) => rows.filter((row) => row.status === status).length;
+  return {
+    summary: {
+      created: countOf("created"),
+      unchanged: countOf("unchanged"),
+      conflict: countOf("conflict"),
+    },
+    rows: rows.map(({ status, field }, index) => ({
+      index,
+      key: field.key,
+      id: field.id,
+      status,
+      ...(status === "conflict" ? { stored: serializeEmbeddedData(field) } : {}),
+    })),
+  };
+};

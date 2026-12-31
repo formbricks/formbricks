@@ -1,16 +1,14 @@
 import "server-only";
-import { createId } from "@paralleldrive/cuid2";
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
+import { isPrismaKnownRequestError, isUniqueConstraintError } from "@formbricks/database/errors";
+import type { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
-import {
-  type TEmbeddedData,
-  type TEmbeddedDataDefaultValue,
-  getEmbeddedDataRowIssues,
-} from "@formbricks/types/embedded-data";
+import { type TEmbeddedData, getEmbeddedDataRowIssues } from "@formbricks/types/embedded-data";
+import { isLegacySayableComputedType } from "@formbricks/types/embedded-data-mapping";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { assertNewReleaseWorkEnabled } from "@/lib/upgrade/compatibility";
+import { EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS } from "../limits";
 import {
   EmbeddedDataInUseError,
   EmbeddedDataKeyConflictError,
@@ -20,13 +18,25 @@ import {
   type TResolveVisibleSurveyWhere,
   type TSharedEmbeddedData,
   type TSharedEmbeddedDataListItem,
+  type TSharedEmbeddedDataWithUsage,
+  type TSurveyEmbeddedField,
   type TUpdateSharedEmbeddedDataInput,
   getEmbeddedDataUsageTotal,
 } from "../types";
+import {
+  SELECT_SHARED_FIELD,
+  asSharedField,
+  assertLibraryWithinCap,
+  candidateRow,
+  newLibraryRow,
+  toCreateData,
+  toStoredDefaultValue,
+  withLibraryLock,
+} from "./library-row";
 
 /**
- * The shared Embedded Data library — the one place that creates, edits, promotes and deletes a row
- * with a `key`.
+ * The shared Embedded Data library — with its bulk create (`library-bulk-create.ts`), the one place
+ * that creates, edits, promotes and deletes a row with a `key`.
  *
  * Until this existed nothing wrote such a row: `reconcileEmbeddedData` only ever creates local ones
  * (`key: null`), because the legacy Variables and Hidden Fields cards it served knew nothing about a
@@ -38,38 +48,6 @@ import {
  * boundary at the database (`@@unique([id, workspaceId])`), so a query missing the scope is a bug in
  * one layer rather than a hole in two.
  */
-
-/** Columns a library row exposes. Mirrors `TSharedEmbeddedData` so a reader needs no second narrowing. */
-const SELECT_SHARED_FIELD = {
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-  key: true,
-  name: true,
-  description: true,
-  source: true,
-  dataType: true,
-  defaultValue: true,
-  locked: true,
-  surveyId: true,
-  workspaceId: true,
-} satisfies Prisma.EmbeddedDataSelect;
-
-/**
- * Prisma distinguishes a JSON `null` from a SQL `NULL` on a nullable Json column, so "this field has
- * no default" has to be spelled out rather than passed as a bare `null` — same reason as
- * `reconcileEmbeddedData`'s helper of this name.
- */
-const toStoredDefaultValue = (
-  defaultValue: TEmbeddedDataDefaultValue
-): TEmbeddedDataDefaultValue | typeof Prisma.DbNull => defaultValue ?? Prisma.DbNull;
-
-/**
- * A row read back from a `where` that already pinned `key: { not: null }` and `surveyId: null`.
- * Prisma cannot express that in its types, so the narrowing is asserted in exactly this one place
- * rather than at each call site.
- */
-const asSharedField = (row: TEmbeddedData): TSharedEmbeddedData => row as TSharedEmbeddedData;
 
 /**
  * Runs the prospective row through `ZEmbeddedData` before it reaches the database.
@@ -89,19 +67,6 @@ const assertValidRow = (candidate: unknown, storedKey: string | null = null): vo
   if (issue) throw new InvalidInputError(issue.message);
 };
 
-/**
- * A prospective row, as `ZEmbeddedData` wants to see it.
- *
- * `createdAt` / `updatedAt` are stamped by Postgres, and `id` by `createId()` on the create path, so
- * validation has to be handed values for all three. None of them participates in a cross-field rule,
- * so supplying the real id and the current time is faithful for the columns that are checked.
- */
-const candidateRow = (row: Omit<TEmbeddedData, "createdAt" | "updatedAt">): TEmbeddedData => ({
-  ...row,
-  createdAt: new Date(),
-  updatedAt: new Date(),
-});
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -114,16 +79,6 @@ const structureIdsOf = (blocks: readonly unknown[], endings: readonly unknown[])
 
   return [...blocks.flatMap(idOf), ...blocks.flatMap(elementsOf).flatMap(idOf), ...endings.flatMap(idOf)];
 };
-
-/**
- * Whether a Prisma error is the unique violation on `@@unique([workspaceId, key])`.
- *
- * Keyed on the code rather than on `instanceof PrismaClientKnownRequestError`, matching
- * `createContactAttributeKey`: the class identity is the Prisma runtime's, and this has to hold for
- * an error that crossed a module boundary as well as one thrown in process.
- */
-const isKeyConflict = (error: unknown): boolean =>
-  error instanceof Error && "code" in error && error.code === PrismaErrorType.UniqueConstraintViolation;
 
 /**
  * The workspace's library, each row with the number of surveys linking it.
@@ -143,6 +98,84 @@ export const getSharedEmbeddedData = reactCache(
     return rows.map(({ _count, ...row }) => ({ ...asSharedField(row), surveyCount: _count.surveyLinks }));
   }
 );
+
+type TNamedSurveyRow = { embeddedDataId: string; surveyId: string; visibleCount: number };
+
+/**
+ * For each library field, the first `EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS` of the given surveys that link it,
+ * in the order given, and how many of them do. Raw SQL because Prisma applies a per-field `take` in memory,
+ * after loading every link.
+ */
+const queryNamedSurveys = (workspaceId: string, surveyIds: string[]): Promise<TNamedSurveyRow[]> =>
+  prisma.$queryRaw<TNamedSurveyRow[]>`
+    SELECT ranked."embeddedDataId", ranked."surveyId", ranked."visibleCount"
+    FROM (
+      SELECT
+        link."embeddedDataId",
+        link."surveyId",
+        (count(*) OVER (PARTITION BY link."embeddedDataId"))::int AS "visibleCount",
+        row_number() OVER (PARTITION BY link."embeddedDataId" ORDER BY visible.position) AS rank
+      FROM unnest(${surveyIds}::text[]) WITH ORDINALITY AS visible(id, position)
+      JOIN "SurveyEmbeddedData" link ON link."surveyId" = visible.id AND link."workspaceId" = ${workspaceId}
+      JOIN "EmbeddedData" field ON field.id = link."embeddedDataId" AND field.key IS NOT NULL
+    ) AS ranked
+    WHERE ranked.rank <= ${EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS}::int
+    ORDER BY ranked."embeddedDataId", ranked.rank
+  `;
+
+/**
+ * The workspace's library with each field's usage, in four statements however many fields there are.
+ *
+ * Named and counted by the same rule as {@link getEmbeddedDataUsage}, except that at most
+ * `EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS` surveys are named per field; all of them are counted, so a cut-off
+ * list never passes its missing names off as hidden surveys.
+ *
+ * The visibility rule runs once, in Prisma; the raw query only sees the ids it let through.
+ */
+export const getSharedEmbeddedDataWithUsage = async (
+  workspaceId: string,
+  visibleSurveyWhere: Prisma.SurveyWhereInput
+): Promise<TSharedEmbeddedDataWithUsage[]> => {
+  const inLibrary = { key: { not: null } };
+  const [rows, linkCounts, visibleSurveys] = await Promise.all([
+    prisma.embeddedData.findMany({
+      where: { workspaceId, ...inLibrary },
+      select: SELECT_SHARED_FIELD,
+      orderBy: { key: "asc" },
+    }),
+    prisma.surveyEmbeddedData.groupBy({
+      by: ["embeddedDataId"],
+      where: { workspaceId, embeddedData: inLibrary },
+      _count: { _all: true },
+    }),
+    prisma.survey.findMany({
+      where: {
+        AND: [visibleSurveyWhere, { workspaceId, embeddedDataLinks: { some: { embeddedData: inLibrary } } }],
+      },
+      select: { id: true, name: true, status: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    }),
+  ]);
+  const namedRows = await queryNamedSurveys(
+    workspaceId,
+    visibleSurveys.map(({ id }) => id)
+  );
+
+  const linkCountById = new Map(linkCounts.map((group) => [group.embeddedDataId, group._count._all]));
+  const surveyById = new Map(visibleSurveys.map((survey) => [survey.id, survey]));
+  const namedRowsById = Map.groupBy(namedRows, ({ embeddedDataId }) => embeddedDataId);
+
+  return rows.map((row) => {
+    const named = namedRowsById.get(row.id) ?? [];
+    const surveyCount = linkCountById.get(row.id) ?? 0;
+    return {
+      ...asSharedField(row),
+      surveyCount,
+      surveys: named.flatMap(({ surveyId }) => surveyById.get(surveyId) ?? []),
+      hiddenSurveyCount: Math.max(0, surveyCount - (named[0]?.visibleCount ?? 0)),
+    };
+  });
+};
 
 /**
  * The surveys currently linking a field, for the usage popover and for the two refusals that name
@@ -194,94 +227,84 @@ export const getEmbeddedDataWorkspaceId = async (id: string): Promise<string | n
   return row?.workspaceId ?? null;
 };
 
-/** One library row, or null when the id names a local row, another workspace's row, or nothing. */
-export const getSharedEmbeddedDataById = async (
+/**
+ * The workspace a survey belongs to and the field it keeps under `storageKey`, or null when no survey has
+ * the id. Not workspace-scoped, for the reason {@link getEmbeddedDataWorkspaceId} is not: it establishes
+ * the scope. Call it once the caller is authorized on the survey.
+ */
+export const getSurveyEmbeddedField = async (
+  surveyId: string,
+  storageKey: string
+): Promise<{ workspaceId: string; field: TSurveyEmbeddedField | null } | null> => {
+  const survey = await prisma.survey.findUnique({
+    where: { id: surveyId },
+    select: {
+      workspaceId: true,
+      embeddedDataLinks: {
+        where: { storageKey },
+        select: { embeddedData: { select: { id: true, key: true } } },
+      },
+    },
+  });
+  if (!survey) return null;
+
+  const field = survey.embeddedDataLinks.at(0)?.embeddedData;
+  return {
+    workspaceId: survey.workspaceId,
+    field: field ? { id: field.id, libraryKey: field.key } : null,
+  };
+};
+
+/** One library row. An id naming a local row, another workspace's row or nothing is refused as not found. */
+const requireSharedField = async (
   id: string,
-  workspaceId: string
-): Promise<TSharedEmbeddedData | null> => {
-  const row = await prisma.embeddedData.findFirst({
+  workspaceId: string,
+  db: Prisma.TransactionClient = prisma
+): Promise<TSharedEmbeddedData> => {
+  const row = await db.embeddedData.findFirst({
     where: { id, workspaceId, key: { not: null } },
     select: SELECT_SHARED_FIELD,
   });
-
-  return row ? asSharedField(row) : null;
+  if (!row) throw new ResourceNotFoundError("embeddedData", id);
+  return asSharedField(row);
 };
 
 /**
- * One survey-local row, or null when the id names a shared row, another workspace's row, or nothing.
- *
- * The mirror of {@link getSharedEmbeddedDataById} — `surveyId` where that one reads `key` — and the
- * only way to see a field as it was before a promote, since promoting is what makes it shared.
- *
- * Returns the row unnarrowed, because a local one is the opposite of what `asSharedField` asserts:
- * it has the `surveyId` and not the `key`.
+ * Holds a field's row until `tx` ends, so what is read next is what the write replaces: an edit merges into
+ * it, and the audit entry compares with it. `FOR NO KEY UPDATE` rather than `FOR UPDATE`: a survey save
+ * linking the field takes a key-share lock on it, and need not wait.
  */
-export const getLocalEmbeddedDataById = async (
-  id: string,
-  workspaceId: string
-): Promise<TEmbeddedData | null> =>
-  prisma.embeddedData.findFirst({
-    where: { id, workspaceId, surveyId: { not: null } },
-    select: SELECT_SHARED_FIELD,
-  });
-
-/** {@link getSharedEmbeddedDataById}, refusing rather than returning null. */
-const requireSharedField = async (id: string, workspaceId: string): Promise<TSharedEmbeddedData> => {
-  const existing = await getSharedEmbeddedDataById(id, workspaceId);
-  if (!existing) throw new ResourceNotFoundError("embeddedData", id);
-  return existing;
-};
+const lockField = (tx: Prisma.TransactionClient, id: string, workspaceId: string): Promise<unknown> =>
+  tx.$queryRaw`
+    SELECT 1 FROM "EmbeddedData" WHERE "id" = ${id} AND "workspaceId" = ${workspaceId} FOR NO KEY UPDATE`;
 
 /**
  * Adds a field to the workspace library.
  *
  * `surveyId: null` is not a default anyone may override — it is the other half of what makes the row
  * shared, and `ZEmbeddedData` refuses a row that sets both it and `key`.
- *
- * The id is minted here rather than left to Postgres so the row that is validated is the row that is
- * written, id included.
  */
 export const createSharedEmbeddedData = async (
   workspaceId: string,
   input: TCreateSharedEmbeddedDataInput
 ): Promise<TSharedEmbeddedData> => {
   await assertNewReleaseWorkEnabled();
-  const row = candidateRow({
-    id: createId(),
-    key: input.key,
-    name: input.name,
-    description: input.description ?? null,
-    source: input.source,
-    dataType: input.dataType ?? "string",
-    defaultValue: input.defaultValue ?? null,
-    locked: input.locked ?? false,
-    surveyId: null,
-    workspaceId,
-  });
+  const row = newLibraryRow(workspaceId, input);
   assertValidRow(row);
 
   try {
-    const created = await prisma.embeddedData.create({
-      data: {
-        id: row.id,
-        key: row.key,
-        name: row.name,
-        description: row.description,
-        source: row.source,
-        dataType: row.dataType,
-        defaultValue: toStoredDefaultValue(row.defaultValue),
-        locked: row.locked,
-        surveyId: null,
-        workspaceId,
-      },
-      select: SELECT_SHARED_FIELD,
+    return await withLibraryLock(workspaceId, async (tx) => {
+      const created = await tx.embeddedData.create({
+        data: toCreateData(row),
+        select: SELECT_SHARED_FIELD,
+      });
+      await assertLibraryWithinCap(tx, workspaceId);
+      return asSharedField(created);
     });
-
-    return asSharedField(created);
   } catch (error) {
     // In practice the only unique index a fresh row can violate: the other two are on `id`, which
     // was just minted.
-    if (isKeyConflict(error)) throw new EmbeddedDataKeyConflictError();
+    if (isUniqueConstraintError(error)) throw new EmbeddedDataKeyConflictError();
     throw error;
   }
 };
@@ -301,7 +324,11 @@ export const createSharedEmbeddedData = async (
  *
  * The merged row goes back through `ZEmbeddedData`, so a patch cannot reach a combination a create
  * would have rejected — clearing a `boolean` field's default to a string, say, or locking a computed
- * one.
+ * one. The row is locked from the read to the write, so of two edits at once the second keeps what the
+ * first wrote to the columns its own patch leaves out.
+ *
+ * Answers the row on both sides of the write, `before` as read under the lock: an audit entry comparing
+ * with an earlier read would credit this edit with another one's change.
  */
 export const updateSharedEmbeddedData = async (
   id: string,
@@ -311,67 +338,74 @@ export const updateSharedEmbeddedData = async (
     resolveVisibleSurveyWhere: TResolveVisibleSurveyWhere;
     acknowledgeExistingResponses?: boolean;
   }>
-): Promise<TSharedEmbeddedData> => {
+): Promise<{ before: TSharedEmbeddedData; after: TSharedEmbeddedData }> => {
   await assertNewReleaseWorkEnabled();
-  const existing = await requireSharedField(id, workspaceId);
+  const edit = await prisma.$transaction(async (tx) => {
+    await lockField(tx, id, workspaceId);
+    const existing = await requireSharedField(id, workspaceId, tx);
 
-  const merged = candidateRow({
-    ...existing,
-    name: patch.name ?? existing.name,
-    description: patch.description === undefined ? existing.description : (patch.description ?? null),
-    dataType: patch.dataType ?? existing.dataType,
-    defaultValue: patch.defaultValue === undefined ? existing.defaultValue : patch.defaultValue,
-    locked: patch.locked ?? existing.locked,
+    const merged = candidateRow({
+      ...existing,
+      name: patch.name ?? existing.name,
+      description: patch.description === undefined ? existing.description : (patch.description ?? null),
+      dataType: patch.dataType ?? existing.dataType,
+      defaultValue: patch.defaultValue === undefined ? existing.defaultValue : patch.defaultValue,
+      locked: patch.locked ?? existing.locked,
+    });
+    assertValidRow(merged, existing.key);
+
+    if (
+      merged.dataType !== existing.dataType &&
+      !options.acknowledgeExistingResponses &&
+      (await hasResponsesUnderField(tx, id, workspaceId))
+    ) {
+      return null;
+    }
+
+    const updated = await tx.embeddedData.update({
+      where: { id, workspaceId },
+      data: {
+        name: merged.name,
+        description: merged.description,
+        dataType: merged.dataType,
+        defaultValue: toStoredDefaultValue(merged.defaultValue),
+        locked: merged.locked,
+      },
+      select: SELECT_SHARED_FIELD,
+    });
+    return { before: existing, after: asSharedField(updated) };
   });
-  assertValidRow(merged, existing.key);
+  if (edit) return edit;
 
-  if (merged.dataType !== existing.dataType && !options.acknowledgeExistingResponses) {
-    await assertNoResponsesUnderField(id, workspaceId, options.resolveVisibleSurveyWhere);
-  }
-
-  const updated = await prisma.embeddedData.update({
-    where: { id, workspaceId },
-    data: {
-      name: merged.name,
-      description: merged.description,
-      dataType: merged.dataType,
-      defaultValue: toStoredDefaultValue(merged.defaultValue),
-      locked: merged.locked,
-    },
-    select: SELECT_SHARED_FIELD,
-  });
-
-  return asSharedField(updated);
+  // Named once the lock is released: resolving what the caller may see asks the authorization service.
+  throw new EmbeddedDataInUseError(
+    "Cannot change the data type of a field that already has responses",
+    await getEmbeddedDataUsage(id, workspaceId, await options.resolveVisibleSurveyWhere())
+  );
 };
 
 /**
- * Refuses a `dataType` change while any linked survey holds a response.
+ * Whether any survey linking the field holds a response, which is what refuses a `dataType` change.
  *
  * Existence, not a count: one response is enough to refuse, and `Response` is the largest table in
- * the product. The usage list is loaded only once the refusal is certain, so the common case pays a
- * single indexed lookup.
+ * the product.
  */
-const assertNoResponsesUnderField = async (
+const hasResponsesUnderField = async (
+  tx: Prisma.TransactionClient,
   id: string,
-  workspaceId: string,
-  resolveVisibleSurveyWhere: TResolveVisibleSurveyWhere
-): Promise<void> => {
-  const links = await prisma.surveyEmbeddedData.findMany({
+  workspaceId: string
+): Promise<boolean> => {
+  const links = await tx.surveyEmbeddedData.findMany({
     where: { embeddedDataId: id, workspaceId },
     select: { surveyId: true },
   });
-  if (links.length === 0) return;
+  if (links.length === 0) return false;
 
-  const response = await prisma.response.findFirst({
+  const response = await tx.response.findFirst({
     where: { surveyId: { in: links.map((link) => link.surveyId) } },
     select: { id: true },
   });
-  if (!response) return;
-
-  throw new EmbeddedDataInUseError(
-    "Cannot change the data type of a field that already has responses",
-    await getEmbeddedDataUsage(id, workspaceId, await resolveVisibleSurveyWhere())
-  );
+  return response !== null;
 };
 
 /**
@@ -388,7 +422,7 @@ export const deleteSharedEmbeddedData = async (
   resolveVisibleSurveyWhere: TResolveVisibleSurveyWhere
 ): Promise<TSharedEmbeddedData> => {
   await assertNewReleaseWorkEnabled();
-  const existing = await requireSharedField(id, workspaceId);
+  await requireSharedField(id, workspaceId);
 
   // Refused on every link, seen or not: a survey hidden from the caller still loses the field. The
   // surveys are named only once the refusal is certain, so an unused field costs one count.
@@ -401,9 +435,78 @@ export const deleteSharedEmbeddedData = async (
     }
   }
 
-  await prisma.embeddedData.delete({ where: { id, workspaceId } });
+  try {
+    // The row as deleted, not as read above: the audit entry is the only record left of it.
+    const deleted = await prisma.embeddedData.delete({
+      where: { id, workspaceId },
+      select: SELECT_SHARED_FIELD,
+    });
+    return asSharedField(deleted);
+  } catch (error) {
+    // Deleted by someone else since the read above.
+    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
+      throw new ResourceNotFoundError("embeddedData", id);
+    }
+    throw error;
+  }
+};
 
-  return existing;
+/**
+ * A shared computed field answers to its key in the derived legacy `variables`, where names must be
+ * unique. A key equal to another computed field's name in the same survey would make every later v1
+ * or v3 write of that survey fail validation, so it is refused here instead.
+ */
+const assertKeyFitsSurvey = async (
+  tx: Prisma.TransactionClient,
+  field: { id: string; surveyId: string; dataType: TEmbeddedData["dataType"] },
+  workspaceId: string,
+  key: string
+): Promise<void> => {
+  const clash = await tx.surveyEmbeddedData.findFirst({
+    where: {
+      workspaceId,
+      surveyId: field.surveyId,
+      embeddedDataId: { not: field.id },
+      embeddedData: {
+        source: "computed",
+        OR: [{ key }, { key: null, name: key }],
+      },
+    },
+    select: { id: true },
+  });
+  if (clash) {
+    throw new InvalidInputError("Key matches the name of another variable in this survey");
+  }
+
+  // The key also joins the one namespace v3 checks a stored survey against, case-insensitively:
+  // the other fields' storage keys (a passed-in field's is its name) and the ids of blocks,
+  // questions and endings. A key one of those already uses makes v3 refuse the stored survey, so
+  // every v3 and MCP PATCH of it fails until something is renamed — and v1 and the editor let an
+  // existing clash through as grandfathered, so nothing later would catch it.
+  const survey = await tx.survey.findFirst({
+    where: { id: field.surveyId, workspaceId },
+    select: { blocks: true, endings: true },
+  });
+  const links = await tx.surveyEmbeddedData.findMany({
+    where: { workspaceId, surveyId: field.surveyId },
+    select: { embeddedDataId: true, storageKey: true },
+  });
+  const loweredKey = key.toLowerCase();
+  // A number or string field is also a legacy variable, whose id (the storage key) and name (the key)
+  // share that namespace too, so it clashes with itself. A date or true/false field is not one.
+  if (
+    isLegacySayableComputedType(field.dataType) &&
+    links.some((link) => link.embeddedDataId === field.id && link.storageKey.toLowerCase() === loweredKey)
+  ) {
+    throw new InvalidInputError("Key matches this field's own storage key; choose a different key");
+  }
+  const taken = [
+    ...links.filter((link) => link.embeddedDataId !== field.id).map((link) => link.storageKey),
+    ...structureIdsOf(survey?.blocks ?? [], survey?.endings ?? []),
+  ];
+  if (taken.some((name) => name.toLowerCase() === loweredKey)) {
+    throw new InvalidInputError("Key matches a passed-in field, question, block or ending in this survey");
+  }
 };
 
 /**
@@ -416,91 +519,49 @@ export const deleteSharedEmbeddedData = async (
  *
  * A key that is already taken answers with the row holding it, so the editor can offer to replace the
  * local field with the library one instead of asking for a different name.
+ *
+ * Answers both sides of the write, like {@link updateSharedEmbeddedData}.
  */
 export const promoteEmbeddedDataToShared = async (
   id: string,
   workspaceId: string,
   input: TPromoteEmbeddedDataInput
-): Promise<TSharedEmbeddedData> => {
+): Promise<{ before: TEmbeddedData; after: TSharedEmbeddedData }> => {
   await assertNewReleaseWorkEnabled();
-  const existing = await prisma.embeddedData.findFirst({
-    where: { id, workspaceId, surveyId: { not: null } },
-    select: SELECT_SHARED_FIELD,
-  });
-  if (!existing) throw new ResourceNotFoundError("embeddedData", id);
-
-  const promoted = candidateRow({
-    ...existing,
-    key: input.key,
-    description: input.description === undefined ? existing.description : (input.description ?? null),
-    surveyId: null,
-  });
-  assertValidRow(promoted);
-
-  // A shared computed field answers to its key in the derived legacy `variables`, where names must be
-  // unique. A key equal to another computed field's name in the same survey would make every later v1
-  // or v3 write of that survey fail validation, so it is refused here instead.
-  if (existing.source === "computed" && existing.surveyId) {
-    const clash = await prisma.surveyEmbeddedData.findFirst({
-      where: {
-        workspaceId,
-        surveyId: existing.surveyId,
-        embeddedDataId: { not: id },
-        embeddedData: {
-          source: "computed",
-          OR: [{ key: input.key }, { key: null, name: input.key }],
-        },
-      },
-      select: { id: true },
-    });
-    if (clash) {
-      throw new InvalidInputError("Key matches the name of another variable in this survey");
-    }
-
-    // The key also joins the one namespace v3 checks a stored survey against, case-insensitively:
-    // the other fields' storage keys (a passed-in field's is its name) and the ids of blocks,
-    // questions and endings. A key one of those already uses makes v3 refuse the stored survey, so
-    // every v3 and MCP PATCH of it fails until something is renamed — and v1 and the editor let an
-    // existing clash through as grandfathered, so nothing later would catch it.
-    const [survey, otherLinks] = await Promise.all([
-      prisma.survey.findFirst({
-        where: { id: existing.surveyId, workspaceId },
-        select: { blocks: true, endings: true },
-      }),
-      prisma.surveyEmbeddedData.findMany({
-        where: { workspaceId, surveyId: existing.surveyId, embeddedDataId: { not: id } },
-        select: { storageKey: true },
-      }),
-    ]);
-    const key = input.key.toLowerCase();
-    const taken = [
-      ...otherLinks.map((link) => link.storageKey),
-      ...structureIdsOf(survey?.blocks ?? [], survey?.endings ?? []),
-    ];
-    if (taken.some((name) => name.toLowerCase() === key)) {
-      throw new InvalidInputError("Key matches a passed-in field, question, block or ending in this survey");
-    }
-  }
 
   try {
-    const updated = await prisma.embeddedData.update({
-      // `surveyId: { not: null }` a second time, so the write enforces what the read above checked
-      // rather than trusting it to still hold. Two authors promoting the same field would otherwise
-      // both pass that read and the later write would land its key and description on a row the
-      // earlier one had already shared, with no constraint to catch it.
-      where: { id, workspaceId, surveyId: { not: null } },
-      data: { key: promoted.key, description: promoted.description, surveyId: null },
-      select: SELECT_SHARED_FIELD,
+    return await withLibraryLock(workspaceId, async (tx) => {
+      await lockField(tx, id, workspaceId);
+      // Survey-local rows only: of two authors promoting the same field, the second finds none here.
+      const existing = await tx.embeddedData.findFirst({
+        where: { id, workspaceId, surveyId: { not: null } },
+        select: SELECT_SHARED_FIELD,
+      });
+      if (!existing) throw new ResourceNotFoundError("embeddedData", id);
+
+      const promoted = candidateRow({
+        ...existing,
+        key: input.key,
+        description: input.description === undefined ? existing.description : (input.description ?? null),
+        surveyId: null,
+      });
+      assertValidRow(promoted);
+
+      if (existing.source === "computed" && existing.surveyId) {
+        await assertKeyFitsSurvey(tx, { ...existing, surveyId: existing.surveyId }, workspaceId, input.key);
+      }
+
+      const updated = await tx.embeddedData.update({
+        where: { id, workspaceId },
+        data: { key: promoted.key, description: promoted.description, surveyId: null },
+        select: SELECT_SHARED_FIELD,
+      });
+      await assertLibraryWithinCap(tx, workspaceId);
+
+      return { before: existing, after: asSharedField(updated) };
     });
-
-    return asSharedField(updated);
   } catch (error) {
-    // Nothing matched the predicate: the row was promoted or deleted between the read and the write.
-    if (error instanceof Error && "code" in error && error.code === PrismaErrorType.RecordNotFound) {
-      throw new ResourceNotFoundError("embeddedData", id);
-    }
-
-    if (!isKeyConflict(error)) throw error;
+    if (!isUniqueConstraintError(error)) throw error;
 
     // The id of the row already holding the key, not just the fact of the clash: it is what the
     // editor needs to offer "use the library field instead". A second read rather than a lookup

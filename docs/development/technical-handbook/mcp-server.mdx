@@ -112,7 +112,8 @@ operation owns both — so the MCP surface follows the v3 API rather than growin
     agreement (see its section), so none of them has a one-to-one REST twin. The tag tools call the operations
     in `app/api/internal/tags/lib/operations.ts`: tags are managed by signed-in users only, so their REST
     routes are session-only, live under `/api/internal` and have no OpenAPI entry (ENG-2533). The tools'
-    contract is documented in [MCP responses](/development/technical-handbook/mcp-responses).
+    contract is documented in [MCP responses](/development/technical-handbook/mcp-responses). The Embedded Data
+    library tools do the same over `app/api/internal/embedded-data/lib/operations.ts`.
   </Step>
   <Step title="Declare the input">
     In `tools/schemas.ts` (or `tools/<resource>-schemas.ts`). Use `.strict()` on the object and
@@ -335,6 +336,10 @@ The reference is grouped by tool family below.
 ### Survey distribution tools
 
 [Read the reference](/development/technical-handbook/mcp-survey-distributions).
+
+### Embedded Data library tools
+
+[Read the reference](/development/technical-handbook/mcp-embedded-data).
 
 ### Survey preview link tools
 

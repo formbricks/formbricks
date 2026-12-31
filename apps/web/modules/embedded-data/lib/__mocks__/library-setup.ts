@@ -1,20 +1,26 @@
 import { beforeEach, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $transaction: vi.fn(),
+    $executeRaw: vi.fn(),
+    $queryRaw: vi.fn(),
     embeddedData: {
       findMany: vi.fn(),
+      count: vi.fn(),
+      createManyAndReturn: vi.fn(),
       findFirst: vi.fn(),
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
     },
-    surveyEmbeddedData: { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn() },
-    survey: { findFirst: vi.fn() },
+    surveyEmbeddedData: { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn(), groupBy: vi.fn() },
+    survey: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn() },
     response: { findFirst: vi.fn() },
   },
 }));
@@ -47,13 +53,19 @@ export const visibleSurveyWhere = {
 /** Resolved lazily: only the refusals that name surveys ask for it. */
 export const resolveVisibleSurveyWhere = vi.fn<() => Promise<typeof visibleSurveyWhere>>();
 
-export const uniqueViolation = () =>
-  Object.assign(new Error("Unique constraint failed"), {
-    code: PrismaErrorType.UniqueConstraintViolation,
-  });
+const prismaError = (code: PrismaErrorType) =>
+  new Prisma.PrismaClientKnownRequestError("Prisma refused the write", { code, clientVersion: "test" });
+export const uniqueViolation = () => prismaError(PrismaErrorType.UniqueConstraintViolation);
+/** A Prisma error the library has no answer of its own for. */
+export const otherPrismaError = () => prismaError(PrismaErrorType.ForeignKeyConstraintViolation);
+export const recordNotFound = () => prismaError(PrismaErrorType.RecordNotFound);
 
 beforeEach(() => {
   vi.resetAllMocks();
+  // The transaction's client is the same mock, so a test asserts one `embeddedData` whichever wrote.
+  vi.mocked(prisma.$transaction).mockImplementation(((run: (tx: typeof prisma) => unknown) =>
+    run(prisma)) as never);
+  vi.mocked(prisma.embeddedData.count).mockResolvedValue(0);
   vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue([]);
   vi.mocked(prisma.surveyEmbeddedData.count).mockResolvedValue(0);
   resolveVisibleSurveyWhere.mockResolvedValue(visibleSurveyWhere);

@@ -5,9 +5,9 @@ import {
   renameTagOperation,
 } from "@/app/api/internal/tags/lib/operations";
 import { problemForbidden } from "@/app/api/v3/lib/response";
-import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { MCP_API_ROUTE } from "@/modules/mcp/constants";
 import { responseToMcpToolResult } from "../errors";
+import { asSignedInUser } from "./as-signed-in-user";
 import { runConfirmedDelete } from "./delete-confirmation";
 import { registerMcpTool } from "./guard-permissions";
 import { runMcpMutation } from "./run-mcp-mutation";
@@ -42,16 +42,6 @@ import { DESTRUCTIVE_WRITE_ANNOTATIONS, READ_ANNOTATIONS, toolContext } from "./
 const API_KEY_REFUSAL =
   "Tags can only be managed by a signed-in user. Connect over OAuth; API keys have no tag access.";
 
-/** The operation's answer, or the same 403 `/api/internal/tags` gives an API key. */
-const asUser = (
-  authentication: TV3Authentication,
-  requestId: string,
-  operation: () => Promise<Response>
-): Promise<Response> =>
-  authentication && "apiKeyId" in authentication
-    ? Promise.resolve(problemForbidden(requestId, API_KEY_REFUSAL, MCP_API_ROUTE))
-    : operation();
-
 /** Runs the merge once the user agreed; `merge_tags` reaches it only through `runConfirmedDelete`. */
 const mergeTags = (input: TMcpMergeTagsInput, ctx: Parameters<typeof runMcpMutation>[0]) =>
   runMcpMutation(
@@ -62,7 +52,7 @@ const mergeTags = (input: TMcpMergeTagsInput, ctx: Parameters<typeof runMcpMutat
       logContext: { tagId: input.tagId, newTagId: input.newTagId },
     },
     ({ authentication, requestId, auditLog }) =>
-      asUser(authentication, requestId, () =>
+      asSignedInUser({ authentication, requestId }, API_KEY_REFUSAL, () =>
         mergeTagsOperation({
           tagId: input.tagId,
           newTagId: input.newTagId,
@@ -89,7 +79,7 @@ export function registerTagTools(server: McpServer): void {
     [{ permission: "tags", level: "read" }],
     async (input: TMcpListTagsInput, ctx) => {
       const context = toolContext(ctx);
-      const response = await asUser(context.authentication, context.requestId, () =>
+      const response = await asSignedInUser(context, API_KEY_REFUSAL, () =>
         listTagsOperation({ workspaceId: input.workspaceId, ...context })
       );
 
@@ -115,7 +105,7 @@ export function registerTagTools(server: McpServer): void {
         ctx,
         { action: "updated", resource: "tag", logContext: { tagId: input.tagId } },
         ({ authentication, requestId, auditLog }) =>
-          asUser(authentication, requestId, () =>
+          asSignedInUser({ authentication, requestId }, API_KEY_REFUSAL, () =>
             renameTagOperation({
               tagId: input.tagId,
               name: input.name,

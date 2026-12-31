@@ -1,5 +1,7 @@
 import {
   fieldId,
+  otherPrismaError,
+  recordNotFound,
   resolveVisibleSurveyWhere,
   sharedRow,
   surveyId,
@@ -123,11 +125,10 @@ describe("createSharedEmbeddedData", () => {
   });
 
   test("rethrows a prisma error that is not the key conflict", async () => {
-    vi.mocked(prisma.embeddedData.create).mockRejectedValue(
-      Object.assign(new Error("boom"), { code: "P2003" })
-    );
+    const failure = otherPrismaError();
+    vi.mocked(prisma.embeddedData.create).mockRejectedValue(failure);
 
-    await expect(createSharedEmbeddedData(workspaceId, createInput)).rejects.toThrow("boom");
+    await expect(createSharedEmbeddedData(workspaceId, createInput)).rejects.toBe(failure);
   });
 });
 
@@ -136,7 +137,7 @@ describe("updateSharedEmbeddedData", () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
     vi.mocked(prisma.embeddedData.update).mockResolvedValue({ ...sharedRow, name: "Tier" });
 
-    const field = await updateSharedEmbeddedData(
+    const { after: field } = await updateSharedEmbeddedData(
       fieldId,
       workspaceId,
       { name: "Tier" },
@@ -149,12 +150,22 @@ describe("updateSharedEmbeddedData", () => {
     );
   });
 
+  test("a failed write passes through unchanged", async () => {
+    const failure = otherPrismaError();
+    vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
+    vi.mocked(prisma.embeddedData.update).mockRejectedValue(failure);
+
+    await expect(
+      updateSharedEmbeddedData(fieldId, workspaceId, { name: "Tier" }, { resolveVisibleSurveyWhere })
+    ).rejects.toBe(failure);
+  });
+
   test("keeps a stored key that has since become reserved, so the field stays editable", async () => {
     const legacyRow = { ...sharedRow, key: "latitude" };
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(legacyRow);
     vi.mocked(prisma.embeddedData.update).mockResolvedValue({ ...legacyRow, name: "Lat" });
 
-    const field = await updateSharedEmbeddedData(
+    const { after: field } = await updateSharedEmbeddedData(
       fieldId,
       workspaceId,
       { name: "Lat" },
@@ -219,7 +230,7 @@ describe("updateSharedEmbeddedData", () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
     vi.mocked(prisma.embeddedData.update).mockResolvedValue({ ...sharedRow, dataType: "number" } as never);
 
-    const field = await updateSharedEmbeddedData(
+    const { after: field } = await updateSharedEmbeddedData(
       fieldId,
       workspaceId,
       { dataType: "number" },
@@ -239,7 +250,7 @@ describe("updateSharedEmbeddedData", () => {
 
     await expect(
       updateSharedEmbeddedData(fieldId, workspaceId, { dataType: "number" }, { resolveVisibleSurveyWhere })
-    ).resolves.toMatchObject({ dataType: "number" });
+    ).resolves.toMatchObject({ before: { dataType: "string" }, after: { dataType: "number" } });
   });
 
   test("does not run the response guard when the patch re-declares the current data type", async () => {
@@ -263,14 +274,28 @@ describe("updateSharedEmbeddedData", () => {
 describe("deleteSharedEmbeddedData", () => {
   test("removes a field nothing links", async () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
+    vi.mocked(prisma.embeddedData.delete).mockResolvedValue(sharedRow);
 
     const field = await deleteSharedEmbeddedData(fieldId, workspaceId, resolveVisibleSurveyWhere);
 
     expect(field).toEqual(sharedRow);
-    expect(prisma.embeddedData.delete).toHaveBeenCalledWith({ where: { id: fieldId, workspaceId } });
+    expect(prisma.embeddedData.delete).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: fieldId, workspaceId } })
+    );
     // An unused field costs one count: nothing to name, so no visibility lookup.
     expect(prisma.surveyEmbeddedData.findMany).not.toHaveBeenCalled();
     expect(resolveVisibleSurveyWhere).not.toHaveBeenCalled();
+  });
+
+  test("a field someone else just deleted is not found, and any other error passes through", async () => {
+    const failure = otherPrismaError();
+    const remove = () => deleteSharedEmbeddedData(fieldId, workspaceId, resolveVisibleSurveyWhere);
+    vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
+    vi.mocked(prisma.embeddedData.delete).mockRejectedValueOnce(recordNotFound());
+    await expect(remove()).rejects.toThrow(ResourceNotFoundError);
+
+    vi.mocked(prisma.embeddedData.delete).mockRejectedValueOnce(failure);
+    await expect(remove()).rejects.toBe(failure);
   });
 
   test("refuses while a survey links it, and says which", async () => {

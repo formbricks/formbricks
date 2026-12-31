@@ -228,7 +228,13 @@ describe("listAuthorizedMcpClients", () => {
       updatedAt: at("2026-02-01T00:00:00Z"),
       permissions: { surveys: "read" },
       access: { access: "all" },
-      cap: { surveys: "read", creatives: "read", surveyStyling: "read", invites: "read" },
+      cap: {
+        surveys: "read",
+        creatives: "read",
+        surveyStyling: "read",
+        invites: "read",
+        embeddedData: "read",
+      },
       grantUpdatedAt: at("2026-02-01T00:00:00Z"),
     });
     expect(clients).toHaveLength(2);
@@ -298,6 +304,7 @@ describe("listAuthorizedMcpClients", () => {
       creatives: "write",
       surveyStyling: "write",
       invites: "write",
+      embeddedData: "write",
     });
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     // Bound by the clients the grants name, not by every consent the user has.
@@ -332,6 +339,7 @@ describe("listAuthorizedMcpClients", () => {
       creatives: "read",
       surveyStyling: "read",
       invites: "read",
+      embeddedData: "read",
     });
   });
 

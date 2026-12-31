@@ -44,6 +44,12 @@ const SPEC_CATALOGUE = {
     scopeFamily: "surveys",
     levels: ["none", "read", "write"],
   },
+  embeddedData: {
+    name: "Embedded Data",
+    category: "surveys",
+    scopeFamily: "surveys",
+    levels: ["none", "read", "write"],
+  },
   responses: {
     name: "Responses",
     category: "responses",
