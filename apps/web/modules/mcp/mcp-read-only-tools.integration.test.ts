@@ -88,7 +88,7 @@ describe("survey and workflow tools with read-only workspace access", () => {
     expect([...tools.keys()].sort()).toEqual([...Object.keys(CASES), ...Object.keys(EXCEPTIONS)].sort());
   });
 
-  test.each(Object.entries(CASES))("%s succeeds with only its declared permissions", async (name, args) => {
+  const grantReadAccess = async (name: string) => {
     const requirements = tools.get(name);
     if (!requirements) throw new Error(`Missing read-only registration for ${name}`);
     const scopes = [...new Set(requirements.map(getMcpPermissionScope))].join(" ");
@@ -100,7 +100,23 @@ describe("survey and workflow tools with read-only workspace access", () => {
     // Workflow runs and workflows share a scope. Check that consent saved only the requested permissions.
     expect((await getMcpGrant(reader.userId, reader.clientId))?.permissions).toEqual(permissions);
 
-    const outcome = await callMcpTool({ accessToken: access_token }, name, args(reader));
+    return { accessToken: access_token };
+  };
+
+  test.each(Object.entries(CASES))("%s succeeds with only its declared permissions", async (name, args) => {
+    const outcome = await callMcpTool(await grantReadAccess(name), name, args(reader));
     expect(succeeded(outcome), toolText(outcome)).toBe(true);
+  });
+
+  test("validate_survey accepts a patch with read-only access", async () => {
+    const credential = await grantReadAccess("validate_survey");
+    const outcome = await callMcpTool(credential, "validate_survey", {
+      operation: "patch",
+      surveyId: reader.surveyId,
+      data: { name: "Updated survey" },
+    });
+
+    expect(succeeded(outcome), toolText(outcome)).toBe(true);
+    expect(outcome.result?.structuredContent).toMatchObject({ data: { operation: "patch", valid: true } });
   });
 });

@@ -114,22 +114,12 @@ catalog:
   ai: 6.0.177
   undici: 7.30.1
 
-# Security overrides for transitive dependencies that still fail audit without a pin.
-# Remove each override once its upstream dependency chain adopts a patched version.
-#
-# Every entry below was re-verified on 2026-12-03 (the `dompurify` entry on
-# 2026-12-04) by resolving the workspace with the override dropped (`pnpm install
-# --lockfile-only`, once per override against the committed lockfile): the natural resolution
-# is a version the advisory covers, so each one is still load-bearing. That says the pin is
-# needed, not that it is high enough: `pnpm audit` is the check for that, and it reports
-# nothing on this lockfile as of 2026-12-04. The one exception is
-# `browserslist`, which is redundant but kept because dropping it adds six lockfile entries
-# (browserslist, caniuse-lite, electron-to-chromium, node-releases, update-browserslist-db,
-# baseline-browser-mapping) for no gain.
-# The `load-bearing:` notes record the consumer that keeps the vulnerable version in the
-# tree, so the next cleanup can check that single upstream instead of re-deriving it.
-# An entry whose package leaves the lockfile, or whose range now resolves a patched
-# version on its own, belongs out of this list: remove it with its comment.
+# Security overrides for transitive dependencies.
+# To recheck a pin, drop it and run `pnpm install --lockfile-only` against the
+# committed lockfile. The `load-bearing:` notes identify consumers to check.
+# If the resolved version is still affected, restore the pin and run `pnpm audit`.
+# If the package disappears or resolves to a patched version, remove the pin and
+# its comment unless the entry documents a reason to keep it (see `browserslist`).
 overrides:
   # ENG-1324 / GHSA-5375-pq7m-f5r2, ENG-1325 / GHSA-99f4-grh7-6pcq:
   # 1.14.4 fixes malformed-message crashes and 1.14.5 fixes unauthorized certificate acceptance (CVE-2026-101916).
