@@ -186,10 +186,11 @@ describe("answering a mounted route", () => {
     order.push(`response:${await response.text()}`);
     await app.afterTasksSettled();
 
+    // The same merge as Next.js: the response's own cookie first, then the writes, each written once.
     expect(response.headers.getSetCookie()).toEqual([
-      "own=1",
-      "b=2%202; Path=/; HttpOnly; SameSite=lax",
+      "own=1; Path=/",
       "a=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+      "b=2%202; Path=/; HttpOnly; SameSite=lax",
     ]);
     expect(order[0]).toBe("read:last");
     expect(order).toContain("after");
@@ -209,6 +210,34 @@ describe("answering a mounted route", () => {
 
     expect([response.status, await response.text()]).toEqual([500, ""]);
     expect(onHandlerError).toHaveBeenCalledWith(failure, expect.any(Request));
+  });
+
+  test("answers redirect() and notFound() from shared code as a Next.js route handler does", async () => {
+    const { url } = await start([
+      route("api/auth/saml/callback/route.ts", {
+        GET: async () => {
+          (await getRequestCookies()).set("seen", "1");
+          throw Object.assign(new Error("NEXT_REDIRECT"), {
+            digest: "NEXT_REDIRECT;replace;/auth/login?a=1;b=2;307;",
+          });
+        },
+        POST: () => {
+          throw Object.assign(new Error("NEXT_HTTP_ERROR_FALLBACK;404"), {
+            digest: "NEXT_HTTP_ERROR_FALLBACK;404",
+          });
+        },
+      }),
+    ]);
+
+    const redirected = await fetch(url("/api/auth/saml/callback"), { redirect: "manual" });
+    expect([
+      redirected.status,
+      redirected.headers.get("location"),
+      redirected.headers.getSetCookie(),
+    ]).toEqual([307, "/auth/login?a=1;b=2", ["seen=1; Path=/"]]);
+
+    const missing = await fetch(url("/api/auth/saml/callback"), { method: "POST" });
+    expect([missing.status, await missing.text()]).toEqual([404, ""]);
   });
 
   test("answers 404 for a path the request's domain may not serve", async () => {

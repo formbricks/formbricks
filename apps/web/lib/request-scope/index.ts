@@ -1,6 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { TRequestCookies } from "./cookies";
-import { readHostRequestCookies, readHostRequestHeaders, scheduleAfterHostResponse } from "./host";
+import {
+  readHostRequestCookies,
+  readHostRequestHeaders,
+  revalidateHostPage,
+  scheduleAfterHostResponse,
+} from "./host";
 
 export type { TRequestCookie, TRequestCookieOptions, TRequestCookies } from "./cookies";
 
@@ -103,6 +108,11 @@ export const getRequestHeaders = async (): Promise<Headers> =>
  */
 export const getRequestCookies = async (): Promise<TRequestCookies> =>
   requestScopeStore.getStore()?.cookies ?? (await readHostRequestCookies());
+
+/** Mark the page at `path` as out of date, after a write that changes what it shows. */
+export const revalidatePage = (path: string): void => {
+  revalidateHostPage(path);
+};
 
 /**
  * Wrap a route handler that has no API wrapper, so that it runs inside the scope of its request.

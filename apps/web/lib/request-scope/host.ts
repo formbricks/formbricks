@@ -1,3 +1,4 @@
+import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import type { TRequestCookies } from "./cookies";
@@ -19,4 +20,9 @@ export const readHostRequestCookies = (): Promise<TRequestCookies> => cookies();
 /** Run `task` once the response has been sent. Throws outside a request. */
 export const scheduleAfterHostResponse = (task: () => unknown): void => {
   after(task);
+};
+
+/** Tell the host that what it rendered for `path` is out of date. */
+export const revalidateHostPage = (path: string): void => {
+  revalidatePath(path);
 };

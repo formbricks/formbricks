@@ -11,6 +11,7 @@ import {
   toWebRequest,
 } from "./bridge";
 import type { TRouteGroup } from "./config";
+import { toControlFlowResponse } from "./control-flow";
 import { createCookieJar } from "./cookie-jar";
 import type { TUpstream } from "./next-upstream";
 import { applyApiRewrites, findApiRedirect, getConfiguredResponseHeaders } from "./response-rules";
@@ -189,23 +190,25 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
         );
       }
     } catch (error) {
-      runAfterTasks(afterTasks, nodeResponse);
-      if (isRequestBodyTooLarge(error)) {
-        sendBodyTooLarge(nodeRequest, nodeResponse);
+      const controlFlow = toControlFlowResponse(error);
+      if (!controlFlow) {
+        runAfterTasks(afterTasks, nodeResponse);
+        if (isRequestBodyTooLarge(error)) {
+          sendBodyTooLarge(nodeRequest, nodeResponse);
+          return;
+        }
+        options.onHandlerError(error, webRequest);
+        nodeResponse.writeHead(500, { "content-length": "0" });
+        nodeResponse.end();
         return;
       }
-      options.onHandlerError(error, webRequest);
-      nodeResponse.writeHead(500, { "content-length": "0" });
-      nodeResponse.end();
-      return;
+      webResponse = controlFlow;
     }
 
     const extraHeaders = await getConfiguredResponseHeaders(path);
-    const setCookies = cookies.getSetCookieHeaders();
-    if (setCookies.length > 0) {
-      webResponse = new Response(webResponse.body, webResponse);
-      for (const cookie of setCookies) webResponse.headers.append("set-cookie", cookie);
-    }
+    // A response from `fetch` or `Response.redirect` has headers that cannot be changed: copy it.
+    webResponse = new Response(webResponse.body, webResponse);
+    cookies.applyTo(webResponse.headers);
     runAfterTasks(afterTasks, nodeResponse);
     try {
       await sendWebResponse(nodeResponse, webResponse, {

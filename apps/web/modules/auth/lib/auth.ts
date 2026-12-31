@@ -4,7 +4,6 @@ import { oauthProvider } from "@better-auth/oauth-provider";
 import { createId } from "@paralleldrive/cuid2";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { nextCookies } from "better-auth/next-js";
 import { genericOAuth, jwt } from "better-auth/plugins";
 import { prisma } from "@formbricks/database";
 import { AUTH_SECRET, AUTH_TRUSTED_ORIGINS, SESSION_MAX_AGE } from "@/lib/constants";
@@ -25,6 +24,7 @@ import { getMcpCimdPlugins } from "./mcp-cimd-options";
 import { getMcpOauthProviderOptions } from "./mcp-oauth-provider-options";
 import { recordOAuthConsentWrites } from "./oauth-consent-writes";
 import { getAuthBaseUrl, getAuthIssuerUrl, getMcpResourceUrl } from "./oauth-urls";
+import { requestScopeCookies } from "./request-scope-cookies";
 import { redisSecondaryStorage } from "./secondary-storage";
 
 const DAY_IN_SECONDS = 60 * 60 * 24;
@@ -255,7 +255,7 @@ export const auth = betterAuth({
     // Records a completed sign-in as the user's last activity (the members retention clock). After
     // twoFactor(), for the same reason.
     lastActivePlugin,
-    // nextCookies MUST remain the last plugin so server-action sign-in/out can set cookies.
-    nextCookies(),
+    // Must remain the last plugin, so a sign-in or sign-out made in code can set its cookies.
+    requestScopeCookies(),
   ],
 });

@@ -12,19 +12,12 @@ export const FRAMEWORK_IMPORT_ALLOWLIST: Record<string, readonly string[]> = {
     // Sets cookies on a NextResponse. Moves to the request scope's cookies with the auth group.
     "app/api/auth/sso/recovery/complete/route.ts",
   ],
-  // `revalidatePath` after a write: the page cache lives in the Next.js process.
-  "next/cache": [
-    "app/api/internal/responses/lib/operations.ts",
-    "app/api/internal/surveys/[surveyId]/lib/operations.ts",
-  ],
   // `redirect` and `notFound` throw a Next.js control-flow error.
   "next/navigation": [
     "app/(app)/(onboarding)/lib/redirect-if-onboarding-complete.ts",
     "modules/ee/auth/saml/api/callback/route.ts",
     "modules/workspaces/lib/utils.ts",
   ],
-  // Better Auth's plugin that writes cookies through `next/headers`.
-  "better-auth/next-js": ["modules/auth/lib/auth.ts"],
   "@sentry/nextjs": [
     "app/lib/api/api-error-reporter.ts",
     "modules/auth/lib/better-auth-sentry-capture.ts",

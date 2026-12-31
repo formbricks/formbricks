@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { parseRouteGroups, parseServerMode } from "./config";
-import { createCookieJar, parseCookieHeader, serializeSetCookie } from "./cookie-jar";
+import { createCookieJar } from "./cookie-jar";
 import { applyApiRewrites, findApiRedirect, getConfiguredResponseHeaders } from "./response-rules";
 import { getRouteGroup, toRouteDefinition } from "./route-table";
 
@@ -75,41 +75,49 @@ describe("the route table", () => {
 });
 
 describe("cookies", () => {
-  test("parses a Cookie header as Next.js does: decoded, the last duplicate counting", () => {
-    expect([...parseCookieHeader("a=1; b=x%20y; a=2; flag; c=%E0%A4%A")]).toEqual([
-      ["a", "2"],
-      ["b", "x y"],
-      ["flag", "true"],
-      ["c", "%E0%A4%A"],
+  test("reads the request's cookies decoded, the last of a repeated name counting", () => {
+    const jar = createCookieJar("a=1; b=x%20y; a=2");
+    expect(jar.getAll()).toEqual([
+      expect.objectContaining({ name: "a", value: "2" }),
+      expect.objectContaining({ name: "b", value: "x y" }),
     ]);
-    expect(parseCookieHeader(null).size).toBe(0);
+    expect(createCookieJar(null).getAll()).toEqual([]);
   });
 
-  test("serializes a cookie in the order and form Next.js uses", () => {
-    expect(
-      serializeSetCookie({
-        name: "s",
-        value: "a b",
-        domain: "example.com",
-        expires: new Date("2030-01-01T00:00:00Z"),
-        secure: true,
-        httpOnly: true,
-        sameSite: "none",
-        partitioned: true,
-        priority: "high",
-        path: "/app",
-      })
-    ).toBe(
-      "s=a%20b; Path=/app; Expires=Tue, 01 Jan 2030 00:00:00 GMT; Domain=example.com; Secure; HttpOnly; SameSite=none; Partitioned; Priority=high"
-    );
-  });
-
-  test("a cookie set twice is written once, with the last value", () => {
+  test("a write is readable at once and a delete leaves an expired, empty cookie", () => {
     const jar = createCookieJar("a=1");
     jar.set("b", "1");
     jar.set("b", "2");
-    expect([jar.has("b"), jar.get("b"), jar.getAll().length]).toEqual([true, { name: "b", value: "2" }, 2]);
-    expect(jar.getSetCookieHeaders()).toEqual(["b=2; Path=/"]);
+    jar.delete("a");
+
+    expect(jar.get("b")).toMatchObject({ name: "b", value: "2" });
+    expect(jar.get("a")).toMatchObject({ name: "a", value: "" });
+
+    const headers = new Headers();
+    jar.applyTo(headers);
+    expect(headers.getSetCookie()).toEqual([
+      "a=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+      "b=2; Path=/",
+    ]);
+  });
+
+  test("leaves a response alone when the handler wrote nothing", () => {
+    const headers = new Headers([["set-cookie", "own=1; Max-Age=0"]]);
+    createCookieJar("a=1").applyTo(headers);
+    expect(headers.getSetCookie()).toEqual(["own=1; Max-Age=0"]);
+  });
+
+  test("the response's own cookie wins over a write of the same name, as Next.js merges them", () => {
+    const jar = createCookieJar(null);
+    jar.set("session", "from-store", { httpOnly: true });
+    jar.set("other", "1", { secure: true, sameSite: "lax", maxAge: 60 });
+    const headers = new Headers([["set-cookie", "session=from-response; Path=/; HttpOnly"]]);
+
+    jar.applyTo(headers);
+
+    const [session, other] = headers.getSetCookie();
+    expect(session).toBe("session=from-response; Path=/; HttpOnly");
+    expect(other).toMatch(/^other=1; Path=\/; Expires=[^;]+; Max-Age=60; Secure; SameSite=lax$/);
   });
 });
 

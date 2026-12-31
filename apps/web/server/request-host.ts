@@ -17,3 +17,10 @@ export const readHostRequestCookies = (): Promise<TRequestCookies> =>
 export const scheduleAfterHostResponse = (_task: () => unknown): void => {
   throw new Error(`afterResponse ${NO_REQUEST}`);
 };
+
+/**
+ * Nothing to do: the API server renders no pages and holds no page cache. The pages a handler names
+ * here are rendered per request by Next.js (they read the session), so Next.js keeps no copy of them
+ * either, and the browser's copy is refreshed by the query invalidation that follows the request.
+ */
+export const revalidateHostPage = (_path: string): void => undefined;

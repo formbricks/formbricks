@@ -1,5 +1,4 @@
 import "server-only";
-import { revalidatePath } from "next/cache";
 import {
   OperationNotAllowedError,
   ResourceNotFoundError,
@@ -15,6 +14,7 @@ import { applyRateLimitOrRespond, rateLimitedResponse } from "@/app/api/v3/lib/o
 import { problemBadRequest, problemConflict, successResponse } from "@/app/api/v3/lib/response";
 import { IS_FORMBRICKS_SURVEYS_CONFIGURED, POSTHOG_KEY } from "@/lib/constants";
 import { capturePostHogEvent } from "@/lib/posthog";
+import { revalidatePage } from "@/lib/request-scope";
 import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import { SurveyChangedWhileSavingError, SurveySegmentChangedError } from "@/lib/survey/service";
 import { getUserVisibleSurveyWhere, resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
@@ -301,7 +301,7 @@ export async function saveSurveyOperation({
     captureSaveEvents(userId, organizationId, saved, isPublish);
     const secondPublish = await isSecondPublish(scope, saved, isPublish);
 
-    revalidatePath(`/workspaces/${saved.workspaceId}/surveys/${saved.id}`);
+    revalidatePage(`/workspaces/${saved.workspaceId}/surveys/${saved.id}`);
 
     return successResponse(
       { ...(await forSaver(scope, saved)), isSecondPublish: secondPublish },

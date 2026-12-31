@@ -29,6 +29,7 @@
     "i18n:generate": "dotenv -e ../../.env -- npx lingo.dev@latest run && dotenv -e ../../.env -- npx lingo.dev@latest lockfile --force"
   },
   "dependencies": {
+    "@edge-runtime/cookies": "6.0.0",
     "@authzed/authzed-node": "1.6.1",
     "@aws-sdk/client-cloudwatch": "3.1007.0",
     "@aws-sdk/client-kms": "3.1007.0",
