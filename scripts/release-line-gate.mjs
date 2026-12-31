@@ -56,27 +56,39 @@ const COMPARATORS = {
   "=": (c) => c === 0,
 };
 
+// Orders a version against the whole major or minor a partial bound names: 0 anywhere inside it.
+function comparePrefix({ core }, partial) {
+  const prefix = partial.replace(/^v/, "").split(".").map(Number);
+  const i = prefix.findIndex((part, index) => core[index] !== part);
+  return i === -1 ? 0 : Math.sign(core[i] - prefix[i]);
+}
+
+// Whether a version satisfies one bound, or null when that cannot be told. A partial bound on `<` or `>=`
+// is padded with zeros: `< 7.1` is `< 7.1.0`. On `<=`, `>` and `=` it can also mean the whole major or
+// minor, as npm reads it, so a version inside it is unknown: `<= 7` read as 7.0.0 would call 7.0.6 clean.
+// A version outside it compares the same either way. `7.x` is never read.
+function satisfiesBound(parsed, operator, bound) {
+  let order = null;
+  if (FULL_VERSION.test(bound) || (PADDABLE.has(operator) && PARTIAL_VERSION.test(bound)))
+    order = compareVersions(parsed, parseVersion(bound));
+  else if (PARTIAL_VERSION.test(bound)) order = comparePrefix(parsed, bound) || null;
+  return order === null ? null : COMPARATORS[operator](order);
+}
+
 /**
  * Whether `version` falls in a GitHub advisory range such as ">= 7.0.0, < 7.1.0" or "< 3.5.0".
  * Returns null when the range or the version cannot be read, so the caller can tell "not vulnerable"
- * from "unknown" and never close a ticket on a parse failure.
+ * from "unknown" and never close a ticket on a parse failure. Every bound must hold, so one the version
+ * fails puts it outside, whatever an unknown bound beside it means.
  */
 export function isInVulnerableRange(version, range) {
   const parsed = parseVersion(version);
   if (!parsed || !range) return null;
-  for (const part of range.split(",")) {
-    const match = /^\s*(<=|>=|<|>|=)\s*(\S+)\s*$/.exec(part);
-    // A partial bound on `<` or `>=` is padded with zeros: `< 7.1` is `< 7.1.0`. On `<=`, `>` and `=` it
-    // means the whole major or minor in npm's reading: `<= 7` parsed as 7.0.0 would read 7.0.6 as clean,
-    // so it is unknown and the ticket holds. `7.x` is never padded.
-    const exact =
-      match && (FULL_VERSION.test(match[2]) || (PADDABLE.has(match[1]) && PARTIAL_VERSION.test(match[2])));
-    const bound = exact && parseVersion(match[2]);
-    const order = bound ? compareVersions(parsed, bound) : null;
-    if (order === null) return null;
-    if (!COMPARATORS[match[1]](order)) return false;
-  }
-  return true;
+  const parts = range.split(",").map((part) => /^\s*(<=|>=|<|>|=)\s*(\S+)\s*$/.exec(part));
+  if (parts.includes(null)) return null;
+  const results = parts.map(([, operator, bound]) => satisfiesBound(parsed, operator, bound));
+  if (results.includes(false)) return false;
+  return results.includes(null) ? null : true;
 }
 
 // Every version of `pkg` a pnpm lockfile resolves. Keys look like `  name@1.2.3:` or
