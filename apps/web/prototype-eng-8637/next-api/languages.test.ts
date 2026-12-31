@@ -21,14 +21,28 @@ const create = (body: unknown, headers: Record<string, string> = SAME_ORIGIN) =>
   );
 
 describe("languages (second Next app)", () => {
-  test("lists the workspace languages for a session with workspace.read", async () => {
+  test("lists the workspace languages for a session with workspace.manage", async () => {
     const response = await list();
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ data: [{ code: "de-DE" }] });
-    expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "workspace.read", {
+    expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "workspace.manage", {
       type: "workspace",
       id: WORKSPACE_ID,
     });
+    expect(mocks.getWorkspaceLanguages).toHaveBeenCalledWith(WORKSPACE_ID);
+  });
+
+  test("answers 403 problem+json to a list with workspace.read but not workspace.manage, and reads nothing", async () => {
+    mocks.can.mockImplementation(async (_actor, action: string) => action !== "workspace.manage");
+    const response = await list();
+    expect(response.status).toBe(403);
+    expect(response.headers.get("content-type")).toContain("application/problem+json");
+    expect(await response.json()).toMatchObject({ status: 403, code: "forbidden" });
+    expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "workspace.manage", {
+      type: "workspace",
+      id: WORKSPACE_ID,
+    });
+    expect(mocks.getWorkspaceLanguages).not.toHaveBeenCalled();
   });
 
   test("creates a language: 201, Location, audit entry queued", async () => {
@@ -40,12 +54,14 @@ describe("languages (second Next app)", () => {
     );
   });
 
-  test("answers 401 problem+json without a session", async () => {
+  test("answers 401 problem+json to a list without a session, and checks and reads nothing", async () => {
     mocks.getSession.mockResolvedValue(null);
     const response = await list();
     expect(response.status).toBe(401);
     expect(response.headers.get("content-type")).toContain("application/problem+json");
     expect(await response.json()).toMatchObject({ status: 401, detail: "Session required" });
+    expect(mocks.can).not.toHaveBeenCalled();
+    expect(mocks.getWorkspaceLanguages).not.toHaveBeenCalled();
   });
 
   test("answers 403 when the caller lacks workspace.manage, and writes nothing", async () => {

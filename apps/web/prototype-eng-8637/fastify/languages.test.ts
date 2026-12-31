@@ -25,14 +25,29 @@ describe.each(variants)("languages (Fastify, %s)", (variant, path) => {
       payload: JSON.stringify(body),
     });
 
-  test("lists the workspace languages for a session with workspace.read", async () => {
+  test("lists the workspace languages for a session with workspace.manage", async () => {
     const response = await list();
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ data: [{ code: "de-DE" }] });
-    expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "workspace.read", {
+    expect(mocks.assertCan).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "workspace.manage", {
       type: "workspace",
       id: WORKSPACE_ID,
     });
+    expect(mocks.getWorkspaceLanguages).toHaveBeenCalledWith(WORKSPACE_ID);
+  });
+
+  test("answers 403 problem+json to a list without workspace.manage, and reads no language", async () => {
+    // `workspace.read` alone (`can` stays true) is not enough.
+    mocks.assertCan.mockRejectedValue(new AuthorizationError("Not authorized"));
+    const response = await list();
+    expect(response.statusCode).toBe(403);
+    expect(response.headers["content-type"]).toContain("application/problem+json");
+    expect(response.json()).toMatchObject({ status: 403, code: "forbidden", title: "Forbidden" });
+    expect(mocks.assertCan).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "workspace.manage", {
+      type: "workspace",
+      id: WORKSPACE_ID,
+    });
+    expect(mocks.getWorkspaceLanguages).not.toHaveBeenCalled();
   });
 
   test("creates a language: 201, Location, audit entry queued", async () => {
@@ -47,12 +62,14 @@ describe.each(variants)("languages (Fastify, %s)", (variant, path) => {
     }
   });
 
-  test("answers 401 problem+json without a session", async () => {
+  test("answers 401 problem+json to a list without a session, and reads no language", async () => {
     mocks.getSession.mockResolvedValue(null);
     const response = await list();
     expect(response.statusCode).toBe(401);
     expect(response.headers["content-type"]).toContain("application/problem+json");
     expect(response.json()).toMatchObject({ status: 401, detail: "Session required" });
+    expect(mocks.assertCan).not.toHaveBeenCalled();
+    expect(mocks.getWorkspaceLanguages).not.toHaveBeenCalled();
   });
 
   test("answers 403 when the caller lacks workspace.manage, and writes nothing", async () => {

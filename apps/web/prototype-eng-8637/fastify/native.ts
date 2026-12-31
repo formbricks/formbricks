@@ -9,7 +9,7 @@
 import { type FastifyPluginAsync } from "fastify";
 import { ZodError, type ZodType } from "zod";
 import { logger } from "@formbricks/logger";
-import { createLanguageOperation, listLanguagesOperation } from "@/app/api/internal/languages/lib/operations";
+import { createLanguageOperation } from "@/app/api/internal/languages/lib/operations";
 import { ZLanguageCreateBody, ZLanguageWorkspaceQuery } from "@/app/api/internal/languages/schemas";
 import { formatZodIssues } from "@/app/api/v3/lib/api-wrapper-input";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
@@ -17,6 +17,7 @@ import { problemBadRequest, problemUnauthorized } from "@/app/api/v3/lib/respons
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getSession } from "@/modules/auth/lib/session";
 import { enterRequestScope, flushAfter } from "../shared/request-context";
+import { listLanguagesForManager } from "./list-languages";
 import { toWebHeaders } from "./web-bridge";
 
 declare module "fastify" {
@@ -73,7 +74,7 @@ export const nativeLanguagesRoutes: FastifyPluginAsync = async (app) => {
     { schema: { querystring: ZLanguageWorkspaceQuery } },
     async (request, reply) =>
       reply.send(
-        await listLanguagesOperation({
+        await listLanguagesForManager({
           authentication: request.authentication,
           workspaceId: request.query.workspaceId,
           requestId: String(request.id),

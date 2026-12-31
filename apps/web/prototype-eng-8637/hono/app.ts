@@ -3,20 +3,32 @@
 import { Hono } from "hono";
 import { createLanguageOperation, listLanguagesOperation } from "@/app/api/internal/languages/lib/operations";
 import { ZLanguageCreateBody, ZLanguageWorkspaceQuery } from "@/app/api/internal/languages/schemas";
+import { requireActionAccess } from "@/app/api/internal/lib/action-access";
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
 import { asWebHandler } from "../shared/web-handler";
 
-/** `GET /api/internal/languages?workspaceId=`: the workspace languages. Same definition as the Next route. */
+/**
+ * `GET /api/internal/languages?workspaceId=`: the workspace languages. Unlike the Next route, listing asks
+ * for `workspace.manage`: the check runs here, before the shared operation, so a caller with only
+ * `workspace.read` gets the uniform 403 and no language is read. The operation then repeats its own
+ * `workspace.read` check, which a manager passes.
+ */
 export const listLanguages = withV3ApiWrapper({
   auth: "session",
   schemas: { query: ZLanguageWorkspaceQuery },
-  handler: async ({ authentication, parsedInput, requestId, instance }) =>
-    listLanguagesOperation({
+  handler: async ({ authentication, parsedInput, requestId, instance }) => {
+    const { workspaceId } = parsedInput.query;
+    const access = await requireActionAccess({
       authentication,
-      workspaceId: parsedInput.query.workspaceId,
+      action: "workspace.manage",
+      resource: { type: "workspace", id: workspaceId },
       requestId,
       instance,
-    }),
+    });
+    if (access instanceof Response) return access;
+
+    return listLanguagesOperation({ authentication, workspaceId, requestId, instance });
+  },
 });
 
 /** `POST /api/internal/languages?workspaceId=`: add a language to the workspace. */
