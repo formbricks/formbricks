@@ -51,7 +51,7 @@ const reference = () => {
   const components = new Set(
     lexer(page)
       .filter((token) => token.type === "html")
-      .map((token) => /^<(\w+)/.exec(token.raw.trim())?.[1])
+      .flatMap((token) => Array.from(token.raw.matchAll(/<(\w+)/g), (match) => match[1]))
   );
   const tables = [page];
   for (const [, component, path] of page.matchAll(
@@ -111,10 +111,16 @@ test("every web setting has an environment reference row or is explicitly intern
 // Include substitutions and empty pass-through keys, excluding fixed container values.
 test("Compose inputs are documented for self-hosters", () => {
   const { services } = yaml.load(readFileSync("docker/docker-compose.yml", "utf8")) as {
-    services: Record<string, { environment?: Record<string, unknown> }>;
+    services: Record<string, { environment?: Record<string, unknown> | string[] }>;
   };
   const inputs = new Set(substitutions(JSON.stringify(services)));
   for (const { environment } of Object.values(services)) {
+    if (Array.isArray(environment)) {
+      for (const entry of environment) {
+        if (!entry.includes("=")) inputs.add(entry);
+      }
+      continue;
+    }
     for (const [name, value] of Object.entries(environment ?? {})) {
       if (value === null) inputs.add(name);
     }
