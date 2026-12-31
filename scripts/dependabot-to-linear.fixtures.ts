@@ -71,6 +71,7 @@ export type Backport = {
   state: typeof OPEN;
   parent: { id: string } | null;
   trashed?: boolean;
+  archivedAt?: string | null;
 };
 
 export const ticket = (number: number, state = OPEN): Ticket => ({
@@ -108,6 +109,8 @@ export type Stub = {
 
 const backportPage = (pages: Backport[][], query: string, after: string | null, fail: boolean) => {
   if (!query.includes("includeArchived: true")) throw new Error("backport read skips archived tickets");
+  // An archived open backport is ignored: a query that stops selecting archivedAt would read it as open.
+  if (!query.includes(" archivedAt ")) throw new Error("backport read does not select archivedAt");
   if (fail) return json({ errors: [{ message: "backports boom" }] });
   const page = after ? Number(after) : 0;
   const hasNextPage = page + 1 < pages.length;

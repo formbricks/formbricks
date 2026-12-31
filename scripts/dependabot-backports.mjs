@@ -3,6 +3,7 @@
 import {
   LINEAR_TODO_STATE_ID,
   PRIORITY_BY_SEVERITY,
+  annotate,
   createIssue,
   findLabelIds,
   resolveDoneStateId,
@@ -113,11 +114,47 @@ function packageBackports(group, ctx) {
     .filter(({ covers }) => [...covers].some((number) => groupAlerts.has(number)));
 }
 
+const refs = (numbers) => numbers.map((number) => `#${number}`).join(", ");
+
+// A clean line closes an open backport only when every alert it covers was checked clean this run, in
+// any package. One that also covers an alert the run did not check (dismissed, reopened, outside the
+// gate) or one still vulnerable stays open, with a warning: closing it would drop work nobody checked.
+async function closeCleanBackports(linearKey, openFound, group, ctx) {
+  for (const { ticket, covers } of openFound) {
+    const unchecked = [...covers].filter((number) => !ctx.checkedClean.has(number));
+    if (unchecked.length > 0) {
+      annotate(
+        `${ticket.identifier} kept open: ${group.branch} is clean for ${group.pkg}, but it also covers ${refs(unchecked)}, not checked clean this run. Close it by hand if that needs no backport.`
+      );
+      continue;
+    }
+    await closeTicket(linearKey, ticket, ctx, `backport; ${group.branch} is clean`);
+    ticket.state = { name: "Done", type: "completed" };
+    ctx.counts.backportsClosed += 1;
+  }
+}
+
+// Holds each alert's ticket by the open backport that lists it, or by the first open one when none does.
+// One open backport per package and line carries the bump; if its fix misses an alert no open backport
+// lists, that alert gets its own once every open one closes.
+function holdByOpenBackports(openFound, group, ctx) {
+  const first = openFound[0].ticket;
+  const unlisted = [];
+  for (const { alert } of group.holds) {
+    const listing = openFound.find(({ covers }) => covers.has(alert.number))?.ticket;
+    if (!listing) unlisted.push(alert.number);
+    ctx.held.set(alert.number, `backport ${(listing ?? first).identifier}`);
+  }
+  if (unlisted.length > 0)
+    annotate(`${first.identifier} holds ${refs(unlisted)} too, which no open backport lists`);
+}
+
 /**
  * Brings one package's backport sub-ticket for the line in step with the branch, and records which
  * Dependabot tickets it holds open. The package's backports are found by line and parent among every
  * backport ticket (packageBackports), whatever state the parent is in:
- * - branch clean: an open sub-ticket is closed (its PR did not close it through `Fixes`);
+ * - branch clean: an open sub-ticket is closed (its PR did not close it through `Fixes`), unless it
+ *   also covers an alert this run did not check clean;
  * - branch vulnerable, sub-ticket open: the held alerts' tickets stay open;
  * - branch vulnerable, the alerts were covered by a backport a person canceled: no second one for them,
  *   and their tickets close, so a canceled backport cannot hold them open forever;
@@ -128,21 +165,16 @@ function packageBackports(group, ctx) {
 export async function syncBackport(linearKey, group, ctx) {
   const title = backportTitleFor(group.branch, group.pkg);
   const found = packageBackports(group, ctx);
-  const openOnes = found.filter(({ ticket }) => !isClosedState(ticket.state)).map(({ ticket }) => ticket);
-  const open = openOnes[0];
+  const openFound = found.filter(({ ticket }) => !isClosedState(ticket.state));
   if (group.holds.length === 0) {
-    for (const ticket of openOnes) {
-      await closeTicket(linearKey, ticket, ctx, `backport; ${group.branch} is clean`);
-      ticket.state = { name: "Done", type: "completed" };
-      ctx.counts.backportsClosed += 1;
-    }
+    await closeCleanBackports(linearKey, openFound, group, ctx);
+    return;
+  }
+  if (openFound.length > 0) {
+    holdByOpenBackports(openFound, group, ctx);
     return;
   }
   const hold = (holds, note) => holds.forEach(({ alert }) => ctx.held.set(alert.number, note));
-  if (open) {
-    hold(group.holds, `backport ${open.identifier}`);
-    return;
-  }
   // Only a cancel is a person's decision to leave the line as it is. A Done backport claimed a fix the
   // lockfile does not show, so its alerts are not covered.
   const heldAlerts = new Set(group.holds.map(({ alert }) => alert.number));
