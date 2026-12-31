@@ -111,6 +111,16 @@ Omit PostgreSQL, Valkey or authorization images only when their external replace
 | `ghcr.io/authzed/spicedb` | Operator-created SpiceDB server and migrations |
 
   </Accordion>
+  <Accordion title="Optional PostgreSQL images">
+
+Use the [helper image overrides](/self-hosting/setup/kubernetes#optional-postgresql-helpers) for the bundled database.
+
+| Image repository | Used by |
+| --- | --- |
+| `docker.io/prometheuscommunity/postgres-exporter` | PostgreSQL metrics |
+| `docker.io/library/debian` | Volume permissions or TLS certificate setup |
+
+  </Accordion>
   <Accordion title="Optional Envoy images">
 
 | Image repository | Used by |

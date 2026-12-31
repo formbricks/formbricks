@@ -164,6 +164,11 @@ consumer of the Watch API must explicitly enable that PostgreSQL setting and acc
 
 The Docker stack can optionally run Qwen through vLLM as an OpenAI-compatible `/v1` endpoint. Baseline installs are unchanged: `docker compose up -d` does not start the vLLM service and Formbricks can still run without AI.
 
+The vLLM service requires a GPU-capable Docker host with the NVIDIA Container Toolkit installed. It stores downloaded model files in the `qwen-model-cache` Docker volume and binds the OpenAI-compatible endpoint to `127.0.0.1:8000` by default for local checks.
+
+Check the [NVIDIA driver and Compose command](../docs/self-hosting/upgrade/versions/vllm.mdx) before
+starting the service. Leave `QWEN_VLLM_IMAGE` unset to follow the Compose default.
+
 To use the bundled Qwen/vLLM service, add these values to `.env`:
 
 ```bash
@@ -187,12 +192,10 @@ curl -fsS "http://127.0.0.1:${QWEN_VLLM_PORT:-8000}/health"
 If you set `QWEN_VLLM_PORT` only in `.env`, replace the port in the health check with that value or export it
 in your shell first.
 
-The vLLM service requires a GPU-capable Docker host with the NVIDIA Container Toolkit installed. It stores downloaded model files in the `qwen-model-cache` Docker volume and binds the OpenAI-compatible endpoint to `127.0.0.1:8000` by default for local checks.
-
-Use these optional overrides when needed:
+Use these optional
+overrides when needed:
 
 ```bash
-QWEN_VLLM_IMAGE=vllm/vllm-openai:v0.14.0
 QWEN_MODEL_ID=Qwen/Qwen3-14B-AWQ
 QWEN_SERVED_MODEL_NAME=qwen3-14b-awq
 QWEN_MAX_MODEL_LEN=8192
