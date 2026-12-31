@@ -4,6 +4,7 @@ import {
   ZDisplayCreateInputV2,
 } from "@/app/api/v2/client/[workspaceId]/displays/types/display";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
+import { withClientRateLimit } from "@/app/lib/api/client-rate-limit";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
 import { responses } from "@/app/lib/api/response";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
@@ -50,7 +51,7 @@ export const OPTIONS = (): Response => {
   );
 };
 
-export const POST = async (request: Request, context: Context): Promise<Response> => {
+const handlePost = async (request: Request, context: Context): Promise<Response> => {
   const params = await context.params;
   // Resolve: accepts either an environmentId (old SDK) or a workspaceId (new SDK)
   const resolved = await resolveClientApiIds(params.workspaceId);
@@ -102,3 +103,5 @@ export const POST = async (request: Request, context: Context): Promise<Response
     return response;
   }
 };
+
+export const POST = withClientRateLimit(handlePost);

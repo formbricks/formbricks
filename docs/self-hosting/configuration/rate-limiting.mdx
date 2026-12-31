@@ -49,10 +49,16 @@ configuration and the [v5 migration guide](/self-hosting/advanced/migration#v5).
 
 These limits are enforced at the gateway layer in Formbricks v5 and later. The application skips its own limiter for
 these routes only when `ENVOY_RATE_LIMITING_ENABLED=1` is set. The Helm chart sets it when `envoy.enabled` and the Envoy
-policies are on, and clears it again if the v1 management, webhook or client route or policy is turned off. Without it,
-the application applies its own limit (`api.v1`: 100 requests per minute per API key) to API-key
+policies are on, and clears it if any required route or policy is off (v1 management, webhooks, v1 or v2 client,
+or storage).
+
+When the variable is unset, the app applies its `api.v1` limit (100 requests per minute per API key) to API-key
 `/api/v1/management/*` and `/api/v1/webhooks/*` requests, its `storage.delete` limit (5 per minute per API key) to
-API-key `DELETE /storage/...` requests, and its client limits to the v1 client routes.
+API-key `DELETE /storage/...` requests, and its client limits to the v1 and v2 client routes in the table.
+
+Starting in 6.4, creating a response or display through the v2 client API counts toward the same `api.client`
+limit as v1 when the app handles rate limiting. The limit is 100 requests per minute per IP across those
+routes. Respondents behind one public IP share that allowance.
 
 Envoy identifies the API key by the `x-api-key` header. A key sent as `Authorization: Bearer` reaches no Envoy counter,
 so the application applies the same per-key limits to it even when `ENVOY_RATE_LIMITING_ENABLED=1` is set.
@@ -99,7 +105,7 @@ These are the limits that still run inside the Formbricks application server:
 | `api.v2`                      | 100 requests | 1 minute   | API key ID                    | Authenticated v2 API wrapper outside the Envoy-managed `/api/v2/client/*` subset. Invalid requests count toward the limit. Once the key reaches the limit, the wrapper returns `429` before reading the body or validating parameters. |
 | `api.v3`                      | 100 requests | 1 minute   | API key ID or user ID | `/api/v3` routes, including those the dashboard calls, and the Feedback Records gateway (`/api/v3/feedbackRecords`, `/v1/feedback-records`)                                                |
 | `api.internal` | 600 requests | 1 minute | Session user ID | The dashboard's `/api/internal` routes; writes also count against `actions.stateMutation` |
-| `api.client`                  | 100 requests | 1 minute   | IP hash                       | Uncovered client routes such as `GET /api/v1/client/og`, `GET /api/v2/client/[workspaceId]/environment`, `POST /api/v2/client/[workspaceId]/survey-continuations`, `POST /api/v2/client/[workspaceId]/survey-restarts`, and `POST /api/v2/client/[workspaceId]/user` |
+| `api.client`                  | 100 requests | 1 minute   | IP hash                       | Client routes without gateway coverage, including v1 and v2 response and display creation, `GET /api/v2/client/[workspaceId]/environment`, `POST /api/v2/client/[workspaceId]/survey-continuations`, `POST /api/v2/client/[workspaceId]/survey-restarts`, and `POST /api/v2/client/[workspaceId]/user` |
 | `api.clientCreativeEvents`    | 600 requests | 1 minute   | IP hash                       | `POST /api/v2/client/[workspaceId]/creatives/events`, the SDK's creative Impressions and Clicks; a request over the limit still gets 204, uncounted |
 | `api.v3WorkflowWebhookToken`  | 100 requests | 1 minute   | Workflow ID and token hash prefix | Calls to one workflow's [Webhook Secret URL](/workflows/webhook-trigger), checked before the database is read. Each wrong token counts on its own, so it cannot use up the real caller's limit |
 | `api.v3WorkflowWebhook`       | 100 requests | 1 minute   | Workflow ID                   | Calls to one workflow's [Webhook Secret URL](/workflows/webhook-trigger) whose token matched                                                             |
@@ -223,13 +229,14 @@ protect a person's inbox.
 
 The current Envoy policy set explicitly excludes these routes:
 
-- `GET /api/v1/client/og` (still covered by the app-level `api.client` limiter)
+- `GET /api/v1/client/og` (not rate-limited)
 - `GET /api/v2/health` (not rate-limited)
 - `OPTIONS` requests (not rate-limited)
 
 ## 429 Response Shape
 
-Application-generated v1 `429`s return:
+For v1 requests and v2 client requests, the app returns the following body with a `429`. When the reset time is
+known, the `Retry-After` header gives the wait in seconds.
 
 ```json
 {
@@ -239,7 +246,7 @@ Application-generated v1 `429`s return:
 }
 ```
 
-Application-generated v2/v3 `429`s return:
+The authenticated v2 API returns the following body with a `429`.
 
 ```json
 {
@@ -250,8 +257,8 @@ Application-generated v2/v3 `429`s return:
 }
 ```
 
-Feedback Records gateway refusals are `text/plain`; a rate-limit `429` from that path has the body
-`Too Many Requests` and includes `Retry-After` when the limiter can estimate the wait.
+The v3 API returns `application/problem+json`. The Feedback Records gateway returns `Too Many Requests` as
+`text/plain` and includes `Retry-After` when the limiter can estimate the wait.
 
 Envoy-generated `429`s are gateway responses and should include an `x-envoy-ratelimited` header. Their exact body
 shape is not the same stability contract as the in-app JSON responses above.

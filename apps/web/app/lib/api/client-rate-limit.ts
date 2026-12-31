@@ -9,6 +9,9 @@ import {
   type TEnvoyRateLimitAuthType,
   isRouteRateLimitedByEnvoy,
 } from "@/modules/core/rate-limit/envoy-rate-limit-coverage";
+import { applyIPRateLimit } from "@/modules/core/rate-limit/helpers";
+import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import type { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 
 export const isRequestRateLimitedByEnvoy = (
   request: NextRequest,
@@ -54,3 +57,23 @@ export const getRateLimitErrorResponse = ({
   });
   return response;
 };
+
+export const checkClientRateLimit = async (
+  request: NextRequest,
+  config: TRateLimitConfig = rateLimitConfigs.api.client
+): Promise<Response | null> => {
+  if (isRequestRateLimitedByEnvoy(request, "none")) return null;
+
+  try {
+    await applyIPRateLimit(config);
+    return null;
+  } catch (error) {
+    return getRateLimitErrorResponse({ request, error });
+  }
+};
+
+/** For public handlers that already handle their own errors and logging. */
+export const withClientRateLimit =
+  <TContext>(handler: (request: NextRequest, context: TContext) => Promise<Response>) =>
+  async (request: NextRequest, context: TContext): Promise<Response> =>
+    (await checkClientRateLimit(request)) ?? handler(request, context);

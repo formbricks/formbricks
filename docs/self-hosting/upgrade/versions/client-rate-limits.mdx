@@ -1,0 +1,19 @@
+---
+title: "6.4: Rate limits on v2 response and display creation"
+description: "How the shared client IP limit affects self-hosted instances without a gateway."
+icon: "timer"
+---
+
+In 6.4, self-hosted instances without a rate-limiting gateway start counting two more requests toward
+the existing client API limit of **100 requests per minute per IP**.
+
+- `POST /api/v2/client/[workspaceId]/responses`
+- `POST /api/v2/client/[workspaceId]/displays`
+
+These requests share the limit with v1 client requests. Respondents who share a public IP, for example
+at a school or office, can reach it together. Once they do, the app returns `429 Too Many Requests`
+until the next minute. Clients should wait for the number of seconds in `Retry-After` before retrying.
+
+Leave `ENVOY_RATE_LIMITING_ENABLED` unset unless your gateway enforces the
+[Envoy-managed limits](/self-hosting/configuration/rate-limiting#envoy-managed-limits).
+With `ENVOY_RATE_LIMITING_ENABLED=1`, the gateway continues to limit these requests and the app skips its counter.

@@ -230,8 +230,8 @@ Without `ENVOY_RATE_LIMITING_ENABLED=1`, the app enforces the rate limits itself
 - The v2 routes that reuse the v1 handlers (`environment`, `storage`, `user`, `responses/[responseId]`)
   and `/api/v1/client/*` allow 100 requests per minute per IP, and uploads 5 per minute. These had no
   limit on installs without an edge gateway since 5.x.
-- The v2 client `responses` and `displays` handlers run their own code, not the v1 handlers. Without a
-  gateway they stay unlimited, as before.
+- In 6.3, v2 client requests to create responses and displays still need a gateway for rate limiting.
+  [The app starts limiting them in 6.4](/self-hosting/upgrade/versions/client-rate-limits).
 
 If your gateway already limits these routes, set `ENVOY_RATE_LIMITING_ENABLED=1` so the app leaves them to
 it. Otherwise, expect `429` once a shared address — an office or a school behind one NAT — crosses the
