@@ -11,7 +11,7 @@ export const optionItemValue = (value: string) => `option:${value}`;
  * earlier that the search did not return, so each can still be unticked; those are never highlighted, or
  * Enter would untick one. The highlight takes the search's own results that can be picked, and none while
  * the list still holds an earlier search's results (`fresh` false), which may not match what was typed.
- * `exact` is the candidate the typed `needle` names: by its value or by the label shown for it, the same
+ * `exact` is the candidate the typed `needle` names: by its value, else by the label shown for it, the same
  * case first, then any case (the search ignores case too).
  */
 export const pickerRows = ({
@@ -37,15 +37,14 @@ export const pickerRows = ({
         .map((value) => ({ value, label: labelOf(value) }))
     : [];
   const pickable = fresh ? listed.filter((option) => !isUnavailable(option.value)) : [];
-  const folded = needle.toLocaleLowerCase();
+  const folded = needle.toLowerCase();
   const named =
     needle === ""
       ? undefined
-      : (pickable.find((option) => option.value === needle || option.label === needle) ??
-        pickable.find(
-          (option) =>
-            option.value.toLocaleLowerCase() === folded || option.label.toLocaleLowerCase() === folded
-        ));
+      : (pickable.find((option) => option.value === needle) ??
+        pickable.find((option) => option.label === needle) ??
+        pickable.find((option) => option.value.toLowerCase() === folded) ??
+        pickable.find((option) => option.label.toLowerCase() === folded));
   return {
     shown: [...tickedUnlisted, ...listed],
     candidates: pickable.map((option) => optionItemValue(option.value)),
@@ -92,8 +91,9 @@ export const highlightableItems = ({
 
 /**
  * The value picker's highlighted item, as a cmdk item value. After a keystroke the highlight moves to the
- * listed option the typed text names (`exact`), so Enter never swaps it for a longer value sorted first;
- * else to the typed item where typed text `leads` the list (a partial-match rule), else to the first listed option,
+ * typed item where typed text `leads` the list (a partial-match rule) and is offered, so Enter takes what was
+ * typed (no listed value equals it, and the rule compares case); else to the listed option the typed text
+ * names (`exact`), so Enter never swaps it for a longer value sorted first; else to the first listed option,
  * else to the typed item; cmdk keeps the old one otherwise, so Enter would take a value from before the
  * search, or nothing. The arrow keys and the pointer win until the next keystroke, while the row they
  * moved to is still `rendered` (a row that can be highlighted, ticked-but-unlisted ones included).
@@ -115,8 +115,8 @@ export const highlightedItem = ({
   rendered: readonly string[];
 }>): string => {
   if (moved.needle === needle && rendered.includes(moved.value)) return moved.value;
-  if (exact !== undefined) return exact;
   if (typed.leads && typed.offered) return typed.item;
+  if (exact !== undefined) return exact;
   return options[0] ?? (typed.offered ? typed.item : "");
 };
 

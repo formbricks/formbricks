@@ -27,7 +27,7 @@ describe("highlightedItem", () => {
     );
   });
 
-  test("the listed option the typed text names is highlighted, on any rule, unless the user moved", () => {
+  test("the listed option the typed text names is highlighted, unless offered typed text leads or the user moved", () => {
     const listed = ["option:email", "option:mail"];
     for (const leads of [true, false]) {
       expect(
@@ -41,6 +41,16 @@ describe("highlightedItem", () => {
         })
       ).toBe("option:mail");
     }
+    expect(
+      highlightedItem({
+        moved: untouched,
+        needle: "email",
+        typed: { item: "typed:email", leads: true, offered: true },
+        exact: "option:Email",
+        options: ["option:Email"],
+        rendered: ["typed:email", "option:Email"],
+      })
+    ).toBe("typed:email");
     expect(
       highlightedItem({
         moved: { value: "option:email", needle: "mail" },
@@ -222,7 +232,12 @@ describe("pickerRows", () => {
     ];
     expect(pickerRows({ ...base, listed: cased, needle: "Mail" }).exact).toBe("option:b");
     expect(pickerRows({ ...base, needle: "sign" }).exact).toBeUndefined();
-    expect(pickerRows({ ...base, needle: "" }).exact).toBeUndefined();
+    expect(pickerRows({ ...base, listed: [{ value: "x", label: "" }], needle: "" }).exact).toBeUndefined();
+    const valueFirst = [
+      { value: "a", label: "pricing" },
+      { value: "pricing", label: "Pricing page" },
+    ];
+    expect(pickerRows({ ...base, listed: valueFirst, needle: "pricing" }).exact).toBe("option:pricing");
   });
 
   test("an option that cannot be highlighted is never the one the typed text names", () => {
