@@ -1,4 +1,3 @@
-import Papa from "papaparse";
 import { describe, expect, test } from "vitest";
 import { MEMBER_ATTRIBUTE_MAX_BULK_ROWS } from "@/modules/ee/member-attributes/lib/limits";
 import { parseRoleCell } from "./bulk-invite-roles";
@@ -10,6 +9,7 @@ import {
   splitAttributeCell,
   toBulkAttributeRows,
 } from "./member-csv-import";
+import { parseMemberCsv } from "./parse-member-csv";
 
 const attributeKeys = [
   { key: "country", label: "Country" },
@@ -239,10 +239,11 @@ describe("member list download → CSV → import", () => {
     // A spreadsheet sees no formula: every protected cell starts with an apostrophe.
     expect(csv).not.toMatch(/(^|,)"[=+\-@]/m);
 
-    const parsed = Papa.parse<Record<string, string>>(csv, { header: true, skipEmptyLines: true });
+    const parsed = parseMemberCsv(csv);
+    if (!parsed.ok) throw new Error("The exported CSV did not parse");
     const plan = planMemberCsvImport({
-      headers: parsed.meta.fields ?? [],
-      rows: parsed.data,
+      headers: parsed.headers,
+      rows: parsed.rows,
       attributeKeys: keys,
       existingEmails: ["anna@example.com"],
     });

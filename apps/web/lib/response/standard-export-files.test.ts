@@ -23,7 +23,7 @@ async function* brokenBatches() {
 describe("standardCsvStream", () => {
   test("is byte for byte what the in-memory converter wrote", async () => {
     const stream = (await standardFile("csv", headers, rows, 2)).toString("utf8");
-    expect(stream).toBe(await convertToCsv(headers, rows));
+    expect(stream).toBe(convertToCsv(headers, rows));
   });
 
   test("the batch size does not change a byte", async () => {

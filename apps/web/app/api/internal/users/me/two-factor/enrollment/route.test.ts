@@ -11,9 +11,17 @@ import {
 } from "../__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
 import { describe, expect, test } from "vitest";
+import { decodeQrDataUrl } from "../lib/__fixtures__/decode-qr";
 
 /** `POST /api/internal/users/me/two-factor/enrollment`. */
 describe("POST /api/internal/users/me/two-factor/enrollment", () => {
+  test("the QR code decodes to the same otpauth:// URI", async () => {
+    const response = await enroll({ password: "Correct-horse-1" });
+
+    const { data } = await response.json();
+    expect(await decodeQrDataUrl(data.qrCodeDataUrl)).toBe(TOTP_URI);
+  });
+
   test("starts a setup and answers 201 with the URI, a QR code and the key, but no backup codes", async () => {
     const response = await enroll({ password: "Correct-horse-1" });
 
@@ -22,7 +30,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
     const { data } = await response.json();
     expect(data).toEqual({
       totpUri: TOTP_URI,
-      qrCodeDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
+      qrCodeDataUrl: expect.stringMatching(/^data:image\/svg\+xml;base64,/),
       secret: "JBSWY3DPEHPK3PXP",
     });
     expect(mocks.enableTwoFactor).toHaveBeenCalledWith({

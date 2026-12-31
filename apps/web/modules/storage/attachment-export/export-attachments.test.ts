@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { logger } from "@formbricks/logger";
 import { StorageErrorCode } from "@formbricks/storage";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { readZip } from "@/lib/analysis-export/__fixtures__/read-zip";
 import type { TAttachmentEntry } from "@/modules/storage/lib/collect-response-attachments";
 import { getFileStreamForDownload } from "@/modules/storage/service";
 import { MAX_ATTACHMENT_BYTES } from "./constants";
@@ -15,7 +17,7 @@ import { buildAttachmentManifestCsv } from "./manifest";
 vi.mock("server-only", () => ({}));
 
 vi.mock("@formbricks/logger", () => ({
-  logger: { warn: vi.fn(), error: vi.fn() },
+  logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() },
 }));
 
 vi.mock("@/modules/storage/service", () => ({
@@ -26,7 +28,7 @@ vi.mock("@/modules/storage/service", () => ({
 // rendered CSV through the archive's bytes would only work while entries are stored uncompressed;
 // manifest.test.ts covers the rendering itself.
 vi.mock("./manifest", () => ({
-  buildAttachmentManifestCsv: vi.fn(() => Promise.resolve("manifest-csv")),
+  buildAttachmentManifestCsv: vi.fn(() => "manifest-csv"),
 }));
 
 const mockedGetFileStream = vi.mocked(getFileStreamForDownload);
@@ -86,14 +88,14 @@ describe("writeAttachmentArchive", () => {
 
   /** Writes the archive while draining it, as the upload does, and returns the writer's summary. */
   const writeAndDrain = async (entries: TAttachmentEntry[]) => {
-    const { archive, activeSource } = createAttachmentArchive();
+    const archive = createAttachmentArchive();
     const chunks: Buffer[] = [];
-    archive.on("data", (chunk: Buffer) => chunks.push(chunk));
-    // Listened for before writing: the archive can end before `finalize()` resolves.
-    const ended = new Promise((resolve) => archive.once("end", resolve));
-    const summary = await writeAttachmentArchive(entries, archive, activeSource);
+    archive.stream.on("data", (chunk: Buffer) => chunks.push(chunk));
+    // Listened for before writing: the archive can end before `finish()` resolves.
+    const ended = new Promise((resolve) => archive.stream.once("end", resolve));
+    const summary = await writeAttachmentArchive(entries, archive);
     await ended;
-    return { summary, size: archive.pointer(), bytes: Buffer.concat(chunks) };
+    return { summary, size: archive.bytesWritten(), bytes: Buffer.concat(chunks) };
   };
 
   test("reports what the archive holds", async () => {
@@ -161,6 +163,62 @@ describe("streamAttachmentsAsZip", () => {
     expect(manifestRows()).toEqual([
       expect.objectContaining({ responseId: "res-1", status: "ok", bytes: "photo-bytes".length }),
     ]);
+  });
+
+  test("reads back as a zip: each file's bytes at its path, then the manifest", async () => {
+    mockedGetFileStream
+      .mockResolvedValueOnce(streamOf("photo-bytes"))
+      .mockResolvedValueOnce(streamOf("Grüße aus Köln"));
+    const second = "2026-09-01T10-00-00_res-2/2_Foto hochladen/Straße ü.jpg";
+
+    const response = streamAttachmentsAsZip({
+      entries: [okEntry(), okEntry({ zipPath: second, responseId: "res-2" })],
+      survey,
+      now: NOW,
+    });
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const entries = readZip(bytes);
+
+    // Zip64 on every entry and at the end, as archiver wrote it, so the archive may pass 4 GiB.
+    const central = bytes.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    expect(bytes.readUInt16LE(central + 6)).toBe(45);
+    expect(bytes.includes(Buffer.from([0x50, 0x4b, 0x06, 0x06]))).toBe(true);
+    expect(entries.map((entry) => entry.name)).toEqual([
+      "2026-09-01T10-00-00_res-1/2_Upload a photo/photo.jpg",
+      second,
+      "manifest.csv",
+    ]);
+    expect(entries.map((entry) => entry.data.toString("utf8"))).toEqual([
+      "photo-bytes",
+      "Grüße aus Köln",
+      "manifest-csv",
+    ]);
+  });
+
+  test("reads back as a zip when truncated: the files that fit, the note, then the manifest", async () => {
+    const half = Math.floor(MAX_ATTACHMENT_BYTES / 2) + 1;
+    mockedGetFileStream.mockResolvedValue({
+      ok: true,
+      data: { body: streamOf("first").data.body, contentType: "image/jpeg", contentLength: half },
+    } as never);
+
+    const entries = readZip(
+      Buffer.from(
+        await streamAttachmentsAsZip({
+          entries: [okEntry(), okEntry({ zipPath: "res-2/photo.jpg", responseId: "res-2" })],
+          survey,
+          now: NOW,
+        }).arrayBuffer()
+      )
+    );
+
+    expect(entries.map((entry) => entry.name)).toEqual([
+      "2026-09-01T10-00-00_res-1/2_Upload a photo/photo.jpg",
+      "_TRUNCATED.txt",
+      "manifest.csv",
+    ]);
+    expect(entries[0].data.toString("utf8")).toBe("first");
+    expect(entries[1].data.toString("utf8")).toContain("truncated after 1 files");
   });
 
   test("asks storage for the decoded file name under the URL's storage id", async () => {
@@ -280,6 +338,38 @@ describe("streamAttachmentsAsZip", () => {
       expect.objectContaining({ responseId: "res-1", status: "skipped_export_truncated" }),
       expect.objectContaining({ responseId: "res-2", status: "skipped_foreign_workspace" }),
     ]);
+  });
+
+  test("a client that cancels the download stops the storage body and is logged as routine", async () => {
+    const cancelled = vi.fn();
+    mockedGetFileStream.mockResolvedValueOnce({
+      ok: true as const,
+      data: {
+        // Never closes on its own: a large object still downloading.
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(1024));
+          },
+          cancel: cancelled,
+        }),
+        contentType: "image/jpeg",
+        contentLength: 10_000_000,
+      },
+    });
+
+    const response = streamAttachmentsAsZip({ entries: [okEntry()], survey, now: NOW });
+    const reader = response.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+
+    await vi.waitFor(() => expect(cancelled).toHaveBeenCalled());
+    await vi.waitFor(() =>
+      expect(logger.info).toHaveBeenCalledWith(
+        { surveyId: survey.id },
+        "Attachment export cancelled by the client"
+      )
+    );
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   test("cancels the storage body it refuses, instead of leaving the connection open", async () => {

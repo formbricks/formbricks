@@ -106,10 +106,10 @@ describe("Signature in CSV and Excel exports", () => {
     expect(rows[2]["2. Sign here"]).toBe("");
   });
 
-  test("CSV carries the URL in the Signature column", async () => {
+  test("CSV carries the URL in the Signature column", () => {
     const { rows, headers } = buildExport();
 
-    const csv = await convertToCsv(headers, rows);
+    const csv = convertToCsv(headers, rows);
 
     const [headerLine, firstRow] = csv.split("\n");
     expect(headerLine).toContain('"2. Sign here"');

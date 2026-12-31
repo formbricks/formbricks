@@ -1,5 +1,4 @@
 import "server-only";
-import { PassThrough } from "node:stream";
 import { prisma } from "@formbricks/database";
 import { type JobHandler, type TAttachmentExportJobData } from "@formbricks/jobs";
 import { logger } from "@formbricks/logger";
@@ -64,12 +63,11 @@ const buildArchiveAndUpload = async ({
     controller.abort();
   }, ATTACHMENT_EXPORT_MAX_BUILD_MS);
 
-  const { archive, activeSource, destroyActiveSource } = createAttachmentArchive();
+  const archive = createAttachmentArchive();
 
-  // archiver's stream comes from `readable-stream`, not `node:stream`, and the SDK's upload rejects any
-  // body that is not a Node `Readable` ("Body Data is unsupported format"). A PassThrough adapts it and
-  // keeps backpressure: the upload reads at its own pace and the archive waits.
-  const body = archive.pipe(new PassThrough());
+  // A Node `Readable`, which the SDK's upload requires ("Body Data is unsupported format" otherwise). It
+  // pulls: the upload reads at its own pace and the archive waits.
+  const body = archive.stream;
 
   // A failed upload stops reading the archive, which would leave the writer waiting on an entry forever,
   // so either side failing aborts both.
@@ -94,15 +92,14 @@ const buildArchiveAndUpload = async ({
   aborted.catch(() => undefined);
 
   try {
-    const summary = await Promise.race([writeAttachmentArchive(entries, archive, activeSource), aborted]);
+    const summary = await Promise.race([writeAttachmentArchive(entries, archive), aborted]);
     const upload = await uploaded;
     if (!upload.ok) {
       throw new AttachmentExportBuildError(timedOut ? "build_timeout" : "storage_upload_failed", true);
     }
-    return { ...summary, archiveBytes: archive.pointer() };
+    return { ...summary, archiveBytes: archive.bytesWritten() };
   } catch (error) {
-    destroyActiveSource();
-    archive.abort();
+    archive.abort(error);
     controller.abort();
     // Wait for the upload to wind down, so its multipart upload is aborted before the job moves on.
     await uploaded;

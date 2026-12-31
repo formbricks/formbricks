@@ -26,7 +26,7 @@ export const MANIFEST_FIELDS = [
   "status",
 ] as const;
 
-export const buildAttachmentManifestCsv = async (entries: TAttachmentEntry[]): Promise<string> =>
+export const buildAttachmentManifestCsv = (entries: TAttachmentEntry[]): string =>
   convertToCsv(
     [...MANIFEST_FIELDS],
     entries.map((entry) => ({

@@ -50,7 +50,7 @@ describe("turning 2FA on and off through the routes", () => {
       cookie,
     });
     expect(enrolled.status).toBe(201);
-    expect(enrolled.body.data.qrCodeDataUrl).toMatch(/^data:image\/png;base64,/);
+    expect(enrolled.body.data.qrCodeDataUrl).toMatch(/^data:image\/svg\+xml;base64,/);
     // Starting a setup changes nothing for sign-in: no mail, nobody signed out.
     expect(twoFactorMails()).toEqual([]);
     expect(await sessionTokens(owner.userId)).toHaveLength(2);

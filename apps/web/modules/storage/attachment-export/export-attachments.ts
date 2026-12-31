@@ -1,11 +1,11 @@
 import "server-only";
-import { type Archiver, type ArchiverError, ZipArchive } from "archiver";
 import { Readable } from "node:stream";
 import { logger } from "@formbricks/logger";
 import { StorageErrorCode } from "@formbricks/storage";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { buildAttachmentContentDisposition } from "@/lib/utils/content-disposition";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { type TZipWriter, ZipArchiveClosedError, createZipWriter } from "@/lib/utils/zip-writer";
 import { type TAttachmentEntry } from "@/modules/storage/lib/collect-response-attachments";
 import { getFileStreamForDownload } from "@/modules/storage/service";
 import { MAX_ATTACHMENT_BYTES } from "./constants";
@@ -36,53 +36,6 @@ export const buildAttachmentArchiveFileName = (survey: TSurvey, now: Date): stri
 export const buildAttachmentArchiveContentDisposition = (fileName: string): string =>
   buildAttachmentContentDisposition(fileName);
 
-/**
- * Holds the storage stream currently being consumed.
- *
- * `archive.abort()` is documented not to drain appended sources, and `Readable.toWeb` cancelling the
- * archive does not reach through it either — so a client that cancels a multi-gigabyte download would
- * leave the in-flight S3 stream open. Whoever tears the archive down destroys this instead.
- */
-export interface ActiveSource {
-  stream: Readable | null;
-}
-
-/**
- * Appends one entry and resolves when archiver has consumed it.
- *
- * Sequential on purpose: `archive.append` queues internally, so appending every entry up front would
- * open one S3 stream per file — thousands of them — and hold them all open while the archive drains.
- */
-const appendEntry = (
-  archive: Archiver,
-  body: ReadableStream<Uint8Array>,
-  zipPath: string,
-  activeSource: ActiveSource
-): Promise<void> =>
-  new Promise((resolve, reject) => {
-    const source = Readable.fromWeb(body as Parameters<typeof Readable.fromWeb>[0]);
-    activeSource.stream = source;
-
-    const cleanup = () => {
-      archive.off("entry", onEntry);
-      archive.off("error", onError);
-      activeSource.stream = null;
-    };
-    const onEntry = () => {
-      cleanup();
-      resolve();
-    };
-    const onError = (error: Error) => {
-      cleanup();
-      source.destroy();
-      reject(error);
-    };
-
-    archive.on("entry", onEntry);
-    archive.on("error", onError);
-    archive.append(source, { name: zipPath });
-  });
-
 /** Discards a storage body the archive will not read, so the S3 connection is not left open. */
 const discardBody = (body: ReadableStream<Uint8Array>): void => {
   void body.cancel().catch((error: unknown) => {
@@ -107,7 +60,7 @@ const buildTruncationNote = (fileCount: number): string =>
 export interface AttachmentArchiveSummary {
   /** Attachments written into the archive. */
   appendedFiles: number;
-  /** Their combined size, as storage reported it. Not the archive's size: see `archive.pointer()`. */
+  /** Their combined size, as storage reported it. Not the archive's size: see `bytesWritten()`. */
   attachmentBytes: number;
   /** The byte ceiling stopped the archive early; `_TRUNCATED.txt` and the manifest say so. */
   truncated: boolean;
@@ -119,8 +72,7 @@ export interface AttachmentArchiveSummary {
  */
 export const writeAttachmentArchive = async (
   entries: TAttachmentEntry[],
-  archive: Archiver,
-  activeSource: ActiveSource
+  archive: TZipWriter
 ): Promise<AttachmentArchiveSummary> => {
   // Mirrors the collector's report, with a row's status overwritten when storage cannot produce the
   // object and each row's size filled in as storage reports it. It stays a full mirror even after a
@@ -165,7 +117,11 @@ export const writeAttachmentArchive = async (
       break;
     }
 
-    await appendEntry(archive, streamResult.data.body, entry.zipPath, activeSource);
+    // One at a time: the next storage stream is opened only once this one is in the archive.
+    await archive.add(
+      entry.zipPath,
+      Readable.fromWeb(streamResult.data.body as Parameters<typeof Readable.fromWeb>[0])
+    );
 
     totalBytes += streamResult.data.contentLength;
     appendedFiles++;
@@ -181,48 +137,22 @@ export const writeAttachmentArchive = async (
         dropped.status === "ok" ? { ...dropped, status: "skipped_export_truncated" } : dropped
       );
     }
-    archive.append(buildTruncationNote(appendedFiles), { name: TRUNCATION_NOTE_PATH });
+    await archive.add(TRUNCATION_NOTE_PATH, buildTruncationNote(appendedFiles));
   }
 
-  archive.append(await buildAttachmentManifestCsv(manifestRows), { name: MANIFEST_PATH });
+  await archive.add(MANIFEST_PATH, buildAttachmentManifestCsv(manifestRows));
 
-  await archive.finalize();
+  await archive.finish();
 
   return { appendedFiles, attachmentBytes: totalBytes, truncated: truncatedFrom !== null };
 };
 
-export interface AttachmentArchive {
-  archive: Archiver;
-  activeSource: ActiveSource;
-  /** Tears down the storage stream being read, which closing the archive does not reach. */
-  destroyActiveSource: () => void;
-}
-
-/** A ZIP archive configured for attachments, with its in-flight storage stream wired for teardown. */
-export const createAttachmentArchive = (): AttachmentArchive => {
-  // level 0: photos and PDFs — what a file-upload element collects — do not compress, so deflating them
-  // would burn CPU for nothing. zip64 because the archive can exceed 4 GB.
-  // archiver 8 dropped the `archiver("zip", …)` factory in favour of the format classes.
-  const archive = new ZipArchive({ zlib: { level: 0 }, forceZip64: true });
-  const activeSource: ActiveSource = { stream: null };
-
-  const destroyActiveSource = () => {
-    const source = activeSource.stream;
-    activeSource.stream = null;
-    source?.destroy();
-  };
-
-  archive.on("warning", (warning: ArchiverError) => {
-    logger.warn({ warning: loggableError(warning) }, "Attachment export: archiver warning");
-  });
-
-  // A cancelled consumer closes the archive without draining what was appended to it, so the storage
-  // stream in flight has to be torn down here.
-  archive.on("close", destroyActiveSource);
-  archive.on("error", destroyActiveSource);
-
-  return { archive, activeSource, destroyActiveSource };
-};
+/**
+ * A ZIP writer configured for attachments. Level 0 stores each file as is: photos and PDFs, what a
+ * file-upload element collects, do not compress, so deflating them would burn CPU for nothing. Zip64
+ * because the archive can pass 4 GB. Closing or aborting it stops the storage stream being read.
+ */
+export const createAttachmentArchive = (): TZipWriter => createZipWriter({ level: 0, zip64: true });
 
 export const streamAttachmentsAsZip = ({
   entries,
@@ -233,16 +163,21 @@ export const streamAttachmentsAsZip = ({
   survey: TSurvey;
   now: Date;
 }): Response => {
-  const { archive, activeSource, destroyActiveSource } = createAttachmentArchive();
+  const archive = createAttachmentArchive();
 
   // Not awaited: the Response must be returned before the archive drains, or no bytes ever flow.
-  void writeAttachmentArchive(entries, archive, activeSource).catch((error: unknown) => {
-    logger.error({ err: loggableError(error), surveyId: survey.id }, "Attachment export failed mid-stream");
-    destroyActiveSource();
-    archive.abort();
+  void writeAttachmentArchive(entries, archive).catch((error: unknown) => {
+    if (error instanceof ZipArchiveClosedError) {
+      // The client cancelled the download: routine, not a server fault.
+      logger.info({ surveyId: survey.id }, "Attachment export cancelled by the client");
+    } else {
+      logger.error({ err: loggableError(error), surveyId: survey.id }, "Attachment export failed mid-stream");
+    }
+    // The download fails rather than ending as a truncated zip.
+    archive.abort(error);
   });
 
-  return new Response(Readable.toWeb(archive) as ReadableStream<Uint8Array>, {
+  return new Response(Readable.toWeb(archive.stream) as ReadableStream<Uint8Array>, {
     status: 200,
     headers: {
       "Content-Type": "application/zip",

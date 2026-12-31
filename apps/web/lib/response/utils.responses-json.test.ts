@@ -248,7 +248,7 @@ describe("Response Utils", () => {
       expect(result[0]["__proto__"]).toBe("kept");
 
       const headers = ["Response ID", "__proto__"];
-      const csv = await convertToCsv(headers, result);
+      const csv = convertToCsv(headers, result);
       expect(csv).toContain("kept");
       expect(csv).not.toContain("{}");
 

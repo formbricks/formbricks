@@ -2,7 +2,6 @@ import "server-only";
 import { BASE_ERROR_CODES } from "@better-auth/core/error";
 import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
-import qrcode from "qrcode";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
@@ -21,6 +20,7 @@ import { TWO_FACTOR_UNREADABLE_CODE } from "@/modules/auth/lib/two-factor-error-
 import type { TTwoFactorConfirmationBody, TTwoFactorEnrollmentBody } from "../schemas";
 import { serializeTwoFactorConfirmation, serializeTwoFactorEnrollment } from "../serializers";
 import { withTwoFactorOperationLock } from "./operation-lock";
+import { toQrCodeSvgDataUrl } from "./qr-code";
 import { alreadyEnabled, lockedOut, sessionGone, setupNotStarted, unreadable, wrongField } from "./responses";
 import { readSessionTokenToKeep, withSetCookies } from "./session-cookies";
 import { afterTwoFactorChange, signOutOtherSessions } from "./side-effects";
@@ -105,7 +105,7 @@ async function startEnrollment({
   return successResponse(
     serializeTwoFactorEnrollment({
       totpUri,
-      qrCodeDataUrl: await qrcode.toDataURL(totpUri),
+      qrCodeDataUrl: toQrCodeSvgDataUrl(totpUri),
       secret: manualEntryKeyOf(totpUri),
     }),
     { requestId: context.requestId, status: 201 }

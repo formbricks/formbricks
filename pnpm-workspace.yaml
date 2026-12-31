@@ -238,8 +238,7 @@ overrides:
   # Webpack / linting / schema validation chains.
   # GHSA-7r86-cg39-jmmj + GHSA-23c5-xmqv-rm74: 10.0.0–10.2.2 vulnerable, patched in 10.2.3. load-bearing: @microsoft/api-extractor pins 10.2.1.
   # GHSA-g3hv-75wg-m249 (ENG-6986): 7.0.0-11.0.0 also vulnerable, patched in 11.0.1, so this moves to 11.0.8 (11.0.9 is still inside the release cooldown)
-  # (same `minimatch`/`Minimatch` exports and engines as 10). load-bearing: archiver>readdir-glob@3 (runtime,
-  # apps/web, ^10.0.0) and eslint-plugin-sonarjs (dev).
+  # (same `minimatch`/`Minimatch` exports and engines as 10). load-bearing: eslint-plugin-sonarjs (dev).
   # ENG-7824 / GHSA-3924-r96c-gp9w (Dependabot #1050): a `__proto__` key in minimatch's options poisons the shared
   # matcher cache for every later caller of the same pattern; covers 11.0.6-11.0.9 (11.0.8 included) and is patched
   # in 11.0.10, the lowest version that closes it and every advisory above (raises the pin from 11.0.8).
