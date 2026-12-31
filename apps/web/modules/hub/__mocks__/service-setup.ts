@@ -12,6 +12,7 @@ const { mockFailFastFetch } = vi.hoisted(() => ({ mockFailFastFetch: vi.fn() }))
 
 vi.mock("@formbricks/hub", () => ({
   createHubFetch: vi.fn(() => mockFailFastFetch),
+  batchDeleteFeedbackRecords: vi.fn(),
   countFeedbackRecords: vi.fn(),
   countTaxonomyNodeRecords: vi.fn(),
   createFeedbackRecord: vi.fn(),

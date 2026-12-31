@@ -23,8 +23,8 @@ export const DELETE = withV3ApiWrapper({
   schemas: { params: ZFeedbackRecordParams, query: ZFeedbackRecordWorkspaceQuery },
   action: "deleted",
   targetType: "feedbackRecord",
-  // Its own bucket rather than the shared one: the records table deletes a selection one record at a
-  // time, so a bulk delete would otherwise drain every other route's budget for this user.
+  // Record deletion has its own per-user budget, shared with the batch-delete route, so deliberate
+  // deletions do not drain every other route's budget for this user.
   customRateLimitConfig: rateLimitConfigs.actions.feedbackRecordDeletion,
   handler: async ({ authentication, parsedInput, requestId, instance, auditLog }) =>
     deleteFeedbackRecordOperation({

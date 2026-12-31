@@ -27,6 +27,13 @@ export type FeedbackRecordUpdateParams = UpdateFeedbackRecordInputBody;
 export type FeedbackRecordData = HubFeedbackRecordData;
 export type FeedbackRecordListResponse = ListFeedbackRecordsOutputBody;
 
+/** What a batch delete (`POST /v1/feedback-records/batch-delete`) removed and what it left untouched. */
+export type FeedbackRecordBatchDeleteResult = {
+  deletedCount: number;
+  deletedIds: string[];
+  notDeletedIds: string[];
+};
+
 // `GET /v1/feedback-records/count` — the Hub documents it as taking the same query parameters as the
 // list endpoint, minus pagination, and answering with a single total.
 export type FeedbackRecordCountParams = CountFeedbackRecordsData["query"];

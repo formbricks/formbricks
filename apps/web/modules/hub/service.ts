@@ -11,6 +11,7 @@ import type {
   CreateTaxonomyRunInput,
   CreateTaxonomyRunResponse,
   EnrichmentStatusResponse,
+  FeedbackRecordBatchDeleteResult,
   FeedbackRecordCountParams,
   FeedbackRecordCountResponse,
   FeedbackRecordCreateParams,
@@ -140,6 +141,47 @@ export const deleteFeedbackRecord = async (id: string): Promise<HubFeedbackRecor
     logger.warn({ ...loggableHubError(err), id }, "Hub: deleteFeedbackRecord failed");
     // Via the shared helper so callers also get the Hub's problem members — an in-progress tenant purge
     // arrives as a relayable, retryable 409 instead of an opaque failure.
+    return createHubResultFromError(err);
+  }
+};
+
+export type HubFeedbackRecordsBatchDeleteResult = {
+  data: FeedbackRecordBatchDeleteResult | null;
+  error: HubError | null;
+};
+
+/**
+ * Delete specific feedback records in one tenant through the Hub's batch-delete endpoint. Only ids
+ * belonging to the tenant are deleted; missing or other-tenant ids are returned in notDeletedIds.
+ */
+export const batchDeleteFeedbackRecords = async (
+  tenantId: string,
+  ids: string[]
+): Promise<HubFeedbackRecordsBatchDeleteResult> => {
+  const client = getHubClient();
+  if (!client) {
+    return { data: null, error: { ...NO_CONFIG_ERROR } };
+  }
+
+  try {
+    const { data } = await hub.batchDeleteFeedbackRecords({
+      client,
+      body: { tenant_id: tenantId, ids },
+      throwOnError: true,
+    });
+    return {
+      data: {
+        deletedCount: data.deleted_count,
+        deletedIds: data.deleted_ids,
+        notDeletedIds: data.not_deleted_ids,
+      },
+      error: null,
+    };
+  } catch (err) {
+    logger.warn(
+      { ...loggableHubError(err), tenantId, requestedIds: ids.length },
+      "Hub: batchDeleteFeedbackRecords failed"
+    );
     return createHubResultFromError(err);
   }
 };
