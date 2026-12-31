@@ -1,6 +1,5 @@
 // OpenTelemetry instrumentation for Next.js - loaded via instrumentation.ts hook
 // Pattern based on: ee/src/opentelemetry.ts (license server)
-import { getNodeAutoInstrumentations } from "@opentelemetry/auto-instrumentations-node";
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
 import { PrometheusExporter } from "@opentelemetry/exporter-prometheus";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
@@ -18,7 +17,11 @@ import {
 import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from "@opentelemetry/semantic-conventions";
 import { PrismaInstrumentation } from "@prisma/instrumentation";
 import { logger } from "@formbricks/logger";
-import { getMetricExportIntervalMs, nodeAutoInstrumentationConfig } from "./instrumentation-node-config";
+import {
+  createNodeInstrumentations,
+  getMetricExportIntervalMs,
+  selectNodeInstrumentations,
+} from "./instrumentation-node-config";
 import { loggableError } from "./lib/utils/loggable-error";
 import { createWebhookTokenRedactingExporter } from "./lib/utils/redact-webhook-token-span-exporter";
 
@@ -148,7 +151,11 @@ const sdk = new NodeSDK({
     : [],
   metricReaders: metricReaders.length > 0 ? metricReaders : undefined,
   instrumentations: [
-    getNodeAutoInstrumentations(nodeAutoInstrumentationConfig),
+    ...createNodeInstrumentations(
+      selectNodeInstrumentations(process.env, (message) => logger.warn(message)),
+      (name, error) =>
+        logger.error(loggableError(error), `Skipping the ${name} OpenTelemetry instrumentation`)
+    ),
     // Prisma instrumentation for database query tracing
     new PrismaInstrumentation(),
   ],
