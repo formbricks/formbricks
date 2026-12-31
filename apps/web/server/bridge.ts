@@ -211,7 +211,9 @@ export const sendWebResponse = async (
   headers.forEach((value, name) => {
     if (name !== "set-cookie") response.setHeader(name, value);
   });
-  if (cookies.length > 0) response.setHeader("set-cookie", cookies);
+  // Next.js skips a `Set-Cookie` equal to one it has already written (Better Auth deletes one cookie
+  // twice on sign-out).
+  if (cookies.length > 0) response.setHeader("set-cookie", [...new Set(cookies)]);
 
   const body = webResponse.body;
   if (!body || options.headOnly) {

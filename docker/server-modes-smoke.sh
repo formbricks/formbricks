@@ -39,8 +39,10 @@ done
 
 key=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 # start <mode> [docker run arguments...]: the same image and settings, the mode apart.
-# PUBLIC_URL turns the domain gate on, so the comparison covers it. E2E_TESTING opens sign-up, which the
-# comparison needs for its signed-in requests; the databases here are disposable.
+# PUBLIC_URL turns the domain gate on, so the comparison covers it. The setup token lets the comparison
+# create the first administrator for its signed-in requests.
+public_host=surveys.localhost
+setup_token=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
 start() {
   local mode="$1"
   shift
@@ -52,7 +54,7 @@ start() {
     -e AUTHZED_ENABLED=true -e AUTHZED_ENDPOINT=127.0.0.1:50051 \
     -e AUTHZED_TOKEN=startup-test-placeholder -e AUTHZED_SYSTEM_KEY=formbricks \
     -e AUTHZED_CONSISTENCY=fully_consistent \
-    -e PUBLIC_URL=http://surveys.localhost -e E2E_TESTING=1 -e EMAIL_VERIFICATION_DISABLED=1 \
+    -e PUBLIC_URL="http://$public_host" -e SETUP_TOKEN="$setup_token" -e EMAIL_VERIFICATION_DISABLED=1 \
     "$@" "$image" >/dev/null
 }
 origin_of() { echo "http://127.0.0.1:$(docker port "$prefix-$1" 3000/tcp | sed 's/.*://')"; }
@@ -93,7 +95,8 @@ if [ "$listeners" -ne 1 ]; then
 fi
 
 echo "Comparing the two modes request by request"
-node "$here/server-modes-compat.mjs" "$(origin_of single)" "$(origin_of split)"
+COMPAT_PUBLIC_HOST="$public_host" COMPAT_SETUP_TOKEN="$setup_token" \
+  node "$here/server-modes-compat.mjs" "$(origin_of single)" "$(origin_of split)"
 
 echo "Loading a page in a browser through the API server"
 docker exec -i "$prefix-pg" psql -U test -d formbricks -v ON_ERROR_STOP=1 -q < "$here/fixtures/image-smoke.sql"

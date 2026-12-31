@@ -164,6 +164,25 @@ describe("answering a mounted route", () => {
     expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
   });
 
+  test("a cookie the response sets twice in the same words is sent once, as Next.js sends it", async () => {
+    const { url } = await start([
+      route("api/auth/[...all]/route.ts", {
+        POST: () => {
+          const headers = new Headers();
+          headers.append("set-cookie", "a=; Max-Age=0; Path=/");
+          headers.append("set-cookie", "b=1; Path=/");
+          headers.append("set-cookie", "a=; Max-Age=0; Path=/");
+          headers.append("set-cookie", "a=2; Path=/");
+          return new Response("ok", { headers });
+        },
+      }),
+    ]);
+
+    const response = await fetch(url("/api/auth/sign-out"), { method: "POST" });
+
+    expect(response.headers.getSetCookie()).toEqual(["a=; Max-Age=0; Path=/", "b=1; Path=/", "a=2; Path=/"]);
+  });
+
   test("an after-response task still reads the request it was scheduled in", async () => {
     const seen: (string | null)[] = [];
     const { url, app } = await start([

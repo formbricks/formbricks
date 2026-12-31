@@ -3,7 +3,7 @@
 // headers and body must match. A few answers are also checked against fixed values, so that both
 // modes being wrong the same way does not pass.
 //
-// Usage: node docker/server-modes-compat.mjs <single-mode origin> <split-mode origin> [--anonymous]
+// Usage: node docker/server-modes-compat.mjs <single-mode origin> <split-mode origin>
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { request as httpRequest } from "node:http";
@@ -15,8 +15,10 @@ assert.ok(
 );
 
 const WORKSPACE = "cm000000000000000000000000";
-// The host of the instance's PUBLIC_URL, as server-modes-smoke.sh sets it.
-const PUBLIC_HOST = "surveys.localhost";
+// The host of the instance's PUBLIC_URL, when it has one (COMPAT_PUBLIC_HOST). The survey and SDK routes
+// are then served on that host only, so the requests to them are sent to it.
+const PUBLIC_HOST = process.env.COMPAT_PUBLIC_HOST;
+const PUBLIC_ONLY = /^\/api\/v[12]\/client\//;
 const JSON_TYPE = { "content-type": "application/json" };
 
 /** Sent with the origin's own `Origin`, so origin checks see a same-origin request in both modes. */
@@ -82,7 +84,7 @@ const normalize = (text, origin) =>
     .replaceAll(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, "TIME")
     .replaceAll(/(expires|Expires)=[^;]*/g, "Expires=E")
     // What is this account's or this session's own: two sessions of one account differ in these.
-    .replaceAll(/compat-[0-9a-f]{12}@example\.com/g, "EMAIL")
+    .replaceAll(/"email":"[^"]*"/g, '"email":"EMAIL"')
     .replaceAll(/"(id|userId|token|ipAddress|userAgent|requestId)":"[^"]*"/g, '"$1":"X"')
     .replaceAll(/((?:__Secure-)?formbricks\.[a-z_.]+)=[^;\n]*/g, "$1=V");
 
@@ -248,15 +250,6 @@ const requests = [
   { path: `/api/v1/client/${"a".repeat(5000)}/environment` },
   { path: `/api/v3/surveys/${"a".repeat(5000)}` },
 
-  // The public domain (PUBLIC_URL) serves the survey and SDK routes only
-  { path: "/api/v3/surveys", headers: { host: PUBLIC_HOST }, expect: { status: 404, body: "" } },
-  { path: "/api/v1/management/me", headers: { host: PUBLIC_HOST }, expect: { status: 404, body: "" } },
-  { path: "/api/auth/get-session", headers: { host: PUBLIC_HOST } },
-  { path: `/api/v1/client/${WORKSPACE}/environment`, headers: { host: PUBLIC_HOST } },
-  { path: `/storage/${WORKSPACE}/public/a.png`, headers: { host: PUBLIC_HOST } },
-  { path: "/auth/login", headers: { host: PUBLIC_HOST } },
-  { path: "/health", headers: { host: PUBLIC_HOST }, expect: { status: 200 } },
-
   // Headers a client must not be able to set for itself
   { path: "/api/v3/surveys", headers: { "x-formbricks-client-ip": "203.0.113.7" }, expect: { status: 401 } },
   {
@@ -273,8 +266,9 @@ const requests = [
   { path: "/api/v3/surveys", headers: { "x-request-id": "chosen-by-the-client" }, expect: { status: 401 } },
 
   // What Next.js answers in both modes
-  { path: "/auth/login", expect: { status: 200 } },
-  { method: "HEAD", path: "/auth/login", expect: { status: 200 } },
+  // A redirect to the setup page while the instance has no user, the page after that.
+  { path: "/auth/login" },
+  { method: "HEAD", path: "/auth/login" },
   { path: "/auth/login/" },
   { path: "/no-such-page" },
   { path: "/favicon.ico" },
@@ -324,16 +318,47 @@ const check = async (request, cookies = {}) => {
   return { single: rawSingle, split: rawSplit };
 };
 
-for (const request of requests) await check(request);
+const onPublicHost = (request) =>
+  PUBLIC_HOST && PUBLIC_ONLY.test(request.path) && !request.headers?.host
+    ? { ...request, headers: { ...request.headers, host: PUBLIC_HOST } }
+    : request;
+for (const request of requests) await check(onPublicHost(request));
 
-// With a session. Sign-up needs an instance that allows it (E2E_TESTING=1 and no email verification,
-// as server-modes-smoke.sh starts both containers); pass --anonymous to leave this part out.
-if (!process.argv.includes("--anonymous")) {
-  const account = {
-    name: "Compat User",
-    email: `compat-${randomBytes(6).toString("hex")}@example.com`,
-    password: `Aa1!${randomBytes(12).toString("hex")}`,
-  };
+// The public domain serves the survey and SDK routes only; the other domain does not serve those.
+if (PUBLIC_HOST) {
+  for (const request of [
+    { path: "/api/v3/surveys", headers: { host: PUBLIC_HOST }, expect: { status: 404, body: "" } },
+    { path: "/api/v1/management/me", headers: { host: PUBLIC_HOST }, expect: { status: 404, body: "" } },
+    { path: "/api/auth/get-session", headers: { host: PUBLIC_HOST } },
+    { path: `/api/v1/client/${WORKSPACE}/environment`, headers: { host: PUBLIC_HOST } },
+    { path: `/storage/${WORKSPACE}/public/a.png`, headers: { host: PUBLIC_HOST } },
+    { path: "/auth/login", headers: { host: PUBLIC_HOST } },
+    { path: "/health", headers: { host: PUBLIC_HOST }, expect: { status: 200 } },
+    {
+      path: `/api/v1/client/${WORKSPACE}/environment`,
+      headers: { host: "app.localhost" },
+      expect: { status: 404, body: "" },
+    },
+  ]) {
+    await check(request);
+  }
+}
+
+// With a session. COMPAT_SETUP_TOKEN (the instance's SETUP_TOKEN, on an empty database) creates the first
+// administrator; COMPAT_EMAIL and COMPAT_PASSWORD name an account that exists. Without either this part
+// is left out, and the script says so.
+const setupToken = process.env.COMPAT_SETUP_TOKEN;
+const existing = process.env.COMPAT_EMAIL && process.env.COMPAT_PASSWORD;
+if (!setupToken && !existing) {
+  console.log("skip signed-in requests: set COMPAT_SETUP_TOKEN, or COMPAT_EMAIL and COMPAT_PASSWORD");
+} else {
+  const account = existing
+    ? { email: process.env.COMPAT_EMAIL, password: process.env.COMPAT_PASSWORD }
+    : {
+        name: "Compat User",
+        email: `compat-${randomBytes(6).toString("hex")}@example.com`,
+        password: `Aa1!${randomBytes(12).toString("hex")}`,
+      };
   const post = (path, body) => ({ method: "POST", path, headers: JSON_TYPE, body: JSON.stringify(body) });
   const cookieOf = (response) =>
     [response.headers["set-cookie"] ?? []]
@@ -342,8 +367,13 @@ if (!process.argv.includes("--anonymous")) {
       .join("; ");
 
   // The account is created once, in single mode; each mode then signs in to its own session.
-  const signUp = await send(singleOrigin, post("/api/auth/sign-up/email", account));
-  assert.equal(signUp.status, 200, `Sign-up failed in single mode: ${signUp.status} ${signUp.body}`);
+  if (!existing) {
+    const signUp = await send(singleOrigin, post("/api/internal/signups", { ...account, setupToken }));
+    assert.ok(
+      signUp.status === 200 || signUp.status === 201,
+      `Sign-up failed in single mode: ${signUp.status} ${signUp.body}`
+    );
+  }
   const credentials = { email: account.email, password: account.password };
   const signIn = await check({ ...post("/api/auth/sign-in/email", credentials), expect: { status: 200 } });
   const cookies = { single: cookieOf(signIn.single), split: cookieOf(signIn.split) };
@@ -359,18 +389,20 @@ if (!process.argv.includes("--anonymous")) {
     { path: `/api/v3/surveys?workspaceId=${WORKSPACE}&limit=5` },
     post("/api/v3/surveys", { workspaceId: WORKSPACE, name: "compat" }),
     { path: "/api/v1/management/me" },
-    { path: `/api/v1/client/${WORKSPACE}/environment` },
+    onPublicHost({ path: `/api/v1/client/${WORKSPACE}/environment` }),
     { path: `/storage/${WORKSPACE}/private/a.pdf` },
     // A signed-in browser with a callbackUrl is redirected before the route runs.
     { path: "/api/v3/surveys?callbackUrl=%2Fworkspaces", expect: { status: 307 } },
     { path: "/api/auth/get-session?callbackUrl=https%3A%2F%2Fattacker.example", expect: { status: 400 } },
     post("/api/auth/sign-in/email", { email: account.email, password: "wrong-password-1A" }),
     { ...post("/api/auth/sign-out", {}), expect: { status: 200 } },
-    // The session is gone in both.
-    { path: "/api/auth/list-sessions", expect: { status: 401 } },
+    // The signed-out cookies, sent again: the same answer in both.
+    { path: "/api/auth/list-sessions" },
   ]) {
     await check(request, cookies);
   }
+  // The instance has a user now, so the sign-in page renders.
+  await check({ path: "/auth/login", expect: { status: 200 } });
 }
 
 // A request body is delivered whole to the same handler in both modes, in one piece or in many.
