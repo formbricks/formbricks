@@ -174,7 +174,7 @@
     "tailwind-merge": "catalog:",
     "tailwindcss": "catalog:",
     "tldts": "7.0.19",
-    "ua-parser-js": "2.0.10",
+    "ua-parser-js": "2.0.11",
     "undici": "catalog:",
     "uuid": "catalog:",
     "xlsx": "file:vendor/xlsx-0.20.3.tgz",

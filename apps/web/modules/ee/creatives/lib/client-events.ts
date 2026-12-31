@@ -119,7 +119,7 @@ const parseBody = async (request: Request): Promise<TCreativeEventsBody | null> 
  */
 export const countCreativeEvents = async (request: Request, workspaceIdParam: string): Promise<void> => {
   const userAgent = request.headers.get("user-agent");
-  if (!userAgent || isBot(userAgent)) return;
+  if (!userAgent) return;
   if (!ZId.safeParse(workspaceIdParam).success) return;
 
   try {
@@ -128,6 +128,12 @@ export const countCreativeEvents = async (request: Request, workspaceIdParam: st
     if (error instanceof TooManyRequestsError) return;
     throw error;
   }
+
+  // Parse the User-Agent only after the IP rate limit. isBot() runs attacker-controlled input through
+  // ua-parser-js' regexes, so an unauthenticated flood must be throttled before it reaches the parse
+  // (ReDoS hardening, ENG-8667); the dependency itself is pinned to a patched release. Bots are still
+  // dropped here, just inside the rate limit rather than ahead of it.
+  if (isBot(userAgent)) return;
 
   const body = await parseBody(request);
   if (!body) return;

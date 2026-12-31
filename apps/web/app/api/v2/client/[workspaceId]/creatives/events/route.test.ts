@@ -250,11 +250,22 @@ describe("POST /api/v2/client/[workspaceId]/creatives/events", () => {
     expect(mocks.incrementCreativeCounters).not.toHaveBeenCalled();
   });
 
-  test.each([
-    ["a bot", BOT],
-    ["a client without a user agent", null],
-  ])("counts nothing from %s", async (_name, userAgent) => {
-    const response = await send(pageView([{ creativeId: BUTTON_ID, type: "impression" }]), { userAgent });
+  test("counts nothing from a bot, but applies the IP rate limit before the parse (ReDoS hardening)", async () => {
+    const response = await send(pageView([{ creativeId: BUTTON_ID, type: "impression" }]), {
+      userAgent: BOT,
+    });
+
+    expect(response.status).toBe(204);
+    expect(mocks.incrementCreativeCounters).not.toHaveBeenCalled();
+    // The User-Agent is parsed only after the IP rate limit now (ENG-8667), so the limit runs even for a
+    // bot: an attacker can't reach ua-parser-js' bot detection ahead of the per-IP throttle.
+    expect(mocks.applyIPRateLimit).toHaveBeenCalledTimes(1);
+  });
+
+  test("counts nothing from a client without a user agent, before the rate limit", async () => {
+    const response = await send(pageView([{ creativeId: BUTTON_ID, type: "impression" }]), {
+      userAgent: null,
+    });
 
     expect(response.status).toBe(204);
     expect(mocks.incrementCreativeCounters).not.toHaveBeenCalled();
