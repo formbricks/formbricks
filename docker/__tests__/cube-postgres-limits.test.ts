@@ -1,4 +1,5 @@
 import { load } from "js-yaml";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +32,36 @@ describe("Cube and Postgres limits", () => {
       expect(services.postgres.shm_size).toBe(POSTGRES_SHM_SIZE);
     }
   );
+
+  test("the v3 contract job bounds Cube queries like Compose", () => {
+    // Capture the Cube container's arguments separately from Hub's migration command.
+    const script = String.raw`
+      exec 3>&1
+      curl() { return 1; }
+      docker() {
+        case "$1" in
+          inspect) echo true ;;
+          run) if [[ " $* " == *" $CUBE_IMAGE_REF "* ]]; then printf '%s\n' "$@" >&3; fi ;;
+        esac
+      }
+      source "$1" >/dev/null
+    `;
+    const args = execFileSync(
+      "bash",
+      ["-c", script, "bash", join(repositoryRoot, "scripts/start-cube-ci.sh")],
+      {
+        encoding: "utf8",
+        env: {
+          PATH: process.env.PATH,
+          CUBE_IMAGE_REF: "cube:test",
+          CUBEJS_API_SECRET: "fixture",
+          DATABASE_URL: "postgresql://postgres@localhost/postgres",
+        },
+      }
+    ).split("\n");
+    const environment = args.filter((_, index) => args[index - 1] === "--env");
+    expect(environment).toContain(`CUBEJS_DB_QUERY_TIMEOUT=${CUBE_QUERY_TIMEOUT}`);
+  });
 
   test("the Helm chart bounds every bundled Cube query by default", () => {
     const values = readYaml<{ cube: { env: Record<string, unknown> } }>("charts/formbricks/values.yaml");

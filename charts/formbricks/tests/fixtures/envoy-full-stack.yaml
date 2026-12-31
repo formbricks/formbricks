@@ -63,3 +63,5 @@ envoy:
       enabled: true
 envoyRedis:
   enabled: true
+  networkPolicy:
+    enabled: true
