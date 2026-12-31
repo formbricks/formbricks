@@ -1,3 +1,4 @@
+import { readRetryAfterMs } from "@formbricks/types/retry-after";
 import { getStartInfo } from "@/bridge/host";
 import { type THttpResponse, httpRequest } from "@/bridge/http";
 import { startTimer } from "@/bridge/timers";
@@ -26,18 +27,6 @@ const wait = (ms: number): Promise<void> =>
   });
 
 /**
- * How long a 429 or 5xx asks to wait, from its `Retry-After` (seconds or an HTTP date), or `undefined` when it
- * sent none that can be read.
- */
-const readRetryAfterMs = (headers: Record<string, string>): number | undefined => {
-  const value = headers["retry-after"]?.trim();
-  if (!value) return undefined;
-  if (/^\d+$/.test(value)) return Number(value) * 1000;
-  const at = Date.parse(value);
-  return Number.isNaN(at) ? undefined : Math.max(0, at - Date.now());
-};
-
-/**
  * Whether a try is worth repeating (ENG-7620 #3), and after how long: network errors, timeouts, 5xx and
  * 429 are; other 4xx never are. `null` means don't try again. `requestWithRetries` asks this only for a 429
  * when the request carries user attributes (ENG-3728).
@@ -47,7 +36,7 @@ const retryWaitMs = (response: THttpResponse, retry: number): number | null => {
   if (backoff === undefined) return null;
   if (!response.ok) return backoff;
   if (response.status < 500 && response.status !== 429) return null;
-  const retryAfter = readRetryAfterMs(response.headers);
+  const retryAfter = readRetryAfterMs(response.headers["retry-after"]);
   if (retryAfter === undefined) return backoff;
   return retryAfter <= MAX_RETRY_AFTER_MS ? retryAfter : null;
 };

@@ -115,21 +115,82 @@ test("replaying an offline response retries its rate-limited update", async () =
   );
 });
 
-test("missing or invalid Retry-After keeps exponential backoff", async () => {
+test.each(["-1", "abc 1"])(
+  "missing or invalid Retry-After (%s) keeps exponential backoff",
+  async (invalid) => {
+    send
+      .mockResolvedValueOnce(rateLimited())
+      .mockResolvedValueOnce(rateLimited(invalid))
+      .mockResolvedValueOnce(saved());
+    const queue = new ResponseQueue(config, new SurveyState("survey"));
+    queue.add({ data: { answer: "yes" }, finished: true });
+
+    await vi.advanceTimersByTimeAsync(999);
+    expect(send).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(send).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1_999);
+    expect(send).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(send).toHaveBeenCalledTimes(3);
+    expect(queue.getUnsentData()).toEqual({});
+  }
+);
+
+test("waiting to restart still allows the next page to save after a minute's pause", async () => {
   send
-    .mockResolvedValueOnce(rateLimited())
-    .mockResolvedValueOnce(rateLimited("-1"))
+    .mockResolvedValueOnce(rateLimited("60"))
+    .mockResolvedValueOnce(saved())
+    .mockResolvedValueOnce(rateLimited("40"))
+    .mockResolvedValueOnce(saved());
+  const queue = new ResponseQueue(config, new SurveyState("survey"));
+  queue.add({ data: { first: "a" }, finished: false });
+  queue.add({ data: { second: "b" }, finished: true });
+  const settled = vi.fn<(outcome: unknown) => void>();
+  void queue.waitUntilSent().then(() => settled("sent"), settled);
+
+  await vi.advanceTimersByTimeAsync(99_999);
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(settled).not.toHaveBeenCalled();
+
+  await vi.advanceTimersByTimeAsync(50);
+  expect(settled).toHaveBeenCalledWith("sent");
+});
+
+test("a retryable gateway error also respects Retry-After", async () => {
+  send
+    .mockResolvedValueOnce(new Response("Busy", { status: 503, headers: { "Retry-After": "10" } }))
     .mockResolvedValueOnce(saved());
   const queue = new ResponseQueue(config, new SurveyState("survey"));
   queue.add({ data: { answer: "yes" }, finished: true });
-
-  await vi.advanceTimersByTimeAsync(999);
+  await vi.advanceTimersByTimeAsync(9_999);
   expect(send).toHaveBeenCalledTimes(1);
   await vi.advanceTimersByTimeAsync(1);
   expect(send).toHaveBeenCalledTimes(2);
-  await vi.advanceTimersByTimeAsync(1_999);
-  expect(send).toHaveBeenCalledTimes(2);
-  await vi.advanceTimersByTimeAsync(1);
-  expect(send).toHaveBeenCalledTimes(3);
-  expect(queue.getUnsentData()).toEqual({});
+});
+
+test("an exhausted live replay offers manual Retry and keeps the stored answer until it succeeds", async () => {
+  vi.useRealTimers();
+  const state = new SurveyState("replay", { responseId: "live" });
+  const responseUpdate = { data: { answer: "yes" }, finished: true };
+  await addPendingResponse({
+    surveyId: state.surveyId,
+    responseUpdate,
+    surveyStateSnapshot: serializeSurveyState(state),
+    createdAt: Date.now(),
+  });
+  const onResponseSendingFailed = vi.fn<NonNullable<QueueConfig["onResponseSendingFailed"]>>();
+  const queue = new ResponseQueue(
+    { ...config, surveyId: state.surveyId, persistOffline: true, onResponseSendingFailed },
+    state
+  );
+  send.mockResolvedValueOnce(rateLimited("61")).mockResolvedValueOnce(saved());
+  await expect(queue.syncPersistedResponses()).resolves.toEqual({ success: false, syncedCount: 0 });
+  expect(onResponseSendingFailed).toHaveBeenCalledExactlyOnceWith(
+    responseUpdate,
+    TResponseErrorCodesEnum.ResponseSendingError
+  );
+  expect(await queue.getPendingCount()).toBe(1);
+  await expect(queue.retry()).resolves.toMatchObject({ success: true });
+  expect(await queue.getPendingCount()).toBe(0);
 });

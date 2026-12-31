@@ -330,7 +330,7 @@ export function createSurveyNavigationActions(inputs: TCreateSurveyNavigationAct
   const retryResponse = async () => {
     if (responseQueue) {
       setIsRetrying(true);
-      const result = await responseQueue.processQueue();
+      const result = await responseQueue.retry();
       setIsRetrying(false);
 
       if (result.success) {

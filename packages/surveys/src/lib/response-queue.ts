@@ -226,14 +226,27 @@ export class ResponseQueue {
    * request hangs, which nothing else ends.
    */
   async waitUntilSent(): Promise<void> {
-    const deadline = Date.now() + WAIT_UNTIL_SENT_TIMEOUT_MS;
     const { surveyId } = this.config;
     if (!surveyId) return;
-    while (this.isRequestInProgress) {
-      const retryWaitMs = requestInProgressBySurvey.get(surveyId)?.retryWaitMs ?? 0;
-      if (Date.now() >= deadline + retryWaitMs) throw new Error("The last save got no answer in time");
-      await delay(50);
+    let request = requestInProgressBySurvey.get(surveyId);
+    while (request) {
+      const deadline = Date.now() + WAIT_UNTIL_SENT_TIMEOUT_MS;
+      while (requestInProgressBySurvey.get(surveyId) === request) {
+        if (Date.now() >= deadline + request.retryWaitMs)
+          throw new Error("The last save got no answer in time");
+        await delay(50);
+      }
+      request = requestInProgressBySurvey.get(surveyId);
     }
+  }
+
+  /** Manual Retry also reaches a restored answer that only exists in IndexedDB. */
+  async retry(): Promise<{ success: boolean }> {
+    const pending = await this.getPendingCount();
+    if (pending > 1 || (pending === 1 && this.queue.length === 0)) {
+      return this.syncPersistedResponses();
+    }
+    return this.processQueue();
   }
 
   async processQueue(): Promise<{ success: boolean }> {
@@ -451,6 +464,13 @@ export class ResponseQueue {
       this.acknowledgeFinishedResponse();
     }
 
+    if (!result.ok && result.error.status === 429 && state === this.surveyState) {
+      this.config.onResponseSendingFailed?.(
+        entry.responseUpdate,
+        TResponseErrorCodesEnum.ResponseSendingError
+      );
+    }
+
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
     if (!result.ok && (entry.id === undefined || !isTerminal)) return { outcome: "stop", accepted: false };
     if (entry.id === undefined) return { outcome: "synced", accepted: true };
@@ -490,7 +510,8 @@ export class ResponseQueue {
     const totalMs = waitedMs + waitMs;
     if (error.retryAfterMs !== undefined) {
       if (attempt + 1 === this.config.retryAttempts) return null;
-      if (this.config.surveyId) requestInProgressBySurvey.set(this.config.surveyId, { retryWaitMs: totalMs });
+      const request = this.config.surveyId && requestInProgressBySurvey.get(this.config.surveyId);
+      if (request) request.retryWaitMs = totalMs;
     }
     await delay(waitMs);
     return totalMs;

@@ -3,16 +3,6 @@ import type { ApiErrorResponse } from "@formbricks/types/errors";
 
 export type SurveyApiError = ApiErrorResponse & { retryAfterMs?: number };
 
-export const readRetryAfterMs = (response: Response): number | undefined => {
-  const value = response.headers.get("Retry-After")?.trim();
-  if (!value) return undefined;
-  if (/^\d+$/.test(value)) return Number(value) * 1000;
-  // Require a weekday so Date.parse doesn't read malformed delays like "-1" as dates.
-  if (!/^[A-Za-z]{3,9}[, ]/.test(value)) return undefined;
-  const at = Date.parse(value);
-  return Number.isNaN(at) ? undefined : Math.max(0, at - Date.now());
-};
-
 // One client rate-limit window per write, even when successive attempts are rate limited.
 const MAX_RETRY_WAIT_MS = 60_000;
 

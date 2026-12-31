@@ -3,6 +3,7 @@ import { type TPlacement } from "@formbricks/types/common";
 import { type Result, err, ok, wrapThrowsAsync } from "@formbricks/types/error-handlers";
 import { type ApiErrorResponse } from "@formbricks/types/errors";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
+import { readRetryAfterMs } from "@formbricks/types/retry-after";
 import { type TAllowedFileExtension } from "@formbricks/types/storage";
 import {
   type TSurveyBlock,
@@ -14,7 +15,7 @@ import { isPipedOtherOption } from "@formbricks/types/surveys/other-text-piping"
 import { type TShuffleOption } from "@formbricks/types/surveys/types";
 import { isSameLanguageCode } from "@/lib/language-options";
 import { ApiResponse, ApiSuccessResponse } from "@/types/api";
-import { type SurveyApiError, readRetryAfterMs } from "./survey-rate-limit";
+import { type SurveyApiError } from "./survey-rate-limit";
 
 type ClassValue = string | boolean | null | undefined | ClassValue[];
 export const cn = (...classes: ClassValue[]): string => {
@@ -199,17 +200,18 @@ export const makeRequest = async <T>(
   if (!res.ok) return err(res.error as unknown as ApiErrorResponse);
 
   const response = res.data;
-  // A gateway can reject a request without a JSON body. The status and header still apply.
-  const json = (
-    response.status === 429 ? ((await response.json().catch(() => null)) ?? {}) : await response.json()
-  ) as ApiResponse;
+  const json = (await response.json().catch((error: unknown) => {
+    // A gateway can reject a request without a JSON body. Keep the status and retry instructions.
+    if (error instanceof SyntaxError && (response.status === 429 || response.status >= 500)) return {};
+    throw error;
+  })) as ApiResponse;
 
   if (!response.ok) {
     const errorResponse = json as ApiErrorResponse;
     return err({
       code: errorResponse.code === "forbidden" ? "forbidden" : "network_error",
       status: response.status,
-      ...(response.status === 429 && { retryAfterMs: readRetryAfterMs(response) }),
+      retryAfterMs: readRetryAfterMs(response.headers?.get("Retry-After")),
       message: errorResponse.message || "Something went wrong",
       url,
       ...(Object.keys(errorResponse.details ?? {}).length > 0 && { details: errorResponse.details }),
