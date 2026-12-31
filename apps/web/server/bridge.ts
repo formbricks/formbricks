@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Readable } from "node:stream";
+import { flushCompression } from "./compression";
 
 /**
  * The one place a Node request becomes a Web `Request` and a Web `Response` goes back out (ADR 0131).
@@ -166,6 +167,8 @@ export const sendWebResponse = async (
         return;
       }
       await writeChunk(response, value);
+      // A streamed body (server-sent events) must reach the client as it is produced.
+      flushCompression(response);
     }
     response.end();
   } catch (error) {

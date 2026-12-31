@@ -7,11 +7,14 @@ const readyCatalog = {
   instance_setup_table: true,
   instance_setup_token_table: true,
 };
-const fixtures = vi.hoisted(() => ({ mode: "online", workers: true }));
+const fixtures = vi.hoisted(() => ({ mode: "online", workers: true, behindApiServer: false }));
 vi.mock("@/lib/env", () => ({
   env: {
     get FORMBRICKS_UPGRADE_MODE() {
       return fixtures.mode;
+    },
+    get FORMBRICKS_BEHIND_API_SERVER() {
+      return fixtures.behindApiServer ? "1" : undefined;
     },
   },
 }));
@@ -20,6 +23,7 @@ beforeEach(() => {
   prisma.$queryRaw.mockResolvedValue([readyCatalog]);
   fixtures.mode = "online";
   fixtures.workers = true;
+  fixtures.behindApiServer = false;
   prisma.onlineUpgradeState.findUnique.mockResolvedValue({ completedPhases: ["prepare"] } as never);
   vi.stubGlobal("formbricksJobsRuntime", {});
   vi.stubGlobal("formbricksOnlinePauseDelivery", {});
@@ -35,6 +39,15 @@ test("required workers and independent revocation delivery must both be started"
   expect((await GET()).status).toBe(503);
   vi.stubGlobal("formbricksJobsRuntime", {});
   vi.stubGlobal("formbricksOnlinePauseDelivery", undefined);
+  expect((await GET()).status).toBe(503);
+});
+test("behind the API server, which runs the workers, readiness does not wait for workers here", async () => {
+  fixtures.behindApiServer = true;
+  vi.stubGlobal("formbricksJobsRuntime", undefined);
+  vi.stubGlobal("formbricksOnlinePauseDelivery", undefined);
+  expect((await GET()).status).toBe(200);
+  // The database checks still apply.
+  prisma.onlineUpgradeState.findUnique.mockResolvedValue({ completedPhases: [] } as never);
   expect((await GET()).status).toBe(503);
 });
 test("missing preparation and draining replicas stay outside endpoints", async () => {

@@ -63,7 +63,7 @@ const start = async (routes: TMountedRoute[], overrides: Partial<TApiAppOptions>
   });
   await app.listen({ port: 0, host: "127.0.0.1" });
   closers.push(
-    () => app.close(),
+    () => app.drainAndClose(),
     () => Promise.resolve(upstream.close())
   );
   const port = (app.server.address() as AddressInfo).port;
@@ -251,6 +251,94 @@ describe("answering a mounted route", () => {
 
     expect([response.status, await response.text()]).toEqual([404, ""]);
     expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("compression", () => {
+  const big = JSON.stringify({ items: Array.from({ length: 400 }, (_, index) => `item-${index}`) });
+  const encodingFor = (port: number, acceptEncoding: string) =>
+    new Promise<[string | undefined, string | undefined]>((resolve, reject) => {
+      httpRequest(
+        { port, host: "127.0.0.1", path: "/api/v3/big", headers: { "accept-encoding": acceptEncoding } },
+        (response) => {
+          response.resume();
+          resolve([response.headers["content-encoding"], response.headers.vary]);
+        }
+      )
+        .on("error", reject)
+        .end();
+    });
+
+  test("compresses a large body for a client that accepts it", async () => {
+    const { port, url } = await start([
+      route("api/v3/big/route.ts", {
+        GET: () => new Response(big, { headers: { "content-type": "application/json" } }),
+      }),
+    ]);
+
+    expect(await encodingFor(port, "gzip, deflate")).toEqual(["gzip", "Accept-Encoding"]);
+    // Next.js stops at gzip; a client that offers Brotli gets it here.
+    expect(await encodingFor(port, "gzip, deflate, br")).toEqual(["br", "Accept-Encoding"]);
+    expect(await encodingFor(port, "identity")).toEqual([undefined, "Accept-Encoding"]);
+    // fetch decompresses: the body is intact.
+    expect(await (await fetch(url("/api/v3/big"))).text()).toBe(big);
+  });
+
+  test("sends a streamed event to the client before the stream ends", async () => {
+    let finish: (() => void) | undefined;
+    const { url } = await start([
+      route("api/mcp/route.ts", {
+        GET: () =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode("data: first\n\n"));
+                finish = () => controller.close();
+              },
+            }),
+            { headers: { "content-type": "text/event-stream" } }
+          ),
+      }),
+    ]);
+
+    const response = await fetch(url("/api/mcp"), { headers: { "accept-encoding": "gzip" } });
+    const reader = response.body?.getReader();
+    const first = await reader?.read();
+
+    expect(new TextDecoder().decode(first?.value)).toBe("data: first\n\n");
+    finish?.();
+    expect((await reader?.read())?.done).toBe(true);
+  });
+});
+
+describe("shutdown", () => {
+  test("finishes a request in flight, tells its client the connection is ending, and does not wait for keep-alive", async () => {
+    const { app, url } = await start(
+      [
+        route("api/v3/slow/route.ts", {
+          GET: async () => {
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            return new Response("done");
+          },
+        }),
+      ],
+      { keepAliveTimeoutMs: 60_000 }
+    );
+
+    const pending = fetch(url("/api/v3/slow"));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const started = Date.now();
+    const closed = app.drainAndClose();
+    const response = await pending;
+
+    expect([response.status, response.headers.get("connection"), await response.text()]).toEqual([
+      200,
+      "close",
+      "done",
+    ]);
+    await closed;
+    expect(Date.now() - started).toBeLessThan(2000);
+    await expect(fetch(url("/api/v3/slow"))).rejects.toThrow(/fetch failed/);
   });
 });
 

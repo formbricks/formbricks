@@ -10,6 +10,7 @@ import {
   toWebHeaders,
   toWebRequest,
 } from "./bridge";
+import { startCompression } from "./compression";
 import type { TRouteGroup } from "./config";
 import { toControlFlowResponse } from "./control-flow";
 import { createCookieJar } from "./cookie-jar";
@@ -86,10 +87,12 @@ const fillForwardedHeaders = (headers: Headers, request: IncomingMessage, port: 
 export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInstance> => {
   const bodyLimitBytes = options.bodyLimitBytes ?? REQUEST_BODY_LIMIT_BYTES;
   const pendingAfterTasks = new Set<Promise<void>>();
+  const lifecycle = { draining: false };
 
   const app = Fastify({
     // Bodies are streamed to the handler by the bridge; Fastify never reads one.
-    keepAliveTimeout: options.keepAliveTimeoutMs,
+    // Node's own default, which is what Next.js has in single mode; Fastify's is 72 seconds.
+    keepAliveTimeout: options.keepAliveTimeoutMs ?? 5000,
     // On close: finish the requests in flight, close connections that are idle.
     forceCloseConnections: "idle",
     return503OnClosing: false,
@@ -122,6 +125,7 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
   const forwardToNext = (request: FastifyRequest, reply: FastifyReply): void => {
     reply.hijack();
     request.raw.url = ORIGINAL_URL.get(request.raw) ?? request.raw.url;
+    if (lifecycle.draining) reply.raw.shouldKeepAlive = false;
     options.upstream.forward(request.raw, reply.raw);
   };
 
@@ -152,6 +156,12 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     reply.hijack();
     const nodeRequest = request.raw;
     const nodeResponse = reply.raw;
+    startCompression(nodeRequest, nodeResponse);
+    const send: typeof sendWebResponse = (response, webResponse, sendOptions) => {
+      // While draining, tell the client this connection is ending, so it opens no new request on it.
+      if (lifecycle.draining) response.shouldKeepAlive = false;
+      return sendWebResponse(response, webResponse, sendOptions);
+    };
     const original = splitUrl(ORIGINAL_URL.get(nodeRequest) ?? nodeRequest.url ?? "/");
     const path = belowBasePath(original.path, options.basePath) ?? original.path;
 
@@ -211,7 +221,7 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     cookies.applyTo(webResponse.headers);
     runAfterTasks(afterTasks, nodeResponse);
     try {
-      await sendWebResponse(nodeResponse, webResponse, {
+      await send(nodeResponse, webResponse, {
         headOnly: headOnly || nodeRequest.method === "HEAD",
         extraHeaders,
       });
@@ -232,8 +242,9 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
   }
 
   // Written as Next.js writes its own: the same body, content type and configured headers.
-  app.get("/health", async (_request, reply) => {
+  app.get("/health", async (request, reply) => {
     reply.hijack();
+    startCompression(request.raw, reply.raw);
     await sendWebResponse(reply.raw, Response.json({ status: "ok" }), {
       headOnly: false,
       extraHeaders: await getConfiguredResponseHeaders("/health"),
@@ -254,6 +265,7 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
       const location = `${options.basePath}${redirect.location}${original.search}`;
       // Next.js sends the target as the body, and `Refresh` with a permanent redirect for old clients.
       reply.hijack();
+      startCompression(request.raw, reply.raw);
       reply.raw.writeHead(redirect.status, {
         location,
         ...(redirect.status === 308 && { refresh: `0;url=${location}` }),
@@ -269,6 +281,21 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     while (pendingAfterTasks.size > 0) await Promise.allSettled([...pendingAfterTasks]);
   });
 
+  /**
+   * Stop accepting connections and resolve when the requests in flight are done. A connection that was
+   * answering a request when the close began is not closed by Node when it goes idle: it would sit
+   * until its keep-alive timeout. It is closed here as soon as it is idle.
+   */
+  app.decorate("drainAndClose", async () => {
+    lifecycle.draining = true;
+    const sweep = setInterval(() => app.server.closeIdleConnections(), 100);
+    try {
+      await app.close();
+    } finally {
+      clearInterval(sweep);
+    }
+  });
+
   await app.ready();
   return app;
 };
@@ -276,5 +303,6 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
 declare module "fastify" {
   interface FastifyInstance {
     afterTasksSettled: () => Promise<void>;
+    drainAndClose: () => Promise<void>;
   }
 }

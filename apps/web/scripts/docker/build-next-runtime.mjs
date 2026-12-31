@@ -1,6 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -31,7 +41,10 @@ function addApiServer(web, root, files) {
     // Next.js already placed what both servers share; its copy stays.
     if (lstatSync(target, { throwIfNoEntry: false })) continue;
     mkdirSync(dirname(target), { recursive: true });
-    cpSync(join(repository, file), target, { verbatimSymlinks: true });
+    const source = join(repository, file);
+    // A workspace package is a link to its folder, whose files the trace lists on their own.
+    if (lstatSync(source).isSymbolicLink()) symlinkSync(readlinkSync(source), target);
+    else cpSync(source, target);
   }
 }
 

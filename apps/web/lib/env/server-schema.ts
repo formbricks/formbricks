@@ -299,6 +299,8 @@ export const SERVER_ENV_SCHEMA = {
   // ADR 0130, 0132: how the container runs its backend, and which API route groups the API server answers.
   // The names are checked where they are used (server/config.ts), so the two cannot drift.
   FORMBRICKS_SERVER_MODE: z.enum(["single", "split"]).optional(),
+  // Set by the API server on the Next.js process it starts (split mode). Not a setting.
+  FORMBRICKS_BEHIND_API_SERVER: z.literal("1").optional(),
   FORMBRICKS_API_ROUTE_GROUPS: z.string().optional(),
   KEEP_ALIVE_TIMEOUT: z.coerce.number().int().positive().optional(),
   PROMETHEUS_ENABLED: z.enum(["1", "0"]).optional(),

@@ -133,7 +133,7 @@ const start = async (): Promise<void> => {
       deadline.unref();
       try {
         // Stop accepting and let the requests in flight finish, then the work they left behind.
-        await built.app?.close();
+        await built.app?.drainAndClose();
         await built.app?.afterTasksSettled();
         await stopWorkers();
         upstream.close();
@@ -177,6 +177,7 @@ const start = async (): Promise<void> => {
     import("@/app/middleware/endpoint-validator"),
     import("./report-error"),
   ]);
+  const workerReadiness = await import("@/lib/health/worker-readiness");
 
   const app = await createApiApp({
     routes: mountableRoutes,
@@ -185,7 +186,7 @@ const start = async (): Promise<void> => {
     listenHost: hostname,
     listenPort: port,
     upstream,
-    isReady: () => nextReady && !lifecycle.draining,
+    isReady: () => nextReady && !lifecycle.draining && !workerReadiness.getWorkerReadinessProblem(),
     stampRequestHeaders: frontDoor.stampTrustedRequestHeaders,
     isAllowedForDomain: (path, headers) =>
       !domain.isPublicDomainConfigured() ||
