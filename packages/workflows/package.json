@@ -25,7 +25,7 @@
   },
   "dependencies": {
     "@formbricks/logger": "workspace:*",
-    "htmlparser2": "12.0.0",
+    "htmlparser2": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

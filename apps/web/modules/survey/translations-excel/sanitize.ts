@@ -137,8 +137,8 @@ const sanitizeRichTextCell = (
   // (`&lt;b&gt;` as text, not bold) and the removal warnings stay. Empty results stay empty.
   if (!isValidHTML(value) && value.trim() !== "") {
     const decoded = decodedText(value);
-    // A `<` a browser would read as the start of a tag stays escaped: node-html-parser misses tags a browser
-    // accepts, such as `<svg/onload=…>`, so `isValidHTML` alone would let those through as live markup.
+    // A `<` a browser would read as the start of a tag stays escaped. The HTML parser reads `<svg/onload=…>`
+    // as a browser does, but this check does not lean on any one parser's reading of a borderline tag.
     value =
       TAG_START.test(decoded) || isValidHTML(decoded) || HAS_CHARACTER_REFERENCE.test(decoded)
         ? asParagraph(value)

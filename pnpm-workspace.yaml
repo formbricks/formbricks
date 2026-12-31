@@ -104,6 +104,8 @@ catalog:
   # --- server runtime ---
   zod: 4.6.6
   zod-openapi: 5.4.6
+  # Survey-label text extraction (packages/types) and email variable insertion (packages/workflows).
+  htmlparser2: 12.0.0
   "@prisma/client": 7.10.0
   # redis 5.x. apps/web was on 4.7.1 while @formbricks/cache was on 5.11.0, and because
   # apps/web has no nested copy its `import type { RedisClientType } from "redis"` in
@@ -146,10 +148,11 @@ overrides:
   effect: 3.22.1
   # ENG-7942 / ENG-7943 / ENG-7944 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff): css-what
   # <8.1.0 overflows the call stack on deeply nested selectors and re-emits raw CSS structural delimiters.
-  # Only reachable through css-select@5, which node-html-parser (all releases to 9.0.17) pins; nothing here
-  # passes a selector to it (modules use `parse` only). Cross-major coercion (6 to 8): css-what 8 is ESM-only
-  # and css-select 5 requires it from CJS, which Node >=20.19 allows; `parse` output is identical across both
-  # majors on css-what's own fixtures. Drop once node-html-parser moves to css-select 7.
+  # Only reachable through css-select@5, which node-html-parser (all releases to 9.0.17) pins. That parser is
+  # dev-only now (vite-prerender-plugin, for the surveys package build) and nothing passes it a selector.
+  # Cross-major coercion (6 to 8): css-what 8 is ESM-only and css-select 5 requires it from CJS, which Node
+  # >=20.19 allows; `parse` output is identical across both majors on css-what's own fixtures. Drop once
+  # vite-prerender-plugin's node-html-parser moves to css-select 7.
   # load-bearing: css-select@5.2.2 declares css-what ^6.1.0.
   css-what: 8.1.0
   # OpenTelemetry / protobuf chains.

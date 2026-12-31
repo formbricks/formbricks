@@ -52,7 +52,7 @@ describe("sanitizeTranslationCell", () => {
   });
 
   test("keeps escaped markup escaped even where the HTML parser misses the tag", () => {
-    // node-html-parser does not see `<svg/onload=…>` as an element; a browser does.
+    // A browser reads `<svg/onload=…>` as an element; the escaped form must never become one.
     for (const raw of ["&lt;svg/onload=alert(1)&gt;", "&lt;img/src=x/onerror=alert(1)&gt;"]) {
       const result = rich(raw);
       if ("tooLong" in result) throw new Error("unexpected tooLong");
