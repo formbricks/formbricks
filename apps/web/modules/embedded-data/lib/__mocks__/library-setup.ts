@@ -8,6 +8,7 @@ vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn(),
     $executeRaw: vi.fn(),
+    $queryRaw: vi.fn(),
     embeddedData: {
       findMany: vi.fn(),
       count: vi.fn(),

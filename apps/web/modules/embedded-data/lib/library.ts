@@ -99,6 +99,30 @@ export const getSharedEmbeddedData = reactCache(
   }
 );
 
+type TNamedSurveyRow = { embeddedDataId: string; surveyId: string; visibleCount: number };
+
+/**
+ * For each library field, the first `EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS` of the given surveys that link it,
+ * in the order given, and how many of them do. Raw SQL because Prisma applies a per-field `take` in memory,
+ * after loading every link.
+ */
+const queryNamedSurveys = (workspaceId: string, surveyIds: string[]): Promise<TNamedSurveyRow[]> =>
+  prisma.$queryRaw<TNamedSurveyRow[]>`
+    SELECT ranked."embeddedDataId", ranked."surveyId", ranked."visibleCount"
+    FROM (
+      SELECT
+        link."embeddedDataId",
+        link."surveyId",
+        (count(*) OVER (PARTITION BY link."embeddedDataId"))::int AS "visibleCount",
+        row_number() OVER (PARTITION BY link."embeddedDataId" ORDER BY visible.position) AS rank
+      FROM unnest(${surveyIds}::text[]) WITH ORDINALITY AS visible(id, position)
+      JOIN "SurveyEmbeddedData" link ON link."surveyId" = visible.id AND link."workspaceId" = ${workspaceId}
+      JOIN "EmbeddedData" field ON field.id = link."embeddedDataId" AND field.key IS NOT NULL
+    ) AS ranked
+    WHERE ranked.rank <= ${EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS}::int
+    ORDER BY ranked."embeddedDataId", ranked.rank
+  `;
+
 /**
  * The workspace's library with each field's usage, in four statements however many fields there are.
  *
@@ -106,16 +130,14 @@ export const getSharedEmbeddedData = reactCache(
  * `EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS` surveys are named per field; all of them are counted, so a cut-off
  * list never passes its missing names off as hidden surveys.
  *
- * Links and surveys are read flat and joined here. As relations of the field, Prisma would load every
- * link to apply a per-field `take` in memory, send one parameter per linked survey, and count the links of
- * every workspace.
+ * The visibility rule runs once, in Prisma; the raw query only sees the ids it let through.
  */
 export const getSharedEmbeddedDataWithUsage = async (
   workspaceId: string,
   visibleSurveyWhere: Prisma.SurveyWhereInput
 ): Promise<TSharedEmbeddedDataWithUsage[]> => {
   const inLibrary = { key: { not: null } };
-  const [rows, linkCounts, visibleLinks, visibleSurveys] = await Promise.all([
+  const [rows, linkCounts, visibleSurveys] = await Promise.all([
     prisma.embeddedData.findMany({
       where: { workspaceId, ...inLibrary },
       select: SELECT_SHARED_FIELD,
@@ -126,10 +148,6 @@ export const getSharedEmbeddedDataWithUsage = async (
       where: { workspaceId, embeddedData: inLibrary },
       _count: { _all: true },
     }),
-    prisma.surveyEmbeddedData.findMany({
-      where: { workspaceId, embeddedData: inLibrary, survey: visibleSurveyWhere },
-      select: { embeddedDataId: true, surveyId: true },
-    }),
     prisma.survey.findMany({
       where: {
         AND: [visibleSurveyWhere, { workspaceId, embeddedDataLinks: { some: { embeddedData: inLibrary } } }],
@@ -138,24 +156,23 @@ export const getSharedEmbeddedDataWithUsage = async (
       orderBy: [{ name: "asc" }, { id: "asc" }],
     }),
   ]);
+  const namedRows = await queryNamedSurveys(
+    workspaceId,
+    visibleSurveys.map(({ id }) => id)
+  );
+
   const linkCountById = new Map(linkCounts.map((group) => [group.embeddedDataId, group._count._all]));
-  const visibleSurveyIdsById = new Map<string, string[]>();
-  for (const { embeddedDataId, surveyId } of visibleLinks) {
-    const surveyIds = visibleSurveyIdsById.get(embeddedDataId);
-    if (surveyIds) surveyIds.push(surveyId);
-    else visibleSurveyIdsById.set(embeddedDataId, [surveyId]);
-  }
-  const surveyRank = new Map(visibleSurveys.map(({ id }, index) => [id, index]));
+  const surveyById = new Map(visibleSurveys.map((survey) => [survey.id, survey]));
+  const namedRowsById = Map.groupBy(namedRows, ({ embeddedDataId }) => embeddedDataId);
 
   return rows.map((row) => {
-    const surveyIds = visibleSurveyIdsById.get(row.id) ?? [];
+    const named = namedRowsById.get(row.id) ?? [];
     const surveyCount = linkCountById.get(row.id) ?? 0;
-    const ranks = surveyIds.flatMap((id) => surveyRank.get(id) ?? []).sort((a, b) => a - b);
     return {
       ...asSharedField(row),
       surveyCount,
-      surveys: ranks.slice(0, EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS).map((rank) => visibleSurveys[rank]),
-      hiddenSurveyCount: Math.max(0, surveyCount - surveyIds.length),
+      surveys: named.flatMap(({ surveyId }) => surveyById.get(surveyId) ?? []),
+      hiddenSurveyCount: Math.max(0, surveyCount - (named[0]?.visibleCount ?? 0)),
     };
   });
 };

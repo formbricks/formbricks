@@ -85,7 +85,8 @@ describe("bulkCreateSharedEmbeddedData", () => {
 
   test("a call that adds nothing writes nothing, even in a full library", async () => {
     vi.mocked(prisma.embeddedData.findMany).mockResolvedValue([sharedRow]);
-    vi.mocked(prisma.embeddedData.count).mockResolvedValue(EMBEDDED_DATA_LIBRARY_MAX_FIELDS);
+    // Past the cap, as a library filled before there was one can be.
+    vi.mocked(prisma.embeddedData.count).mockResolvedValue(EMBEDDED_DATA_LIBRARY_MAX_FIELDS + 1);
 
     await expect(
       bulkCreateSharedEmbeddedData(workspaceId, [field("plan_tier", { name: "Plan tier" })])

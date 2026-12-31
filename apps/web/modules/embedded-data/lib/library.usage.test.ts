@@ -20,9 +20,8 @@ describe("getSharedEmbeddedDataWithUsage", () => {
     const unused = { ...sharedRow, id: "clff9999567890123456789012", key: "region" };
     vi.mocked(prisma.embeddedData.findMany).mockResolvedValue([sharedRow, unused] as never);
     vi.mocked(prisma.survey.findMany).mockResolvedValue(surveys as never);
-    // In another order than the surveys' names, which is the order they are named in.
-    vi.mocked(prisma.surveyEmbeddedData.findMany).mockResolvedValue(
-      surveys.map(({ id }) => ({ embeddedDataId: fieldId, surveyId: id })).reverse() as never
+    vi.mocked(prisma.$queryRaw).mockResolvedValue(
+      surveys.slice(0, 20).map(({ id }) => ({ embeddedDataId: fieldId, surveyId: id, visibleCount: 28 }))
     );
     vi.mocked(prisma.surveyEmbeddedData.groupBy).mockResolvedValue([
       { embeddedDataId: fieldId, _count: { _all: 30 } },
