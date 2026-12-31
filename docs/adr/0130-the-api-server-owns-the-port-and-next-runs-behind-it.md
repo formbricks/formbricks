@@ -1,0 +1,23 @@
+---
+status: proposed
+---
+
+# The API server owns the port and Next.js runs behind it
+
+In split mode the container runs two processes. The API server is the main process: it listens on the public port, answers every `/api/*` request, runs the job workers and starts Next.js as a child that listens on a Unix socket. Requests that are not for the API are proxied to Next.js with plain `node:http`. We put the API server in front because the API carries the burst traffic and the job workers, so it must not depend on the page framework to receive a request, and because one process has to own start-up, readiness and shutdown for both.
+
+## Considered Options
+
+- **Next.js in front, forwarding `/api/*` to the API server**: rejected. Every API request would still pass through the framework's request pipeline, which is the dependency this split removes.
+- **A third process as the proxy** (nginx, Envoy or a Node supervisor): rejected. It adds a component to size, patch and observe inside every self-hosted container for a hop the API server does in about 0.05 ms.
+- **Two containers**: out of scope. The project brief keeps one image, one port and no new required settings for self-hosters.
+- **A loopback port for Next.js instead of a socket**: rejected as the default. Other containers in the same pod can reach a loopback port, and Next.js trusts the client address the front door hands it.
+
+## Consequences
+
+- Either process ending stops the container; the orchestrator restarts both.
+- The API server answers `/health` and `/health/ready`. Readiness also requires the Next.js child to be listening, and the public port opens last.
+- Heap and the database pool are a container total, split between the two processes at start-up.
+- The custom Next.js server stays: plain standalone cannot listen on a socket and cuts in-flight responses on `SIGTERM`.
+- The front door resolves the client address once and always removes a client-supplied copy of the internal header. Next.js trusts that header only because nothing else can open the socket.
+- The front door forwards trace headers and creates no span for a proxied page, so the Next.js span stays the root and the route-based latency alerts keep working.
