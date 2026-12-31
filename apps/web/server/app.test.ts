@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { Agent, type IncomingMessage, type Server, createServer, request as httpRequest } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
@@ -162,6 +162,25 @@ describe("answering a mounted route", () => {
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
     expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+  });
+
+  test("an after-response task still reads the request it was scheduled in", async () => {
+    const seen: (string | null)[] = [];
+    const { url, app } = await start([
+      route("api/v3/audited/route.ts", {
+        GET: () => {
+          afterResponse(async () => {
+            seen.push((await getRequestHeaders()).get("user-agent"));
+            seen.push((await getRequestCookies()).get("a")?.value ?? null);
+          });
+          return new Response("ok");
+        },
+      }),
+    ]);
+
+    await fetch(url("/api/v3/audited"), { headers: { "user-agent": "probe/1", cookie: "a=1" } });
+    await app.afterTasksSettled();
+    await vi.waitFor(() => expect(seen).toEqual(["probe/1", "1"]));
   });
 
   test("reads and writes cookies through the request scope, and runs after-response tasks once the response is out", async () => {
@@ -402,6 +421,100 @@ describe("policy headers", () => {
     expect(getPolicyHeaders).toHaveBeenCalledTimes(3);
     await fetch(url("/some/page"));
     expect(getPolicyHeaders).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("requests the framework would answer itself", () => {
+  const send = (
+    port: number,
+    options: { method: string; path: string; headers?: Record<string, string>; body?: string }
+  ) =>
+    new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
+      const outgoing = httpRequest({ port, host: "127.0.0.1", ...options }, (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk: string) => (body += chunk));
+        response.on("end", () => resolve({ status: response.statusCode, body }));
+      });
+      outgoing.on("error", reject);
+      outgoing.end(options.body);
+    });
+
+  test.each([["nonsense"], [""], ["application/json; charset"]])(
+    "a body with the content type %j reaches the handler, and Next.js for a page",
+    async (contentType) => {
+      const { port } = await start([
+        route("api/v3/echo/route.ts", {
+          POST: async (request: Request) => new Response(`handler:${await request.text()}`),
+        }),
+      ]);
+      const headers = { "content-type": contentType };
+
+      expect(await send(port, { method: "POST", path: "/api/v3/echo", headers, body: "x" })).toEqual({
+        status: 200,
+        body: "handler:x",
+      });
+      expect(await send(port, { method: "POST", path: "/some/page", headers, body: "x" })).toEqual({
+        status: 299,
+        body: "next:POST:/some/page",
+      });
+    }
+  );
+
+  test("a very long path segment reaches the handler", async () => {
+    const { port } = await start([
+      route("api/v1/client/[workspaceId]/environment/route.ts", {
+        GET: async (_request, context) =>
+          new Response(String(String((await context.params).workspaceId).length)),
+      }),
+    ]);
+
+    expect(
+      await send(port, { method: "GET", path: `/api/v1/client/${"a".repeat(6000)}/environment` })
+    ).toEqual({
+      status: 200,
+      body: "6000",
+    });
+  });
+
+  test("a method with a body and no content type is forwarded like any other", async () => {
+    const { port } = await start([]);
+
+    expect(await send(port, { method: "QUERY", path: "/some/page", body: "x" })).toEqual({
+      status: 299,
+      body: "next:QUERY:/some/page",
+    });
+  });
+
+  test("not ready is answered with the headers every answer carries", async () => {
+    const { url } = await start([], {
+      isReady: () => false,
+      getPolicyHeaders: () => [["content-security-policy", "default-src 'none'"]],
+    });
+
+    const response = await fetch(url("/health/ready"));
+    expect([response.status, await response.json()]).toEqual([503, { status: "unavailable" }]);
+    expect(response.headers.get("content-security-policy")).toBe("default-src 'none'");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+});
+
+describe("an HTTP/1.0 client", () => {
+  test("gets a forwarded body it can read: not chunked, ended by closing", async () => {
+    const { port } = await start([]);
+
+    const raw = await new Promise<string>((resolve, reject) => {
+      const socket = connect(port, "127.0.0.1", () => socket.write("GET /some/page HTTP/1.0\r\n\r\n"));
+      let received = "";
+      socket.setEncoding("utf8");
+      socket.on("data", (chunk: string) => (received += chunk));
+      socket.on("end", () => resolve(received));
+      socket.on("error", reject);
+    });
+
+    const [head, body] = raw.split("\r\n\r\n");
+    expect(head).not.toMatch(/transfer-encoding/i);
+    expect(body).toBe("next:GET:/some/page");
   });
 });
 

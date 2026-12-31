@@ -33,6 +33,10 @@ echo "🗃️ Running SAML database setup..."
 run_with_timeout 60 "SAML database setup" node packages/database/dist/scripts/create-saml-database.js
 
 echo "✅ Database setup completed"
+# Internal to split mode: the API server sets them for the Next.js process it starts. Set by hand they
+# would leave a single-process container without job workers, or without a port.
+unset FORMBRICKS_BEHIND_API_SERVER FORMBRICKS_NEXT_SOCKET
+
 # Split mode (ADR 0130): the API server is the main process and starts Next.js behind it.
 # The environment check above has already refused any other value.
 # An explicit heap limit in NODE_OPTIONS is the budget for the container. Two processes share it in

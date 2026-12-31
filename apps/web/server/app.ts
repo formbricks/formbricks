@@ -133,7 +133,8 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
       caseSensitive: true,
       ignoreTrailingSlash: false,
       ignoreDuplicateSlashes: false,
-      maxParamLength: 2048,
+      // Above any URL Node accepts (16 KB of headers), so the router never answers for a long segment.
+      maxParamLength: 16 * 1024,
     },
     // Routing uses the path below the base path, after rewrites. The untouched URL is kept for Next.js.
     rewriteUrl: (request) => {
@@ -324,38 +325,58 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     });
   };
 
+  /**
+   * Every request is decided in the `onRequest` hook, the first step that knows the route: answer it
+   * here, or hand it to Next.js. Fastify's later steps (content type and body checks) would answer
+   * some requests with its own errors, which neither the handler nor Next.js gives; none of them run.
+   */
+  type TFront = (request: FastifyRequest, reply: FastifyReply) => void | Promise<void>;
+  const unreachable = (): never => {
+    throw new Error("A request reached a Fastify handler: the onRequest hook answers every one");
+  };
+  const mount = (url: string, front: TFront): void => {
+    app.route({ method: [...HTTP_METHODS], url, config: { front }, handler: unreachable });
+  };
+
   for (const route of options.routes) {
     if (!options.groups.has(route.group)) continue;
-    for (const url of route.patterns) {
-      app.route({
-        method: [...HTTP_METHODS],
-        url,
-        handler: (request, reply) => answer(route, request, reply),
-      });
-    }
+    for (const url of route.patterns) mount(url, (request, reply) => answer(route, request, reply));
   }
 
-  // Written as Next.js writes its own: the same body, content type and configured headers.
-  app.get("/health", async (request, reply) => {
+  const sendOwn = async (request: FastifyRequest, reply: FastifyReply, response: Response): Promise<void> => {
     reply.hijack();
-    const health = Response.json({ status: "ok" });
-    addNextVary(health.headers);
-    await sendWebResponse(reply.raw, health, {
-      headOnly: false,
+    const path = splitUrl(request.url).path;
+    addNextVary(response.headers);
+    await sendWebResponse(reply.raw, response, {
+      headOnly: request.method === "HEAD",
       extraHeaders: await getResponseHeaders(
-        "/health",
-        options.getPolicyHeaders("/health", createCookieJar(request.headers.cookie ?? null))
+        path,
+        options.getPolicyHeaders(path, createCookieJar(request.headers.cookie ?? null))
       ),
     });
-  });
+  };
+  const onlyGet =
+    (front: TFront): TFront =>
+    (request, reply) =>
+      request.method === "GET" ? front(request, reply) : forwardToNext(request, reply);
+
+  // Written as Next.js writes its own: the same body, content type and configured headers.
+  mount(
+    "/health",
+    onlyGet((request, reply) => sendOwn(request, reply, Response.json({ status: "ok" })))
+  );
   // Ready means both processes can serve: this one is not shutting down, and Next.js answers its own
   // readiness check, which is where the database and cache are tested.
-  app.get("/health/ready", (request, reply) => {
-    if (options.isReady()) forwardToNext(request, reply);
-    else void reply.code(503).send({ status: "unavailable" });
-  });
+  mount(
+    "/health/ready",
+    onlyGet((request, reply) =>
+      options.isReady()
+        ? forwardToNext(request, reply)
+        : sendOwn(request, reply, Response.json({ status: "unavailable" }, { status: 503 }))
+    )
+  );
 
-  app.setNotFoundHandler((request, reply) => {
+  const answerUnmatched: TFront = (request, reply) => {
     const original = splitUrl(ORIGINAL_URL.get(request.raw) ?? request.url);
     const path = belowBasePath(original.path, options.basePath);
     const redirect = path !== null && options.groups.has(getRouteGroup(path)) ? findApiRedirect(path) : null;
@@ -371,6 +392,13 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
       return;
     }
     forwardToNext(request, reply);
+  };
+  app.setNotFoundHandler(unreachable);
+
+  app.addHook("onRequest", async (request, reply) => {
+    const front = request.is404 ? answerUnmatched : (request.routeOptions.config as { front?: TFront }).front;
+    await (front ?? answerUnmatched)(request, reply);
+    return reply;
   });
 
   /** Resolves when every after-response task that has started is done; shutdown waits for it. */

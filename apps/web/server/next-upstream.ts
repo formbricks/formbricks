@@ -43,10 +43,17 @@ const plainRequestHeaders = (request: IncomingMessage): Record<string, string | 
   return headers;
 };
 
+// The body is framed again for the client's connection: chunked for HTTP/1.1, by closing for an
+// HTTP/1.0 client (nginx's default towards an upstream), which cannot read a chunked body.
+const RESPONSE_CONNECTION_HEADERS: ReadonlySet<string> = new Set([
+  ...CONNECTION_HEADERS,
+  "transfer-encoding",
+]);
+
 const withoutConnectionHeaders = (rawHeaders: string[]): string[] => {
   const kept: string[] = [];
   for (let index = 0; index < rawHeaders.length; index += 2) {
-    if (!CONNECTION_HEADERS.has(rawHeaders[index].toLowerCase()))
+    if (!RESPONSE_CONNECTION_HEADERS.has(rawHeaders[index].toLowerCase()))
       kept.push(rawHeaders[index], rawHeaders[index + 1]);
   }
   return kept;

@@ -131,7 +131,9 @@ export const withRequestScope =
 export const afterResponse = (task: () => unknown): void => {
   const scheduleInScope = requestScopeStore.getStore()?.after;
   if (scheduleInScope) {
-    scheduleInScope(task);
+    // The task runs after the scope has closed. Bound, it still reads this request's headers and
+    // cookies (an audit event records the address and user agent), as a task given to the host does.
+    scheduleInScope(AsyncLocalStorage.bind(task));
     return;
   }
   scheduleAfterHostResponse(task);

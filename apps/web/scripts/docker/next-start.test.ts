@@ -39,4 +39,11 @@ describe("the heap budget in split mode", () => {
       split.indexOf("exec node apps/web/dist/api-server/index.mjs")
     );
   });
+
+  test("the variables the API server sets for Next.js are cleared before either server starts", () => {
+    const cleared = script.indexOf("unset FORMBRICKS_BEHIND_API_SERVER FORMBRICKS_NEXT_SOCKET");
+    expect(cleared).toBeGreaterThan(-1);
+    expect(cleared).toBeLessThan(script.indexOf("exec node apps/web/dist/api-server/index.mjs"));
+    expect(cleared).toBeLessThan(script.lastIndexOf("exec node"));
+  });
 });

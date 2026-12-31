@@ -162,9 +162,23 @@ describe("request scope", () => {
 
     runWithRequestScope({ headers: new Headers(), after }, () => afterResponse(task));
 
-    expect(after).toHaveBeenCalledExactlyOnceWith(task);
+    expect(after).toHaveBeenCalledTimes(1);
     expect(mocks.scheduleAfterHostResponse).not.toHaveBeenCalled();
     expect(task).not.toHaveBeenCalled();
+    (after.mock.calls[0][0] as () => unknown)();
+    expect(task).toHaveBeenCalledTimes(1);
+  });
+
+  test("deferred work still reads its request after the scope has closed", async () => {
+    const scheduled: (() => unknown)[] = [];
+    const read = vi.fn(async () => (await getRequestHeaders()).get("user-agent"));
+
+    runWithRequestScope(
+      { headers: new Headers({ "user-agent": "probe/1" }), after: (task) => scheduled.push(task) },
+      () => afterResponse(read)
+    );
+
+    await expect(scheduled[0]()).resolves.toBe("probe/1");
   });
 
   test("defers work through the host when the scope has no scheduler, or none is open", () => {
@@ -188,7 +202,7 @@ describe("request scope", () => {
   test("a scope opened inside another keeps the outer cookies and after-response hook", async () => {
     const cookies = { get: vi.fn(), getAll: vi.fn(), has: vi.fn(), set: vi.fn(), delete: vi.fn() };
     const after = vi.fn();
-    const task = () => undefined;
+    const task = vi.fn();
 
     await runWithRequestScope({ headers: new Headers({ "x-outer": "1" }), cookies, after }, () =>
       runWithRequestScope({ headers: new Headers({ "x-inner": "1" }) }, async () => {
@@ -198,6 +212,8 @@ describe("request scope", () => {
       })
     );
 
-    expect(after).toHaveBeenCalledWith(task);
+    expect(after).toHaveBeenCalledTimes(1);
+    (after.mock.calls[0][0] as () => unknown)();
+    expect(task).toHaveBeenCalledTimes(1);
   });
 });

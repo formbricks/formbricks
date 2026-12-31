@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { isCanonicalPath } from "./canonical-path";
 import { parseRouteGroups } from "./config";
 import { createCookieJar } from "./cookie-jar";
@@ -103,15 +103,19 @@ describe("paths the two routers could read differently", () => {
 
 describe("cookies", () => {
   test("a full Cookie header costs one pass, not one per cookie", () => {
-    // 16 KB is the most Node accepts in headers. Seeding the response store with it took ~700 ms.
+    // 16 KB is the most Node accepts in headers. Seeding the response store with the request's cookies
+    // rewrote every `Set-Cookie` on each insert: millions of header writes, ~700 ms of blocked loop.
     const header = Array.from({ length: 3000 }, (_, index) => `c${index}=v`).join("; ");
-    const started = performance.now();
+    const appends = vi.spyOn(Headers.prototype, "append");
+
     const cookies = createCookieJar(header);
     cookies.set("written", "1");
     const responseHeaders = new Headers();
     cookies.applyTo(responseHeaders);
+    const headerWrites = appends.mock.calls.length;
+    appends.mockRestore();
 
-    expect(performance.now() - started).toBeLessThan(100);
+    expect(headerWrites).toBeLessThan(10);
     expect(cookies.getAll()).toHaveLength(3001);
     expect(responseHeaders.getSetCookie()).toEqual(["written=1; Path=/"]);
   });

@@ -58,3 +58,5 @@ To go back, set `FORMBRICKS_SERVER_MODE=single` (or remove it) and recreate the 
   (default `9464`) and Next.js on the next port (`9465`). Scrape both. The
   `formbricks.process.role` attribute (`api` or `web`) tells the two apart. See
   [Monitoring](/self-hosting/setup/monitoring).
+  The Helm chart exposes and scrapes the first port only: add `9465` to the container ports and to
+  your scrape configuration if you run split mode with the chart.
