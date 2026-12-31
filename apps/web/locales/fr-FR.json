@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "Le paramètre d'URL sous lequel une valeur arrive — ?ta_cle=valeur — et comment les sondages y font référence. Lettres minuscules, chiffres et underscores. Ne peut pas être modifié par la suite.",
       "survey_field_name_hint": "Comment toi et ton équipe appelez le champ. Renomme-le à tout moment.",
       "type_boolean": "Vrai/faux",
-      "type_change_body": "Les valeurs déjà collectées restent exactement telles quelles ; seules les nouvelles réponses sont lues comme {to}. Les filtres et la logique qui comparent les valeurs {to} peuvent ne pas correspondre aux anciennes.",
+      "type_change_body": "Formbricks lira les valeurs existantes et nouvelles comme étant de type {to}, sans modifier les données stockées. Les valeurs incompatibles apparaîtront comme des cellules vides dans les exports. Les enquêtes utiliseront la valeur par défaut du champ ou le laisseront vide si aucune valeur par défaut n’est définie. Vérifie les filtres et les règles logiques qui utilisent ce champ.",
       "type_change_responses_subtitle": "Cette enquête a déjà {count, plural, one {# réponse} other {# réponses}}.",
       "type_change_subtitle": "{count, plural, one {# enquête utilise ce champ et des réponses ont déjà été collectées.} other {# enquêtes utilisent ce champ et des réponses ont déjà été collectées.}}",
       "type_change_title": "Changer {name} de {from} en {to} ?",

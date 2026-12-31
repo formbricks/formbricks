@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "O parâmetro de URL sob o qual um valor chega — ?sua_chave=valor — e como as pesquisas se referem a ele. Letras minúsculas, números e underscores. Não pode ser alterado depois.",
       "survey_field_name_hint": "Como você e sua equipe chamam o campo. Renomeie a qualquer momento.",
       "type_boolean": "Verdadeiro/falso",
-      "type_change_body": "Os valores já coletados permanecem exatamente como estão; apenas novas respostas são lidas como {to}. Filtros e lógica que comparam valores {to} podem não corresponder aos mais antigos.",
+      "type_change_body": "O Formbricks vai interpretar os valores existentes e os novos como {to}, sem alterar os dados armazenados. Os valores incompatíveis ficarão em branco nas exportações. As pesquisas usarão o valor padrão do campo ou o deixarão vazio se nenhum valor padrão estiver definido. Confira os filtros e as regras de lógica que usam esse campo.",
       "type_change_responses_subtitle": "Esta pesquisa já tem {count, plural, one {# resposta} other {# respostas}}.",
       "type_change_subtitle": "{count, plural, one {# pesquisa usa este campo e as respostas já foram coletadas.} other {# pesquisas usam este campo e as respostas já foram coletadas.}}",
       "type_change_title": "Mudar {name} de {from} para {to}?",

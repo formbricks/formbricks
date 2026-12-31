@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "Der URL-Parameter, unter dem ein Wert ankommt – ?dein_schlüssel=wert – und wie Umfragen darauf verweisen. Kleinbuchstaben, Zahlen und Unterstriche. Kann später nicht geändert werden.",
       "survey_field_name_hint": "Wie du und dein Team das Feld nennen. Kannst du jederzeit umbenennen.",
       "type_boolean": "Wahr/Falsch",
-      "type_change_body": "Bereits erfasste Werte bleiben genau wie sie sind; nur neue Antworten werden als {to} gelesen. Filter und Logik, die {to}-Werte vergleichen, passen möglicherweise nicht zu den älteren Werten.",
+      "type_change_body": "Formbricks liest bestehende und neue Werte als {to}, ohne die gespeicherten Daten zu ändern. Nicht passende Werte bleiben in Exporten leer. In Umfragen wird der Standardwert des Feldes verwendet. Ist kein Standardwert festgelegt, bleibt das Feld leer. Prüfe alle Filter und Logikregeln, die dieses Feld verwenden.",
       "type_change_responses_subtitle": "Diese Umfrage hat bereits {count, plural, one {# Antwort} other {# Antworten}}.",
       "type_change_subtitle": "{count, plural, one {# Umfrage verwendet dieses Feld und es wurden bereits Antworten gesammelt.} other {# Umfragen verwenden dieses Feld und es wurden bereits Antworten gesammelt.}}",
       "type_change_title": "{name} von {from} zu {to} ändern?",

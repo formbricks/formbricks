@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "Az URL paraméter, amely alatt az érték megérkezik — ?az_ön_kulcsa=érték — és így hivatkoznak rá a felmérések. Kisbetűk, számok és aláhúzásjelek. Később nem módosítható.",
       "survey_field_name_hint": "Így nevezi Ön és csapata ezt a mezőt. Bármikor átnevezhető.",
       "type_boolean": "Igaz/hamis",
-      "type_change_body": "A már összegyűjtött értékek pontosan úgy maradnak, ahogy vannak; csak az új válaszok kerülnek beolvasásra {to} típusként. Azok a szűrők és logikák, amelyek {to} értékeket hasonlítanak össze, esetleg nem egyeznek a régebbi értékekkel.",
+      "type_change_body": "A Formbricks a meglévő és az új értékeket {to} típusúként értelmezi, a tárolt adatok módosítása nélkül. A típusnak nem megfelelő értékek helye az exportált adatokban üresen marad. A kérdőívek a mező alapértelmezett értékét használják, illetve üresen hagyják a mezőt, ha nincs beállítva alapértelmezett érték. Kérjük, ellenőrizze az összes olyan szűrőt és logikai szabályt, amely ezt a mezőt használja.",
       "type_change_responses_subtitle": "Ezen felmérésnek már {count, plural, one {# válasza} other {# válasza}} van.",
       "type_change_subtitle": "{count, plural, one {# felmérés használja ezt a mezőt, és már történt válaszgyűjtés.} other {# felmérés használja ezt a mezőt, és már történt válaszgyűjtés.}}",
       "type_change_title": "Módosítja a(z) {name} mezőt {from} típusról {to} típusra?",
