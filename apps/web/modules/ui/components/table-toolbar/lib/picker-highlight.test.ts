@@ -27,6 +27,22 @@ describe("highlightedItem", () => {
     );
   });
 
+  test("a listed option that is exactly the typed text is highlighted, on any rule", () => {
+    const listed = ["option:email", "option:mail"];
+    const shownItems = ["typed:mail", ...listed];
+    for (const leads of [true, false]) {
+      expect(
+        highlightedItem({
+          moved: untouched,
+          needle: "mail",
+          typed: { item: "typed:mail", leads, offered: false },
+          options: listed,
+          rendered: shownItems,
+        })
+      ).toBe("option:mail");
+    }
+  });
+
   test("typed text that is not offered never leads", () => {
     expect(
       highlightedItem({ moved: untouched, needle: "app", typed: typed(true, false), options, rendered })

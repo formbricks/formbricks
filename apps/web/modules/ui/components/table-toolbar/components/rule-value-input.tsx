@@ -59,6 +59,7 @@ export const RuleValueInput = ({
     case "picker":
       return property ? (
         <FilterValuePicker
+          key={property.id}
           id={id}
           property={property}
           value={value}
@@ -70,6 +71,7 @@ export const RuleValueInput = ({
     case "multiPicker":
       return property ? (
         <FilterValuePicker
+          key={property.id}
           id={id}
           property={property}
           multiple

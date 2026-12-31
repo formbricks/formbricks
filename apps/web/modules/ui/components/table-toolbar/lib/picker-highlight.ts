@@ -77,7 +77,8 @@ export const highlightableItems = ({
 
 /**
  * The value picker's highlighted item, as a cmdk item value. After a keystroke the highlight moves to the
- * typed item where typed text `leads` the list (a partial-match rule), else to the first listed option,
+ * listed option that is exactly the typed text, so Enter never swaps it for a longer value sorted first;
+ * else to the typed item where typed text `leads` the list (a partial-match rule), else to the first listed option,
  * else to the typed item; cmdk keeps the old one otherwise, so Enter would take a value from before the
  * search, or nothing. The arrow keys and the pointer win until the next keystroke, while the row they
  * moved to is still `rendered` (a row that can be highlighted, ticked-but-unlisted ones included).
@@ -96,6 +97,8 @@ export const highlightedItem = ({
   rendered: readonly string[];
 }>): string => {
   if (moved.needle === needle && rendered.includes(moved.value)) return moved.value;
+  const exact = optionItemValue(needle);
+  if (needle !== "" && options.includes(exact)) return exact;
   if (typed.leads && typed.offered) return typed.item;
   return options[0] ?? (typed.offered ? typed.item : "");
 };
