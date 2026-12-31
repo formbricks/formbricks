@@ -10695,6 +10695,11 @@ paths:
       responses:
         '200':
           description: The workspace
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
           content:
             application/json:
               schema:
@@ -10753,6 +10758,11 @@ paths:
       responses:
         '200':
           description: The workspace
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
           content:
             application/json:
               schema:
