@@ -204,10 +204,10 @@ export const makeRequest = async <T>(
     // A gateway can reject a request without a JSON body. Keep the status and retry instructions.
     if (error instanceof SyntaxError && (response.status === 429 || response.status >= 500)) return {};
     throw error;
-  })) as ApiResponse;
+  })) as ApiResponse | null;
 
   if (!response.ok) {
-    const errorResponse = json as ApiErrorResponse;
+    const errorResponse = (json ?? {}) as ApiErrorResponse;
     return err({
       code: errorResponse.code === "forbidden" ? "forbidden" : "network_error",
       status: response.status,
