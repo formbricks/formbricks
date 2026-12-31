@@ -1,0 +1,228 @@
+{
+  "sign-in": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "<absent>"
+    },
+    "setCookie": [
+      "formbricks.session_token=<value>; Max-Age=86400; Path=/; HttpOnly; SameSite=Lax",
+      "formbricks.session_data=<value>; Max-Age=300; Path=/; HttpOnly; SameSite=Lax"
+    ],
+    "body": "{\"redirect\":false,\"token\":\"<token>\",\"user\":{\"name\":\"Admin User\",\"email\":\"admin@formbricks.com\",\"emailVerified\":true,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"twoFactorEnabled\":false,\"identityProvider\":\"email\",\"identityProviderAccountId\":null,\"id\":\"<id>\"}}"
+  },
+  "sign-in wrong password": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "<absent>"
+    },
+    "setCookie": [],
+    "body": "{\"message\":\"Invalid email or password\",\"code\":\"INVALID_EMAIL_OR_PASSWORD\"}"
+  },
+  "get-session": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "no-store",
+      "x-request-id": "<absent>"
+    },
+    "setCookie": [],
+    "body": "{\"session\":{\"id\":\"<id>\",\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"userId\":\"clseedadmin000000000000\",\"expiresAt\":\"<time>\",\"token\":\"<token>\",\"ipAddress\":\"203.0.113.11\",\"userAgent\":\"node\"},\"user\":{\"id\":\"<id>\",\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\",\"email\":\"admin@formbricks.com\",\"emailVerified\":true,\"name\":\"Admin User\",\"twoFactorEnabled\":false,\"identityProvider\":\"email\",\"identityProviderAccountId\":null}}"
+  },
+  "list allowed": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"data\":[<rows>]}"
+  },
+  "list no session": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"Session required\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"not_authenticated\"}"
+  },
+  "list garbage cookie": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"Session required\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"not_authenticated\"}"
+  },
+  "list bad query": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Invalid query parameters\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"bad_request\",\"invalid_params\":[{\"name\":\"workspaceId\",\"reason\":\"Invalid cuid2\"}]}"
+  },
+  "list unknown query key": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Invalid query parameters\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"bad_request\",\"invalid_params\":[{\"name\":\"extra\",\"reason\":\"Unsupported field 'extra'\",\"code\":\"unsupported_field\"}]}"
+  },
+  "list other workspace": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Forbidden\",\"status\":403,\"detail\":\"You are not authorized to access this resource\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"forbidden\"}"
+  },
+  "create allowed": {
+    "status": 201,
+    "headers": {
+      "content-type": "application/json",
+      "cache-control": "private, no-store",
+      "location": "/api/internal/languages/<id>",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"data\":{\"id\":\"<id>\",\"code\":\"pt-BR\",\"alias\":null,\"createdAt\":\"<time>\",\"updatedAt\":\"<time>\"}}"
+  },
+  "create duplicate": {
+    "status": 409,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Conflict\",\"status\":409,\"detail\":\"This workspace already has this language\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"conflict\"}"
+  },
+  "create denied (member)": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Forbidden\",\"status\":403,\"detail\":\"You are not authorized to access this resource\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"forbidden\"}"
+  },
+  "create invalid body": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Invalid request body\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"bad_request\",\"invalid_params\":[{\"name\":\"code\",\"reason\":\"Too small: expected string to have >=1 characters\"},{\"name\":\"alias\",\"reason\":\"Invalid input: expected string, received number\"},{\"name\":\"extra\",\"reason\":\"Unsupported field 'extra'\",\"code\":\"unsupported_field\"}]}"
+  },
+  "create malformed json": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Invalid request body\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"bad_request\",\"invalid_params\":[{\"name\":\"body\",\"reason\":\"Malformed JSON input, please check your request body\"}]}"
+  },
+  "create empty body": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Invalid request body\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"bad_request\",\"invalid_params\":[{\"name\":\"body\",\"reason\":\"Malformed JSON input, please check your request body\"}]}"
+  },
+  "create text/plain": {
+    "status": 415,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "accept-post": "application/json",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Unsupported Media Type\",\"status\":415,\"detail\":\"The request body must be application/json\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"unsupported_media_type\"}"
+  },
+  "create cross-site": {
+    "status": 403,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Forbidden\",\"status\":403,\"detail\":\"Cross-origin requests are not allowed.\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"forbidden\"}"
+  },
+  "create 3 MB body": {
+    "status": 413,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Payload Too Large\",\"status\":413,\"detail\":\"Request body must not exceed 2097152 bytes\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"payload_too_large\"}"
+  },
+  "create with request id": {
+    "status": 400,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Bad Request\",\"status\":400,\"detail\":\"Invalid request body\",\"requestId\":\"proto-req-1\",\"instance\":\"/api/internal/languages\",\"code\":\"bad_request\",\"invalid_params\":[{\"name\":\"code\",\"reason\":\"Too small: expected string to have >=1 characters\"}]}"
+  },
+  "method not allowed": {
+    "status": 404,
+    "headers": {
+      "content-type": "text/plain; charset=UTF-8",
+      "x-request-id": "<absent>"
+    },
+    "setCookie": [],
+    "body": "404 Not Found"
+  },
+  "sign-out": {
+    "status": 200,
+    "headers": {
+      "content-type": "application/json",
+      "x-request-id": "<absent>"
+    },
+    "setCookie": [
+      "formbricks.session_token=<empty>; Max-Age=0; Path=/; HttpOnly; SameSite=Lax",
+      "formbricks.session_data=<empty>; Max-Age=0; Path=/; HttpOnly; SameSite=Lax",
+      "formbricks.session_data=<empty>; Max-Age=0; Path=/; HttpOnly; SameSite=Lax",
+      "formbricks.dont_remember=<empty>; Max-Age=0; Path=/; HttpOnly; SameSite=Lax"
+    ],
+    "body": "{\"success\":true}"
+  },
+  "list after sign-out": {
+    "status": 401,
+    "headers": {
+      "content-type": "application/problem+json",
+      "cache-control": "private, no-store",
+      "x-request-id": "<present>"
+    },
+    "setCookie": [],
+    "body": "{\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"Session required\",\"requestId\":\"<uuid>\",\"instance\":\"/api/internal/languages\",\"code\":\"not_authenticated\"}"
+  }
+}

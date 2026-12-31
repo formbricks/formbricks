@@ -1,6 +1,6 @@
 // PROTOTYPE (ENG-8637), throwaway. Bundles the Fastify and Hono servers for plain Node, the way
-// `vite.authzed-cli.config.mts` already bundles the AuthZed CLI: SSR build, everything inlined,
-// `server-only` aliased to the repo's empty module, and `next/headers` / `next/server` to the shims.
+// `vite.authzed-cli.config.mts` already bundles the AuthZed CLI: SSR build,
+// workspace packages inlined, `server-only` aliased to the repo's empty module, and `next/headers` / `next/server` to the shims.
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
@@ -30,5 +30,10 @@ export default defineConfig({
       output: { chunkFileNames: "chunks/[name]-[hash].mjs", entryFileNames: "[name].mjs" },
     },
   },
-  ssr: { noExternal: true, resolve: { conditions: ["react-server", "node", "import", "default"] } },
+  // Workspace packages export TypeScript, so they are bundled; real packages stay external (bundling
+  // everything, as the AuthZed CLI does, broke on a circular CommonJS import inside `pg`).
+  ssr: {
+    noExternal: [/^@formbricks\//],
+    resolve: { conditions: ["react-server", "node", "import", "default"] },
+  },
 });

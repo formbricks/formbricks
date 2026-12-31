@@ -7,14 +7,23 @@ const [base, total = "2000", concurrency = "10"] = process.argv.slice(2);
 const origin = new URL(base).origin;
 
 const main = async () => {
-  const headers = { origin, "sec-fetch-site": "same-origin", "x-forwarded-for": "203.0.113.7" };
+  const headers = {
+    origin,
+    "sec-fetch-site": "same-origin",
+    "x-forwarded-for": "203.0.113.99",
+    "x-formbricks-client-ip": "203.0.113.99",
+  };
   const signIn = await fetch(`${base}/api/auth/sign-in/email`, {
     method: "POST",
     headers: { ...headers, "content-type": "application/json" },
     body: JSON.stringify(SEED_CREDENTIALS.ADMIN),
   });
-  const cookie = signIn.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
-  const url = `${base}/api/internal/languages?workspaceId=${SEED_IDS.WORKSPACE}`;
+  const cookie = signIn.headers
+    .getSetCookie()
+    .map((value) => value.split(";")[0])
+    .join("; ");
+  // BENCH_PATH picks another route, e.g. the native Fastify variant.
+  const url = `${base}${process.env.BENCH_PATH ?? "/api/internal/languages"}?workspaceId=${SEED_IDS.WORKSPACE}`;
   const once = async () => {
     const start = performance.now();
     const response = await fetch(url, { headers: { ...headers, cookie } });

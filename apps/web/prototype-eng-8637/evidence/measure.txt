@@ -1,0 +1,18 @@
+hono coldStartMs=[ 1172 883 880 893 895 ] idleRssMB=377 afterBenchRssMB=680
+  n=3000 c=1 p50=2.8ms p95=3.7ms p99=4.9ms rps=342
+  n=5000 c=10 p50=7.9ms p95=10.3ms p99=12.6ms rps=1231
+fastify coldStartMs=[ 991 954 937 937 932 ] idleRssMB=385 afterBenchRssMB=716
+  n=3000 c=1 p50=3.6ms p95=4.4ms p99=5.3ms rps=267
+  n=5000 c=10 p50=9.8ms p95=12.2ms p99=14.6ms rps=1002
+next-api coldStartMs=[ 852 841 849 843 849 ] idleRssMB=427 afterBenchRssMB=855
+  n=3000 c=1 p50=3.1ms p95=4.0ms p99=4.7ms rps=314
+  n=5000 c=10 p50=10.0ms p95=12.6ms p99=14.7ms rps=979
+hono coldStartMs=[ 910 911 912 917 914 ] idleRssMB=377 afterBenchRssMB=735
+  n=3000 c=1 p50=2.8ms p95=3.5ms p99=4.3ms rps=345
+  n=5000 c=10 p50=7.7ms p95=9.8ms p99=12.4ms rps=1259
+fastify coldStartMs=[ 922 933 933 934 938 ] idleRssMB=385 afterBenchRssMB=760
+  n=3000 c=1 p50=3.6ms p95=4.5ms p99=5.2ms rps=267
+  n=5000 c=10 p50=9.8ms p95=12.1ms p99=13.8ms rps=1003
+next-api coldStartMs=[ 848 844 844 856 842 ] idleRssMB=423 afterBenchRssMB=848
+  n=3000 c=1 p50=3.1ms p95=4.2ms p99=4.9ms rps=309
+  n=5000 c=10 p50=10.1ms p95=12.9ms p99=16.1ms rps=968

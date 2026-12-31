@@ -24,6 +24,8 @@ export const enterRequestScope = <T>(headers: Headers, run: (scope: TRequestScop
  */
 export const flushAfter = (scope: TRequestScope): void => {
   setImmediate(() => {
+    if (process.env.PROTO_TRACE_AFTER && scope.after.length)
+      console.log(`after() ran ${scope.after.length} callback(s)`);
     for (const callback of scope.after.splice(0)) {
       void storage
         .run(scope, async () => callback())
