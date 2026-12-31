@@ -1,0 +1,135 @@
+import "fake-indexeddb/auto";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
+import { ApiClient } from "./api-client";
+import { addPendingResponse } from "./offline-storage";
+import { serializeSurveyState } from "./response-payload";
+import { ResponseQueue, _syncLocks } from "./response-queue";
+import type { QueueConfig } from "./response-queue-state";
+import { SurveyState } from "./survey-state";
+
+const config = {
+  appUrl: "https://survey.example",
+  workspaceId: "workspace",
+  surveyId: "survey",
+  retryAttempts: 4,
+};
+const send = vi.fn<typeof fetch>();
+const rateLimited = (retryAfter?: string) =>
+  Response.json(
+    { message: "Too many requests" },
+    {
+      status: 429,
+      headers: retryAfter ? { "Retry-After": retryAfter } : {},
+    }
+  );
+const saved = () => Response.json({ data: { id: "response", quotaFull: false } });
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", send.mockReset());
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  _syncLocks.clear();
+});
+
+test("a response waits the full Retry-After minute and saves automatically", async () => {
+  send.mockResolvedValueOnce(rateLimited("60")).mockResolvedValueOnce(saved());
+  const onResponseSaved = vi.fn<NonNullable<QueueConfig["onResponseSaved"]>>();
+  const queue = new ResponseQueue({ ...config, onResponseSaved }, new SurveyState("survey"));
+  queue.add({ data: { answer: "yes" }, finished: true });
+
+  // Restart can wait on a rebuilt queue while the first one owns the save.
+  const settled = vi.fn<(outcome: unknown) => void>();
+  void new ResponseQueue(config, new SurveyState("survey"))
+    .waitUntilSent()
+    .then(() => settled("sent"), settled);
+  await vi.advanceTimersByTimeAsync(59_999);
+  expect(settled).not.toHaveBeenCalled();
+  expect(send).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(send).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(50);
+  expect(settled).toHaveBeenCalledWith("sent");
+  expect(onResponseSaved).toHaveBeenCalledExactlyOnceWith({ responseId: "response", finished: true });
+});
+
+test("a second 429 beyond a minute of waiting leaves the answer for manual Retry", async () => {
+  send
+    .mockResolvedValueOnce(rateLimited("40"))
+    .mockResolvedValueOnce(rateLimited("21"))
+    .mockResolvedValueOnce(saved());
+  const onResponseSendingFailed = vi.fn<NonNullable<QueueConfig["onResponseSendingFailed"]>>();
+  const queue = new ResponseQueue({ ...config, onResponseSendingFailed }, new SurveyState("survey"));
+  const answer = { data: { answer: "yes" }, finished: true };
+  queue.add(answer);
+
+  await vi.advanceTimersByTimeAsync(61_000);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(onResponseSendingFailed).toHaveBeenCalledExactlyOnceWith(
+    answer,
+    TResponseErrorCodesEnum.ResponseSendingError
+  );
+  await expect(queue.processQueue()).resolves.toEqual({ success: true });
+  expect(send).toHaveBeenCalledTimes(3);
+});
+
+test("a display retries an empty gateway 429 at its HTTP date and returns one display", async () => {
+  vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+  send
+    .mockResolvedValueOnce(
+      new Response(null, {
+        status: 429,
+        headers: { "Retry-After": "Thu, 01 Jan 2026 00:00:12 GMT" },
+      })
+    )
+    .mockResolvedValueOnce(Response.json({ data: { id: "display" } }));
+  const created = new ApiClient(config).createDisplay({ surveyId: "survey" });
+
+  await vi.advanceTimersByTimeAsync(11_999);
+  expect(send).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(send).toHaveBeenCalledTimes(2);
+  await expect(created).resolves.toEqual({ ok: true, data: { id: "display" } });
+});
+
+test("replaying an offline response retries its rate-limited update", async () => {
+  vi.useRealTimers();
+  const state = new SurveyState("offline", { responseId: "existing" });
+  await addPendingResponse({
+    surveyId: state.surveyId,
+    responseUpdate: { data: { answer: "yes" }, finished: true },
+    surveyStateSnapshot: serializeSurveyState(state),
+    createdAt: Date.now(),
+  });
+  send.mockResolvedValueOnce(rateLimited("0")).mockResolvedValueOnce(saved());
+  const queue = new ResponseQueue({ ...config, surveyId: state.surveyId, persistOffline: true }, state);
+  await expect(queue.syncPersistedResponses()).resolves.toEqual({ success: true, syncedCount: 1 });
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenLastCalledWith(
+    expect.stringContaining("/responses/existing"),
+    expect.objectContaining({ method: "PUT" })
+  );
+});
+
+test("missing or invalid Retry-After keeps exponential backoff", async () => {
+  send
+    .mockResolvedValueOnce(rateLimited())
+    .mockResolvedValueOnce(rateLimited("-1"))
+    .mockResolvedValueOnce(saved());
+  const queue = new ResponseQueue(config, new SurveyState("survey"));
+  queue.add({ data: { answer: "yes" }, finished: true });
+
+  await vi.advanceTimersByTimeAsync(999);
+  expect(send).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(send).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(1_999);
+  expect(send).toHaveBeenCalledTimes(2);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(send).toHaveBeenCalledTimes(3);
+  expect(queue.getUnsentData()).toEqual({});
+});

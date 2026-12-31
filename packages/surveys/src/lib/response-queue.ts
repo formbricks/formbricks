@@ -1,5 +1,4 @@
 import { Result, err, ok } from "@formbricks/types/error-handlers";
-import { ApiErrorResponse } from "@formbricks/types/errors";
 import type { TSurveyResponseSave } from "@formbricks/types/formbricks-surveys";
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
@@ -25,7 +24,6 @@ import {
 import {
   type QueueConfig,
   type ReplayEntry,
-  delay,
   getProcessedDbIdsPendingRemoval,
   pendingDbIdsByDisplay,
   prepareReplay,
@@ -34,13 +32,15 @@ import {
   removeProcessedQueueItemsByDbId,
   requestInProgressBySurvey,
   sendPersistedEntry,
+  setRequestInProgress,
   shareLinkResponse,
   sharedFor,
   syncingBySurvey,
 } from "./response-queue-state";
+import { type SurveyApiError, delay, retryDelayMs } from "./survey-rate-limit";
 import { SurveyState } from "./survey-state";
 
-/** Longer than the four tries of a failing save with their pauses (15 seconds). */
+/** Includes the ordinary backoff (15 seconds). Allow extra time for server-directed waits. */
 const WAIT_UNTIL_SENT_TIMEOUT_MS = 30_000;
 
 export class ResponseQueue {
@@ -85,13 +85,11 @@ export class ResponseQueue {
   }
 
   private get isRequestInProgress(): boolean {
-    return this.config.surveyId ? (requestInProgressBySurvey.get(this.config.surveyId) ?? false) : false;
+    return Boolean(this.config.surveyId && requestInProgressBySurvey.has(this.config.surveyId));
   }
 
   private set isRequestInProgress(value: boolean) {
-    if (this.config.surveyId) {
-      requestInProgressBySurvey.set(this.config.surveyId, value);
-    }
+    if (this.config.surveyId) setRequestInProgress(this.config.surveyId, value);
   }
 
   setResponseRecaptchaToken(token?: string) {
@@ -229,8 +227,11 @@ export class ResponseQueue {
    */
   async waitUntilSent(): Promise<void> {
     const deadline = Date.now() + WAIT_UNTIL_SENT_TIMEOUT_MS;
+    const { surveyId } = this.config;
+    if (!surveyId) return;
     while (this.isRequestInProgress) {
-      if (Date.now() >= deadline) throw new Error("The last save got no answer in time");
+      const retryWaitMs = requestInProgressBySurvey.get(surveyId)?.retryWaitMs ?? 0;
+      if (Date.now() >= deadline + retryWaitMs) throw new Error("The last save got no answer in time");
       await delay(50);
     }
   }
@@ -479,6 +480,22 @@ export class ResponseQueue {
     return { outcome: result.ok ? "synced" : "skipped", accepted: result.ok };
   }
 
+  private async waitForRetry(
+    error: SurveyApiError,
+    attempt: number,
+    waitedMs: number
+  ): Promise<number | null> {
+    const waitMs = retryDelayMs(error, attempt, waitedMs);
+    if (waitMs === null) return null;
+    const totalMs = waitedMs + waitMs;
+    if (error.retryAfterMs !== undefined) {
+      if (attempt + 1 === this.config.retryAttempts) return null;
+      if (this.config.surveyId) requestInProgressBySurvey.set(this.config.surveyId, { retryWaitMs: totalMs });
+    }
+    await delay(waitMs);
+    return totalMs;
+  }
+
   private async sendResponseWithRetry(responseUpdate: TResponseUpdate): Promise<{
     success: boolean;
     quotaFullResponse?: TQuotaFullResponse;
@@ -487,6 +504,7 @@ export class ResponseQueue {
     errorCode?: TResponseErrorCodesEnum;
   }> {
     let attempts = 0;
+    let waitedMs = 0;
     let quotaFullResponse: TQuotaFullResponse | null = null;
 
     while (attempts < this.config.retryAttempts) {
@@ -537,9 +555,9 @@ export class ResponseQueue {
         queueLength: this.queue.length,
       });
 
-      // Exponential backoff: 1s, 2s, 4s, 8s
-      const backoffMs = 1000 * Math.pow(2, attempts);
-      await delay(backoffMs);
+      const totalMs = await this.waitForRetry(res.error, attempts, waitedMs);
+      if (totalMs === null) return { success: false };
+      waitedMs = totalMs;
       attempts++;
     }
 
@@ -601,7 +619,7 @@ export class ResponseQueue {
     responseUpdate: TResponseUpdate,
     state = this.surveyState,
     { acknowledgeFinished = true }: { acknowledgeFinished?: boolean } = {}
-  ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
+  ): Promise<Result<boolean | TQuotaFullResponse, SurveyApiError>> {
     try {
       let response;
       let { responseId } = state;
@@ -716,4 +734,5 @@ export class ResponseQueue {
   }
 }
 
-export { delay, _syncLocks } from "./response-queue-state";
+export { delay } from "./survey-rate-limit";
+export { _syncLocks } from "./response-queue-state";

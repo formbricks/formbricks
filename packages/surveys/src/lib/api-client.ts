@@ -10,6 +10,7 @@ import {
   type TStorageApiErrorDetails,
 } from "@formbricks/types/storage-error-codes";
 import { makeRequest } from "@/lib/utils";
+import { type SurveyApiError, retryRateLimited } from "./survey-rate-limit";
 
 type TResponseCreateResponseQuotaFull = {
   quotaFull: true;
@@ -57,12 +58,8 @@ export class ApiClient {
   ): Promise<Result<{ id: string }, ApiErrorResponse>> {
     const fromV1 = !!displayInput.userId;
 
-    return makeRequest(
-      this.appUrl,
-      `/api/${fromV1 ? "v1" : "v2"}/client/${this.workspaceId}/displays`,
-      "POST",
-      displayInput
-    );
+    const endpoint = `/api/${fromV1 ? "v1" : "v2"}/client/${this.workspaceId}/displays`;
+    return retryRateLimited(() => makeRequest<{ id: string }>(this.appUrl, endpoint, "POST", displayInput));
   }
 
   async getResponseIdByDisplayId(
@@ -80,7 +77,7 @@ export class ApiClient {
       contactId: string | null;
       recaptchaToken?: string;
     }
-  ): Promise<Result<TResponseCreateResponse, ApiErrorResponse>> {
+  ): Promise<Result<TResponseCreateResponse, SurveyApiError>> {
     const fromV1 = !!responseInput.userId;
 
     return makeRequest(
@@ -115,7 +112,7 @@ export class ApiClient {
     choiceIds,
     linkAnswers,
   }: TClientResponseUpdateInput & { responseId: string }): Promise<
-    Result<TResponseUpdateResponse, ApiErrorResponse>
+    Result<TResponseUpdateResponse, SurveyApiError>
   > {
     return makeRequest(this.appUrl, `/api/v1/client/${this.workspaceId}/responses/${responseId}`, "PUT", {
       finished,

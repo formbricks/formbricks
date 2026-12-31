@@ -6,6 +6,7 @@ import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 import type { NextReplayPage, PendingResponseEntry, SerializedSurveyState } from "./offline-storage";
 import type { ResponseQueue } from "./response-queue";
+import { retryRateLimited } from "./survey-rate-limit";
 import { SurveyState, type TRespondent, isSameRespondent } from "./survey-state";
 
 export interface QueueConfig {
@@ -43,18 +44,18 @@ export interface QueueConfig {
   setSurveyState?: (state: SurveyState) => void;
 }
 
-export const delay = (ms: number): Promise<void> => {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
-};
-
 // Module-level locks keyed by surveyId.
 // Survive ResponseQueue instance recreation (e.g. React useMemo recomputation)
 // so that only one sync/send runs at a time per survey, even across instances.
 export const syncingBySurvey = new Map<string, boolean>();
 
-export const requestInProgressBySurvey = new Map<string, boolean>();
+// A rebuilt queue waiting for the last save shares the current request's server-directed pauses.
+export const requestInProgressBySurvey = new Map<string, { retryWaitMs: number }>();
+
+export function setRequestInProgress(surveyId: string, active: boolean) {
+  if (active) requestInProgressBySurvey.set(surveyId, { retryWaitMs: 0 });
+  else requestInProgressBySurvey.delete(surveyId);
+}
 
 // A failed delete must retry the same transaction, including any response id written to the next page.
 type PendingRemovals = Map<number, NextReplayPage | undefined>;
@@ -99,8 +100,8 @@ export const _syncLocks = {
   },
   set: (surveyId: string, value: boolean) => syncingBySurvey.set(surveyId, value),
   get: (surveyId: string) => syncingBySurvey.get(surveyId) ?? false,
-  setRequestInProgress: (surveyId: string, value: boolean) => requestInProgressBySurvey.set(surveyId, value),
-  getRequestInProgress: (surveyId: string) => requestInProgressBySurvey.get(surveyId) ?? false,
+  setRequestInProgress,
+  getRequestInProgress: (surveyId: string) => requestInProgressBySurvey.has(surveyId),
 };
 
 export function removeProcessedQueueItemsByDbId(
@@ -277,7 +278,9 @@ export async function sendPersistedEntry(
     if (!acknowledgeFinished || entry.surveyStateSnapshot.ownerUnproven) state.responseOwnerUnproven = true;
   }
 
-  const result = await queue.sendResponse(entry.responseUpdate, state, { acknowledgeFinished });
+  const send = () =>
+    retryRateLimited(() => queue.sendResponse(entry.responseUpdate, state, { acknowledgeFinished }));
+  const result = await send();
 
   // If updateResponse returned 404, the original createResponse likely never reached
   // the server. Reset responseId and retry as a fresh createResponse.
@@ -286,7 +289,7 @@ export async function sendPersistedEntry(
     if (entry.surveyStateSnapshot.displayId) {
       state.updateDisplayId(entry.surveyStateSnapshot.displayId);
     }
-    return queue.sendResponse(entry.responseUpdate, state, { acknowledgeFinished });
+    return send();
   }
   return result;
 }

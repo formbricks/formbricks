@@ -14,6 +14,10 @@ These requests share the limit with v1 client requests. Respondents who share a 
 at a school or office, can reach it together. Once they do, the app returns `429 Too Many Requests`
 until the next minute. Clients should wait for the number of seconds in `Retry-After` before retrying.
 
+Before upgrading, check that `TRUSTED_PROXY_HOP_COUNT` matches the number of trusted proxies that append to
+`X-Forwarded-For`. A wrong count can make all respondents share one IP limit. See
+[Client IP addresses](/self-hosting/setup/docker#client-ip-addresses) for the setup that matches your deployment.
+
 Leave `ENVOY_RATE_LIMITING_ENABLED` unset unless your gateway enforces the
 [Envoy-managed limits](/self-hosting/configuration/rate-limiting#envoy-managed-limits).
 With `ENVOY_RATE_LIMITING_ENABLED=1`, the gateway continues to limit these requests and the app skips its counter.

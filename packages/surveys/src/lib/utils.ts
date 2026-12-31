@@ -14,6 +14,7 @@ import { isPipedOtherOption } from "@formbricks/types/surveys/other-text-piping"
 import { type TShuffleOption } from "@formbricks/types/surveys/types";
 import { isSameLanguageCode } from "@/lib/language-options";
 import { ApiResponse, ApiSuccessResponse } from "@/types/api";
+import { type SurveyApiError, readRetryAfterMs } from "./survey-rate-limit";
 
 type ClassValue = string | boolean | null | undefined | ClassValue[];
 export const cn = (...classes: ClassValue[]): string => {
@@ -180,7 +181,7 @@ export const makeRequest = async <T>(
   endpoint: string,
   method: "GET" | "POST" | "PUT" | "DELETE",
   data?: unknown
-): Promise<Result<T, ApiErrorResponse>> => {
+): Promise<Result<T, SurveyApiError>> => {
   const url = new URL(appUrl + endpoint);
   const body = data ? JSON.stringify(data) : undefined;
 
@@ -198,13 +199,17 @@ export const makeRequest = async <T>(
   if (!res.ok) return err(res.error as unknown as ApiErrorResponse);
 
   const response = res.data;
-  const json = (await response.json()) as ApiResponse;
+  // A gateway can reject a request without a JSON body. The status and header still apply.
+  const json = (
+    response.status === 429 ? ((await response.json().catch(() => null)) ?? {}) : await response.json()
+  ) as ApiResponse;
 
   if (!response.ok) {
     const errorResponse = json as ApiErrorResponse;
     return err({
       code: errorResponse.code === "forbidden" ? "forbidden" : "network_error",
       status: response.status,
+      ...(response.status === 429 && { retryAfterMs: readRetryAfterMs(response) }),
       message: errorResponse.message || "Something went wrong",
       url,
       ...(Object.keys(errorResponse.details ?? {}).length > 0 && { details: errorResponse.details }),
