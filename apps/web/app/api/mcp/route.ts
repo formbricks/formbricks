@@ -6,6 +6,7 @@ import {
   RequestBodyTooLargeError,
   readRequestBodyWithLimit,
 } from "@/app/lib/api/request-body";
+import { withRequestScope } from "@/lib/request-scope";
 import { handleAuthenticatedMcpRequest } from "@/modules/mcp/auth";
 import { getMcpRequestBudgetError } from "@/modules/mcp/request-budget";
 import { mcpHandler } from "@/modules/mcp/server";
@@ -129,7 +130,7 @@ async function handleBoundedMcpRequest(request: Request): Promise<Response> {
   return await mcpHandler(boundedRequest);
 }
 
-export async function POST(request: NextRequest): Promise<Response> {
+async function handlePost(request: NextRequest): Promise<Response> {
   const bodySizeResponse = validateMcpBodySize(request);
   if (bodySizeResponse) {
     return bodySizeResponse;
@@ -137,3 +138,5 @@ export async function POST(request: NextRequest): Promise<Response> {
 
   return await handleAuthenticatedMcpRequest(request, handleBoundedMcpRequest);
 }
+
+export const POST = withRequestScope(handlePost);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { AUTH_TRUSTED_ORIGINS, WEBAPP_URL } from "@/lib/constants";
+import { withRequestScope } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { withAuthRequestBodyLimit } from "@/modules/auth/lib/auth-request-body-limit";
 import { getSession } from "@/modules/auth/lib/session";
@@ -219,5 +220,5 @@ const postHandler = async (request: Request) => {
   }
 };
 
-export const GET = withAuthRequestBodyLimit(getHandler);
-export const POST = withAuthRequestBodyLimit(postHandler);
+export const GET = withAuthRequestBodyLimit(withRequestScope(getHandler));
+export const POST = withAuthRequestBodyLimit(withRequestScope(postHandler));

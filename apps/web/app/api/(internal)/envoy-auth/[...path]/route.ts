@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server";
+import { withRequestScope } from "@/lib/request-scope";
 import { authorizeEnvoyRequest } from "@/modules/envoy-auth/service";
 
-const handler = async (request: NextRequest): Promise<Response> => {
+const handler = withRequestScope(async (request: NextRequest): Promise<Response> => {
   return await authorizeEnvoyRequest(request);
-};
+});
 
 export const GET = handler;
 export const POST = handler;

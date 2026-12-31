@@ -47,22 +47,32 @@ const refuseHeaderMutation = (): never => {
  * cookie and the client address, so a callee that writes to the headers it was handed must fail
  * and not rewrite them. Next.js seals what `headers()` returns for the same reason.
  */
-const sealRequestHeaders = (headers: Headers): Headers =>
-  new Proxy(headers, {
+const sealRequestHeaders = (headers: Headers): Headers => {
+  const sealed: Headers = new Proxy(headers, {
     get(target, property) {
       if (HEADER_MUTATORS.has(property)) return refuseHeaderMutation;
+      // `forEach` hands its callback the object it walks: give it the sealed view, not the real one.
+      if (property === "forEach") {
+        return (callback: (value: string, key: string, parent: Headers) => void, thisArg?: unknown) => {
+          target.forEach((value, key) => {
+            callback.call(thisArg, value, key, sealed);
+          });
+        };
+      }
       const value: unknown = Reflect.get(target, property, target);
       // Headers methods need the real object as `this`.
       return typeof value === "function" ? (value.bind(target) as unknown) : value;
     },
   });
+  return sealed;
+};
 
 /**
  * Run `handler` with `scope` as the current request. A nested call replaces the scope for its handler.
  * The scope shows `scope.headers` as they are, without the framework-internal headers Next.js hides.
  */
 export const runWithRequestScope = <TResult>(scope: TRequestScope, handler: () => TResult): TResult =>
-  requestScopeStore.run({ ...scope, headers: sealRequestHeaders(scope.headers) }, handler);
+  requestScopeStore.run(Object.freeze({ ...scope, headers: sealRequestHeaders(scope.headers) }), handler);
 
 /** The open request scope, or `undefined` when the caller is not inside one. */
 export const getRequestScope = (): TRequestScope | undefined => requestScopeStore.getStore();

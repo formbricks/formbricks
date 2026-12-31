@@ -1,4 +1,5 @@
 import { oauthProviderOpenIdConfigMetadata } from "@better-auth/oauth-provider";
+import { withRequestScope } from "@/lib/request-scope";
 import { auth } from "@/modules/auth/lib/auth";
 
 export const runtime = "nodejs";
@@ -10,4 +11,4 @@ const handler = oauthProviderOpenIdConfigMetadata(auth, {
   },
 });
 
-export const GET = handler;
+export const GET = withRequestScope(handler);

@@ -1,9 +1,10 @@
 import { NextRequest } from "next/server";
+import { withRequestScope } from "@/lib/request-scope";
 import { authorizeTraefikRequest } from "@/modules/traefik-auth/service";
 
-const handler = async (request: NextRequest): Promise<Response> => {
+const handler = withRequestScope(async (request: NextRequest): Promise<Response> => {
   return await authorizeTraefikRequest(request);
-};
+});
 
 export const GET = handler;
 export const POST = handler;

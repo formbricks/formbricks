@@ -109,6 +109,19 @@ describe("request scope", () => {
     await expect(getRequestHeaders()).rejects.toThrow("outside a request");
   });
 
+  test("forEach hands its callback the read-only view, and the scope itself cannot be changed", () => {
+    runWithRequestScope({ headers: new Headers({ "x-formbricks-client-ip": "203.0.113.7" }) }, () => {
+      const scope = getRequestScope();
+      scope?.headers.forEach((_value, _key, parent) => {
+        expect(() => parent.set("x-formbricks-client-ip", "198.51.100.1")).toThrow("read-only");
+      });
+      expect(scope?.headers.get("x-formbricks-client-ip")).toBe("203.0.113.7");
+      expect(() => {
+        (scope as { headers: Headers }).headers = new Headers();
+      }).toThrow(TypeError);
+    });
+  });
+
   test("reads and writes cookies through the scope when its server owns the response", async () => {
     const cookies = { get: vi.fn(), set: vi.fn() } as unknown as TRequestCookies;
 

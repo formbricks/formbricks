@@ -50,5 +50,7 @@ describe("Stripe webhook route", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ received: true });
+    // The signature is the one this request sent, not the host's ambient one.
+    expect(webhookHandler).toHaveBeenCalledWith("{}", "t=1,v1=signature");
   });
 });

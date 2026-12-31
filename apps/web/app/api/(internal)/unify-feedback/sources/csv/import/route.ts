@@ -15,6 +15,7 @@ import { assertCan } from "@/lib/authorization";
 import { assertFeedbackSourceDirectoryAccess } from "@/lib/feedback-source/access";
 import { CsvImportValidationError, importCsvFile } from "@/lib/feedback-source/csv-file-import";
 import { getFeedbackSourceWithMappingsById } from "@/lib/feedback-source/service";
+import { withRequestScope } from "@/lib/request-scope";
 import { getUser } from "@/lib/user/service";
 import { getSession } from "@/modules/auth/lib/session";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
@@ -148,7 +149,7 @@ const mapImportError = (error: unknown, requestId: string): Response => {
  * refusals this route adds (403, 429) use the house RFC 9457 problem shape; the import's own result and
  * validation errors keep their `{ error, row, max }` body, which the CSV modal reads.
  */
-export const POST = async (request: Request) => {
+const handlePost = async (request: Request) => {
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
   try {
     const refusal = getCrossOriginRefusal(request);
@@ -172,3 +173,5 @@ export const POST = async (request: Request) => {
     return mapImportError(error, requestId);
   }
 };
+
+export const POST = withRequestScope(handlePost);

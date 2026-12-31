@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withRequestScope } from "@/lib/request-scope";
 import {
   MCP_PROTECTED_RESOURCE_SCOPES,
   getAuthIssuerUrl,
@@ -10,7 +11,7 @@ export const fetchCache = "force-no-store";
 
 const METADATA_CACHE_CONTROL = "public, max-age=15, stale-while-revalidate=15, stale-if-error=86400";
 
-export async function GET(
+async function handleGet(
   _request: NextRequest,
   { params }: { params: Promise<{ resource?: string[] }> }
 ): Promise<Response> {
@@ -35,3 +36,5 @@ export async function GET(
     }
   );
 }
+
+export const GET = withRequestScope(handleGet);
