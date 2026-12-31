@@ -1,5 +1,4 @@
 import { google } from "googleapis";
-import { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { responses } from "@/app/lib/api/response";
 import {
@@ -18,7 +17,7 @@ const scopes = [
   "https://www.googleapis.com/auth/userinfo.email",
 ];
 
-const handleGet = async (req: NextRequest) => {
+const handleGet = async (req: Request) => {
   const workspaceId = req.headers.get("workspaceId");
   const session = await getSession();
 

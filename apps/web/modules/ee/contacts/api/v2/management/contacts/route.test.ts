@@ -40,7 +40,7 @@ const callPost = (attributes: Record<string, string>, bodyWorkspaceId: string | 
         parsedInput: { body: { workspaceId: bodyWorkspaceId, attributes } },
       })
   );
-  return POST(new Request("http://localhost/api/v2/management/contacts", { method: "POST" }) as never);
+  return POST(new Request("http://localhost/api/v2/management/contacts", { method: "POST" }));
 };
 
 describe("POST /management/contacts", () => {

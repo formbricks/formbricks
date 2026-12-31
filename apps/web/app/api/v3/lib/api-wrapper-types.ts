@@ -1,4 +1,3 @@
-import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { type ConcurrencyLimiter } from "@/app/lib/api/concurrency-limiter";
 import { type TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
@@ -36,7 +35,7 @@ export type TV3ParsedInput<S extends TV3Schemas | undefined> = S extends object
   : Record<string, never>;
 
 export type TV3HandlerParams<TParsedInput = Record<string, never>, TProps = unknown> = {
-  req: NextRequest;
+  req: Request;
   props: TProps;
   authentication: TV3Authentication;
   auditLog?: TV3AuditLog;
@@ -96,7 +95,7 @@ export type TWithV3ApiWrapperParams<S extends TV3Schemas | undefined, TProps = u
   concurrency?: {
     limiter: ConcurrencyLimiter;
     retryAfterSeconds: number;
-    appliesTo?: (req: NextRequest) => boolean;
+    appliesTo?: (req: Request) => boolean;
   };
   /**
    * Rewrites the request path before anything records it, for a route whose path carries a secret (the

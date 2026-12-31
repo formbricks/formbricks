@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { prisma } from "@formbricks/database";
 import { loggableError } from "@formbricks/logger/loggable-error";
 import { getSessionUser } from "@/app/api/v1/management/me/lib/utils";
@@ -114,7 +113,7 @@ const checkRateLimit = async (userId: string) => {
   return null;
 };
 
-const checkApiKeyRateLimit = async (request: NextRequest, apiKeyId: string): Promise<Response | null> => {
+const checkApiKeyRateLimit = async (request: Request, apiKeyId: string): Promise<Response | null> => {
   // Next.js also uses this handler for HEAD. Only GET requests use the v1 API-key budget here.
   if (request.method !== "GET" || isRequestRateLimitedByEnvoy(request, "apiKey")) return null;
 
@@ -160,7 +159,7 @@ const isValidApiKeyEnvironment = (apiKeyData: ApiKeyData): boolean => {
   );
 };
 
-const handleApiKeyAuthentication = async (request: NextRequest, apiKey: string) => {
+const handleApiKeyAuthentication = async (request: Request, apiKey: string) => {
   const apiKeyData = await validateApiKey(apiKey);
 
   if (!apiKeyData) {
@@ -215,7 +214,7 @@ const handleSessionAuthentication = async () => {
   return Response.json(user);
 };
 
-const handleGet = async (request: NextRequest) => {
+const handleGet = async (request: Request) => {
   const headersList = await getRequestHeaders();
   const apiKey = headersList.get("x-api-key");
 

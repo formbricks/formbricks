@@ -97,7 +97,7 @@ describe("API v2 collection authorization", () => {
   ] as const)(
     "scopes %s collection reads to the authoritative workspace intersection",
     async (_, route, read) => {
-      await route(request as never);
+      await route(request);
 
       expect(getAuthorizedApiKeyWorkspaceIds).toHaveBeenCalledExactlyOnceWith(authentication);
       // Only the workspace list is under test; responses also take the survey-visibility clause.
@@ -115,7 +115,7 @@ describe("API v2 collection authorization", () => {
     const unavailable = new Error("AuthZed unavailable");
     vi.mocked(getAuthorizedApiKeyWorkspaceIds).mockRejectedValue(unavailable);
 
-    await expect(route(request as never)).rejects.toBe(unavailable);
+    await expect(route(request)).rejects.toBe(unavailable);
     expect(read).not.toHaveBeenCalled();
   });
 });

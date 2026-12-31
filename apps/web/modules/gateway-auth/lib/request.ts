@@ -1,12 +1,11 @@
 import "server-only";
-import { NextRequest } from "next/server";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { authenticateApiKeyFromHeaders, getApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
-import { getProxySession } from "@/modules/auth/lib/proxy-session";
+import { getProxySessionFromCookieHeader } from "@/modules/auth/lib/proxy-session";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { getRateLimitPrincipal } from "@/modules/core/rate-limit/principal";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -43,7 +42,7 @@ export type TGatewayRequestAuthorizer = {
   matches: (originalRequest: TGatewayOriginalRequest) => boolean;
   gatewayToken?: TGatewayTokenHandler;
   authorize: (params: {
-    request: NextRequest;
+    request: Request;
     originalRequest: TGatewayOriginalRequest;
     principal: TGatewayAuthenticatedPrincipal;
     requestId: string;
@@ -96,7 +95,7 @@ const limitAuthenticatedPrincipal = async (
 };
 
 export const authenticateGatewayRequest = async (
-  request: NextRequest,
+  request: Request,
   gatewayToken?: TGatewayTokenHandler
 ): Promise<TGatewayAuthenticationResult> => {
   if (getApiKeyFromHeaders(request.headers)) {
@@ -160,7 +159,7 @@ export const authenticateGatewayRequest = async (
     }
   }
 
-  const proxySession = await getProxySession(request);
+  const proxySession = await getProxySessionFromCookieHeader(request.headers.get("cookie"));
   if (!proxySession) {
     return { status: "missing" };
   }
@@ -183,7 +182,7 @@ export const authorizeGatewayRequest = async ({
   buildAllowResponse,
   unsupportedRouteMessage,
 }: {
-  request: NextRequest;
+  request: Request;
   originalRequest: TGatewayOriginalRequest;
   authorizers: TGatewayRequestAuthorizer[];
   requestId: string;

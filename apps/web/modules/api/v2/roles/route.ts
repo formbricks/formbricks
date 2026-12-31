@@ -1,10 +1,9 @@
-import { NextRequest } from "next/server";
 import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
 import { responses } from "@/modules/api/v2/lib/response";
 import { handleApiError } from "@/modules/api/v2/lib/utils";
 import { getRoles } from "@/modules/api/v2/roles/lib/utils";
 
-export const GET = async (request: NextRequest) =>
+export const GET = async (request: Request) =>
   authenticatedApiClient({
     request,
     allowOrganizationOnlyApiKey: true,

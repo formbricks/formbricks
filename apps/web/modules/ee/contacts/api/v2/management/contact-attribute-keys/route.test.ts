@@ -51,7 +51,7 @@ describe("POST /api/v2/management/contact-attribute-keys", () => {
   test("answers 403 with the no-directory message and creates no key when the workspace has no directory", async () => {
     vi.mocked(getWorkspaceContactDirectory).mockResolvedValue(null);
 
-    const response = await POST(request as never);
+    const response = await POST(request);
 
     expect(response.status).toBe(403);
     expect((await response.json()).error.message).toBe(CONTACT_DIRECTORY_MISSING_MESSAGE);
@@ -62,7 +62,7 @@ describe("POST /api/v2/management/contact-attribute-keys", () => {
     vi.mocked(getWorkspaceContactDirectory).mockResolvedValue({ id: "cldir", matchingKey: "email" });
     vi.mocked(createContactAttributeKey).mockResolvedValue({ ok: true, data: { id: "clcontact" } } as never);
 
-    const response = await POST(request as never);
+    const response = await POST(request);
 
     expect(response.status).toBe(201);
     expect(createContactAttributeKey).toHaveBeenCalledOnce();

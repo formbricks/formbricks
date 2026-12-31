@@ -1,4 +1,4 @@
-import { userAgent } from "next/server";
+import { UAParser } from "ua-parser-js";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { TContactAttributesInput } from "@formbricks/types/contact-attribute";
@@ -206,7 +206,7 @@ export const POST = withV1ApiWrapper({
         attributeUpdatesToSend = updatedAttributes as TContactAttributesInput;
       }
 
-      const { device } = userAgent(req);
+      const device = new UAParser(req.headers.get("user-agent") ?? undefined).getDevice();
       const deviceType = device ? "phone" : "desktop";
 
       const {

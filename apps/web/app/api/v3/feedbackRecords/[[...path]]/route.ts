@@ -1,8 +1,7 @@
-import { NextRequest } from "next/server";
 import { withRequestScope } from "@/lib/request-scope";
 import { proxyFeedbackRecordsRequest } from "@/modules/hub/feedback-records-proxy";
 
-const handler = withRequestScope(async (request: NextRequest): Promise<Response> => {
+const handler = withRequestScope(async (request: Request): Promise<Response> => {
   return await proxyFeedbackRecordsRequest(request);
 });
 

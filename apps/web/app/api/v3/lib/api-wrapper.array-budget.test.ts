@@ -272,7 +272,7 @@ describe("request array budget (ENG-3384)", () => {
     );
 
     test("hands an acceptable body to the handler unread", async () => {
-      const handler = vi.fn(async ({ req }: { req: NextRequest }) => Response.json(await req.json()));
+      const handler = vi.fn(async ({ req }: { req: Request }) => Response.json(await req.json()));
 
       const response = await withV3ApiWrapper({ auth: "none", handler })(
         new NextRequest("http://localhost/api/v3/workflows", {
@@ -291,7 +291,7 @@ describe("request array budget (ENG-3384)", () => {
     });
 
     test("leaves a body that is not JSON to the handler", async () => {
-      const handler = vi.fn(async ({ req }: { req: NextRequest }) => new Response(await req.text()));
+      const handler = vi.fn(async ({ req }: { req: Request }) => new Response(await req.text()));
 
       const response = await withV3ApiWrapper({ auth: "none", handler })(
         new NextRequest("http://localhost/api/v3/workflows", {

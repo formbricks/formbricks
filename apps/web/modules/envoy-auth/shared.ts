@@ -1,5 +1,4 @@
 import "server-only";
-import { NextRequest } from "next/server";
 import { TGatewayOriginalRequest, buildGatewayStatusResponse } from "@/modules/gateway-auth/lib/request";
 
 const ENVOY_AUTH_PREFIX = "/api/envoy-auth";
@@ -14,7 +13,7 @@ export const buildEnvoyAllowResponse = (): Response =>
   });
 
 export const parseEnvoyRequestMetadata = (
-  request: NextRequest
+  request: Request
 ): { originalRequest: TGatewayOriginalRequest } | { errorResponse: Response } => {
   const requestUrl = new URL(request.url);
   if (!requestUrl.pathname.startsWith(`${ENVOY_AUTH_PREFIX}/`)) {

@@ -1,4 +1,3 @@
-import { type NextRequest } from "next/server";
 import { arrayBudgetInvalidParam, findArrayBudgetViolation } from "@/app/api/v3/lib/array-budget";
 import { problemPayloadTooLarge } from "@/app/api/v3/lib/response";
 import {
@@ -40,7 +39,7 @@ function bodyTooLargeResponse(request: Request): Response {
 }
 
 /** Refuses a declared oversize before authentication runs; the cheap path when the client is honest. */
-function validateMcpBodySize(request: NextRequest): Response | null {
+function validateMcpBodySize(request: Request): Response | null {
   const contentLength = getContentLength(request.headers);
   if (contentLength === null || contentLength <= DEFAULT_REQUEST_BODY_LIMIT_BYTES) {
     return null;
@@ -130,7 +129,7 @@ async function handleBoundedMcpRequest(request: Request): Promise<Response> {
   return await mcpHandler(boundedRequest);
 }
 
-async function handlePost(request: NextRequest): Promise<Response> {
+async function handlePost(request: Request): Promise<Response> {
   const bodySizeResponse = validateMcpBodySize(request);
   if (bodySizeResponse) {
     return bodySizeResponse;

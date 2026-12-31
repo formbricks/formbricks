@@ -1,5 +1,4 @@
 import "server-only";
-import type { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { TooManyRequestsError } from "@formbricks/types/errors";
@@ -65,7 +64,7 @@ function createApiKeyMcpAuthInfo(authentication: TAuthenticationApiKey, requestI
 }
 
 export async function authenticateMcpApiKey(
-  request: NextRequest,
+  request: Request,
   requestId: string,
   log: ReturnType<typeof logger.withContext>
 ): Promise<TMcpAuthenticationResult> {

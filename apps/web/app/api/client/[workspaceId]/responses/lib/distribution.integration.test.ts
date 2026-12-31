@@ -95,7 +95,7 @@ const update = async (fixture: TInviteFixture, responseId: string, body: Record<
       body: JSON.stringify(body),
     }),
     props: { params: Promise.resolve({ workspaceId: fixture.workspaceId, responseId }) },
-  } as never);
+  });
   return json(response);
 };
 

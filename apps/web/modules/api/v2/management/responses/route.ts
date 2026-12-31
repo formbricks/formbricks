@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import type { TResponseData } from "@formbricks/types/responses";
 import { sendToPipeline } from "@/app/lib/pipelines";
@@ -23,7 +22,7 @@ import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { resolveStorageUrlsInObject, validateClientFileUploads } from "@/modules/storage/utils";
 import { createResponseWithQuotaEvaluation, getResponses } from "./lib/response";
 
-export const GET = async (request: NextRequest) =>
+export const GET = async (request: Request) =>
   authenticatedApiClient({
     request,
     schemas: {

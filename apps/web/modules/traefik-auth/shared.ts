@@ -1,5 +1,4 @@
 import "server-only";
-import { NextRequest } from "next/server";
 import { getRequestPathname } from "@/lib/request-scope/path";
 import { TGatewayOriginalRequest, buildGatewayStatusResponse } from "@/modules/gateway-auth/lib/request";
 
@@ -8,7 +7,7 @@ const TRAEFIK_AUTH_PREFIX = "/api/traefik-auth";
 const isTraefikAuthPath = (pathname: string): boolean =>
   pathname === TRAEFIK_AUTH_PREFIX || pathname.startsWith(`${TRAEFIK_AUTH_PREFIX}/`);
 
-const buildForwardedRequestUrl = (request: NextRequest, forwardedUri: string): URL => {
+const buildForwardedRequestUrl = (request: Request, forwardedUri: string): URL => {
   if (forwardedUri.startsWith("http://") || forwardedUri.startsWith("https://")) {
     return new URL(forwardedUri);
   }
@@ -25,7 +24,7 @@ const buildForwardedRequestUrl = (request: NextRequest, forwardedUri: string): U
 export const buildTraefikAllowResponse = (): Response => new Response(null, { status: 200 });
 
 export const parseTraefikRequestMetadata = (
-  request: NextRequest
+  request: Request
 ): { originalRequest: TGatewayOriginalRequest } | { errorResponse: Response } => {
   if (!isTraefikAuthPath(getRequestPathname(request))) {
     return {

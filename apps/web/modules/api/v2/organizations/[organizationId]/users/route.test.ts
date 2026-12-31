@@ -1,4 +1,3 @@
-import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TApiAuditLog } from "@/app/lib/api/with-api-logging";
 import type { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
@@ -119,7 +118,7 @@ describe("/organizations/[organizationId]/users", () => {
     parsedInput = { query, params: { organizationId } };
     mockGetUsers.mockResolvedValue({ ok: true, data: { data: [user], meta: { total: 1 } } });
 
-    const response = await GET(request() as NextRequest, params);
+    const response = await GET(request(), params);
 
     expect(mockGetUsers).toHaveBeenCalledWith(organizationId, query);
     expect(await response.json()).toEqual({ data: [user], meta: { total: 1 } });

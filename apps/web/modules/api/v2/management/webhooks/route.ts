@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { findNotWorkspaceVisibleSurveyIds } from "@/lib/survey/visibility/outbound";
 import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
 import { responses } from "@/modules/api/v2/lib/response";
@@ -10,7 +9,7 @@ import { resolveBodyIdsV2 } from "@/modules/api/v2/management/lib/workspace-reso
 import { createWebhook, getWebhooks } from "@/modules/api/v2/management/webhooks/lib/webhook";
 import { ZGetWebhooksFilter, ZWebhookCreateInput } from "@/modules/api/v2/management/webhooks/types/webhooks";
 
-export const GET = async (request: NextRequest) =>
+export const GET = async (request: Request) =>
   authenticatedApiClient({
     request,
     schemas: {
@@ -38,7 +37,7 @@ export const GET = async (request: NextRequest) =>
     },
   });
 
-export const POST = async (request: NextRequest) =>
+export const POST = async (request: Request) =>
   authenticatedApiClient({
     request,
     schemas: {

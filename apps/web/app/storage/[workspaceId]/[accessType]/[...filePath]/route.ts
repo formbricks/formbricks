@@ -1,4 +1,3 @@
-import { type NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { ZDeleteFileRequest, ZDownloadFileRequest, getMimeTypeForFileName } from "@formbricks/types/storage";
 import { isRequestRateLimitedByEnvoy } from "@/app/lib/api/client-rate-limit";
@@ -25,7 +24,7 @@ const safeDecode = (value: string): string => {
 };
 
 const handleGet = async (
-  request: NextRequest,
+  request: Request,
   props: { params: Promise<{ workspaceId: string; accessType: string; filePath: string[] }> }
 ): Promise<Response> => {
   const params = await props.params;
@@ -171,7 +170,7 @@ const respondToFailedDelete = async (
 };
 
 const handleDelete = async (
-  request: NextRequest,
+  request: Request,
   props: { params: Promise<{ workspaceId: string; accessType: string; filePath: string[] }> }
 ): Promise<Response> => {
   const params = await props.params;

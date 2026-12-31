@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import type { Session, TAuthenticationApiKey } from "@formbricks/types/auth";
 import { authenticateRequest } from "@/app/api/v1/auth";
@@ -36,7 +35,7 @@ export type TSessionAuthentication = Session | null;
 
 // Interface for handler function parameters
 export interface THandlerParams<TProps = unknown> {
-  req: NextRequest;
+  req: Request;
   props: TProps;
   auditLog?: TApiAuditLog;
   authentication?: TApiV1Authentication;
@@ -55,7 +54,7 @@ export interface TWithV1ApiWrapperParams<
    * When the route requires auth but the client is unauthenticated, the wrapper normally returns
    * the legacy JSON 401. Use this to return a custom response (e.g. RFC 9457 problem+json for V3).
    */
-  unauthenticatedResponse?: (req: NextRequest) => Response;
+  unauthenticatedResponse?: (req: Request) => Response;
   /**
    * Most v1 management routes are environment-scoped. Enable this only for routes that explicitly
    * support organization-only API keys.
@@ -91,7 +90,7 @@ const getEnvoyRateLimitAuthType = (
  * Handle rate limiting based on authentication and API type
  */
 const handleRateLimiting = async (
-  req: NextRequest,
+  req: Request,
   authentication: TApiV1Authentication,
   routeType: ApiV1RouteTypeEnum,
   customRateLimitConfig?: TRateLimitConfig
@@ -135,7 +134,7 @@ const handleRateLimiting = async (
  */
 const executeHandler = async <TResult extends { response: Response; error?: unknown }, TProps>(
   handler: (params: THandlerParams<TProps>) => Promise<TResult>,
-  req: NextRequest,
+  req: Request,
   props: TProps,
   auditLog: TApiAuditLog | undefined,
   authentication: TApiV1Authentication
@@ -179,7 +178,7 @@ const setupAuditLog = (
  */
 const handleAuthentication = async (
   authenticationMethod: AuthenticationMethod,
-  req: NextRequest,
+  req: Request,
   allowOrganizationOnlyApiKey = false
 ): Promise<TApiV1Authentication> => {
   switch (authenticationMethod) {
@@ -203,7 +202,7 @@ const handleAuthentication = async (
 /**
  * Log error details to system logger and Sentry
  */
-const logErrorDetails = (res: Response, req: NextRequest, error?: unknown): void => {
+const logErrorDetails = (res: Response, req: Request, error?: unknown): void => {
   reportApiError({
     request: req,
     status: res.status,
@@ -214,7 +213,7 @@ const logErrorDetails = (res: Response, req: NextRequest, error?: unknown): void
 /**
  * Handle response processing and logging
  */
-const processResponse = (res: Response, req: NextRequest, auditLog?: TApiAuditLog, error?: unknown): void => {
+const processResponse = (res: Response, req: Request, auditLog?: TApiAuditLog, error?: unknown): void => {
   const correlationId = req.headers.get("x-request-id") ?? "";
 
   // Handle audit logging
@@ -240,7 +239,7 @@ const processResponse = (res: Response, req: NextRequest, auditLog?: TApiAuditLo
 };
 
 const getRouteType = (
-  req: NextRequest
+  req: Request
 ): { routeType: ApiV1RouteTypeEnum; isRateLimited: boolean; authenticationMethod: AuthenticationMethod } => {
   const pathname = getRequestPathname(req);
 
@@ -289,7 +288,7 @@ const getRouteType = (
  */
 export const withV1ApiWrapper = <TResult extends { response: Response; error?: unknown }, TProps = unknown>(
   params: TWithV1ApiWrapperParams<TResult, TProps>
-): ((req: NextRequest, props: TProps) => Promise<Response>) => {
+): ((req: Request, props: TProps) => Promise<Response>) => {
   const {
     handler,
     action,
@@ -298,7 +297,7 @@ export const withV1ApiWrapper = <TResult extends { response: Response; error?: u
     unauthenticatedResponse,
     allowOrganizationOnlyApiKey,
   } = params;
-  const handleRequest = async (req: NextRequest, props: TProps): Promise<Response> => {
+  const handleRequest = async (req: Request, props: TProps): Promise<Response> => {
     // === Audit Log Setup ===
     const saveAuditLog = action && targetType;
     const auditLog = saveAuditLog ? buildAuditLogBaseObject(action, targetType, req.url) : undefined;
@@ -369,7 +368,7 @@ export const withV1ApiWrapper = <TResult extends { response: Response; error?: u
     return res;
   };
 
-  return (req: NextRequest, props: TProps): Promise<Response> =>
+  return (req: Request, props: TProps): Promise<Response> =>
     runWithRequestScope({ headers: req.headers }, () => handleRequest(req, props));
 };
 

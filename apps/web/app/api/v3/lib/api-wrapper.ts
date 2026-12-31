@@ -1,4 +1,3 @@
-import { type NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { type TReleaseSlot, releaseWhenBodySettles } from "@/app/lib/api/concurrency-limiter";
@@ -97,7 +96,7 @@ const recordAuditOutcome = (auditLog: TV3AuditLog | undefined, response: Respons
 
 export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unknown>(
   params: TWithV3ApiWrapperParams<S, TProps>
-): ((req: NextRequest, props: TProps) => Promise<Response>) => {
+): ((req: Request, props: TProps) => Promise<Response>) => {
   const {
     auth = "both",
     allowKnowledgeGraphOnlyApiKey = false,
@@ -152,7 +151,7 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
     );
   }
 
-  const handleRequest = async (req: NextRequest, props: TProps): Promise<Response> => {
+  const handleRequest = async (req: Request, props: TProps): Promise<Response> => {
     const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
     const instance = redactPath ? redactPath(getRequestPathname(req)) : getRequestPathname(req);
     // What the audit log and the error reporter record of the request: its URL, redacted like `instance`.
@@ -309,7 +308,7 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
     }
   };
 
-  return (req: NextRequest, props: TProps): Promise<Response> =>
+  return (req: Request, props: TProps): Promise<Response> =>
     runWithRequestScope({ headers: req.headers }, () => handleRequest(req, props));
 };
 export type {

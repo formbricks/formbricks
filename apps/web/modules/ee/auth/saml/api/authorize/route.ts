@@ -1,11 +1,10 @@
 import type { OAuthReq } from "@boxyhq/saml-jackson";
-import { NextRequest, NextResponse } from "next/server";
 import { responses } from "@/app/lib/api/response";
 import { getRequestSearchParams } from "@/lib/request-scope/path";
 import jackson from "@/modules/ee/auth/saml/lib/jackson";
 import { getIsSamlSsoEnabled } from "@/modules/ee/license-check/lib/utils";
 
-export const GET = async (req: NextRequest) => {
+export const GET = async (req: Request) => {
   const jacksonInstance = await jackson();
   if (!jacksonInstance) {
     return responses.forbiddenResponse("SAML SSO is not enabled in your Formbricks license");
@@ -25,7 +24,8 @@ export const GET = async (req: NextRequest) => {
       return responses.internalServerErrorResponse("Failed to get redirect URL");
     }
 
-    return NextResponse.redirect(redirect_url);
+    // 307, as before: `Response.redirect` alone would answer 302.
+    return Response.redirect(redirect_url, 307);
   } catch (err: unknown) {
     const errorMessage = err instanceof Error ? err.message : "An unknown error occurred";
 

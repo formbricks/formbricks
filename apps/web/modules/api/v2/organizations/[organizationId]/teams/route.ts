@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { z } from "zod";
 import { OrganizationAccessType } from "@formbricks/types/api-key";
 import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
@@ -16,7 +15,7 @@ import {
   getApiKeyCreatorRole,
 } from "@/modules/api/v2/organizations/[organizationId]/users/lib/utils";
 
-export const GET = async (request: NextRequest, props: { params: Promise<{ organizationId: string }> }) =>
+export const GET = async (request: Request, props: { params: Promise<{ organizationId: string }> }) =>
   authenticatedApiClient({
     request,
     allowOrganizationOnlyApiKey: true,

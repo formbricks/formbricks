@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { logger } from "@formbricks/logger";
 import {
   AuthenticationError,
@@ -51,7 +50,7 @@ const buildCsvImportErrorResponse = (
   error: string,
   status: number,
   details: { row?: number; max?: number } = {}
-) => NextResponse.json({ error, ...details }, { status });
+) => Response.json({ error, ...details }, { status });
 
 const buildFileTooLargeResponse = () =>
   buildCsvImportErrorResponse(CSV_FILE_TOO_LARGE_ERROR_CODE, 413, { max: MAX_CSV_VALUES.FILE_SIZE });
@@ -168,7 +167,7 @@ const handlePost = async (request: Request) => {
     const { workspaceId, feedbackSourceId, file } = await readUpload(request);
     await assertCanImport(user.id, workspaceId, feedbackSourceId);
 
-    return NextResponse.json(await importCsvFile({ feedbackSourceId, workspaceId, file }));
+    return Response.json(await importCsvFile({ feedbackSourceId, workspaceId, file }));
   } catch (error) {
     return mapImportError(error, requestId);
   }
