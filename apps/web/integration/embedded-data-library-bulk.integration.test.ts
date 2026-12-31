@@ -186,8 +186,9 @@ describe("the list with usage (real Postgres)", () => {
     const visible = EMBEDDED_DATA_LIST_MAX_NAMED_SURVEYS + 5;
     const surveys = await prisma.survey.createManyAndReturn({
       data: [
+        // Created last name first, so naming them in id order would name the wrong ones.
         ...Array.from({ length: visible }, (_, index) => ({
-          name: `Open ${String(index).padStart(2, "0")}`,
+          name: `Open ${String(visible - 1 - index).padStart(2, "0")}`,
           workspaceId,
         })),
         ...["Secret 1", "Secret 2"].map((name) => ({
