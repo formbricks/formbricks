@@ -108,11 +108,12 @@ workspace globs from `pnpm-workspace.yaml` itself.
 ## Production dependencies
 
 A new external production dependency (in `dependencies` or `optionalDependencies` of a workspace
-package, or a peer it neither lists under `devDependencies` nor marks optional in `peerDependenciesMeta`;
-`workspace:` links don't count) needs two things: an entry with a one-line reason in
-`production-dependencies.json`, which `pnpm lint` checks, and the ticked "This PR adds a production
-dependency" box in the PR body, which `Check PR` checks. Removing one means deleting its entry. Prefer
-Node or a dependency we already ship.
+package, or a peer it neither lists under `devDependencies` nor marks optional in
+`peerDependenciesMeta`; `workspace:` links don't count, and an `npm:` alias counts as the package it
+installs, and is refused in `pnpm-workspace.yaml`) needs two things: an entry with a one-line reason
+in `production-dependencies.json`, which `pnpm lint` checks, and the ticked "This PR adds a
+production dependency" box in the PR body, which `Check PR` checks. Removing one means deleting its
+entry. Prefer Node or a dependency we already ship.
 
 ## Survey Packages Build & Cache
 

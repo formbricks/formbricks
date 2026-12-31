@@ -24,6 +24,13 @@ const reasonFor = (listed, dir, name) =>
   Object.hasOwn(listed, dir) && Object.hasOwn(listed[dir], name) ? listed[dir][name] : undefined;
 
 /**
+ * The package a manifest entry installs: its own name, or the target of an `npm:` alias, so
+ * `"foo": "npm:bar@1"` needs an entry for `bar`. `npm:` with only a range (`npm:^1.0.0`) isn't read as
+ * the entry's own name: it fails the check, so write the range without `npm:`.
+ */
+const installedName = (name, version) => /^npm:((?:@[^/@]+\/)?[^@]+)/.exec(String(version))?.[1] ?? name;
+
+/**
  * Maps each workspace package directory to the names of its direct production dependencies. Workspace
  * links are ours, not external dependencies, so they are left out. A peer counts too: `autoInstallPeers`
  * installs it as a production dependency of the package, unless the package also lists it under
@@ -46,12 +53,26 @@ export const collectProductionDependencies = (manifests) => {
       ...PRODUCTION_SECTIONS.flatMap((section) => Object.entries(manifest[section] ?? {})),
       ...peers,
     ]) {
-      if (!String(version).startsWith("workspace:")) names.add(name);
+      if (!String(version).startsWith("workspace:")) names.add(installedName(name, version));
     }
     if (names.size > 0) result.set(dir, names);
   }
   return result;
 };
+
+/**
+ * The `npm:` aliases in a pnpm-workspace.yaml, as messages. A catalog entry or an override can install
+ * another package under a listed name, and the manifests don't show it, so the check refuses them there.
+ */
+export const findWorkspaceAliases = (workspace) =>
+  workspace
+    .split("\n")
+    .map((line) => line.replace(/(^|\s)#.*/, "").trim())
+    .filter((line) => /(?<!\w)npm:(?=[^\s"'])/.test(line))
+    .map(
+      (line) =>
+        `pnpm-workspace.yaml: "${line}" is an npm: alias, which hides the package it installs from ${ALLOWLIST_FILE}. Depend on that package by its own name, or write a plain version without npm:.`
+    );
 
 /** Lists every way the manifests and the allowlist disagree, as messages naming the package and dependency. */
 export const checkAllowlist = (productionDependencies, allowlist) => {
@@ -246,6 +267,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
 
   const violations = [
+    ...findWorkspaceAliases(readFileSync(join(repoRoot, "pnpm-workspace.yaml"), "utf8")),
     ...checkAllowlist(collectProductionDependencies(readManifests()), headAllowlist),
     ...Object.keys(headAllowlist.vendored ?? {})
       .filter((path) => !existsSync(join(repoRoot, path)))

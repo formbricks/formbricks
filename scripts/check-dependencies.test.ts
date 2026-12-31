@@ -5,6 +5,7 @@ import {
   checkAllowlist,
   checkPullRequest,
   collectProductionDependencies,
+  findWorkspaceAliases,
   isNewDependencyBoxTicked,
   parseWorkspaceGlobs,
   stripHtmlComments,
@@ -65,6 +66,40 @@ describe("collectProductionDependencies", () => {
 
 test("leaves out a peer the package also installs as a dev dependency, and an optional one", () => {
   expect(collectProductionDependencies(manifests).has("packages/ui")).toBe(false);
+});
+
+test("counts an npm: alias as the package it installs, so the alias name can't vouch for it", () => {
+  const production = collectProductionDependencies([
+    {
+      dir: "apps/web",
+      manifest: {
+        dependencies: { next: "npm:not-next@1.0.0", ui: "npm:@scope/ui@^2.0.0", bare: "npm:unpinned" },
+        optionalDependencies: { sharp: "npm:not-sharp@1.0.0" },
+      },
+    },
+  ]);
+  expect(production).toEqual(
+    new Map([["apps/web", new Set(["not-next", "@scope/ui", "unpinned", "not-sharp"])]])
+  );
+  expect(checkAllowlist(production, { packages: { "apps/web": { next: "The app framework" } } })).toContain(
+    'apps/web: "not-next" is a production dependency but is not in production-dependencies.json.'
+  );
+});
+
+test("refuses npm: aliases in the workspace catalog and overrides, ignoring comments", () => {
+  const messages = findWorkspaceAliases(`packages:
+  - apps/*
+# npm: in a comment is fine
+catalog:
+  zod: 4.0.0 # was npm:zod@3
+  ms: npm:not-ms@1.0.0
+overrides:
+  "glob@10": "npm:not-glob@1.0.0"
+  npm: 11.6.0
+`);
+  expect(messages).toHaveLength(2);
+  expect(messages[0]).toContain("not-ms");
+  expect(messages[1]).toContain("not-glob");
 });
 
 describe("checkAllowlist", () => {
