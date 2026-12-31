@@ -27,14 +27,14 @@ FORMBRICKS_API_ROUTE_GROUPS=all
 `FORMBRICKS_API_ROUTE_GROUPS` lists the API route groups the API server answers itself. Every other
 request goes to Next.js unchanged, so you can move one group at a time:
 
-| Group        | Paths                                                                                     |
-| ------------ | ----------------------------------------------------------------------------------------- |
-| `internal`   | `/api/internal/*`                                                                         |
-| `v3`         | `/api/v3/*`                                                                               |
-| `management` | `/api/v1/management/*`, `/api/v2/management/*`, and the other `/api/v2/*` management APIs |
-| `storage`    | `/storage/*` and the storage upload APIs                                                  |
-| `client`     | `/api/v1/client/*`, `/api/v2/client/*` (the SDK and survey APIs)                          |
-| `auth`       | `/api/auth/*`, `/api/mcp`, `/.well-known/*` and every remaining API route                 |
+| Group        | Paths                                                                                                               |
+| ------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `internal`   | `/api/internal/*`                                                                                                   |
+| `v3`         | `/api/v3/*`                                                                                                         |
+| `management` | `/api/v1/management/*` (uploads through it included), `/api/v2/management/*`, the other `/api/v2/*` management APIs |
+| `storage`    | `/storage/*` (serving stored files)                                                                                 |
+| `client`     | `/api/v1/client/*`, `/api/v2/client/*` (the SDK and survey APIs, uploads through them included)                     |
+| `auth`       | `/api/auth/*`, `/api/mcp`, `/.well-known/*` and every remaining API route                                           |
 
 Use a comma-separated list (`internal,v3`) or `all`. A name that is not a group stops the container
 at start-up. With the variable unset, the API server answers no route and only forwards.
@@ -58,5 +58,3 @@ To go back, set `FORMBRICKS_SERVER_MODE=single` (or remove it) and recreate the 
   (default `9464`) and Next.js on the next port (`9465`). Scrape both. The
   `formbricks.process.role` attribute (`api` or `web`) tells the two apart. See
   [Monitoring](/self-hosting/setup/monitoring).
-- **Sign-in links.** A `callbackUrl` that points at an API path is no longer followed after sign-in.
-  Links to pages work as before.

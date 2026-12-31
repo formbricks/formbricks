@@ -58,6 +58,7 @@ const start = async (routes: TMountedRoute[], overrides: Partial<TApiAppOptions>
     },
     isAllowedForDomain: () => true,
     getPolicyHeaders: () => [],
+    getEarlyResponse: () => Promise.resolve(null),
     onHandlerError,
     onAfterTaskError: vi.fn(),
     ...overrides,
@@ -210,7 +211,120 @@ describe("answering a mounted route", () => {
     const response = await fetch(url("/api/v3/broken"));
 
     expect([response.status, await response.text()]).toEqual([500, ""]);
-    expect(onHandlerError).toHaveBeenCalledWith(failure, expect.any(Request));
+    expect(onHandlerError).toHaveBeenCalledWith(failure, { method: "GET", route: "/api/v3/broken" });
+  });
+
+  test("reports the route pattern of a failed request, which cannot carry a secret", async () => {
+    const { url, onHandlerError } = await start([
+      route("api/v3/hooks/[token]/route.ts", {
+        POST: () => {
+          throw new Error("boom");
+        },
+      }),
+    ]);
+
+    await fetch(url("/api/v3/hooks/secret-token"), { method: "POST" });
+
+    expect(onHandlerError.mock.calls[0][1]).toMatchObject({ route: "/api/v3/hooks/:token" });
+  });
+
+  test.each([
+    [
+      "the domain check throws",
+      {
+        isAllowedForDomain: () => {
+          throw new Error("domain");
+        },
+      },
+    ],
+    [
+      "the policy cannot be built",
+      {
+        getPolicyHeaders: () => {
+          throw new Error("policy");
+        },
+      },
+    ],
+    ["the early check rejects", { getEarlyResponse: () => Promise.reject(new Error("early")) }],
+  ])("answers 500 instead of leaving the socket open when %s", async (_name, overrides) => {
+    const { url, onHandlerError } = await start(
+      [route("api/v3/ok/route.ts", { GET: () => new Response("ok") })],
+      overrides
+    );
+
+    const response = await fetch(url("/api/v3/ok"), { signal: AbortSignal.timeout(5000) });
+
+    expect(response.status).toBe(500);
+    expect(onHandlerError).toHaveBeenCalledTimes(1);
+  });
+
+  test("answers 500 when a handler returns something that is not a Response", async () => {
+    const { url } = await start([
+      route("api/v3/odd/route.ts", { GET: () => ({ not: "a response" }) as unknown as Response }),
+    ]);
+
+    expect((await fetch(url("/api/v3/odd"), { signal: AbortSignal.timeout(5000) })).status).toBe(500);
+  });
+
+  test("puts the configured and policy headers on the answers it writes itself", async () => {
+    const { url } = await start(
+      [
+        route("api/v3/broken/route.ts", {
+          GET: () => {
+            throw new Error("boom");
+          },
+        }),
+        route("api/v3/blocked/route.ts", { GET: () => new Response("never") }),
+      ],
+      {
+        getPolicyHeaders: () => [["content-security-policy", "default-src 'none'"]],
+        isAllowedForDomain: (path: string) => path !== "/api/v3/blocked",
+      }
+    );
+
+    for (const [path, status] of [
+      ["/api/v3/broken", 500],
+      ["/api/v3/blocked", 404],
+    ] as const) {
+      const response = await fetch(url(path));
+      expect(response.status).toBe(status);
+      expect(response.headers.get("content-security-policy")).toBe("default-src 'none'");
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("strict-transport-security")).toContain("max-age");
+    }
+  });
+
+  test("gives the front door's own answer before the route runs", async () => {
+    const handler = vi.fn(() => new Response("route"));
+    const { url } = await start([route("api/v3/ok/route.ts", { GET: handler })], {
+      getEarlyResponse: (requestUrl: URL) =>
+        Promise.resolve(
+          requestUrl.searchParams.has("stop") ? Response.json({ error: "stopped" }, { status: 400 }) : null
+        ),
+      getPolicyHeaders: () => [["content-security-policy", "default-src 'none'"]],
+    });
+
+    const stopped = await fetch(url("/api/v3/ok?stop=1"));
+    expect([stopped.status, await stopped.json()]).toEqual([400, { error: "stopped" }]);
+    expect(stopped.headers.get("content-security-policy")).toBe("default-src 'none'");
+    expect(handler).not.toHaveBeenCalled();
+
+    expect(await (await fetch(url("/api/v3/ok"))).text()).toBe("route");
+  });
+
+  test("builds the request URL with brackets when it listens on an IPv6 address", async () => {
+    const seen = vi.fn((request: Request) => new Response(request.url));
+    const { url } = await start([route("api/v3/ok/route.ts", { GET: seen })], { listenHost: "::" });
+
+    expect(await (await fetch(url("/api/v3/ok?a=1"))).text()).toMatch(
+      /^http:\/\/\[::\]:\d+\/api\/v3\/ok\?a=1$/
+    );
+  });
+
+  test("limits how long one request may take to arrive, as Node does by default", async () => {
+    const { app } = await start([]);
+
+    expect(app.server.requestTimeout).toBe(300_000);
   });
 
   test("answers redirect() and notFound() from shared code as a Next.js route handler does", async () => {
@@ -291,6 +405,28 @@ describe("policy headers", () => {
   });
 });
 
+describe("an upgrade request in production", () => {
+  test("is forwarded as a plain request, without the headers that would make Next.js hold the socket", async () => {
+    const { port, next } = await start([]);
+
+    const status = await new Promise<number | undefined>((resolve, reject) => {
+      httpRequest(
+        { port, host: "127.0.0.1", path: "/nope", headers: { connection: "Upgrade", upgrade: "websocket" } },
+        (response) => {
+          response.resume();
+          resolve(response.statusCode);
+        }
+      )
+        .on("error", reject)
+        .end();
+    });
+
+    expect(status).toBe(299);
+    expect(next.seen[0].headers.upgrade).toBeUndefined();
+    expect(next.seen[0].headers.connection).not.toMatch(/upgrade/i);
+  });
+});
+
 describe("a path the two routers could read differently", () => {
   test("goes to Next.js as it arrived, whatever route it would match here", async () => {
     const storage = vi.fn(() => new Response("stored"));
@@ -317,6 +453,10 @@ describe("a path the two routers could read differently", () => {
       "/api/v3/%73urveys",
       "/storage/ws/public/..%2Fx",
       "//api/v3/surveys",
+      // A malformed escape must not throw in the router's rewrite step, which nothing guards.
+      "/api/v2/organizations/%zz/project-teams",
+      "/api/v3/surveys#x",
+      "/api/v3/surveys?a=1#x",
     ];
     for (const path of unusual) expect(await get(path)).toBe(`next:GET:${path}`);
     expect(storage).toHaveBeenCalledTimes(1);

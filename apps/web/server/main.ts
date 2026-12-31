@@ -45,6 +45,10 @@ type TNextProcess = {
 const startNext = (databaseUrl: string | undefined): TNextProcess => {
   // `pnpm dev:split` runs `next dev` itself, on a loopback port: it has no way to listen on a socket.
   const devUpstream = process.env.FORMBRICKS_NEXT_DEV_UPSTREAM;
+  if (devUpstream && process.env.NODE_ENV === "production") {
+    // It sends every page request to another host and leaves Next.js unsupervised.
+    throw new Error("FORMBRICKS_NEXT_DEV_UPSTREAM is for development and is refused in production");
+  }
   if (devUpstream) {
     const url = new URL(devUpstream);
     return {
@@ -146,6 +150,16 @@ const start = async (): Promise<void> => {
 
   // Assigned once the application is built; a signal can arrive before that.
   const built: { app?: Awaited<ReturnType<typeof import("./app").createApiApp>> } = {};
+  // A promise nobody awaited is one request's or one job's failure: report it and keep serving, as the
+  // logger's own handler does in a single-process container. After an uncaught exception the state of
+  // the process is unknown: finish what is in flight and exit, and the orchestrator starts a clean one.
+  process.on("unhandledRejection", (reason) => {
+    logger.error({ err: loggableError(reason) }, "Unhandled promise rejection in the API server");
+  });
+  process.on("uncaughtException", (error) => {
+    logger.fatal({ err: loggableError(error) }, "Uncaught exception in the API server; stopping");
+    void stop(1);
+  });
   process.once("SIGTERM", () => void stop(0));
   process.once("SIGINT", () => void stop(0));
   // Either process ending stops the container: one without the other serves half an application.
@@ -176,11 +190,12 @@ const start = async (): Promise<void> => {
     import("@/app/middleware/endpoint-validator"),
     import("./report-error"),
   ]);
-  const [workerReadiness, csp, cspHeaders, proxySession] = await Promise.all([
+  const [workerReadiness, csp, cspHeaders, proxySession, callbackUrl] = await Promise.all([
     import("@/lib/health/worker-readiness"),
     import("@/lib/csp/request-csp"),
     import("@/lib/csp/content-security-policy"),
     import("@/modules/auth/lib/proxy-session"),
+    import("@/lib/front-door/callback-url"),
   ]);
 
   const app = await createApiApp({
@@ -202,6 +217,15 @@ const start = async (): Promise<void> => {
       if (policy.reportOnlyPolicy) headers.push([cspHeaders.CSP_REPORT_ONLY_HEADER, policy.reportOnlyPolicy]);
       return headers;
     },
+    getEarlyResponse: (url, headers, cookies) => {
+      const host = headers.get("x-forwarded-host") ?? headers.get("host");
+      const protocol = headers.get("x-forwarded-proto")?.includes("https") ? "https" : "http";
+      return callbackUrl.getCallbackUrlResponse(
+        url,
+        host === null ? null : `${protocol}://${host}`,
+        async () => (await proxySession.getProxySession({ cookies })) !== null
+      );
+    },
     onHandlerError: errors.reportHandlerError,
     onAfterTaskError: (error) => {
       logger.error({ err: loggableError(error) }, "A task scheduled after a response failed");
@@ -209,7 +233,9 @@ const start = async (): Promise<void> => {
     keepAliveTimeoutMs: process.env.KEEP_ALIVE_TIMEOUT ? Number(process.env.KEEP_ALIVE_TIMEOUT) : undefined,
   });
   built.app = app;
-  app.server.on("upgrade", upstream.forwardUpgrade);
+  // Only `next dev` uses a WebSocket (hot reloading). Without this listener Node answers an upgrade
+  // request as a plain one, so in production it is routed like any other and nothing is tunnelled.
+  if (process.env.FORMBRICKS_NEXT_DEV_UPSTREAM) app.server.on("upgrade", upstream.forwardUpgrade);
 
   // The job workers, recurring jobs and the setup token run here in split mode (ADR 0133).
   const [{ registerOnlinePauseDelivery }, jobs, setupToken] = await Promise.all([

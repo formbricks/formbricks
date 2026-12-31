@@ -42,7 +42,13 @@ describe("requestScopeCookies", () => {
 
     const responseHeaders = new Headers();
     cookies.applyTo(responseHeaders);
-    expect(responseHeaders.getSetCookie().join("\n")).toMatch(/session_token=[^;]+; Path=\/; .*HttpOnly/);
+    const sessionCookie = responseHeaders.getSetCookie().find((cookie) => cookie.includes("session_token="));
+    // Every attribute Better Auth asked for must survive the trip through the request's cookies.
+    expect(sessionCookie).toMatch(/session_token=[^;]+/);
+    expect(sessionCookie).toMatch(/; Path=\//);
+    expect(sessionCookie).toMatch(/; Max-Age=\d+/);
+    expect(sessionCookie).toMatch(/; HttpOnly/);
+    expect(sessionCookie).toMatch(/; SameSite=lax/i);
   });
 
   test("a call through the HTTP handler sets cookies on its own response only", async () => {

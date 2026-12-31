@@ -212,6 +212,17 @@ const requests = [
   { path: "/.well-known/oauth-authorization-server", expect: { status: 200 } },
   { path: "/.well-known/oauth-protected-resource", expect: { status: 200 } },
 
+  // What Proxy decides before a route runs
+  { path: "/api/auth/get-session?callbackUrl=https%3A%2F%2Fattacker.example%2Fx", expect: { status: 400 } },
+  { path: "/api/v3/surveys?callbackUrl=%2F%2Fattacker.example", expect: { status: 400 } },
+  { path: "/api/v3/surveys?callbackUrl=%2Fworkspaces", expect: { status: 401 } },
+  { path: "/api/v3/surveys?callbackUrl=", expect: { status: 401 } },
+  { path: "/api/v2/organizations/%zz/project-teams" },
+  {
+    path: "/api/v3/surveys",
+    headers: { cookie: Array.from({ length: 1500 }, (_, index) => `c${index}=v`).join("; ") },
+  },
+
   // Headers a client must not be able to set for itself
   { path: "/api/v3/surveys", headers: { "x-formbricks-client-ip": "203.0.113.7" }, expect: { status: 401 } },
   {

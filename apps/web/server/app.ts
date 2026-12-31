@@ -14,7 +14,7 @@ import {
 import { isCanonicalPath } from "./canonical-path";
 import type { TRouteGroup } from "./config";
 import { toControlFlowResponse } from "./control-flow";
-import { type TCookieReader, createCookieJar } from "./cookie-jar";
+import { type TCookieJar, type TCookieReader, createCookieJar } from "./cookie-jar";
 import type { TUpstream } from "./next-upstream";
 import { applyApiRewrites, findApiRedirect, getConfiguredResponseHeaders } from "./response-rules";
 import {
@@ -52,7 +52,13 @@ export type TApiAppOptions = {
    * security policy of the request. Proxy sets them in a single-process container.
    */
   getPolicyHeaders: (path: string, cookies: TCookieReader) => [name: string, value: string][];
-  onHandlerError: (error: unknown, request: Request) => void;
+  /**
+   * An answer the front of the application gives before any route runs, or null to run the route.
+   * Proxy gives it in a single-process container.
+   */
+  getEarlyResponse: (url: URL, headers: Headers, cookies: TCookieReader) => Promise<Response | null>;
+  /** `route` is the pattern that matched: a path can carry a secret, a pattern cannot. */
+  onHandlerError: (error: unknown, request: THandlerErrorRequest) => void;
   onAfterTaskError: (error: unknown) => void;
   bodyLimitBytes?: number;
   keepAliveTimeoutMs?: number;
@@ -101,15 +107,24 @@ const addNextVary = (headers: Headers): void => {
   headers.set("vary", own ? `${NEXT_VARY}, ${own}` : NEXT_VARY);
 };
 
+export type THandlerErrorRequest = { method: string; route: string };
+
+/** Whole-request limit of the public server: Node's own default, which Fastify otherwise turns off. */
+const REQUEST_TIMEOUT_MS = 300_000;
+
 export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInstance> => {
   const bodyLimitBytes = options.bodyLimitBytes ?? REQUEST_BODY_LIMIT_BYTES;
   const pendingAfterTasks = new Set<Promise<void>>();
   const lifecycle = { draining: false };
+  // An IPv6 address needs brackets in a URL, as Next.js writes it.
+  const urlHost = options.listenHost.includes(":") ? `[${options.listenHost}]` : options.listenHost;
 
   const app = Fastify({
     // Bodies are streamed to the handler by the bridge; Fastify never reads one.
     // Node's own default, which is what Next.js has in single mode; Fastify's is 72 seconds.
     keepAliveTimeout: options.keepAliveTimeoutMs ?? 5000,
+    // A client that trickles a request cannot hold a connection for ever.
+    requestTimeout: REQUEST_TIMEOUT_MS,
     // On close: finish the requests in flight, close connections that are idle.
     forceCloseConnections: "idle",
     return503OnClosing: false,
@@ -124,15 +139,22 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     rewriteUrl: (request) => {
       const url = request.url ?? "/";
       ORIGINAL_URL.set(request, url);
-      const { path, search } = splitUrl(url);
-      // A path the two routers could read differently is Next.js's to answer (see canonical-path.ts).
-      if (!isCanonicalPath(path)) return UNROUTED;
-      const below = belowBasePath(path, options.basePath);
-      // Not under the base path: no route may match, and Next.js answers as it always has.
-      if (below === null) return UNROUTED;
-      // Next.js redirects a trailing slash to the path without it, and still does: it gets the request.
-      if (below.length > 1 && below.endsWith("/")) return UNROUTED;
-      return `${applyApiRewrites(below)}${search}`;
+      // Fastify calls this unguarded: a throw here would be an uncaught exception in the front door.
+      try {
+        // The router ends a path at `#`, the checks on the path do not: such a target is never routed here.
+        if (url.includes("#")) return UNROUTED;
+        const { path, search } = splitUrl(url);
+        // A path the two routers could read differently is Next.js's to answer (see canonical-path.ts).
+        if (!isCanonicalPath(path)) return UNROUTED;
+        const below = belowBasePath(path, options.basePath);
+        // Not under the base path: no route may match, and Next.js answers as it always has.
+        if (below === null) return UNROUTED;
+        // Next.js redirects a trailing slash to the path without it, and still does: it gets the request.
+        if (below.length > 1 && below.endsWith("/")) return UNROUTED;
+        return `${applyApiRewrites(below)}${search}`;
+      } catch {
+        return UNROUTED;
+      }
     },
   });
 
@@ -174,6 +196,22 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     return headers;
   };
 
+  /** An answer the server writes itself carries the headers every other response does. */
+  const sendPlain = async (
+    response: ServerResponse,
+    status: number,
+    path: string,
+    policyHeaders: [string, string][]
+  ): Promise<void> => {
+    if (response.headersSent) {
+      response.destroy();
+      return;
+    }
+    const headers = await getResponseHeaders(path, policyHeaders).catch(() => new Headers());
+    response.writeHead(status, { ...Object.fromEntries(headers), "content-length": "0" });
+    response.end();
+  };
+
   const answer = async (
     route: TMountedRoute,
     request: FastifyRequest,
@@ -182,83 +220,108 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     reply.hijack();
     const nodeRequest = request.raw;
     const nodeResponse = reply.raw;
-    const send: typeof sendWebResponse = (response, webResponse, sendOptions) => {
-      // While draining, tell the client this connection is ending, so it opens no new request on it.
-      if (lifecycle.draining) response.shouldKeepAlive = false;
-      return sendWebResponse(response, webResponse, sendOptions);
-    };
     const original = splitUrl(ORIGINAL_URL.get(nodeRequest) ?? nodeRequest.url ?? "/");
     const path = belowBasePath(original.path, options.basePath) ?? original.path;
-
-    const headers = toWebHeaders(nodeRequest);
-    fillForwardedHeaders(headers, nodeRequest, options.listenPort);
-    options.stampRequestHeaders(headers);
-
-    const cookies = createCookieJar(headers.get("cookie"));
-    // Decided from the cookies the client sent, as Proxy decides it, not from what the handler sets.
-    const policyHeaders = options.getPolicyHeaders(path, cookies);
-    if (!options.isAllowedForDomain(path, headers)) {
-      nodeResponse.writeHead(404, { ...Object.fromEntries(policyHeaders), "content-length": "0" });
-      nodeResponse.end();
-      return;
-    }
-    if (isDeclaredBodyTooLarge(nodeRequest, bodyLimitBytes)) {
-      sendBodyTooLarge(nodeRequest, nodeResponse);
-      return;
-    }
-
-    const protocol = headers.get("x-forwarded-proto")?.includes("https") ? "https" : "http";
-    const url = new URL(`${protocol}://${options.listenHost}:${options.listenPort}${path}${original.search}`);
-    const webRequest = toWebRequest(nodeRequest, nodeResponse, { url, headers, bodyLimitBytes });
-    const afterTasks: (() => unknown)[] = [];
-
-    let webResponse: Response;
-    let headOnly = false;
+    let policyHeaders: [string, string][] = [];
     try {
-      const resolved = resolveMethod(await route.load(), nodeRequest.method ?? "GET");
-      if (resolved.kind === "response") {
-        webResponse = resolved.response;
-      } else {
-        headOnly = resolved.headOnly;
-        const params = toRouteParams(request.params as Record<string, string | undefined>, route.catchAll);
-        webResponse = await runWithRequestScope(
-          { headers, cookies, after: (task) => afterTasks.push(task) },
-          () => resolved.handler(webRequest, { params: Promise.resolve(params) })
-        );
-      }
-    } catch (error) {
-      const controlFlow = toControlFlowResponse(error);
-      if (!controlFlow) {
-        runAfterTasks(afterTasks, nodeResponse);
-        if (isRequestBodyTooLarge(error)) {
-          sendBodyTooLarge(nodeRequest, nodeResponse);
-          return;
-        }
-        options.onHandlerError(error, webRequest);
-        nodeResponse.writeHead(500, { "content-length": "0" });
-        nodeResponse.end();
-        discardUnreadBody(nodeRequest);
+      const headers = toWebHeaders(nodeRequest);
+      fillForwardedHeaders(headers, nodeRequest, options.listenPort);
+      options.stampRequestHeaders(headers);
+
+      const cookies = createCookieJar(headers.get("cookie"));
+      // Decided from the cookies the client sent, as Proxy decides it, not from what the handler sets.
+      policyHeaders = options.getPolicyHeaders(path, cookies);
+      if (!options.isAllowedForDomain(path, headers)) {
+        await sendPlain(nodeResponse, 404, path, policyHeaders);
         return;
       }
-      webResponse = controlFlow;
-    }
+      if (isDeclaredBodyTooLarge(nodeRequest, bodyLimitBytes)) {
+        sendBodyTooLarge(nodeRequest, nodeResponse, await getResponseHeaders(path, policyHeaders));
+        return;
+      }
 
-    const extraHeaders = await getResponseHeaders(path, policyHeaders);
-    // A response from `fetch` or `Response.redirect` has headers that cannot be changed: copy it.
-    webResponse = new Response(webResponse.body, webResponse);
-    cookies.applyTo(webResponse.headers);
-    addNextVary(webResponse.headers);
-    runAfterTasks(afterTasks, nodeResponse);
-    try {
-      await send(nodeResponse, webResponse, {
-        headOnly: headOnly || nodeRequest.method === "HEAD",
-        extraHeaders,
-      });
+      const protocol = headers.get("x-forwarded-proto")?.includes("https") ? "https" : "http";
+      const url = new URL(`${protocol}://${urlHost}:${options.listenPort}${path}${original.search}`);
+      const webRequest = toWebRequest(nodeRequest, nodeResponse, { url, headers, bodyLimitBytes });
+      await answerWith(route, request, webRequest, { nodeResponse, path, headers, cookies, policyHeaders });
     } catch (error) {
-      options.onHandlerError(error, webRequest);
+      // Nothing above may leave the socket without an answer: the reply is hijacked, so nobody else
+      // will write one.
+      options.onHandlerError(error, { method: nodeRequest.method ?? "GET", route: route.patterns[0] });
+      await sendPlain(nodeResponse, 500, path, policyHeaders);
     } finally {
       discardUnreadBody(nodeRequest);
     }
+  };
+
+  type TAnswerScope = {
+    nodeResponse: ServerResponse;
+    path: string;
+    headers: Headers;
+    cookies: TCookieJar;
+    policyHeaders: [string, string][];
+    afterTasks: (() => unknown)[];
+  };
+
+  /** Runs the route's handler. Null means the answer is already written (the body was too large). */
+  const runRoute = async (
+    route: TMountedRoute,
+    request: FastifyRequest,
+    webRequest: Request,
+    scope: TAnswerScope
+  ): Promise<{ response: Response; headOnly: boolean } | null> => {
+    const { nodeResponse, path, headers, cookies, policyHeaders, afterTasks } = scope;
+    try {
+      const resolved = resolveMethod(await route.load(), request.raw.method ?? "GET");
+      if (resolved.kind === "response") return { response: resolved.response, headOnly: false };
+      const params = toRouteParams(request.params as Record<string, string | undefined>, route.catchAll);
+      const response: unknown = await runWithRequestScope(
+        { headers, cookies, after: (task) => afterTasks.push(task) },
+        () => resolved.handler(webRequest, { params: Promise.resolve(params) })
+      );
+      if (!(response instanceof Response)) {
+        throw new TypeError(`The handler of ${route.patterns[0]} did not return a Response`);
+      }
+      return { response, headOnly: resolved.headOnly };
+    } catch (error) {
+      const controlFlow = toControlFlowResponse(error);
+      if (controlFlow) return { response: controlFlow, headOnly: false };
+      // What the handler scheduled still runs, as after a Next.js route that threw.
+      runAfterTasks(afterTasks, nodeResponse);
+      if (!isRequestBodyTooLarge(error)) throw error;
+      sendBodyTooLarge(request.raw, nodeResponse, await getResponseHeaders(path, policyHeaders));
+      return null;
+    }
+  };
+
+  const answerWith = async (
+    route: TMountedRoute,
+    request: FastifyRequest,
+    webRequest: Request,
+    scope: Omit<TAnswerScope, "afterTasks">
+  ): Promise<void> => {
+    const { nodeResponse, path, headers, cookies, policyHeaders } = scope;
+    const afterTasks: (() => unknown)[] = [];
+
+    // Proxy answers these before any route in a single-process container.
+    const early = await options.getEarlyResponse(new URL(webRequest.url), headers, cookies);
+    const result = early
+      ? { response: early, headOnly: false }
+      : await runRoute(route, request, webRequest, { ...scope, afterTasks });
+    if (result === null) return;
+
+    const extraHeaders = await getResponseHeaders(path, policyHeaders);
+    // A response from `fetch` or `Response.redirect` has headers that cannot be changed: copy it.
+    const webResponse = new Response(result.response.body, result.response);
+    cookies.applyTo(webResponse.headers);
+    if (!early) addNextVary(webResponse.headers);
+    runAfterTasks(afterTasks, nodeResponse);
+    // While draining, tell the client this connection is ending, so it opens no new request on it.
+    if (lifecycle.draining) nodeResponse.shouldKeepAlive = false;
+    await sendWebResponse(nodeResponse, webResponse, {
+      headOnly: result.headOnly || request.raw.method === "HEAD",
+      extraHeaders,
+    });
   };
 
   for (const route of options.routes) {

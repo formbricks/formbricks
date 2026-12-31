@@ -1,5 +1,5 @@
 import { RequestCookies, ResponseCookies } from "@edge-runtime/cookies";
-import type { TRequestCookies } from "@/lib/request-scope/cookies";
+import type { TRequestCookie, TRequestCookies } from "@/lib/request-scope/cookies";
 
 /**
  * The cookies of one request in the API server: what the client sent, and what the handler set. Code
@@ -24,29 +24,39 @@ export const createCookieJar = (cookieHeader: string | null): TCookieJar => {
   const requestHeaders = new Headers();
   if (cookieHeader !== null) requestHeaders.set("cookie", cookieHeader);
 
-  const store = new ResponseCookies(new Headers());
-  for (const cookie of new RequestCookies(requestHeaders).getAll()) store.set(cookie);
-  const written = new Set<string>();
+  // What a read sees. Seeded once from the request, in one pass: seeding a `ResponseCookies` instead
+  // rewrites every `Set-Cookie` header on each insert, which is quadratic in the number of cookies
+  // and would let one request with a full `Cookie` header hold the event loop.
+  const visible = new Map<string, TRequestCookie>();
+  for (const cookie of new RequestCookies(requestHeaders).getAll()) visible.set(cookie.name, cookie);
+  // Only what the handler wrote, in the library's form.
+  const written = new ResponseCookies(new Headers());
+
+  const record = (name: string): void => {
+    const cookie = written.get(name);
+    if (cookie) visible.set(name, cookie);
+  };
 
   return {
-    get: (name) => store.get(name),
-    getAll: () => store.getAll(),
-    has: (name) => store.has(name),
+    get: (name) => visible.get(name),
+    getAll: () => [...visible.values()],
+    has: (name) => visible.has(name),
     set: (name, value, options) => {
-      store.set(name, value, options);
-      written.add(name);
+      written.set(name, value, options);
+      record(name);
     },
+    // As in Next.js, a deleted cookie stays readable as an empty, expired one.
     delete: (name) => {
-      store.delete(name);
-      written.add(name);
+      written.delete(name);
+      record(name);
     },
     applyTo: (responseHeaders) => {
-      if (written.size === 0) return;
+      // In the order Next.js sends them: a cookie the request already had keeps its place.
+      const writes = [...visible.keys()].flatMap((name) => written.get(name) ?? []);
+      if (writes.length === 0) return;
       const responseCookies = new ResponseCookies(responseHeaders);
       const own = responseCookies.getAll();
-      for (const cookie of store.getAll()) {
-        if (written.has(cookie.name)) responseCookies.set(cookie);
-      }
+      for (const cookie of writes) responseCookies.set(cookie);
       for (const cookie of own) responseCookies.set(cookie);
     },
   };

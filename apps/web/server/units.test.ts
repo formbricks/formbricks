@@ -1,21 +1,12 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
 import { isCanonicalPath } from "./canonical-path";
-import { parseRouteGroups, parseServerMode } from "./config";
+import { parseRouteGroups } from "./config";
 import { createCookieJar } from "./cookie-jar";
 import { applyApiRewrites, findApiRedirect, getConfiguredResponseHeaders } from "./response-rules";
 import { getRouteGroup, toRouteDefinition } from "./route-table";
 
 describe("server settings", () => {
-  test("single is the mode when nothing is set", () => {
-    expect([parseServerMode(undefined), parseServerMode(" "), parseServerMode("split")]).toEqual([
-      "single",
-      "single",
-      "split",
-    ]);
-    expect(() => parseServerMode("both")).toThrow(/FORMBRICKS_SERVER_MODE/);
-  });
-
   test("groups default to none, and a name that is not a group stops the start", () => {
     expect([...parseRouteGroups(undefined)]).toEqual([]);
     expect([...parseRouteGroups(" internal, v3 ,")]).toEqual(["internal", "v3"]);
@@ -97,6 +88,7 @@ describe("paths the two routers could read differently", () => {
     ["a trailing dot segment", "/api/v3/surveys/.."],
     ["an empty segment", "/api//v3/surveys"],
     ["a leading empty segment", "//api/v3/surveys"],
+    ["a fragment", "/api/v3/workflows/w1/webhook/regenerate#x"],
     ["a backslash", "/api\\v3/surveys"],
     ["an escaped NUL", "/api/v3/surveys%00"],
     ["a control character", "/api/v3/sur\tveys"],
@@ -110,6 +102,20 @@ describe("paths the two routers could read differently", () => {
 });
 
 describe("cookies", () => {
+  test("a full Cookie header costs one pass, not one per cookie", () => {
+    // 16 KB is the most Node accepts in headers. Seeding the response store with it took ~700 ms.
+    const header = Array.from({ length: 3000 }, (_, index) => `c${index}=v`).join("; ");
+    const started = performance.now();
+    const cookies = createCookieJar(header);
+    cookies.set("written", "1");
+    const responseHeaders = new Headers();
+    cookies.applyTo(responseHeaders);
+
+    expect(performance.now() - started).toBeLessThan(100);
+    expect(cookies.getAll()).toHaveLength(3001);
+    expect(responseHeaders.getSetCookie()).toEqual(["written=1; Path=/"]);
+  });
+
   test("reads the request's cookies decoded, the last of a repeated name counting", () => {
     const jar = createCookieJar("a=1; b=x%20y; a=2");
     expect(jar.getAll()).toEqual([

@@ -32,6 +32,17 @@ const forwardedHeaders = (request: IncomingMessage): Record<string, string | str
 // These describe the connection between the two processes, not the one to the client.
 const CONNECTION_HEADERS: ReadonlySet<string> = new Set(["connection", "keep-alive"]);
 
+/**
+ * The headers of a request forwarded as a plain request. The client's connection headers stop here
+ * (RFC 9110 §7.6.1): with `Upgrade` passed on, Next.js would take the request as a protocol upgrade
+ * and hold the socket open without answering.
+ */
+const plainRequestHeaders = (request: IncomingMessage): Record<string, string | string[] | undefined> => {
+  const headers = forwardedHeaders(request);
+  for (const name of [...CONNECTION_HEADERS, "upgrade", "proxy-connection"]) delete headers[name];
+  return headers;
+};
+
 const withoutConnectionHeaders = (rawHeaders: string[]): string[] => {
   const kept: string[] = [];
   for (let index = 0; index < rawHeaders.length; index += 2) {
@@ -61,7 +72,7 @@ export const createUpstream = (target: TUpstreamTarget): TUpstream => {
       agent,
       method: request.method,
       path: request.url,
-      headers: forwardedHeaders(request),
+      headers: plainRequestHeaders(request),
     });
 
     upstreamRequest.on("response", (upstreamResponse) => {
@@ -100,6 +111,9 @@ export const createUpstream = (target: TUpstreamTarget): TUpstream => {
     };
     upstreamSocket.on("error", close);
     socket.on("error", close);
+    // Either side going away ends the pair: a half-open tunnel would hold both descriptors.
+    upstreamSocket.on("close", close);
+    socket.on("close", close);
     upstreamSocket.on("connect", () => {
       upstreamSocket.write(toRequestHead(request));
       if (head.length > 0) upstreamSocket.write(head);

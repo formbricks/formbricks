@@ -19,7 +19,8 @@ In split mode the container runs two processes. The API server is the main proce
 - The API server answers `/health` and `/health/ready`. Readiness also requires the Next.js child to be listening, and the public port opens last.
 - Heap and the database pool are a container total, split between the two processes at start-up.
 - The custom Next.js server stays: plain standalone cannot listen on a socket and cuts in-flight responses on `SIGTERM`.
-- The front door resolves the client address once and always removes a client-supplied copy of the internal header. Next.js trusts that header only because nothing else can open the socket.
+- The front door always removes a client-supplied copy of the internal client-address header. For a request it answers itself it resolves the address with the function Proxy uses; a forwarded request reaches Proxy without the header, and Proxy resolves it from the forwarding headers as it does in a single-process container.
+- The front door does what Proxy does before a route runs for the requests it answers itself: the domain check, the content security policy, the trusted request headers and the `callbackUrl` check. A check added to Proxy that applies to API paths must be added there too.
 - The front door forwards trace headers and creates no span for a proxied page, so the Next.js span stays the root and the route-based latency alerts keep working.
 - The front door routes only a path written in its canonical form. A path with a dot segment, an empty segment, a backslash or an unnecessary escape goes to Next.js as it arrived, because the two routers normalise such a path differently and could otherwise pick different routes for it.
 - A request body the handler leaves unread is read to its end and thrown away, up to the body limit, so the client gets its answer and the connection stays usable, as with Next.js.

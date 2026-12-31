@@ -1,26 +1,16 @@
 /**
- * The two settings that choose what runs in the container (ADR 0132). Both are read once at start-up.
+ * The route groups of the API server (ADR 0132), read once at start-up. `FORMBRICKS_SERVER_MODE` is
+ * read by the container's start script, which decides which server to run.
  *
  * Removal: each group's switch and its Next.js route files go one minor release after `split` becomes
  * the default; `FORMBRICKS_SERVER_MODE` goes one release after that.
  */
-export const SERVER_MODES = ["single", "split"] as const;
-export type TServerMode = (typeof SERVER_MODES)[number];
-
 /** In the order the groups move (ADR 0132). */
 export const ROUTE_GROUPS = ["internal", "v3", "management", "storage", "client", "auth"] as const;
 export type TRouteGroup = (typeof ROUTE_GROUPS)[number];
 
 const isOneOf = <TValue extends string>(values: readonly TValue[], value: string): value is TValue =>
   (values as readonly string[]).includes(value);
-
-/** Unset means `single`: the container runs as it always has. */
-export const parseServerMode = (value: string | undefined): TServerMode => {
-  const mode = value?.trim() ?? "";
-  if (mode === "") return "single";
-  if (isOneOf(SERVER_MODES, mode)) return mode;
-  throw new Error(`FORMBRICKS_SERVER_MODE must be one of ${SERVER_MODES.join(", ")}; got "${mode}"`);
-};
 
 /**
  * The groups the API server answers itself; every other request goes to Next.js. Unset means none,

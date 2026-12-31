@@ -161,12 +161,16 @@ export const isRequestBodyTooLarge = (error: unknown): boolean => {
  * Answer 413 and close the connection. The rest of the upload is never read, so the connection cannot
  * be used for another request; `Connection: close` tells the client so before the socket ends.
  */
-export const sendBodyTooLarge = (request: IncomingMessage, response: ServerResponse): void => {
+export const sendBodyTooLarge = (
+  request: IncomingMessage,
+  response: ServerResponse,
+  headers: Headers = new Headers()
+): void => {
   if (response.headersSent) {
     response.destroy();
     return;
   }
-  response.writeHead(413, { connection: "close", "content-length": "0" });
+  response.writeHead(413, { ...Object.fromEntries(headers), connection: "close", "content-length": "0" });
   response.end(() => {
     request.destroy();
   });

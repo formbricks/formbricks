@@ -7,8 +7,8 @@
  * handler here that Next.js would answer 404 for. Such a path is never routed here. It goes to
  * Next.js as it arrived, so the answer is the one a single-process container gives.
  *
- * A canonical path starts with `/`, has no empty, `.` or `..` segment, no backslash and no control
- * character, and escapes only what must be escaped: an escape of a letter, a digit, `-`, `.`, `_`
+ * A canonical path starts with `/`, has no empty, `.` or `..` segment, no backslash, no `#` and no
+ * control character, and escapes only what must be escaped: an escape of a letter, a digit, `-`, `.`, `_`
  * or `~` (which reads the same unescaped), of `/` or `\`, of a control character, or one that is not
  * valid UTF-8, makes it not canonical. Escaped spaces and other reserved or non-ASCII characters,
  * as file names have them, are canonical.
@@ -32,7 +32,9 @@ const hasControlCharacter = (path: string): boolean => {
 };
 
 export const isCanonicalPath = (path: string): boolean => {
-  if (!path.startsWith("/") || path.includes("\\") || hasControlCharacter(path)) return false;
+  if (!path.startsWith("/") || path.includes("\\") || path.includes("#") || hasControlCharacter(path)) {
+    return false;
+  }
   const segments = path.split("/").slice(1);
   // The last segment may be empty: a trailing slash, which has its own rule.
   if (segments.slice(0, -1).includes("") || segments.some((segment) => segment === "." || segment === "..")) {
