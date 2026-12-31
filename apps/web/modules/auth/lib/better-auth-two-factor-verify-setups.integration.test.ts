@@ -22,8 +22,8 @@ import { prisma } from "@formbricks/database";
 import { startWhileLocked } from "@/integration/postgres-locks";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { symmetricEncrypt } from "@/lib/crypto";
+import { generateTotpSecret } from "@/modules/auth/lib/__fixtures__/totp-secret";
 import { auth } from "@/modules/auth/lib/auth";
-import { generateTotpSecret } from "@/modules/auth/lib/totp";
 import { copyUserLegacyTwoFactor } from "./legacy-two-factor-copy";
 import { TWO_FACTOR_UNREADABLE_CODE } from "./two-factor-error-codes";
 

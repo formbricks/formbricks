@@ -1,5 +1,5 @@
 import "server-only";
-import { google } from "googleapis";
+import { OAuth2Client } from "google-auth-library";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createCacheKey } from "@formbricks/cache";
@@ -29,6 +29,7 @@ import {
   GOOGLE_SHEET_INTEGRATION_INSUFFICIENT_SCOPES,
   GOOGLE_SHEET_INTEGRATION_INVALID_GRANT,
 } from "@/lib/googleSheet/constants";
+import { createSheetsClient } from "@/lib/googleSheet/sheets-client";
 import { matchLabelsToColumns } from "@/lib/integration/match-columns";
 import { createOrUpdateIntegration } from "@/lib/integration/service";
 import { loggableError } from "@/lib/utils/loggable-error";
@@ -37,28 +38,25 @@ import { validateInputs } from "../utils/validate";
 
 /**
  * How long one Google request (the token check, a token refresh or a Sheets call) may take before it is
- * abandoned. googleapis sets no timeout of its own, so a hung Google would hold the response pipeline
+ * abandoned. google-auth-library sets no timeout of its own, so a hung Google would hold the response pipeline
  * worker until the socket gave up.
  */
 export const GOOGLE_REQUEST_TIMEOUT_MS = 10_000;
 
+/** Google's message, or the value itself when something other than an `Error` was thrown. */
+const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
 /**
- * ENG-2250: `sheets.spreadsheets.values.*` take a node-style callback, so a `throw` inside one escapes
- * the surrounding `try/catch` and lands as an unhandled rejection — the write fails, the sheet silently
- * stops receiving responses and the caller is never told. Wrap the call so the error rejects a promise
- * the caller awaits instead. `invoke` receives the callback rather than the method being detached, to
- * keep googleapis' own `this` binding intact.
+ * ENG-2250: a failed Sheets write must reject the promise the caller awaits, or the sheet silently stops
+ * receiving responses and the caller is never told. The error keeps Google's message.
  */
-const runSheetsWrite = (invoke: (callback: (err: Error | null) => void) => void): Promise<void> =>
-  new Promise((resolve, reject) => {
-    invoke((err) => {
-      if (err) {
-        reject(new UnknownError(`Error while appending data: ${err.message}`));
-        return;
-      }
-      resolve();
-    });
-  });
+const runSheetsWrite = async (write: () => Promise<void>): Promise<void> => {
+  try {
+    await write();
+  } catch (error) {
+    throw new UnknownError(`Error while appending data: ${errorMessage(error)}`);
+  }
+};
 
 /**
  * A header cell as text. The Sheets API answers formatted values, so a cell is a string, a number or a
@@ -67,22 +65,15 @@ const runSheetsWrite = (invoke: (callback: (err: Error | null) => void) => void)
 const headerCellText = (cell: unknown): string =>
   typeof cell === "string" || typeof cell === "number" || typeof cell === "boolean" ? String(cell) : "";
 
-/** Reads the header row (row 1) of the integration's sheet, with the same callback wrapping as the writes. */
-const readHeaderRow = (
-  invoke: (
-    callback: (err: Error | null, res?: { data?: { values?: unknown[][] | null } } | null) => void
-  ) => void
-): Promise<string[]> =>
-  new Promise((resolve, reject) => {
-    invoke((err, res) => {
-      if (err) {
-        reject(new UnknownError(`Error while reading the header row: ${err.message}`));
-        return;
-      }
-      const firstRow = res?.data?.values?.[0] ?? [];
-      resolve(firstRow.map(headerCellText));
-    });
-  });
+/** Reads the header row (row 1) of the integration's sheet, as text. */
+const readHeaderRow = async (read: () => Promise<unknown[][]>): Promise<string[]> => {
+  try {
+    const values = await read();
+    return (values[0] ?? []).map(headerCellText);
+  } catch (error) {
+    throw new UnknownError(`Error while reading the header row: ${errorMessage(error)}`);
+  }
+};
 
 /**
  * ENG-3907: the elements a response carries differ between responses (each contact's own attribute set,
@@ -167,7 +158,7 @@ type TKeepLockUntilExpiry = () => void;
  * True when Google answered with an HTTP status, so the request's outcome is known. A timeout or a dropped
  * connection has none: Google may still be applying the request.
  */
-const googleAnswered = (err: Error): boolean => {
+const googleAnswered = (err: unknown): boolean => {
   const { status, response } = err as { status?: unknown; response?: { status?: unknown } };
   return typeof status === "number" || typeof response?.status === "number";
 };
@@ -303,7 +294,7 @@ export const writeData = async (
 
   try {
     const authClient = await authorize(integrationData);
-    const sheets = google.sheets({ version: "v4", auth: authClient, timeout: GOOGLE_REQUEST_TIMEOUT_MS });
+    const sheets = createSheetsClient(authClient, GOOGLE_REQUEST_TIMEOUT_MS);
     const truncatedResponses = responses.map((response) =>
       response.length > GOOGLE_SHEET_MESSAGE_LIMIT
         ? truncateText(response, GOOGLE_SHEET_MESSAGE_LIMIT)
@@ -311,9 +302,7 @@ export const writeData = async (
     );
 
     await withSpreadsheetWriteLock(spreadsheetId, async (assertLockHeld, keepLockUntilExpiry) => {
-      const existingHeaders = await readHeaderRow((callback) =>
-        sheets.spreadsheets.values.get({ spreadsheetId, range: "1:1" }, callback)
-      );
+      const existingHeaders = await readHeaderRow(() => sheets.getValues(spreadsheetId, "1:1"));
       const { headers, row, headersChanged } = alignRowToHeaders(
         existingHeaders,
         elements,
@@ -325,20 +314,14 @@ export const writeData = async (
         assertLockHeld();
         // ENG-3765: a header update that timed out may still land. Released now, the lock would let the next
         // writer read the old header and add its own column, which this late update then overwrites.
-        await runSheetsWrite((callback) =>
-          sheets.spreadsheets.values.update(
-            {
-              spreadsheetId: spreadsheetId,
-              range: "A1",
-              valueInputOption: "RAW",
-              requestBody: { values: [headers] },
-            },
-            (err) => {
-              if (err && !googleAnswered(err)) keepLockUntilExpiry();
-              callback(err);
-            }
-          )
-        );
+        await runSheetsWrite(async () => {
+          try {
+            await sheets.updateValues(spreadsheetId, "A1", [headers]);
+          } catch (error) {
+            if (!googleAnswered(error)) keepLockUntilExpiry();
+            throw error;
+          }
+        });
       }
 
       // ENG-4050: `append` looks for the "table" at `range` and writes below its last row. Anchored on
@@ -346,16 +329,8 @@ export const writeData = async (
       // the next append found no table there and wrote over row 2 — the sheet only ever kept the latest
       // response. The header row, kept or just written above, always carries the table, so anchor on it.
       assertLockHeld();
-      await runSheetsWrite((callback) =>
-        sheets.spreadsheets.values.append(
-          {
-            spreadsheetId: spreadsheetId,
-            range: getHeaderRowRange(headers.length),
-            valueInputOption: "RAW",
-            requestBody: { values: [row] },
-          },
-          callback
-        )
+      await runSheetsWrite(() =>
+        sheets.appendValues(spreadsheetId, getHeaderRowRange(headers.length), [row])
       );
     });
   } catch (error) {
@@ -377,11 +352,30 @@ export const validateGoogleSheetsConnection = async (
   await authorize(integrationData);
 };
 
-/** The HTTP status Google answered with, from a googleapis (gaxios) error. */
+/** The HTTP status Google answered with, from a gaxios error. */
 const getGoogleHttpStatus = (error: unknown): number | undefined => {
   const { status, response } = error as { status?: unknown; response?: { status?: unknown } };
   if (typeof status === "number") return status;
   return typeof response?.status === "number" ? response.status : undefined;
+};
+
+/** What a failed spreadsheet lookup means for the caller, from Google's status and message. */
+const spreadsheetLookupError = (err: unknown, spreadsheetId: string): Error => {
+  const msg = errorMessage(err).toLowerCase();
+  // The stored grant lacks the Sheets scope (e.g. the box was unticked on Google's consent screen). Google
+  // phrases this without the word "permission", and the way out is to reconnect, not to share the
+  // spreadsheet, so it gets its own code.
+  const isScopeError = msg.includes("insufficient authentication scopes");
+  const isPermissionError =
+    msg.includes("permission") ||
+    msg.includes("caller does not have") ||
+    msg.includes("insufficient permission") ||
+    msg.includes("access denied");
+  if (getGoogleHttpStatus(err) === 404) return new ResourceNotFoundError("Spreadsheet", spreadsheetId);
+  if (isScopeError) return new OperationNotAllowedError(GOOGLE_SHEET_INTEGRATION_INSUFFICIENT_SCOPES);
+  if (isPermissionError)
+    return new OperationNotAllowedError(GOOGLE_SHEET_INTEGRATION_INSUFFICIENT_PERMISSION);
+  return new UnknownError(`Error while fetching spreadsheet data: ${errorMessage(err)}`);
 };
 
 /**
@@ -396,46 +390,18 @@ export const getSpreadsheetNameById = async (
 
   try {
     const authClient = await authorize(googleSheetIntegrationData);
-    const sheets = google.sheets({ version: "v4", auth: authClient, timeout: GOOGLE_REQUEST_TIMEOUT_MS });
+    const sheets = createSheetsClient(authClient, GOOGLE_REQUEST_TIMEOUT_MS);
 
-    return new Promise((resolve, reject) => {
-      sheets.spreadsheets.get(
-        { spreadsheetId },
-        (
-          err: Error | null,
-          response?: { data: { properties?: { title?: string | null } | null } } | null
-        ) => {
-          if (err) {
-            const msg = err.message?.toLowerCase() ?? "";
-            // The stored grant lacks the Sheets scope (e.g. the box was unticked on Google's consent
-            // screen). Google phrases this without the word "permission", and the way out is to
-            // reconnect, not to share the spreadsheet, so it gets its own code.
-            const isScopeError = msg.includes("insufficient authentication scopes");
-            const isPermissionError =
-              msg.includes("permission") ||
-              msg.includes("caller does not have") ||
-              msg.includes("insufficient permission") ||
-              msg.includes("access denied");
-            if (getGoogleHttpStatus(err) === 404) {
-              reject(new ResourceNotFoundError("Spreadsheet", spreadsheetId));
-            } else if (isScopeError) {
-              reject(new OperationNotAllowedError(GOOGLE_SHEET_INTEGRATION_INSUFFICIENT_SCOPES));
-            } else if (isPermissionError) {
-              reject(new OperationNotAllowedError(GOOGLE_SHEET_INTEGRATION_INSUFFICIENT_PERMISSION));
-            } else {
-              reject(new UnknownError(`Error while fetching spreadsheet data: ${err.message}`));
-            }
-            return;
-          }
-          const spreadsheetTitle = response?.data.properties?.title;
-          if (!spreadsheetTitle) {
-            reject(new UnknownError("Error while fetching spreadsheet data: no title on the response"));
-            return;
-          }
-          resolve(spreadsheetTitle);
-        }
-      );
-    });
+    let spreadsheetTitle: string | undefined;
+    try {
+      spreadsheetTitle = await sheets.getSpreadsheetTitle(spreadsheetId);
+    } catch (err) {
+      throw spreadsheetLookupError(err, spreadsheetId);
+    }
+    if (!spreadsheetTitle) {
+      throw new UnknownError("Error while fetching spreadsheet data: no title on the response");
+    }
+    return spreadsheetTitle;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
@@ -481,7 +447,7 @@ const authorize = async (googleSheetIntegrationData: TIntegrationGoogleSheets) =
   const client_id = GOOGLE_SHEETS_CLIENT_ID;
   const client_secret = GOOGLE_SHEETS_CLIENT_SECRET;
   const redirect_uri = GOOGLE_SHEETS_REDIRECT_URL;
-  const oAuth2Client = new google.auth.OAuth2({
+  const oAuth2Client = new OAuth2Client({
     clientId: client_id,
     clientSecret: client_secret,
     redirectUri: redirect_uri,
@@ -497,7 +463,7 @@ const authorize = async (googleSheetIntegrationData: TIntegrationGoogleSheets) =
     return oAuth2Client;
   }
 
-  // Without a refresh token there is nothing to refresh, and googleapis surfaces that as a bare
+  // Without a refresh token there is nothing to refresh, and google-auth-library surfaces that as a bare
   // "No refresh token is set." which reaches the user as a raw toast. Treat it as the reconnect case
   // instead, which is the only way out of it. `ZGoogleCredential` types both tokens as `z.string()`,
   // so an empty string is schema-valid and has to be checked for here.

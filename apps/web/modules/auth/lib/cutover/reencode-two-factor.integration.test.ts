@@ -5,13 +5,13 @@ import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { hashSecret, symmetricEncrypt } from "@/lib/crypto";
+import { generateTotpSecret } from "@/modules/auth/lib/__fixtures__/totp-secret";
 import { auth } from "@/modules/auth/lib/auth";
 import {
   reencodeAllTwoFactorSecrets,
   reencodeTwoFactorBackupCodes,
   reencodeTwoFactorSecret,
 } from "@/modules/auth/lib/cutover/reencode-two-factor";
-import { generateTotpSecret } from "@/modules/auth/lib/totp";
 
 /**
  * Integration coverage for the cutover 2FA secret re-encode (ENG-1054, spike S3) against real Postgres.

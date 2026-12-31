@@ -9,8 +9,9 @@ const base32 = new ScureBase32Plugin();
 
 /**
  * Generate a TOTP secret in the format the legacy settings flow stored in `User.twoFactorSecret`, as a
- * 32-character base32 string. Since 6.3 new setups go through Better Auth, so this builds legacy-format
- * fixtures for the cutover tests, and can go with them in 6.4 (ENG-1826).
+ * 32-character base32 string. Since 6.3 new setups go through Better Auth, so only tests use this: it
+ * builds legacy-format fixtures for the cutover tests, and can go with them in 6.4 (ENG-1826). It lives in
+ * `__fixtures__` so production never loads otplib, which is a dev dependency.
  *
  * The high bit of every random byte is cleared before encoding. That is not decoration: otplib 12's
  * `authenticator.generateSecret(20)` ascii-masked its entropy (`randomBytes(20).toString("ascii")`)

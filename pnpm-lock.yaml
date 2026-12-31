@@ -710,9 +710,9 @@ importers:
       get-nonce:
         specifier: 'catalog:'
         version: 1.0.1
-      googleapis:
-        specifier: 171.4.0
-        version: 171.4.0
+      google-auth-library:
+        specifier: 10.6.1
+        version: 10.6.1
       heic-convert:
         specifier: 2.1.0
         version: 2.1.0
@@ -764,9 +764,6 @@ importers:
       nodemailer:
         specifier: 10.2.1
         version: 10.2.1
-      otplib:
-        specifier: 13.5.0
-        version: 13.5.0
       papaparse:
         specifier: 5.7.1
         version: 5.7.1
@@ -945,6 +942,9 @@ importers:
       jsdom:
         specifier: 'catalog:'
         version: 29.1.1(@noble/hashes@2.3.0)
+      otplib:
+        specifier: 13.5.0
+        version: 13.5.0
       playwright:
         specifier: 1.60.0
         version: 1.60.0
@@ -8428,10 +8428,6 @@ packages:
     resolution: {integrity: sha512-eCzNACUXPb1PW5l0ULTzMHaL/ltPRADoPgjBlT8jWsTbxkCp6siv+qKJ/1ldaybCthGwsYFYallF7u9AkU4L+A==}
     engines: {node: '>=18.0.0'}
 
-  googleapis@171.4.0:
-    resolution: {integrity: sha512-xybFL2SmmUgIifgsbsRQYRdNrSAYwxWZDmkZTGjUIaRnX5jPqR8el/cEvo6rCqh7iaZx6MfEPS/lrDgZ0bymkg==}
-    engines: {node: '>=18'}
-
   gopd@1.2.0:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
     engines: {node: '>= 0.4'}
@@ -10182,6 +10178,7 @@ packages:
 
   rimraf@5.0.10:
     resolution: {integrity: sha512-l0OE8wL34P4nJH/H2ffoaniAokM2qSmrtXHmlpvYr5AVVX8msAyW0l8NVJFDxlSK4u3Uh/f41cQheDVdnYijwQ==}
+    hasBin: true
 
   rimraf@6.1.3:
     resolution: {integrity: sha512-LKg+Cr2ZF61fkcaK1UdkH2yEBBKnYjTyWzTJT6KNPcSPaiT7HSdhtMXQuN5wkTX0Xu72KQ1l8S42rlmexS2hSA==}
@@ -18895,13 +18892,6 @@ snapshots:
       google-auth-library: 10.6.1
       qs: 6.16.1
       url-template: 2.0.8
-    transitivePeerDependencies:
-      - supports-color
-
-  googleapis@171.4.0:
-    dependencies:
-      google-auth-library: 10.6.1
-      googleapis-common: 8.0.1
     transitivePeerDependencies:
       - supports-color
 
