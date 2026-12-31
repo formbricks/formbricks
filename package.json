@@ -80,6 +80,7 @@
     "husky": "9.1.7",
     "js-yaml": "catalog:",
     "lint-staged": "16.4.0",
+    "marked": "15.0.12",
     "oxlint": "1.93.0",
     "oxlint-tsgolint": "7.0.2007",
     "prettier": "catalog:",

@@ -1,3 +1,5 @@
+import yaml from "js-yaml";
+import { lexer } from "marked";
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { SERVER_ENV_SCHEMA } from "../apps/web/lib/env/server-schema";
@@ -43,12 +45,13 @@ const internalSettings = new Set([
 // Only count rows in the reference and the snippets it renders. Ignore commented-out
 // content and fenced examples, where a variable may appear without a reference entry.
 const readMdx = (path: string) => readFileSync(path, "utf8").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-const withoutExamples = (text: string) => text.replace(/^`{3}[^\n]*\n[\s\S]*?^`{3}/gm, "");
 
 const reference = () => {
   const page = readMdx("docs/self-hosting/configuration/environment-variables.mdx");
   const components = new Set(
-    Array.from(withoutExamples(page).matchAll(/<(\w+)(?=\s|\/?>)/g), (match) => match[1])
+    lexer(page)
+      .filter((token) => token.type === "html")
+      .map((token) => /^<(\w+)/.exec(token.raw.trim())?.[1])
   );
   const tables = [page];
   for (const [, component, path] of page.matchAll(
@@ -62,14 +65,17 @@ const reference = () => {
 
 const referenceRows = (text: string) => {
   const names = new Set<string>();
-  for (const [, cell] of withoutExamples(text).matchAll(/^ *\|([^|\n]+)\|/gm)) {
-    for (const name of cell.split(",")) names.add(name.trim().replaceAll("`", ""));
+  for (const token of lexer(text)) {
+    if (token.type !== "table") continue;
+    for (const [cell] of token.rows) {
+      for (const name of cell.text.split(",")) names.add(name.trim().replaceAll("`", ""));
+    }
   }
   return names;
 };
 
 const substitutions = (text: string) =>
-  Array.from(text.matchAll(/\$\{([A-Z][A-Z0-9_]*)/g), (match) => match[1]);
+  Array.from(text.replaceAll("$$", "").matchAll(/\$\{?([A-Z][A-Z0-9_]*)/g), (match) => match[1]);
 
 const undocumented = (settings: Set<string>, documented: Set<string>) =>
   [...settings].filter((name) => !internalSettings.has(name) && !documented.has(name));
@@ -85,7 +91,9 @@ test("every web setting has an environment reference row or is explicitly intern
   // Turbo also passes build settings and OpenTelemetry options read outside the schema.
   const { env, passThroughEnv } = webTurbo.tasks.build;
   const startup = readFileSync("apps/web/scripts/docker/next-start.sh", "utf8");
+  const server = readFileSync("apps/web/scripts/docker/server.js", "utf8");
   const settings = new Set([
+    ...Array.from(server.matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g), (match) => match[1]),
     ...Object.keys(SERVER_ENV_SCHEMA).map((key) => bindings.get(key) ?? key),
     ...env,
     ...passThroughEnv,
@@ -102,11 +110,15 @@ test("every web setting has an environment reference row or is explicitly intern
 // Compose also accepts settings for bundled services, documented in their setup guides.
 // Include substitutions and empty pass-through keys, excluding fixed container values.
 test("Compose inputs are documented for self-hosters", () => {
-  const compose = readFileSync("docker/docker-compose.yml", "utf8");
-  const inputs = new Set([
-    ...substitutions(compose),
-    ...Array.from(compose.matchAll(/^ +([A-Z][A-Z0-9_]*): *$/gm), (match) => match[1]),
-  ]);
+  const { services } = yaml.load(readFileSync("docker/docker-compose.yml", "utf8")) as {
+    services: Record<string, { environment?: Record<string, unknown> }>;
+  };
+  const inputs = new Set(substitutions(JSON.stringify(services)));
+  for (const { environment } of Object.values(services)) {
+    for (const [name, value] of Object.entries(environment ?? {})) {
+      if (value === null) inputs.add(name);
+    }
+  }
   const docs = [
     reference(),
     readMdx("docs/self-hosting/setup/docker.mdx"),
