@@ -123,6 +123,7 @@ const startSignIn = async (redirectUri = BETTER_AUTH_CALLBACK) => {
 
   const authorizeBody = authorizeResponse.status >= 400 ? await authorizeResponse.text() : "";
   expect(authorizeBody).toBe("");
+  expect(authorizeResponse.status).toBe(307);
   const idpRedirect = new URL(authorizeResponse.headers.get("location") ?? "");
   expect(idpRedirect.searchParams.get("error_description")).toBeNull();
   expect(`${idpRedirect.origin}${idpRedirect.pathname}`).toBe(testIdp.ssoUrl);

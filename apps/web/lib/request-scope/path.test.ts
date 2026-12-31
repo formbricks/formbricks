@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { getRequestPathname, getRequestSearchParams, stripBasePath } from "./path";
 
 describe("getRequestPathname", () => {
@@ -13,11 +13,15 @@ describe("getRequestPathname", () => {
     }
   );
 
-  test("does not remove the base path a second time when it is also the start of a route", () => {
+  test("does not remove the base path a second time when it is also the start of a route", async () => {
     // BASE_PATH=/api: the client asked for /api/api/v1/management/me and the handler gets this.
+    vi.resetModules();
+    vi.doMock("@/lib/env-client", () => ({ NEXT_BASE_PATH: "/api" }));
+    const { getRequestPathname: getPathnameUnderApi } = await import("./path");
     const request = new Request("https://app.example.com/api/v1/management/me");
 
-    expect(getRequestPathname(request)).toBe("/api/v1/management/me");
+    expect(getPathnameUnderApi(request)).toBe("/api/v1/management/me");
+    vi.doUnmock("@/lib/env-client");
   });
 });
 

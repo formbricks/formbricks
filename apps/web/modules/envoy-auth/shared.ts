@@ -1,4 +1,5 @@
 import "server-only";
+import { getRequestPathname } from "@/lib/request-scope/path";
 import { TGatewayOriginalRequest, buildGatewayStatusResponse } from "@/modules/gateway-auth/lib/request";
 
 const ENVOY_AUTH_PREFIX = "/api/envoy-auth";
@@ -15,14 +16,14 @@ export const buildEnvoyAllowResponse = (): Response =>
 export const parseEnvoyRequestMetadata = (
   request: Request
 ): { originalRequest: TGatewayOriginalRequest } | { errorResponse: Response } => {
-  const requestUrl = new URL(request.url);
-  if (!requestUrl.pathname.startsWith(`${ENVOY_AUTH_PREFIX}/`)) {
+  const pathname = getRequestPathname(request);
+  if (!pathname.startsWith(`${ENVOY_AUTH_PREFIX}/`)) {
     return {
       errorResponse: buildGatewayStatusResponse(400, "Invalid Envoy auth request path"),
     };
   }
 
-  const originalPathSegments = requestUrl.pathname.slice(ENVOY_AUTH_PREFIX.length).split("/").filter(Boolean);
+  const originalPathSegments = pathname.slice(ENVOY_AUTH_PREFIX.length).split("/").filter(Boolean);
 
   if (originalPathSegments.length === 0) {
     return {
@@ -32,7 +33,7 @@ export const parseEnvoyRequestMetadata = (
 
   try {
     const originalPathname = originalPathSegments.length > 0 ? `/${originalPathSegments.join("/")}` : "/";
-    const originalPath = `${originalPathname}${requestUrl.search}`;
+    const originalPath = `${originalPathname}${new URL(request.url).search}`;
 
     return {
       originalRequest: {
