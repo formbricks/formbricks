@@ -61,6 +61,9 @@ catalog:
   "@playwright/test": 1.60.0
   "@testing-library/react": 16.3.2
   # --- lint & format ---
+  # Root runs it; packages/config-oxlint lists it as a peer and a dev dependency, so the peer stays
+  # out of the production install.
+  oxlint: 1.93.0
   prettier: 3.8.3
   "@trivago/prettier-plugin-sort-imports": 6.0.2
   prettier-plugin-sort-json: 4.2.0

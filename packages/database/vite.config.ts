@@ -93,7 +93,6 @@ export default defineConfig(async (): Promise<ViteUserConfig> => {
           "@prisma/client/runtime/index-browser",
           "pg",
           "zod",
-          "zod-openapi",
           "@paralleldrive/cuid2",
           "uuid",
         ],

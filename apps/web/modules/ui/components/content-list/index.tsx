@@ -12,7 +12,6 @@ import {
   useSensor,
   useSensors,
 } from "@dnd-kit/core";
-import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { createId as createCuid } from "@paralleldrive/cuid2";
 import { ChevronsDownUpIcon, ChevronsUpDownIcon, LockIcon, PlusIcon } from "lucide-react";
@@ -22,6 +21,7 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/modules/ui/components/button";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import { restrictToVerticalAxis } from "@/modules/ui/lib/restrict-to-vertical-axis";
 import { ContentListDragPreview } from "./components/content-list-drag-preview";
 import { MENU_TRIGGER_ATTRIBUTE, ROW_SETTINGS_ATTRIBUTE } from "./components/content-list-row";
 import { ContentListSectionGroup } from "./components/content-list-section";

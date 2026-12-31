@@ -7,6 +7,9 @@ name: PR Label Sync
 # Currently configured:
 #   - the checkbox in the "Merge danger" section -> `breaking-change`
 #     Release notes and the self-hoster migration guide are compiled from the PRs carrying it.
+#   - the "adds a production dependency" checkbox in the same section -> `new-dependency`
+#     scripts/check-dependencies.mjs reads the same box: a PR that grows production-dependencies.json
+#     fails "Check PR" until it is ticked.
 #
 # Check PR also runs on title/body edits. Keep writes on the default branch, including
 # for forks. Never check out PR code or consume artifacts from the triggering run.
@@ -98,6 +101,13 @@ jobs:
                 // working label, while "I read the list above" still does not match.
                 isActive: checkboxFor(/^this pr contains breaking changes/i),
               },
+              {
+                headings: ["Merge danger"],
+                label: "new-dependency",
+                // Same patterns as scripts/check-dependencies.mjs, so the label and the check agree;
+                // scripts/check-dependencies.test.ts fails if the two copies drift.
+                isActive: checkboxFor(/^this pr adds a production dependency/i),
+              },
             ];
 
             // A fork can edit run-name. Use it only to look up a candidate, then
@@ -120,7 +130,12 @@ jobs:
             core.setOutput("current-title", run.display_title === `PR #${pr.number} ${pr.title}`);
 
             // Strip HTML comments so template guidance and example rows never count as content.
-            const body = (pr.body || "").replace(/<!--[\s\S]*?-->/g, "");
+            // Repeat until stable, as scripts/check-dependencies.mjs does, so both read the same body.
+            let body = pr.body || "";
+            for (let previous; previous !== body; ) {
+              previous = body;
+              body = body.replace(/<!--[\s\S]*?-->/g, "");
+            }
 
             // Content under a "## <heading>" up to the next H2 (or end of body); null when absent.
             const sectionContent = (heading) => {

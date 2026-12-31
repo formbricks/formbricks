@@ -26,7 +26,6 @@ export default defineConfig({
         "@ai-sdk/azure",
         "@ai-sdk/google-vertex",
         "@ai-sdk/openai-compatible",
-        "@aws-sdk/credential-providers",
         "@formbricks/logger",
         "node:crypto",
       ],

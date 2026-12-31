@@ -13,10 +13,10 @@ Lint after every edit with `pnpm turbo run lint:code`, which first builds the pa
 lint reads (`-- --quiet` for errors only). A bare `oxlint` skips the type-aware rules, which need its
 `--type-aware` flag.
 
-Read `docs/agents/monorepo-builds.md` before changing workspace packages, shared dependencies, build
-configuration, workspace CSS, adding tests outside a workspace, or running integration tests. Also read
-it after pulling or merging main, or when a package change is missing from the running app or a direct
-test command fails after switching branches.
+Read `docs/agents/monorepo-builds.md` before adding, removing or moving a dependency, changing workspace
+packages, build configuration or workspace CSS, adding tests outside a workspace, or running integration
+tests. Also read it after pulling or merging main, or when a package change is missing from the running
+app or a direct test command fails after switching branches.
 
 In a cloud container or sandbox, read `docs/agents/fresh-container.md` before the first test, `pnpm db:up`, app
 start or Playwright run: Node, Docker (missing, stopped, Hub 429), licence key and local E2E setup.

@@ -54,6 +54,10 @@ most. A link to the PR's Files tab points at nothing. Nothing risky? Say so in o
   [BREAKING.md](BREAKING.md) before deciding: the tick alone writes the release-notes migration entry.
   Replace the `Why:` placeholder under the box with one sentence on why it is, or is not, breaking;
   a ticked box gets the table from BREAKING.md there instead.
+- Tick the production-dependency box exactly when the diff adds an entry to
+  `production-dependencies.json`. On its `Why:` line, say for each new dependency what it does that our
+  existing dependencies or Node cannot; leave the box unticked and delete that line when the PR adds none.
+  `Check PR` fails while the list grows and the box is unticked.
 - **Door**: tick exactly one box. Two-way when a revert undoes the change; one-way when it does not (a
   destructive migration, data written in a new shape, a message sent), and then say in the blast
   radius what the revert leaves behind.

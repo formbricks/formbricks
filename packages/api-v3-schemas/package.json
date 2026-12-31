@@ -23,7 +23,6 @@
     "schemas:check": "tsx scripts/generate.ts --check"
   },
   "dependencies": {
-    "js-yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -33,6 +32,7 @@
     "@types/js-yaml": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "js-yaml": "catalog:",
     "prettier": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",

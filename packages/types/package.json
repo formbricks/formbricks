@@ -16,8 +16,7 @@
   },
   "dependencies": {
     "node-html-parser": "7.1.0",
-    "zod": "catalog:",
-    "zod-openapi": "catalog:"
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@formbricks/config-oxlint": "workspace:*",

@@ -65,16 +65,14 @@
     "test:watch": "vitest",
     "scan-translations": "tsx src/scan-translations.ts"
   },
-  "dependencies": {
-    "glob": "catalog:",
-    "object-hash": "3.0.0"
-  },
   "devDependencies": {
     "@formatjs/icu-messageformat-parser": "2.11.4",
     "@formbricks/config-oxlint": "workspace:*",
     "@formbricks/config-typescript": "workspace:*",
     "@types/node": "catalog:",
     "@types/object-hash": "3.0.6",
+    "glob": "catalog:",
+    "object-hash": "3.0.0",
     "rimraf": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",

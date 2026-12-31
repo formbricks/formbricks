@@ -24,6 +24,10 @@ Fixes ENG-
 
 Why: _one line on why it is, or is not, breaking_
 
+- [ ] This PR adds a production dependency
+
+Why: _for each one, what it does that our existing dependencies or Node cannot; delete this line if none_
+
 **Door** (tick one)
 
 - [ ] Two-way door: a revert undoes it
