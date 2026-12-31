@@ -54,10 +54,21 @@ describe("getTextContent", () => {
   });
 
   test("falls back to the trimmed string when text extraction throws", () => {
-    // The parser builds this tree, but the recursive text walk overflows the stack.
+    // Within the tag budget, so the parser builds this tree, but the recursive text walk overflows the stack.
     const deeplyNested = ` ${"<b>".repeat(5000)}x${"</b>".repeat(5000)} `;
 
     expect(getTextContent(deeplyNested)).toBe(deeplyNested.trim());
+  });
+
+  test("reads a string with more than 10,000 tags as plain text without parsing it", () => {
+    const overBudget = `${"<b>".repeat(10_001)}x`;
+
+    expect(isValidHTML(overBudget)).toBe(false);
+    expect(getTextContent(overBudget)).toBe(overBudget);
+    expect(parseSpy).not.toHaveBeenCalled();
+
+    const atBudget = `${"<b>".repeat(10_000)}x`;
+    expect(isValidHTML(atBudget)).toBe(true);
   });
 
   test("does not parse a plain-text label", () => {
@@ -78,6 +89,9 @@ describe("HTML parsing edge cases", () => {
     // A browser treats `/` between attributes as whitespace, so this is an element.
     expect(isValidHTML("<svg/onload=alert(1)>")).toBe(true);
     expect(isValidHTML("< p>not a tag")).toBe(false);
+    // A stray end tag is still markup, and its text is what follows it.
+    expect(isValidHTML("</p>stray close")).toBe(true);
+    expect(getTextContent("</p>stray close")).toBe("stray close");
   });
 
   test("skips comments and keeps raw-text element content as text", () => {
@@ -88,5 +102,7 @@ describe("HTML parsing edge cases", () => {
   test("keeps a line break for each <br> in the legacy text", () => {
     expect(getLegacyTextContent("<p>First<br>Second<br/>Third</p>")).toBe("First\nSecond\nThird");
     expect(getLegacyTextContent("<p>a<!-- c -->b</p>")).toBe("ab");
+    // A browser reads `</br>` as a `<br>`.
+    expect(getLegacyTextContent("<p>a</br>b</p>")).toBe("a\nb");
   });
 });

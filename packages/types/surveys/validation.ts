@@ -22,11 +22,28 @@ type TParsedElement = Extract<TParsedNode, { name: string }>;
 const isElement = (node: TParsedNode): node is TParsedElement => ElementType.isTag(node);
 
 /**
- * Parses a string as HTML, or returns null when it cannot hold markup. Markup needs a `<`, so plain text
- * (most labels) skips the parser entirely (ENG-3893).
+ * The most `<` a string may hold and still be parsed. The parser's time grows with the square of the
+ * nesting depth, so this bounds it on hostile input (under 30 ms at the limit, for mismatched tags). Labels
+ * the editor writes hold a few hundred at most. A string over the limit is read as plain text on purpose:
+ * these helpers only read labels, so the cap degrades instead of rejecting the survey.
+ */
+const MAX_PARSED_TAGS = 10_000;
+
+const exceedsTagBudget = (str: string): boolean => {
+  let count = 0;
+  for (let index = str.indexOf("<"); index !== -1; index = str.indexOf("<", index + 1)) {
+    count += 1;
+    if (count > MAX_PARSED_TAGS) return true;
+  }
+  return false;
+};
+
+/**
+ * Parses a string as HTML, or returns null when it cannot hold markup or holds too much of it. Markup
+ * needs a `<`, so plain text (most labels) skips the parser entirely (ENG-3893).
  */
 const parseHtml = (str: string): THtmlRoot | null => {
-  if (!str.includes("<")) return null;
+  if (!str.includes("<") || exceedsTagBudget(str)) return null;
 
   try {
     return parseDocument(str);
@@ -108,8 +125,8 @@ const collectText = (node: TParsedNode): string => {
 };
 
 /**
- * The text as node-html-parser's `textContent` read it, which the legacy labels were written with: no
- * separators, whitespace kept, and a line break for each `<br>`.
+ * The text as the legacy labels were written with (node-html-parser's `textContent`, for well-formed
+ * markup): no separators, whitespace kept, and a line break for each `<br>`.
  */
 const collectLegacyText = (node: TParsedNode | THtmlRoot): string => {
   if (node.type === ElementType.Text) return node.data;
@@ -128,7 +145,7 @@ const extractText = (str: string, toText: (root: THtmlRoot) => string): string =
   try {
     return toText(root).trim();
   } catch {
-    // Deeply nested markup overflows the recursive text walk; treat it as plain text.
+    // Markup nested a few thousand deep overflows the recursive text walk; treat it as plain text.
     return str.trim();
   }
 };
