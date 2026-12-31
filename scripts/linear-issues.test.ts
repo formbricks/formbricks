@@ -64,7 +64,7 @@ describe("Linear reads retry what Linear refuses for a moment", () => {
     expect(await settle(linearRequest("key", QUERY, {}))).toEqual({ value: { viewer: { id: "v" } } });
   });
 
-  test("a run's retries share one minute of waiting, then reads fail at once", async () => {
+  test("a run's retries share one minute of waiting, then a failed read is not retried", async () => {
     vi.resetModules(); // a run of its own: the budget is per process
     const fresh = await import("./linear-issues.mjs");
     vi.useFakeTimers();

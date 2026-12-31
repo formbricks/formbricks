@@ -74,7 +74,7 @@ async function linearAttempt(apiKey, query, variables) {
 // would spend much of the job's 10 minutes.
 const SLOW_ATTEMPT_MS = 5000;
 // All retries of a run share this much waiting. The sync reads about a thousand tickets one by one, so in a
-// long outage four seconds each would outlast the job; once it is spent, reads fail at once.
+// long outage four seconds each would outlast the job; once it is spent, a failed read is not retried.
 let retryWaitLeftMs = 60000;
 
 async function linearRequest(apiKey, query, variables) {

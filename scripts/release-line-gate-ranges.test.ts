@@ -14,6 +14,7 @@ describe("isInVulnerableRange with a partial bound", () => {
 
   test("a version outside the partial bound compares the same in either reading", () => {
     expect(isInVulnerableRange("8.0.0", "<= 7")).toBe(false);
+    expect(isInVulnerableRange("8.0.0", "<= v7")).toBe(false);
     expect(isInVulnerableRange("6.9.9", "<= 7")).toBe(true);
     expect(isInVulnerableRange("6.9.9", "> 7")).toBe(false);
     expect(isInVulnerableRange("7.1.0", "= 7.0")).toBe(false);
@@ -27,6 +28,9 @@ describe("isInVulnerableRange with a partial bound", () => {
     expect(isInVulnerableRange("6.0.0", "> 6, <= 6.5.0")).toBeNull();
     // Text that is no bound at all: nothing in the range is trusted.
     expect(isInVulnerableRange("8.0.0", "< 5.0.0 || > 6.0.0, < 7.0.0")).toBeNull();
+    expect(isInVulnerableRange("9.0.0", ">5.0.0||>8.0.0, <7.0.0")).toBeNull();
+    expect(isInVulnerableRange("9.0.0", "<7.0.0, >5.0.0||>8.0.0")).toBeNull();
+    expect(isInVulnerableRange("8.0.0", ">= 7.x, < 7.5.0")).toBeNull();
   });
 
   test("on < or >= is padded with zeros, and a prerelease sorts below it", () => {

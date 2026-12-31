@@ -47,6 +47,7 @@ function compareVersions(a, b) {
 const FULL_VERSION = /^v?\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$/;
 const PARTIAL_VERSION = /^v?\d+(\.\d+)?$/;
 const PADDABLE = new Set(["<", ">="]);
+const isVersion = (bound) => FULL_VERSION.test(bound) || PARTIAL_VERSION.test(bound);
 
 const COMPARATORS = {
   "<": (c) => c < 0,
@@ -66,26 +67,25 @@ function comparePrefix({ core }, partial) {
 // Whether a version satisfies one bound, or null when that cannot be told. A partial bound on `<` or `>=`
 // is padded with zeros: `< 7.1` is `< 7.1.0`. On `<=`, `>` and `=` it can also mean the whole major or
 // minor, as npm reads it, so a version inside it is unknown: `<= 7` read as 7.0.0 would call 7.0.6 clean.
-// A version outside it compares the same either way. `7.x` is never read.
+// A version outside it compares the same either way.
 function satisfiesBound(parsed, operator, bound) {
-  let order = null;
-  if (FULL_VERSION.test(bound) || (PADDABLE.has(operator) && PARTIAL_VERSION.test(bound)))
-    order = compareVersions(parsed, parseVersion(bound));
-  else if (PARTIAL_VERSION.test(bound)) order = comparePrefix(parsed, bound) || null;
+  const exact = FULL_VERSION.test(bound) || PADDABLE.has(operator);
+  const order = exact ? compareVersions(parsed, parseVersion(bound)) : comparePrefix(parsed, bound) || null;
   return order === null ? null : COMPARATORS[operator](order);
 }
 
 /**
  * Whether `version` falls in a GitHub advisory range such as ">= 7.0.0, < 7.1.0" or "< 3.5.0".
  * Returns null when the range or the version cannot be read, so the caller can tell "not vulnerable"
- * from "unknown" and never close a ticket on a parse failure. Every bound must hold, so one the version
- * fails puts it outside, whatever an unknown bound beside it means.
+ * from "unknown" and never close a ticket on a parse failure: one bound that is no version (`7.x`, `||`)
+ * makes the whole range unknown. Otherwise every bound must hold, so one the version fails puts it
+ * outside, whatever a partial bound beside it means.
  */
 export function isInVulnerableRange(version, range) {
   const parsed = parseVersion(version);
   if (!parsed || !range) return null;
   const parts = range.split(",").map((part) => /^\s*(<=|>=|<|>|=)\s*(\S+)\s*$/.exec(part));
-  if (parts.includes(null)) return null;
+  if (!parts.every((part) => part && isVersion(part[2]))) return null;
   const results = parts.map(([, operator, bound]) => satisfiesBound(parsed, operator, bound));
   if (results.includes(false)) return false;
   return results.includes(null) ? null : true;
