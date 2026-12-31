@@ -402,8 +402,8 @@ overrides:
   # this is a cross-major override. Both consumers call only `glob.sync`/`glob`/`globSync`, which 14 still exports:
   # typeorm's DirectoryExportedClassesLoader (`glob.sync`, entity globs from config, never request input) and rimraf 5
   # (`glob(path, options.glob)`). Scoped to 10 so the other majors are left to their own consumers.
-  # load-bearing: @boxyhq/saml-jackson>typeorm (^10.5.0) and googleapis/@googleapis/admin>googleapis-common>
-  # google-auth-library>gaxios>rimraf@5 (^10.3.7), both runtime in apps/web.
+  # load-bearing: @boxyhq/saml-jackson>typeorm (^10.5.0) and google-auth-library>gaxios>rimraf@5 (^10.3.7,
+  # direct and through @boxyhq/saml-jackson>@googleapis/admin), both runtime in apps/web.
   "glob@10": 14.0.6
   # glob 13.0.x is vulnerable to the same advisory (13.0.7 is the last 13.x, still covered). Same API use as
   # above (named `glob`/`globSync`). load-bearing: @sentry/nextjs>@sentry/bundler-plugins and react-email
