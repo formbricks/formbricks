@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { startWhileLocked } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
@@ -278,6 +279,66 @@ describe("changing a field's data type (real Postgres)", () => {
       )
     ).resolves.toMatchObject({
       name: "Tier",
+    });
+  });
+});
+
+describe("editing a field someone else is changing (real Postgres)", () => {
+  const seedShared = async () => {
+    const { workspaceA, surveyId } = await seed();
+    const { id } = await createSharedEmbeddedData(workspaceA, {
+      key: "seats",
+      name: "Seats",
+      source: "ingested",
+      defaultValue: "one",
+    });
+    const rename = () =>
+      updateSharedEmbeddedData(
+        id,
+        workspaceA,
+        { name: "Tier" },
+        { resolveVisibleSurveyWhere: seesEverything }
+      );
+    return { workspaceA, surveyId, id, rename };
+  };
+
+  test("keeps what the other edit wrote, its data type included", async () => {
+    const { id, rename } = await seedShared();
+
+    await startWhileLocked(
+      (tx) =>
+        tx.embeddedData.update({
+          where: { id },
+          data: { dataType: "number", defaultValue: 1, locked: true },
+        }),
+      rename
+    );
+
+    expect(await prisma.embeddedData.findUnique({ where: { id } })).toMatchObject({
+      name: "Tier",
+      dataType: "number",
+      defaultValue: 1,
+      locked: true,
+    });
+  });
+
+  test("a field deleted meanwhile is not found", async () => {
+    const { id, rename } = await seedShared();
+
+    await expect(startWhileLocked((tx) => tx.embeddedData.delete({ where: { id } }), rename)).rejects.toThrow(
+      ResourceNotFoundError
+    );
+  });
+
+  test("doesn't wait for a survey save that links the field", async () => {
+    const { workspaceA, surveyId, id, rename } = await seedShared();
+
+    await prisma.$transaction(async (tx) => {
+      await tx.surveyEmbeddedData.create({
+        data: { workspaceId: workspaceA, surveyId, embeddedDataId: id, storageKey: "seats", order: 0 },
+      });
+      // Were it to wait, this transaction would be waiting on itself and time out.
+      await expect(rename()).resolves.toMatchObject({ name: "Tier" });
     });
   });
 });

@@ -150,16 +150,14 @@ describe("updateSharedEmbeddedData", () => {
     );
   });
 
-  test("a field deleted during the edit is not found, and any other error passes through", async () => {
+  test("a failed write passes through unchanged", async () => {
     const failure = otherPrismaError();
-    const edit = () =>
-      updateSharedEmbeddedData(fieldId, workspaceId, { name: "Tier" }, { resolveVisibleSurveyWhere });
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
-    vi.mocked(prisma.embeddedData.update).mockRejectedValueOnce(recordNotFound());
-    await expect(edit()).rejects.toThrow(ResourceNotFoundError);
+    vi.mocked(prisma.embeddedData.update).mockRejectedValue(failure);
 
-    vi.mocked(prisma.embeddedData.update).mockRejectedValueOnce(failure);
-    await expect(edit()).rejects.toBe(failure);
+    await expect(
+      updateSharedEmbeddedData(fieldId, workspaceId, { name: "Tier" }, { resolveVisibleSurveyWhere })
+    ).rejects.toBe(failure);
   });
 
   test("keeps a stored key that has since become reserved, so the field stays editable", async () => {

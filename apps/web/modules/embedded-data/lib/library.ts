@@ -230,9 +230,10 @@ export const getEmbeddedDataWorkspaceId = async (id: string): Promise<string | n
 /** One library row, or null when the id names a local row, another workspace's row, or nothing. */
 export const getSharedEmbeddedDataById = async (
   id: string,
-  workspaceId: string
+  workspaceId: string,
+  db: Prisma.TransactionClient = prisma
 ): Promise<TSharedEmbeddedData | null> => {
-  const row = await prisma.embeddedData.findFirst({
+  const row = await db.embeddedData.findFirst({
     where: { id, workspaceId, key: { not: null } },
     select: SELECT_SHARED_FIELD,
   });
@@ -287,10 +288,29 @@ export const getSurveyEmbeddedField = async (
 };
 
 /** {@link getSharedEmbeddedDataById}, refusing rather than returning null. */
-const requireSharedField = async (id: string, workspaceId: string): Promise<TSharedEmbeddedData> => {
-  const existing = await getSharedEmbeddedDataById(id, workspaceId);
+const requireSharedField = async (
+  id: string,
+  workspaceId: string,
+  db: Prisma.TransactionClient = prisma
+): Promise<TSharedEmbeddedData> => {
+  const existing = await getSharedEmbeddedDataById(id, workspaceId, db);
   if (!existing) throw new ResourceNotFoundError("embeddedData", id);
   return existing;
+};
+
+/**
+ * {@link requireSharedField}, holding the row until `tx` ends, so an edit merges into what is stored and
+ * not into what another edit is replacing. `FOR NO KEY UPDATE` rather than `FOR UPDATE`: a survey save
+ * linking the field takes a key-share lock on it, and need not wait.
+ */
+const lockSharedField = async (
+  tx: Prisma.TransactionClient,
+  id: string,
+  workspaceId: string
+): Promise<TSharedEmbeddedData> => {
+  await tx.$queryRaw`
+    SELECT 1 FROM "EmbeddedData" WHERE "id" = ${id} AND "workspaceId" = ${workspaceId} FOR NO KEY UPDATE`;
+  return requireSharedField(id, workspaceId, tx);
 };
 
 /**
@@ -339,7 +359,8 @@ export const createSharedEmbeddedData = async (
  *
  * The merged row goes back through `ZEmbeddedData`, so a patch cannot reach a combination a create
  * would have rejected — clearing a `boolean` field's default to a string, say, or locking a computed
- * one.
+ * one. The row is locked from the read to the write, so of two edits at once the second merges into the
+ * first instead of writing the old values back.
  */
 export const updateSharedEmbeddedData = async (
   id: string,
@@ -351,24 +372,24 @@ export const updateSharedEmbeddedData = async (
   }>
 ): Promise<TSharedEmbeddedData> => {
   await assertNewReleaseWorkEnabled();
-  const existing = await requireSharedField(id, workspaceId);
+  const updated = await prisma.$transaction(async (tx) => {
+    const existing = await lockSharedField(tx, id, workspaceId);
 
-  const merged = candidateRow({
-    ...existing,
-    name: patch.name ?? existing.name,
-    description: patch.description === undefined ? existing.description : (patch.description ?? null),
-    dataType: patch.dataType ?? existing.dataType,
-    defaultValue: patch.defaultValue === undefined ? existing.defaultValue : patch.defaultValue,
-    locked: patch.locked ?? existing.locked,
-  });
-  assertValidRow(merged, existing.key);
+    const merged = candidateRow({
+      ...existing,
+      name: patch.name ?? existing.name,
+      description: patch.description === undefined ? existing.description : (patch.description ?? null),
+      dataType: patch.dataType ?? existing.dataType,
+      defaultValue: patch.defaultValue === undefined ? existing.defaultValue : patch.defaultValue,
+      locked: patch.locked ?? existing.locked,
+    });
+    assertValidRow(merged, existing.key);
 
-  if (merged.dataType !== existing.dataType && !options.acknowledgeExistingResponses) {
-    await assertNoResponsesUnderField(id, workspaceId, options.resolveVisibleSurveyWhere);
-  }
+    if (merged.dataType !== existing.dataType && !options.acknowledgeExistingResponses) {
+      if (await hasResponsesUnderField(tx, id, workspaceId)) return null;
+    }
 
-  try {
-    const updated = await prisma.embeddedData.update({
+    return tx.embeddedData.update({
       where: { id, workspaceId },
       data: {
         name: merged.name,
@@ -379,45 +400,38 @@ export const updateSharedEmbeddedData = async (
       },
       select: SELECT_SHARED_FIELD,
     });
+  });
+  if (updated) return asSharedField(updated);
 
-    return asSharedField(updated);
-  } catch (error) {
-    // Deleted since the read above: the same answer as a field that was never there.
-    if (isPrismaKnownRequestError(error, PrismaErrorType.RecordNotFound)) {
-      throw new ResourceNotFoundError("embeddedData", id);
-    }
-    throw error;
-  }
+  // Named once the lock is released: resolving what the caller may see asks the authorization service.
+  throw new EmbeddedDataInUseError(
+    "Cannot change the data type of a field that already has responses",
+    await getEmbeddedDataUsage(id, workspaceId, await options.resolveVisibleSurveyWhere())
+  );
 };
 
 /**
- * Refuses a `dataType` change while any linked survey holds a response.
+ * Whether any survey linking the field holds a response, which is what refuses a `dataType` change.
  *
  * Existence, not a count: one response is enough to refuse, and `Response` is the largest table in
- * the product. The usage list is loaded only once the refusal is certain, so the common case pays a
- * single indexed lookup.
+ * the product.
  */
-const assertNoResponsesUnderField = async (
+const hasResponsesUnderField = async (
+  tx: Prisma.TransactionClient,
   id: string,
-  workspaceId: string,
-  resolveVisibleSurveyWhere: TResolveVisibleSurveyWhere
-): Promise<void> => {
-  const links = await prisma.surveyEmbeddedData.findMany({
+  workspaceId: string
+): Promise<boolean> => {
+  const links = await tx.surveyEmbeddedData.findMany({
     where: { embeddedDataId: id, workspaceId },
     select: { surveyId: true },
   });
-  if (links.length === 0) return;
+  if (links.length === 0) return false;
 
-  const response = await prisma.response.findFirst({
+  const response = await tx.response.findFirst({
     where: { surveyId: { in: links.map((link) => link.surveyId) } },
     select: { id: true },
   });
-  if (!response) return;
-
-  throw new EmbeddedDataInUseError(
-    "Cannot change the data type of a field that already has responses",
-    await getEmbeddedDataUsage(id, workspaceId, await resolveVisibleSurveyWhere())
-  );
+  return response !== null;
 };
 
 /**
