@@ -1,12 +1,11 @@
 import type { Result } from "@formbricks/types/error-handlers";
-import type { ApiErrorResponse } from "@formbricks/types/errors";
 import type { TSurveyResponseSave } from "@formbricks/types/formbricks-surveys";
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
 import type { NextReplayPage, PendingResponseEntry, SerializedSurveyState } from "./offline-storage";
 import type { ResponseQueue } from "./response-queue";
-import { retryRateLimited } from "./survey-rate-limit";
+import { type SurveyApiError, retryRateLimited } from "./survey-rate-limit";
 import { SurveyState, type TRespondent, isSameRespondent } from "./survey-state";
 
 export interface QueueConfig {
@@ -271,7 +270,7 @@ export async function sendPersistedEntry(
   entry: PendingResponseEntry,
   state: SurveyState,
   acknowledgeFinished = true
-): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
+): Promise<Result<boolean | TQuotaFullResponse, SurveyApiError>> {
   if (entry.surveyStateSnapshot.responseId) {
     state.updateResponseId(entry.surveyStateSnapshot.responseId);
     // ENG-6864: a response ID from a page whose run is unproven never reaches the ending.

@@ -462,7 +462,7 @@ export class ResponseQueue {
   }
 
   private reportReplayFailure({ error, outcome }: ReplayResult, replay: ReplayEntry[], page: ReplayEntry) {
-    if (error?.status === 429) {
+    if (outcome === "stop" && (error?.status === 429 || error?.retriedAfterRateLimit)) {
       // An older display can block this one's answers. Only offer Retry for an unsent live answer.
       const start = replay.indexOf(page);
       const live = replay.find((item, index) => index >= start && item.state === this.surveyState);

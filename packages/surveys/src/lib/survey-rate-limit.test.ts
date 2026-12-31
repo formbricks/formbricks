@@ -226,3 +226,16 @@ test("a rejected manual Retry of a restored answer reports the permanent error",
     TResponseErrorCodesEnum.ResponseSendingErrorPermanent
   );
 });
+
+test("a transient failure after a rate-limited replay still offers Retry", async () => {
+  vi.useRealTimers();
+  const { queue, responseUpdate, onResponseSendingFailed } = await restoreAnswer(
+    new SurveyState("unavailable", { responseId: "live" })
+  );
+  send.mockResolvedValueOnce(rateLimited("0")).mockResolvedValueOnce(Response.json({}, { status: 503 }));
+  await queue.syncPersistedResponses();
+  expect(onResponseSendingFailed).toHaveBeenCalledExactlyOnceWith(
+    responseUpdate,
+    TResponseErrorCodesEnum.ResponseSendingError
+  );
+});

@@ -1,7 +1,7 @@
-import type { Result } from "@formbricks/types/error-handlers";
+import { type Result, err } from "@formbricks/types/error-handlers";
 import type { ApiErrorResponse } from "@formbricks/types/errors";
 
-export type SurveyApiError = ApiErrorResponse & { retryAfterMs?: number };
+export type SurveyApiError = ApiErrorResponse & { retryAfterMs?: number; retriedAfterRateLimit?: boolean };
 
 // One client rate-limit window per write, even when successive attempts are rate limited.
 const MAX_RETRY_WAIT_MS = 60_000;
@@ -27,5 +27,7 @@ export const retryRateLimited = async <T>(
   const waitMs = retryDelayMs(result.error, 0, 0);
   if (waitMs === null) return result;
   await delay(waitMs);
-  return send();
+  const retry = await send();
+  // A different failure on the retry can still leave a live answer blocked behind this write.
+  return retry.ok ? retry : err({ ...retry.error, retriedAfterRateLimit: true });
 };
