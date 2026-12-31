@@ -198,6 +198,7 @@
   "devDependencies": {
     "@formbricks/config-oxlint": "workspace:*",
     "@formbricks/config-typescript": "workspace:*",
+    "@hono/node-server": "2.2.0",
     "@playwright/test": "catalog:",
     "@storybook/react": "catalog:",
     "@storybook/react-vite": "catalog:",
@@ -222,6 +223,8 @@
     "dotenv": "catalog:",
     "dotenv-cli": "catalog:",
     "fast-check": "4.10.2",
+    "fastify": "5.12.10",
+    "hono": "5.0.6",
     "intl-messageformat": "10.7.18",
     "jsdom": "catalog:",
     "playwright": "1.60.0",

@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "paths": { "@/*": ["../../*"] },
+    "plugins": [{ "name": "next" }]
+  },
+  "exclude": ["node_modules"],
+  "extends": "../../tsconfig.json",
+  "include": ["next-env.d.ts", "app/**/*.ts", ".next/types/**/*.ts"]
+}
