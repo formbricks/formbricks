@@ -39,6 +39,8 @@ done
 
 key=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 # start <mode> [docker run arguments...]: the same image and settings, the mode apart.
+# PUBLIC_URL turns the domain gate on, so the comparison covers it. E2E_TESTING opens sign-up, which the
+# comparison needs for its signed-in requests; the databases here are disposable.
 start() {
   local mode="$1"
   shift
@@ -49,7 +51,9 @@ start() {
     -e CUBEJS_API_URL=http://127.0.0.1:4000 -e CUBEJS_API_SECRET=build-time-placeholder \
     -e AUTHZED_ENABLED=true -e AUTHZED_ENDPOINT=127.0.0.1:50051 \
     -e AUTHZED_TOKEN=startup-test-placeholder -e AUTHZED_SYSTEM_KEY=formbricks \
-    -e AUTHZED_CONSISTENCY=fully_consistent "$@" "$image" >/dev/null
+    -e AUTHZED_CONSISTENCY=fully_consistent \
+    -e PUBLIC_URL=http://surveys.localhost -e E2E_TESTING=1 -e EMAIL_VERIFICATION_DISABLED=1 \
+    "$@" "$image" >/dev/null
 }
 origin_of() { echo "http://127.0.0.1:$(docker port "$prefix-$1" 3000/tcp | sed 's/.*://')"; }
 # wait_ready <mode>: until /health/ready answers 200, failing if the container stops first.

@@ -3,8 +3,9 @@
 // headers and body must match. A few answers are also checked against fixed values, so that both
 // modes being wrong the same way does not pass.
 //
-// Usage: node docker/server-modes-compat.mjs <single-mode origin> <split-mode origin>
+// Usage: node docker/server-modes-compat.mjs <single-mode origin> <split-mode origin> [--anonymous]
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { request as httpRequest } from "node:http";
 
 const [singleOrigin, splitOrigin] = process.argv.slice(2);
@@ -14,6 +15,8 @@ assert.ok(
 );
 
 const WORKSPACE = "cm000000000000000000000000";
+// The host of the instance's PUBLIC_URL, as server-modes-smoke.sh sets it.
+const PUBLIC_HOST = "surveys.localhost";
 const JSON_TYPE = { "content-type": "application/json" };
 
 /** Sent with the origin's own `Origin`, so origin checks see a same-origin request in both modes. */
@@ -77,7 +80,11 @@ const normalize = (text, origin) =>
     .replaceAll(/nonce="[^"]*"/g, 'nonce="N"')
     .replaceAll(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "UUID")
     .replaceAll(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, "TIME")
-    .replaceAll(/(expires|Expires)=[^;]*/g, "Expires=E");
+    .replaceAll(/(expires|Expires)=[^;]*/g, "Expires=E")
+    // What is this account's or this session's own: two sessions of one account differ in these.
+    .replaceAll(/compat-[0-9a-f]{12}@example\.com/g, "EMAIL")
+    .replaceAll(/"(id|userId|token|ipAddress|userAgent|requestId)":"[^"]*"/g, '"$1":"X"')
+    .replaceAll(/((?:__Secure-)?formbricks\.[a-z_.]+)=[^;\n]*/g, "$1=V");
 
 const comparable = (response, origin) => ({
   status: response.status,
@@ -223,6 +230,33 @@ const requests = [
     headers: { cookie: Array.from({ length: 1500 }, (_, index) => `c${index}=v`).join("; ") },
   },
 
+  // What a framework in front could answer by itself
+  {
+    method: "POST",
+    path: "/api/v3/surveys",
+    headers: { "content-type": "nonsense" },
+    body: "x",
+    expect: { status: 401 },
+  },
+  {
+    method: "POST",
+    path: "/api/v3/surveys",
+    headers: { "content-type": "application/json; charset" },
+    body: "{}",
+  },
+  { method: "POST", path: "/auth/login", headers: { "content-type": "nonsense" }, body: "x" },
+  { path: `/api/v1/client/${"a".repeat(5000)}/environment` },
+  { path: `/api/v3/surveys/${"a".repeat(5000)}` },
+
+  // The public domain (PUBLIC_URL) serves the survey and SDK routes only
+  { path: "/api/v3/surveys", headers: { host: PUBLIC_HOST }, expect: { status: 404, body: "" } },
+  { path: "/api/v1/management/me", headers: { host: PUBLIC_HOST }, expect: { status: 404, body: "" } },
+  { path: "/api/auth/get-session", headers: { host: PUBLIC_HOST } },
+  { path: `/api/v1/client/${WORKSPACE}/environment`, headers: { host: PUBLIC_HOST } },
+  { path: `/storage/${WORKSPACE}/public/a.png`, headers: { host: PUBLIC_HOST } },
+  { path: "/auth/login", headers: { host: PUBLIC_HOST } },
+  { path: "/health", headers: { host: PUBLIC_HOST }, expect: { status: 200 } },
+
   // Headers a client must not be able to set for itself
   { path: "/api/v3/surveys", headers: { "x-formbricks-client-ip": "203.0.113.7" }, expect: { status: 401 } },
   {
@@ -253,10 +287,20 @@ const describe = ({ method = "GET", path, headers = {} }) => {
 };
 
 const failures = [];
-for (const request of requests) {
+let compared = 0;
+/**
+ * Send one request to both modes and compare the answers. `cookies` holds each mode's own session.
+ * Returns the two raw answers.
+ */
+const check = async (request, cookies = {}) => {
+  const forMode = (mode) =>
+    cookies[mode] ? { ...request, headers: { ...request.headers, cookie: cookies[mode] } } : request;
   // One after the other: a rate limit counts both containers' requests in the same store.
-  const single = comparable(await send(singleOrigin, request), singleOrigin);
-  const split = comparable(await send(splitOrigin, request), splitOrigin);
+  const rawSingle = await send(singleOrigin, forMode("single"));
+  const rawSplit = await send(splitOrigin, forMode("split"));
+  const single = comparable(rawSingle, singleOrigin);
+  const split = comparable(rawSplit, splitOrigin);
+  compared++;
   const problems = [];
   try {
     assert.deepEqual(split, single);
@@ -277,6 +321,56 @@ for (const request of requests) {
   }
   console.log(`${problems.length === 0 ? "same" : "DIFF"} ${single.status} ${describe(request)}`);
   if (problems.length > 0) failures.push(`${describe(request)}\n  ${problems.join("\n  ")}`);
+  return { single: rawSingle, split: rawSplit };
+};
+
+for (const request of requests) await check(request);
+
+// With a session. Sign-up needs an instance that allows it (E2E_TESTING=1 and no email verification,
+// as server-modes-smoke.sh starts both containers); pass --anonymous to leave this part out.
+if (!process.argv.includes("--anonymous")) {
+  const account = {
+    name: "Compat User",
+    email: `compat-${randomBytes(6).toString("hex")}@example.com`,
+    password: `Aa1!${randomBytes(12).toString("hex")}`,
+  };
+  const post = (path, body) => ({ method: "POST", path, headers: JSON_TYPE, body: JSON.stringify(body) });
+  const cookieOf = (response) =>
+    [response.headers["set-cookie"] ?? []]
+      .flat()
+      .map((cookie) => cookie.split(";")[0])
+      .join("; ");
+
+  // The account is created once, in single mode; each mode then signs in to its own session.
+  const signUp = await send(singleOrigin, post("/api/auth/sign-up/email", account));
+  assert.equal(signUp.status, 200, `Sign-up failed in single mode: ${signUp.status} ${signUp.body}`);
+  const credentials = { email: account.email, password: account.password };
+  const signIn = await check({ ...post("/api/auth/sign-in/email", credentials), expect: { status: 200 } });
+  const cookies = { single: cookieOf(signIn.single), split: cookieOf(signIn.split) };
+  assert.ok(
+    cookies.single.includes("session_token") && cookies.split.includes("session_token"),
+    "Sign-in set no session cookie"
+  );
+
+  for (const request of [
+    { path: "/api/auth/get-session", expect: { status: 200 } },
+    { path: "/api/auth/list-sessions", expect: { status: 200 } },
+    { path: "/api/v3/surveys" },
+    { path: `/api/v3/surveys?workspaceId=${WORKSPACE}&limit=5` },
+    post("/api/v3/surveys", { workspaceId: WORKSPACE, name: "compat" }),
+    { path: "/api/v1/management/me" },
+    { path: `/api/v1/client/${WORKSPACE}/environment` },
+    { path: `/storage/${WORKSPACE}/private/a.pdf` },
+    // A signed-in browser with a callbackUrl is redirected before the route runs.
+    { path: "/api/v3/surveys?callbackUrl=%2Fworkspaces", expect: { status: 307 } },
+    { path: "/api/auth/get-session?callbackUrl=https%3A%2F%2Fattacker.example", expect: { status: 400 } },
+    post("/api/auth/sign-in/email", { email: account.email, password: "wrong-password-1A" }),
+    { ...post("/api/auth/sign-out", {}), expect: { status: 200 } },
+    // The session is gone in both.
+    { path: "/api/auth/list-sessions", expect: { status: 401 } },
+  ]) {
+    await check(request, cookies);
+  }
 }
 
 // A request body is delivered whole to the same handler in both modes, in one piece or in many.
@@ -310,9 +404,7 @@ if (singleChunked !== splitChunked || singleChunked !== 401) {
 }
 
 if (failures.length > 0) {
-  console.error(
-    `\n${failures.length} of ${requests.length + 1} requests differ:\n\n${failures.join("\n\n")}`
-  );
+  console.error(`\n${failures.length} of ${compared + 1} requests differ:\n\n${failures.join("\n\n")}`);
   process.exit(1);
 }
-console.log(`\nBoth modes answer all ${requests.length + 1} requests the same way.`);
+console.log(`\nBoth modes answer all ${compared + 1} requests the same way.`);

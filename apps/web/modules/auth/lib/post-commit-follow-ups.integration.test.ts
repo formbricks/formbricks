@@ -29,8 +29,9 @@ vi.mock("@/modules/auth/lib/brevo", () => ({ deleteBrevoCustomerByEmail: vi.fn(a
 vi.mock("@/modules/account/lib/account-deletion-audit", () => ({
   queueAccountDeletionAuditEvent: vi.fn(async () => {}),
 }));
-// The internal route reads the request headers through Next, which has no request scope in a test.
-vi.mock("next/headers", () => ({ headers: vi.fn(() => Promise.resolve(new Headers())) }));
+// The internal route reads the request's headers and cookies through Next, which has no request scope
+// in a test.
+vi.mock("next/headers", async () => (await import("@/integration/next-headers")).nextHeadersMock);
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getIsMultiOrgEnabled: vi.fn(),
