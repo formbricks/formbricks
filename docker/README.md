@@ -189,10 +189,11 @@ in your shell first.
 
 The vLLM service requires a GPU-capable Docker host with the NVIDIA Container Toolkit installed. It stores downloaded model files in the `qwen-model-cache` Docker volume and binds the OpenAI-compatible endpoint to `127.0.0.1:8000` by default for local checks.
 
-Use these optional overrides when needed:
+Check the [NVIDIA driver and Compose command](../docs/self-hosting/upgrade/versions/vllm.mdx) before
+starting the service. Leave `QWEN_VLLM_IMAGE` unset to follow the Compose default. Use these optional
+overrides when needed:
 
 ```bash
-QWEN_VLLM_IMAGE=vllm/vllm-openai:v0.14.0
 QWEN_MODEL_ID=Qwen/Qwen3-14B-AWQ
 QWEN_SERVED_MODEL_NAME=qwen3-14b-awq
 QWEN_MAX_MODEL_LEN=8192

@@ -20,6 +20,20 @@ If you need to defer the driver upgrade, keep the previous image by setting
 `QWEN_VLLM_IMAGE=vllm/vllm-openai:v0.34.0` in your Compose `.env`. An existing override also takes
 precedence. Remove the pin when you are ready to follow the Compose default again.
 
+## Check the Compose command
+
+Both images already start `vllm serve`. If the `command` list under `services.vllm` starts with
+`- vllm` and `- serve`, remove those two entries. Otherwise Docker passes them as extra arguments
+before the model name. Keep the model and all the flags that follow it.
+
+```diff
+     command:
+-      - vllm
+-      - serve
+       - ${QWEN_MODEL_ID:-Qwen/Qwen3-14B-AWQ}
+       - --host
+```
+
 ## Verify the upgrade
 
 After updating the Compose file and driver, recreate the service. The model can take several minutes to load.

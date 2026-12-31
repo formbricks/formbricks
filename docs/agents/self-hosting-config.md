@@ -18,8 +18,9 @@ A variable the web app reads goes in every one of these:
 | `docs/self-hosting/configuration/environment-variables.mdx` | The table row: meaning, required or optional, default.                                                                                                                                                                                                             |
 
 Add the row to the relevant snippet in `docs/snippets/configuration/environment/`. Run `pnpm env-docs:check`
-to check the reference against the web server schema. For an internal-only setting, explain why it is
-excluded in `scripts/check-env-docs.test.ts`. The check also runs in `pnpm lint`.
+to check the reference against the web schema, build and startup settings. The check also covers
+Compose inputs documented in the reference or the Docker, AI deployment and deployment components guides.
+For an internal-only setting, explain why it is excluded in `scripts/check-env-docs.test.ts`. The check also runs in `pnpm lint`.
 
 `NEXT_PUBLIC_*` variables are inlined into the bundle at build time, so a prebuilt image cannot be
 configured with one. A setting self-hosters change at runtime is read on the server and passed down.
