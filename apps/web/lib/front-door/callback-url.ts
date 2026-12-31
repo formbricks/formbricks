@@ -1,37 +1,47 @@
 import { WEBAPP_URL } from "@/lib/constants";
 import { getValidatedCallbackUrl } from "@/lib/utils/url";
 
+export const INVALID_CALLBACK_URL_BODY = { error: "Invalid callback URL" } as const;
+
+export type TCallbackUrlDecision =
+  | { kind: "continue" }
+  /** Not a safe URL of this instance: refused with 400 and `INVALID_CALLBACK_URL_BODY`. */
+  | { kind: "invalid" }
+  /** The browser already has a session: sent to the URL, and the page or route does not run. */
+  | { kind: "redirect"; url: string };
+
 /**
- * What the front of the application does with a `callbackUrl` query parameter on an API request, before
- * any route runs. Proxy (`handleAuth` in proxy.ts) does it in a single-process container; the API server
- * calls this for the routes it answers itself. Keep the two the same.
+ * What the front of the application does with a `callbackUrl` query parameter before a page or a route
+ * runs. The one gate for both fronts: Proxy, and the API server for the requests it answers itself.
  *
- * - A value that is not a safe URL of this instance is refused with 400.
- * - A browser that already has a session is sent to the URL without the route running, so a link that
- *   signs in (SSO recovery, for one) cannot replace an existing session.
- * - Otherwise the route runs.
- *
- * `requestOrigin` is the origin the client used. A redirect to that origin is written as a path, as
- * Next.js writes a redirect from Proxy.
+ * A signed-in browser is redirected without the route running, so a link that signs in (SSO recovery,
+ * for one) cannot replace an existing session. The session is looked up only for a valid URL.
+ */
+export const decideCallbackUrl = async (
+  callbackUrl: string | null,
+  hasSession: () => Promise<boolean>
+): Promise<TCallbackUrlDecision> => {
+  if (!callbackUrl) return { kind: "continue" };
+  const url = getValidatedCallbackUrl(callbackUrl, WEBAPP_URL);
+  if (url === null) return { kind: "invalid" };
+  return (await hasSession()) ? { kind: "redirect", url } : { kind: "continue" };
+};
+
+/**
+ * The decision as the response the API server writes, matching what Next.js sends for Proxy's.
+ * `requestOrigin` is the origin the client used: a redirect to that origin is written as a path.
  */
 export const getCallbackUrlResponse = async (
   url: URL,
   requestOrigin: string | null,
   hasSession: () => Promise<boolean>
 ): Promise<Response | null> => {
-  const callbackUrl = url.searchParams.get("callbackUrl");
-  if (!callbackUrl) return null;
-
-  const validated = getValidatedCallbackUrl(callbackUrl, WEBAPP_URL);
-  if (validated === null) {
-    return Response.json(
-      { error: "Invalid callback URL" },
-      { status: 400, headers: { vary: "Accept-Encoding" } }
-    );
+  const decision = await decideCallbackUrl(url.searchParams.get("callbackUrl"), hasSession);
+  if (decision.kind === "continue") return null;
+  if (decision.kind === "invalid") {
+    return Response.json(INVALID_CALLBACK_URL_BODY, { status: 400, headers: { vary: "Accept-Encoding" } });
   }
-  if (!(await hasSession())) return null;
-
-  const target = new URL(validated);
+  const target = new URL(decision.url);
   const location =
     target.origin === requestOrigin ? `${target.pathname}${target.search}${target.hash}` : target.href;
   // The target as the body, as bytes: a string body would add a content type Next.js does not send.

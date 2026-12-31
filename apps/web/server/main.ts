@@ -182,12 +182,11 @@ const start = async (): Promise<void> => {
   // After telemetry, as in instrumentation.ts, so Sentry does not register a tracer provider first.
   (await import("./sentry")).initSentry();
 
-  const [{ createApiApp }, { mountableRoutes }, frontDoor, domain, endpoints, errors] = await Promise.all([
+  const [{ createApiApp }, { mountableRoutes }, frontDoor, domain, errors] = await Promise.all([
     import("./app"),
     import("./route-modules"),
     import("@/lib/front-door/request-headers"),
-    import("@/app/middleware/domain-utils"),
-    import("@/app/middleware/endpoint-validator"),
+    import("@/app/middleware/domain-routing"),
     import("./report-error"),
   ]);
   const [workerReadiness, csp, cspHeaders, proxySession, callbackUrl] = await Promise.all([
@@ -206,10 +205,19 @@ const start = async (): Promise<void> => {
     listenPort: port,
     upstream,
     isReady: () => nextReady && !lifecycle.draining && !workerReadiness.getWorkerReadinessProblem(),
-    stampRequestHeaders: frontDoor.stampTrustedRequestHeaders,
-    isAllowedForDomain: (path, headers) =>
-      !domain.isPublicDomainConfigured() ||
-      endpoints.isRouteAllowedForDomain(path, domain.isRequestFromPublicDomain({ headers })),
+    stampRequestHeaders: (headers) => {
+      frontDoor.stampTrustedRequestHeaders(headers);
+      // Proxy sets the nonce and the policy on the request for a page to read. No API handler reads
+      // them, and none may ever read a client's copy.
+      for (const name of [
+        cspHeaders.CSP_NONCE_HEADER,
+        cspHeaders.CSP_HEADER,
+        cspHeaders.CSP_REPORT_ONLY_HEADER,
+      ]) {
+        headers.delete(name);
+      }
+    },
+    isAllowedForDomain: (path, headers) => domain.isRequestAllowedForDomain(path, { headers }),
     getPolicyHeaders: (path, cookies) => {
       const policy = csp.getRequestCsp(path, proxySession.getSessionTokenFromRequest({ cookies }) !== null);
       const headers: [string, string][] = [];

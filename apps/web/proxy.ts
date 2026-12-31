@@ -1,45 +1,41 @@
 import { NextRequest, NextResponse } from "next/server";
-import { logger } from "@formbricks/logger";
-import { isPublicDomainConfigured, isRequestFromPublicDomain } from "@/app/middleware/domain-utils";
-import { isAuthProtectedRoute, isRouteAllowedForDomain } from "@/app/middleware/endpoint-validator";
+import { isRequestAllowedForDomain } from "@/app/middleware/domain-routing";
+import { isAuthProtectedRoute } from "@/app/middleware/endpoint-validator";
 import { getUnauthenticatedRootRedirectPath } from "@/app/middleware/root-redirect";
 import { WEBAPP_URL } from "@/lib/constants";
 import { CSP_HEADER, CSP_NONCE_HEADER, CSP_REPORT_ONLY_HEADER } from "@/lib/csp/content-security-policy";
 import { type TRequestCsp, getRequestCsp } from "@/lib/csp/request-csp";
+import { INVALID_CALLBACK_URL_BODY, decideCallbackUrl } from "@/lib/front-door/callback-url";
 import { stampTrustedRequestHeaders } from "@/lib/front-door/request-headers";
 import { FORMBRICKS_ORGANIZATION_ID_COOKIE, FORMBRICKS_WORKSPACE_ID_COOKIE } from "@/lib/localStorage";
-import { loggableError } from "@/lib/utils/loggable-error";
-import { getValidatedCallbackUrl } from "@/lib/utils/url";
 import { getProxySession, getSessionTokenFromRequest } from "@/modules/auth/lib/proxy-session";
 import { MARKETING_LINKS_ROUTE, isMarketingLinkPath } from "@/modules/settings/lib/marketing-redirects";
 
 const handleAuth = async (request: NextRequest): Promise<NextResponse | null> => {
   const isProtectedRoute = isAuthProtectedRoute(request.nextUrl.pathname);
   const isRootPath = request.nextUrl.pathname === "/";
-  const callbackUrl = request.nextUrl.searchParams.get("callbackUrl");
-  const validatedCallbackUrl = getValidatedCallbackUrl(callbackUrl, WEBAPP_URL);
 
   // ENG-3788: the lookup is a database query, and Proxy runs on every matched request (API calls, link
-  // surveys, prefetches). Only the three checks below that read `session` need it; anywhere else the
-  // page or route handler checks the session itself. A new check that reads `session` must join here.
-  const needsSession = isProtectedRoute || isRootPath || validatedCallbackUrl !== null;
-  const session = needsSession ? await getProxySession(request) : null;
+  // surveys, prefetches). It is made at most once, and only by a check below that reads the session;
+  // anywhere else the page or route handler checks the session itself.
+  let lookup: ReturnType<typeof getProxySession> | undefined;
+  const hasSession = async (): Promise<boolean> => (await (lookup ??= getProxySession(request))) !== null;
 
-  if (isProtectedRoute && !session) {
+  if (isProtectedRoute && !(await hasSession())) {
     const loginUrl = `${WEBAPP_URL}/auth/login?callbackUrl=${encodeURIComponent(WEBAPP_URL + request.nextUrl.pathname + request.nextUrl.search)}`;
     return NextResponse.redirect(loginUrl);
   }
 
-  if (callbackUrl && !validatedCallbackUrl) {
-    return NextResponse.json({ error: "Invalid callback URL" }, { status: 400 });
+  const callbackUrl = await decideCallbackUrl(request.nextUrl.searchParams.get("callbackUrl"), hasSession);
+  if (callbackUrl.kind === "invalid") {
+    return NextResponse.json(INVALID_CALLBACK_URL_BODY, { status: 400 });
   }
-
-  if (session && validatedCallbackUrl) {
-    return NextResponse.redirect(validatedCallbackUrl);
+  if (callbackUrl.kind === "redirect") {
+    return NextResponse.redirect(callbackUrl.url);
   }
 
   // `/` without a session only ever redirects; doing it here keeps the 307 free of a rendered body.
-  if (isRootPath && !session) {
+  if (isRootPath && !(await hasSession())) {
     return NextResponse.redirect(`${WEBAPP_URL}${await getUnauthenticatedRootRedirectPath()}`);
   }
 
@@ -49,30 +45,10 @@ const handleAuth = async (request: NextRequest): Promise<NextResponse | null> =>
 /**
  * Handle domain-aware routing based on PUBLIC_URL and WEBAPP_URL
  */
-const handleDomainAwareRouting = (request: NextRequest): NextResponse | null => {
-  try {
-    const publicDomainConfigured = isPublicDomainConfigured();
-
-    // When PUBLIC_URL is not configured, admin domain allows all routes (backward compatibility)
-    if (!publicDomainConfigured) return null;
-
-    const isPublicDomain = isRequestFromPublicDomain(request);
-
-    const pathname = request.nextUrl.pathname;
-
-    // Check if the route is allowed for the current domain
-    const isAllowed = isRouteAllowedForDomain(pathname, isPublicDomain);
-
-    if (!isAllowed) {
-      return new NextResponse(null, { status: 404 });
-    }
-
-    return null; // Allow the request to continue
-  } catch (error) {
-    logger.error(loggableError(error), "Error handling domain-aware routing");
-    return new NextResponse(null, { status: 404 });
-  }
-};
+const handleDomainAwareRouting = (request: NextRequest): NextResponse | null =>
+  isRequestAllowedForDomain(request.nextUrl.pathname, request)
+    ? null
+    : new NextResponse(null, { status: 404 });
 
 /**
  * Largest body the PostHog `/ingest` rewrite will forward: the size Next cut these bodies off at before
