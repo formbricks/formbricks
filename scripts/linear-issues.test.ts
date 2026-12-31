@@ -36,7 +36,7 @@ describe("Linear reads retry what Linear refuses for a moment", () => {
   test("a 429 waits for its Retry-After, and a 5xx or a network error is retried", async () => {
     vi.useFakeTimers();
     vi.spyOn(console, "log").mockImplementation(() => {});
-    const limited = reply({ errors: [{ extensions: { code: "RATELIMITED" } }] }, 429, { "retry-after": "2" });
+    const limited = reply({}, 429, { "retry-after": "2" });
     const fetch = vi.fn().mockResolvedValueOnce(limited).mockResolvedValueOnce(reply({}, 502));
     vi.stubGlobal("fetch", fetch.mockResolvedValueOnce(ok.clone()));
     expect(await settle(linearRequest("key", QUERY, {}))).toEqual({ value: { viewer: { id: "v" } } });
@@ -57,6 +57,25 @@ describe("Linear reads retry what Linear refuses for a moment", () => {
       .mockResolvedValueOnce(ok.clone());
     vi.stubGlobal("fetch", flaky);
     expect(await settle(linearRequest("key", QUERY, {}))).toEqual({ value: { viewer: { id: "v" } } });
+
+    // A 200 whose body is cut off is a network error as well.
+    const cut = vi.fn().mockResolvedValueOnce(new Response('{"data":')).mockResolvedValueOnce(ok.clone());
+    vi.stubGlobal("fetch", cut);
+    expect(await settle(linearRequest("key", QUERY, {}))).toEqual({ value: { viewer: { id: "v" } } });
+  });
+
+  test("a run's retries share one minute of waiting, then reads fail at once", async () => {
+    vi.resetModules(); // a run of its own: the budget is per process
+    const fresh = await import("./linear-issues.mjs");
+    vi.useFakeTimers();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const down = vi.fn(async () => reply({}, 503));
+    vi.stubGlobal("fetch", down);
+    const started = Date.now();
+    for (let read = 0; read < 100; read += 1) await settle(fresh.linearRequest("key", QUERY, {}));
+    expect(Date.now() - started).toBe(60000);
+    // Fifteen reads retry twice, four seconds each; the other 85 fail on their first attempt.
+    expect(down).toHaveBeenCalledTimes(15 * 3 + 85);
   });
 
   test("gives up after two retries, on a long Retry-After, a timeout or a GraphQL error", async () => {
@@ -123,8 +142,8 @@ test("closing never falls back to a canceled state, which the gate reads as a pe
 
 test("a warning escapes text from Linear, so a newline in it cannot start a workflow command", () => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
-  annotate("ENG-1 is archived while Todo\n::error::x 100%");
-  expect(log).toHaveBeenCalledWith("::warning::ENG-1 is archived while Todo%0A::error::x 100%25");
+  annotate("ENG-1 is archived while Todo\r\n::error::x 100%");
+  expect(log).toHaveBeenCalledWith("::warning::ENG-1 is archived while Todo%0D%0A::error::x 100%25");
 });
 
 test("an archived open backport is left out, and warned about once even across pages", async () => {

@@ -54,6 +54,8 @@ async function linearAttempt(apiKey, query, variables) {
   }
   const json = await res.json().catch((err) => {
     if (err.name === "TimeoutError") throw err;
+    // A 200 cut off while its body was read is a network error too.
+    if (res.ok) throw new TransientLinearError(`Linear API ${res.status}, unreadable body: ${err.message}`);
     return null;
   });
   const rateLimited = json?.errors?.some((e) => e.extensions?.code === "RATELIMITED");
@@ -71,6 +73,9 @@ async function linearAttempt(apiKey, query, variables) {
 // An attempt that took longer than this before failing is not retried: three slow failures per read
 // would spend much of the job's 10 minutes.
 const SLOW_ATTEMPT_MS = 5000;
+// All retries of a run share this much waiting. The sync reads about a thousand tickets one by one, so in a
+// long outage four seconds each would outlast the job; once it is spent, reads fail at once.
+let retryWaitLeftMs = 60000;
 
 async function linearRequest(apiKey, query, variables) {
   const delays = query.trimStart().startsWith("query") ? RETRY_DELAYS_MS : [];
@@ -82,7 +87,8 @@ async function linearRequest(apiKey, query, variables) {
       const wait = err.retryAfterMs ?? delays[attempt];
       const quick = Date.now() - started < SLOW_ATTEMPT_MS;
       const retryable = err instanceof TransientLinearError && attempt < delays.length && quick;
-      if (!retryable || wait > RETRY_DELAYS_MS.at(-1)) throw err;
+      if (!retryable || wait > RETRY_DELAYS_MS.at(-1) || wait > retryWaitLeftMs) throw err;
+      retryWaitLeftMs -= wait;
       console.log(`retry  ${err.message}; again in ${wait} ms`);
       await sleep(wait);
     }

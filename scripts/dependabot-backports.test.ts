@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
+  CANCELED,
   alert,
   backport,
   cleanLine,
@@ -74,6 +75,18 @@ describe("the gate acts only on what it checked", () => {
     expect(counts).toEqual({ ...newCounts(), held: 1, backportsOpened: 1 });
     expect(created(mutations)).toHaveLength(1);
     expect(warnings(log)).toEqual(["::warning::ENG-2000 is archived while Todo; ignored"]);
+  });
+
+  test("an archived canceled backport still counts as the decision to leave the line as it is", async () => {
+    const archived = backport({ state: CANCELED, archivedAt: "2026-12-01T00:00:00Z" });
+    const mutations = stubLinear({ tickets: { 1005: ticket(1005) }, backports: [[archived]] });
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    const counts = await reconcile([alert()]);
+
+    expect(counts).toEqual({ ...newCounts(), closed: 1 });
+    expect(created(mutations)).toEqual([]);
+    expect(warnings(log)).toEqual([]);
   });
 
   test("an open backport holding an alert it does not list says so", async () => {
