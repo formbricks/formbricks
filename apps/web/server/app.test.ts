@@ -332,6 +332,21 @@ describe("answering a mounted route", () => {
     }
   });
 
+  test("gives the early check the address the server listens on, whatever Host the client sends", async () => {
+    const origins: string[] = [];
+    const { url } = await start([route("api/v3/ok/route.ts", { GET: () => new Response("ok") })], {
+      getEarlyResponse: (requestUrl: URL) => {
+        origins.push(requestUrl.origin);
+        return Promise.resolve(null);
+      },
+    });
+
+    await fetch(url("/api/v3/ok"), { headers: { "x-forwarded-host": "attacker.example" } });
+
+    // `listenHost` and `listenPort` of the options, not the socket's and not a header's.
+    expect(origins).toEqual(["http://0.0.0.0:3000"]);
+  });
+
   test("gives the front door's own answer before the route runs", async () => {
     const handler = vi.fn(() => new Response("route"));
     const { url } = await start([route("api/v3/ok/route.ts", { GET: handler })], {

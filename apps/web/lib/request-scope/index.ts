@@ -129,11 +129,12 @@ export const withRequestScope =
  * caller that can also run in a job decides for itself what to do then.
  */
 export const afterResponse = (task: () => unknown): void => {
-  const scheduleInScope = requestScopeStore.getStore()?.after;
-  if (scheduleInScope) {
-    // The task runs after the scope has closed. Bound, it still reads this request's headers and
-    // cookies (an audit event records the address and user agent), as a task given to the host does.
-    scheduleInScope(AsyncLocalStorage.bind(task));
+  const scope = requestScopeStore.getStore();
+  if (scope?.after) {
+    // The task runs after the scope has closed. Run inside it again, it still reads this request's
+    // headers and cookies (an audit event records the address and user agent), as a task given to the
+    // host does. Only this store is entered again: a trace span of the request has ended by then.
+    scope.after(() => requestScopeStore.run(scope, task));
     return;
   }
   scheduleAfterHostResponse(task);

@@ -159,11 +159,6 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
     },
   });
 
-  app.removeAllContentTypeParsers();
-  app.addContentTypeParser("*", (_request, _payload, done) => {
-    done(null);
-  });
-
   const forwardToNext = (request: FastifyRequest, reply: FastifyReply): void => {
     reply.hijack();
     request.raw.url = ORIGINAL_URL.get(request.raw) ?? request.raw.url;
@@ -346,14 +341,19 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
   const sendOwn = async (request: FastifyRequest, reply: FastifyReply, response: Response): Promise<void> => {
     reply.hijack();
     const path = splitUrl(request.url).path;
-    addNextVary(response.headers);
-    await sendWebResponse(reply.raw, response, {
-      headOnly: request.method === "HEAD",
-      extraHeaders: await getResponseHeaders(
-        path,
-        options.getPolicyHeaders(path, createCookieJar(request.headers.cookie ?? null))
-      ),
-    });
+    try {
+      addNextVary(response.headers);
+      await sendWebResponse(reply.raw, response, {
+        extraHeaders: await getResponseHeaders(
+          path,
+          options.getPolicyHeaders(path, createCookieJar(request.headers.cookie ?? null))
+        ),
+      });
+    } catch (error) {
+      // The reply is ours now: nothing else answers this socket.
+      options.onHandlerError(error, { method: request.method, route: path });
+      await sendPlain(reply.raw, 500, path, []);
+    }
   };
   const onlyGet =
     (front: TFront): TFront =>

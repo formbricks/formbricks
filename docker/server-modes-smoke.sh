@@ -43,10 +43,17 @@ key=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 # create the first administrator for its signed-in requests.
 public_host=surveys.localhost
 setup_token=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+# Each container is told the address it is reached at (WEBAPP_URL), as a real instance is: sign-in checks
+# the Origin header against it.
+free_port() {
+  node -e 'const s = require("node:net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); });'
+}
 start() {
-  local mode="$1"
+  local mode="$1" port
   shift
-  docker run -d --name "$prefix-$mode" --network "$prefix" -p 127.0.0.1::3000 \
+  port="$(free_port)"
+  docker run -d --name "$prefix-$mode" --network "$prefix" -p "127.0.0.1:$port:3000" \
+    -e WEBAPP_URL="http://127.0.0.1:$port" \
     -e DATABASE_URL=postgresql://test:test@postgres:5432/formbricks \
     -e REDIS_URL=redis://redis:6379 -e ENCRYPTION_KEY="$key" -e BETTER_AUTH_SECRET="$key" \
     -e HUB_API_URL=http://127.0.0.1:4000 -e HUB_API_KEY=build-time-placeholder \

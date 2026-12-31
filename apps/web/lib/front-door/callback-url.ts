@@ -29,11 +29,12 @@ export const decideCallbackUrl = async (
 
 /**
  * The decision as the response the API server writes, matching what Next.js sends for Proxy's.
- * `requestOrigin` is the origin the client used: a redirect to that origin is written as a path.
+ * `listenOrigin` is the address the server listens on: Next.js writes a redirect to that origin as a
+ * path, and any other in full.
  */
 export const getCallbackUrlResponse = async (
   url: URL,
-  requestOrigin: string | null,
+  listenOrigin: string,
   hasSession: () => Promise<boolean>
 ): Promise<Response | null> => {
   const decision = await decideCallbackUrl(url.searchParams.get("callbackUrl"), hasSession);
@@ -43,7 +44,7 @@ export const getCallbackUrlResponse = async (
   }
   const target = new URL(decision.url);
   const location =
-    target.origin === requestOrigin ? `${target.pathname}${target.search}${target.hash}` : target.href;
+    target.origin === listenOrigin ? `${target.pathname}${target.search}${target.hash}` : target.href;
   // The target as the body, as bytes: a string body would add a content type Next.js does not send.
   return new Response(new TextEncoder().encode(location), { status: 307, headers: { location } });
 };

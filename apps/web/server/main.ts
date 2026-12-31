@@ -225,15 +225,14 @@ const start = async (): Promise<void> => {
       if (policy.reportOnlyPolicy) headers.push([cspHeaders.CSP_REPORT_ONLY_HEADER, policy.reportOnlyPolicy]);
       return headers;
     },
-    getEarlyResponse: (url, headers, cookies) => {
-      const host = headers.get("x-forwarded-host") ?? headers.get("host");
-      const protocol = headers.get("x-forwarded-proto")?.includes("https") ? "https" : "http";
-      return callbackUrl.getCallbackUrlResponse(
+    // The URL carries the address the server listens on, which is what Next.js compares a Proxy
+    // redirect with: never the Host header, which the client chooses.
+    getEarlyResponse: (url, _headers, cookies) =>
+      callbackUrl.getCallbackUrlResponse(
         url,
-        host === null ? null : `${protocol}://${host}`,
+        url.origin,
         async () => (await proxySession.getProxySession({ cookies })) !== null
-      );
-    },
+      ),
     onHandlerError: errors.reportHandlerError,
     onAfterTaskError: (error) => {
       logger.error({ err: loggableError(error) }, "A task scheduled after a response failed");
