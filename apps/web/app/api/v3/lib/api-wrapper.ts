@@ -5,6 +5,7 @@ import { type TReleaseSlot, releaseWhenBodySettles } from "@/app/lib/api/concurr
 import { DEFAULT_REQUEST_BODY_LIMIT_BYTES, REQUEST_BODY_READ_DEADLINE_MS } from "@/app/lib/api/request-body";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import { runWithRequestScope } from "@/lib/request-scope";
+import { getRequestPathname } from "@/lib/request-scope/path";
 import {
   acquireConcurrencySlot,
   applyV3RateLimitOrRespond,
@@ -153,7 +154,7 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
 
   const handleRequest = async (req: NextRequest, props: TProps): Promise<Response> => {
     const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
-    const instance = redactPath ? redactPath(req.nextUrl.pathname) : req.nextUrl.pathname;
+    const instance = redactPath ? redactPath(getRequestPathname(req)) : getRequestPathname(req);
     // What the audit log and the error reporter record of the request: its URL, redacted like `instance`.
     const recordedRequest = redactPath
       ? { method: req.method, headers: req.headers, url: redactPath(req.url) }

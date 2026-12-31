@@ -67,13 +67,13 @@ interface HandlerResult {
 
 type RouteHandler = (params: {
   authentication: TAuthenticationApiKey;
-  req: { nextUrl: URL };
+  req: Request;
 }) => Promise<HandlerResult>;
 
 const invokeRoute = (route: unknown): Promise<HandlerResult> => {
   return (route as RouteHandler)({
     authentication,
-    req: { nextUrl: new URL("http://localhost/api/v1/management/contacts") },
+    req: new Request("http://localhost/api/v1/management/contacts"),
   });
 };
 

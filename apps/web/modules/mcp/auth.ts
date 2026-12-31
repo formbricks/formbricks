@@ -5,6 +5,7 @@ import { logger } from "@formbricks/logger";
 import { problemBadRequest, problemForbidden, problemInternalError } from "@/app/api/v3/lib/response";
 import { type TAuthorizationMcpCredential, withAuthorizationSurface } from "@/lib/authorization/context";
 import { parseApiKeyV2 } from "@/lib/crypto";
+import { getRequestPathname, getRequestSearchParams } from "@/lib/request-scope/path";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getBearerTokenFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { getMcpOrigin } from "@/modules/auth/lib/oauth-urls";
@@ -66,10 +67,10 @@ function isOriginAllowed(request: NextRequest): boolean {
 
 export async function authenticateMcpRequest(request: NextRequest): Promise<TMcpAuthenticationResult> {
   const requestId = getRequestId(request);
-  const instance = request.nextUrl.pathname;
+  const instance = getRequestPathname(request);
   const log = logger.withContext({ requestId, path: instance, method: request.method });
 
-  if (hasQueryCredentials(request.nextUrl.searchParams)) {
+  if (hasQueryCredentials(getRequestSearchParams(request))) {
     log.warn({ statusCode: 400 }, "MCP API key supplied in query parameters");
     return {
       ok: false,

@@ -39,12 +39,12 @@ const authentication = {
   workspacePermissions: [{ permission: "read", workspaceId: "workspace-1", workspaceName: "Production" }],
 } as const satisfies TAuthenticationApiKey;
 
-type TRoute = (params: { authentication: unknown; req: { nextUrl: URL } }) => Promise<unknown>;
+type TRoute = (params: { authentication: unknown; req: Request }) => Promise<unknown>;
 
 const call = (route: unknown, query: string) =>
   (route as TRoute)({
     authentication,
-    req: { nextUrl: new URL(`http://localhost/api/v1/management/x${query}`) },
+    req: new Request(`http://localhost/api/v1/management/x${query}`),
   });
 
 describe.each([

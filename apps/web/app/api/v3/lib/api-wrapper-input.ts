@@ -8,6 +8,7 @@ import {
   parseFormDataWithLimit,
   readRequestBytesWithLimit,
 } from "@/app/lib/api/request-body";
+import { getRequestSearchParams } from "@/lib/request-scope/path";
 import { type TV3ParsedInput, type TV3Schema, type TV3Schemas } from "./api-wrapper-types";
 import {
   type TArrayBudget,
@@ -420,7 +421,7 @@ export async function parseV3Input<S extends TV3Schemas | undefined>(
   }
 
   if (schemas?.query) {
-    const queryResult = schemas.query.safeParse(searchParamsToObject(req.nextUrl.searchParams));
+    const queryResult = schemas.query.safeParse(searchParamsToObject(getRequestSearchParams(req)));
     if (!queryResult.success) {
       const invalidParams = formatZodIssues(queryResult.error, "query");
       return {

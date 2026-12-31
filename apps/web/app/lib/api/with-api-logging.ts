@@ -18,6 +18,7 @@ import {
 } from "@/app/middleware/endpoint-validator";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import { runWithRequestScope } from "@/lib/request-scope";
+import { getRequestPathname } from "@/lib/request-scope/path";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { getSession } from "@/modules/auth/lib/session";
@@ -241,7 +242,7 @@ const processResponse = (res: Response, req: NextRequest, auditLog?: TApiAuditLo
 const getRouteType = (
   req: NextRequest
 ): { routeType: ApiV1RouteTypeEnum; isRateLimited: boolean; authenticationMethod: AuthenticationMethod } => {
-  const pathname = req.nextUrl.pathname;
+  const pathname = getRequestPathname(req);
 
   const { isClientSideApi, isRateLimited } = isClientSideApiRoute(pathname);
   const { isManagementApi, authenticationMethod } = isManagementApiRoute(pathname);
@@ -333,7 +334,7 @@ export const withV1ApiWrapper = <TResult extends { response: Response; error?: u
       const refusal = getCrossOriginRefusal(req);
       if (refusal) {
         logger.warn(
-          { refusal, statusCode: 403, method: req.method, path: req.nextUrl.pathname },
+          { refusal, statusCode: 403, method: req.method, path: getRequestPathname(req) },
           "V1 API cross-origin session request refused"
         );
         return responses.forbiddenResponse("Cross-origin request refused");

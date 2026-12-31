@@ -2,6 +2,7 @@ import { z } from "zod";
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
 import { ConcurrencyLimiter } from "@/app/lib/api/concurrency-limiter";
 import { ZExportRequest } from "@/lib/analysis-export/export-request";
+import { getRequestSearchParams } from "@/lib/request-scope/path";
 import { EXPORT_MAX_CONCURRENT, EXPORT_MAX_CONCURRENT_PER_USER } from "./lib/export-limits";
 import { handleExportRequest } from "./lib/handle-export";
 
@@ -47,7 +48,7 @@ export const POST = withV3ApiWrapper({
   concurrency: {
     limiter: exportConcurrency,
     retryAfterSeconds: 15,
-    appliesTo: (req) => req.nextUrl.searchParams.get("dryRun") !== "true",
+    appliesTo: (req) => getRequestSearchParams(req).get("dryRun") !== "true",
   },
   schemas: { params: paramsSchema, query: querySchema, body: ZExportRequest },
   handler: ({ req, parsedInput, authentication, requestId, instance, auditLog }) =>

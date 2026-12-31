@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest } from "next/server";
+import { getRequestPathname } from "@/lib/request-scope/path";
 import { TGatewayOriginalRequest, buildGatewayStatusResponse } from "@/modules/gateway-auth/lib/request";
 
 const TRAEFIK_AUTH_PREFIX = "/api/traefik-auth";
@@ -26,7 +27,7 @@ export const buildTraefikAllowResponse = (): Response => new Response(null, { st
 export const parseTraefikRequestMetadata = (
   request: NextRequest
 ): { originalRequest: TGatewayOriginalRequest } | { errorResponse: Response } => {
-  if (!isTraefikAuthPath(request.nextUrl.pathname)) {
+  if (!isTraefikAuthPath(getRequestPathname(request))) {
     return {
       errorResponse: buildGatewayStatusResponse(400, "Invalid Traefik auth request path"),
     };

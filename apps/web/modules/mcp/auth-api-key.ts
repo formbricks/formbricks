@@ -5,6 +5,7 @@ import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import { problemTooManyRequests } from "@/app/api/v3/lib/response";
+import { getRequestPathname } from "@/lib/request-scope/path";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { authenticateApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { MCP_READ_SCOPES, MCP_WRITE_SCOPES } from "@/modules/auth/lib/oauth-urls";
@@ -68,7 +69,7 @@ export async function authenticateMcpApiKey(
   requestId: string,
   log: ReturnType<typeof logger.withContext>
 ): Promise<TMcpAuthenticationResult> {
-  const instance = request.nextUrl.pathname;
+  const instance = getRequestPathname(request);
   const authentication = await authenticateApiKeyFromHeaders(request.headers, {
     allowKnowledgeGraphOnlyApiKey: true,
     allowOrganizationOnlyApiKey: true,

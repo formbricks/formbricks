@@ -10,6 +10,7 @@ import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging
 import { createActionClass } from "@/lib/actionClass/service";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
+import { getRequestSearchParams } from "@/lib/request-scope/path";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { getActionClasses } from "./lib/action-classes";
@@ -21,7 +22,7 @@ export const GET = withV1ApiWrapper({
     }
 
     try {
-      const { limit, offset } = parseV1Pagination(req.nextUrl.searchParams);
+      const { limit, offset } = parseV1Pagination(getRequestSearchParams(req));
       const workspaceIds = [
         ...new Set(authentication.workspacePermissions.map((permission) => permission.workspaceId)),
       ];

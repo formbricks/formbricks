@@ -4,6 +4,7 @@ import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { rateLimitErrorResponse } from "@/app/lib/api/handle-api-error";
 import { responses } from "@/app/lib/api/response";
 import { ENVOY_RATE_LIMITING_ENABLED } from "@/lib/constants";
+import { getRequestPathname } from "@/lib/request-scope/path";
 import { getApiKeyHeader } from "@/modules/api/lib/api-key-header";
 import {
   type TEnvoyRateLimitAuthType,
@@ -22,7 +23,7 @@ export const isRequestRateLimitedByEnvoy = (
   // reached no Envoy counter, so the app counts it.
   (authType !== "apiKey" || getApiKeyHeader(request.headers) !== null) &&
   isRouteRateLimitedByEnvoy({
-    pathname: request.nextUrl.pathname,
+    pathname: getRequestPathname(request),
     method: request.method,
     authType,
   });

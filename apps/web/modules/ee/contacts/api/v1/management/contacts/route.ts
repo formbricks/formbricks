@@ -2,6 +2,7 @@ import { parseV1Pagination } from "@/app/api/v1/management/lib/pagination";
 import { handleApiError } from "@/app/lib/api/handle-api-error";
 import { responses } from "@/app/lib/api/response";
 import { withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
+import { getRequestSearchParams } from "@/lib/request-scope/path";
 import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getContacts } from "./lib/contacts";
@@ -22,7 +23,7 @@ export const GET = withV1ApiWrapper({
         };
       }
 
-      const { limit, offset } = parseV1Pagination(req.nextUrl.searchParams);
+      const { limit, offset } = parseV1Pagination(getRequestSearchParams(req));
       const workspaceIds = [
         ...new Set(authentication.workspacePermissions.map((permission) => permission.workspaceId)),
       ];

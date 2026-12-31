@@ -4,6 +4,7 @@ import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { getPublicDomain } from "@/lib/getPublicUrl";
+import { getRequestSearchParams } from "@/lib/request-scope/path";
 import { getSurvey } from "@/lib/survey/service";
 import { SURVEY_ACTION_FOR_METHOD, canApiKeyReachSurveyResource } from "@/lib/survey/visibility/api-key";
 import { generateSurveySingleUseLinkParamsList } from "@/lib/utils/single-use-surveys";
@@ -61,7 +62,7 @@ export const GET = withV1ApiWrapper({
           response: responses.badRequestResponse("Single use links are not enabled for this survey"),
         };
       }
-      const searchParams = req.nextUrl.searchParams;
+      const searchParams = getRequestSearchParams(req);
       const limit = searchParams.get("limit") ? Number(searchParams.get("limit")) : 10;
 
       if (limit < 1) {
