@@ -103,8 +103,11 @@ export const highlightedItem = ({
 /**
  * Tells the user's own highlight moves from cmdk's. A controlled cmdk reports every change through
  * `onValueChange`, its automatic pick of the first row included, so a key or the pointer opens the gate just
- * before cmdk handles it, and only the change it lets through counts as a move. It closes after one change,
- * or at the end of the task when the key moved nothing.
+ * before cmdk handles it, and only the change it lets through counts as a move. It closes after one change.
+ * A key opens it with `open`, which also closes it once the task's microtasks run, when the key moved
+ * nothing. The pointer uses `hold` and `release`: React runs capture and bubble handlers from separate
+ * native listeners, with a microtask checkpoint between them, so a queued close would shut the gate before
+ * cmdk's row handler reports the hover.
  */
 export const createMoveGate = () => {
   let open = false;
@@ -114,6 +117,12 @@ export const createMoveGate = () => {
       queueMicrotask(() => {
         open = false;
       });
+    },
+    hold: () => {
+      open = true;
+    },
+    release: () => {
+      open = false;
     },
     take: () => {
       const wasOpen = open;

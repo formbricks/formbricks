@@ -105,6 +105,16 @@ describe("highlightableItems", () => {
 });
 
 describe("createMoveGate", () => {
+  test("a held gate stays open across microtasks until released, for a pointer move", async () => {
+    const gate = createMoveGate();
+    gate.hold();
+    await Promise.resolve();
+    expect(gate.take()).toBe(true);
+    gate.hold();
+    gate.release();
+    expect(gate.take()).toBe(false);
+  });
+
   test("lets through only the change that follows a user move, once", () => {
     const gate = createMoveGate();
     expect(gate.take()).toBe(false);

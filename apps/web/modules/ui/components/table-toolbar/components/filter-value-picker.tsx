@@ -102,7 +102,8 @@ type TPickSeveral = {
 
 /**
  * The highlighted item, moved by a keystroke as `highlightedItem` says and by the arrow keys and pointer.
- * cmdk's own automatic picks are ignored: only a change `onUserMove` let through is recorded.
+ * cmdk's own automatic picks are ignored: only a change a key (`onUserMove`) or the pointer
+ * (`onPointerMoveStart`, before the row's handler, to `onPointerMoveEnd`, after it) let through is recorded.
  */
 const useHighlightedItem = (
   needle: string,
@@ -118,6 +119,8 @@ const useHighlightedItem = (
       if (gate.take()) setMoved({ value: next, needle });
     },
     onUserMove: gate.open,
+    onPointerMoveStart: gate.hold,
+    onPointerMoveEnd: gate.release,
   };
 };
 
@@ -304,7 +307,8 @@ export const FilterValuePicker = ({
           </div>
           <CommandList
             id={listboxId}
-            onPointerMoveCapture={highlight.onUserMove}
+            onPointerMoveCapture={highlight.onPointerMoveStart}
+            onPointerMove={highlight.onPointerMoveEnd}
             className="max-h-64 overflow-y-auto overscroll-contain rounded-none border-0 bg-transparent p-1 shadow-none">
             {isLoading && (
               <div className="flex justify-center py-6">
