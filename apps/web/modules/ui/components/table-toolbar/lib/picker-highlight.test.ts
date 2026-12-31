@@ -38,7 +38,13 @@ describe("highlightedItem", () => {
       highlightedItem({ moved: untouched, needle: "app", typed: typed(false), options: [], rendered })
     ).toBe("typed:app");
     expect(
-      highlightedItem({ moved: untouched, needle: "app", typed: typed(false, false), options: [] })
+      highlightedItem({
+        moved: untouched,
+        needle: "app",
+        typed: typed(false, false),
+        options: [],
+        rendered: [],
+      })
     ).toBe("");
   });
 
@@ -124,7 +130,14 @@ describe("movesHighlight", () => {
 });
 
 describe("enterTakesTyped", () => {
-  const base = { typedIsNew: false, typedLeads: false, needle: "banana", highlighted: "", shownCount: 2 };
+  const base = {
+    typedIsNew: false,
+    typedLeads: false,
+    typedAccepted: true,
+    needle: "banana",
+    highlighted: "",
+    shownCount: 2,
+  };
 
   test("an offered typed value with nothing else listed", () => {
     expect(enterTakesTyped({ ...base, typedIsNew: true, shownCount: 0 })).toBe(true);
@@ -135,6 +148,10 @@ describe("enterTakesTyped", () => {
     expect(enterTakesTyped({ ...base, typedLeads: true })).toBe(true);
     expect(enterTakesTyped({ ...base, typedLeads: true, highlighted: "option:banana" })).toBe(false);
     expect(enterTakesTyped({ ...base, typedLeads: true, needle: "" })).toBe(false);
+  });
+
+  test("never typed text the property cannot take: an enum, or a value greyed as unavailable", () => {
+    expect(enterTakesTyped({ ...base, typedLeads: true, typedAccepted: false })).toBe(false);
   });
 
   test("an exact rule with an unhighlighted list takes nothing", () => {

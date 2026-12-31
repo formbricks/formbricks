@@ -129,19 +129,23 @@ export const movesHighlight = (key: string, ctrlKey: boolean) =>
 
 /**
  * Whether Enter in the search box takes the typed text: an offered typed value with nothing else listed,
- * or, where typed text leads (a partial-match rule), any typed text while nothing is highlighted, as while
- * the list still holds an earlier search's results.
+ * or, where typed text leads (a partial-match rule), typed text the property can take (`typedAccepted`: not
+ * an enum, a number where one is due, not greyed as unavailable) while nothing is highlighted, as while the
+ * list still holds an earlier search's results.
  */
 export const enterTakesTyped = ({
   typedIsNew,
   typedLeads,
+  typedAccepted,
   needle,
   highlighted,
   shownCount,
 }: Readonly<{
   typedIsNew: boolean;
   typedLeads: boolean;
+  typedAccepted: boolean;
   needle: string;
   highlighted: string;
   shownCount: number;
-}>): boolean => (typedIsNew && shownCount === 0) || (typedLeads && needle !== "" && highlighted === "");
+}>): boolean =>
+  (typedIsNew && shownCount === 0) || (typedLeads && typedAccepted && needle !== "" && highlighted === "");

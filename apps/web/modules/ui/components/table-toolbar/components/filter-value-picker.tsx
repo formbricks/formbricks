@@ -33,6 +33,13 @@ import type { TFilterOption, TFilterProperty } from "../lib/types";
 
 const SEARCH_DEBOUNCE_MS = 250;
 
+/**
+ * cmdk's value while nothing is highlighted. An empty value makes cmdk pick the first row itself, which the
+ * picker would not see (`onValueChange` reports it, but the prop does not change, so cmdk never resyncs) and
+ * Enter would take; a value that matches no row keeps it from picking one.
+ */
+const NO_HIGHLIGHT = "none:";
+
 /** The values picked so far, as a list whether one or several may be picked. */
 const selectedValues = (selection: TPickOne | TPickSeveral): readonly string[] =>
   selection.multiple ? selection.value : [selection.value].filter((value) => value !== "");
@@ -253,7 +260,7 @@ export const FilterValuePicker = ({
         <Command
           shouldFilter={false}
           loop
-          value={highlight.value}
+          value={highlight.value || NO_HIGHLIGHT}
           onValueChange={highlight.onChange}
           onKeyDown={(event) => {
             if (movesHighlight(event.key, event.ctrlKey)) highlight.onUserMove();
@@ -278,6 +285,9 @@ export const FilterValuePicker = ({
                   enterTakesTyped({
                     typedIsNew,
                     typedLeads,
+                    typedAccepted:
+                      isNewTypedValue(property, needle, []) &&
+                      !isUnavailableValue(available, needle, selected),
                     needle,
                     highlighted: highlight.value,
                     shownCount: shown.length,
