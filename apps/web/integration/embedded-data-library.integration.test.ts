@@ -264,7 +264,7 @@ describe("changing a field's data type (real Postgres)", () => {
         { dataType: "number" },
         { resolveVisibleSurveyWhere: seesEverything, acknowledgeExistingResponses: true }
       )
-    ).resolves.toMatchObject({ dataType: "number" });
+    ).resolves.toMatchObject({ after: { dataType: "number" } });
   });
 
   test("a rename is never blocked by responses, only a type change is", async () => {
@@ -277,9 +277,7 @@ describe("changing a field's data type (real Postgres)", () => {
         { name: "Tier" },
         { resolveVisibleSurveyWhere: seesEverything }
       )
-    ).resolves.toMatchObject({
-      name: "Tier",
-    });
+    ).resolves.toMatchObject({ after: { name: "Tier" } });
   });
 });
 
@@ -305,7 +303,7 @@ describe("editing a field someone else is changing (real Postgres)", () => {
   test("keeps what the other edit wrote, its data type included", async () => {
     const { id, rename } = await seedShared();
 
-    await startWhileLocked(
+    const edit = await startWhileLocked(
       (tx) =>
         tx.embeddedData.update({
           where: { id },
@@ -314,12 +312,13 @@ describe("editing a field someone else is changing (real Postgres)", () => {
       rename
     );
 
+    const theirs = { dataType: "number", defaultValue: 1, locked: true };
     expect(await prisma.embeddedData.findUnique({ where: { id } })).toMatchObject({
       name: "Tier",
-      dataType: "number",
-      defaultValue: 1,
-      locked: true,
+      ...theirs,
     });
+    // What the audit entry compares: only the rename is this edit's.
+    expect(edit).toMatchObject({ before: { name: "Seats", ...theirs }, after: { name: "Tier", ...theirs } });
   });
 
   test("a field deleted meanwhile is not found", async () => {
@@ -338,7 +337,7 @@ describe("editing a field someone else is changing (real Postgres)", () => {
         data: { workspaceId: workspaceA, surveyId, embeddedDataId: id, storageKey: "seats", order: 0 },
       });
       // Were it to wait, this transaction would be waiting on itself and time out.
-      await expect(rename()).resolves.toMatchObject({ name: "Tier" });
+      await expect(rename()).resolves.toMatchObject({ after: { name: "Tier" } });
     });
   });
 });

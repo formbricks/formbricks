@@ -227,24 +227,10 @@ export const getEmbeddedDataWorkspaceId = async (id: string): Promise<string | n
   return row?.workspaceId ?? null;
 };
 
-/** One library row, or null when the id names a local row, another workspace's row, or nothing. */
-export const getSharedEmbeddedDataById = async (
-  id: string,
-  workspaceId: string,
-  db: Prisma.TransactionClient = prisma
-): Promise<TSharedEmbeddedData | null> => {
-  const row = await db.embeddedData.findFirst({
-    where: { id, workspaceId, key: { not: null } },
-    select: SELECT_SHARED_FIELD,
-  });
-
-  return row ? asSharedField(row) : null;
-};
-
 /**
  * One survey-local row, or null when the id names a shared row, another workspace's row, or nothing.
  *
- * The mirror of {@link getSharedEmbeddedDataById} — `surveyId` where that one reads `key` — and the
+ * The mirror of {@link requireSharedField} — `surveyId` where that one reads `key` — and the
  * only way to see a field as it was before a promote, since promoting is what makes it shared.
  *
  * Returns the row unnarrowed, because a local one is the opposite of what `asSharedField` asserts:
@@ -287,15 +273,18 @@ export const getSurveyEmbeddedField = async (
   };
 };
 
-/** {@link getSharedEmbeddedDataById}, refusing rather than returning null. */
+/** One library row. An id naming a local row, another workspace's row or nothing is refused as not found. */
 const requireSharedField = async (
   id: string,
   workspaceId: string,
   db: Prisma.TransactionClient = prisma
 ): Promise<TSharedEmbeddedData> => {
-  const existing = await getSharedEmbeddedDataById(id, workspaceId, db);
-  if (!existing) throw new ResourceNotFoundError("embeddedData", id);
-  return existing;
+  const row = await db.embeddedData.findFirst({
+    where: { id, workspaceId, key: { not: null } },
+    select: SELECT_SHARED_FIELD,
+  });
+  if (!row) throw new ResourceNotFoundError("embeddedData", id);
+  return asSharedField(row);
 };
 
 /**
@@ -359,8 +348,11 @@ export const createSharedEmbeddedData = async (
  *
  * The merged row goes back through `ZEmbeddedData`, so a patch cannot reach a combination a create
  * would have rejected — clearing a `boolean` field's default to a string, say, or locking a computed
- * one. The row is locked from the read to the write, so of two edits at once the second merges into the
- * first instead of writing the old values back.
+ * one. The row is locked from the read to the write, so of two edits at once the second keeps what the
+ * first wrote to the columns its own patch leaves out.
+ *
+ * Answers the row on both sides of the write, `before` as read under the lock: an audit entry comparing
+ * with an earlier read would credit this edit with another one's change.
  */
 export const updateSharedEmbeddedData = async (
   id: string,
@@ -370,9 +362,9 @@ export const updateSharedEmbeddedData = async (
     resolveVisibleSurveyWhere: TResolveVisibleSurveyWhere;
     acknowledgeExistingResponses?: boolean;
   }>
-): Promise<TSharedEmbeddedData> => {
+): Promise<{ before: TSharedEmbeddedData; after: TSharedEmbeddedData }> => {
   await assertNewReleaseWorkEnabled();
-  const updated = await prisma.$transaction(async (tx) => {
+  const edit = await prisma.$transaction(async (tx) => {
     const existing = await lockSharedField(tx, id, workspaceId);
 
     const merged = candidateRow({
@@ -385,11 +377,15 @@ export const updateSharedEmbeddedData = async (
     });
     assertValidRow(merged, existing.key);
 
-    if (merged.dataType !== existing.dataType && !options.acknowledgeExistingResponses) {
-      if (await hasResponsesUnderField(tx, id, workspaceId)) return null;
+    if (
+      merged.dataType !== existing.dataType &&
+      !options.acknowledgeExistingResponses &&
+      (await hasResponsesUnderField(tx, id, workspaceId))
+    ) {
+      return null;
     }
 
-    return tx.embeddedData.update({
+    const updated = await tx.embeddedData.update({
       where: { id, workspaceId },
       data: {
         name: merged.name,
@@ -400,8 +396,9 @@ export const updateSharedEmbeddedData = async (
       },
       select: SELECT_SHARED_FIELD,
     });
+    return { before: existing, after: asSharedField(updated) };
   });
-  if (updated) return asSharedField(updated);
+  if (edit) return edit;
 
   // Named once the lock is released: resolving what the caller may see asks the authorization service.
   throw new EmbeddedDataInUseError(

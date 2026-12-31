@@ -137,7 +137,7 @@ describe("updateSharedEmbeddedData", () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
     vi.mocked(prisma.embeddedData.update).mockResolvedValue({ ...sharedRow, name: "Tier" });
 
-    const field = await updateSharedEmbeddedData(
+    const { after: field } = await updateSharedEmbeddedData(
       fieldId,
       workspaceId,
       { name: "Tier" },
@@ -165,7 +165,7 @@ describe("updateSharedEmbeddedData", () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(legacyRow);
     vi.mocked(prisma.embeddedData.update).mockResolvedValue({ ...legacyRow, name: "Lat" });
 
-    const field = await updateSharedEmbeddedData(
+    const { after: field } = await updateSharedEmbeddedData(
       fieldId,
       workspaceId,
       { name: "Lat" },
@@ -230,7 +230,7 @@ describe("updateSharedEmbeddedData", () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
     vi.mocked(prisma.embeddedData.update).mockResolvedValue({ ...sharedRow, dataType: "number" } as never);
 
-    const field = await updateSharedEmbeddedData(
+    const { after: field } = await updateSharedEmbeddedData(
       fieldId,
       workspaceId,
       { dataType: "number" },
@@ -250,7 +250,7 @@ describe("updateSharedEmbeddedData", () => {
 
     await expect(
       updateSharedEmbeddedData(fieldId, workspaceId, { dataType: "number" }, { resolveVisibleSurveyWhere })
-    ).resolves.toMatchObject({ dataType: "number" });
+    ).resolves.toMatchObject({ before: { dataType: "string" }, after: { dataType: "number" } });
   });
 
   test("does not run the response guard when the patch re-declares the current data type", async () => {

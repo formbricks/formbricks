@@ -26,7 +26,6 @@ import {
   getEmbeddedDataWorkspaceId,
   getLocalEmbeddedDataById,
   getSharedEmbeddedData,
-  getSharedEmbeddedDataById,
   getSharedEmbeddedDataWithUsage,
   getSurveyEmbeddedField,
   promoteEmbeddedDataToShared,
@@ -328,7 +327,6 @@ export async function updateEmbeddedDataOperation({
   if (limited) return limited;
 
   const { acknowledgeExistingResponses, ...patch } = body;
-  const before = await getSharedEmbeddedDataById(embeddedDataId, access.workspaceId);
   const result = await runWrite(context, () =>
     updateSharedEmbeddedData(embeddedDataId, access.workspaceId, patch, {
       resolveVisibleSurveyWhere: access.resolveVisibleSurveyWhere,
@@ -338,10 +336,10 @@ export async function updateEmbeddedDataOperation({
   if (result instanceof Response) return result;
 
   if (context.auditLog) {
-    context.auditLog.oldObject = before;
-    context.auditLog.newObject = result;
+    context.auditLog.oldObject = result.before;
+    context.auditLog.newObject = result.after;
   }
-  return successResponse(serializeEmbeddedData(result), { requestId: context.requestId });
+  return successResponse(serializeEmbeddedData(result.after), { requestId: context.requestId });
 }
 
 /** `DELETE /api/internal/embedded-data/{id}`: remove a library field no survey links. */
