@@ -108,13 +108,14 @@ type TPickSeveral = {
 const useHighlightedItem = (
   needle: string,
   typed: TTypedItem,
+  exact: string | undefined,
   options: readonly string[],
   rendered: readonly string[]
 ) => {
   const [moved, setMoved] = useState<TMovedHighlight>({ value: "", needle: "" });
   const gate = useMemo(() => createMoveGate(), []);
   return {
-    value: highlightedItem({ moved, needle, typed, options, rendered }),
+    value: highlightedItem({ moved, needle, typed, exact, options, rendered }),
     onChange: (next: string) => {
       if (gate.take()) setMoved({ value: next, needle });
     },
@@ -178,8 +179,9 @@ export const FilterValuePicker = ({
   const lookedUp = useLabelledProperty(property, selected).valueLabels;
   const labelOf = (value: string) =>
     labelFor(value, { fixed: staticOptions, picked: pickedLabels, listed, lookedUp });
-  const { shown, candidates } = pickerRows({
+  const { shown, candidates, exact } = pickerRows({
     listed,
+    needle,
     selected,
     multiple: Boolean(selection.multiple),
     labelOf,
@@ -203,6 +205,7 @@ export const FilterValuePicker = ({
   const highlight = useHighlightedItem(
     needle,
     { item: typedItemValue, leads: typedLeads, offered: typedIsNew },
+    exact,
     candidates,
     rendered
   );

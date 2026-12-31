@@ -27,20 +27,30 @@ describe("highlightedItem", () => {
     );
   });
 
-  test("a listed option that is exactly the typed text is highlighted, on any rule", () => {
+  test("the listed option the typed text names is highlighted, on any rule, unless the user moved", () => {
     const listed = ["option:email", "option:mail"];
-    const shownItems = ["typed:mail", ...listed];
     for (const leads of [true, false]) {
       expect(
         highlightedItem({
           moved: untouched,
           needle: "mail",
           typed: { item: "typed:mail", leads, offered: false },
+          exact: "option:mail",
           options: listed,
-          rendered: shownItems,
+          rendered: listed,
         })
       ).toBe("option:mail");
     }
+    expect(
+      highlightedItem({
+        moved: { value: "option:email", needle: "mail" },
+        needle: "mail",
+        typed: typed(true),
+        exact: "option:mail",
+        options: listed,
+        rendered: listed,
+      })
+    ).toBe("option:email");
   });
 
   test("typed text that is not offered never leads", () => {
@@ -197,7 +207,30 @@ describe("pickerRows", () => {
     labelOf: (value: string) => `label of ${value}`,
     isUnavailable: () => false,
     fresh: true,
+    needle: "",
   };
+
+  test("the typed text names an option by its value or its shown label, the same case first", () => {
+    expect(pickerRows({ ...base, needle: "Signup" }).exact).toBe("option:https://app.test/signup");
+    expect(pickerRows({ ...base, needle: "https://app.test/pricing" }).exact).toBe(
+      "option:https://app.test/pricing"
+    );
+    expect(pickerRows({ ...base, needle: "signup" }).exact).toBe("option:https://app.test/signup");
+    const cased = [
+      { value: "a", label: "mail" },
+      { value: "b", label: "Mail" },
+    ];
+    expect(pickerRows({ ...base, listed: cased, needle: "Mail" }).exact).toBe("option:b");
+    expect(pickerRows({ ...base, needle: "sign" }).exact).toBeUndefined();
+    expect(pickerRows({ ...base, needle: "" }).exact).toBeUndefined();
+  });
+
+  test("an option that cannot be highlighted is never the one the typed text names", () => {
+    expect(pickerRows({ ...base, needle: "Signup", fresh: false }).exact).toBeUndefined();
+    expect(
+      pickerRows({ ...base, needle: "Signup", isUnavailable: (value) => value.endsWith("signup") }).exact
+    ).toBeUndefined();
+  });
 
   test("a multi-select lists a ticked value the search did not return first, but never highlights it", () => {
     const rows = pickerRows({ ...base, multiple: true, selected: ["https://ticked.test"] });
