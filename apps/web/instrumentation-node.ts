@@ -21,7 +21,7 @@ import { PrismaInstrumentation } from "@prisma/instrumentation";
 import { logger } from "@formbricks/logger";
 import { getMetricExportIntervalMs, nodeAutoInstrumentationConfig } from "./instrumentation-node-config";
 import { registerDatabasePoolMetrics } from "./lib/telemetry/database-pool-metrics";
-import { type TProcessRole, getProcessIdentityAttributes } from "./lib/telemetry/process-identity";
+import { getProcessIdentityAttributes, getProcessRole } from "./lib/telemetry/process-identity";
 import { loggableError } from "./lib/utils/loggable-error";
 import { createWebhookTokenRedactingExporter } from "./lib/utils/redact-webhook-token-span-exporter";
 
@@ -32,8 +32,6 @@ const serviceName = process.env.OTEL_SERVICE_NAME || "formbricks";
 const serviceVersion = process.env.npm_package_version || "0.0.0";
 // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty env value falls back to the default
 const environment = process.env.ENVIRONMENT || process.env.NODE_ENV || "development";
-// The API server sets this for itself; every other process is Next.js.
-const processRole: TProcessRole = process.env.FORMBRICKS_PROCESS_ROLE === "api" ? "api" : "web";
 const otlpEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
 const prometheusEnabled = process.env.PROMETHEUS_ENABLED === "1";
 const prometheusPort = process.env.PROMETHEUS_EXPORTER_PORT
@@ -92,7 +90,7 @@ const resourceAttributes: Record<string, string> = {
   [ATTR_SERVICE_NAME]: serviceName,
   [ATTR_SERVICE_VERSION]: serviceVersion,
   "deployment.environment": environment,
-  ...getProcessIdentityAttributes(processRole),
+  ...getProcessIdentityAttributes(getProcessRole()),
 };
 
 // --- Configure sampler ---

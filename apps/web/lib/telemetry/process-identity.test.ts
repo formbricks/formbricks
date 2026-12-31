@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getProcessIdentityAttributes } from "./process-identity";
+import { getProcessIdentityAttributes, getProcessRole, setProcessRole } from "./process-identity";
 
 describe("getProcessIdentityAttributes", () => {
   test("names the role and gives each process start its own instance id", () => {
@@ -17,5 +17,14 @@ describe("getProcessIdentityAttributes", () => {
       "service.instance.id",
       "formbricks.process.role",
     ]);
+  });
+});
+
+describe("getProcessRole", () => {
+  test("is web until the process declares itself the API server", () => {
+    expect(getProcessRole()).toBe("web");
+    setProcessRole("api");
+    expect(getProcessRole()).toBe("api");
+    setProcessRole("web");
   });
 });

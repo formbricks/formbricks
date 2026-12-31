@@ -95,4 +95,15 @@ describe("Better Auth session-cookie verification", () => {
     const valid = sign(token, BA_SECRET);
     expect(getSessionTokenFromCookieHeader(`${BA_COOKIE}=${stale}; ${DEV_COOKIE}=${valid}`)).toBe(token);
   });
+
+  test("Cookie header: a name sent twice counts once, the last one, as in the cookie store", () => {
+    // Next.js and Better Auth build their cookie store from this header and keep the last duplicate.
+    // The header reader must pick the same one, or the gateway hooks and the app could see two users.
+    mockConstants.AUTH_SECRET = BA_SECRET;
+    const first = sign("first-session-token", BA_SECRET);
+    const last = sign("last-session-token", BA_SECRET);
+    expect(getSessionTokenFromCookieHeader(`${DEV_COOKIE}=${first}; ${DEV_COOKIE}=${last}`)).toBe(
+      "last-session-token"
+    );
+  });
 });

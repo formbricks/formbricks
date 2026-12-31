@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
-import { checkFrameworkImports } from "./server/framework-imports";
+import { checkFrameworkImports, checkFrontendModules, isFrontendModule } from "./server/framework-imports";
 
 const appRoot = fileURLToPath(new URL(".", import.meta.url)).replace(/\/$/, "");
 const file = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
@@ -25,9 +25,16 @@ export default defineConfig({
             )
           );
         }
-        const problems = checkFrameworkImports(externals);
+        const frontend: string[] = [];
+        for (const id of this.getModuleIds()) {
+          if (!id.startsWith(`${appRoot}/`) || id.includes("/node_modules/")) continue;
+          const info = this.getModuleInfo(id);
+          const path = id.replace(`${appRoot}/`, "").replace(/\?.*$/, "");
+          if (info && !info.isExternal && isFrontendModule(path, info.code)) frontend.push(path);
+        }
+        const problems = [...checkFrameworkImports(externals), ...checkFrontendModules(frontend)];
         if (problems.length > 0) {
-          this.error(`Framework imports in the API server bundle:\n  ${problems.join("\n  ")}`);
+          this.error(`The API server bundle depends on the frontend:\n  ${problems.join("\n  ")}`);
         }
       },
     },

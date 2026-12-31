@@ -253,12 +253,18 @@ Every Formbricks process also sets two attributes of its own:
 | `service.instance.id`     | A random ID, new on each process start.                  |
 | `formbricks.process.role` | `web` for the Next.js process, `api` for the API server. |
 
-`service.name` is the same for every process, so existing dashboards and alerts keep working. Group by
-`formbricks.process.role` to see one process's heap, event-loop lag or database pool on its own.
+`service.name` is the same for every process, so existing dashboards and alerts keep working. Over OTLP, group
+by `formbricks.process.role` to see one process's heap, event-loop lag or database pool on its own. The
+Prometheus exporter puts resource attributes on the `target_info` series, not on each metric: join on it, or
+tell the processes apart by their scrape target.
+
+If you set `service.instance.id` yourself in `OTEL_RESOURCE_ATTRIBUTES`, every process in the container
+reports that value; `formbricks.process.role` still tells them apart.
 
 ### Database pool metrics
 
-Each process reports its own PostgreSQL connection pool. No attribute carries a tenant or a query.
+Each process reports the connection pool its database client uses. The SAML SSO store keeps a separate
+small pool that is not counted. No attribute carries a tenant or a query.
 
 | Metric                                | Meaning                                                                        |
 | ------------------------------------- | ------------------------------------------------------------------------------ |

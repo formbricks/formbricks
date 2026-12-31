@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { checkFrameworkImports } from "./framework-imports";
+import { checkFrameworkImports, checkFrontendModules, isFrontendModule } from "./framework-imports";
 
 const allowlist = { "next/server": ["lib/host.ts"], "next/cache": ["lib/a.ts"] };
 
@@ -39,7 +39,39 @@ describe("checkFrameworkImports", () => {
     ]);
   });
 
+  test("reports a subpath of a framework package", () => {
+    expect(checkFrameworkImports(new Map([["@sentry/nextjs/server", ["lib/x.ts"]]]), {})).toEqual([
+      "lib/x.ts imports @sentry/nextjs/server: API code must not depend on it",
+    ]);
+  });
+
   test("does not take a package that only starts with the same letters for the framework", () => {
     expect(checkFrameworkImports(new Map([["next-auth", ["lib/x.ts"]]]), {})).toEqual([]);
+  });
+});
+
+describe("isFrontendModule", () => {
+  test.each([
+    ["app/(app)/workspaces/[workspaceId]/page.tsx", null, true],
+    ["app/(app)/workspaces/[workspaceId]/lib/workspace.ts", null, true],
+    ["modules/ui/components/button/index.tsx", null, true],
+    ["modules/survey/hooks/use-thing.ts", '"use client";\nexport const x = 1;', true],
+    ["app/api/v3/surveys/route.ts", null, false],
+    ["app/lib/api/response.ts", null, false],
+    ["app/storage/[workspaceId]/route.ts", null, false],
+    ["modules/survey/lib/survey.ts", "export const useClient = 'use client';", false],
+  ])("%s -> %s", (path, code, expected) => {
+    expect(isFrontendModule(path, code)).toBe(expected);
+  });
+});
+
+describe("checkFrontendModules", () => {
+  test("reports a new frontend module and an allowlisted one that is gone", () => {
+    expect(
+      checkFrontendModules(["modules/a.tsx", "modules/new.tsx"], ["modules/a.tsx", "modules/b.tsx"])
+    ).toEqual([
+      "modules/b.tsx is no longer in the bundle: remove it from the allowlist",
+      "modules/new.tsx is frontend code: API code must not import it",
+    ]);
   });
 });

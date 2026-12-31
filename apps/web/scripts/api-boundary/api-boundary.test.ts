@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { build } from "vite";
 import { describe, expect, test } from "vitest";
 import { INVENTORY_FILE, renderInventory } from "./internal-route-inventory";
 import {
@@ -332,4 +333,14 @@ describe("internal route inventory", () => {
   test("app/api/INTERNAL_ROUTES.md is up to date (regenerate with `pnpm api:internal:inventory`)", () => {
     expect(readFileSync(INVENTORY_FILE, "utf8")).toBe(renderInventory());
   });
+});
+
+describe("the API server bundle", () => {
+  // The build is the check: it bundles every API route file without Next.js and fails on a framework
+  // package or a frontend module that is not on the shrink-only lists in server/framework-imports.ts.
+  test("builds without a new dependency on Next.js or on frontend code", async () => {
+    await expect(
+      build({ configFile: "vite.api-server.config.mts", logLevel: "silent", build: { write: false } })
+    ).resolves.toBeDefined();
+  }, 120_000);
 });
