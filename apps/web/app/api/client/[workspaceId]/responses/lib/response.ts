@@ -7,6 +7,7 @@ import type { TResponse } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { TTag } from "@formbricks/types/tags";
 import { normalizeResponseLanguage } from "@/lib/response/utils";
+import type { TResolvedClientWorkspace } from "@/lib/utils/resolve-client-id";
 import {
   type TQuotaEvaluationContext,
   evaluateResponseQuotas,
@@ -49,6 +50,7 @@ export const buildClientResponse = (
  * saturated pool that read queues behind the very transaction waiting for it (ENG-3285).
  */
 export type TClientResponseCreateContext = {
+  workspace?: TResolvedClientWorkspace;
   contact: { id: string; attributes: TContactAttributes } | null;
 };
 
@@ -106,7 +108,7 @@ export const createResponseWithQuotaEvaluation = async <TInput extends TQuotaEva
   ) => {
     const created = await createResponse(responseInput, responseContext, txClient, ingestFlags);
     lowQualityMark = responseInput.markLowQuality
-      ? await markResponseLowQualityFromSurvey(txClient, created)
+      ? await markResponseLowQualityFromSurvey(txClient, created, responseContext.workspace)
       : undefined;
     const response = lowQualityMark?.response ?? created;
 

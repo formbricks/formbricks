@@ -7,7 +7,6 @@ import { responses } from "@/app/lib/api/response";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import type { TResolvedClientWorkspace } from "@/lib/utils/resolve-client-id";
 import { getIsSpamProtectionEnabled } from "@/modules/ee/license-check/lib/utils";
-import { getWorkspaceEntitlementsContext } from "@/modules/entitlements/lib/provider";
 import type { TOrganizationEntitlementsContext } from "@/modules/entitlements/lib/types";
 
 export const RECAPTCHA_VERIFICATION_ERROR_CODE = "recaptcha_verification_failed";
@@ -64,7 +63,7 @@ export const verifyResponseRecaptcha = async ({
   const isSpamProtectionEnabled = await getIsSpamProtectionEnabled(
     typeof workspace === "string"
       ? await getOrganizationIdFromWorkspaceId(workspace)
-      : async () => entitlements ?? getWorkspaceEntitlementsContext(workspace)
+      : { workspace, entitlements }
   );
   if (!isSpamProtectionEnabled) {
     // Deliberately does not gate: the token is still verified below, so an organization without the

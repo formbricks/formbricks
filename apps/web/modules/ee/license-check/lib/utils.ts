@@ -6,13 +6,18 @@ import {
   IS_FORMBRICKS_CLOUD,
   IS_RECAPTCHA_CONFIGURED,
 } from "@/lib/constants";
+import type { TResolvedClientWorkspace } from "@/lib/utils/resolve-client-id";
 import { isCloudLicenseUsable } from "@/modules/entitlements/lib/cloud-license";
 import {
   isFeatureOn,
   isInstanceLicenseFeatureOn,
   resolveFeatureAccess,
 } from "@/modules/entitlements/lib/feature-access";
-import { getOrganizationEntitlementsContext } from "@/modules/entitlements/lib/provider";
+import {
+  getOrganizationEntitlementsContext,
+  getWorkspaceEntitlementsContext,
+} from "@/modules/entitlements/lib/provider";
+import type { TOrganizationEntitlementsContext } from "@/modules/entitlements/lib/types";
 import { getLicenseFeatures } from "./license";
 
 // These helpers are thin wrappers that read On from the feature-access lookup
@@ -78,12 +83,18 @@ export const getIsSamlSsoEnabled = async (): Promise<boolean> => {
 };
 
 export const getIsSpamProtectionEnabled = async (
-  organization: string | (() => ReturnType<typeof getOrganizationEntitlementsContext>)
+  organization:
+    | string
+    | { workspace: TResolvedClientWorkspace; entitlements?: TOrganizationEntitlementsContext }
 ): Promise<boolean> => {
   if (!IS_RECAPTCHA_CONFIGURED) return false;
-  return typeof organization === "string"
-    ? isFeatureOn(organization, "spam-protection")
-    : resolveFeatureAccess(await organization(), "spam-protection") === "on";
+  if (typeof organization === "string") return isFeatureOn(organization, "spam-protection");
+  const { workspace, entitlements } = organization;
+  const context =
+    entitlements?.organizationId === workspace.organizationId
+      ? entitlements
+      : await getWorkspaceEntitlementsContext(workspace);
+  return resolveFeatureAccess(context, "spam-protection") === "on";
 };
 
 export const getAccessControlPermission = async (organizationId: string): Promise<boolean> => {

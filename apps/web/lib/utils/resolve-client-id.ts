@@ -26,9 +26,10 @@ const findClientWorkspace = async (id: string) => {
 
 export type TResolvedClientWorkspace = NonNullable<Awaited<ReturnType<typeof findClientWorkspace>>>;
 
-export const findWorkspaceByIdOrLegacyEnvId = (
-  id: string
-): Promise<{ id: string; organizationId: string } | null> => findClientWorkspace(id);
+export const findWorkspaceByIdOrLegacyEnvId = async (id: string) => {
+  const workspace = await findClientWorkspace(id);
+  return workspace ? { id: workspace.id, organizationId: workspace.organizationId } : null;
+};
 
 /**
  * Most client ids one process remembers (ENG-3703). An entry is an id and a workspace id, so the bound

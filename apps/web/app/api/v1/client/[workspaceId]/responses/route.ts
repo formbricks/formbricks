@@ -51,7 +51,7 @@ import { prepareLinkCreate } from "@/modules/finish-later/lib/link-saves";
 import { validateClientFileUploads } from "@/modules/storage/utils";
 import { verifyLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 import { enforceVerifiedEmailGate } from "@/modules/survey/link/lib/verify-email-gate";
-import { getContactByUserId } from "./lib/contact";
+import { getContactByUserId, hasCurrentContactDirectory } from "./lib/contact";
 import { createResponseWithQuotaEvaluation } from "./lib/response";
 
 export const OPTIONS = (): Response => {
@@ -299,6 +299,11 @@ const findFoldableDuplicate = async (
     finished: responseInputData.finished,
     calBookings: responseInputData.calBookings,
   });
+  // A fold returns an existing response ID without entering the write transaction.
+  // It must still belong to a contact the workspace can reach.
+  if (duplicate && !(await hasCurrentContactDirectory(workspace))) {
+    return { duplicate: null, contact: null };
+  }
   return { duplicate, contact };
 };
 

@@ -112,6 +112,7 @@ vi.mock("@/app/api/client/[workspaceId]/responses/lib/duplicate-response", async
 
 vi.mock("../lib/contact", () => ({
   getContactByUserId: mocks.getContactByUserId,
+  hasCurrentContactDirectory: () => Promise.resolve(true),
 }));
 
 vi.mock("../lib/response", () => ({

@@ -32,18 +32,23 @@ export interface TLowQualityMark {
  */
 export const markResponseLowQualityFromSurvey = async (
   tx: Prisma.TransactionClient,
-  response: TResponse
+  response: TResponse,
+  workspace?: { id: string; organizationId: string }
 ): Promise<TLowQualityMark> => {
-  const { workspaceId } = await tx.survey.findUniqueOrThrow({
-    where: { id: response.surveyId },
-    select: { workspaceId: true },
-  });
+  const workspaceId =
+    workspace?.id ??
+    (
+      await tx.survey.findUniqueOrThrow({
+        where: { id: response.surveyId },
+        select: { workspaceId: true },
+      })
+    ).workspaceId;
   const { changes, organizationId } = await writeResponsesOutcomeInTx(
     tx,
     [response.id],
     "lowQuality",
     { workspaceId },
-    { onlyWhenUnset: true }
+    { onlyWhenUnset: true, organizationId: workspace?.organizationId }
   );
   if (changes.length === 0) return { response };
   return { response: { ...response, outcome: "lowQuality" }, organizationId };

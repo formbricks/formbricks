@@ -1,8 +1,19 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { TContactAttributes } from "@formbricks/types/contact-attribute";
 import { whereAttributeKey, whereDirectoryAttributeKey } from "@/lib/contacts/attribute-key-scope";
 import type { TResolvedClientWorkspace } from "@/lib/utils/resolve-client-id";
+import { lockWorkspaceDirectory } from "@/modules/ee/contacts/lib/contact-directory";
+
+/** A write holds the membership lock until commit. A duplicate only needs it for the check itself. */
+export const hasCurrentContactDirectory = async (
+  workspace: TResolvedClientWorkspace,
+  tx: Prisma.TransactionClient = prisma
+): Promise<boolean> => {
+  if (!workspace.contactDirectoryId) return false;
+  return (await lockWorkspaceDirectory(tx, workspace.id, workspace.contactDirectoryId)) !== null;
+};
 
 export const getContactByUserId = reactCache(
   async (

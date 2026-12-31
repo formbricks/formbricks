@@ -28,7 +28,7 @@ import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import type { TResolvedClientWorkspace } from "@/lib/utils/resolve-client-id";
 import { validateInputs } from "@/lib/utils/validate";
 import { type TRespondentSave, getRespondentSaveColumns } from "@/modules/finish-later/lib/respondent-save";
-import { getContactByUserId } from "./contact";
+import { getContactByUserId, hasCurrentContactDirectory } from "./contact";
 
 /** The parsed input plus what the route stores for Finish later, which no input names. */
 type TClientResponseCreateInput = TClientResponseInput & { respondentSave?: TRespondentSave };
@@ -104,9 +104,9 @@ export const resolveCreateResponseContext = async (
         throw new ResourceNotFoundError("Organization", organizationId);
       }
     }
-    if (matching?.contact !== undefined) return { contact: matching.contact };
+    if (matching?.contact !== undefined) return { contact: matching.contact, workspace: matching.workspace };
     const contact = userId ? await getContactByUserId(matching?.workspace ?? workspaceId, userId) : null;
-    return { contact };
+    return { contact, workspace: matching?.workspace };
   } catch (error) {
     return handleClientResponseCreateError(error);
   }
@@ -114,7 +114,7 @@ export const resolveCreateResponseContext = async (
 
 export const createResponse = async (
   responseInput: TClientResponseCreateInput,
-  { contact }: TClientResponseCreateContext,
+  { contact: loadedContact, workspace }: TClientResponseCreateContext,
   tx: Prisma.TransactionClient,
   ingestFlags?: readonly TIngestFlag[]
 ): Promise<TResponse> => {
@@ -123,6 +123,13 @@ export const createResponse = async (
   const { workspaceId, finished, ttc: initialTtc } = responseInput;
 
   try {
+    // A directory can be unlinked while reCAPTCHA is running. Recheck membership under
+    // the write lock before linking a contact or copying any of its attributes (ADR 0063).
+    let contact = loadedContact;
+    if (contact && workspace && !(await hasCurrentContactDirectory(workspace, tx))) {
+      contact = null;
+    }
+
     const ttc = initialTtc && finished ? calculateTtcTotal(initialTtc) : (initialTtc ?? {});
 
     if (responseInput.displayId) {

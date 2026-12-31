@@ -11,6 +11,7 @@ import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 
 vi.mock("next/headers", async () => (await import("@/integration/next-headers")).nextHeadersMock);
 vi.mock("@/app/lib/pipelines", () => ({ sendToPipeline: vi.fn() }));
+vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: vi.fn(() => Promise.resolve()) }));
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/constants")>()),
   IS_FORMBRICKS_CLOUD: false,
@@ -29,7 +30,8 @@ vi.mock("@/app/api/v2/client/[workspaceId]/responses/lib/recaptcha", () => ({
   verifyRecaptchaToken: vi.fn(() => Promise.resolve(true)),
 }));
 
-test("a finished v1 link response with userId and reCAPTCHA reads each record once", async () => {
+const prepareSubmission = async () => {
+  vi.clearAllMocks();
   await resetDb();
   const fixture = await seedResponseFixture();
   const { organizationId, workspaceId, surveyId } = fixture;
@@ -50,11 +52,21 @@ test("a finished v1 link response with userId and reCAPTCHA reads each record on
   const request = new NextRequest(`http://localhost/api/v1/client/${workspaceId}/responses`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ surveyId, userId, finished: true, data: {}, recaptchaToken: "test-token" }),
+    body: JSON.stringify({
+      surveyId,
+      userId,
+      finished: true,
+      markLowQuality: true,
+      data: {},
+      recaptchaToken: "test-token",
+    }),
   });
-  const { result, statements } = await countQueries(() =>
-    POST(request, { params: Promise.resolve({ workspaceId }) })
-  );
+  return { fixture, userId, submit: () => POST(request, { params: Promise.resolve({ workspaceId }) }) };
+};
+
+test("a finished v1 link response with userId and reCAPTCHA reads each record once", async () => {
+  const { fixture, userId, submit } = await prepareSubmission();
+  const { result, statements } = await countQueries(submit);
 
   expect(result.status).toBe(200);
   const { data } = (await result.json()) as { data: { id: string } };
@@ -62,14 +74,40 @@ test("a finished v1 link response with userId and reCAPTCHA reads each record on
   expect(verifyRecaptchaToken).toHaveBeenCalledWith("test-token", 0.5);
   const stored = await prisma.response.findUniqueOrThrow({
     where: { id: data.id },
-    select: { contactAttributes: true, quotaLinks: { select: { quotaId: true, status: true } } },
+    select: {
+      outcome: true,
+      contactAttributes: true,
+      quotaLinks: { select: { quotaId: true, status: true } },
+    },
   });
+  expect(stored.outcome).toBe("lowQuality");
   expect(stored.quotaLinks).toEqual([{ quotaId: fixture.quotaId, status: "screenedIn" }]);
   expect(stored.contactAttributes).toMatchObject({ userId });
-  // Count nested workspace reads too. A relation filter can hide one inside a contact lookup.
+  // Count nested Prisma reads too. A relation filter can hide one inside a contact lookup.
   for (const table of ["Workspace", "Organization", "OrganizationBilling", "Contact"]) {
     const reads = statements.filter((sql) => sql.includes(`FROM "public"."${table}"`));
     expect(reads, `${statements.length} statements\n${describeStatements(statements)}`).toHaveLength(1);
   }
+  // The transactional FOR SHARE guard authorizes the link without reloading workspace data.
+  expect(
+    statements.filter((sql) => sql.includes('FROM "Workspace"') && sql.includes("FOR SHARE"))
+  ).toHaveLength(1);
   expect(getEnterpriseLicense).toHaveBeenCalledTimes(1);
+});
+
+test("a workspace unlinked during reCAPTCHA no longer identifies the respondent", async () => {
+  const { fixture, submit } = await prepareSubmission();
+  vi.mocked(verifyRecaptchaToken).mockImplementationOnce(async () => {
+    await prisma.workspace.update({ where: { id: fixture.workspaceId }, data: { contactDirectoryId: null } });
+    return true;
+  });
+
+  const result = await submit();
+  expect(result.status).toBe(200);
+  const { data } = (await result.json()) as { data: { id: string } };
+  const stored = await prisma.response.findUniqueOrThrow({
+    where: { id: data.id },
+    select: { contactId: true, contactAttributes: true },
+  });
+  expect(stored).toEqual({ contactId: null, contactAttributes: null });
 });
