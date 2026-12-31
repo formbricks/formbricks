@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
@@ -133,7 +134,7 @@ const seed = async ({ recaptcha }: { recaptcha: boolean }) => {
 /** The create the survey sends for a screen-out: no answers, finished, on the screen-out ending. */
 const postScreenOut = (workspaceId: string, body: Record<string, unknown>) =>
   POST(
-    new Request(`http://localhost/api/v2/client/${workspaceId}/responses`, {
+    new NextRequest(`http://localhost/api/v2/client/${workspaceId}/responses`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

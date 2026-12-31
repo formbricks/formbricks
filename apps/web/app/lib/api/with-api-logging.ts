@@ -3,7 +3,11 @@ import { logger } from "@formbricks/logger";
 import type { Session, TAuthenticationApiKey } from "@formbricks/types/auth";
 import { authenticateRequest } from "@/app/api/v1/auth";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
-import { getRateLimitErrorResponse, isRequestRateLimitedByEnvoy } from "@/app/lib/api/client-rate-limit";
+import {
+  checkClientRateLimit,
+  getRateLimitErrorResponse,
+  isRequestRateLimitedByEnvoy,
+} from "@/app/lib/api/client-rate-limit";
 import { getCrossOriginRefusal } from "@/app/lib/api/origin-check";
 import { responses } from "@/app/lib/api/response";
 import {
@@ -17,7 +21,7 @@ import { loggableError } from "@/lib/utils/loggable-error";
 import { getApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { getSession } from "@/modules/auth/lib/session";
 import type { TEnvoyRateLimitAuthType } from "@/modules/core/rate-limit/envoy-rate-limit-coverage";
-import { applyIPRateLimit, applyRateLimit } from "@/modules/core/rate-limit/helpers";
+import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { TRateLimitConfig } from "@/modules/core/rate-limit/types/rate-limit";
 import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
@@ -63,13 +67,6 @@ enum ApiV1RouteTypeEnum {
   Integration = "integration",
 }
 
-/**
- * Apply client-side API rate limiting (IP-based)
- */
-const applyClientRateLimit = async (customRateLimitConfig?: TRateLimitConfig): Promise<void> => {
-  await applyIPRateLimit(customRateLimitConfig ?? rateLimitConfigs.api.client);
-};
-
 const getEnvoyRateLimitAuthType = (
   authentication: TApiV1Authentication
 ): TEnvoyRateLimitAuthType | "unknown" => {
@@ -97,6 +94,10 @@ const handleRateLimiting = async (
   routeType: ApiV1RouteTypeEnum,
   customRateLimitConfig?: TRateLimitConfig
 ): Promise<Response | null> => {
+  if (routeType === ApiV1RouteTypeEnum.Client) {
+    return checkClientRateLimit(req, customRateLimitConfig);
+  }
+
   const authType = getEnvoyRateLimitAuthType(authentication);
 
   if (authType === "unknown") {
@@ -116,15 +117,11 @@ const handleRateLimiting = async (
         await applyRateLimit(customRateLimitConfig ?? rateLimitConfigs.api.v1, authentication.apiKeyId);
       }
     }
-
-    if (routeType === ApiV1RouteTypeEnum.Client && !isEnvoyManagedRateLimit) {
-      await applyClientRateLimit(customRateLimitConfig);
-    }
   } catch (error) {
     return getRateLimitErrorResponse({
       request: req,
       error,
-      cors: routeType === ApiV1RouteTypeEnum.Client,
+      cors: false,
     });
   }
 

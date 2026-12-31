@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { assert, beforeEach, describe, expect, test, vi } from "vitest";
 import { MAX_INGESTED_VALUE_BYTES } from "@formbricks/types/embedded-data-ingest";
 import type { createResponseWithQuotaEvaluation } from "./lib/response";
@@ -137,7 +138,7 @@ const postRawBody = async (
   data: Record<string, unknown>,
   extra: Record<string, unknown> = {}
 ): Promise<Response> => {
-  const request = new Request(`https://api.test/api/v2/client/${workspaceId}/responses`, {
+  const request = new NextRequest(`https://api.test/api/v2/client/${workspaceId}/responses`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ surveyId, finished: false, data, ...extra }),
