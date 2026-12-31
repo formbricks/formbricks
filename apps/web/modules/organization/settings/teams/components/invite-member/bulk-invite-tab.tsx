@@ -3,7 +3,7 @@
 import type { TFunction } from "i18next";
 import { ArrowUpFromLineIcon } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { getDroppedFiles, setDropEffect } from "@formbricks/survey-ui/drag-data";
@@ -235,10 +235,13 @@ const BulkInviteTabBody = ({
   const [headers, setHeaders] = useState<string[]>([]);
   const [error, setError] = useState<string>("");
   const [isImporting, setIsImporting] = useState(false);
+  // Counts file selections, so a slow read of an earlier file can't replace the current one's preview.
+  const selectionRef = useRef(0);
 
   const handleFileSelected = (file: File | undefined) => {
     if (!file) return;
 
+    const selection = ++selectionRef.current;
     setPreviewRows([]);
 
     if (!file.name.toLowerCase().endsWith(".csv")) {
@@ -250,6 +253,7 @@ const BulkInviteTabBody = ({
     setCSVFile(file);
 
     const showCsvError = () => {
+      if (selectionRef.current !== selection) return;
       setError(t("workspace.settings.general.please_check_csv_file"));
       setPreviewRows([]);
     };
@@ -257,6 +261,7 @@ const BulkInviteTabBody = ({
     file
       .text()
       .then((text) => {
+        if (selectionRef.current !== selection) return;
         const parsed = parseMemberCsv(text);
         if (!parsed.ok) {
           showCsvError();
@@ -281,6 +286,7 @@ const BulkInviteTabBody = ({
   };
 
   const resetFile = () => {
+    selectionRef.current++;
     setCSVFile(undefined);
     setPreviewRows([]);
     setHeaders([]);
