@@ -1,0 +1,2 @@
+131 MB node /Users/xernobyl/Code/formbricks/formbricks.worktrees/eng-8638-front-door/apps/web/scripts/docker/prototype-front-door/front-door.mjs
+1451 MB next-server (v16.4.5)

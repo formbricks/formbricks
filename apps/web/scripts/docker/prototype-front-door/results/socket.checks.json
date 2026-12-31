@@ -1,0 +1,242 @@
+{
+ "echo": {
+  "bare": {
+   "url": "http://localhost:3101/api/prototype-front-door/echo",
+   "nextUrlOrigin": "http://localhost:3101",
+   "clientIp": "127.0.0.1",
+   "host": "127.0.0.1:3101",
+   "xff": "127.0.0.1",
+   "xfHost": "127.0.0.1:3101",
+   "xfPort": "3101",
+   "xfProto": "http",
+   "privateIpHeader": "127.0.0.1",
+   "connection": "keep-alive"
+  },
+  "xffOneHop": {
+   "url": "http://localhost:3101/api/prototype-front-door/echo",
+   "nextUrlOrigin": "http://localhost:3101",
+   "clientIp": "203.0.113.7",
+   "host": "127.0.0.1:3101",
+   "xff": "203.0.113.7",
+   "xfHost": "127.0.0.1:3101",
+   "xfPort": "3101",
+   "xfProto": "http",
+   "privateIpHeader": "203.0.113.7",
+   "connection": "keep-alive"
+  },
+  "xffTwoHops": {
+   "url": "https://localhost:3101/api/prototype-front-door/echo",
+   "nextUrlOrigin": "https://localhost:3101",
+   "clientIp": "203.0.113.7",
+   "host": "127.0.0.1:3101",
+   "xff": "198.51.100.9, 203.0.113.7",
+   "xfHost": "app.example.com",
+   "xfPort": "443",
+   "xfProto": "https",
+   "privateIpHeader": "203.0.113.7",
+   "connection": "keep-alive"
+  },
+  "spoofedPrivateHeader": {
+   "url": "http://localhost:3101/api/prototype-front-door/echo",
+   "nextUrlOrigin": "http://localhost:3101",
+   "clientIp": "127.0.0.1",
+   "host": "127.0.0.1:3101",
+   "xff": "127.0.0.1",
+   "xfHost": "127.0.0.1:3101",
+   "xfPort": "3101",
+   "xfProto": "http",
+   "privateIpHeader": "127.0.0.1",
+   "connection": "keep-alive"
+  },
+  "otherHost": {
+   "url": "http://localhost:3101/api/prototype-front-door/echo",
+   "nextUrlOrigin": "http://localhost:3101",
+   "clientIp": "127.0.0.1",
+   "host": "survey.example.test",
+   "xff": "127.0.0.1",
+   "xfHost": "survey.example.test",
+   "xfPort": "3101",
+   "xfProto": "http",
+   "privateIpHeader": "127.0.0.1",
+   "connection": "keep-alive"
+  }
+ },
+ "/health": {
+  "status": 200,
+  "body": {
+   "status": "ok"
+  }
+ },
+ "/health/ready": {
+  "status": 200,
+  "body": {
+   "status": "ready"
+  }
+ },
+ "page": {
+  "status": 200,
+  "bytes": 48916,
+  "chunks": 6,
+  "transfer-encoding": "chunked",
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "private, no-cache, no-store, max-age=0, must-revalidate",
+  "vary": "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch, Accept-Encoding",
+  "connection": "keep-alive",
+  "keep-alive": "timeout=5",
+  "content-security-policy": "present"
+ },
+ "rsc": {
+  "status": 307,
+  "bytes": 0,
+  "chunks": 0,
+  "transfer-encoding": "chunked"
+ },
+ "staticAsset": {
+  "path": "/_next/static/chunks/14d0xphpbyqtj.js",
+  "status": 200,
+  "bytes": 3993,
+  "conditional": 304,
+  "content-type": "application/javascript; charset=UTF-8",
+  "cache-control": "public, max-age=31536000, immutable",
+  "content-encoding": "gzip"
+ },
+ "publicFile": {
+  "status": 200,
+  "bytes": 15086,
+  "content-type": "image/x-icon",
+  "cache-control": "public, max-age=2592000, s-maxage=31536000, immutable"
+ },
+ "static404": 404,
+ "redirects": {
+  "v1me": {
+   "status": 308,
+   "location": "/api/v1/management/me"
+  },
+  "projects": {
+   "status": 308,
+   "location": "/workspaces/abc123"
+  },
+  "envProject": {
+   "status": 308,
+   "location": "/environments/e1/workspace/general"
+  },
+  "notificationsOptOut": {
+   "status": 307,
+   "location": "/account/notification-opt-out?type=x"
+  },
+  "wsAccount": {
+   "status": 308,
+   "location": "/account/settings/profile"
+  }
+ },
+ "internalRewrite": {
+  "status": 401,
+  "body": {
+   "error": {
+    "code": 401,
+    "message": "Unauthorized"
+   }
+  }
+ },
+ "posthogStatic": {
+  "status": 200,
+  "bytes": 367001,
+  "content-type": "application/javascript"
+ },
+ "posthogPost": {
+  "status": 200,
+  "body": "{\"status\":\"Ok\"}"
+ },
+ "ingestChunked411": 411,
+ "ingestOver16Mb413": "no response",
+ "sse": {
+  "status": 200,
+  "events": 5,
+  "arrivalsMs": [
+   313,
+   612,
+   914,
+   1215,
+   1515
+  ],
+  "content-type": "text/event-stream",
+  "transfer-encoding": "chunked",
+  "cache-control": "no-cache, no-transform"
+ },
+ "sseDisconnect": "client aborted after first event; look for 'client disconnect reached Next' in the server log",
+ "mcpUnauthenticated": {
+  "status": 401,
+  "www-authenticate": "Bearer resource_metadata=\"http://127.0.0.1:3101/.well-known/oauth-protected-resource/api/mcp\", scope=\"surveys:read surveys:write workflows:read workflows:write feedbackRecords:read feedbackRecords:write responses:read responses:write dashboards:read dashboards:write knowledgeGraphs:read knowledgeGraphs:write audience:read audience:write organization:read organization:write offline_access\"",
+  "content-type": "application/problem+json",
+  "body": "{\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"API key or OAuth access token required\",\"requestId\":\"868f41cc-6733-412a-a074-b2e0977d493d\",\"instance\":\"/api/mcp\","
+ },
+ "/.well-known/oauth-protected-resource": {
+  "status": 200,
+  "resource": "http://127.0.0.1:3101/api/mcp",
+  "authorization_servers": [
+   "http://127.0.0.1:3101/api/auth"
+  ]
+ },
+ "/.well-known/oauth-protected-resource/api/mcp": {
+  "status": 200,
+  "resource": "http://127.0.0.1:3101/api/mcp",
+  "authorization_servers": [
+   "http://127.0.0.1:3101/api/auth"
+  ]
+ },
+ "/.well-known/oauth-authorization-server": {
+  "status": 200,
+  "issuer": "http://127.0.0.1:3101/api/auth",
+  "authorization_endpoint": "http://127.0.0.1:3101/api/auth/oauth2/authorize"
+ },
+ "/.well-known/openid-configuration": {
+  "status": 200,
+  "issuer": "http://127.0.0.1:3101/api/auth",
+  "authorization_endpoint": "http://127.0.0.1:3101/api/auth/oauth2/authorize"
+ },
+ "uploadSlowChunked": {
+  "bytes": 3072,
+  "firstChunkMs": 0,
+  "lastChunkMs": 1802,
+  "contentLength": null,
+  "transferEncoding": "chunked",
+  "rssMb": 935
+ },
+ "upload256Mb": {
+  "bytes": 268435456,
+  "firstChunkMs": 0,
+  "lastChunkMs": 417,
+  "contentLength": "268435456",
+  "transferEncoding": null,
+  "rssMb": 879,
+  "clientMs": 424
+ },
+ "expect100": "HTTP/1.1 100 Continue",
+ "header16000": 200,
+ "header16250": 200,
+ "header16500": 431,
+ "header16100ViaEcho": 200,
+ "login": {
+  "status": 200,
+  "cookies": [
+   "formbricks.session_token Max-Age=86400; Path=/; HttpOnly; SameSite=Lax",
+   "formbricks.session_data Max-Age=300; Path=/; HttpOnly; SameSite=Lax"
+  ]
+ },
+ "appPage": {
+  "status": 200,
+  "bytes": ">20k",
+  "chunks": "many",
+  "ttfbBeforeEnd": false
+ },
+ "internalApi": {
+  "status": 200
+ },
+ "keepAliveIdleReuse": [
+  200,
+  200,
+  200,
+  200,
+  200
+ ]
+}

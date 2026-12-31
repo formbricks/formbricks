@@ -1,0 +1,9 @@
+{"url":"/api/prototype-front-door/echo","n":4000,"c":16,"rps":3457,"meanMs":"4.62","p50":"3.80","p95":"7.76","p99":"13.81","non200":0}
+{"url":"/auth/login","n":1500,"c":16,"rps":463,"meanMs":"34.55","p50":"33.78","p95":"38.86","p99":"69.58","non200":0}
+{"url":"/_next/static/chunks/14d0xphpbyqtj.js","n":4000,"c":16,"rps":16129,"meanMs":"0.99","p50":"0.89","p95":"1.78","p99":"2.01","non200":0}
+{"url":"/api/prototype-front-door/echo","n":4000,"c":16,"rps":3876,"meanMs":"4.11","p50":"3.64","p95":"7.10","p99":"8.66","non200":0}
+{"url":"/auth/login","n":1500,"c":16,"rps":478,"meanMs":"33.40","p50":"32.67","p95":"36.30","p99":"69.32","non200":0}
+{"url":"/_next/static/chunks/14d0xphpbyqtj.js","n":4000,"c":16,"rps":16667,"meanMs":"0.95","p50":"0.86","p95":"1.72","p99":"1.96","non200":0}
+{"url":"/api/prototype-front-door/echo","n":4000,"c":16,"rps":3763,"meanMs":"4.24","p50":"3.78","p95":"7.36","p99":"8.87","non200":0}
+{"url":"/auth/login","n":1500,"c":16,"rps":480,"meanMs":"33.26","p50":"31.84","p95":"37.51","p99":"74.19","non200":0}
+{"url":"/_next/static/chunks/14d0xphpbyqtj.js","n":4000,"c":16,"rps":15873,"meanMs":"1.00","p50":"0.90","p95":"1.80","p99":"2.09","non200":0}

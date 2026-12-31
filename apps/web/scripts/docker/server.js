@@ -67,6 +67,9 @@ const initialization = Promise.resolve().then(async () => {
   });
   if (state.draining) return;
   server.on("upgrade", handlers.upgradeHandler);
-  server.listen(port, hostname);
+  // PROTOTYPE (ENG-8638): behind the front door, listen on a Unix socket instead of the public port.
+  // eslint-disable-next-line turbo/no-undeclared-env-vars -- prototype
+  if (process.env.NEXT_LISTEN_SOCKET) server.listen(process.env.NEXT_LISTEN_SOCKET);
+  else server.listen(port, hostname);
 });
 initialization.catch(() => stop(1));
