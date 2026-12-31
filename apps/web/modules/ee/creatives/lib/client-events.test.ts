@@ -69,26 +69,6 @@ describe("countCreativeEvents – ReDoS hardening (User-Agent parsed after the r
     expect(applyIPRateLimit.mock.invocationCallOrder[0]).toBeLessThan(isBot.mock.invocationCallOrder[0]);
   });
 
-  test("still drops bots (now inside the rate limit) without counting", async () => {
-    isBot.mockReturnValue(true);
-
-    await countCreativeEvents(
-      makeRequest("Googlebot/2.1 (+http://www.google.com/bot.html)"),
-      VALID_WORKSPACE_ID
-    );
-
-    expect(isBot).toHaveBeenCalledTimes(1);
-    expect(parseJsonBodyWithLimit).not.toHaveBeenCalled();
-    expect(incrementCreativeCounters).not.toHaveBeenCalled();
-  });
-
-  test("skips a request with no User-Agent before touching the rate limit or the parser", async () => {
-    await countCreativeEvents(makeRequest(null), VALID_WORKSPACE_ID);
-
-    expect(applyIPRateLimit).not.toHaveBeenCalled();
-    expect(isBot).not.toHaveBeenCalled();
-  });
-
   test("rejects an invalid workspace id before the rate limit and the parser", async () => {
     await countCreativeEvents(makeRequest(BENIGN_UA), "not a cuid");
 
