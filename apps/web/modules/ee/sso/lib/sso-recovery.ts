@@ -1,4 +1,3 @@
-import { after } from "next/server";
 import { prisma } from "@formbricks/database";
 import type { IdentityProvider } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
@@ -6,6 +5,7 @@ import type { Account } from "@formbricks/types/auth";
 import { MCP_GRANT_REVOKE_TRANSACTION_TIMEOUT_MS } from "@/lib/authzed/mcp-grant-timeouts";
 import { WEBAPP_URL } from "@/lib/constants";
 import { createEmailToken } from "@/lib/jwt";
+import { afterResponse } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getValidatedCallbackUrl } from "@/lib/utils/url";
 import { finalizeSuccessfulSignIn } from "@/modules/auth/lib/sign-in-tracking";
@@ -258,7 +258,7 @@ export const completeSsoRecovery = async ({
   // only when this completion added it.
   const factorsRemovedMailDue = await notifyRemovedFactors(user, reclaimed);
   // After the response: the link has committed, and a slow mail server must not hold the redirect.
-  if (!factorsRemovedMailDue && identityAdded) after(() => notifyIdentityLinked(user, provider));
+  if (!factorsRemovedMailDue && identityAdded) afterResponse(() => notifyIdentityLinked(user, provider));
 
   try {
     await finalizeSuccessfulSignIn({

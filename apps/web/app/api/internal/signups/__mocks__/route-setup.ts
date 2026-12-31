@@ -141,7 +141,7 @@ export const signUp = (
   POST(
     new NextRequest("http://localhost/api/internal/signups", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...extraHeaders },
+      headers: { ...Object.fromEntries(requestHeaders), "Content-Type": "application/json", ...extraHeaders },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
     {}
@@ -176,7 +176,8 @@ export const mockNextRequestData = () => {
   setCookies = [];
   deletedCookies = [];
   requestCookies = {};
-  vi.mocked(headers).mockResolvedValue(requestHeaders);
+  // The host's ambient headers differ from the request's, so a read that bypasses the request scope shows.
+  vi.mocked(headers).mockResolvedValue(new Headers({ "x-formbricks-client-ip": "198.51.100.99" }));
   vi.mocked(cookies).mockResolvedValue({
     get: (name: string) => (name in requestCookies ? { name, value: requestCookies[name] } : undefined),
     getAll: () => Object.entries(requestCookies).map(([name, value]) => ({ name, value })),

@@ -1,4 +1,3 @@
-import { headers } from "next/headers";
 import { UAParser } from "ua-parser-js";
 import { logger } from "@formbricks/logger";
 import { SURVEY_CLOSED_ERROR_CODE } from "@formbricks/types/errors";
@@ -22,6 +21,7 @@ import { responses } from "@/app/lib/api/response";
 import { transformErrorToDetails } from "@/app/lib/api/validator";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { sendToPipeline } from "@/app/lib/pipelines";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
 import { resolveResponseCountry } from "@/lib/response/country";
 import { applyIngestContractToResponseInput } from "@/lib/response/ingest";
@@ -355,7 +355,7 @@ const checkSubmissionDistribution = async (
 export const POST = withV1ApiWrapper({
   handler: async ({ req, props }: THandlerParams<{ params: Promise<{ workspaceId: string }> }>) => {
     const params = await props.params;
-    const requestHeaders = await headers();
+    const requestHeaders = await getRequestHeaders();
     const parsedBody = await parseClientResponseBody(req);
     if ("response" in parsedBody) return parsedBody;
     const { responseInput } = parsedBody;

@@ -1,6 +1,5 @@
 import "server-only";
-import { cookies, headers } from "next/headers";
-import { after } from "next/server";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import {
@@ -33,6 +32,7 @@ import {
   groupIdentifyPostHog,
   identifyPostHogPerson,
 } from "@/lib/posthog";
+import { afterResponse, getRequestHeaders } from "@/lib/request-scope";
 import { getUserByEmail } from "@/lib/user/service";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/workspace/constants";
@@ -132,7 +132,7 @@ async function signUpUserSafely(email: string, name: string, password: string): 
     // legacy verification-token email.
     const signUpResult = await auth.api.signUpEmail({
       body: { email: normalizedEmail, password, name },
-      headers: await headers(),
+      headers: await getRequestHeaders(),
     });
     signedUpUserId = signUpResult.user.id;
   } catch (error) {
@@ -660,5 +660,5 @@ export async function createSignup(
     requestMetadata,
     apiUrl,
   };
-  after(() => completeSignUp(completion));
+  afterResponse(() => completeSignUp(completion));
 }

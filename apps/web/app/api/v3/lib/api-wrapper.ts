@@ -4,6 +4,7 @@ import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { type TReleaseSlot, releaseWhenBodySettles } from "@/app/lib/api/concurrency-limiter";
 import { DEFAULT_REQUEST_BODY_LIMIT_BYTES, REQUEST_BODY_READ_DEADLINE_MS } from "@/app/lib/api/request-body";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
+import { runWithRequestScope } from "@/lib/request-scope";
 import {
   acquireConcurrencySlot,
   applyV3RateLimitOrRespond,
@@ -150,7 +151,7 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
     );
   }
 
-  return async (req: NextRequest, props: TProps): Promise<Response> => {
+  const handleRequest = async (req: NextRequest, props: TProps): Promise<Response> => {
     const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
     const instance = redactPath ? redactPath(req.nextUrl.pathname) : req.nextUrl.pathname;
     // What the audit log and the error reporter record of the request: its URL, redacted like `instance`.
@@ -306,6 +307,9 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
       releaseSlot?.();
     }
   };
+
+  return (req: NextRequest, props: TProps): Promise<Response> =>
+    runWithRequestScope({ headers: req.headers }, () => handleRequest(req, props));
 };
 export type {
   TV3AuthMode,

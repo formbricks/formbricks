@@ -159,7 +159,11 @@ describe("POST /api/internal/signups — signup verification email callbackURL",
 
     expect(auth.api.signUpEmail).toHaveBeenCalledWith({
       body: { email: "ada@example.com", password: "Password123!", name: "Ada" },
-      headers: requestHeaders,
+      // The wrapper opens the request scope, so sign-up reads the headers of the request itself.
+      headers: expect.toSatisfy(
+        (headers: Headers) =>
+          headers.get("x-formbricks-client-ip") === requestHeaders.get("x-formbricks-client-ip")
+      ),
     });
   });
 
@@ -265,7 +269,11 @@ describe("POST /api/internal/signups — signup verification email callbackURL",
     // Found" once the verification link is clicked.
     expect(auth.api.signUpEmail).toHaveBeenCalledWith({
       body: { email: "ada@example.com", password: "Password123!", name: "Ada" },
-      headers: requestHeaders,
+      // The wrapper opens the request scope, so sign-up reads the headers of the request itself.
+      headers: expect.toSatisfy(
+        (headers: Headers) =>
+          headers.get("x-formbricks-client-ip") === requestHeaders.get("x-formbricks-client-ip")
+      ),
     });
     await flushAfter();
     expect(createdAuditEvents()).toEqual([

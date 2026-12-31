@@ -1,5 +1,4 @@
 import "server-only";
-import { headers } from "next/headers";
 import {
   AuthenticationError,
   AuthorizationError,
@@ -23,6 +22,7 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { PASSWORD_RESET_DISABLED, WEBAPP_URL } from "@/lib/constants";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { getUser } from "@/lib/user/service";
 import { requestSsoAccountDeletionEmail } from "@/modules/account/lib/better-auth-account-deletion-request";
 import { auth } from "@/modules/auth/lib/auth";
@@ -169,7 +169,7 @@ export async function requestPasswordResetOperation(context: TRequestContext): P
 
   await auth.api.requestPasswordReset({
     body: { email: user.email, redirectTo: `${WEBAPP_URL}/auth/forgot-password/reset` },
-    headers: await headers(),
+    headers: await getRequestHeaders(),
   });
   return successResponse({ emailSent: true }, { requestId, status: 202 });
 }

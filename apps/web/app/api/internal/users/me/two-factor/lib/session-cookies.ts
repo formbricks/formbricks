@@ -1,6 +1,6 @@
 import "server-only";
-import { headers } from "next/headers";
 import { logger } from "@formbricks/logger";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { auth } from "@/modules/auth/lib/auth";
 import { getActiveSessionByToken } from "@/modules/auth/lib/proxy-session";
@@ -56,7 +56,7 @@ export const readSessionTokenToKeep = async (
     const minted = await readNewSessionToken(setCookieHeaders);
     if (minted) return minted;
     // The signed cookie the request came with, checked against the live session row, as proxy checks it.
-    const current = getSessionTokenFromCookieHeader((await headers()).get("cookie"));
+    const current = getSessionTokenFromCookieHeader((await getRequestHeaders()).get("cookie"));
     const live = await getActiveSessionByToken(current);
     return live?.userId === userId ? current : null;
   } catch (error) {

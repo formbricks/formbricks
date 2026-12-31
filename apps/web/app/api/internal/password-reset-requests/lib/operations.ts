@@ -1,11 +1,10 @@
 import "server-only";
-import { headers } from "next/headers";
-import { after } from "next/server";
 import type { TPreLoginRequestContext } from "@/app/api/internal/lib/types";
 import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { applyIPRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import { noContentResponse, problemForbidden } from "@/app/api/v3/lib/response";
 import { AUDIT_LOG_ENABLED, PASSWORD_RESET_DISABLED } from "@/lib/constants";
+import { afterResponse, getRequestHeaders } from "@/lib/request-scope";
 import { processPasswordResetRequest } from "@/modules/auth/forgot-password/lib/password-reset-request";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
@@ -43,11 +42,11 @@ export async function requestPasswordResetOperation({
   skipV3AuditLog(auditLog);
 
   // Copied while the request is live: Better Auth's hooks read them after the response has gone.
-  const requestHeaders = new Headers(await headers());
+  const requestHeaders = new Headers(await getRequestHeaders());
   const requestMetadata = AUDIT_LOG_ENABLED
     ? await getAuditRequestMetadata(requestHeaders)
     : UNKNOWN_AUDIT_REQUEST_METADATA;
-  after(() => processPasswordResetRequest({ email: body.email, requestHeaders, requestMetadata }));
+  afterResponse(() => processPasswordResetRequest({ email: body.email, requestHeaders, requestMetadata }));
 
   return noContentResponse({ requestId });
 }

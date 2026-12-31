@@ -1,6 +1,6 @@
 import { isValidIP, normalizeIP } from "@better-auth/core/utils/ip";
-import { headers } from "next/headers";
 import { logger } from "@formbricks/logger";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 
 /** Private request header written by Proxy after the trusted forwarding hop has been resolved. */
@@ -131,7 +131,7 @@ export const resolveClientIp = (headersList: Headers, hopCount: number): string 
 export async function getClientIpFromHeaders(requestHeaders?: Headers): Promise<string> {
   let headersList: Headers;
   try {
-    headersList = requestHeaders ?? (await headers());
+    headersList = requestHeaders ?? (await getRequestHeaders());
   } catch (error) {
     logger.error(loggableError(error), "Failed to get headers in getClientIpFromHeaders");
     return UNTRUSTED_CLIENT_IP;

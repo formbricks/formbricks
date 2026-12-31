@@ -10,6 +10,7 @@ import * as Sentry from "@sentry/nextjs";
 import { Mock, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { AuthenticationMethod } from "@/app/middleware/endpoint-validator";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { responses } from "./response";
 
 describe("withV1ApiWrapper", () => {
@@ -149,6 +150,37 @@ describe("withV1ApiWrapper", () => {
         authentication: expect.objectContaining({ apiKeyId: "api-key-1" }),
       })
     );
+  });
+
+  test("opens a request scope, so code under the handler reads this request's headers", async () => {
+    const { authenticateRequest } = await import("@/app/api/v1/auth");
+    const { isClientSideApiRoute, isManagementApiRoute, isIntegrationRoute } =
+      await import("@/app/middleware/endpoint-validator");
+
+    vi.mocked(authenticateRequest).mockResolvedValue(mockApiAuthentication);
+    vi.mocked(isClientSideApiRoute).mockReturnValue({ isClientSideApi: false, isRateLimited: true });
+    vi.mocked(isManagementApiRoute).mockReturnValue({
+      isManagementApi: true,
+      authenticationMethod: AuthMethod.Both,
+    });
+    vi.mocked(isIntegrationRoute).mockReturnValue(false);
+
+    // The host's ambient headers (mocked in vitestSetup) carry no such header.
+    const handler = vi.fn(async () => ({
+      response: new Response((await getRequestHeaders()).get("x-scope-probe")),
+    }));
+    const req = createMockRequest({
+      url: V1_MANAGEMENT_SURVEYS_URL,
+      headers: new Map([
+        ["authorization", "Bearer fbk_test"],
+        ["x-scope-probe", "from-request"],
+      ]),
+    });
+    const { withV1ApiWrapper } = await import("./with-api-logging");
+
+    const response = await withV1ApiWrapper({ handler })(req, undefined);
+
+    expect(await response.text()).toBe("from-request");
   });
 
   test("does not log Sentry if not 500", async () => {

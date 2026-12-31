@@ -1,14 +1,14 @@
-import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { logger } from "@formbricks/logger";
 import { RequestBodyTooLargeError, readRequestBodyWithLimit } from "@/app/lib/api/request-body";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { webhookHandler } from "@/modules/ee/billing/api/lib/stripe-webhook";
 
 export const POST = async (request: Request) => {
   try {
     const body = await readRequestBodyWithLimit(request);
-    const requestHeaders = await headers(); // Corrected: headers() is async
+    const requestHeaders = await getRequestHeaders();
     const signature = requestHeaders.get("stripe-signature");
 
     if (!signature) {

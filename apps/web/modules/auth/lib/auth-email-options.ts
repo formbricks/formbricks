@@ -1,6 +1,5 @@
 import "server-only";
 import type { BetterAuthOptions } from "better-auth";
-import { after } from "next/server";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { TooManyRequestsError } from "@formbricks/types/errors";
@@ -11,6 +10,7 @@ import {
   PASSWORD_RESET_TOKEN_LIFETIME_MINUTES,
 } from "@/lib/constants";
 import { hashSecret, verifySecret } from "@/lib/crypto";
+import { afterResponse } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { EMAIL_VERIFICATION_TTL_SECONDS } from "./auth-cookies";
 import { runAfterEmailVerificationHooks } from "./better-auth-email-verification";
@@ -153,7 +153,7 @@ export const emailVerificationOptions = {
   // failed send never reached that response either.
   sendVerificationEmail: async ({ user, url }) => {
     if (isInSignupRequest() || isPasswordSignInRequest()) {
-      after(() => deliverVerificationEmail(user, url).catch(() => undefined));
+      afterResponse(() => deliverVerificationEmail(user, url).catch(() => undefined));
       return;
     }
     await deliverVerificationEmail(user, url);

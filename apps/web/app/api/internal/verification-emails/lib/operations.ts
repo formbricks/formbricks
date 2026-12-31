@@ -1,6 +1,5 @@
 import "server-only";
-import { cookies, headers } from "next/headers";
-import { after } from "next/server";
+import { cookies } from "next/headers";
 import { logger } from "@formbricks/logger";
 import { SSO_RECOVERY_LINK_EXPIRED_ERROR_CODE } from "@formbricks/types/errors";
 import type { TPreLoginRequestContext } from "@/app/api/internal/lib/types";
@@ -8,6 +7,7 @@ import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { applyIPRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import { noContentResponse, problemUnprocessableContent } from "@/app/api/v3/lib/response";
 import { WEBAPP_URL } from "@/lib/constants";
+import { afterResponse, getRequestHeaders } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getValidatedCallbackUrl } from "@/lib/utils/url";
 import {
@@ -189,8 +189,8 @@ export async function resendVerificationEmailOperation({
   if (auditLog) auditLog.targetId = user.id;
   // Copied while the request is live: Better Auth reads the headers after the response has gone. The
   // per-account budget and the SMTP round trip then run in `after()`, so neither changes the answer.
-  const requestHeaders = new Headers(await headers());
-  after(() =>
+  const requestHeaders = new Headers(await getRequestHeaders());
+  afterResponse(() =>
     deliverVerificationEmail({
       user,
       callbackUrl: validatedCallbackUrl,

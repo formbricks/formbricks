@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { SAME_ORIGIN_HEADERS, okResponse } from "@/app/api/v3/lib/test-utils";
 import { DEFAULT_REQUEST_BODY_LIMIT_BYTES } from "@/app/lib/api/request-body";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { getDefaultRateLimitConfig, withV3ApiWrapper } from "./api-wrapper";
 
 describe("withV3ApiWrapper", () => {
@@ -74,6 +75,28 @@ describe("withV3ApiWrapper", () => {
         oldObject: { id: "survey_1" },
       })
     );
+  });
+
+  test("opens a request scope, so code under the handler reads this request's headers", async () => {
+    mockGetSession.mockResolvedValue({
+      user: { id: "user_1", name: "Test", email: "t@example.com" },
+      expires: "2026-01-01",
+    });
+
+    // The host's ambient headers (mocked in vitestSetup) carry no such header.
+    const wrapped = withV3ApiWrapper({
+      auth: "both",
+      handler: async () => Response.json({ probe: (await getRequestHeaders()).get("x-scope-probe") }),
+    });
+
+    const response = await wrapped(
+      new NextRequest("http://localhost/api/v3/surveys", {
+        headers: { ...SAME_ORIGIN_HEADERS, "x-scope-probe": "from-request" },
+      }),
+      {}
+    );
+
+    expect(await response.json()).toEqual({ probe: "from-request" });
   });
 
   test("queues a failure audit log when the handler returns a non-ok response", async () => {

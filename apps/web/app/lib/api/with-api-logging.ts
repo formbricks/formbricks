@@ -17,6 +17,7 @@ import {
   isManagementApiRoute,
 } from "@/app/middleware/endpoint-validator";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
+import { runWithRequestScope } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { getSession } from "@/modules/auth/lib/session";
@@ -296,7 +297,7 @@ export const withV1ApiWrapper = <TResult extends { response: Response; error?: u
     unauthenticatedResponse,
     allowOrganizationOnlyApiKey,
   } = params;
-  return async (req: NextRequest, props: TProps): Promise<Response> => {
+  const handleRequest = async (req: NextRequest, props: TProps): Promise<Response> => {
     // === Audit Log Setup ===
     const saveAuditLog = action && targetType;
     const auditLog = saveAuditLog ? buildAuditLogBaseObject(action, targetType, req.url) : undefined;
@@ -366,6 +367,9 @@ export const withV1ApiWrapper = <TResult extends { response: Response; error?: u
 
     return res;
   };
+
+  return (req: NextRequest, props: TProps): Promise<Response> =>
+    runWithRequestScope({ headers: req.headers }, () => handleRequest(req, props));
 };
 
 export const buildAuditLogBaseObject = (
