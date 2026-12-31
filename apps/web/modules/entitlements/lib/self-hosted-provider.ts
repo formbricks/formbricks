@@ -59,6 +59,13 @@ export const getSelfHostedOrganizationEntitlementsContext = async (
     throw new ResourceNotFoundError("Organization", organizationId);
   }
 
+  return selfHostedEntitlements(organizationId, license);
+};
+
+export const selfHostedEntitlements = (
+  organizationId: string,
+  license: Awaited<ReturnType<typeof getEnterpriseLicense>>
+): TOrganizationEntitlementsContext => {
   return {
     organizationId,
     source: "self_hosted_license",

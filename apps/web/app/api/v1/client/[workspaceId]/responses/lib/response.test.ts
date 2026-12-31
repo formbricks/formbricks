@@ -464,7 +464,7 @@ describe("createResponseWithQuotaEvaluation", () => {
     // The contact read outside still reaches the row written inside.
     expect(mockTx.response.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: expect.objectContaining({ contact: { connect: { id: contact.id } } }),
+        data: expect.objectContaining({ contactId: contact.id }),
       })
     );
     expect(result.contact).toEqual({ id: contact.id, userId: "user-1" });

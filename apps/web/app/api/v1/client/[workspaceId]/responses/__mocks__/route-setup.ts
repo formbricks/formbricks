@@ -21,14 +21,12 @@ const mocks = vi.hoisted(() => ({
   enforceVerifiedEmailGate: vi.fn(),
   findRecentDuplicateResponse: vi.fn(),
   getContactByUserId: vi.fn(),
-  getWorkspaceContactDirectory: vi.fn(),
   getOpenedByCreativeMeta: vi.fn(),
   formatValidationErrorsForV1Api: vi.fn(<T>(errors: T) => errors),
   getClientIpFromHeaders: vi.fn(),
-  getIsContactsEnabled: vi.fn(),
-  getOrganizationIdFromWorkspaceId: vi.fn(),
+  resolveFeatureAccess: vi.fn(),
   getSurvey: vi.fn(),
-  resolveClientApiIds: vi.fn(),
+  resolveClientWorkspace: vi.fn(),
   sendToPipeline: vi.fn(),
   validateClientFileUploads: vi.fn(),
   validateResponseData: vi.fn(),
@@ -65,12 +63,8 @@ vi.mock("@/lib/utils/client-ip", () => ({
   getClientIpFromHeaders: mocks.getClientIpFromHeaders,
 }));
 
-vi.mock("@/lib/utils/helper", () => ({
-  getOrganizationIdFromWorkspaceId: mocks.getOrganizationIdFromWorkspaceId,
-}));
-
 vi.mock("@/lib/utils/resolve-client-id", () => ({
-  resolveClientApiIds: mocks.resolveClientApiIds,
+  resolveClientWorkspace: mocks.resolveClientWorkspace,
 }));
 
 vi.mock("@/modules/api/lib/validation", () => ({
@@ -82,8 +76,12 @@ vi.mock("@/modules/api/lib/verify-response-recaptcha", () => ({
   verifyResponseRecaptcha: mocks.verifyResponseRecaptcha,
 }));
 
-vi.mock("@/modules/ee/license-check/lib/utils", () => ({
-  getIsContactsEnabled: mocks.getIsContactsEnabled,
+vi.mock("@/modules/entitlements/lib/provider", () => ({
+  getWorkspaceEntitlementsContext: vi.fn(() => Promise.resolve({ organizationId: "org_1" })),
+}));
+
+vi.mock("@/modules/entitlements/lib/feature-access", () => ({
+  resolveFeatureAccess: mocks.resolveFeatureAccess,
 }));
 
 vi.mock("@/modules/ee/creatives/lib/attribution", () => ({
@@ -112,11 +110,6 @@ vi.mock("@/app/api/client/[workspaceId]/responses/lib/duplicate-response", async
   findRecentDuplicateResponse: mocks.findRecentDuplicateResponse,
 }));
 
-vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-directory")>()),
-  getWorkspaceContactDirectory: mocks.getWorkspaceContactDirectory,
-}));
-
 vi.mock("../lib/contact", () => ({
   getContactByUserId: mocks.getContactByUserId,
 }));
@@ -130,6 +123,7 @@ vi.mock("next/headers", () => ({
 }));
 
 export const workspaceId = "lygo31gfsexlr4lh6rq8dxyl";
+export const workspace = { id: workspaceId, organizationId: "org_1", contactDirectoryId: "directory-1" };
 export const surveyId = "cgt5e6dw1vsf1bv2ki5gj845";
 export const responseId = "c9471238d6c542b4bd1300e4";
 

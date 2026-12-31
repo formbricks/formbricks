@@ -7,7 +7,11 @@ import {
   IS_RECAPTCHA_CONFIGURED,
 } from "@/lib/constants";
 import { isCloudLicenseUsable } from "@/modules/entitlements/lib/cloud-license";
-import { isFeatureOn, isInstanceLicenseFeatureOn } from "@/modules/entitlements/lib/feature-access";
+import {
+  isFeatureOn,
+  isInstanceLicenseFeatureOn,
+  resolveFeatureAccess,
+} from "@/modules/entitlements/lib/feature-access";
 import { getOrganizationEntitlementsContext } from "@/modules/entitlements/lib/provider";
 import { getLicenseFeatures } from "./license";
 
@@ -73,9 +77,13 @@ export const getIsSamlSsoEnabled = async (): Promise<boolean> => {
   return isInstanceLicenseFeatureOn("saml");
 };
 
-export const getIsSpamProtectionEnabled = async (organizationId: string): Promise<boolean> => {
+export const getIsSpamProtectionEnabled = async (
+  organization: string | (() => ReturnType<typeof getOrganizationEntitlementsContext>)
+): Promise<boolean> => {
   if (!IS_RECAPTCHA_CONFIGURED) return false;
-  return isFeatureOn(organizationId, "spam-protection");
+  return typeof organization === "string"
+    ? isFeatureOn(organization, "spam-protection")
+    : resolveFeatureAccess(await organization(), "spam-protection") === "on";
 };
 
 export const getAccessControlPermission = async (organizationId: string): Promise<boolean> => {
