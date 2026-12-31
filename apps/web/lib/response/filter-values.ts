@@ -193,7 +193,7 @@ const jsonbAt = (source: TValueSource): Prisma.Sql =>
  * Distinct values of one property, as their canonical jsonb text, ordered by their
  * text so a page is the same on every open.
  *
- * A URL-valued reserved field is cut at the first `?` or `#` here, and loses any `user:password@`, so
+ * A URL-valued reserved field is cut at the first `?` or `#` here, and loses any `user:password@` (after the leading blanks a URL parser drops too), so
  * per-response query strings (a single-use token, a tracking id) collapse before they cost a row, and a
  * search never matches inside what the shown value hides. The projection still redacts what comes back;
  * it also normalizes (`https://x.test` shows as `https://x.test/`), which a search does not see.
@@ -206,7 +206,7 @@ const queryDistinctValues = (
 ): Promise<{ value: string }[]> => {
   const json = jsonbAt(property.source);
   const text = property.cutUrlQuery
-    ? Prisma.sql`regexp_replace(substring(${json} #>> '{}' from '^[^?#]*'), '^([A-Za-z][A-Za-z0-9+.-]*://)[^/]*@', '\\1')`
+    ? Prisma.sql`regexp_replace(substring(${json} #>> '{}' from '^[^?#]*'), '^[[:space:][:cntrl:]]*([A-Za-z][A-Za-z0-9+.-]*://)[^/]*@', '\\1')`
     : Prisma.sql`(${json} #>> '{}')`;
   // The cut keeps only text; a URL field holding a number or boolean is not a URL and shows as itself.
   const value = property.cutUrlQuery

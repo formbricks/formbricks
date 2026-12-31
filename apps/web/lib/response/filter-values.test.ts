@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
+import { prisma } from "@/lib/__mocks__/database";
+import { describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
 import { embeddedFieldsFromLegacyInput } from "@formbricks/types/embedded-data-mapping";
 import { RESERVED_FIELD_CATALOG, projectReservedValues } from "@formbricks/types/embedded-data-resolver";
@@ -13,9 +13,6 @@ import {
 import { getReservedFilterValueEntries } from "./utils";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@formbricks/database", () => ({
-  prisma: { $queryRaw: vi.fn() },
-}));
 
 const survey = {
   id: "survey_1",
@@ -60,10 +57,6 @@ const resolve = (propertyId: string, over: Partial<TSurvey> = {}) => {
   if (!property) throw new Error(`${propertyId} did not resolve`);
   return property;
 };
-
-beforeEach(() => {
-  vi.mocked(prisma.$queryRaw).mockReset();
-});
 
 describe("resolveFilterValueProperty", () => {
   test.each([

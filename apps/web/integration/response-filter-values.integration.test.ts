@@ -194,6 +194,8 @@ describe("getResponseFilterValues (real Postgres)", () => {
       { meta: { url: "https://user:hunter2@creds.test/path" } },
       // A raw "@" in the password: the credentials still end at the last "@" before the host.
       { meta: { url: "https://user:pa@ss@other-creds.test/x" } },
+      // Leading blanks, which a URL parser drops: the credentials still go.
+      { meta: { url: " https://user:spacepw@spaced.test/y" } },
       { meta: { pageReferrer: "https://ref.test/landing?email=a@x.test" } },
     ]);
 
@@ -205,11 +207,12 @@ describe("getResponseFilterValues (real Postgres)", () => {
         // Hosts that sort the same under any collation.
         "https://creds.test/path",
         "https://other-creds.test/x",
+        "https://spaced.test/y",
       ],
       hasMore: false,
     });
 
-    for (const hidden of ["secret", "hunter2", "ss@"]) {
+    for (const hidden of ["secret", "hunter2", "ss@", "spacepw"]) {
       const searched = await getResponseFilterValues(survey.id, property(survey, "meta.url"), {
         search: hidden,
       });

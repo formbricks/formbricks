@@ -37,21 +37,22 @@ describe("survey responses API client", () => {
   });
 
   test("reads one property's values, with the search when one is typed", async () => {
-    const page = { values: ["Germany"], hasMore: true };
+    const searched = { values: ["Germany"], hasMore: true };
+    const unsearched = { values: ["Austria", "Germany"], hasMore: false };
     routeFetch({
       [`GET /api/internal/surveys/${SURVEY_ID}/responses/filter-values?property=meta.country&search=ger`]: [
-        json({ data: page }),
+        json({ data: searched }),
       ],
       [`GET /api/internal/surveys/${SURVEY_ID}/responses/filter-values?property=meta.country`]: [
-        json({ data: page }),
+        json({ data: unsearched }),
       ],
     });
 
     await expect(
       getResponseFilterValues(SURVEY_ID, { property: "meta.country", search: "ger" })
-    ).resolves.toEqual(page);
+    ).resolves.toEqual(searched);
     await expect(
       getResponseFilterValues(SURVEY_ID, { property: "meta.country", search: "" })
-    ).resolves.toEqual(page);
+    ).resolves.toEqual(unsearched);
   });
 });
