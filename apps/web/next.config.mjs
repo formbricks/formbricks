@@ -51,6 +51,9 @@ const nextConfig = {
     "@grpc/grpc-js",
     "@opentelemetry/api",
     "@opentelemetry/auto-instrumentations-node",
+    // Sentry loads it with `require`. Since @opentelemetry/api 1.10 ships an ES module entry, bundling this
+    // package makes it an async module, and a `require` of one returns before its exports exist.
+    "@opentelemetry/core",
     "@opentelemetry/exporter-metrics-otlp-http",
     "@opentelemetry/exporter-prometheus",
     "@opentelemetry/exporter-trace-otlp-http",
