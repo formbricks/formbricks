@@ -45,7 +45,10 @@ export const setTableToggle = async (page: Page, label: string, checked: boolean
   await page.keyboard.press("Escape");
 };
 
-/** Adds one Advanced filter rule (`property · operator · value`) and saves it. */
+/**
+ * Adds one Advanced filter rule (`property · operator · value`) and saves it. For a property whose values
+ * are picked from a list, `value` is the label the list shows.
+ */
 export const addAdvancedRule = async (
   page: Page,
   rule: { property: string; operator: string; value?: string }
@@ -63,7 +66,22 @@ export const addAdvancedRule = async (
   await dialog.locator(`#condition-0-${index}-conditionOperator`).click();
   await page.getByRole("option", { name: rule.operator, exact: true }).click();
   if (rule.value !== undefined) {
-    await dialog.locator(`#condition-0-${index}-conditionMatchValue-input`).fill(rule.value);
+    // The new rule is the last row. Its value slot is a searchable list where the property has values to
+    // pick from, otherwise a text or number box; both are named "<property> value".
+    const control = dialog.getByLabel(`${rule.property} value`, { exact: true }).last();
+    if ((await control.getAttribute("aria-haspopup")) === "listbox") {
+      await control.click();
+      await page.getByRole("textbox", { name: `Search ${rule.property} values` }).fill(rule.value);
+      // A listed value is found by its label; one the list lacks is offered as typed text.
+      await page
+        .getByRole("option", { name: rule.value, exact: true })
+        .or(page.getByRole("option", { name: `Use "${rule.value}"`, exact: true }))
+        .first()
+        .click();
+      await expect(control).toHaveText(rule.value);
+    } else {
+      await control.fill(rule.value);
+    }
   }
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();

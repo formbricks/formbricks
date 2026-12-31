@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { formatLocalDay, parseStoredDay } from "@/lib/utils/datetime";
 import { DatePicker } from "@/modules/ui/components/date-picker";
 import { Input } from "@/modules/ui/components/input";
-import { type TRuleValueControl, getRuleValueControl } from "../lib/rule-value-control";
+import { type TRuleValueControl, getRuleValueControl, typedValueLeads } from "../lib/rule-value-control";
 import type { TFilterProperty, TRuleOperator } from "../lib/types";
 import { FilterValuePicker } from "./filter-value-picker";
 
@@ -12,7 +12,7 @@ import { FilterValuePicker } from "./filter-value-picker";
  * The value slot of one Advanced filter rule, drawn for its property and operator: a pick-list where the
  * property has values to pick from (several at once for a list operator), a date picker for a date, a
  * number box for a number and a text box for the rest. `undefined` leaves the slot to the editor's own
- * combobox (a list operator's multi-pick over fixed options, typed text with seen values as suggestions);
+ * combobox (a list operator's multi-pick over fixed options);
  * `null` means the operator compares against nothing. `value` is the one value of a single-value rule;
  * `values` and `onValuesChange` are a list operator's. `control` overrides the control the property and
  * operator call for, for a caller without the editor's own combobox.
@@ -58,11 +58,20 @@ export const RuleValueInput = ({
       );
     case "picker":
       return property ? (
-        <FilterValuePicker id={id} property={property} value={value} onChange={onChange} invalid={invalid} />
+        <FilterValuePicker
+          key={property.id}
+          id={id}
+          property={property}
+          value={value}
+          onChange={onChange}
+          invalid={invalid}
+          typedLeads={typedValueLeads(operator)}
+        />
       ) : null;
     case "multiPicker":
       return property ? (
         <FilterValuePicker
+          key={property.id}
           id={id}
           property={property}
           multiple

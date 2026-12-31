@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getRuleValueControl } from "./rule-value-control";
+import { getRuleValueControl, typedValueLeads } from "./rule-value-control";
 import type { TFilterProperty } from "./types";
 
 const property = (overrides: Partial<TFilterProperty>): TFilterProperty => ({
@@ -84,8 +84,30 @@ describe("getRuleValueControl", () => {
     expect(getRuleValueControl(property({ valueType: "number" }), "equals")).toBe("number");
   });
 
-  test("keeps seen values as suggestions on a free string, and types text otherwise", () => {
-    expect(getRuleValueControl(property({ suggestions: ["a"] }), "contains")).toBe("editor");
+  test("types text for a free string without values to pick from", () => {
     expect(getRuleValueControl(property({}), "contains")).toBe("text");
+  });
+
+  test("a free string that suggests on text rules picks from its looked-up values on every operator", () => {
+    const suggesting = property({ loadOptions, suggestOnTextRules: true });
+    for (const operator of ["contains", "doesNotContain", "startsWith", "endsWith"] as const) {
+      expect(getRuleValueControl(suggesting, operator)).toBe("picker");
+    }
+    expect(getRuleValueControl(property({ loadOptions }), "contains")).toBe("text");
+    expect(getRuleValueControl(property({ suggestOnTextRules: true }), "contains")).toBe("text");
+  });
+});
+
+describe("typedValueLeads", () => {
+  test("puts typed text first on partial-match rules, where it is the value", () => {
+    for (const operator of ["contains", "doesNotContain", "startsWith", "endsWith"] as const) {
+      expect(typedValueLeads(operator)).toBe(true);
+    }
+  });
+
+  test("keeps the closest listed value first on exact rules and before an operator is chosen", () => {
+    expect(typedValueLeads("equals")).toBe(false);
+    expect(typedValueLeads("notEquals")).toBe(false);
+    expect(typedValueLeads("")).toBe(false);
   });
 });

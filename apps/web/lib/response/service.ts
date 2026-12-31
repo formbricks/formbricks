@@ -9,7 +9,6 @@ export {
   getResponse,
   getResponseWithQuotas,
   getResponseSnapshotForPipeline,
-  getResponseFilteringValues,
   getResponses,
   getResponsesByWorkspaceId,
   getResponseCountBySurveyId,

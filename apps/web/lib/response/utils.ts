@@ -2,25 +2,19 @@ import { normalizeLanguageCode } from "@formbricks/i18n-utils/canonical";
 import { labelEmbeddedFields } from "@formbricks/types/embedded-data-label";
 import {
   RESERVED_FIELD_CATALOG,
-  type TEmbeddedValueResponse,
   type TReservedFieldCatalogEntry,
   dropShadowedReservedEntries,
   getComputedEmbeddedFields,
   getIngestedEmbeddedFields,
-  getIngestedStorageKeys,
   getSurveyEmbeddedFields,
   listShadowingNames,
   projectReservedValues,
 } from "@formbricks/types/embedded-data-resolver";
 import {
   MAX_RESPONSE_TTC,
-  TResponse,
   TResponseDataValue,
-  TResponseHiddenFieldsFilter,
   TResponseTtc,
   TResponseWithQuotas,
-  TSurveyContactAttributes,
-  TSurveyMetaFieldFilter,
 } from "@formbricks/types/responses";
 import { formatFieldNameToTitleCase } from "@formbricks/types/safe-identifier";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
@@ -42,7 +36,6 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLanguageCode, getLocalizedValue } from "@/lib/i18n/utils";
 import { replaceHeadlineRecall } from "@/lib/utils/recall";
-import { displayEmbeddedValue } from "@/modules/embedded-data/lib/value-display";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { processResponseData } from "../responses";
 import { getTodaysDateTimeFormatted } from "../time";
@@ -258,19 +251,6 @@ export const getReservedFilterEntries = (survey: TSurvey): TReservedFieldCatalog
   );
 
 /**
- * Upper bound on distinct dropdown options collected per field. Free-text fields like `url` or
- * `pageReferrer` are unbounded in practice, and the whole record ships to the client when the
- * filter opens; past this many options a dropdown is no better than the free-text input anyway.
- */
-export const MAX_FILTER_VALUE_OPTIONS = 50;
-
-const addBoundedValue = (values: Record<string, Set<string>>, key: string, value: string): void => {
-  values[key] ??= new Set();
-  if (values[key].size >= MAX_FILTER_VALUE_OPTIONS) return;
-  values[key].add(value);
-};
-
-/**
  * Reserved filter entries the filter offers as typed text and "is set" only, with no list of observed
  * values: the survey invite's ID (ADR 0079) is different on every response, so its options would be fifty
  * random IDs, and "has an invite ID" is what the filter is for. It is also the one string entry that is
@@ -283,49 +263,6 @@ export const getReservedFilterValueEntries = (survey: TSurvey): TReservedFieldCa
   getReservedFilterEntries(survey).filter(
     (entry) => entry.dataType === "string" && !RESERVED_FILTER_ENTRIES_WITHOUT_OBSERVED_VALUES.has(entry.name)
   );
-
-/**
- * Observed values for the string-typed reserved filter fields, through the shared projection — so
- * `redactQuery` entries (url, pageReferrer) never leak query strings into the filter dropdown.
- * Number-typed entries are skipped: they get a numeric input, not an options list.
- */
-export const getResponseReservedFilterValues = (
-  survey: TSurvey,
-  responses: TEmbeddedValueResponse[]
-): TSurveyMetaFieldFilter => {
-  const entries = getReservedFilterValueEntries(survey);
-  const values: Record<string, Set<string>> = {};
-
-  responses.forEach((response) => {
-    const projected = projectReservedValues(entries, response);
-    entries.forEach((entry) => {
-      const value = projected[entry.name];
-      if (typeof value !== "string" || value.length === 0) return;
-      addBoundedValue(values, entry.name, value);
-    });
-  });
-
-  return Object.fromEntries(Object.entries(values).map(([name, set]) => [name, Array.from(set)]));
-};
-
-/** Observed values for string-typed computed embedded fields, keyed by storageKey (ENG-1848). */
-export const getResponseVariableFilterValues = (
-  survey: TSurvey,
-  responses: Pick<TResponse, "variables">[]
-): TSurveyMetaFieldFilter => {
-  const stringFields = getComputedEmbeddedFields(survey).filter(({ field }) => field.dataType === "string");
-  const values: Record<string, Set<string>> = {};
-
-  responses.forEach((response) => {
-    stringFields.forEach(({ link }) => {
-      const value = response.variables?.[link.storageKey];
-      if (typeof value !== "string" || value.length === 0) return;
-      addBoundedValue(values, link.storageKey, value);
-    });
-  });
-
-  return Object.fromEntries(Object.entries(values).map(([key, set]) => [key, Array.from(set)]));
-};
 
 /**
  * The export's element column headers, one row per element — two for the types that add an Option ID. A form
@@ -599,106 +536,6 @@ export const getResponsesJson = (
   });
 
   return jsonData;
-};
-
-export const getResponseContactAttributes = (
-  responses: Pick<TResponse, "contactAttributes" | "data" | "meta">[]
-): TSurveyContactAttributes => {
-  const attributes: TSurveyContactAttributes = {};
-
-  responses.forEach((response) => {
-    Object.keys(response.contactAttributes ?? {}).forEach((key) => {
-      if (response.contactAttributes && attributes[key]) {
-        attributes[key].push(response.contactAttributes[key]);
-      } else if (response.contactAttributes) {
-        attributes[key] = [response.contactAttributes[key]];
-      }
-    });
-  });
-
-  Object.keys(attributes).forEach((key) => {
-    attributes[key] = Array.from(new Set(attributes[key]));
-  });
-
-  return attributes;
-};
-
-export const getResponseMeta = (
-  responses: Pick<TResponse, "contactAttributes" | "data" | "meta">[]
-): TSurveyMetaFieldFilter => {
-  const meta: { [key: string]: Set<string> } = {};
-
-  responses.forEach((response) => {
-    Object.entries(response.meta).forEach(([key, value]) => {
-      // Handling nested objects (like userAgent)
-      if (key === "url") {
-        if (!meta[key]) {
-          meta[key] = new Set();
-        }
-        return;
-      }
-      if (typeof value === "object" && value !== null) {
-        Object.entries(value).forEach(([nestedKey, nestedValue]) => {
-          if (typeof nestedValue === "string" && nestedValue) {
-            if (!meta[nestedKey]) {
-              meta[nestedKey] = new Set();
-            }
-            meta[nestedKey].add(nestedValue);
-          }
-        });
-      } else if (typeof value === "string" && value) {
-        if (!meta[key]) {
-          meta[key] = new Set();
-        }
-        meta[key].add(value);
-      }
-    });
-  });
-
-  // Convert Set to Array
-  const result = Object.fromEntries(
-    Object.entries(meta).map(([key, valueSet]) => [key, Array.from(valueSet)])
-  );
-
-  return result;
-};
-
-export const getResponseHiddenFields = (
-  survey: TSurvey,
-  responses: { data: Record<string, unknown> }[]
-): TResponseHiddenFieldsFilter => {
-  const hiddenFields: { [key: string]: Set<string> } = {};
-
-  const surveyHiddenFields = getIngestedStorageKeys(survey);
-  const hasHiddenFields = surveyHiddenFields.length > 0;
-
-  if (hasHiddenFields) {
-    // adding hidden fields to meta
-    surveyHiddenFields.forEach((fieldId) => {
-      hiddenFields[fieldId] = new Set();
-    });
-
-    responses.forEach((response) => {
-      // Handling data fields(Hidden fields)
-      surveyHiddenFields.forEach((fieldId) => {
-        // Same widening as the three analysis surfaces (ENG-3266): a `number` field stores a JSON
-        // number, so the old `typeof === "string"` gate offered no values at all for one, leaving
-        // it filterable in name only. `boolean` never reaches here — `surveys.ts` hardcodes its
-        // two options — but it costs nothing to read the same way.
-        const hiddenFieldValue = displayEmbeddedValue(response.data[fieldId]);
-        if (hiddenFieldValue) {
-          hiddenFields[fieldId].add(hiddenFieldValue);
-        }
-      });
-    });
-  }
-
-  // Convert Set to Array
-  const result = Object.fromEntries(
-    Object.entries(hiddenFields).map(([key, valueSet]) => [key, Array.from(valueSet)])
-  );
-
-  return result;
 };
 
 /**

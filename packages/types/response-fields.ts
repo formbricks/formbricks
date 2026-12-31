@@ -182,18 +182,6 @@ export const ZResponseContactAttributes = z.record(z.string(), z.string()).nulla
 
 export type TResponseContactAttributes = z.infer<typeof ZResponseContactAttributes>;
 
-export const ZSurveyContactAttributes = z.record(z.string(), z.array(z.string()));
-
-export type TSurveyContactAttributes = z.infer<typeof ZSurveyContactAttributes>;
-
-export const ZSurveyMetaFieldFilter = z.record(z.string(), z.array(z.string()));
-
-export type TSurveyMetaFieldFilter = z.infer<typeof ZSurveyMetaFieldFilter>;
-
-export const ZResponseHiddenFieldsFilter = z.record(z.string(), z.array(z.string()));
-
-export type TResponseHiddenFieldsFilter = z.infer<typeof ZResponseHiddenFieldsFilter>;
-
 export const ZResponseContact = z.object({
   id: ZId,
   userId: z.string().optional(),

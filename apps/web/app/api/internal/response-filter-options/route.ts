@@ -3,7 +3,7 @@ import { getResponseFilterOptionsOperation } from "./lib/operations";
 import { ZResponseFilterOptionsQuery } from "./schemas";
 
 /**
- * `GET /api/internal/response-filter-options?surveyId=`: the tags, quotas and observed response values the
+ * `GET /api/internal/response-filter-options?surveyId=`: the tags, quotas, distributions and attribute keys the
  * survey's Responses / Summary filter offers. Internal and session-only.
  */
 export const GET = withV3ApiWrapper({

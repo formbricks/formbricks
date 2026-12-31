@@ -21,10 +21,7 @@ export const genOptions = (
   generateElementAndFilterOptions({
     survey: asRead(survey),
     environmentTags: undefined,
-    attributes: {},
-    reservedValues: {},
-    hiddenFields: {},
-    variableValues: {},
+    attributeKeys: [],
     quotas: [],
     t,
     ...extra,

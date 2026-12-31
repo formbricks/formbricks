@@ -46,5 +46,10 @@ export type ElementFilterOptions = {
   filterComboBoxOptions: (string | TI18nString)[];
   /** For Embedded Data / reserved fields: drives the operator set and the value input type. */
   fieldDataType?: TEmbeddedDataType;
+  /**
+   * The property's values are the ones its responses hold, loaded one search at a time when the property
+   * is opened (`/api/internal/surveys/{surveyId}/responses/filter-values`, ENG-6706), not listed in `filterComboBoxOptions`.
+   */
+  listsSeenValues?: boolean;
   id: string;
 };

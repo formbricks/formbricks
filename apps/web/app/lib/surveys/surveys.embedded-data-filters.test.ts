@@ -147,10 +147,7 @@ describe("surveys", () => {
       const { elementFilterOptions } = generateElementAndFilterOptions({
         survey: typedSurvey,
         environmentTags: undefined,
-        attributes: {},
-        reservedValues: {},
-        hiddenFields: {},
-        variableValues: {},
+        attributeKeys: [],
         quotas: [],
         t,
       });

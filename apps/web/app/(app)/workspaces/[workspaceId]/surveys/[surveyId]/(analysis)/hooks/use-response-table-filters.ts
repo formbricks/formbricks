@@ -12,7 +12,10 @@ import type {
   FilterValue,
   SelectedFilterValue,
 } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/response-filter-context";
-import { getResponseFilterOptions } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/lib/api-client";
+import {
+  getResponseFilterOptions,
+  getResponseFilterValues,
+} from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/lib/api-client";
 import { generateElementAndFilterOptions, getFormattedFilters } from "@/app/lib/surveys/surveys";
 import { getReportingTimeZone } from "@/lib/date-ranges";
 import { surveyAnalysisKeys } from "@/modules/analysis/lib/query";
@@ -20,6 +23,7 @@ import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/us
 import { STRING_RULE_OPERATORS } from "@/modules/ui/components/table-toolbar/lib/operators";
 import type { TFilterProperty } from "@/modules/ui/components/table-toolbar/lib/types";
 import {
+  type TSeenValuesSource,
   applicableResponseFilters,
   buildResponseFilterModel,
   filterValueToTableFilter,
@@ -75,8 +79,9 @@ export const useResponseTableFilters = (survey: TSurvey) => {
   const { organization } = useOrganization();
   const timeZone = getReportingTimeZone(organization?.displayTimeZone);
 
-  // The filter data reads every response of the survey for its observed values, so it is fetched only
-  // once the filter is opened, or when the URL already names a property that needs it.
+  // The filter data reads the attribute keys the survey's responses hold, so it is fetched only once the
+  // filter is opened, or when the URL already names a property that needs it. A property's values load
+  // only when that property is opened (`seenValues`).
   const searchParams = useSearchParams();
   const needsFilterData = urlNeedsFilterData(new URLSearchParams(searchParams?.toString() ?? ""));
   const [isFilterDataRequested, setIsFilterDataRequested] = useState(false);
@@ -95,15 +100,26 @@ export const useResponseTableFilters = (survey: TSurvey) => {
 
   // `survey` is a fresh object after every route refresh; its id and edit time say when it changed.
   const surveyKey = `${survey.id}:${String(survey.updatedAt)}`;
+  const seenValues = useMemo<TSeenValuesSource>(
+    () => ({
+      load: async (property, search, signal) => {
+        const { values, hasMore } = await getResponseFilterValues(
+          survey.id,
+          { property, search },
+          { signal }
+        );
+        return { options: values.map((value) => ({ value, label: value })), hasMore };
+      },
+      queryKey: (property, search) => surveyAnalysisKeys.filterValues(survey.id, property, search),
+    }),
+    [survey.id]
+  );
   const model = useMemo(() => {
     const data = filterData.data;
     const { elementOptions, elementFilterOptions } = generateElementAndFilterOptions({
       survey,
       environmentTags: data?.tags ?? [],
-      attributes: data?.attributes ?? {},
-      reservedValues: data?.reservedValues ?? {},
-      hiddenFields: data?.hiddenFields ?? {},
-      variableValues: data?.variableValues ?? {},
+      attributeKeys: data?.attributeKeys ?? [],
       quotas: data?.quotas ?? [],
       t,
     });
@@ -113,10 +129,11 @@ export const useResponseTableFilters = (survey: TSurvey) => {
       elementFilterOptions,
       tagNames: (data?.tags ?? []).map((tag) => tag.name),
       distributions: data?.distributions ?? [],
+      seenValues,
       t,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `surveyKey` stands in for `survey`
-  }, [surveyKey, filterData.data, t]);
+  }, [surveyKey, filterData.data, seenValues, t]);
 
   const properties = filterData.data
     ? model.properties

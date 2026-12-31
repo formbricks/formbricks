@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CheckIcon, ChevronDownIcon, CornerDownLeftIcon, SearchIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import {
@@ -17,9 +17,28 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components
 import { isUnavailableValue, useAvailableValues } from "../hooks/use-available-values";
 import { useLabelledProperty } from "../hooks/use-value-labels";
 import { getFilterValuesQuery } from "../lib/filter-values-query";
+import {
+  type TMovedHighlight,
+  type TTypedItem,
+  createMoveGate,
+  enterTakesTyped,
+  highlightableItems,
+  highlightedItem,
+  isFreshList,
+  movesHighlight,
+  optionItemValue,
+  pickerRows,
+} from "../lib/picker-highlight";
 import type { TFilterOption, TFilterProperty } from "../lib/types";
 
 const SEARCH_DEBOUNCE_MS = 250;
+
+/**
+ * cmdk's value while nothing is highlighted. An empty value makes cmdk pick the first row itself, which the
+ * picker would not see (`onValueChange` reports it, but the prop does not change, so cmdk never resyncs) and
+ * Enter would take; a value that matches no row keeps it from picking one.
+ */
+const NO_HIGHLIGHT = "none:";
 
 /** The values picked so far, as a list whether one or several may be picked. */
 const selectedValues = (selection: TPickOne | TPickSeveral): readonly string[] =>
@@ -55,18 +74,6 @@ const listedOptions = (
   return (property.options ?? []).filter((option) => option.label.toLowerCase().includes(lowered));
 };
 
-/** The listed values, after every picked one the search did not return, so each can still be unticked. */
-const withPickedFirst = (
-  picked: readonly string[],
-  listed: readonly TFilterOption[],
-  labelOf: (value: string) => string
-): TFilterOption[] => [
-  ...picked
-    .filter((value) => !listed.some((option) => option.value === value))
-    .map((value) => ({ value, label: labelOf(value) })),
-  ...listed,
-];
-
 /**
  * Whether what is typed can be taken as a value of its own: the property takes free values (not an enum),
  * it is a number where a number is due, and the list does not already hold it.
@@ -94,6 +101,31 @@ type TPickSeveral = {
 };
 
 /**
+ * The highlighted item, moved by a keystroke as `highlightedItem` says and by the arrow keys and pointer.
+ * cmdk's own automatic picks are ignored: only a change a key (`onUserMove`) or the pointer
+ * (`onPointerMoveStart`, before the row's handler, to `onPointerMoveEnd`, after it) let through is recorded.
+ */
+const useHighlightedItem = (
+  needle: string,
+  typed: TTypedItem,
+  exact: string | undefined,
+  options: readonly string[],
+  rendered: readonly string[]
+) => {
+  const [moved, setMoved] = useState<TMovedHighlight>({ value: "", needle: "" });
+  const gate = useMemo(() => createMoveGate(), []);
+  return {
+    value: highlightedItem({ moved, needle, typed, exact, options, rendered }),
+    onChange: (next: string) => {
+      if (gate.take()) setMoved({ value: next, needle });
+    },
+    onUserMove: gate.open,
+    onPointerMoveStart: gate.hold,
+    onPointerMoveEnd: gate.release,
+  };
+};
+
+/**
  * The value of an Advanced filter rule, picked from the property's values: its fixed `options`, or the
  * values `loadOptions` looks up one search at a time. A property whose values are free (a string or a
  * number) also takes what is typed, offered as the list's first row; an enum takes only a listed value.
@@ -105,12 +137,15 @@ export const FilterValuePicker = ({
   id,
   property,
   invalid = false,
+  typedLeads = false,
   ...selection
 }: Readonly<
   {
     id: string;
     property: TFilterProperty;
     invalid?: boolean;
+    /** Highlight "Use <typed>" first while it is offered, so Enter takes the text typed. */
+    typedLeads?: boolean;
   } & (TPickOne | TPickSeveral)
 >) => {
   const { t } = useTranslation();
@@ -144,9 +179,36 @@ export const FilterValuePicker = ({
   const lookedUp = useLabelledProperty(property, selected).valueLabels;
   const labelOf = (value: string) =>
     labelFor(value, { fixed: staticOptions, picked: pickedLabels, listed, lookedUp });
-  const shown = selection.multiple ? withPickedFirst(selected, listed, labelOf) : listed;
+  const { shown, candidates, exact } = pickerRows({
+    listed,
+    needle,
+    selected,
+    multiple: Boolean(selection.multiple),
+    labelOf,
+    isUnavailable: (value) => isUnavailableValue(available, value, selected),
+    fresh: isFreshList({
+      loads: Boolean(loadOptions),
+      needle,
+      searched: debouncedSearch,
+      previousShown: loaded.isPlaceholderData,
+    }),
+  });
   const typedIsNew = isNewTypedValue(property, needle, shown);
+  const typedItemValue = `typed:${needle}`;
   const isLoading = Boolean(loadOptions) && loaded.isLoading;
+  const rendered = highlightableItems({
+    loading: isLoading,
+    typed: typedIsNew ? typedItemValue : undefined,
+    shown,
+    isUnavailable: (value) => isUnavailableValue(available, value, selected),
+  });
+  const highlight = useHighlightedItem(
+    needle,
+    { item: typedItemValue, leads: typedLeads, offered: typedIsNew },
+    exact,
+    candidates,
+    rendered
+  );
   const isSearching = Boolean(loadOptions) && (loaded.isFetching || needle !== debouncedSearch);
   const selectedLabel = selected.map(labelOf).join(", ");
 
@@ -201,7 +263,14 @@ export const FilterValuePicker = ({
           event.preventDefault();
           searchRef.current?.focus();
         }}>
-        <Command shouldFilter={false} loop>
+        <Command
+          shouldFilter={false}
+          loop
+          value={highlight.value || NO_HIGHLIGHT}
+          onValueChange={highlight.onChange}
+          onKeyDown={(event) => {
+            if (movesHighlight(event.key, event.ctrlKey)) highlight.onUserMove();
+          }}>
           <div className="flex items-center gap-2 border-b border-slate-100 px-3">
             {isSearching && !isLoading ? (
               <LoadingSpinner className="size-3.5 shrink-0" />
@@ -217,7 +286,19 @@ export const FilterValuePicker = ({
                 // Enter confirms an IME candidate while composing; the text is not the value yet.
                 if (event.nativeEvent.isComposing) return;
                 // Enter with nothing highlighted takes what was typed, for a property that accepts it.
-                if (event.key === "Enter" && typedIsNew && shown.length === 0) {
+                if (
+                  event.key === "Enter" &&
+                  enterTakesTyped({
+                    typedIsNew,
+                    typedLeads,
+                    typedAccepted:
+                      isNewTypedValue(property, needle, []) &&
+                      !isUnavailableValue(available, needle, selected),
+                    needle,
+                    highlighted: highlight.value,
+                    shownCount: shown.length,
+                  })
+                ) {
                   event.preventDefault();
                   pick(needle);
                 }
@@ -229,6 +310,8 @@ export const FilterValuePicker = ({
           </div>
           <CommandList
             id={listboxId}
+            onPointerMoveCapture={highlight.onPointerMoveStart}
+            onPointerMove={highlight.onPointerMoveEnd}
             className="max-h-64 overflow-y-auto overscroll-contain rounded-none border-0 bg-transparent p-1 shadow-none">
             {isLoading && (
               <div className="flex justify-center py-6">
@@ -250,7 +333,7 @@ export const FilterValuePicker = ({
             {!isLoading && (typedIsNew || shown.length > 0) && (
               <CommandGroup className="overflow-visible">
                 {typedIsNew && (
-                  <CommandItem value={`typed:${needle}`} onSelect={() => pick(needle)} className="gap-2">
+                  <CommandItem value={typedItemValue} onSelect={() => pick(needle)} className="gap-2">
                     <CornerDownLeftIcon className="size-3.5 shrink-0 text-slate-400" />
                     <span className="min-w-0 wrap-anywhere">
                       {t("common.table_toolbar.use_typed_value", { value: needle })}
@@ -262,7 +345,7 @@ export const FilterValuePicker = ({
                   return (
                     <CommandItem
                       key={option.value}
-                      value={`option:${option.value}`}
+                      value={optionItemValue(option.value)}
                       disabled={isUnavailableValue(available, option.value, selected)}
                       onSelect={() => pick(option.value, option.label)}
                       className="gap-2">

@@ -84,11 +84,7 @@ describe("surveys", () => {
         status: "draft",
       } as unknown as TSurvey;
 
-      const attributes = {
-        role: ["admin", "user"],
-      };
-
-      const result = genOptions(survey, { attributes });
+      const result = genOptions(survey, { attributeKeys: ["role"] });
 
       const attributesHeader = result.elementOptions.find((opt) => opt.header === OptionsType.ATTRIBUTES);
       expect(attributesHeader).toBeDefined();
@@ -122,11 +118,15 @@ describe("surveys", () => {
         expect(ids).not.toContain(excluded);
       }
 
-      // Observed values feed the combobox when provided.
-      const withValues = genOptions(survey, { reservedValues: { utmSource: ["newsletter", "ads"] } });
-      const utmSource = withValues.elementFilterOptions.find((o) => o.id === "utmSource");
-      expect(utmSource?.filterComboBoxOptions).toEqual(["newsletter", "ads"]);
+      // Seen values load per property when it is opened (ENG-6706), never with the options.
+      const utmSource = result.elementFilterOptions.find((o) => o.id === "utmSource");
+      expect(utmSource?.filterComboBoxOptions).toEqual([]);
+      expect(utmSource?.listsSeenValues).toBe(true);
       expect(utmSource?.fieldDataType).toBe("string");
+      // A number entry takes a typed value, and the invite ID is typed text with no list (ADR 0079).
+      expect(result.elementFilterOptions.find((o) => o.id === "durationSeconds")?.listsSeenValues).toBe(
+        false
+      );
     });
 
     test("labels every meta option through `t()`, the filter-only durationSeconds included", () => {
@@ -195,11 +195,10 @@ describe("surveys", () => {
       expect(bareHeader?.option.length).toBe(1);
       expect(bareHeader?.option[0].label).toBe("segment");
 
-      const result = genOptions(survey, { hiddenFields: { segment: ["free", "paid"] } });
-      const segment = result.elementFilterOptions.find(
-        (o) => o.type === "Hidden Fields" && o.id === "segment"
-      );
-      expect(segment?.filterComboBoxOptions).toEqual(["free", "paid"]);
+      const segment = bare.elementFilterOptions.find((o) => o.type === "Hidden Fields" && o.id === "segment");
+      // A text field lists the values its responses hold, loaded when it is opened (ENG-6706).
+      expect(segment?.filterComboBoxOptions).toEqual([]);
+      expect(segment?.listsSeenValues).toBe(true);
       expect(segment?.filterOptions).toContain("Contains");
       expect(segment?.filterOptions).toContain("Is set");
     });
@@ -262,10 +261,7 @@ describe("surveys", () => {
       const result = generateElementAndFilterOptions({
         survey,
         environmentTags: undefined,
-        attributes: {},
-        reservedValues: {},
-        hiddenFields: {},
-        variableValues: {},
+        attributeKeys: [],
         quotas: [],
         t,
       });

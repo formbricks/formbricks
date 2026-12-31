@@ -15,7 +15,7 @@ export type TSurveyResponseScope = {
 
 /**
  * Authorize a session user to read one survey's responses (`survey.response_read`), for the internal
- * route the survey's Responses and Summary filter calls.
+ * routes behind the survey's Responses and Summary filter (its options and per-property values).
  *
  * The response permission is checked first, on the id alone, as the server action this route replaces did:
  * the resolver denies an unknown id too, so a missing survey, a restricted one (ENG-3282) and one in a

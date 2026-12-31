@@ -1,22 +1,23 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { authorizeSurveyResponseAccess } from "@/app/api/internal/lib/survey-response-access";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { successResponse } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
-import { getResponseFilteringValues } from "@/lib/response/service";
+import { getResponseContactAttributeKeys } from "@/lib/response/filter-values";
 import { getTagsByWorkspaceId } from "@/lib/tag/service";
 import { getSurveyDistributionOptions } from "@/modules/distributions/lib/response-distribution";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
 import { getOrganizationBilling } from "@/modules/survey/lib/survey";
 import { serializeResponseFilterOptions } from "../serializers";
-import { authorizeSurveyResponseAccess } from "./access";
 
 /**
  * `GET /api/internal/response-filter-options?surveyId=`: what the survey's Responses / Summary filter can
- * offer. It reads every response of the survey for the values they hold, so the page asks only once the
- * filter is opened. `survey.response_read` on the survey, as the server action it replaces checked.
+ * offer: tags, quotas, distributions and the contact attribute keys the survey's responses hold. The page
+ * asks only once the filter is opened. A property's values are read when that property is opened
+ * (`/api/internal/surveys/{surveyId}/responses/filter-values`). `survey.response_read` on the survey, as the server action it replaces checked.
  */
 export async function getResponseFilterOptionsOperation({
   authentication,
@@ -42,9 +43,9 @@ export async function getResponseFilterOptionsOperation({
     if (!organizationBilling) throw new ResourceNotFoundError("Organization", scope.organizationId);
 
     const isQuotasAllowed = await getIsQuotasEnabled(scope.organizationId);
-    const [tags, values, quotas, distributions] = await Promise.all([
+    const [tags, attributeKeys, quotas, distributions] = await Promise.all([
       getTagsByWorkspaceId(scope.workspaceId),
-      getResponseFilteringValues(surveyId),
+      getResponseContactAttributeKeys(scope.survey.id),
       isQuotasAllowed ? getQuotas(surveyId) : [],
       getSurveyDistributionOptions(surveyId),
     ]);
@@ -52,10 +53,7 @@ export async function getResponseFilterOptionsOperation({
     return successResponse(
       serializeResponseFilterOptions({
         tags,
-        attributes: values.contactAttributes,
-        hiddenFields: values.hiddenFields,
-        reservedValues: values.reservedValues,
-        variableValues: values.variableValues,
+        attributeKeys,
         quotas,
         distributions,
       }),

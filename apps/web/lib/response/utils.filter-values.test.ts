@@ -1,16 +1,9 @@
 import { asRead, ingestedRow } from "./__mocks__/utils-fixtures";
 import { describe, expect, test } from "vitest";
-import { type TEmbeddedValueResponse } from "@formbricks/types/embedded-data-resolver";
 import { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
-import {
-  addContactAttributeKeys,
-  extractSurveyDetails,
-  getResponseReservedFilterValues,
-  getResponseVariableFilterValues,
-  getResponsesFileName,
-} from "./utils";
+import { addContactAttributeKeys, extractSurveyDetails, getResponsesFileName } from "./utils";
 
 /** The contact attribute keys of `responses`, the way the export gathers them across its batches. */
 const attributeKeysOf = (responses: readonly { contactAttributes?: unknown }[]): string[] => {
@@ -23,83 +16,6 @@ const attributeKeysOf = (responses: readonly { contactAttributes?: unknown }[]):
 };
 
 describe("Response Utils", () => {
-  describe("filter value helpers (ENG-1848)", () => {
-    const valueSurvey = asRead({
-      id: "s5",
-      name: "FilterValuesSurvey",
-      blocks: [],
-      questions: [],
-      type: "link",
-      hiddenFields: { enabled: true, fieldIds: [] },
-      variables: [
-        { id: "var_plan", name: "plan_name", type: "text" as const, value: "" },
-        { id: "var_score", name: "score", type: "number" as const, value: 0 },
-      ],
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      workspaceId: "e5",
-      createdBy: "u5",
-      status: "inProgress",
-    });
-
-    const mkResponse = (over: Record<string, unknown>): TEmbeddedValueResponse => ({
-      id: "r1",
-      surveyId: "s5",
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      finished: true,
-      language: null,
-      data: {},
-      variables: {},
-      ttc: {},
-      meta: {},
-      ...over,
-    });
-
-    test("reserved values: distinct strings by catalog name, projected (url query-stripped), numbers skipped", () => {
-      const values = getResponseReservedFilterValues(valueSurvey, [
-        mkResponse({ meta: { utmSource: "newsletter", url: "https://x.test/p?email=leak@x.test" } }),
-        mkResponse({ meta: { utmSource: "newsletter", screenWidth: 1280 } }),
-        mkResponse({ meta: { utmSource: "ads" } }),
-      ]);
-
-      expect(values.utmSource).toEqual(["newsletter", "ads"]);
-      // The dropdown gets the projected value, so the query string never leaks into filter options.
-      expect(values.url).toEqual(["https://x.test/p"]);
-      // Number-typed entries get a numeric input, not an options list.
-      expect(values.screenWidth).toBeUndefined();
-    });
-
-    test("reserved values respect the per-survey gates", () => {
-      const anonymized = { ...valueSurvey, isAnonymizeResponsesEnabled: true } as TSurvey;
-      const values = getResponseReservedFilterValues(anonymized, [
-        mkResponse({ meta: { country: "DE", utmSource: "ads" } }),
-      ]);
-      expect(values.country).toBeUndefined();
-      expect(values.utmSource).toEqual(["ads"]);
-    });
-
-    test("high-cardinality fields are capped instead of shipping every distinct value", () => {
-      const responses = Array.from({ length: 60 }, (_, i) =>
-        mkResponse({ meta: { pagePath: `/product/${i}` } })
-      );
-      const values = getResponseReservedFilterValues(valueSurvey, responses);
-      expect(values.pagePath).toHaveLength(50);
-    });
-
-    test("variable values: distinct strings keyed by storageKey, non-string fields and empties skipped", () => {
-      const values = getResponseVariableFilterValues(valueSurvey, [
-        mkResponse({ variables: { var_plan: "gold", var_score: 5 } }),
-        mkResponse({ variables: { var_plan: "gold" } }),
-        mkResponse({ variables: { var_plan: "" } }),
-        mkResponse({ variables: { var_plan: "silver" } }),
-      ]);
-
-      expect(values.var_plan).toEqual(["gold", "silver"]);
-      expect(values.var_score).toBeUndefined();
-    });
-  });
-
   describe("getResponsesFileName", () => {
     test("should generate correct filename", () => {
       const surveyName = "Test Survey";
