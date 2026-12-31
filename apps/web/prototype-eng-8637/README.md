@@ -47,3 +47,21 @@ See the resolution comment on ENG-8637. Short form:
   404 instead of 405 for an unsupported method, and a duplicated `session_data` deletion cookie on sign-out.
 - Native Fastify handlers diverge on five cases and drop what the wrapper owns. Not worth it.
 - The client IP and the request id come from `proxy.ts` today. No candidate has them without the front door.
+
+## ENG-8699: stress checks on Hono and Fastify
+
+Web handlers only (`Request` in, `Response` out), the same on both. Evidence in `evidence/stress/` and `evidence/scale/`.
+
+| Check | Run |
+|---|---|
+| Upload soak | start `stress/<hono\|fastify>-server.ts` (`PORT=… node --import tsx …`), then `node --import tsx stress/soak.ts <base> <label>` |
+| Long streams | same server, `node --import tsx stress/streams.ts <base> <label>`; `node stress/repro-442.mjs` is the upstream repro |
+| Graceful shutdown | `REDIS_URL=… node --import tsx stress/shutdown.ts <hono\|fastify>` (starts the server, a BullMQ worker and a child itself) |
+| 590 registrations, stand-ins | `node scale/gen.mjs`, then `node --import tsx scale/run.ts <hono\|fastify> <plain\|otel\|sentry>` |
+| `tsc` on the route table | `tsc -p scale/tsconfig.<hono-routes\|hono-chained\|fastify-routes>.json --extendedDiagnostics` |
+| All real route files | `vite build --config prototype-eng-8637/scale/vite.real.config.mts` (from `apps/web`), then `node dist-real/real-<fw>.mjs` with `stack-env.sh` |
+| Better Auth mount | `vite build --config prototype-eng-8637/vite.config.mts`, start `dist/<fw>.mjs`, `node --import tsx stress/auth-mount.ts <base> <ip>` |
+
+The Fastify bridge (`fastify/web-bridge.ts`) changed twice here: the abort signal now comes from the
+response side, and an unread request body is drained after an early answer. `PROTO_BRIDGE_SIGNAL=request`
+and `PROTO_BRIDGE_DRAIN=0` give the earlier behaviour back.

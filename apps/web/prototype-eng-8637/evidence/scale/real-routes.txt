@@ -1,0 +1,17 @@
+# all real route files mounted (vite SSR bundle, 4 s build, 20 MB; @cubejs-client/core and jsonwebtoken had to be inlined). wallMs = spawn to READY
+READY hono-real files=392 registrations=584 importMs=1379 registerMs=0.8 readyMs=1382 rssMB=541 wallMs=1470
+READY hono-real files=392 registrations=584 importMs=1397 registerMs=0.7 readyMs=1399 rssMB=541 wallMs=1531
+READY hono-real files=392 registrations=584 importMs=1396 registerMs=0.6 readyMs=1398 rssMB=542 wallMs=1517
+   GET /api/v3/surveys/clx -> 401
+   GET /api/internal/languages?workspaceId=clseedworkspace000000000 -> 401
+   GET /api/v2/health -> 200
+   GET /api/v3/nope -> 404
+   rss after requests: 621MB
+READY fastify-real files=392 registrations=584 importMs=1425 registerMs=138.1 readyMs=1563 rssMB=597 wallMs=1664
+READY fastify-real files=392 registrations=584 importMs=1408 registerMs=118.8 readyMs=1526 rssMB=603 wallMs=1661
+READY fastify-real files=392 registrations=584 importMs=1490 registerMs=124.9 readyMs=1615 rssMB=600 wallMs=1730
+   GET /api/v3/surveys/clx -> 401
+   GET /api/internal/languages?workspaceId=clseedworkspace000000000 -> 401
+   GET /api/v2/health -> 200
+   GET /api/v3/nope -> 404
+   rss after requests: 615MB

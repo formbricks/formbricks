@@ -1,0 +1,1 @@
+{ "compilerOptions": { "strict": true, "noEmit": true, "skipLibCheck": true, "target": "es2022", "module": "esnext", "moduleResolution": "bundler", "types": ["node"] }, "files": ["generated/hono-routes.ts"] }

@@ -1,0 +1,20 @@
+[Sentry] hono is not instrumented. This is likely because you required/imported hono before calling `Sentry.init()`.
+# scale: hono, sentry
+GET /api/v3/surveys/clsurvey123 -> 200
+    transaction "GET /api/v3/surveys/clsurvey123" source=url
+PATCH /api/v3/surveys/clsurvey123 -> 200
+    transaction "PATCH /api/v3/surveys/clsurvey123" source=url
+GET /storage/clws1/public/a/b/photo.png -> 200
+    (no event)
+POST /api/auth/sign-in/email -> 200
+    transaction "POST /api/auth/sign-in/email" source=url
+GET /api/v3/feedbackRecords -> 200
+    transaction "GET /api/v3/feedbackRecords" source=url
+GET /api/v3/feedbackRecords/abc/def -> 200
+    transaction "GET /api/v3/feedbackRecords/abc/def" source=url
+GET /api/v3/nope/clsurvey123 -> 404
+    (no event)
+Error: stand-in failure
+GET /api/v3/surveys/clsurvey123?boom=1 -> 500
+    transaction "GET /api/v3/surveys/clsurvey123" source=url
+    error       "GET /api/v3/surveys/clsurvey123" stand-in failure

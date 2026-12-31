@@ -1,0 +1,19 @@
+# upload soak: fastify (bridge with drain) (http://127.0.0.1:3212)
+start            rss=72MB sockets=1
+6x400MB serial   statuses=200,200,200,200,200,200 bodies={"bytes":419430400} 5416MB/s peakRss=200MB
+4x400MB parallel statuses=200,200,200,200 chunked 1537MB/s peakRss=224MB
+10 aborts@50MB   client=client aborted serverSawFailed=10/10 uploadsActive=0 sockets=1 rss=278MB
+over the 10MB limit (expected: 413):
+  CL 300MB, duplex                                   413 sent=1MB 3ms
+  CL 300MB, send-then-read                           413 sent=300MB 53ms
+  CL 300MB, send-then-read, body touched             413 sent=300MB 34ms
+  CL 13MB, send-then-read                            413 sent=13MB 3ms
+  CL 13MB, send-then-read, body touched              413 sent=13MB 4ms
+  CL 60MB at 20MB/s, send-then-read                  413 sent=60MB 3000ms
+  CL 60MB at 20MB/s, send-then-read, body touched    413 sent=60MB 2997ms
+  chunked 300MB, duplex                              413 sent=11MB 79ms
+  chunked 300MB, send-then-read                      413 [send BrokenPipeError] sent=12MB 6011ms
+  chunked 60MB at 20MB/s, send-then-read             413 [send BrokenPipeError] sent=12MB 6503ms
+  hono bodyLimit(): CL 13MB, send-then-read          404 sent=13MB 4ms
+  hono bodyLimit(): CL 60MB at 20MB/s, send-then-read 404 sent=60MB 3000ms
+end              rss=264MB heap=18MB external=13MB peakRss=285MB sockets=1 uploadsActive=0 done=10 failed=10 rejected=10

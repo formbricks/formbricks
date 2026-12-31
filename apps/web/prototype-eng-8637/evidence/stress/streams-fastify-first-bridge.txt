@@ -1,0 +1,8 @@
+# long streams: fastify-first-bridge (http://127.0.0.1:3212)
+1 SSE, client leaves after 5 events       streamsActive=0 stoppedByCancel=1 => OK: handler stopped
+2 MCP stream (60 ticks, 3 s), leaves at 3   after 0.6s: mcpActive=1 stoppedBySignal=0 ticksAfterDisconnect=11
+                                            after 3.8s: mcpActive=0 ranToTheEnd=1 ticksAfterDisconnect=57 => BUG: request.signal never aborted, the work ran on for nobody
+3 error mid-stream, 4 MB, slow client (#442)  status=200 aborted complete=false bytes=4194304 tail="…" => OK: the body is cut
+  error mid-stream, 4 MB, fast client         status=200 aborted complete=false bytes=4194304 tail="…" => OK: the body is cut
+  error mid-stream, 48 bytes                  no response at all: ECONNRESET => OK: not a clean response
+4 50 SSE clients connect and leave         streamsActive=0 sockets=1 rss=56MB

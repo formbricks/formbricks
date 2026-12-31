@@ -196,9 +196,11 @@
     "zod-openapi": "catalog:"
   },
   "devDependencies": {
+    "@fastify/otel": "0.21.4",
     "@formbricks/config-oxlint": "workspace:*",
     "@formbricks/config-typescript": "workspace:*",
     "@hono/node-server": "2.2.0",
+    "@hono/otel": "1.4.1",
     "@playwright/test": "catalog:",
     "@storybook/react": "catalog:",
     "@storybook/react-vite": "catalog:",

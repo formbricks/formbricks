@@ -1,0 +1,71 @@
+## sign-in, JSON
+status=200 content-type=application/json location=undefined
+set-cookie header lines=2
+  formbricks.session_token=<value>; Max-Age=86400; Path=/; HttpOnly; SameSite=Lax
+  formbricks.session_data=<value>; Max-Age=300; Path=/; HttpOnly; SameSite=Lax
+body={"redirect":false,"token":"<token>","user":{"name":"Admin User","email":"admin@formbricks.com","emailVerified":true,"createdAt":"2026-1
+
+## sign-out, form content type, empty body
+status=415 content-type=application/json location=undefined
+set-cookie header lines=0
+body={"message":"Content-Type \"application/x-www-form-urlencoded\" is not allowed. Allowed types: application/json","code":"UNSUPPORTED_MEDIA_TYPE"}
+
+## sign-in, form-encoded
+status=200 content-type=application/json location=undefined
+set-cookie header lines=2
+  formbricks.session_token=<value>; Max-Age=86400; Path=/; HttpOnly; SameSite=Lax
+  formbricks.session_data=<value>; Max-Age=300; Path=/; HttpOnly; SameSite=Lax
+body={"redirect":false,"token":"<token>","user":{"name":"Admin User","email":"admin@formbricks.com","emailVerified":true,"createdAt":"2026-1
+
+## sign-out, no content type
+status=200 content-type=application/json location=undefined
+set-cookie header lines=4
+  formbricks.session_token=<empty>; Max-Age=0; Path=/; HttpOnly; SameSite=Lax
+  formbricks.session_data=<empty>; Max-Age=0; Path=/; HttpOnly; SameSite=Lax
+  formbricks.session_data=<empty>; Max-Age=0; Path=/; HttpOnly; SameSite=Lax
+  formbricks.dont_remember=<empty>; Max-Age=0; Path=/; HttpOnly; SameSite=Lax
+body={"success":true}
+
+## wrong password, form-encoded
+status=401 content-type=application/json location=undefined
+set-cookie header lines=0
+body={"message":"Invalid email or password","code":"INVALID_EMAIL_OR_PASSWORD"}
+
+## sign-in, multipart
+status=415 content-type=application/json location=undefined
+set-cookie header lines=0
+body={"error":"invalid_request","error_description":"Content-Type must be application/json or application/x-www-form-urlencoded, with no parameter but charset","code
+
+## sign-in, text/plain
+status=415 content-type=application/json location=undefined
+set-cookie header lines=0
+body={"error":"invalid_request","error_description":"Content-Type must be application/json or application/x-www-form-urlencoded, with no parameter but charset","code
+
+## malformed form body
+status=400 content-type=application/json location=undefined
+set-cookie header lines=0
+body={"message":"[body.email] Invalid input: expected string, received undefined; [body.password] Invalid input: expected string, received undefined","code":"VALIDAT
+
+## SAML ACS form post
+status=404 content-type=undefined location=undefined
+set-cookie header lines=0
+body=
+
+## OAuth form_post callback
+status=403 content-type=application/json location=undefined
+set-cookie header lines=0
+body={"message":"SSO is not enabled for this instance."}
+
+## form body of 2 MB
+status=413 content-type=application/json location=undefined
+set-cookie header lines=0
+body={"error":"payload_too_large","error_description":"Request body must not exceed 262144 bytes","code":"PAYLOAD_TOO_LARGE","message":"Request body must not exceed 
+
+## form body of 2 MB
+ERROR read ECONNRESET
+
+## binary body of 64 KB
+status=415 content-type=application/json location=undefined
+set-cookie header lines=0
+body={"error":"invalid_request","error_description":"Content-Type must be application/json or application/x-www-form-urlencoded, with no parameter but charset","code
+

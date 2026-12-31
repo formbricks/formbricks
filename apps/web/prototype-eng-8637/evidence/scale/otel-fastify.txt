@@ -1,0 +1,40 @@
+# scale: fastify, otel
+GET /api/v3/surveys/clsurvey123 -> 200
+    span kind=0 name="request" http.route="/api/v3/surveys/:surveyId" url.path="/api/v3/surveys/clsurvey123"
+    span kind=1 name="GET /api/v3/surveys/:surveyId" http.route="/api/v3/surveys/:surveyId" url.path="/api/v3/surveys/clsurvey123"
+    span kind=0 name="handler - async scope=>{passBodiesThrough(scope);mount(scope)}" http.route="/api/v3/surveys/:surveyId" url.path=undefined
+    span kind=2 name="GET" http.route=undefined url.path=undefined
+PATCH /api/v3/surveys/clsurvey123 -> 200
+    span kind=0 name="request" http.route="/api/v3/surveys/:surveyId" url.path="/api/v3/surveys/clsurvey123"
+    span kind=1 name="PATCH /api/v3/surveys/:surveyId" http.route="/api/v3/surveys/:surveyId" url.path="/api/v3/surveys/clsurvey123"
+    span kind=0 name="handler - async scope=>{passBodiesThrough(scope);mount(scope)}" http.route="/api/v3/surveys/:surveyId" url.path=undefined
+    span kind=2 name="PATCH" http.route=undefined url.path=undefined
+GET /storage/clws1/public/a/b/photo.png -> 200
+    span kind=0 name="request" http.route="/storage/:workspaceId/:accessType/*" url.path="/storage/clws1/public/a/b/photo.png"
+    span kind=1 name="GET /storage/:workspaceId/:accessType/*" http.route="/storage/:workspaceId/:accessType/*" url.path="/storage/clws1/public/a/b/photo.png"
+    span kind=0 name="handler - async scope=>{passBodiesThrough(scope);mount(scope)}" http.route="/storage/:workspaceId/:accessType/*" url.path=undefined
+    span kind=2 name="GET" http.route=undefined url.path=undefined
+POST /api/auth/sign-in/email -> 200
+    span kind=0 name="request" http.route="/api/auth/*" url.path="/api/auth/sign-in/email"
+    span kind=1 name="POST /api/auth/*" http.route="/api/auth/*" url.path="/api/auth/sign-in/email"
+    span kind=0 name="handler - async scope=>{passBodiesThrough(scope);mount(scope)}" http.route="/api/auth/*" url.path=undefined
+    span kind=2 name="POST" http.route=undefined url.path=undefined
+GET /api/v3/feedbackRecords -> 200
+    span kind=0 name="request" http.route="/api/v3/feedbackRecords" url.path="/api/v3/feedbackRecords"
+    span kind=1 name="GET /api/v3/feedbackRecords" http.route="/api/v3/feedbackRecords" url.path="/api/v3/feedbackRecords"
+    span kind=0 name="handler - async scope=>{passBodiesThrough(scope);mount(scope)}" http.route="/api/v3/feedbackRecords" url.path=undefined
+    span kind=2 name="GET" http.route=undefined url.path=undefined
+GET /api/v3/feedbackRecords/abc/def -> 200
+    span kind=0 name="request" http.route="/api/v3/feedbackRecords/*" url.path="/api/v3/feedbackRecords/abc/def"
+    span kind=1 name="GET /api/v3/feedbackRecords/*" http.route="/api/v3/feedbackRecords/*" url.path="/api/v3/feedbackRecords/abc/def"
+    span kind=0 name="handler - async scope=>{passBodiesThrough(scope);mount(scope)}" http.route="/api/v3/feedbackRecords/*" url.path=undefined
+    span kind=2 name="GET" http.route=undefined url.path=undefined
+GET /api/v3/nope/clsurvey123 -> 404
+    span kind=0 name="request" http.route=undefined url.path="/api/v3/nope/clsurvey123"
+    span kind=1 name="GET" http.route=undefined url.path="/api/v3/nope/clsurvey123"
+    span kind=2 name="GET" http.route=undefined url.path=undefined
+GET /api/v3/surveys/clsurvey123?boom=1 -> 500
+    span kind=0 name="handler - async scope=>{passBodiesThrough(scope);mount(scope)}" http.route="/api/v3/surveys/:surveyId" url.path=undefined
+    span kind=0 name="request" http.route="/api/v3/surveys/:surveyId" url.path="/api/v3/surveys/clsurvey123?boom=1"
+    span kind=1 name="GET /api/v3/surveys/:surveyId" http.route="/api/v3/surveys/:surveyId" url.path="/api/v3/surveys/clsurvey123"
+    span kind=2 name="GET" http.route=undefined url.path=undefined

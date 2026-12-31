@@ -1,0 +1,19 @@
+# upload soak: hono (http://127.0.0.1:3211)
+start            rss=50MB sockets=1
+6x400MB serial   statuses=200,200,200,200,200,200 bodies={"bytes":419430400} 5614MB/s peakRss=161MB
+4x400MB parallel statuses=200,200,200,200 chunked 1569MB/s peakRss=191MB
+10 aborts@50MB   client=client aborted serverSawFailed=10/10 uploadsActive=0 sockets=1 rss=203MB
+over the 10MB limit (expected: 413):
+  CL 300MB, duplex                                   413 sent=1MB 2ms
+  CL 300MB, send-then-read                           413 sent=300MB 81ms
+  CL 300MB, send-then-read, body touched             413 [send BrokenPipeError] sent=1MB 507ms
+  CL 13MB, send-then-read                            413 sent=13MB 5ms
+  CL 13MB, send-then-read, body touched              413 [send BrokenPipeError] sent=1MB 505ms
+  CL 60MB at 20MB/s, send-then-read                  413 [send BrokenPipeError] sent=10MB 517ms
+  CL 60MB at 20MB/s, send-then-read, body touched    413 [send BrokenPipeError] sent=2MB 505ms
+  chunked 300MB, duplex                              413 sent=12MB 10ms
+  chunked 300MB, send-then-read                      413 [send BrokenPipeError] sent=13MB 511ms
+  chunked 60MB at 20MB/s, send-then-read             413 [send BrokenPipeError] sent=12MB 1008ms
+  hono bodyLimit(): CL 13MB, send-then-read          413 [send BrokenPipeError] sent=1MB 509ms
+  hono bodyLimit(): CL 60MB at 20MB/s, send-then-read 413 [send BrokenPipeError] sent=2MB 506ms
+end              rss=208MB heap=15MB external=12MB peakRss=208MB sockets=1 uploadsActive=0 done=10 failed=10 rejected=10

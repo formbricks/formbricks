@@ -1,0 +1,18 @@
+# scale: fastify, sentry
+GET /api/v3/surveys/clsurvey123 -> 200
+    transaction "GET /api/v3/surveys/:surveyId" source=route
+PATCH /api/v3/surveys/clsurvey123 -> 200
+    transaction "PATCH /api/v3/surveys/:surveyId" source=route
+GET /storage/clws1/public/a/b/photo.png -> 200
+    transaction "GET /storage/:workspaceId/:accessType/*" source=custom
+POST /api/auth/sign-in/email -> 200
+    transaction "POST /api/auth/*" source=route
+GET /api/v3/feedbackRecords -> 200
+    transaction "GET /api/v3/feedbackRecords" source=route
+GET /api/v3/feedbackRecords/abc/def -> 200
+    transaction "GET /api/v3/feedbackRecords/*" source=route
+GET /api/v3/nope/clsurvey123 -> 404
+    (no event)
+GET /api/v3/surveys/clsurvey123?boom=1 -> 500
+    transaction "GET /api/v3/surveys/:surveyId" source=route
+    error       "GET /api/v3/surveys/:surveyId" stand-in failure

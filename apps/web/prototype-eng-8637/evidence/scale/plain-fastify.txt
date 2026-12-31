@@ -1,0 +1,12 @@
+# scale: fastify, plain
+start-up        load=72ms register+ready=79.0ms listen=0.9ms
+first request   12.9ms -> 200 {"pattern":"/api/v3/surveys/:surveyId"}
+PATCH /api/v3/surveys/clsurvey123              200 {"pattern":"/api/v3/surveys/:surveyId"}
+GET   /storage/clws1/public/a/b/photo.png      200 {"pattern":"/storage/:workspaceId/:accessType/*"}
+POST  /api/auth/sign-in/email                  200 {"pattern":"/api/auth/*"}
+GET   /api/v3/feedbackRecords                  200 {"pattern":"/api/v3/feedbackRecords/*"}
+GET   /api/v3/feedbackRecords/abc/def          200 {"pattern":"/api/v3/feedbackRecords/*"}
+GET   /api/v3/nope/clsurvey123                 404 {"message":"Route GET:/api/v3/nope/clsurvey123 not found","error":"Not Found","statusCode"
+4000x GET /api/v3/surveys/clsurvey123            p50=0.056ms p95=0.614ms
+4000x GET /storage/clws1/public/a/b/photo.png    p50=0.046ms p95=0.117ms
+rss             118MB

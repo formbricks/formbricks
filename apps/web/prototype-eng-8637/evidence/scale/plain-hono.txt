@@ -1,0 +1,12 @@
+# scale: hono, plain
+start-up        load=36ms register=1.2ms listen=1.7ms (router is built on the first request)
+first request   9.1ms -> 200 {"pattern":"/api/v3/surveys/:surveyId"}
+PATCH /api/v3/surveys/clsurvey123              200 {"pattern":"/api/v3/surveys/:surveyId"}
+GET   /storage/clws1/public/a/b/photo.png      200 {"pattern":"/storage/:workspaceId/:accessType/*"}
+POST  /api/auth/sign-in/email                  200 {"pattern":"/api/auth/*"}
+GET   /api/v3/feedbackRecords                  200 {"pattern":"/api/v3/feedbackRecords/*"}
+GET   /api/v3/feedbackRecords/abc/def          200 {"pattern":"/api/v3/feedbackRecords/*"}
+GET   /api/v3/nope/clsurvey123                 404 404 Not Found
+4000x GET /api/v3/surveys/clsurvey123            p50=0.039ms p95=0.161ms
+4000x GET /storage/clws1/public/a/b/photo.png    p50=0.030ms p95=0.220ms
+rss             69MB

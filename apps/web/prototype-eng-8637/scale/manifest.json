@@ -1,0 +1,3338 @@
+[
+ {
+  "file": "app/(redirects)/environments/[environmentId]/[...path]/route.ts",
+  "pattern": "/environments/:environmentId/*",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/(redirects)/environments/[environmentId]/route.ts",
+  "pattern": "/environments/:environmentId",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/(redirects)/legacy-organization-settings/[workspaceId]/[[...path]]/route.ts",
+  "pattern": "/legacy-organization-settings/:workspaceId/*",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": true
+ },
+ {
+  "file": "app/(redirects)/marketing-links/[[...path]]/route.ts",
+  "pattern": "/marketing-links/*",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": true
+ },
+ {
+  "file": "app/(redirects)/organizations/[organizationId]/route.ts",
+  "pattern": "/organizations/:organizationId",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/.well-known/oauth-authorization-server/[[...issuer]]/route.ts",
+  "pattern": "/.well-known/oauth-authorization-server/*",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": true
+ },
+ {
+  "file": "app/.well-known/oauth-protected-resource/[[...resource]]/route.ts",
+  "pattern": "/.well-known/oauth-protected-resource/*",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": true
+ },
+ {
+  "file": "app/.well-known/openid-configuration/[[...issuer]]/route.ts",
+  "pattern": "/.well-known/openid-configuration/*",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": true
+ },
+ {
+  "file": "app/api/(internal)/envoy-auth/[...path]/route.ts",
+  "pattern": "/api/envoy-auth/*",
+  "methods": [
+   "GET",
+   "POST",
+   "PUT",
+   "PATCH",
+   "DELETE",
+   "OPTIONS",
+   "HEAD"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/(internal)/organizations/[organizationId]/usage/route.ts",
+  "pattern": "/api/organizations/:organizationId/usage",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/(internal)/surveys/[surveyId]/attachment-exports/[exportId]/download/route.ts",
+  "pattern": "/api/surveys/:surveyId/attachment-exports/:exportId/download",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/(internal)/surveys/[surveyId]/attachment-exports/route.ts",
+  "pattern": "/api/surveys/:surveyId/attachment-exports",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/(internal)/surveys/[surveyId]/attachments/route.ts",
+  "pattern": "/api/surveys/:surveyId/attachments",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/(internal)/surveys/[surveyId]/export/route.ts",
+  "pattern": "/api/surveys/:surveyId/export",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/(internal)/traefik-auth/[...path]/route.ts",
+  "pattern": "/api/traefik-auth/*",
+  "methods": [
+   "GET",
+   "POST",
+   "PUT",
+   "PATCH",
+   "DELETE",
+   "OPTIONS",
+   "HEAD"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/(internal)/unify-feedback/sources/csv/import/route.ts",
+  "pattern": "/api/unify-feedback/sources/csv/import",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/(internal)/v1/hub/taxonomy-policy/route.ts",
+  "pattern": "/api/v1/hub/taxonomy-policy",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/(internal)/workspaces/[workspaceId]/integrations/[type]/route.ts",
+  "pattern": "/api/workspaces/:workspaceId/integrations/:type",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/auth/[...all]/route.ts",
+  "pattern": "/api/auth/*",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/auth/saml/authorize/route.ts",
+  "pattern": "/api/auth/saml/authorize",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/auth/saml/callback/route.ts",
+  "pattern": "/api/auth/saml/callback",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/auth/saml/token/route.ts",
+  "pattern": "/api/auth/saml/token",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/auth/saml/userinfo/route.ts",
+  "pattern": "/api/auth/saml/userinfo",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/auth/sso/recovery/complete/route.ts",
+  "pattern": "/api/auth/sso/recovery/complete",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/billing/stripe-webhook/route.ts",
+  "pattern": "/api/billing/stripe-webhook",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/google-sheet/callback/route.ts",
+  "pattern": "/api/google-sheet/callback",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/google-sheet/route.ts",
+  "pattern": "/api/google-sheet",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/action-classes/[actionClassId]/route.ts",
+  "pattern": "/api/internal/action-classes/:actionClassId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/action-classes/[actionClassId]/surveys/route.ts",
+  "pattern": "/api/internal/action-classes/:actionClassId/surveys",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/action-classes/route.ts",
+  "pattern": "/api/internal/action-classes",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/ai-translations/availability/route.ts",
+  "pattern": "/api/internal/ai-translations/availability",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/ai-translations/route.ts",
+  "pattern": "/api/internal/ai-translations",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/api-keys/[apiKeyId]/route.ts",
+  "pattern": "/api/internal/api-keys/:apiKeyId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/api-keys/route.ts",
+  "pattern": "/api/internal/api-keys",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/charts/generate/route.ts",
+  "pattern": "/api/internal/charts/generate",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/contact-attribute-keys/[contactAttributeKeyId]/route.ts",
+  "pattern": "/api/internal/contact-attribute-keys/:contactAttributeKeyId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/contact-attribute-keys/[contactAttributeKeyId]/values/route.ts",
+  "pattern": "/api/internal/contact-attribute-keys/:contactAttributeKeyId/values",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/contact-attribute-keys/route.ts",
+  "pattern": "/api/internal/contact-attribute-keys",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/contact-directories/[directoryId]/route.ts",
+  "pattern": "/api/internal/contact-directories/:directoryId",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/contact-directories/[directoryId]/targeted-surveys/route.ts",
+  "pattern": "/api/internal/contact-directories/:directoryId/targeted-surveys",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/contact-directories/route.ts",
+  "pattern": "/api/internal/contact-directories",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/contacts/[contactId]/activity/route.ts",
+  "pattern": "/api/internal/contacts/:contactId/activity",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/contacts/[contactId]/attributes/route.ts",
+  "pattern": "/api/internal/contacts/:contactId/attributes",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/contacts/[contactId]/route.ts",
+  "pattern": "/api/internal/contacts/:contactId",
+  "methods": [
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/contacts/imports/route.ts",
+  "pattern": "/api/internal/contacts/imports",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/dashboards/[dashboardId]/access/route.ts",
+  "pattern": "/api/internal/dashboards/:dashboardId/access",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/dashboards/[dashboardId]/image-uploads/route.ts",
+  "pattern": "/api/internal/dashboards/:dashboardId/image-uploads",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/dashboards/[dashboardId]/page-access/route.ts",
+  "pattern": "/api/internal/dashboards/:dashboardId/page-access",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/dashboards/[dashboardId]/viewer-access/route.ts",
+  "pattern": "/api/internal/dashboards/:dashboardId/viewer-access",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/email-change-verifications/route.ts",
+  "pattern": "/api/internal/email-change-verifications",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/embedded-data/[embeddedDataId]/promotion/route.ts",
+  "pattern": "/api/internal/embedded-data/:embeddedDataId/promotion",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/embedded-data/[embeddedDataId]/route.ts",
+  "pattern": "/api/internal/embedded-data/:embeddedDataId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/embedded-data/[embeddedDataId]/usage/route.ts",
+  "pattern": "/api/internal/embedded-data/:embeddedDataId/usage",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/embedded-data/route.ts",
+  "pattern": "/api/internal/embedded-data",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/embedded-field-labels/route.ts",
+  "pattern": "/api/internal/embedded-field-labels",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/feedback-datasets/[datasetId]/purge/route.ts",
+  "pattern": "/api/internal/feedback-datasets/:datasetId/purge",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/feedback-datasets/[datasetId]/route.ts",
+  "pattern": "/api/internal/feedback-datasets/:datasetId",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/feedback-datasets/route.ts",
+  "pattern": "/api/internal/feedback-datasets",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/feedback-records/[recordId]/route.ts",
+  "pattern": "/api/internal/feedback-records/:recordId",
+  "methods": [
+   "GET",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/feedback-records/contact-lookups/route.ts",
+  "pattern": "/api/internal/feedback-records/contact-lookups",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/feedback-records/search/route.ts",
+  "pattern": "/api/internal/feedback-records/search",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/feedback-sources/[feedbackSourceId]/imports/route.ts",
+  "pattern": "/api/internal/feedback-sources/:feedbackSourceId/imports",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/feedback-sources/[feedbackSourceId]/route.ts",
+  "pattern": "/api/internal/feedback-sources/:feedbackSourceId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/feedback-sources/route.ts",
+  "pattern": "/api/internal/feedback-sources",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/heic-conversions/route.ts",
+  "pattern": "/api/internal/heic-conversions",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/integrations/[type]/channels/route.ts",
+  "pattern": "/api/internal/integrations/:type/channels",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/integrations/[type]/connection/route.ts",
+  "pattern": "/api/internal/integrations/:type/connection",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/integrations/[type]/route.ts",
+  "pattern": "/api/internal/integrations/:type",
+  "methods": [
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/integrations/[type]/spreadsheets/[spreadsheetId]/route.ts",
+  "pattern": "/api/internal/integrations/:type/spreadsheets/:spreadsheetId",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/invites/[inviteId]/emails/route.ts",
+  "pattern": "/api/internal/invites/:inviteId/emails",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/invites/[inviteId]/route.ts",
+  "pattern": "/api/internal/invites/:inviteId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/invites/[inviteId]/share-links/route.ts",
+  "pattern": "/api/internal/invites/:inviteId/share-links",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/invites/acceptances/route.ts",
+  "pattern": "/api/internal/invites/acceptances",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/invites/batches/route.ts",
+  "pattern": "/api/internal/invites/batches",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/invites/route.ts",
+  "pattern": "/api/internal/invites",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/knowledge-graphs/[knowledgeGraphId]/default/route.ts",
+  "pattern": "/api/internal/knowledge-graphs/:knowledgeGraphId/default",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/knowledge-graphs/workspaces/route.ts",
+  "pattern": "/api/internal/knowledge-graphs/workspaces",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/languages/[languageId]/route.ts",
+  "pattern": "/api/internal/languages/:languageId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/languages/[languageId]/surveys/route.ts",
+  "pattern": "/api/internal/languages/:languageId/surveys",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/languages/route.ts",
+  "pattern": "/api/internal/languages",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/license-checks/route.ts",
+  "pattern": "/api/internal/license-checks",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/link-survey-continuation-checks/route.ts",
+  "pattern": "/api/internal/link-survey-continuation-checks",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/link-survey-continuations/route.ts",
+  "pattern": "/api/internal/link-survey-continuations",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/link-survey-pin-verifications/route.ts",
+  "pattern": "/api/internal/link-survey-pin-verifications",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/link-survey-restarts/route.ts",
+  "pattern": "/api/internal/link-survey-restarts",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/link-survey-verification-emails/route.ts",
+  "pattern": "/api/internal/link-survey-verification-emails",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/matrix-questions/route.ts",
+  "pattern": "/api/internal/matrix-questions",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/mcp-grants/[clientId]/route.ts",
+  "pattern": "/api/internal/mcp-grants/:clientId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/mcp-grants/route.ts",
+  "pattern": "/api/internal/mcp-grants",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/members/[userId]/reactivate/route.ts",
+  "pattern": "/api/internal/members/:userId/reactivate",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/members/[userId]/route.ts",
+  "pattern": "/api/internal/members/:userId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/members/me/route.ts",
+  "pattern": "/api/internal/members/me",
+  "methods": [
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/onboarding-invites/route.ts",
+  "pattern": "/api/internal/onboarding-invites",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/checkout-sessions/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/checkout-sessions",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/extra-workspaces/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/extra-workspaces",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/hobby-subscriptions/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/hobby-subscriptions",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/payment-issues/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/payment-issues",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/payment-method-waits/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/payment-method-waits",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/pending-plan-change/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/pending-plan-change",
+  "methods": [
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/plan-changes/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/plan-changes",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/plan-waits/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/plan-waits",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/portal-sessions/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/portal-sessions",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/pro-trials/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/pro-trials",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/setup-checkout-sessions/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/setup-checkout-sessions",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/setup-checkout-upgrades/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/setup-checkout-upgrades",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/stripe-setups/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/stripe-setups",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/billing/upgrade-charge-preview/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/billing/upgrade-charge-preview",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/copies/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/brand-kits/:brandKitId/copies",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/email-previews/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/brand-kits/:brandKitId/email-previews",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/image-uploads/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/brand-kits/:brandKitId/image-uploads",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/brand-kits/:brandKitId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/test-emails/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/brand-kits/:brandKitId/test-emails",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/workspaces/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/brand-kits/:brandKitId/workspaces",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/brand-kits/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/brand-kits",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/branding/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/branding",
+  "methods": [
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/default-brand-kit/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId/default-brand-kit",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/[organizationId]/route.ts",
+  "pattern": "/api/internal/organizations/:organizationId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/organizations/route.ts",
+  "pattern": "/api/internal/organizations",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/password-reset-requests/route.ts",
+  "pattern": "/api/internal/password-reset-requests",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/password-resets/route.ts",
+  "pattern": "/api/internal/password-resets",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/quotas/[quotaId]/response-count/route.ts",
+  "pattern": "/api/internal/quotas/:quotaId/response-count",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/quotas/[quotaId]/route.ts",
+  "pattern": "/api/internal/quotas/:quotaId",
+  "methods": [
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/quotas/route.ts",
+  "pattern": "/api/internal/quotas",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/releases/latest/route.ts",
+  "pattern": "/api/internal/releases/latest",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/response-filter-options/route.ts",
+  "pattern": "/api/internal/response-filter-options",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/responses/[responseId]/route.ts",
+  "pattern": "/api/internal/responses/:responseId",
+  "methods": [
+   "GET",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/responses/[responseId]/tags/[tagId]/route.ts",
+  "pattern": "/api/internal/responses/:responseId/tags/:tagId",
+  "methods": [
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/retention-exemptions/[exemptionId]/revoke/route.ts",
+  "pattern": "/api/internal/retention-exemptions/:exemptionId/revoke",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/retention-exemptions/[exemptionId]/route.ts",
+  "pattern": "/api/internal/retention-exemptions/:exemptionId",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/retention-exemptions/route.ts",
+  "pattern": "/api/internal/retention-exemptions",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/retention-exemptions/survey-options/route.ts",
+  "pattern": "/api/internal/retention-exemptions/survey-options",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/retention-health/route.ts",
+  "pattern": "/api/internal/retention-health",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/retention-policies/route.ts",
+  "pattern": "/api/internal/retention-policies",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/retention-runs/export/route.ts",
+  "pattern": "/api/internal/retention-runs/export",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/retention-runs/route.ts",
+  "pattern": "/api/internal/retention-runs",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/segments/[segmentId]/copies/route.ts",
+  "pattern": "/api/internal/segments/:segmentId/copies",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/segments/[segmentId]/route.ts",
+  "pattern": "/api/internal/segments/:segmentId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/segments/route.ts",
+  "pattern": "/api/internal/segments",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/setup-token-verifications/route.ts",
+  "pattern": "/api/internal/setup-token-verifications",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/signups/route.ts",
+  "pattern": "/api/internal/signups",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/survey-invite-opens/route.ts",
+  "pattern": "/api/internal/survey-invite-opens",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/survey-invite-restarts/route.ts",
+  "pattern": "/api/internal/survey-invite-restarts",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/survey-retention/[surveyId]/route.ts",
+  "pattern": "/api/internal/survey-retention/:surveyId",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/brand-kit/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/brand-kit",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/content/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/content",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/copies/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/copies",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/displays/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/displays",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/distributions/[distributionId]/stats/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/distributions/:distributionId/stats",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/distributions/response-shares/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/distributions/response-shares",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/draft/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/draft",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/email-embed/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/email-embed",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/example-responses/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/example-responses",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/export/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/export",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/invite-contact-lookups/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/invite-contact-lookups",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/preview-emails/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/preview-emails",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/preview-survey/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/preview-survey",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/resets/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/resets",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/responses/counts/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/responses/counts",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/responses/in-progress-checks/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/responses/in-progress-checks",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/responses/queries/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/responses/queries",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/segment-invites/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/segment-invites",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/segment/resets/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/segment/resets",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/segment/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/segment",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/suggested-collaborators/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/suggested-collaborators",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/summary/queries/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/summary/queries",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/[surveyId]/translations/preview/route.ts",
+  "pattern": "/api/internal/surveys/:surveyId/translations/preview",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/generate/stream/route.ts",
+  "pattern": "/api/internal/surveys/generate/stream",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/import/stream/route.ts",
+  "pattern": "/api/internal/surveys/import/stream",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/surveys/imports/route.ts",
+  "pattern": "/api/internal/surveys/imports",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/tags/[tagId]/merge/route.ts",
+  "pattern": "/api/internal/tags/:tagId/merge",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/tags/[tagId]/route.ts",
+  "pattern": "/api/internal/tags/:tagId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/tags/route.ts",
+  "pattern": "/api/internal/tags",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/taxonomy/drafts/[draftId]/apply/route.ts",
+  "pattern": "/api/internal/taxonomy/drafts/:draftId/apply",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/taxonomy/drafts/[draftId]/discard/route.ts",
+  "pattern": "/api/internal/taxonomy/drafts/:draftId/discard",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/taxonomy/drafts/[draftId]/resume/route.ts",
+  "pattern": "/api/internal/taxonomy/drafts/:draftId/resume",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/taxonomy/drafts/route.ts",
+  "pattern": "/api/internal/taxonomy/drafts",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/teams/[teamId]/route.ts",
+  "pattern": "/api/internal/teams/:teamId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/teams/route.ts",
+  "pattern": "/api/internal/teams",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/unsplash-photos/downloads/route.ts",
+  "pattern": "/api/internal/unsplash-photos/downloads",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/unsplash-photos/route.ts",
+  "pattern": "/api/internal/unsplash-photos",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/users/me/deletion-requests/route.ts",
+  "pattern": "/api/internal/users/me/deletion-requests",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/users/me/notification-settings/route.ts",
+  "pattern": "/api/internal/users/me/notification-settings",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/users/me/password-resets/route.ts",
+  "pattern": "/api/internal/users/me/password-resets",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/users/me/route.ts",
+  "pattern": "/api/internal/users/me",
+  "methods": [
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/users/me/two-factor/enrollment/confirmation/route.ts",
+  "pattern": "/api/internal/users/me/two-factor/enrollment/confirmation",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/users/me/two-factor/enrollment/route.ts",
+  "pattern": "/api/internal/users/me/two-factor/enrollment",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/users/me/two-factor/removal/route.ts",
+  "pattern": "/api/internal/users/me/two-factor/removal",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/verification-emails/route.ts",
+  "pattern": "/api/internal/verification-emails",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/webhooks/[webhookId]/route.ts",
+  "pattern": "/api/internal/webhooks/:webhookId",
+  "methods": [
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/webhooks/[webhookId]/secret/route.ts",
+  "pattern": "/api/internal/webhooks/:webhookId/secret",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/webhooks/route.ts",
+  "pattern": "/api/internal/webhooks",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/webhooks/test-deliveries/route.ts",
+  "pattern": "/api/internal/webhooks/test-deliveries",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workflows/[workflowId]/email-previews/route.ts",
+  "pattern": "/api/internal/workflows/:workflowId/email-previews",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workflows/[workflowId]/published-version/route.ts",
+  "pattern": "/api/internal/workflows/:workflowId/published-version",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workflows/[workflowId]/runs/[runId]/definition/route.ts",
+  "pattern": "/api/internal/workflows/:workflowId/runs/:runId/definition",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workflows/[workflowId]/samples/route.ts",
+  "pattern": "/api/internal/workflows/:workflowId/samples",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workflows/[workflowId]/steps/[stepId]/secret-headers/[headerName]/route.ts",
+  "pattern": "/api/internal/workflows/:workflowId/steps/:stepId/secret-headers/:headerName",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workflows/[workflowId]/test-responses/route.ts",
+  "pattern": "/api/internal/workflows/:workflowId/test-responses",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workflows/[workflowId]/webhook-sample/route.ts",
+  "pattern": "/api/internal/workflows/:workflowId/webhook-sample",
+  "methods": [
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workspaces/[workspaceId]/brand-kits/[brandKitId]/css/route.ts",
+  "pattern": "/api/internal/workspaces/:workspaceId/brand-kits/:brandKitId/css",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workspaces/[workspaceId]/brand-kits/route.ts",
+  "pattern": "/api/internal/workspaces/:workspaceId/brand-kits",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workspaces/[workspaceId]/default-brand-kit/route.ts",
+  "pattern": "/api/internal/workspaces/:workspaceId/default-brand-kit",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workspaces/[workspaceId]/deletions/route.ts",
+  "pattern": "/api/internal/workspaces/:workspaceId/deletions",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workspaces/[workspaceId]/file-upload-limit/route.ts",
+  "pattern": "/api/internal/workspaces/:workspaceId/file-upload-limit",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workspaces/[workspaceId]/route.ts",
+  "pattern": "/api/internal/workspaces/:workspaceId",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workspaces/[workspaceId]/segment-filter-surveys/route.ts",
+  "pattern": "/api/internal/workspaces/:workspaceId/segment-filter-surveys",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/internal/workspaces/route.ts",
+  "pattern": "/api/internal/workspaces",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/mcp/route.ts",
+  "pattern": "/api/mcp",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/client/[workspaceId]/displays/[displayId]/response/route.ts",
+  "pattern": "/api/v1/client/:workspaceId/displays/:displayId/response",
+  "methods": [
+   "GET",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/client/[workspaceId]/displays/route.ts",
+  "pattern": "/api/v1/client/:workspaceId/displays",
+  "methods": [
+   "POST",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/client/[workspaceId]/environment/route.ts",
+  "pattern": "/api/v1/client/:workspaceId/environment",
+  "methods": [
+   "GET",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/client/[workspaceId]/responses/[responseId]/route.ts",
+  "pattern": "/api/v1/client/:workspaceId/responses/:responseId",
+  "methods": [
+   "PUT",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/client/[workspaceId]/responses/route.ts",
+  "pattern": "/api/v1/client/:workspaceId/responses",
+  "methods": [
+   "POST",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/client/[workspaceId]/storage/route.ts",
+  "pattern": "/api/v1/client/:workspaceId/storage",
+  "methods": [
+   "POST",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/client/[workspaceId]/user/route.ts",
+  "pattern": "/api/v1/client/:workspaceId/user",
+  "methods": [
+   "POST",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/integrations/airtable/callback/route.ts",
+  "pattern": "/api/v1/integrations/airtable/callback",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/integrations/airtable/route.ts",
+  "pattern": "/api/v1/integrations/airtable",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/integrations/airtable/tables/route.ts",
+  "pattern": "/api/v1/integrations/airtable/tables",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/integrations/notion/callback/route.ts",
+  "pattern": "/api/v1/integrations/notion/callback",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/integrations/notion/route.ts",
+  "pattern": "/api/v1/integrations/notion",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/integrations/slack/callback/route.ts",
+  "pattern": "/api/v1/integrations/slack/callback",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/integrations/slack/route.ts",
+  "pattern": "/api/v1/integrations/slack",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/action-classes/[actionClassId]/route.ts",
+  "pattern": "/api/v1/management/action-classes/:actionClassId",
+  "methods": [
+   "GET",
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/action-classes/route.ts",
+  "pattern": "/api/v1/management/action-classes",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/contact-attribute-keys/[contactAttributeKeyId]/route.ts",
+  "pattern": "/api/v1/management/contact-attribute-keys/:contactAttributeKeyId",
+  "methods": [
+   "GET",
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/contact-attribute-keys/route.ts",
+  "pattern": "/api/v1/management/contact-attribute-keys",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/contact-attributes/route.ts",
+  "pattern": "/api/v1/management/contact-attributes",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/contacts/[contactId]/route.ts",
+  "pattern": "/api/v1/management/contacts/:contactId",
+  "methods": [
+   "GET",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/contacts/route.ts",
+  "pattern": "/api/v1/management/contacts",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/me/route.ts",
+  "pattern": "/api/v1/management/me",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/responses/[responseId]/route.ts",
+  "pattern": "/api/v1/management/responses/:responseId",
+  "methods": [
+   "GET",
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/responses/route.ts",
+  "pattern": "/api/v1/management/responses",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/storage/route.ts",
+  "pattern": "/api/v1/management/storage",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/surveys/[surveyId]/route.ts",
+  "pattern": "/api/v1/management/surveys/:surveyId",
+  "methods": [
+   "GET",
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/surveys/[surveyId]/singleUseIds/route.ts",
+  "pattern": "/api/v1/management/surveys/:surveyId/singleUseIds",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/management/surveys/route.ts",
+  "pattern": "/api/v1/management/surveys",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/webhooks/[webhookId]/route.ts",
+  "pattern": "/api/v1/webhooks/:webhookId",
+  "methods": [
+   "GET",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v1/webhooks/route.ts",
+  "pattern": "/api/v1/webhooks",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/client/[workspaceId]/creatives/events/route.ts",
+  "pattern": "/api/v2/client/:workspaceId/creatives/events",
+  "methods": [
+   "POST",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/client/[workspaceId]/displays/route.ts",
+  "pattern": "/api/v2/client/:workspaceId/displays",
+  "methods": [
+   "POST",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/client/[workspaceId]/environment/route.ts",
+  "pattern": "/api/v2/client/:workspaceId/environment",
+  "methods": [
+   "GET",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/client/[workspaceId]/responses/[responseId]/route.ts",
+  "pattern": "/api/v2/client/:workspaceId/responses/:responseId",
+  "methods": [
+   "PUT",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/client/[workspaceId]/responses/route.ts",
+  "pattern": "/api/v2/client/:workspaceId/responses",
+  "methods": [
+   "POST",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/client/[workspaceId]/storage/route.ts",
+  "pattern": "/api/v2/client/:workspaceId/storage",
+  "methods": [
+   "POST",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/client/[workspaceId]/survey-continuations/route.ts",
+  "pattern": "/api/v2/client/:workspaceId/survey-continuations",
+  "methods": [
+   "POST",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/client/[workspaceId]/survey-restarts/route.ts",
+  "pattern": "/api/v2/client/:workspaceId/survey-restarts",
+  "methods": [
+   "POST",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/client/[workspaceId]/surveys/[surveyId]/route.ts",
+  "pattern": "/api/v2/client/:workspaceId/surveys/:surveyId",
+  "methods": [
+   "GET",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/client/[workspaceId]/targeting/route.ts",
+  "pattern": "/api/v2/client/:workspaceId/targeting",
+  "methods": [
+   "GET",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/client/[workspaceId]/user/route.ts",
+  "pattern": "/api/v2/client/:workspaceId/user",
+  "methods": [
+   "POST",
+   "OPTIONS"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/health/route.ts",
+  "pattern": "/api/v2/health",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/management/contact-attribute-keys/[contactAttributeKeyId]/route.ts",
+  "pattern": "/api/v2/management/contact-attribute-keys/:contactAttributeKeyId",
+  "methods": [
+   "GET",
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/management/contact-attribute-keys/route.ts",
+  "pattern": "/api/v2/management/contact-attribute-keys",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/management/contacts/bulk/route.ts",
+  "pattern": "/api/v2/management/contacts/bulk",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/management/contacts/route.ts",
+  "pattern": "/api/v2/management/contacts",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/management/responses/[responseId]/route.ts",
+  "pattern": "/api/v2/management/responses/:responseId",
+  "methods": [
+   "GET",
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/management/responses/route.ts",
+  "pattern": "/api/v2/management/responses",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/management/surveys/[surveyId]/contact-links/contacts/[contactId]/route.ts",
+  "pattern": "/api/v2/management/surveys/:surveyId/contact-links/contacts/:contactId",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/management/surveys/[surveyId]/contact-links/segments/[segmentId]/route.ts",
+  "pattern": "/api/v2/management/surveys/:surveyId/contact-links/segments/:segmentId",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/management/webhooks/[webhookId]/route.ts",
+  "pattern": "/api/v2/management/webhooks/:webhookId",
+  "methods": [
+   "GET",
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/management/webhooks/route.ts",
+  "pattern": "/api/v2/management/webhooks",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/me/route.ts",
+  "pattern": "/api/v2/me",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/organizations/[organizationId]/teams/[teamId]/route.ts",
+  "pattern": "/api/v2/organizations/:organizationId/teams/:teamId",
+  "methods": [
+   "GET",
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/organizations/[organizationId]/teams/route.ts",
+  "pattern": "/api/v2/organizations/:organizationId/teams",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/organizations/[organizationId]/users/route.ts",
+  "pattern": "/api/v2/organizations/:organizationId/users",
+  "methods": [
+   "GET",
+   "POST",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/organizations/[organizationId]/workspace-teams/route.ts",
+  "pattern": "/api/v2/organizations/:organizationId/workspace-teams",
+  "methods": [
+   "GET",
+   "POST",
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v2/roles/route.ts",
+  "pattern": "/api/v2/roles",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/action-classes/route.ts",
+  "pattern": "/api/v3/action-classes",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/brand-kits/[brandKitId]/route.ts",
+  "pattern": "/api/v3/brand-kits/:brandKitId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/brand-kits/route.ts",
+  "pattern": "/api/v3/brand-kits",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/charts/[chartId]/data/route.ts",
+  "pattern": "/api/v3/charts/:chartId/data",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/charts/[chartId]/duplicate/route.ts",
+  "pattern": "/api/v3/charts/:chartId/duplicate",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/charts/[chartId]/route.ts",
+  "pattern": "/api/v3/charts/:chartId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/charts/fields/[field]/values/route.ts",
+  "pattern": "/api/v3/charts/fields/:field/values",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/charts/fields/route.ts",
+  "pattern": "/api/v3/charts/fields",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/charts/preview/route.ts",
+  "pattern": "/api/v3/charts/preview",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/charts/route.ts",
+  "pattern": "/api/v3/charts",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/archive/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/archive",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/contact-attribute-keys/[contactAttributeKeyId]/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/contact-attribute-keys/:contactAttributeKeyId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/contact-attribute-keys/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/contact-attribute-keys",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/contacts/[contactId]/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/contacts/:contactId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/contacts/attribute-values/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/contacts/attribute-values",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/contacts/bulk/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/contacts/bulk",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/contacts/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/contacts",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/restore/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/restore",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/segments/[segmentId]/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/segments/:segmentId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/segments/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/segments",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/targeted-surveys/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/targeted-surveys",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/[contactDirectoryId]/workspaces/[workspaceId]/route.ts",
+  "pattern": "/api/v3/contact-directories/:contactDirectoryId/workspaces/:workspaceId",
+  "methods": [
+   "PUT",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/contact-directories/route.ts",
+  "pattern": "/api/v3/contact-directories",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/creatives/[creativeId]/archive/route.ts",
+  "pattern": "/api/v3/creatives/:creativeId/archive",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/creatives/[creativeId]/duplicate/route.ts",
+  "pattern": "/api/v3/creatives/:creativeId/duplicate",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/creatives/[creativeId]/restore/route.ts",
+  "pattern": "/api/v3/creatives/:creativeId/restore",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/creatives/[creativeId]/route.ts",
+  "pattern": "/api/v3/creatives/:creativeId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/creatives/[creativeId]/stats/route.ts",
+  "pattern": "/api/v3/creatives/:creativeId/stats",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/creatives/pause/route.ts",
+  "pattern": "/api/v3/creatives/pause",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/creatives/route.ts",
+  "pattern": "/api/v3/creatives",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/dashboards/[dashboardId]/charts/[chartId]/data/route.ts",
+  "pattern": "/api/v3/dashboards/:dashboardId/charts/:chartId/data",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/dashboards/[dashboardId]/duplicate/route.ts",
+  "pattern": "/api/v3/dashboards/:dashboardId/duplicate",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/dashboards/[dashboardId]/filter-fields/route.ts",
+  "pattern": "/api/v3/dashboards/:dashboardId/filter-fields",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/dashboards/[dashboardId]/filters/[filterId]/values/route.ts",
+  "pattern": "/api/v3/dashboards/:dashboardId/filters/:filterId/values",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/dashboards/[dashboardId]/pages/[pageId]/route.ts",
+  "pattern": "/api/v3/dashboards/:dashboardId/pages/:pageId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/dashboards/[dashboardId]/pages/route.ts",
+  "pattern": "/api/v3/dashboards/:dashboardId/pages",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/dashboards/[dashboardId]/route.ts",
+  "pattern": "/api/v3/dashboards/:dashboardId",
+  "methods": [
+   "GET",
+   "PUT",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/dashboards/[dashboardId]/widgets/[widgetId]/route.ts",
+  "pattern": "/api/v3/dashboards/:dashboardId/widgets/:widgetId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/dashboards/[dashboardId]/widgets/route.ts",
+  "pattern": "/api/v3/dashboards/:dashboardId/widgets",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/dashboards/route.ts",
+  "pattern": "/api/v3/dashboards",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/feedback-datasets/[datasetId]/dashboard-viewer-access/route.ts",
+  "pattern": "/api/v3/feedback-datasets/:datasetId/dashboard-viewer-access",
+  "methods": [
+   "GET",
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/feedbackRecords/[[...path]]/route.ts",
+  "pattern": "/api/v3/feedbackRecords/*",
+  "methods": [
+   "GET",
+   "POST",
+   "PUT",
+   "PATCH",
+   "DELETE",
+   "OPTIONS",
+   "HEAD"
+  ],
+  "optionalCatchAll": true
+ },
+ {
+  "file": "app/api/v3/feedbackRecords/token/route.ts",
+  "pattern": "/api/v3/feedbackRecords/token",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/gateway/token/route.ts",
+  "pattern": "/api/v3/gateway/token",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/knowledge-graphs/[knowledgeGraphId]/archive/route.ts",
+  "pattern": "/api/v3/knowledge-graphs/:knowledgeGraphId/archive",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/knowledge-graphs/[knowledgeGraphId]/route.ts",
+  "pattern": "/api/v3/knowledge-graphs/:knowledgeGraphId",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/knowledge-graphs/assignment-group/preview/route.ts",
+  "pattern": "/api/v3/knowledge-graphs/assignment-group/preview",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/knowledge-graphs/assignment-group/route.ts",
+  "pattern": "/api/v3/knowledge-graphs/assignment-group",
+  "methods": [
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/knowledge-graphs/route.ts",
+  "pattern": "/api/v3/knowledge-graphs",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/organizations/[organizationId]/member-attribute-keys/[keyId]/route.ts",
+  "pattern": "/api/v3/organizations/:organizationId/member-attribute-keys/:keyId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/organizations/[organizationId]/member-attribute-keys/route.ts",
+  "pattern": "/api/v3/organizations/:organizationId/member-attribute-keys",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/organizations/[organizationId]/member-attributes/bulk/route.ts",
+  "pattern": "/api/v3/organizations/:organizationId/member-attributes/bulk",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/organizations/[organizationId]/member-attributes/route.ts",
+  "pattern": "/api/v3/organizations/:organizationId/member-attributes",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/organizations/[organizationId]/route.ts",
+  "pattern": "/api/v3/organizations/:organizationId",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/responses/[responseId]/route.ts",
+  "pattern": "/api/v3/responses/:responseId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/responses/batch-delete/route.ts",
+  "pattern": "/api/v3/responses/batch-delete",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/responses/batch-outcome/route.ts",
+  "pattern": "/api/v3/responses/batch-outcome",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/responses/count/route.ts",
+  "pattern": "/api/v3/responses/count",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/responses/route.ts",
+  "pattern": "/api/v3/responses",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/responses/validate/route.ts",
+  "pattern": "/api/v3/responses/validate",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/archive/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/archive",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/blocks/order/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/blocks/order",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/blocks/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/blocks",
+  "methods": [
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/collaborator-candidates/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/collaborator-candidates",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/distributions/[distributionId]/archive/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/distributions/:distributionId/archive",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/distributions/[distributionId]/pause/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/distributions/:distributionId/pause",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/distributions/[distributionId]/publish/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/distributions/:distributionId/publish",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/distributions/[distributionId]/resume/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/distributions/:distributionId/resume",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/distributions/[distributionId]/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/distributions/:distributionId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/distributions/[distributionId]/unarchive/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/distributions/:distributionId/unarchive",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/distributions/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/distributions",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/invites/[inviteId]/revoke/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/invites/:inviteId/revoke",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/invites/[inviteId]/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/invites/:inviteId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/invites/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/invites",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/preview-link/reset/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/preview-link/reset",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/preview-link/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/preview-link",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/restore/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/restore",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/[surveyId]/visibility/route.ts",
+  "pattern": "/api/v3/surveys/:surveyId/visibility",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/generate/route.ts",
+  "pattern": "/api/v3/surveys/generate",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/route.ts",
+  "pattern": "/api/v3/surveys",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/templates/route.ts",
+  "pattern": "/api/v3/surveys/templates",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/surveys/validate/route.ts",
+  "pattern": "/api/v3/surveys/validate",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/taxonomy/assignments/[recordId]/route.ts",
+  "pattern": "/api/v3/taxonomy/assignments/:recordId",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/taxonomy/automation/route.ts",
+  "pattern": "/api/v3/taxonomy/automation",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/taxonomy/generate/route.ts",
+  "pattern": "/api/v3/taxonomy/generate",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/taxonomy/jobs/[jobId]/resume/route.ts",
+  "pattern": "/api/v3/taxonomy/jobs/:jobId/resume",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/taxonomy/jobs/[jobId]/route.ts",
+  "pattern": "/api/v3/taxonomy/jobs/:jobId",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/taxonomy/refresh/route.ts",
+  "pattern": "/api/v3/taxonomy/refresh",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/taxonomy/topics/[topicId]/merge/route.ts",
+  "pattern": "/api/v3/taxonomy/topics/:topicId/merge",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/taxonomy/topics/[topicId]/move/route.ts",
+  "pattern": "/api/v3/taxonomy/topics/:topicId/move",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/taxonomy/topics/[topicId]/route.ts",
+  "pattern": "/api/v3/taxonomy/topics/:topicId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/taxonomy/topics/route.ts",
+  "pattern": "/api/v3/taxonomy/topics",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/taxonomy/weekly-additions/route.ts",
+  "pattern": "/api/v3/taxonomy/weekly-additions",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/teams/[teamId]/dashboard-limits/route.ts",
+  "pattern": "/api/v3/teams/:teamId/dashboard-limits",
+  "methods": [
+   "GET",
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/unify-feedback/enrichment-status/route.ts",
+  "pattern": "/api/v3/unify-feedback/enrichment-status",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/unify-feedback/taxonomy/fields/route.ts",
+  "pattern": "/api/v3/unify-feedback/taxonomy/fields",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/unify-feedback/taxonomy/nodes/[nodeId]/records/route.ts",
+  "pattern": "/api/v3/unify-feedback/taxonomy/nodes/:nodeId/records",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/unify-feedback/taxonomy/nodes/[nodeId]/route.ts",
+  "pattern": "/api/v3/unify-feedback/taxonomy/nodes/:nodeId",
+  "methods": [
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/unify-feedback/taxonomy/runs/[runId]/record-counts/route.ts",
+  "pattern": "/api/v3/unify-feedback/taxonomy/runs/:runId/record-counts",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/unify-feedback/taxonomy/runs/[runId]/route.ts",
+  "pattern": "/api/v3/unify-feedback/taxonomy/runs/:runId",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/unify-feedback/taxonomy/runs/route.ts",
+  "pattern": "/api/v3/unify-feedback/taxonomy/runs",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/unify-feedback/taxonomy/state/route.ts",
+  "pattern": "/api/v3/unify-feedback/taxonomy/state",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/archive/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/archive",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/disable/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/disable",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/duplicate/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/duplicate",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/enable/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/enable",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId",
+  "methods": [
+   "GET",
+   "PATCH",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/sample/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/sample",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/steps/[stepId]/expected-response/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/steps/:stepId/expected-response",
+  "methods": [
+   "PUT"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/steps/[stepId]/test-request/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/steps/:stepId/test-request",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/test-runs/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/test-runs",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/test/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/test",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/unarchive/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/unarchive",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/webhook/[token]/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/webhook/:token",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/webhook/regenerate/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/webhook/regenerate",
+  "methods": [
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/[workflowId]/webhook/route.ts",
+  "pattern": "/api/v3/workflows/:workflowId/webhook",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/route.ts",
+  "pattern": "/api/v3/workflows",
+  "methods": [
+   "GET",
+   "POST"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/runs/[runId]/route.ts",
+  "pattern": "/api/v3/workflows/runs/:runId",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workflows/runs/route.ts",
+  "pattern": "/api/v3/workflows/runs",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workspaces/[workspaceId]/custom-css/route.ts",
+  "pattern": "/api/v3/workspaces/:workspaceId/custom-css",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workspaces/[workspaceId]/route.ts",
+  "pattern": "/api/v3/workspaces/:workspaceId",
+  "methods": [
+   "GET",
+   "PATCH"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/api/v3/workspaces/route.ts",
+  "pattern": "/api/v3/workspaces",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/health/ready/route.ts",
+  "pattern": "/health/ready",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/health/route.ts",
+  "pattern": "/health",
+  "methods": [
+   "GET"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/storage/[workspaceId]/[accessType]/[...filePath]/route.ts",
+  "pattern": "/storage/:workspaceId/:accessType/*",
+  "methods": [
+   "GET",
+   "DELETE"
+  ],
+  "optionalCatchAll": false
+ },
+ {
+  "file": "app/v1/feedback-records/[[...path]]/route.ts",
+  "pattern": "/v1/feedback-records/*",
+  "methods": [
+   "GET",
+   "POST",
+   "PUT",
+   "PATCH",
+   "DELETE",
+   "OPTIONS",
+   "HEAD"
+  ],
+  "optionalCatchAll": true
+ }
+]

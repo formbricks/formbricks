@@ -1,0 +1,21 @@
+# graceful shutdown: fastify   SIGTERM at +1042ms
+job queued: 200 clean end +540ms, last: "{\"jobId\":\"1\"}"
+SSE stream                     200 clean end +1044ms, last: "event: shutdown\ndata: bye"
+MCP stream (10 s of ticks)     200 clean end +1094ms, last: "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"content\":[{\"ty"
+slow request (2 s)             200 clean end +2538ms, last: "{\"sleptMs\":2000}"
+proxied to child (2 s)         200 clean end +2542ms, last: "{\"from\":\"child-next\",\"url\":\"/next/page?ms=2000\",\"sleptMs\":2000}"
+upload 30 MB at 10 MB/s (3 s)  200 clean end +3642ms, last: "{\"bytes\":31457280}"
+new request 200 ms after       no response: ECONNREFUSED +1245ms
+process exit code=0 signal=null 2619 ms after SIGTERM
+server log:
+  +195ms   READY fastify
+  +232ms   [child] ready
+  +540ms   [worker] job 1 started
+  +1042ms  [shutdown +0ms] SIGTERM
+  +3541ms  [worker] job 1 done
+  +3546ms  [shutdown +2503ms] worker closed (active job finished)
+  +3642ms  [shutdown +2599ms] http server closed
+  +3645ms  [child] SIGTERM
+  +3645ms  [child] closed, exit 0
+  +3652ms  [shutdown +2609ms] child exited code=0
+  +3652ms  [shutdown +2609ms] exit 0

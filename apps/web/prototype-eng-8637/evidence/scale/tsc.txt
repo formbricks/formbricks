@@ -1,0 +1,8 @@
+# tsc --noEmit on the generated route table alone (590 registrations, stand-in handlers), 2 runs each
+hono-routes      run 1  Files: 213;Instantiations: 75348;Memory used: 146801K;Check time: 0.13s;Total time: 0.39s;
+hono-routes      run 2  Files: 213;Instantiations: 75348;Memory used: 147522K;Check time: 0.12s;Total time: 0.35s;
+hono-chained     run 1  
+hono-chained     run 2  
+fastify-routes   run 1  Files: 276;Instantiations: 11120;Memory used: 113676K;Check time: 0.09s;Total time: 0.33s;
+fastify-routes   run 2  Files: 276;Instantiations: 11120;Memory used: 136616K;Check time: 0.09s;Total time: 0.31s;
+hono-chained     tsc 5.9.3 crashes: RangeError: Maximum call stack size exceeded (one chained expression of 586 calls, Hono's RPC style)

@@ -1,0 +1,21 @@
+# graceful shutdown: hono   SIGTERM at +1004ms
+job queued: 200 clean end +503ms, last: "{\"jobId\":\"1\"}"
+SSE stream                     200 clean end +1005ms, last: "event: shutdown\ndata: bye"
+MCP stream (10 s of ticks)     200 clean end +1010ms, last: "event: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":7,\"result\":{\"content\":[{\"ty"
+slow request (2 s)             200 clean end +2499ms, last: "{\"sleptMs\":2000}"
+proxied to child (2 s)         200 clean end +2507ms, last: "{\"from\":\"child-next\",\"url\":\"/next/page?ms=2000\",\"sleptMs\":2000}"
+upload 30 MB at 10 MB/s (3 s)  200 clean end +3611ms, last: "{\"bytes\":31457280}"
+new request 200 ms after       no response: ECONNREFUSED +1207ms
+process exit code=0 signal=null 2630 ms after SIGTERM
+server log:
+  +177ms   READY hono
+  +218ms   [child] ready
+  +505ms   [worker] job 1 started
+  +1004ms  [shutdown +0ms] SIGTERM
+  +3505ms  [worker] job 1 done
+  +3516ms  [shutdown +2511ms] worker closed (active job finished)
+  +3611ms  [shutdown +2606ms] http server closed
+  +3614ms  [child] SIGTERM
+  +3614ms  [child] closed, exit 0
+  +3622ms  [shutdown +2618ms] child exited code=0
+  +3622ms  [shutdown +2618ms] exit 0
