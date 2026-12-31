@@ -43,6 +43,12 @@ beforeAll(() => {
       "const note = `copied from `;",
       'import { swallowed } from "swallowed-dep";',
       "const end = `end`;",
+      'const quoted = "copied from ";',
+      'import { swallowedDouble } from "swallowed-double-dep";',
+      'const quotedEnd = "end";',
+      "const single = 'copied from ';",
+      "import { swallowedSingle } from 'swallowed-single-dep';",
+      "const singleEnd = 'end';",
       "export const render = x;",
     ].join("\n")
   );
@@ -78,6 +84,8 @@ describe("reachablePackages", () => {
       "runtime-dep",
       "subpath-dep",
       "swallowed-dep",
+      "swallowed-double-dep",
+      "swallowed-single-dep",
       "template-dep",
       "worker-dep",
     ]);
