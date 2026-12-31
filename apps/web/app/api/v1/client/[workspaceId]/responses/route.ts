@@ -28,8 +28,7 @@ import { applyIngestContractToResponseInput } from "@/lib/response/ingest";
 import { resolveResponseLocation } from "@/lib/response/location";
 import { getSurvey } from "@/lib/survey/service";
 import { getClientIpFromHeaders } from "@/lib/utils/client-ip";
-import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
-import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
+import { type TResolvedClientWorkspace, resolveClientWorkspace } from "@/lib/utils/resolve-client-id";
 import { formatValidationErrorsForV1Api, validateResponseData } from "@/modules/api/lib/validation";
 import { verifyResponseRecaptcha } from "@/modules/api/lib/verify-response-recaptcha";
 import {
@@ -42,18 +41,17 @@ import {
   isInviteOnlyWithoutInvite,
   withDistributionGates,
 } from "@/modules/distributions/lib/write-distribution";
-import {
-  CONTACT_DIRECTORY_MISSING_MESSAGE,
-  getWorkspaceContactDirectory,
-} from "@/modules/ee/contacts/lib/contact-directory";
+import { CONTACT_DIRECTORY_MISSING_MESSAGE } from "@/modules/ee/contacts/lib/contact-directory";
 import { getOpenedByCreativeMeta } from "@/modules/ee/creatives/lib/attribution";
-import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { createQuotaFullObject } from "@/modules/ee/quotas/lib/helpers";
+import { resolveFeatureAccess } from "@/modules/entitlements/lib/feature-access";
+import { getWorkspaceEntitlementsContext } from "@/modules/entitlements/lib/provider";
+import type { TOrganizationEntitlementsContext } from "@/modules/entitlements/lib/types";
 import { prepareLinkCreate } from "@/modules/finish-later/lib/link-saves";
 import { validateClientFileUploads } from "@/modules/storage/utils";
 import { verifyLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 import { enforceVerifiedEmailGate } from "@/modules/survey/link/lib/verify-email-gate";
-import { getContactByUserId } from "./lib/contact";
+import { getContactByUserId, hasCurrentContactDirectory } from "./lib/contact";
 import { createResponseWithQuotaEvaluation } from "./lib/response";
 
 export const OPTIONS = (): Response => {
@@ -128,18 +126,18 @@ const parseClientResponseBody = async (
 };
 
 /**
- * Why a submission's userId is refused, or null. User identification is an enterprise feature
+ * Check the userId and keep the entitlements for reCAPTCHA. User identification is an enterprise feature
  * (contacts), and a userId names a contact of the workspace's directory, so a workspace with no
  * directory has none (decision 13).
  */
-const getUserIdentificationRefusal = async (
-  workspaceId: string,
-  userId: string | null | undefined
-): Promise<{ response: Response } | null> => {
-  if (!userId) return null;
+const checkUserIdentification = async (
+  workspace: TResolvedClientWorkspace,
+  userId: TClientResponseInput["userId"]
+): Promise<{ response: Response } | { entitlements?: TOrganizationEntitlementsContext }> => {
+  if (!userId) return {};
 
-  const organizationId = await getOrganizationIdFromWorkspaceId(workspaceId);
-  if (!(await getIsContactsEnabled(organizationId))) {
+  const entitlements = await getWorkspaceEntitlementsContext(workspace);
+  if (resolveFeatureAccess(entitlements, "contacts") !== "on") {
     return {
       response: responses.forbiddenResponse(
         "User identification is only available for enterprise users.",
@@ -148,11 +146,11 @@ const getUserIdentificationRefusal = async (
     };
   }
 
-  if (!(await getWorkspaceContactDirectory(workspaceId))) {
+  if (!workspace.contactDirectoryId) {
     return { response: responses.forbiddenResponse(CONTACT_DIRECTORY_MISSING_MESSAGE, true) };
   }
 
-  return null;
+  return { entitlements };
 };
 
 /**
@@ -286,14 +284,14 @@ const applySingleUseValidation = (
 const findFoldableDuplicate = async (
   responseInputData: TClientResponseInput,
   survey: TSurvey,
-  workspaceId: string
+  workspace: TResolvedClientWorkspace
 ) => {
   const contact =
     responseInputData.userId &&
     canFoldSubmission({ surveyType: survey.type, finished: responseInputData.finished })
-      ? await getContactByUserId(workspaceId, responseInputData.userId)
-      : null;
-  return findRecentDuplicateResponse({
+      ? await getContactByUserId(workspace, responseInputData.userId)
+      : undefined;
+  const duplicate = await findRecentDuplicateResponse({
     surveyId: survey.id,
     surveyType: survey.type,
     contactId: contact?.id,
@@ -301,6 +299,12 @@ const findFoldableDuplicate = async (
     finished: responseInputData.finished,
     calBookings: responseInputData.calBookings,
   });
+  // A fold returns an existing response ID without entering the write transaction.
+  // It must still belong to a contact the workspace can reach.
+  if (duplicate && !(await hasCurrentContactDirectory(workspace))) {
+    return { duplicate: null, contact: null };
+  }
+  return { duplicate, contact };
 };
 
 /** The pipeline events of a new response: created, and finished when it is. */
@@ -361,13 +365,13 @@ export const POST = withV1ApiWrapper({
     const { responseInput } = parsedBody;
 
     // Resolve: accepts either an environmentId (old SDK) or a workspaceId (new SDK)
-    const resolved = await resolveClientApiIds(params.workspaceId);
+    const resolved = await resolveClientWorkspace(params.workspaceId);
     if (!resolved) {
       return {
         response: responses.notFoundResponse("Workspace", params.workspaceId),
       };
     }
-    const { workspaceId } = resolved;
+    const { id: workspaceId } = resolved;
 
     // Set on the parsed body rather than spread into a copy: a copy is a pass over every key the caller
     // sent, before the schema has bounded any of them.
@@ -402,8 +406,8 @@ export const POST = withV1ApiWrapper({
       };
     }
 
-    const identificationRefusal = await getUserIdentificationRefusal(workspaceId, responseInputData.userId);
-    if (identificationRefusal) return identificationRefusal;
+    const identification = await checkUserIdentification(resolved, responseInputData.userId);
+    if ("response" in identification) return identification;
 
     // get and check survey
     const survey = await getSurvey(responseInputData.surveyId);
@@ -442,8 +446,9 @@ export const POST = withV1ApiWrapper({
     // survey's spam protection entirely.
     const recaptchaErrorResponse = await verifyResponseRecaptcha({
       survey: gatedSurvey,
-      workspaceId,
+      workspace: resolved,
       recaptchaToken: responseInputData.recaptchaToken,
+      entitlements: identification.entitlements,
     });
     if (recaptchaErrorResponse) {
       return { response: recaptchaErrorResponse };
@@ -474,7 +479,7 @@ export const POST = withV1ApiWrapper({
     // A mail scanner's click-time check and the recipient's own click submit the same prefilled
     // answer seconds apart (ENG-1147). Hand the second one the first finished response's id, so no
     // second row is stored and no second pipeline run fires.
-    const duplicate = await findFoldableDuplicate(responseInputData, survey, workspaceId);
+    const { duplicate, contact } = await findFoldableDuplicate(responseInputData, survey, resolved);
     if (duplicate) {
       logger.info({ surveyId: survey.id, responseId: duplicate.id }, "Folded duplicate response submission");
       return {
@@ -506,7 +511,8 @@ export const POST = withV1ApiWrapper({
         },
         ingestResult.flags,
         undefined,
-        survey
+        survey,
+        { workspace: resolved, userId: responseInputData.userId, contact }
       );
     } catch (error) {
       return handleApiError(error, { cors: true });

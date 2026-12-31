@@ -13,7 +13,7 @@ import { normalizeResponseLanguage } from "@/lib/response/utils";
  * makes that unrepresentable instead of a comment. Omitted means "no ingest boundary ran", which
  * leaves the column null; an empty array means "ran, nothing to report".
  */
-export const buildPrismaResponseData = (
+export const buildResponseColumns = (
   // The client create input is `TResponseInput` plus the optional Mark as low quality flag (handled by
   // the caller, never written here) and not-shown record, so the management create, which parses
   // `ZResponseInput`, passes through here unchanged and never writes one.
@@ -22,10 +22,8 @@ export const buildPrismaResponseData = (
   ttc: Record<string, number>,
   ingestFlags?: readonly TIngestFlag[],
   validatedChoiceIds?: TResponseChoiceIds
-): Prisma.ResponseCreateInput => {
+) => {
   const {
-    surveyId,
-    displayId,
     finished,
     endingId,
     data,
@@ -50,22 +48,11 @@ export const buildPrismaResponseData = (
   }
 
   return {
-    survey: {
-      connect: {
-        id: surveyId,
-      },
-    },
-    display: displayId ? { connect: { id: displayId } } : undefined,
     finished: finished,
     endingId: endingId ?? null,
     data: data,
     language: normalizeResponseLanguage(language),
     ...(contact?.id && {
-      contact: {
-        connect: {
-          id: contact.id,
-        },
-      },
       contactAttributes: contact.attributes,
     }),
     ...((Boolean(meta) || responseInput.choiceIds !== undefined) &&
@@ -86,5 +73,17 @@ export const buildPrismaResponseData = (
     ttc: ttc,
     createdAt,
     updatedAt,
+  };
+};
+
+export const buildPrismaResponseData = (
+  ...args: Parameters<typeof buildResponseColumns>
+): Prisma.ResponseCreateInput => {
+  const [{ surveyId, displayId }, contact] = args;
+  return {
+    ...buildResponseColumns(...args),
+    survey: { connect: { id: surveyId } },
+    display: displayId ? { connect: { id: displayId } } : undefined,
+    ...(contact?.id && { contact: { connect: { id: contact.id } } }),
   };
 };

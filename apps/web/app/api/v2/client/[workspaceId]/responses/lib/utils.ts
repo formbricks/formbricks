@@ -161,7 +161,7 @@ export const checkSurveyValidity = async (
   // Shared with the v1 endpoint so the two versions cannot drift apart again.
   return await verifyResponseRecaptcha({
     survey: gatedSurvey,
-    workspaceId,
+    workspace: workspaceId,
     recaptchaToken: responseInput.recaptchaToken,
   });
 };

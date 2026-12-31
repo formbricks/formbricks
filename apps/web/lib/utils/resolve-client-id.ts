@@ -9,21 +9,26 @@ export type TResolvedClientIds = {
 /**
  * Finds a workspace by its primary id or by legacyEnvironmentId in a single query.
  * Both columns have unique indexes so the query planner will use index scans.
- * Returns the workspace id and its owning organizationId if found, null otherwise.
+ * Returns the workspace and its parent IDs if found, null otherwise.
  *
  * Anything but a non-empty string finds nothing, without a query: Prisma reads an object in `where` as a
  * filter (`{ startsWith }`, `{ not }`), so an unchecked value from a request body would match workspaces it
  * does not name (ENG-8286). The v1 and v2 body resolvers validate first; other callers pass path or stored IDs
  * and rely on this guard.
  */
-export const findWorkspaceByIdOrLegacyEnvId = async (
-  id: string
-): Promise<{ id: string; organizationId: string } | null> => {
+const findClientWorkspace = async (id: string) => {
   if (typeof id !== "string" || id === "") return null;
   return await prisma.workspace.findFirst({
     where: { OR: [{ id }, { legacyEnvironmentId: id }] },
-    select: { id: true, organizationId: true },
+    select: { id: true, organizationId: true, contactDirectoryId: true },
   });
+};
+
+export type TResolvedClientWorkspace = NonNullable<Awaited<ReturnType<typeof findClientWorkspace>>>;
+
+export const findWorkspaceByIdOrLegacyEnvId = async (id: string) => {
+  const workspace = await findClientWorkspace(id);
+  return workspace ? { id: workspace.id, organizationId: workspace.organizationId } : null;
 };
 
 /**
@@ -59,14 +64,19 @@ export const getRememberedClientWorkspaceId = (id: string): string | undefined =
  * - Falls back to a lookup by legacyEnvironmentId for backward compatibility.
  * - Returns null if both lookups fail.
  */
-export const resolveClientApiIds = reactCache(async (id: string): Promise<TResolvedClientIds | null> => {
-  const workspace = await findWorkspaceByIdOrLegacyEnvId(id);
+export const resolveClientWorkspace = reactCache(async (id: string) => {
+  const workspace = await findClientWorkspace(id);
 
   if (workspace) {
     rememberResolvedClientId(id, workspace.id);
-    return { workspaceId: workspace.id };
+    return workspace;
   }
 
   resolvedClientIds.delete(id);
   return null;
+});
+
+export const resolveClientApiIds = reactCache(async (id: string): Promise<TResolvedClientIds | null> => {
+  const workspace = await resolveClientWorkspace(id);
+  return workspace ? { workspaceId: workspace.id } : null;
 });
