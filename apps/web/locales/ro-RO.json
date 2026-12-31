@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "Parametrul URL sub care sosește o valoare — ?cheia_ta=valoare — și cum fac referire sondajele la el. Litere mici, cifre și liniuțe de subliniere. Nu poate fi modificat ulterior.",
       "survey_field_name_hint": "Cum tu și echipa ta numiți câmpul. Poate fi redenumit oricând.",
       "type_boolean": "Adevărat/fals",
-      "type_change_body": "Formbricks va interpreta valorile existente și pe cele noi ca fiind de tipul {to}, fără a modifica datele stocate. Valorile incompatibile vor apărea ca valori goale în exporturi. Sondajele vor folosi valoarea implicită a câmpului sau îl vor lăsa necompletat dacă nu este setată o valoare implicită. Verifică toate filtrele și regulile logice care folosesc acest câmp.",
+      "type_change_body": "Formbricks va interpreta valorile existente și noi ca fiind de tipul {to}, fără a modifica datele stocate. Valorile incompatibile pot apărea goale sau pot afișa valoarea implicită a câmpului. În exporturile de analiză, acestea rămân goale. Exporturile standard păstrează valorile originale. Verifică filtrele și regulile logice care folosesc acest câmp.",
       "type_change_responses_subtitle": "Acest sondaj are deja {count, plural, one {# răspuns} other {# răspunsuri}}.",
       "type_change_subtitle": "{count, plural, one {# sondaj folosește acest câmp și răspunsurile au fost deja colectate.} few {# sondaje folosesc acest câmp și răspunsurile au fost deja colectate.} other {# de sondaje folosesc acest câmp și răspunsurile au fost deja colectate.}}",
       "type_change_title": "Schimbi {name} din {from} în {to}?",

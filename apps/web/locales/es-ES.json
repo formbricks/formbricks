@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "El parámetro de URL bajo el cual llega un valor — ?tu_clave=valor — y cómo las encuestas se refieren a él. Letras minúsculas, números y guiones bajos. No se puede cambiar más adelante.",
       "survey_field_name_hint": "Cómo llaman tú y tu equipo al campo. Puedes cambiarle el nombre en cualquier momento.",
       "type_boolean": "Verdadero/falso",
-      "type_change_body": "Formbricks interpretará los valores existentes y los nuevos como {to} sin modificar los datos almacenados. Los valores que no sean compatibles aparecerán en blanco en las exportaciones. Las encuestas usarán el valor predeterminado del campo o lo dejarán vacío si no se ha definido ninguno. Revisa los filtros y las reglas lógicas que utilicen este campo.",
+      "type_change_body": "Formbricks interpretará los valores existentes y los nuevos como {to} sin modificar los datos almacenados. Los valores que no se ajusten a ese tipo pueden aparecer vacíos o mostrar el valor predeterminado del campo. Las exportaciones de análisis los dejan en blanco. Las exportaciones estándar conservan los valores originales. Revisa los filtros y la lógica que utilicen este campo.",
       "type_change_responses_subtitle": "Esta encuesta ya tiene {count, plural, one {# respuesta} other {# respuestas}}.",
       "type_change_subtitle": "{count, plural, one {# encuesta usa este campo y ya se han recopilado respuestas.} other {# encuestas usan este campo y ya se han recopilado respuestas.}}",
       "type_change_title": "¿Cambiar {name} de {from} a {to}?",

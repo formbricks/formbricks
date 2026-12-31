@@ -97,8 +97,8 @@ export const embeddedFieldWarnings = (
  * Whether retyping a field has to be confirmed first.
  *
  * Retyping leaves stored responses untouched, but readers use the new type for existing values too.
- * Exports leave incompatible values blank. `resolveEmbeddedValue` falls back to the field's default
- * or returns undefined if there is no usable default.
+ * Analysis exports leave incompatible values blank. Standard exports keep the stored values.
+ * `resolveEmbeddedValue` falls back to the field's default or returns undefined if there is no usable default.
  *
  * `storedDataType` is read from the **persisted** survey rather than the working copy, so retyping
  * and retyping back is not two questions, and a field the survey has never saved is not a question

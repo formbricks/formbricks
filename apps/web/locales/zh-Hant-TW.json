@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "值傳入時所使用的 URL 參數 — ?your_key=value — 以及問卷引用它的方式。僅限小寫字母、數字和底線。之後無法變更。",
       "survey_field_name_hint": "你和團隊對此欄位的稱呼。隨時可以重新命名。",
       "type_boolean": "真/假",
-      "type_change_body": "Formbricks 會將現有和新增的值視為 {to} 類型讀取，不會變更已儲存的資料。不符合此類型的值在匯出時會顯示為空白。問卷會使用此欄位的預設值；若未設定預設值，則會留空。請檢查所有使用此欄位的篩選條件和邏輯。",
+      "type_change_body": "Formbricks 會將現有和新增的值視為 {to} 來讀取，不會變更已儲存的資料。不符合此類型的值可能會顯示為空白，或顯示欄位的預設值。匯出分析資料時，這些值會留白；標準匯出則會保留原始值。請檢查使用此欄位的篩選條件與邏輯。",
       "type_change_responses_subtitle": "此問卷已有 {count, plural, other {# 份回覆}}。",
       "type_change_subtitle": "{count, plural, other {# 份問卷使用此欄位，且已收集回覆。}}",
       "type_change_title": "將 {name} 從 {from} 變更為 {to}？",

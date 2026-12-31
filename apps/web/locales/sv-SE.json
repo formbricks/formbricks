@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "URL-parametern som ett värde anländer under — ?din_nyckel=värde — och hur undersökningar refererar till det. Små bokstäver, siffror och understreck. Kan inte ändras senare.",
       "survey_field_name_hint": "Vad du och ditt team kallar fältet. Byt namn när som helst.",
       "type_boolean": "Sant/falskt",
-      "type_change_body": "Formbricks tolkar befintliga och nya värden som {to} utan att ändra lagrade data. Värden som inte passar blir tomma i exporter. Enkäter använder fältets standardvärde eller lämnar det tomt om inget standardvärde har angetts. Kontrollera alla filter och all logik som använder det här fältet.",
+      "type_change_body": "Formbricks tolkar befintliga och nya värden som {to} utan att ändra lagrade data. Värden som inte passar kan visas som tomma eller som fältets standardvärde. I analysexporter lämnas de tomma. I standardexporter behålls de ursprungliga värdena. Kontrollera filter och logik som använder det här fältet.",
       "type_change_responses_subtitle": "Den här undersökningen har redan {count, plural, one {# svar} other {# svar}}.",
       "type_change_subtitle": "{count, plural, one {# enkät använder detta fält och svar har redan samlats in.} other {# enkäter använder detta fält och svar har redan samlats in.}}",
       "type_change_title": "Ändra {name} från {from} till {to}?",
