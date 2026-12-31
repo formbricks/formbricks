@@ -210,6 +210,42 @@ check_application() {
   done
 }
 
+post_token_callback() {
+  curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' \
+    --request POST "http://127.0.0.1:$1/api/auth/callback/token"
+}
+
+# A 429 alone also passes when kindnet ignores NetworkPolicy. Remove the label on the live
+# rate-limit pod, leaving the Service selector and the controller's pod template intact.
+check_redis_network_policy() {
+  local port="$1" pod status disconnected attempt
+  local label=formbricks-envoy-redis-client
+  pod="$(kubectl_test -n "$NAMESPACE" get pods -l "app.kubernetes.io/name=envoy-ratelimit,$label=true" -o name)"
+  kubectl_test -n "$NAMESPACE" label "$pod" "$label-"
+  # Policy changes can leave established connections open. Drain the pool on the dedicated
+  # backend until it stops reconnecting, including connections made while the label propagates.
+  for attempt in {1..15}; do
+    disconnected="$(kubectl_test -n "$NAMESPACE" exec deployment/formbricks-envoy-redis -c valkey -- \
+      valkey-cli -e CLIENT KILL TYPE normal)"
+    if [[ "$disconnected" == 0 ]]; then break; fi
+    sleep 1
+  done
+  if [[ "$disconnected" != 0 ]]; then
+    echo 'Unlabelled clients still reach Valkey. Is the Redis NetworkPolicy enforced?' >&2
+    return 1
+  fi
+
+  # Exceed the limit again. The shipped app redirects the empty POST, newer versions return 415.
+  for attempt in {1..11}; do
+    status="$(post_token_callback "$port")"
+    if [[ "$status" != 302 && "$status" != 415 ]]; then
+      printf 'Expected the app response without %s, got %s. Is the Redis NetworkPolicy enforced?\n' "$label" "$status" >&2
+      return 1
+    fi
+  done
+  kubectl_test -n "$NAMESPACE" label "$pod" "$label=true"
+}
+
 check_envoy() {
   local gateway_class="$1"
   local proxy_namespace="$NAMESPACE" proxy_deployment proxy_service gateway_address proxy_address
@@ -266,15 +302,14 @@ check_envoy() {
     fi
     sleep 2
   done
-  # The token callback allows 10 POSTs an hour per client address. The app itself answers this empty POST
-  # with 415, so a 429 is Envoy's, and Envoy refuses only when its rate-limit service can count in the
+  # The token callback allows 10 POSTs an hour per client address. Only Envoy answers the empty POST
+  # with 429, and Envoy refuses only when its rate-limit service can count in the
   # backend: with the backend away it lets every request through. The first requests after an install can
   # go uncounted while the rate-limit service starts, and the hour can turn mid-run, so keep asking for a while.
   local limited=false status=none
   if [[ "$success" == true ]]; then
     for attempt in {1..60}; do
-      status="$(curl --silent --output /dev/null --max-time 10 --write-out '%{http_code}' \
-        --request POST "http://127.0.0.1:${local_port}/api/auth/callback/token" || true)"
+      status="$(post_token_callback "$local_port" || true)"
       if [[ "$status" == 429 ]]; then
         limited=true
         break
@@ -282,7 +317,6 @@ check_envoy() {
       if (( attempt > 11 )); then sleep 1; fi
     done
   fi
-  stop_port_forward
   if [[ "$success" != true ]]; then
     cat "${temp_dir}/port-forward.log" >&2
     echo 'No successful /health response through the Envoy proxy' >&2
@@ -293,13 +327,17 @@ check_envoy() {
       "$status" >&2
     return 1
   fi
+  if [[ "${2:-}" == check-policy ]]; then
+    check_redis_network_policy "$local_port"
+  fi
+  stop_port_forward
 }
 
 # The local chart installs every core service. Envoy CRDs stay outside its release.
 helm install formbricks "$CHART_DIR" --namespace "$NAMESPACE" --create-namespace \
   -f "$VALUES" --wait --wait-for-jobs --timeout 25m
 check_application
-check_envoy formbricks-formbricks-envoy
+check_envoy formbricks-formbricks-envoy check-policy
 
 # A values-only upgrade runs the chart's real migration/authorization hooks and rolls web and Hub.
 helm upgrade formbricks "$CHART_DIR" --namespace "$NAMESPACE" -f "$VALUES" \

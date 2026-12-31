@@ -32,6 +32,11 @@ describe("Cube and Postgres limits", () => {
     }
   );
 
+  test("the v3 contract job bounds Cube queries like Compose", () => {
+    const startCube = readFileSync(join(repositoryRoot, "scripts/start-cube-ci.sh"), "utf8");
+    expect(startCube).toContain(`--env CUBEJS_DB_QUERY_TIMEOUT=${CUBE_QUERY_TIMEOUT} `);
+  });
+
   test("the Helm chart bounds every bundled Cube query by default", () => {
     const values = readYaml<{ cube: { env: Record<string, unknown> } }>("charts/formbricks/values.yaml");
     expect(values.cube.env.CUBEJS_DB_QUERY_TIMEOUT).toBe(CUBE_QUERY_TIMEOUT);
