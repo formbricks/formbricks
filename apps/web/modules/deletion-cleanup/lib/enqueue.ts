@@ -186,23 +186,25 @@ export const enqueueResponseFilesDeletionCleanup = async (
 export type TResponseOutcomeCleanupInput = {
   organizationId: string;
   workspaceId: string;
-  /** The responses whose outcome just changed, with their survey; the caller passes only real changes. */
+  /** The responses whose outcome or, once finished, answers just changed, with their survey. */
   changes: readonly { id: string; surveyId: string }[];
 };
 
 /**
- * Queue the Hub cleanup for responses whose outcome changed (ENG-6785): one `hubResponseOutcome` row per
- * response, due at once. The row says only which response to look at; the drain reads its CURRENT outcome and
- * removes or rebuilds the Feedback Records to match, so it is the same row for a mark and for a restore.
+ * Queue the Hub cleanup for responses whose outcome changed (ENG-6785), or whose answers were corrected after
+ * they finished: one `hubResponseOutcome` row per response, due at once. The row says only which response to
+ * look at; the drain reads it as it is NOW and removes or rebuilds the Feedback Records to match, so it is the
+ * same row for a mark, a restore and a correction.
  *
- * Call it inside the transaction that writes the outcome: a write that commits always gets its cleanup, and
+ * Call it inside the transaction that writes the change: a write that commits always gets its cleanup, and
  * one that rolls back queues nothing. Whatever is still pending for these responses is cancelled first: a
- * restore must not be undone by the older row of the mark before it, and a fresh row reads the same outcome
- * anyway. A row a drain already holds is not waited for: that drain re-reads the outcome after its Hub
- * writes (`reconcileResponseOutcomes`), so it corrects itself.
+ * restore must not be undone by the older row of the mark before it, and a fresh row reads the same response
+ * anyway. A row a drain already holds is not waited for: that drain re-reads the response after its Hub
+ * writes (`reconcileResponseOutcomes`), so it corrects itself, and
+ * puts its row back when it runs out of budget or fails first (`requeueReplacedOutcomeRow`).
  *
  * Returns the ids to drain straight after commit. A Hub outage then only delays the cleanup, with the drain's
- * backoff: it never reaches the request that changed the outcome.
+ * backoff: it never reaches the request that made the change.
  *
  * An organisation with no feedback directory has no Hub tenant, so nothing is queued.
  */

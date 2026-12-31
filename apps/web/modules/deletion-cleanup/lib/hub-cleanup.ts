@@ -52,19 +52,21 @@ const isTargetRecord = (record: FeedbackRecordData, tenantId: string, target: TH
   (!target.responseIds || target.responseIds.includes(record.submission_id));
 
 /**
- * The first page of the target's records in one tenant, every one re-checked against the filters, or why
- * it can't be had.
+ * A page of the target's records in one tenant, the first unless a `cursor` says otherwise, every one
+ * re-checked against the filters, or why it can't be had.
  */
 const listTenantPage = async (
   target: THubCleanupTarget,
-  tenantId: string
-): Promise<{ records: FeedbackRecordData[] } | { error: string }> => {
+  tenantId: string,
+  cursor?: string
+): Promise<{ records: FeedbackRecordData[]; nextCursor?: string } | { error: string }> => {
   const { data, error } = await listFeedbackRecords({
     tenant_id: tenantId,
     source_type: [SURVEY_SOURCE_TYPE],
     source_id: [target.surveyId],
     ...(target.responseIds ? { submission_id: [...target.responseIds] } : {}),
     limit: HUB_CLEANUP_PAGE_SIZE,
+    ...(cursor ? { cursor } : {}),
   });
   if (error || !data) {
     return {
@@ -73,7 +75,7 @@ const listTenantPage = async (
   }
   if (!data.data.every((record) => isTargetRecord(record, tenantId, target)))
     return { error: "hubFilterMismatch" };
-  return { records: data.data };
+  return { records: data.data, nextCursor: data.next_cursor };
 };
 
 /** Delete one listed page. A 404 means the record is already gone, and counts as deleted. */
@@ -136,4 +138,36 @@ export const deleteHubRecords = async (
     count = pass.count;
   }
   return count > 0 ? { status: "deleted", count } : { status: "clean" };
+};
+
+/**
+ * Delete only those of the target's records that `isStale` picks, in every given tenant, and leave the rest.
+ * Returns why it stopped, or `null` once done. Reads a tenant's pages to the end before its first delete, as
+ * the deletes would move the pages under the cursor.
+ *
+ * Spends the budget without stopping for it, so it is for a target of bounded size: one response. Stopping
+ * here would keep nothing, and the next run would list the same pages up to the same point again.
+ */
+export const deleteStaleHubRecords = async (
+  target: THubCleanupTarget,
+  isStale: (record: FeedbackRecordData) => boolean,
+  budget: THubCallBudget
+): Promise<{ error: string } | null> => {
+  for (const tenantId of target.tenantIds) {
+    const stale: FeedbackRecordData[] = [];
+    let cursor: string | undefined;
+    do {
+      budget.remaining -= 1;
+      const page = await listTenantPage(target, tenantId, cursor);
+      if ("error" in page) return page;
+      stale.push(...page.records.filter(isStale));
+      // A Hub that repeats a cursor would otherwise hold the shared worker in this loop.
+      cursor = page.nextCursor === cursor ? undefined : page.nextCursor;
+    } while (cursor);
+
+    budget.remaining -= stale.length;
+    const { error } = await deletePage(stale);
+    if (error) return { error };
+  }
+  return null;
 };

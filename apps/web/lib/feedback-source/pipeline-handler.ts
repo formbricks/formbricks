@@ -147,7 +147,8 @@ const processFeedbackSource = async (
   );
 
   // No snapshotAt is passed from here on purpose: this path runs on responseFinished with data read
-  // moments ago, so it is the freshest writer and should never defer. `superseded` is therefore
+  // moments ago, and `publishFeedbackRecords` has a correction that lands meanwhile synced again, so it
+  // never needs to defer. `superseded` is therefore
   // expected to stay 0 here, but it is counted rather than dropped so the totals always add up.
   const successes = created + reconciled + superseded;
 

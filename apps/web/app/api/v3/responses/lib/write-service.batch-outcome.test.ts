@@ -394,3 +394,108 @@ describe("updateScopedResponse — the Feedback Record cleanup on an outcome cha
     }
   });
 });
+
+describe("updateScopedResponse — the Feedback Records of a corrected response", () => {
+  type TPatch = Parameters<typeof updateScopedResponse>[0]["patch"];
+
+  const patchResponse = async (
+    patch: TPatch,
+    {
+      after = {},
+      stored = null,
+      tx = {},
+    }: { after?: Record<string, unknown>; stored?: unknown; tx?: Record<string, unknown> } = {}
+  ) => {
+    // A finished response also completes its survey invite, with a raw statement.
+    const client = txStub({ $executeRaw: vi.fn(), ...tx });
+    client.response.findFirst.mockResolvedValue(stored);
+    client.response.update.mockResolvedValue({
+      id: "clrs1",
+      finished: true,
+      outcome: null,
+      data: {},
+      variables: {},
+      language: null,
+      ...after,
+    });
+    mockEnqueueOutcomeCleanups.mockResolvedValue({ drainNowIds: ["cln-1"] });
+    runTx(client);
+    await updateScopedResponse({ responseId: "clrs1", workspaceId: survey.workspaceId, survey, patch });
+    return client;
+  };
+
+  test.each<[string, TPatch]>([
+    ["corrects answers", { data: { q1: "fixed" } }],
+    ["corrects Embedded Data", { variables: { score: 3 } }],
+    ["corrects the language", { language: "de" }],
+    ["corrects the ending", { endingId: null }],
+    ["finishes a response that may have been corrected while reopened", { finished: true }],
+  ])("queues the cleanup and drains it for a patch that %s", async (_name, patch) => {
+    const tx = await patchResponse(patch);
+
+    expect(mockEnqueueOutcomeCleanups).toHaveBeenCalledTimes(1);
+    expect(mockEnqueueOutcomeCleanups).toHaveBeenCalledWith(tx, {
+      organizationId: "clorg",
+      workspaceId: survey.workspaceId,
+      changes: [{ id: "clrs1", surveyId: survey.id }],
+    });
+    expect(mockDrainCleanups).toHaveBeenCalledWith({ ids: ["cln-1"] });
+  });
+
+  test("queues the cleanup when the patch leaves a reopened response to a quota that ends the survey", async () => {
+    mockEvaluateQuotas.mockResolvedValueOnce({ shouldEndSurvey: true });
+
+    await patchResponse({ data: { q1: "fixed" } }, { after: { finished: false } });
+
+    expect(mockEnqueueOutcomeCleanups).toHaveBeenCalledTimes(1);
+  });
+
+  test.each<[string, TPatch, Parameters<typeof patchResponse>[1]]>([
+    ["leaves the response unfinished", { data: {} }, { after: { finished: false } }],
+    ["touches a Low quality response", { data: {} }, { after: { outcome: "lowQuality" } }],
+    ["changes only tags, which no record carries", { tagIds: [] }, {}],
+    [
+      "corrects a response of a survey no feedback source maps",
+      { data: {} },
+      { tx: { feedbackSourceFormbricksMapping: { findFirst: () => Promise.resolve(null) } } },
+    ],
+  ])("queues nothing for a patch that %s", async (_name, patch, state) => {
+    await patchResponse(patch, state);
+
+    expect(mockEnqueueOutcomeCleanups).not.toHaveBeenCalled();
+    expect(mockDrainCleanups).not.toHaveBeenCalled();
+  });
+
+  describe("the choice ids stored beside the answers", () => {
+    const stored = {
+      data: { single: "Surveys", multi: ["A", "B"], gone: "X" },
+      calBookings: null,
+      meta: { source: "link", choiceIds: { single: ["id-s"], multi: ["id-a", "id-b"], gone: ["id-x"] } },
+    };
+    const writtenMeta = async (data: TPatch["data"], row: unknown = stored): Promise<unknown> => {
+      const tx = await patchResponse({ data }, { stored: row });
+      const [{ data: written }] = tx.response.update.mock.calls[0] as [{ data: { meta?: unknown } }];
+      return written.meta;
+    };
+
+    test("a changed or removed answer loses its ids, an unchanged one and the rest of meta stay", async () => {
+      await expect(writtenMeta({ single: "Analytics", multi: ["A", "B"] })).resolves.toEqual({
+        source: "link",
+        choiceIds: { multi: ["id-a", "id-b"] },
+      });
+    });
+
+    test("one swapped option loses the ids of its whole answer", async () => {
+      await expect(writtenMeta({ ...stored.data, multi: ["A", "C"] })).resolves.toMatchObject({
+        choiceIds: { single: ["id-s"], gone: ["id-x"] },
+      });
+    });
+
+    test.each([
+      ["repeats every answer", stored.data, stored],
+      ["corrects a response without ids", { single: "Analytics" }, { ...stored, meta: { source: "link" } }],
+    ])("meta is not written when the patch %s", async (_name, data, row) => {
+      await expect(writtenMeta(data, row)).resolves.toBeUndefined();
+    });
+  });
+});

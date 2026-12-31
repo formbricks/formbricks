@@ -37,6 +37,7 @@ import {
 import { getFinishLaterUpdateColumns } from "@/modules/finish-later/lib/respondent-save";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
 import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
+import { metaAfterReplace, needsFeedbackRecordCleanup } from "./feedback-record-correction";
 import {
   type TOutcomeScope,
   type TV3OutcomeChange,
@@ -606,12 +607,16 @@ export async function updateScopedResponse({
       const wasFinished = await lockQuotaResponseCompletion(tx, survey.id, responseId, patch.finished);
       // `data` replaces the stored data, so the image of a signature this patch drops or swaps is read off
       // the row as it is inside this transaction, scoped like the update. Skipped without data.
-      const previous: { data: TResponseData; calBookings: TCalBookingsByQuestionId | null } | null =
+      const previous: {
+        data: TResponseData;
+        calBookings: TCalBookingsByQuestionId | null;
+        meta: TResponseMeta | null;
+      } | null =
         patch.data === undefined
           ? null
           : await tx.response.findFirst({
               where: { id: responseId, survey: { workspaceId } },
-              select: { data: true, calBookings: true },
+              select: { data: true, calBookings: true, meta: true },
             });
 
       // Read in the transaction that writes it, so the change the cleanup follows is the change made here.
@@ -628,6 +633,7 @@ export async function updateScopedResponse({
         where: { id: responseId, survey: { workspaceId } },
         data: {
           ...(prunedCalBookings && { calBookings: prunedCalBookings }),
+          ...metaAfterReplace(previous, patch.data),
           ...(patch.finished === undefined ? {} : { finished: patch.finished }),
           ...getFinishLaterUpdateColumns({ finished: patch.finished }),
           ...(patch.endingId === undefined ? {} : { endingId: patch.endingId }),
@@ -650,7 +656,7 @@ export async function updateScopedResponse({
                 },
               }),
         },
-        select: v3QuotaEvaluationSelect,
+        select: { ...v3QuotaEvaluationSelect, outcome: true },
       });
 
       if (previous) {
@@ -679,9 +685,13 @@ export async function updateScopedResponse({
         quotaContext,
       });
       // Spec 5.1: finishing an invite's response completes the invite, in this transaction.
-      if (updated.finished || quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(tx, updated.id);
+      const finished = updated.finished || quotaResult.shouldEndSurvey;
+      if (finished) await recordSurveyInviteCompletion(tx, updated.id);
 
-      const { drainNowIds } = outcomeChanged
+      const recordsChanged =
+        outcomeChanged ||
+        (await needsFeedbackRecordCleanup(tx, patch, { finished, outcome: updated.outcome }, survey));
+      const { drainNowIds } = recordsChanged
         ? await enqueueOutcomeCleanup(tx, workspaceId, [{ id: updated.id, surveyId: survey.id }])
         : { drainNowIds: [] };
 
@@ -735,8 +745,8 @@ export const INLINE_DRAIN_WAIT_MS = 5000;
 
 /**
  * The first attempt at the Hub cleanup, straight after commit. A Hub outage, or any failure here, only
- * delays it to the drain job with its backoff: the outcome is already committed, so it must never fail the
- * request that set it, nor hold it for long.
+ * delays it to the drain job with its backoff: the write is already committed, so it must never fail the
+ * request that made it, nor hold it for long.
  */
 const drainOutcomeCleanups = async (drainNowIds: string[], workspaceId: string): Promise<void> => {
   if (drainNowIds.length === 0) return;
@@ -744,7 +754,7 @@ const drainOutcomeCleanups = async (drainNowIds: string[], workspaceId: string):
   const drain = drainDeletionCleanups({ ids: drainNowIds }).catch((error: unknown) => {
     logger.error(
       { err: loggableError(error), workspaceId, responseCount: drainNowIds.length },
-      "Deferred the Feedback Record cleanup of an outcome change to the drain job"
+      "Deferred the Feedback Record cleanup of a response change to the drain job"
     );
   });
   try {

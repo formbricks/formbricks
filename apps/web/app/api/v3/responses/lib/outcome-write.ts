@@ -11,7 +11,8 @@ import { enqueueResponseOutcomeCleanups } from "@/modules/deletion-cleanup/lib/e
  */
 
 /**
- * Queue the Hub cleanup for responses whose outcome changed, in the transaction that wrote it (ENG-6785):
+ * Queue the Hub cleanup for responses whose outcome changed, or whose answers were corrected after they
+ * finished, in the transaction that wrote it (ENG-6785):
  * a write that commits always gets it, and one that rolls back queues nothing.
  */
 export const enqueueOutcomeCleanup = async (

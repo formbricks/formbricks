@@ -48,6 +48,7 @@ export type TRow = {
   finished: boolean;
   surveyId: string;
   data: Record<string, unknown>;
+  updatedAt: Date;
 };
 
 export const survey = (overrides: Record<string, unknown> = {}) => ({
@@ -87,7 +88,6 @@ export const source = (overrides: Record<string, unknown> = {}) => ({
 export const dbRow = (row: TRow) => ({
   ...row,
   createdAt: NOW,
-  updatedAt: NOW,
   endingId: null,
   meta: {},
   ttc: {},
@@ -162,6 +162,7 @@ export const addResponse = (id: string, overrides: Partial<TRow> = {}): TRow => 
     finished: true,
     surveyId: SURVEY,
     data: { "el-text": `answer of ${id}`, "el-nps": 9 },
+    updatedAt: NOW,
     ...overrides,
   };
   responses.set(id, row);

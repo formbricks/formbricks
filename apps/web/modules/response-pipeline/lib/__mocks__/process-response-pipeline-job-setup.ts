@@ -47,6 +47,10 @@ const {
   mockHandleFeedbackSourcePipeline,
   mockPrismaOrganizationFindFirst,
   mockPrismaResponseFindFirst,
+  mockDrainAfterCommit,
+  mockEnqueueResponseOutcomeCleanups,
+  mockPrismaMappingFindFirst,
+  mockGetResponseSnapshotForPipeline,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
   mockPrismaSurveyUpdate,
@@ -75,6 +79,10 @@ const {
     mockHandleFeedbackSourcePipeline: vi.fn(),
     mockPrismaOrganizationFindFirst: vi.fn(),
     mockPrismaResponseFindFirst: vi.fn(),
+    mockDrainAfterCommit: vi.fn(),
+    mockEnqueueResponseOutcomeCleanups: vi.fn(),
+    mockPrismaMappingFindFirst: vi.fn(),
+    mockGetResponseSnapshotForPipeline: vi.fn(),
     mockPrismaResponseFindUnique: vi.fn(),
     mockPrismaSurveyFindUnique: vi.fn(),
     mockPrismaSurveyUpdate: vi.fn(),
@@ -90,6 +98,8 @@ const {
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $transaction: (run: (tx: string) => unknown) => run("tx"),
+    feedbackSourceFormbricksMapping: { findFirst: mockPrismaMappingFindFirst },
     organization: {
       findFirst: mockPrismaOrganizationFindFirst,
     },
@@ -159,12 +169,21 @@ vi.mock("@/lib/feedback-source/pipeline-handler", () => ({
   handleFeedbackSourcePipeline: mockHandleFeedbackSourcePipeline,
 }));
 
+vi.mock("@/modules/deletion-cleanup/lib/drain-after-commit", () => ({
+  drainAfterCommit: mockDrainAfterCommit,
+}));
+
+vi.mock("@/modules/deletion-cleanup/lib/enqueue", () => ({
+  enqueueResponseOutcomeCleanups: mockEnqueueResponseOutcomeCleanups,
+}));
+
 vi.mock("@/lib/integration/service", () => ({
   getIntegrations: mockGetIntegrations,
 }));
 
 vi.mock("@/lib/response/service", () => ({
   getResponseCountBySurveyId: mockGetResponseCountBySurveyId,
+  getResponseSnapshotForPipeline: mockGetResponseSnapshotForPipeline,
 }));
 
 vi.mock("@/modules/survey/lib/response", () => ({
@@ -304,7 +323,10 @@ export const resetProcessResponsePipelineJobMocks = () => {
   mockEnqueueResponseCompletedWorkflowRuns.mockResolvedValue(undefined);
   mockSendTelemetryEvents.mockResolvedValue(undefined);
   mockPrismaSurveyUpdate.mockResolvedValue(undefined);
-  mockPrismaResponseFindUnique.mockResolvedValue({ outcome: null });
+  mockPrismaMappingFindFirst.mockResolvedValue({ id: "mapping_123" });
+  mockEnqueueResponseOutcomeCleanups.mockResolvedValue({ drainNowIds: ["cleanup_123"] });
+  mockGetResponseSnapshotForPipeline.mockResolvedValue(baseData.response);
+  mockPrismaResponseFindUnique.mockResolvedValue(null);
   mockPrismaResponseFindFirst.mockResolvedValue({ id: "response_123" });
   mockHandleFeedbackSourcePipeline.mockResolvedValue(undefined);
 };
@@ -324,6 +346,10 @@ export {
   mockLoggerWarn,
   mockPrismaOrganizationFindFirst,
   mockPrismaResponseFindFirst,
+  mockDrainAfterCommit,
+  mockEnqueueResponseOutcomeCleanups,
+  mockPrismaMappingFindFirst,
+  mockGetResponseSnapshotForPipeline,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
   mockPrismaSurveyUpdate,

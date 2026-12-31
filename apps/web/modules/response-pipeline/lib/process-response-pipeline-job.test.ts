@@ -4,12 +4,16 @@ import {
   expectedWebhookMessageId,
   finalAttemptContext,
   mockCaptureSurveyResponsePostHogEvent,
+  mockDrainAfterCommit,
   mockEnqueueResponseCompletedWorkflowRuns,
+  mockEnqueueResponseOutcomeCleanups,
   mockEnqueueWebhookDeliveryJob,
   mockGetResponseCountBySurveyId,
+  mockGetResponseSnapshotForPipeline,
   mockHandleFeedbackSourcePipeline,
   mockHandleIntegrations,
   mockLoggerError,
+  mockPrismaMappingFindFirst,
   mockPrismaResponseFindUnique,
   mockPrismaSurveyFindUnique,
   mockPrismaWebhookFindMany,
@@ -28,23 +32,81 @@ import { processResponsePipelineJob } from "./process-response-pipeline-job";
 describe("processResponsePipelineJob", () => {
   beforeEach(resetProcessResponsePipelineJobMocks);
 
-  describe("Feedback Records and the response's current outcome (ENG-6785)", () => {
+  describe("Feedback Records and the response as it is now (ENG-6785)", () => {
     const finished = { ...baseData, event: "responseFinished" as const };
 
     test("publishes a finished response whose outcome is empty", async () => {
       await processResponsePipelineJob(finished, baseContext);
 
       expect(mockHandleFeedbackSourcePipeline).toHaveBeenCalledTimes(1);
-      expect(mockPrismaResponseFindUnique).toHaveBeenCalledWith({
-        where: { id: "response_123" },
-        select: { outcome: true },
+      expect(mockGetResponseSnapshotForPipeline).toHaveBeenCalledWith("response_123");
+    });
+
+    // The correction's own cleanup may run before this job: publishing the job's copy would undo it.
+    test("publishes the answers as they are now, not the job's copy of them", async () => {
+      const corrected = { ...finished.response, data: { answer: "corrected" } };
+      mockGetResponseSnapshotForPipeline.mockResolvedValue(corrected);
+
+      await processResponsePipelineJob(finished, baseContext);
+
+      expect(mockHandleFeedbackSourcePipeline.mock.calls[0]?.[0]).toEqual(corrected);
+    });
+
+    test("reads no response for a survey that no feedback source maps", async () => {
+      mockPrismaMappingFindFirst.mockResolvedValue(null);
+
+      await processResponsePipelineJob(finished, baseContext);
+
+      expect(mockGetResponseSnapshotForPipeline).not.toHaveBeenCalled();
+      expect(mockHandleFeedbackSourcePipeline).not.toHaveBeenCalled();
+    });
+
+    // The correction's cleanup may have synced it before this job's older answers reached the Hub.
+    test("a response changed while its records were being published is left to the Hub cleanup, drained at once", async () => {
+      mockHandleFeedbackSourcePipeline.mockResolvedValue("success");
+      mockPrismaResponseFindUnique.mockResolvedValue({ updatedAt: new Date("2026-04-08T10:00:01.000Z") });
+
+      await processResponsePipelineJob(finished, baseContext);
+
+      expect(mockEnqueueResponseOutcomeCleanups).toHaveBeenCalledExactlyOnceWith("tx", {
+        organizationId: "org_123",
+        workspaceId: "workspace_123",
+        changes: [{ id: "response_123", surveyId: "survey_123" }],
       });
+      expect(mockDrainAfterCommit).toHaveBeenCalledExactlyOnceWith(["cleanup_123"], expect.any(Function));
+      expect(mockHandleFeedbackSourcePipeline.mock.invocationCallOrder[0]).toBeLessThan(
+        mockPrismaResponseFindUnique.mock.invocationCallOrder[0]
+      );
+    });
+
+    test.each([
+      ["did not change", "success", finished.response.updatedAt],
+      ["has no source that takes it", "skipped", new Date("2026-04-08T10:00:01.000Z")],
+    ])("queues no cleanup for a response that %s", async (_name, outcome, updatedAt) => {
+      mockHandleFeedbackSourcePipeline.mockResolvedValue(outcome);
+      mockPrismaResponseFindUnique.mockResolvedValue({ updatedAt });
+
+      await processResponsePipelineJob(finished, baseContext);
+
+      expect(mockHandleFeedbackSourcePipeline).toHaveBeenCalledTimes(1);
+      expect(mockEnqueueResponseOutcomeCleanups).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ["deleted", null],
+      ["reopened", { ...finished.response, finished: false }],
+    ])("publishes nothing for a response %s since", async (_name, current) => {
+      mockGetResponseSnapshotForPipeline.mockResolvedValue(current);
+
+      await processResponsePipelineJob(finished, baseContext);
+
+      expect(mockHandleFeedbackSourcePipeline).not.toHaveBeenCalled();
     });
 
     // The job carries the copy taken when the response was a partial: marked Low quality afterwards, then
     // finished by the respondent, the copy still says "no outcome". The database is the truth.
     test("publishes nothing for a response marked Low quality after the job's copy was taken", async () => {
-      mockPrismaResponseFindUnique.mockResolvedValue({ outcome: "lowQuality" });
+      mockGetResponseSnapshotForPipeline.mockResolvedValue({ ...finished.response, outcome: "lowQuality" });
 
       await processResponsePipelineJob(finished, baseContext);
 
@@ -64,8 +126,8 @@ describe("processResponsePipelineJob", () => {
       expect(mockHandleFeedbackSourcePipeline).toHaveBeenCalledTimes(1);
     });
 
-    test("an unreadable outcome publishes nothing, logs, and does not fail the job", async () => {
-      mockPrismaResponseFindUnique.mockRejectedValue(new Error("db blip"));
+    test("an unreadable response publishes nothing, logs, and does not fail the job", async () => {
+      mockGetResponseSnapshotForPipeline.mockRejectedValue(new Error("db blip"));
 
       await expect(processResponsePipelineJob(finished, baseContext)).resolves.toBeUndefined();
 
