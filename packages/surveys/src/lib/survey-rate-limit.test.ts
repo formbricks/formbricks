@@ -227,15 +227,20 @@ test("a rejected manual Retry of a restored answer reports the permanent error",
   );
 });
 
-test("a transient failure after a rate-limited replay still offers Retry", async () => {
-  vi.useRealTimers();
-  const { queue, responseUpdate, onResponseSendingFailed } = await restoreAnswer(
-    new SurveyState("unavailable", { responseId: "live" })
-  );
-  send.mockResolvedValueOnce(rateLimited("0")).mockResolvedValueOnce(Response.json({}, { status: 503 }));
-  await queue.syncPersistedResponses();
-  expect(onResponseSendingFailed).toHaveBeenCalledExactlyOnceWith(
-    responseUpdate,
-    TResponseErrorCodesEnum.ResponseSendingError
-  );
-});
+test.each([false, true])(
+  "a transient failure after a rate-limited replay still offers Retry (404 fallback: %s)",
+  async (fallback) => {
+    vi.useRealTimers();
+    const { queue, responseUpdate, onResponseSendingFailed } = await restoreAnswer(
+      new SurveyState(fallback ? "missing" : "unavailable", { responseId: "live" })
+    );
+    send.mockResolvedValueOnce(rateLimited("0"));
+    if (fallback) send.mockResolvedValueOnce(Response.json({}, { status: 404 }));
+    send.mockResolvedValueOnce(Response.json({}, { status: 503 }));
+    await queue.syncPersistedResponses();
+    expect(onResponseSendingFailed).toHaveBeenCalledExactlyOnceWith(
+      responseUpdate,
+      TResponseErrorCodesEnum.ResponseSendingError
+    );
+  }
+);

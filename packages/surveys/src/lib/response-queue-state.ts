@@ -277,18 +277,18 @@ export async function sendPersistedEntry(
     if (!acknowledgeFinished || entry.surveyStateSnapshot.ownerUnproven) state.responseOwnerUnproven = true;
   }
 
-  const send = () =>
-    retryRateLimited(() => queue.sendResponse(entry.responseUpdate, state, { acknowledgeFinished }));
-  const result = await send();
+  // An update and its 404 fallback share the same retry. A failed create must still offer
+  // Retry if the update used the rate-limit wait.
+  return retryRateLimited(async () => {
+    const send = () => queue.sendResponse(entry.responseUpdate, state, { acknowledgeFinished });
+    const result = await send();
+    if (result.ok || result.error?.status !== 404 || state.responseId === null) return result;
 
-  // If updateResponse returned 404, the original createResponse likely never reached
-  // the server. Reset responseId and retry as a fresh createResponse.
-  if (!result.ok && result.error?.status === 404 && state.responseId !== null) {
+    // The original create likely never reached the server.
     state.responseId = null;
     if (entry.surveyStateSnapshot.displayId) {
       state.updateDisplayId(entry.surveyStateSnapshot.displayId);
     }
     return send();
-  }
-  return result;
+  });
 }
