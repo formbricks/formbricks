@@ -93,6 +93,32 @@ For production, keep the license out of a values file and provide `ENTERPRISE_LI
 Secret or ExternalSecret instead. The `enterprise.licenseKey` chart value only writes to the generated app Secret
 when `secret.enabled: true`.
 
+### Optional PostgreSQL helpers
+
+The bundled PostgreSQL chart disables metrics and volume permission changes by default. If you enable
+either, override its image in `values.yaml`. Docker Hub no longer serves the chart's default
+`bitnami/postgres-exporter` and `bitnami/os-shell` tags, so the database pod can stall in `ImagePullBackOff`.
+
+Keep only the blocks you need under your existing `postgresql` key. The exporter serves Prometheus
+metrics. The init container uses Debian's shell and file utilities to set ownership on the data volume.
+
+```yaml
+postgresql:
+  metrics:
+    enabled: true
+    image:
+      repository: prometheuscommunity/postgres-exporter
+      tag: v0.17.1
+  volumePermissions:
+    enabled: true
+    image:
+      repository: library/debian
+      tag: bookworm-slim
+```
+
+If you enable `postgresql.tls.enabled`, set the same `volumePermissions.image` values even when
+`volumePermissions.enabled` is false. The chart uses that image to copy certificates.
+
 ### Using Managed PostgreSQL And Redis
 
 For production workloads, many teams prefer managed services:

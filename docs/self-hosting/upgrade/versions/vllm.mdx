@@ -1,0 +1,34 @@
+---
+title: "6.4: vLLM v0.36.0 and NVIDIA drivers"
+description: "Check the GPU host before updating the optional Qwen service in Docker Compose."
+icon: "microchip"
+---
+
+The 6.4 Docker Compose file changes the default image for the optional
+[`qwen` profile](/self-hosting/configuration/ai-deployment) from `vllm/vllm-openai:v0.34.0` to
+`vllm/vllm-openai:v0.36.0`. The image moves from CUDA 13.0.2 to 13.2.1. Skip this step if you use
+Helm, an external provider or no bundled Qwen service.
+
+## Check the GPU host
+
+Run `nvidia-smi` on the host. For native CUDA 13.2.1 support, use **Linux driver 595.58.03 or newer**,
+the version [NVIDIA lists for CUDA 13.2 Update 1](https://docs.nvidia.com/cuda/archive/13.2.1/cuda-toolkit-release-notes/index.html#cuda-driver).
+The [CUDA 13.x minor compatibility minimum](https://docs.nvidia.com/deploy/cuda-compatibility/minor-version-compatibility.html)
+remains R580, but older drivers can fail when a workload compiles GPU code at runtime.
+
+If you need to defer the driver upgrade, keep the previous image by setting
+`QWEN_VLLM_IMAGE=vllm/vllm-openai:v0.34.0` in your Compose `.env`. An existing override also takes
+precedence. Remove the pin when you are ready to follow the Compose default again.
+
+## Verify the upgrade
+
+After updating the Compose file and driver, recreate the service. The model can take several minutes to load.
+With the default host and port, the health endpoint returns HTTP 200 once it is ready.
+
+```bash
+docker compose --profile qwen up -d vllm
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/health
+```
+
+If startup fails, check `docker compose logs --tail=100 vllm` for CUDA errors. To roll back the service,
+set the previous image pin above and run the same commands again.
