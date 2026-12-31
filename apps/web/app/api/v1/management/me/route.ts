@@ -9,7 +9,7 @@ import {
 } from "@/app/lib/api/client-rate-limit";
 import { responses } from "@/app/lib/api/response";
 import { hashSha256, isApiKeyLookupHashMatch, parseApiKeyV2 } from "@/lib/crypto";
-import { getRequestHeaders } from "@/lib/request-scope";
+import { getRequestHeaders, withRequestScope } from "@/lib/request-scope";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { touchApiKeyLastUsed } from "@/modules/organization/settings/api-keys/lib/api-key-usage";
@@ -215,7 +215,7 @@ const handleSessionAuthentication = async () => {
   return Response.json(user);
 };
 
-export const GET = async (request: NextRequest) => {
+const handleGet = async (request: NextRequest) => {
   const headersList = await getRequestHeaders();
   const apiKey = headersList.get("x-api-key");
 
@@ -225,3 +225,5 @@ export const GET = async (request: NextRequest) => {
 
   return handleSessionAuthentication();
 };
+
+export const GET = withRequestScope(handleGet);

@@ -1,5 +1,4 @@
 import "server-only";
-import { cookies } from "next/headers";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import {
@@ -32,7 +31,7 @@ import {
   groupIdentifyPostHog,
   identifyPostHogPerson,
 } from "@/lib/posthog";
-import { afterResponse, getRequestHeaders } from "@/lib/request-scope";
+import { afterResponse, getRequestCookies, getRequestHeaders } from "@/lib/request-scope";
 import { getUserByEmail } from "@/lib/user/service";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/workspace/constants";
@@ -572,7 +571,7 @@ async function issueSignupIntentCookie(outcome: TSignUpOutcome): Promise<void> {
       outcome.status === "created"
         ? createSignupIntentToken(outcome.user.id)
         : createDecoySignupIntentToken();
-    (await cookies()).set(SIGNUP_INTENT_COOKIE_NAME, value, SIGNUP_INTENT_COOKIE_OPTIONS);
+    (await getRequestCookies()).set(SIGNUP_INTENT_COOKIE_NAME, value, SIGNUP_INTENT_COOKIE_OPTIONS);
   } catch (error) {
     logger.error(
       { err: loggableError(error) },
@@ -628,7 +627,7 @@ export async function createSignup(
   // Read while the request is live, and cleared on both paths alike: the marketing first-touch cookie
   // is consumed by this sign-up attempt whatever its outcome. Clearing it only for a created account
   // would put a `Set-Cookie` on that path alone.
-  const cookieStore = await cookies();
+  const cookieStore = await getRequestCookies();
   const attributionProperties = getAttributionPropertiesFromCookies(cookieStore);
   if (cookieStore.get(ATTRIBUTION_COOKIE_NAME) !== undefined) {
     try {

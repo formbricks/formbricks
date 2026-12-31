@@ -1,7 +1,6 @@
 import "server-only";
 import type { BetterAuthOptions } from "better-auth";
 import { APIError, createAuthMiddleware, getOAuthState } from "better-auth/api";
-import { cookies } from "next/headers";
 import { prisma } from "@formbricks/database";
 import { BootstrapAdminMarker } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
@@ -10,6 +9,7 @@ import { normalizeUserName } from "@formbricks/types/user";
 import { WEBAPP_URL } from "@/lib/constants";
 import { markInstanceSetupCompleted } from "@/lib/instance/service";
 import { identifyPostHogPerson } from "@/lib/posthog";
+import { getRequestCookies } from "@/lib/request-scope";
 import { findMatchingLocale } from "@/lib/utils/locale";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { trimTrailingSlashes } from "@/lib/utils/strings";
@@ -209,7 +209,7 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
         // after-hook (which runs post-commit, where re-reading the cookie is unreliable). The
         // `user_signed_in` path clears the cookie via finalizeSuccessfulSignIn on the same request.
         try {
-          setSsoAttributionProperties(getAttributionPropertiesFromCookies(await cookies()));
+          setSsoAttributionProperties(getAttributionPropertiesFromCookies(await getRequestCookies()));
         } catch {
           // Best-effort: attribution is non-critical and must never block sign-up.
         }

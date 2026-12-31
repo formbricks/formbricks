@@ -15,6 +15,7 @@ import { withClientRateLimit } from "@/app/lib/api/client-rate-limit";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
 import { responses } from "@/app/lib/api/response";
 import { sendToPipeline } from "@/app/lib/pipelines";
+import { withRequestScope } from "@/lib/request-scope";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
 import { resolveResponseCountry } from "@/lib/response/country";
 import { applyIngestContractToResponseInput } from "@/lib/response/ingest";
@@ -528,4 +529,4 @@ const handlePost = async (request: Request, context: Context): Promise<Response>
   }
 };
 
-export const POST = withClientRateLimit(handlePost);
+export const POST = withRequestScope(withClientRateLimit(handlePost));

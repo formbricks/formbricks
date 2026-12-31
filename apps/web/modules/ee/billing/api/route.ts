@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { logger } from "@formbricks/logger";
 import { RequestBodyTooLargeError, readRequestBodyWithLimit } from "@/app/lib/api/request-body";
-import { getRequestHeaders } from "@/lib/request-scope";
+import { getRequestHeaders, withRequestScope } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { webhookHandler } from "@/modules/ee/billing/api/lib/stripe-webhook";
 
-export const POST = async (request: Request) => {
+const handlePost = async (request: Request) => {
   try {
     const body = await readRequestBodyWithLimit(request);
     const requestHeaders = await getRequestHeaders();
@@ -36,3 +36,5 @@ export const POST = async (request: Request) => {
     return NextResponse.json({ message: "Internal server error" }, { status: 500 });
   }
 };
+
+export const POST = withRequestScope(handlePost);

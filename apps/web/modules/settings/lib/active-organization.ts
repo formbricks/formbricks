@@ -1,8 +1,8 @@
 import "server-only";
-import { cookies } from "next/headers";
 import { getOrganizationsByUserId } from "@/app/(app)/workspaces/[workspaceId]/lib/organization";
 import { getWorkspacesByUserId } from "@/app/(app)/workspaces/[workspaceId]/lib/workspace";
 import { FORMBRICKS_ORGANIZATION_ID_COOKIE, FORMBRICKS_WORKSPACE_ID_COOKIE } from "@/lib/localStorage";
+import { getRequestCookies } from "@/lib/request-scope";
 import { getWorkspace } from "@/lib/workspace/service";
 import { listDashboardViewerOrganizations } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
 
@@ -46,7 +46,7 @@ export const resolveActiveOrganizationId = async (
 
 /** `resolveActiveOrganizationId` fed from the request's active-context cookies (set by the proxy). */
 export const getActiveOrganizationIdForUser = async (userId: string): Promise<string | undefined> => {
-  const cookieStore = await cookies();
+  const cookieStore = await getRequestCookies();
   return resolveActiveOrganizationId(
     userId,
     cookieStore.get(FORMBRICKS_WORKSPACE_ID_COOKIE)?.value,
@@ -81,7 +81,7 @@ export const getActiveWorkspaceIdForUser = async (
   userId: string,
   organizationId: string
 ): Promise<string | undefined> => {
-  const cookieStore = await cookies();
+  const cookieStore = await getRequestCookies();
   return resolveActiveWorkspaceId(
     userId,
     organizationId,

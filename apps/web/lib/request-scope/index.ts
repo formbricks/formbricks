@@ -1,5 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { readHostRequestHeaders, scheduleAfterHostResponse } from "./host";
+import type { TRequestCookies } from "./cookies";
+import { readHostRequestCookies, readHostRequestHeaders, scheduleAfterHostResponse } from "./host";
+
+export type { TRequestCookie, TRequestCookieOptions, TRequestCookies } from "./cookies";
 
 /**
  * The request that API code is answering, carried through the call tree so that code deep in a
@@ -12,6 +15,11 @@ import { readHostRequestHeaders, scheduleAfterHostResponse } from "./host";
 export type TRequestScope = {
   /** The request's headers. Code in the scope gets a read-only view of them. */
   headers: Headers;
+  /**
+   * The request's cookies, where a write goes out with the response. Set by a server that owns the
+   * response; when it is absent the host server reads and writes the cookies.
+   */
+  cookies?: TRequestCookies;
   /**
    * Defers `task` until the response has been sent. Set by a server that owns the response; when it
    * is absent the host server schedules the task.
@@ -65,6 +73,23 @@ export const getRequestScope = (): TRequestScope | undefined => requestScopeStor
  */
 export const getRequestHeaders = async (): Promise<Headers> =>
   requestScopeStore.getStore()?.headers ?? (await readHostRequestHeaders());
+
+/**
+ * The current request's cookies: from the open scope when its server owns the response, else from the
+ * host server. Rejects when there is no request at all.
+ */
+export const getRequestCookies = async (): Promise<TRequestCookies> =>
+  requestScopeStore.getStore()?.cookies ?? (await readHostRequestCookies());
+
+/**
+ * Wrap a route handler that has no API wrapper, so that it runs inside the scope of its request.
+ */
+export const withRequestScope =
+  <TArgs extends [request: Request, ...rest: unknown[]], TResult>(
+    handler: (...args: TArgs) => TResult
+  ): ((...args: TArgs) => TResult) =>
+  (...args) =>
+    runWithRequestScope({ headers: args[0].headers }, () => handler(...args));
 
 /**
  * Run `task` once the response has been sent. Throws when there is no request to wait for, so a

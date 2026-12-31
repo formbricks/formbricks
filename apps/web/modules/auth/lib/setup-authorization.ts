@@ -1,10 +1,10 @@
 import "server-only";
 import { addOAuthServerContext, getOAuthState } from "better-auth/api";
-import { cookies } from "next/headers";
 import { createHmac } from "node:crypto";
 import { AUTH_SECRET } from "@/lib/constants";
 import { constantTimeEqual, hashSha256 } from "@/lib/crypto";
 import { getSetupToken, isSetupTokenRequired } from "@/lib/instance/setup-token";
+import { getRequestCookies } from "@/lib/request-scope";
 import { USE_SECURE_COOKIES } from "@/modules/auth/lib/auth-cookies";
 
 /**
@@ -91,7 +91,7 @@ export const exchangeSetupTokenForProof = async (setupToken: string): Promise<st
 
 /** The setup proof the current request's browser holds, if any. */
 export const readSetupProofCookie = async (): Promise<string | undefined> =>
-  (await cookies()).get(SETUP_PROOF_COOKIE_NAME)?.value;
+  (await getRequestCookies()).get(SETUP_PROOF_COOKIE_NAME)?.value;
 
 /** Where the OAuth state keeps the hash of the proof its flow started with. */
 const OAUTH_CONTEXT_KEY = "setupProofHash";

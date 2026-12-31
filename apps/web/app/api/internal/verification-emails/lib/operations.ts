@@ -1,5 +1,4 @@
 import "server-only";
-import { cookies } from "next/headers";
 import { logger } from "@formbricks/logger";
 import { SSO_RECOVERY_LINK_EXPIRED_ERROR_CODE } from "@formbricks/types/errors";
 import type { TPreLoginRequestContext } from "@/app/api/internal/lib/types";
@@ -7,7 +6,7 @@ import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { applyIPRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import { noContentResponse, problemUnprocessableContent } from "@/app/api/v3/lib/response";
 import { WEBAPP_URL } from "@/lib/constants";
-import { afterResponse, getRequestHeaders } from "@/lib/request-scope";
+import { afterResponse, getRequestCookies, getRequestHeaders } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getValidatedCallbackUrl } from "@/lib/utils/url";
 import {
@@ -110,7 +109,7 @@ const resolveSsoRecoveryResend = async ({
  */
 const pairSignupIntentCookie = async (userId?: string): Promise<void> => {
   try {
-    const cookieStore = await cookies();
+    const cookieStore = await getRequestCookies();
     const held = cookieStore.get(SIGNUP_INTENT_COOKIE_NAME)?.value;
     cookieStore.set(
       SIGNUP_INTENT_COOKIE_NAME,

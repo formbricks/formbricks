@@ -4,13 +4,20 @@ import { webhookHandler } from "@/modules/ee/billing/api/lib/stripe-webhook";
 import { POST } from "./route";
 
 vi.mock("next/headers", () => ({
-  headers: vi.fn(() => Promise.resolve(new Headers({ "stripe-signature": "t=1,v1=signature" }))),
+  // The route runs inside the scope of its request, so the host's ambient headers must not be read.
+  headers: vi.fn(() => Promise.resolve(new Headers({ "stripe-signature": "t=1,v1=host-ambient" }))),
 }));
 vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 vi.mock("@/modules/ee/billing/api/lib/stripe-webhook", () => ({ webhookHandler: vi.fn() }));
 
 const post = () =>
-  POST(new Request("https://app.formbricks.test/api/billing/stripe-webhook", { method: "POST", body: "{}" }));
+  POST(
+    new Request("https://app.formbricks.test/api/billing/stripe-webhook", {
+      method: "POST",
+      body: "{}",
+      headers: { "stripe-signature": "t=1,v1=signature" },
+    })
+  );
 
 describe("Stripe webhook route", () => {
   beforeEach(() => {

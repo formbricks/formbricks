@@ -1,5 +1,4 @@
 import "server-only";
-import { cookies } from "next/headers";
 import type { Session } from "@formbricks/types/auth";
 import type { TOrganizationRole } from "@formbricks/types/memberships";
 import type { TWorkspace } from "@formbricks/types/workspace";
@@ -8,6 +7,7 @@ import { IS_DEVELOPMENT, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { FORMBRICKS_ORGANIZATION_ID_COOKIE, FORMBRICKS_WORKSPACE_ID_COOKIE } from "@/lib/localStorage";
 import { getMembershipByUserIdOrganizationId } from "@/lib/membership/service";
 import { getMonthlyOrganizationResponseCount, getOrganization } from "@/lib/organization/service";
+import { getRequestCookies } from "@/lib/request-scope";
 import { getUser } from "@/lib/user/service";
 import { needsMonthlyResponseCount } from "@/lib/utils/billing";
 import { getWorkspace } from "@/lib/workspace/service";
@@ -87,7 +87,7 @@ export const getSettingsLayoutData = async (
   const session = await getSession();
   if (!session?.user) return null;
 
-  const cookieStore = await cookies();
+  const cookieStore = await getRequestCookies();
   const activeWorkspaceId = cookieStore.get(FORMBRICKS_WORKSPACE_ID_COOKIE)?.value;
   const activeOrganizationId = cookieStore.get(FORMBRICKS_ORGANIZATION_ID_COOKIE)?.value;
 

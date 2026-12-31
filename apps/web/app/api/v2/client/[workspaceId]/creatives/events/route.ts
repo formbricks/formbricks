@@ -1,5 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { responses } from "@/app/lib/api/response";
+import { withRequestScope } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { countCreativeEvents } from "@/modules/ee/creatives/lib/client-events";
@@ -20,7 +21,7 @@ interface Context {
 export const OPTIONS = (): Response =>
   responses.successResponse({}, true, "public, s-maxage=3600, max-age=3600");
 
-export const POST = async (request: Request, context: Context): Promise<Response> => {
+const handlePost = async (request: Request, context: Context): Promise<Response> => {
   try {
     const { workspaceId } = await context.params;
     await countCreativeEvents(request, workspaceId);
@@ -33,3 +34,5 @@ export const POST = async (request: Request, context: Context): Promise<Response
   }
   return responses.noContentResponse(true);
 };
+
+export const POST = withRequestScope(handlePost);

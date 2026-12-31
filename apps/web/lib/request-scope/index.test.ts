@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { afterResponse, getRequestHeaders, getRequestScope, runWithRequestScope } from "./index";
+import type { TRequestCookies } from "./cookies";
+import {
+  afterResponse,
+  getRequestCookies,
+  getRequestHeaders,
+  getRequestScope,
+  runWithRequestScope,
+  withRequestScope,
+} from "./index";
 
 const mocks = vi.hoisted(() => ({
+  readHostRequestCookies: vi.fn(),
   readHostRequestHeaders: vi.fn(),
   scheduleAfterHostResponse: vi.fn(),
 }));
@@ -98,6 +107,40 @@ describe("request scope", () => {
     mocks.readHostRequestHeaders.mockRejectedValue(new Error("outside a request"));
 
     await expect(getRequestHeaders()).rejects.toThrow("outside a request");
+  });
+
+  test("reads and writes cookies through the scope when its server owns the response", async () => {
+    const cookies = { get: vi.fn(), set: vi.fn() } as unknown as TRequestCookies;
+
+    const seen = await runWithRequestScope({ headers: new Headers(), cookies }, () => getRequestCookies());
+
+    expect(seen).toBe(cookies);
+    expect(mocks.readHostRequestCookies).not.toHaveBeenCalled();
+  });
+
+  test("reads and writes cookies through the host when the scope has none, or none is open", async () => {
+    const hostCookies = { get: vi.fn(), set: vi.fn() };
+    mocks.readHostRequestCookies.mockResolvedValue(hostCookies);
+
+    expect(await runWithRequestScope({ headers: new Headers() }, () => getRequestCookies())).toBe(
+      hostCookies
+    );
+    expect(await getRequestCookies()).toBe(hostCookies);
+  });
+
+  test("withRequestScope runs a bare route handler inside the scope of its request", async () => {
+    const handler = withRequestScope(async (_request: Request, context: { id: string }) => ({
+      id: context.id,
+      probe: (await getRequestHeaders()).get("x-scope-probe"),
+    }));
+
+    const result = await handler(
+      new Request("http://localhost/api", { headers: { "x-scope-probe": "from-request" } }),
+      { id: "context-1" }
+    );
+
+    expect(result).toEqual({ id: "context-1", probe: "from-request" });
+    expect(mocks.readHostRequestHeaders).not.toHaveBeenCalled();
   });
 
   test("defers work through the scope's own scheduler when it has one", () => {
