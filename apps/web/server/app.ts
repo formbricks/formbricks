@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { runWithRequestScope } from "@/lib/request-scope";
 import { stripBasePath } from "@/lib/request-scope/path";
 import {
+  discardUnreadBody,
   isDeclaredBodyTooLarge,
   isRequestBodyTooLarge,
   sendBodyTooLarge,
@@ -10,6 +11,7 @@ import {
   toWebHeaders,
   toWebRequest,
 } from "./bridge";
+import { isCanonicalPath } from "./canonical-path";
 import type { TRouteGroup } from "./config";
 import { toControlFlowResponse } from "./control-flow";
 import { type TCookieReader, createCookieJar } from "./cookie-jar";
@@ -123,6 +125,8 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
       const url = request.url ?? "/";
       ORIGINAL_URL.set(request, url);
       const { path, search } = splitUrl(url);
+      // A path the two routers could read differently is Next.js's to answer (see canonical-path.ts).
+      if (!isCanonicalPath(path)) return UNROUTED;
       const below = belowBasePath(path, options.basePath);
       // Not under the base path: no route may match, and Next.js answers as it always has.
       if (below === null) return UNROUTED;
@@ -233,6 +237,7 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
         options.onHandlerError(error, webRequest);
         nodeResponse.writeHead(500, { "content-length": "0" });
         nodeResponse.end();
+        discardUnreadBody(nodeRequest);
         return;
       }
       webResponse = controlFlow;
@@ -251,6 +256,8 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
       });
     } catch (error) {
       options.onHandlerError(error, webRequest);
+    } finally {
+      discardUnreadBody(nodeRequest);
     }
   };
 

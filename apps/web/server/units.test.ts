@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from "vitest";
+import { isCanonicalPath } from "./canonical-path";
 import { parseRouteGroups, parseServerMode } from "./config";
 import { createCookieJar } from "./cookie-jar";
 import { applyApiRewrites, findApiRedirect, getConfiguredResponseHeaders } from "./response-rules";
@@ -71,6 +72,40 @@ describe("the route table", () => {
     expect([getRouteGroup("/api/v3"), getRouteGroup("/api/v3x/a"), getRouteGroup("/api/internal/a")]).toEqual(
       ["v3", "auth", "internal"]
     );
+  });
+});
+
+describe("paths the two routers could read differently", () => {
+  test.each([
+    "/api/v3/surveys",
+    "/api/v3/surveys/",
+    "/storage/cm0000/public/my%20file%20(1).png",
+    "/storage/cm0000/public/%C3%BCbersicht.pdf",
+    "/api/v1/management/responses/abc%3Fdef",
+    "/",
+  ])("%s is canonical", (path) => {
+    expect(isCanonicalPath(path)).toBe(true);
+  });
+
+  test.each([
+    ["an escaped letter", "/api/v3/%73urveys"],
+    ["an escaped dot segment", "/storage/%2e%2e/api/v3/surveys"],
+    ["an escaped slash", "/storage/..%2Fapi/v3/surveys"],
+    ["an escaped backslash", "/storage/a%5Cb"],
+    ["a dot segment", "/storage/../api/v3/surveys"],
+    ["a single-dot segment", "/api/v3/./surveys"],
+    ["a trailing dot segment", "/api/v3/surveys/.."],
+    ["an empty segment", "/api//v3/surveys"],
+    ["a leading empty segment", "//api/v3/surveys"],
+    ["a backslash", "/api\\v3/surveys"],
+    ["an escaped NUL", "/api/v3/surveys%00"],
+    ["a control character", "/api/v3/sur\tveys"],
+    ["a stray percent sign", "/api/v3/100%"],
+    ["an escape that is not UTF-8", "/storage/a/public/%ff.png"],
+    ["an absolute-form target", "http://attacker.example/api/v3/surveys"],
+    ["the asterisk form", "*"],
+  ])("%s is not: %s", (_reason, path) => {
+    expect(isCanonicalPath(path)).toBe(false);
   });
 });
 

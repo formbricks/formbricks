@@ -1,5 +1,4 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { Readable } from "node:stream";
 
 /**
  * The one place a Node request becomes a Web `Request` and a Web `Response` goes back out (ADR 0131).
@@ -42,21 +41,82 @@ export const isDeclaredBodyTooLarge = (request: IncomingMessage, limitBytes: num
   return Number.isFinite(declared) && declared > limitBytes;
 };
 
+type TBodyState = { discard: () => void };
+const BODY_STATE = new WeakMap<IncomingMessage, TBodyState>();
+
+/**
+ * The request body as a web stream that never holds more than the handler has asked for, and that
+ * fails once it passes the limit.
+ *
+ * `Readable.toWeb` is not used: cancelling its stream destroys the request, and with it the
+ * connection the response is being written to. A handler that answers without reading the body (a
+ * 401, a failed validation) would cut off a client that is still uploading. Here an unread body is
+ * read to its end and thrown away instead, as Node does for a Next.js route, and the connection
+ * stays usable. The limit still applies to what is thrown away.
+ */
 const limitedBody = (request: IncomingMessage, limitBytes: number): ReadableStream<Uint8Array> => {
   let received = 0;
-  const counted = Readable.toWeb(request) as ReadableStream<Uint8Array>;
-  return counted.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
+  let discarding = false;
+  let settled = false;
+
+  const discard = (): void => {
+    if (discarding) return;
+    discarding = true;
+    if (!request.complete && !request.destroyed) request.resume();
+  };
+  BODY_STATE.set(request, { discard });
+
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      request.pause();
+      request.on("data", (chunk: Buffer) => {
         received += chunk.byteLength;
         if (received > limitBytes) {
-          controller.error(new RequestBodyTooLargeError(limitBytes));
+          // Thrown away or not, nothing past the limit is read.
+          if (discarding) request.destroy();
+          else if (!settled) {
+            settled = true;
+            request.pause();
+            controller.error(new RequestBodyTooLargeError(limitBytes));
+          }
           return;
         }
-        controller.enqueue(chunk);
-      },
-    })
-  );
+        if (discarding || settled) return;
+        controller.enqueue(new Uint8Array(chunk.buffer, chunk.byteOffset, chunk.byteLength));
+        if ((controller.desiredSize ?? 0) <= 0) request.pause();
+      });
+      request.on("end", () => {
+        if (discarding || settled) return;
+        settled = true;
+        controller.close();
+      });
+      request.on("error", (error) => {
+        if (discarding || settled) return;
+        settled = true;
+        controller.error(error);
+      });
+      request.on("close", () => {
+        if (discarding || settled || request.complete) return;
+        settled = true;
+        controller.error(new Error("The client closed the connection"));
+      });
+    },
+    pull() {
+      if (!discarding && !settled) request.resume();
+    },
+    cancel() {
+      settled = true;
+      discard();
+    },
+  });
+};
+
+/**
+ * Read what is left of the request body and throw it away. Called once the response is written: a
+ * body the handler left unread would otherwise stay unread, and the connection could not be reused.
+ */
+export const discardUnreadBody = (request: IncomingMessage): void => {
+  BODY_STATE.get(request)?.discard();
 };
 
 /**

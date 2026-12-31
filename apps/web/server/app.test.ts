@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { type IncomingMessage, type Server, createServer, request as httpRequest } from "node:http";
+import { Agent, type IncomingMessage, type Server, createServer, request as httpRequest } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -291,6 +291,39 @@ describe("policy headers", () => {
   });
 });
 
+describe("a path the two routers could read differently", () => {
+  test("goes to Next.js as it arrived, whatever route it would match here", async () => {
+    const storage = vi.fn(() => new Response("stored"));
+    const { port, next } = await start([
+      route("storage/[workspaceId]/[accessType]/[fileName]/route.ts", { GET: storage }),
+      route("api/v3/surveys/route.ts", { GET: () => new Response("surveys") }),
+    ]);
+    const get = (path: string) =>
+      new Promise<string>((resolve, reject) => {
+        httpRequest({ port, host: "127.0.0.1", path }, (response) => {
+          let body = "";
+          response.setEncoding("utf8");
+          response.on("data", (chunk: string) => (body += chunk));
+          response.on("end", () => resolve(body));
+        })
+          .on("error", reject)
+          .end();
+      });
+
+    expect(await get("/api/v3/surveys")).toBe("surveys");
+    expect(await get("/storage/ws/public/a%20b.png")).toBe("stored");
+    const unusual = [
+      "/storage/../api/v3/surveys",
+      "/api/v3/%73urveys",
+      "/storage/ws/public/..%2Fx",
+      "//api/v3/surveys",
+    ];
+    for (const path of unusual) expect(await get(path)).toBe(`next:GET:${path}`);
+    expect(storage).toHaveBeenCalledTimes(1);
+    expect(next.seen.map((request) => request.url)).toEqual(unusual);
+  });
+});
+
 describe("vary", () => {
   test("sends the Vary header Next.js sends on a route response, before a handler's own", async () => {
     const { url } = await start([
@@ -383,6 +416,78 @@ describe("shutdown", () => {
     await closed;
     expect(Date.now() - started).toBeLessThan(2000);
     await expect(fetch(url("/api/v3/slow"))).rejects.toThrow(/fetch failed/);
+  });
+});
+
+describe("a body the handler does not read", () => {
+  const upload = "x".repeat(5 * 1024 * 1024);
+  const post = (port: number, path: string, agent: Agent) =>
+    new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
+      const outgoing = httpRequest({ port, host: "127.0.0.1", path, method: "POST", agent }, (response) => {
+        let body = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk: string) => (body += chunk));
+        response.on("end", () => resolve({ status: response.statusCode, body }));
+      });
+      outgoing.on("error", reject);
+      outgoing.end(upload);
+    });
+
+  test("is read to its end and thrown away: the client gets its answer and keeps its connection", async () => {
+    const { port } = await start([
+      route("api/v3/refused/route.ts", { POST: () => new Response("no", { status: 401 }) }),
+      route("api/v3/partly/route.ts", {
+        POST: async (request: Request) => {
+          const reader = request.body?.getReader();
+          await reader?.read();
+          await reader?.cancel();
+          return new Response("enough", { status: 422 });
+        },
+      }),
+      route("api/v3/read/route.ts", {
+        POST: async (request: Request) => new Response(String((await request.text()).length)),
+      }),
+    ]);
+    const agent = new Agent({ keepAlive: true, maxSockets: 1 });
+    const sockets = new Set<unknown>();
+    agent.on("free", (socket) => sockets.add(socket));
+
+    expect(await post(port, "/api/v3/refused", agent)).toEqual({ status: 401, body: "no" });
+    expect(await post(port, "/api/v3/partly", agent)).toEqual({ status: 422, body: "enough" });
+    // The next request on the same connection is read from its own first byte.
+    expect(await post(port, "/api/v3/read", agent)).toEqual({ status: 200, body: String(upload.length) });
+    expect(sockets.size).toBe(1);
+    agent.destroy();
+  });
+
+  test("is still cut off at the body limit", async () => {
+    const { port } = await start(
+      [route("api/v3/refused/route.ts", { POST: () => new Response("no", { status: 401 }) })],
+      { bodyLimitBytes: 1024 * 1024 }
+    );
+    const sent = await new Promise<string>((resolve) => {
+      const outgoing = httpRequest(
+        {
+          port,
+          host: "127.0.0.1",
+          path: "/api/v3/refused",
+          method: "POST",
+          headers: { "transfer-encoding": "chunked" },
+        },
+        (response) => {
+          response.resume();
+          response.on("close", () => resolve(`answered ${response.statusCode}, then closed`));
+        }
+      );
+      outgoing.on("error", () => resolve("connection closed"));
+      const chunk = Buffer.alloc(64 * 1024);
+      const more = () => {
+        while (outgoing.write(chunk));
+        outgoing.once("drain", more);
+      };
+      more();
+    });
+    expect(sent).toMatch(/closed/);
   });
 });
 
