@@ -228,6 +228,25 @@ describe("getResponseFilterValues (real Postgres)", () => {
     expect(referrer.values).toEqual(["https://ref.test/landing"]);
   });
 
+  test.each([
+    ["https:user:noslashpw@ns.test/q", "https://ns.test/q", "noslashpw"],
+    ["wss:user:wsspw@ws.test/q", "wss://ws.test/q", "wsspw"],
+    ["ftp://ftppw@a.test\\@b.test/", "ftp://a.test/@b.test/", "ftppw"],
+  ])(
+    "a URL a parser reads with special rules still loses its credentials: %s",
+    async (raw, shown, hidden) => {
+      const survey = await seedSurvey("Special schemes");
+      await seedResponses(survey, [{ meta: { url: raw } }]);
+
+      const url = await getResponseFilterValues(survey.id, property(survey, "meta.url"));
+      expect(url.values).toEqual([shown]);
+      const searched = await getResponseFilterValues(survey.id, property(survey, "meta.url"), {
+        search: hidden,
+      });
+      expect(searched.values).toEqual([]);
+    }
+  );
+
   test("scoped to the survey: nothing another survey's responses hold", async () => {
     const survey = await seedSurvey("Mine");
     const other = await seedSurvey("Other");
