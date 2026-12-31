@@ -1,14 +1,14 @@
-import { parse } from "node-html-parser";
+import { parseDocument } from "htmlparser2";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { getTextContent, isValidHTML } from "./validation";
+import { getLegacyTextContent, getTextContent, isValidHTML } from "./validation";
 
 // The real parser, wrapped so a test can count how often a label is parsed (ENG-3893).
-vi.mock("node-html-parser", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node-html-parser")>();
-  return { ...actual, parse: vi.fn<typeof actual.parse>(actual.parse) };
+vi.mock("htmlparser2", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("htmlparser2")>();
+  return { ...actual, parseDocument: vi.fn<typeof actual.parseDocument>(actual.parseDocument) };
 });
 
-const parseSpy = vi.mocked(parse);
+const parseSpy = vi.mocked(parseDocument);
 
 describe("isValidHTML", () => {
   beforeEach(() => {
@@ -54,7 +54,7 @@ describe("getTextContent", () => {
   });
 
   test("falls back to the trimmed string when text extraction throws", () => {
-    // node-html-parser parses this, but its recursive `textContent` overflows the stack.
+    // The parser builds this tree, but the recursive text walk overflows the stack.
     const deeplyNested = ` ${"<b>".repeat(5000)}x${"</b>".repeat(5000)} `;
 
     expect(getTextContent(deeplyNested)).toBe(deeplyNested.trim());
@@ -70,5 +70,23 @@ describe("getTextContent", () => {
     getTextContent("<p>What is your <b>name</b>?</p>");
 
     expect(parseSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("HTML parsing edge cases", () => {
+  test("reads a tag the way a browser does", () => {
+    // A browser treats `/` between attributes as whitespace, so this is an element.
+    expect(isValidHTML("<svg/onload=alert(1)>")).toBe(true);
+    expect(isValidHTML("< p>not a tag")).toBe(false);
+  });
+
+  test("skips comments and keeps raw-text element content as text", () => {
+    expect(getTextContent("<p>a<!-- hidden -->b</p>")).toBe("ab");
+    expect(getTextContent("<textarea><b>raw</b></textarea>")).toBe("<b>raw</b>");
+  });
+
+  test("keeps a line break for each <br> in the legacy text", () => {
+    expect(getLegacyTextContent("<p>First<br>Second<br/>Third</p>")).toBe("First\nSecond\nThird");
+    expect(getLegacyTextContent("<p>a<!-- c -->b</p>")).toBe("ab");
   });
 });

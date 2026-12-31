@@ -191,7 +191,7 @@ const config = async ({ command, mode }) => {
           fileName: () => "index.umd.cjs",
         },
         rollupOptions: {
-          external: ["node-html-parser"],
+          external: ["htmlparser2"],
           output: UMD_WITHOUT_AMD_OUTPUT,
         },
         outDir: "dist",
@@ -276,9 +276,9 @@ const config = async ({ command, mode }) => {
         formats: ["es"],
       },
       rollupOptions: {
-        // Externalize node-html-parser to keep bundle size small (~53KB)
+        // Externalize htmlparser2 to keep bundle size small
         // It's pulled in via @formbricks/types but not used in browser runtime
-        external: ["node-html-parser"],
+        external: ["htmlparser2"],
         output: {
           entryFileNames: "[name].js",
           chunkFileNames: "assets/[name]-[hash].js",

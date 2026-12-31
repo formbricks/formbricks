@@ -226,7 +226,7 @@
       "tailwind-merge": "Merges Tailwind classes in the survey cn() helper"
     },
     "packages/types": {
-      "node-html-parser": "Parses rich-text HTML to plain-text labels in survey validation",
+      "htmlparser2": "Parses rich-text HTML to plain-text labels in survey validation",
       "zod": "Shared zod schemas and types for surveys, responses and more"
     },
     "packages/workflows": {

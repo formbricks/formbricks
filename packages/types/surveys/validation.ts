@@ -1,4 +1,4 @@
-import { NodeType, parse } from "node-html-parser";
+import { ElementType, parseDocument } from "htmlparser2";
 import { type z } from "zod";
 import type { TI18nString } from "../i18n";
 import { RESERVED_FIELD_NAMES } from "../reserved-field-names";
@@ -14,7 +14,12 @@ import type {
   TSurveyWelcomeCard,
 } from "./types";
 
-type THtmlRoot = ReturnType<typeof parse>;
+type THtmlRoot = ReturnType<typeof parseDocument>;
+type TParsedNode = THtmlRoot["children"][number];
+type TParsedElement = Extract<TParsedNode, { name: string }>;
+
+/** An element, `<script>` and `<style>` included (the parser gives those their own node types). */
+const isElement = (node: TParsedNode): node is TParsedElement => ElementType.isTag(node);
 
 /**
  * Parses a string as HTML, or returns null when it cannot hold markup. Markup needs a `<`, so plain text
@@ -24,15 +29,14 @@ const parseHtml = (str: string): THtmlRoot | null => {
   if (!str.includes("<")) return null;
 
   try {
-    return parse(str);
+    return parseDocument(str);
   } catch {
     return null;
   }
 };
 
 // A parsed string holding only text nodes is not HTML.
-const hasElementNode = (root: THtmlRoot): boolean =>
-  root.childNodes.some((node) => node.nodeType === NodeType.ELEMENT_NODE);
+const hasElementNode = (root: THtmlRoot): boolean => root.children.some(isElement);
 
 /**
  * Checks if a string contains valid HTML markup
@@ -94,14 +98,24 @@ const BLOCK_TAGS = new Set([
 /** HTML's own whitespace, which a browser collapses. `&nbsp;` is not in it, so it survives. */
 const HTML_WHITESPACE_RUN = /[ \t\n\r\f]+/g;
 
-type TParsedNode = ReturnType<typeof parse>["childNodes"][number];
-
 const collectText = (node: TParsedNode): string => {
-  // `text` is the entity-decoded text
-  if (node.nodeType === NodeType.TEXT_NODE) return node.text;
-  const children = node.childNodes.map(collectText).join("");
-  const tagName = "rawTagName" in node && typeof node.rawTagName === "string" ? node.rawTagName : "";
-  return BLOCK_TAGS.has(tagName.toLowerCase()) ? ` ${children} ` : children;
+  // The parser decodes entities, so `data` is the text as rendered.
+  if (node.type === ElementType.Text) return node.data;
+  if (!("children" in node)) return "";
+  const children = node.children.map(collectText).join("");
+  // Tag names come lower-cased from the HTML parser.
+  return isElement(node) && BLOCK_TAGS.has(node.name) ? ` ${children} ` : children;
+};
+
+/**
+ * The text as node-html-parser's `textContent` read it, which the legacy labels were written with: no
+ * separators, whitespace kept, and a line break for each `<br>`.
+ */
+const collectLegacyText = (node: TParsedNode | THtmlRoot): string => {
+  if (node.type === ElementType.Text) return node.data;
+  if (!("children" in node)) return "";
+  if ("name" in node && node.name === "br") return "\n";
+  return node.children.map(collectLegacyText).join("");
 };
 
 const extractText = (str: string, toText: (root: THtmlRoot) => string): string => {
@@ -121,7 +135,7 @@ const extractText = (str: string, toText: (root: THtmlRoot) => string): string =
 
 /**
  * Extracts text content from an HTML string
- * Works in both browser and Node.js using node-html-parser
+ * Works in both browser and Node.js using htmlparser2
  * Block elements and line breaks become a single space and runs of whitespace collapse, so the label
  * reads the way the rendered HTML does on one line.
  * @param str - The input string (can be HTML or plain text)
@@ -136,7 +150,7 @@ export const getTextContent = (str: string): string =>
  * the columns an integration created under that label (Airtable fields, Google Sheets headers), and for a
  * caller that puts in its own line breaks and needs them kept (the Excel export's rich text cells).
  */
-export const getLegacyTextContent = (str: string): string => extractText(str, (root) => root.textContent);
+export const getLegacyTextContent = (str: string): string => extractText(str, collectLegacyText);
 
 // Defined in `link-survey-params` so the link page can read them without this module's HTML parser.
 export {

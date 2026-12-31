@@ -15,7 +15,7 @@
     "clean": "rimraf node_modules .turbo"
   },
   "dependencies": {
-    "node-html-parser": "7.1.0",
+    "htmlparser2": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
