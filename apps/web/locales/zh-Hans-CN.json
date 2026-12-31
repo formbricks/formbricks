@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "值通过该 URL 参数传入——?your_key=value——也是调查问卷引用它的方式。仅限小写字母、数字和下划线。创建后无法更改。",
       "survey_field_name_hint": "你和你的团队对该字段的称呼。可随时重命名。",
       "type_boolean": "真/假",
-      "type_change_body": "已收集的值将保持原样；只有新回复会按 {to} 读取。比较 {to} 值的筛选器和逻辑可能无法匹配旧值。",
+      "type_change_body": "Formbricks 会将现有值和新增值按 {to} 类型读取，不会更改已存储的数据。不符合该类型的值可能显示为空或显示为字段的默认值。导出分析结果时，这些值会留空；标准导出则会保留原始值。请检查使用此字段的筛选条件和逻辑。",
       "type_change_responses_subtitle": "此调查已有 {count, plural, other {# 条回复}}。",
       "type_change_subtitle": "{count, plural, other {# 个调查使用此字段,并且已收集响应。}}",
       "type_change_title": "将 {name} 从 {from} 更改为 {to}？",

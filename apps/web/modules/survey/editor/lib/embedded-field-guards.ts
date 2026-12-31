@@ -96,10 +96,9 @@ export const embeddedFieldWarnings = (
 /**
  * Whether retyping a field has to be confirmed first.
  *
- * Stored values are never re-coerced — `coerceToEmbeddedDataType` runs at ingest — so the responses
- * a survey already holds keep the shape they were written in, and only new ones are read as the new
- * type. Nothing is destroyed, but filters and logic comparing the new type stop matching the old
- * values, which is what the author is being asked about.
+ * Retyping leaves stored responses untouched, but readers use the new type for existing values too.
+ * Analysis exports leave incompatible values blank. Standard exports keep the stored values.
+ * `resolveEmbeddedValue` falls back to the field's default or returns undefined if there is no usable default.
  *
  * `storedDataType` is read from the **persisted** survey rather than the working copy, so retyping
  * and retyping back is not two questions, and a field the survey has never saved is not a question

@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "De URL-parameter waaronder een waarde binnenkomt — ?jouw_sleutel=waarde — en hoe enquêtes ernaar verwijzen. Kleine letters, cijfers en underscores. Kan later niet meer worden gewijzigd.",
       "survey_field_name_hint": "Hoe jij en je team het veld noemen. Je kunt het op elk moment hernoemen.",
       "type_boolean": "Waar/onwaar",
-      "type_change_body": "Reeds verzamelde waarden blijven precies zoals ze zijn; alleen nieuwe antwoorden worden gelezen als {to}. Filters en logica die {to}-waarden vergelijken, komen mogelijk niet overeen met de oudere.",
+      "type_change_body": "Formbricks leest bestaande en nieuwe waarden als {to} zonder de opgeslagen gegevens te wijzigen. Waarden die niet passen, kunnen leeg lijken of de standaardwaarde van het veld tonen. In analyse-exports blijven ze leeg. In standaardexports blijven de oorspronkelijke waarden behouden. Controleer filters en logica die dit veld gebruiken.",
       "type_change_responses_subtitle": "Deze enquête heeft al {count, plural, one {# respons} other {# responsen}}.",
       "type_change_subtitle": "{count, plural, one {# enquête gebruikt dit veld en er zijn al antwoorden verzameld.} other {# enquêtes gebruiken dit veld en er zijn al antwoorden verzameld.}}",
       "type_change_title": "{name} wijzigen van {from} naar {to}?",

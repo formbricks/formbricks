@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "Parameter URL yang membawa nilai — ?your_key=value — sekaligus digunakan survei untuk merujuk ke kolom ini. Gunakan huruf kecil, angka, dan garis bawah. Tidak dapat diubah nanti.",
       "survey_field_name_hint": "Nama yang kamu dan timmu gunakan untuk menyebut kolom ini. Bisa diubah kapan saja.",
       "type_boolean": "Benar/salah",
-      "type_change_body": "Nilai yang sudah terkumpul tetap seperti semula; hanya respons baru yang dibaca sebagai {to}. Filter dan logika yang membandingkan nilai {to} mungkin tidak cocok dengan nilai lama.",
+      "type_change_body": "Formbricks akan membaca nilai yang sudah ada maupun yang baru sebagai {to} tanpa mengubah data yang tersimpan. Nilai yang tidak sesuai mungkin tampak kosong atau menampilkan nilai default kolom. Dalam ekspor analisis, nilai tersebut dibiarkan kosong. Ekspor standar tetap mempertahankan nilai aslinya. Periksa filter dan logika yang menggunakan kolom ini.",
       "type_change_responses_subtitle": "Survei ini sudah memiliki {count, plural, other {# respons}}.",
       "type_change_subtitle": "{count, plural, other {# survei menggunakan kolom ini, dan respons sudah terkumpul.}}",
       "type_change_title": "Ubah {name} dari {from} menjadi {to}?",

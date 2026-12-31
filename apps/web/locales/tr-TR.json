@@ -3367,7 +3367,7 @@
       "survey_field_key_hint": "Bir değerin altında geldiği URL parametresi — ?senin_anahtarin=deger — ve anketlerin ona nasıl atıfta bulunduğu. Küçük harfler, sayılar ve alt çizgiler. Daha sonra değiştirilemez.",
       "survey_field_name_hint": "Sen ve ekibinin alana verdiği ad. İstediğin zaman yeniden adlandır.",
       "type_boolean": "Doğru/yanlış",
-      "type_change_body": "Daha önce toplanan değerler aynen kalır; sadece yeni yanıtlar {to} olarak okunur. {to} değerlerini karşılaştıran filtreler ve mantık, eskileriyle eşleşmeyebilir.",
+      "type_change_body": "Formbricks, kayıtlı verileri değiştirmeden mevcut ve yeni değerleri {to} türünde okuyacak. Bu türe uymayan değerler boş görünebilir veya alanın varsayılan değeri gösterilebilir. Analiz dışa aktarımlarında bu değerler boş bırakılır. Standart dışa aktarımlarda ise özgün değerler korunur. Bu alanı kullanan filtreleri ve mantık kurallarını kontrol et.",
       "type_change_responses_subtitle": "Bu ankette zaten {count, plural, one {# yanıt} other {# yanıt}} var.",
       "type_change_subtitle": "{count, plural, one {# anket bu alanı kullanıyor ve yanıtlar zaten toplandı.} other {# anket bu alanı kullanıyor ve yanıtlar zaten toplandı.}}",
       "type_change_title": "{name} alanını {from} değerinden {to} değerine değiştirilsin mi?",
