@@ -21,7 +21,6 @@ const mocks = vi.hoisted(() => ({
     getSharedEmbeddedDataWithUsage: vi.fn(),
     getSurveyEmbeddedField: vi.fn(),
     getEmbeddedDataWorkspaceId: vi.fn(),
-    getLocalEmbeddedDataById: vi.fn(),
     createSharedEmbeddedData: vi.fn(),
     updateSharedEmbeddedData: vi.fn(),
     deleteSharedEmbeddedData: vi.fn(),
@@ -124,16 +123,16 @@ beforeEach(() => {
   mocks.library.getSharedEmbeddedData.mockResolvedValue([{ ...row(), surveyCount: 2 }]);
   mocks.library.getEmbeddedDataUsage.mockResolvedValue(USAGE_ITEMS);
   mocks.getUserVisibleSurveyWhere.mockResolvedValue(VISIBLE_SURVEY_WHERE);
-  mocks.library.getLocalEmbeddedDataById.mockResolvedValue(
-    row({ key: null, surveyId: "clsurv1111111111111111111" })
-  );
   mocks.library.createSharedEmbeddedData.mockResolvedValue(row());
   mocks.library.updateSharedEmbeddedData.mockResolvedValue({
     before: row(),
     after: row({ name: "Renamed" }),
   });
   mocks.library.deleteSharedEmbeddedData.mockResolvedValue(row());
-  mocks.library.promoteEmbeddedDataToShared.mockResolvedValue(row());
+  mocks.library.promoteEmbeddedDataToShared.mockResolvedValue({
+    before: row({ key: null, surveyId: "clsurv1111111111111111111" }),
+    after: row(),
+  });
 });
 
 export { mocks };

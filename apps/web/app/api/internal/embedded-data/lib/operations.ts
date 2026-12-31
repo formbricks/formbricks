@@ -24,7 +24,6 @@ import {
   deleteSharedEmbeddedData,
   getEmbeddedDataUsage,
   getEmbeddedDataWorkspaceId,
-  getLocalEmbeddedDataById,
   getSharedEmbeddedData,
   getSharedEmbeddedDataWithUsage,
   getSurveyEmbeddedField,
@@ -391,19 +390,16 @@ async function promoteField(
   const limited = await applyRateLimitOrRespond(rateLimitConfigs.actions.stateMutation, workspaceId, context);
   if (limited) return limited;
 
-  // Read before the write, and local-scoped: once promote lands the row is shared, so this is the last
-  // moment the "before" side exists to be read at all.
-  const before = await getLocalEmbeddedDataById(embeddedDataId, workspaceId);
   const result = await runWrite(context, () =>
     promoteEmbeddedDataToShared(embeddedDataId, workspaceId, body)
   );
   if (result instanceof Response) return result;
 
   if (context.auditLog) {
-    context.auditLog.oldObject = before;
-    context.auditLog.newObject = result;
+    context.auditLog.oldObject = result.before;
+    context.auditLog.newObject = result.after;
   }
-  return successResponse(serializeEmbeddedData(result), { requestId: context.requestId });
+  return successResponse(serializeEmbeddedData(result.after), { requestId: context.requestId });
 }
 
 /**

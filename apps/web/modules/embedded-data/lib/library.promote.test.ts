@@ -1,11 +1,4 @@
-import {
-  fieldId,
-  recordNotFound,
-  sharedRow,
-  surveyId,
-  uniqueViolation,
-  workspaceId,
-} from "./__mocks__/library-setup";
+import { fieldId, sharedRow, surveyId, uniqueViolation, workspaceId } from "./__mocks__/library-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
@@ -19,26 +12,15 @@ describe("promoteEmbeddedDataToShared", () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(localRow);
     vi.mocked(prisma.embeddedData.update).mockResolvedValue(sharedRow);
 
-    const field = await promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "plan_tier" });
+    const edit = await promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "plan_tier" });
 
-    expect(field).toEqual(sharedRow);
+    expect(edit).toEqual({ before: localRow, after: sharedRow });
     // The survey's link and its storageKey live on SurveyEmbeddedData, which promote never writes.
-    // `surveyId: { not: null }` in the predicate is what makes the write a compare-and-set against
-    // the state the read checked, rather than a blind overwrite a second promote could race.
     expect(prisma.embeddedData.update).toHaveBeenCalledWith({
-      where: { id: fieldId, workspaceId, surveyId: { not: null } },
+      where: { id: fieldId, workspaceId },
       data: { key: "plan_tier", description: null, surveyId: null },
       select: expect.anything(),
     });
-  });
-
-  test("answers a row promoted out from under it the same way it answers a missing one", async () => {
-    vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(localRow);
-    vi.mocked(prisma.embeddedData.update).mockRejectedValue(recordNotFound());
-
-    await expect(promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "plan_tier" })).rejects.toThrow(
-      ResourceNotFoundError
-    );
   });
 
   test("refuses a field that is already shared, or lives in another workspace", async () => {
@@ -88,9 +70,9 @@ describe("promoteEmbeddedDataToShared", () => {
     test("promotes it under any other name", async () => {
       vi.mocked(prisma.embeddedData.update).mockResolvedValue(sharedRow);
 
-      await expect(promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "plan_tier" })).resolves.toEqual(
-        sharedRow
-      );
+      await expect(
+        promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "plan_tier" })
+      ).resolves.toMatchObject({ after: sharedRow });
       expect(prisma.embeddedData.update).toHaveBeenCalled();
     });
   });
@@ -127,9 +109,9 @@ describe("promoteEmbeddedDataToShared", () => {
     test("promotes it under a key nothing in the survey uses", async () => {
       vi.mocked(prisma.embeddedData.update).mockResolvedValue(sharedRow);
 
-      await expect(promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "score" })).resolves.toEqual(
-        sharedRow
-      );
+      await expect(
+        promoteEmbeddedDataToShared(fieldId, workspaceId, { key: "score" })
+      ).resolves.toMatchObject({ after: sharedRow });
     });
   });
 
@@ -157,7 +139,7 @@ describe("promoteEmbeddedDataToShared", () => {
     });
 
     test.each(["date", "boolean"])("is allowed for a %s", async (dataType) => {
-      await expect(promoteOwnKey(dataType)).resolves.toEqual(sharedRow);
+      await expect(promoteOwnKey(dataType)).resolves.toMatchObject({ after: sharedRow });
     });
   });
 

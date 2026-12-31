@@ -274,11 +274,14 @@ describe("updateSharedEmbeddedData", () => {
 describe("deleteSharedEmbeddedData", () => {
   test("removes a field nothing links", async () => {
     vi.mocked(prisma.embeddedData.findFirst).mockResolvedValue(sharedRow);
+    vi.mocked(prisma.embeddedData.delete).mockResolvedValue(sharedRow);
 
     const field = await deleteSharedEmbeddedData(fieldId, workspaceId, resolveVisibleSurveyWhere);
 
     expect(field).toEqual(sharedRow);
-    expect(prisma.embeddedData.delete).toHaveBeenCalledWith({ where: { id: fieldId, workspaceId } });
+    expect(prisma.embeddedData.delete).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: fieldId, workspaceId } })
+    );
     // An unused field costs one count: nothing to name, so no visibility lookup.
     expect(prisma.surveyEmbeddedData.findMany).not.toHaveBeenCalled();
     expect(resolveVisibleSurveyWhere).not.toHaveBeenCalled();
