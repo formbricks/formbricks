@@ -67,6 +67,12 @@ const answerAndClose = async (harness: THarness): Promise<string | null> => {
   return savedOf(harness);
 };
 
+/** Skip the idle hours, then let a workspace refresh run key cleanup before we check storage. */
+const advanceHoursWithRefresh = async (harness: THarness, hours: number): Promise<void> => {
+  vi.setSystemTime(Date.now() + (hours - 1) * HOUR_MS);
+  await harness.advance(HOUR_MS);
+};
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -146,7 +152,7 @@ describe("coming back", () => {
   test("closed unfinished, a survey that may repeat shows again once its time is over", async () => {
     const harness = await startApp([survey("24h", { displayOption: "respondMultiple", recontactDays: 0 })]);
     await answerAndClose(harness);
-    await harness.advance(23 * HOUR_MS);
+    await advanceHoursWithRefresh(harness, 23);
     await track(harness);
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
 
@@ -240,7 +246,7 @@ describe("when the key goes", () => {
   test("it stays past its survey's time: a later answer, which the SDKs don't report, can have extended it", async () => {
     const harness = await startApp([survey("24h")]);
     await answerAndClose(harness);
-    await harness.advance(48 * HOUR_MS);
+    await advanceHoursWithRefresh(harness, 48);
 
     expect(keyOf(savedOf(harness))).toBe(KEY);
   });
@@ -249,12 +255,11 @@ describe("when the key goes", () => {
     const harness = await startApp([survey("24h")]);
     await track(harness);
     report(harness, "responseCreated", "response-1");
-    await harness.advance(HOUR_MS);
+    // At the first check, the key is over a month old only if cleanup counts from creation.
+    await harness.advance(2 * HOUR_MS);
     report(harness, "closed");
 
-    // Jumped, not advanced: running a month of refreshes takes seconds.
-    vi.setSystemTime(Date.now() + 30 * 24 * HOUR_MS - 2 * HOUR_MS);
-    await harness.advance(HOUR_MS);
+    await advanceHoursWithRefresh(harness, 30 * 24 - 1);
     expect(keyOf(savedOf(harness))).toBe(KEY);
     await harness.advance(2 * HOUR_MS);
     expect(keyOf(savedOf(harness))).toBeUndefined();
