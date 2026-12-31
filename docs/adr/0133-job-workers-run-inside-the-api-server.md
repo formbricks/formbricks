@@ -16,4 +16,4 @@ In split mode the BullMQ workers, the recurring jobs and the first-admin setup-t
 - Next.js's start-up hook starts only tracing and Sentry in split mode. Otherwise jobs would run twice and the setup token would print twice.
 - Queue metrics come from the API server process.
 - Shutdown stops accepting requests, drains HTTP, stops the workers, then stops Next.js.
-- A job has no request. Code that a job reaches must not ask for the client address or the request metadata. Today such a read logs and returns a placeholder; it will throw once the preparation work lands.
+- A job has no request. Code that a job reaches must not ask for the client address or the request metadata. A read of the client address rejects there. An audit event is still recorded, with unknown request metadata and no address made up for it.

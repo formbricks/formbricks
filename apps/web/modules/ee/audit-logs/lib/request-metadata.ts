@@ -28,10 +28,8 @@ export const getAuditRequestMetadata = async (requestHeaders?: Headers): Promise
     headersList = requestHeaders ?? (await getRequestHeaders());
   } catch (err) {
     logger.warn({ err: loggableError(err) }, "Failed to read request metadata for audit logging");
-    return {
-      ipAddress: AUDIT_LOG_GET_USER_IP ? UNTRUSTED_CLIENT_IP : UNKNOWN_DATA,
-      userAgent: UNKNOWN_DATA,
-    };
+    // No request, so no client: the event is still recorded, with no address made up for it.
+    return { ipAddress: UNKNOWN_DATA, userAgent: UNKNOWN_DATA };
   }
 
   let ipAddress = UNKNOWN_DATA;
