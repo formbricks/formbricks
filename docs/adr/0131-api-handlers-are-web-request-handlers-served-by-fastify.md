@@ -17,5 +17,5 @@ An API route handler takes a Web `Request` and returns a Web `Response`, behind 
 - The bridge is code we maintain. Two bugs were found in its first 80 lines: it did not abort `request.signal` when the client left, and it stalled an over-limit upload. It has its own tests for upload limits, client disconnects and streaming errors.
 - Code that needs the current request reads it from one request-scope helper built on `AsyncLocalStorage`, not from `next/headers` or `after()`. The API wrappers open the scope; the API server will open it for every request, so that a route without a wrapper has it too.
 - The Next.js request APIs are reached through one host module, so a build without Next.js has a single module to replace.
-- Code will read the request path through one helper that removes `BASE_PATH`, as `request.nextUrl` does. The v1 wrapper picks its authentication mode from the path, so this is security-relevant.
+- Code reads the request path through one helper. A handler's request URL never carries `BASE_PATH`: Next.js removes it before a route handler runs, and the API server's bridge must remove it the same way, once, before it calls a handler. The v1 wrapper picks its authentication mode from the path, so this is security-relevant.
 - The v1 and v2 wrappers and their error shapes stay as they are.
