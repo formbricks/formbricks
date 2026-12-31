@@ -64,7 +64,7 @@ const toMillis = (seconds: number | undefined): number | undefined =>
 // pg's own default is a hardcoded 10, which silently halves pool capacity on
 // 8+ core hosts. Compute once at module load; cpu count is fixed for the
 // process lifetime.
-const DEFAULT_CONNECTION_LIMIT = Math.max(2 * cpus().length + 1, 2);
+export const DEFAULT_CONNECTION_LIMIT = Math.max(2 * cpus().length + 1, 2);
 const POSTGRES_POOL_CONNECTION_FAILED_EVENT = "postgres_pool_connection_failed";
 
 type TConnectionFailurePhase = "acquired_connection" | "connection_establishment" | "idle_connection";

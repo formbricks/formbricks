@@ -1,0 +1,62 @@
+---
+title: "Server Modes"
+description: "Run the Formbricks backend as its own process inside the container"
+icon: "server"
+---
+
+The Formbricks container can run its backend in one of two ways. You choose with
+`FORMBRICKS_SERVER_MODE`. The image, the port and the URLs are the same in both.
+
+| Mode               | What runs in the container                                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `single` (default) | One Next.js process serves pages and API routes and runs the background workers.                                                 |
+| `split`            | An API server owns the port, answers API routes and runs the background workers. It starts Next.js behind it to serve the pages. |
+
+<Note>
+  Split mode is new and off by default. Try it in a staging environment first. The default changes in a later
+  release, and the release notes will say so.
+</Note>
+
+## Turn split mode on
+
+```bash
+FORMBRICKS_SERVER_MODE=split
+FORMBRICKS_API_ROUTE_GROUPS=all
+```
+
+`FORMBRICKS_API_ROUTE_GROUPS` lists the API route groups the API server answers itself. Every other
+request goes to Next.js unchanged, so you can move one group at a time:
+
+| Group        | Paths                                                                                     |
+| ------------ | ----------------------------------------------------------------------------------------- |
+| `internal`   | `/api/internal/*`                                                                         |
+| `v3`         | `/api/v3/*`                                                                               |
+| `management` | `/api/v1/management/*`, `/api/v2/management/*`, and the other `/api/v2/*` management APIs |
+| `storage`    | `/storage/*` and the storage upload APIs                                                  |
+| `client`     | `/api/v1/client/*`, `/api/v2/client/*` (the SDK and survey APIs)                          |
+| `auth`       | `/api/auth/*`, `/api/mcp`, `/.well-known/*` and every remaining API route                 |
+
+Use a comma-separated list (`internal,v3`) or `all`. A name that is not a group stops the container
+at start-up. With the variable unset, the API server answers no route and only forwards.
+
+To go back, set `FORMBRICKS_SERVER_MODE=single` (or remove it) and recreate the container.
+
+## What changes for you in split mode
+
+- **Health checks stay the same.** `/health` answers when the API server is up. `/health/ready` answers
+  `200` only when the API server and Next.js can both serve, and the public port opens last.
+- **Shutdown.** On `SIGTERM` the container stops accepting connections, finishes requests in flight,
+  stops the workers and then Next.js. It exits non-zero if that takes longer than 30 seconds. If
+  either process dies, the container exits so your orchestrator restarts it.
+- **Memory.** If you set a heap limit with `NODE_OPTIONS=--max-old-space-size=…`, each process gets
+  half of it. Without one, Node.js sizes each heap from the container's memory limit.
+- **Database connections.** The pool size in `DATABASE_URL` (`connection_limit`) is still the total
+  for the container: each process gets half.
+- **Idle connections.** Set `KEEP_ALIVE_TIMEOUT` (milliseconds) above your load balancer's idle
+  timeout. For an AWS Application Load Balancer with the default 60 seconds, use `70000`.
+- **Metrics.** With `PROMETHEUS_ENABLED=1` the API server exports on `PROMETHEUS_EXPORTER_PORT`
+  (default `9464`) and Next.js on the next port (`9465`). Scrape both. The
+  `formbricks.process.role` attribute (`api` or `web`) tells the two apart. See
+  [Monitoring](/self-hosting/setup/monitoring).
+- **Sign-in links.** A `callbackUrl` that points at an API path is no longer followed after sign-in.
+  Links to pages work as before.

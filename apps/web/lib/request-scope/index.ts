@@ -71,8 +71,21 @@ const sealRequestHeaders = (headers: Headers): Headers => {
  * Run `handler` with `scope` as the current request. A nested call replaces the scope for its handler.
  * The scope shows `scope.headers` as they are, without the framework-internal headers Next.js hides.
  */
-export const runWithRequestScope = <TResult>(scope: TRequestScope, handler: () => TResult): TResult =>
-  requestScopeStore.run(Object.freeze({ ...scope, headers: sealRequestHeaders(scope.headers) }), handler);
+export const runWithRequestScope = <TResult>(scope: TRequestScope, handler: () => TResult): TResult => {
+  // A wrapper opens its scope with the request's headers only. Inside a scope that already holds the
+  // request's cookies or its after-response hook (the API server opens one around every handler), those
+  // stay in reach: without this, the wrapper's scope would hide them.
+  const enclosing = requestScopeStore.getStore();
+  return requestScopeStore.run(
+    Object.freeze({
+      cookies: enclosing?.cookies,
+      after: enclosing?.after,
+      ...scope,
+      headers: sealRequestHeaders(scope.headers),
+    }),
+    handler
+  );
+};
 
 /** The open request scope, or `undefined` when the caller is not inside one. */
 export const getRequestScope = (): TRequestScope | undefined => requestScopeStore.getStore();

@@ -8,10 +8,7 @@
 export const FRAMEWORK_PACKAGES = /^(next|@sentry\/nextjs|better-auth\/next-js)($|\/)/;
 
 export const FRAMEWORK_IMPORT_ALLOWLIST: Record<string, readonly string[]> = {
-  // The one place that reads the request through Next.js. The API server build replaces it.
-  "next/headers": ["lib/request-scope/host.ts"],
   "next/server": [
-    "lib/request-scope/host.ts",
     // Sets cookies on a NextResponse. Moves to the request scope's cookies with the auth group.
     "app/api/auth/sso/recovery/complete/route.ts",
   ],

@@ -33,5 +33,12 @@ echo "🗃️ Running SAML database setup..."
 run_with_timeout 60 "SAML database setup" node packages/database/dist/scripts/create-saml-database.js
 
 echo "✅ Database setup completed"
+# Split mode (ADR 0130): the API server is the main process and starts Next.js behind it.
+# The environment check above has already refused any other value.
+if [ "${FORMBRICKS_SERVER_MODE:-single}" = "split" ]; then
+  echo "🚀 Starting the API server (Next.js behind it)..."
+  exec node apps/web/dist/api-server/index.mjs
+fi
+
 echo "🚀 Starting Next.js server..."
 exec node apps/web/online-server.js

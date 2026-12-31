@@ -121,6 +121,8 @@ const PROCESS_ENV_EXEMPT_FILES = [
   "next.config.mjs",
   "instrumentation.ts",
   "instrumentation-*.ts",
+  // The API server's entry point: it sets the pool size and process role before the env module loads.
+  "server/main.ts",
   "sentry.*.config.ts",
   "vitestRunner.ts",
   "scripts/**",

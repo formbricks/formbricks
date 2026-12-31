@@ -1,11 +1,41 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { runtimeInventory, verifyNextAssets, verifyNextRuntime } from "./verify-next-runtime.mjs";
 
-export function assembleNextRuntime(web, root, deploymentId, variant) {
+const API_SERVER = "dist/api-server";
+
+/**
+ * Every file the API server bundle loads at run time, relative to the repository root: the bundle
+ * itself and the packages it leaves external, found the way Next.js finds a standalone server's.
+ * Next.js traces only what its own routes import, which leaves out what only the API server uses.
+ */
+export async function traceApiServer(web) {
+  const repository = resolve(web, "../..");
+  const bundle = join(web, API_SERVER);
+  const entries = readdirSync(bundle, { recursive: true, withFileTypes: true })
+    .filter((file) => file.isFile() && file.name.endsWith(".mjs"))
+    .map((file) => join(file.parentPath, file.name));
+  const { nodeFileTrace } = createRequire(import.meta.url)("next/dist/compiled/@vercel/nft");
+  const { fileList } = await nodeFileTrace(entries, { base: repository, processCwd: repository });
+  return [...fileList].toSorted((left, right) => left.localeCompare(right, "en"));
+}
+
+function addApiServer(web, root, files) {
+  const repository = resolve(web, "../..");
+  for (const file of files) {
+    const target = join(root, file);
+    // Next.js already placed what both servers share; its copy stays.
+    if (lstatSync(target, { throwIfNoEntry: false })) continue;
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(join(repository, file), target, { verbatimSymlinks: true });
+  }
+}
+
+export function assembleNextRuntime(web, root, deploymentId, variant, apiServerFiles = []) {
   // Assemble within the SAME build step, before any independently cached COPY can mix two compilations.
   rmSync(root, { recursive: true, force: true });
   cpSync(join(web, ".next/standalone"), root, { recursive: true, verbatimSymlinks: true });
@@ -16,6 +46,7 @@ export function assembleNextRuntime(web, root, deploymentId, variant) {
     verbatimSymlinks: true,
   });
   cpSync(join(web, "public"), join(target, "public"), { recursive: true, verbatimSymlinks: true });
+  addApiServer(web, root, apiServerFiles);
   cpSync(join(web, "scripts/docker/server.js"), join(target, "online-server.js"));
   cpSync(join(web, "scripts/docker/shutdown.js"), join(target, "shutdown.js"));
   cpSync(join(web, "scripts/docker/verify-next-runtime.mjs"), join(root, "verify-next-runtime.mjs"));
@@ -43,5 +74,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   if (build.error) throw build.error;
   if (build.status !== 0) process.exit(build.status || 1);
 
-  assembleNextRuntime(web, join(process.cwd(), "next-runtime"), deploymentId, variant);
+  const apiServerFiles = existsSync(join(web, API_SERVER)) ? await traceApiServer(web) : [];
+  assembleNextRuntime(web, join(process.cwd(), "next-runtime"), deploymentId, variant, apiServerFiles);
 }

@@ -184,4 +184,20 @@ describe("request scope", () => {
 
     expect(() => afterResponse(vi.fn())).toThrow("outside a request");
   });
+
+  test("a scope opened inside another keeps the outer cookies and after-response hook", async () => {
+    const cookies = { get: vi.fn(), getAll: vi.fn(), has: vi.fn(), set: vi.fn(), delete: vi.fn() };
+    const after = vi.fn();
+    const task = () => undefined;
+
+    await runWithRequestScope({ headers: new Headers({ "x-outer": "1" }), cookies, after }, () =>
+      runWithRequestScope({ headers: new Headers({ "x-inner": "1" }) }, async () => {
+        expect((await getRequestHeaders()).get("x-inner")).toBe("1");
+        expect(await getRequestCookies()).toBe(cookies);
+        afterResponse(task);
+      })
+    );
+
+    expect(after).toHaveBeenCalledWith(task);
+  });
 });

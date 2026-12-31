@@ -51,8 +51,12 @@ export const register = async () => {
       await import("./instrumentation-node");
     }
 
-    // Skip runtime-only BullMQ bootstrapping during production builds.
-    if (process.env.NEXT_PHASE !== "phase-production-build") {
+    // Skip runtime-only BullMQ bootstrapping during production builds. Behind the API server (split
+    // mode) the workers, recurring jobs and the setup token run there, once, not here too (ADR 0133).
+    if (
+      process.env.NEXT_PHASE !== "phase-production-build" &&
+      process.env.FORMBRICKS_BEHIND_API_SERVER !== "1"
+    ) {
       try {
         const { registerOnlinePauseDelivery } = await import("./lib/upgrade/pause-delivery");
         registerOnlinePauseDelivery();

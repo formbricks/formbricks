@@ -11,10 +11,9 @@ const config = JSON.parse(readFileSync(join(dir, ".next/required-server-files.js
 // eslint-disable-next-line turbo/no-undeclared-env-vars -- Next's generated standalone entry point sets this at runtime too.
 process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(config);
 const { getRequestHandlers } = require("next/dist/server/lib/start-server");
-// eslint-disable-next-line turbo/no-undeclared-env-vars -- Runtime listener setting, not a build input.
 const port = Number.parseInt(process.env.PORT || "3000", 10);
-// eslint-disable-next-line turbo/no-undeclared-env-vars -- Runtime listener setting, not a build input.
 const hostname = process.env.HOSTNAME || "0.0.0.0";
+const socketPath = process.env.FORMBRICKS_NEXT_SOCKET;
 const state = (globalThis.formbricksServerLifecycle ??= { draining: false });
 let handlers;
 let stopping;
@@ -54,6 +53,9 @@ const stop = (exitCode = 0) => {
     () => process.exit(1)
   );
 };
+// The API server holds the other end of this channel. It closing means the API server is gone, and
+// half an application must not keep running.
+if (socketPath && process.channel) process.once("disconnect", () => stop(1));
 process.once("SIGTERM", () => stop());
 process.once("SIGINT", () => stop());
 const initialization = Promise.resolve().then(async () => {
@@ -67,6 +69,9 @@ const initialization = Promise.resolve().then(async () => {
   });
   if (state.draining) return;
   server.on("upgrade", handlers.upgradeHandler);
-  server.listen(port, hostname);
+  // Behind the API server (split mode) Next.js is reached on a Unix socket only: nothing outside the
+  // container, or another container in the pod, can open it (ADR 0130).
+  if (socketPath) server.listen(socketPath);
+  else server.listen(port, hostname);
 });
 initialization.catch(() => stop(1));

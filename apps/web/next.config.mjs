@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 // `isExternalImageSrc` check in lib/image-hosts.ts so remotePatterns and the per-<Image>
 // `unoptimized` decision can never drift apart.
 import { LOOPBACK_HOSTS, OPTIMIZABLE_IMAGE_HOSTS } from "./lib/optimizable-image-hosts.mjs";
+import { API_REDIRECTS, API_REWRITES } from "./next-config/api-routes.mjs";
 import { getHeaders } from "./next-config/headers.mjs";
 
 const jiti = createJiti(fileURLToPath(import.meta.url));
@@ -130,21 +131,7 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      {
-        source: "/api/v1/surveys",
-        destination: "/api/v1/management/surveys",
-        permanent: true,
-      },
-      {
-        source: "/api/v1/responses",
-        destination: "/api/v1/management/responses",
-        permanent: true,
-      },
-      {
-        source: "/api/v1/me",
-        destination: "/api/v1/management/me",
-        permanent: true,
-      },
+      ...API_REDIRECTS,
       // Response emails, including ones already sent, carry the opt-out in the query.
       // Keep plain notification settings in the desktop shell.
       ...["type", "elementId"].map((key) => ({
@@ -209,13 +196,7 @@ const nextConfig = {
           },
         ]
       : [];
-    return [
-      ...posthogRewrites,
-      {
-        source: "/api/v2/organizations/:organizationId/project-teams",
-        destination: "/api/v2/organizations/:organizationId/workspace-teams",
-      },
-    ];
+    return [...posthogRewrites, ...API_REWRITES];
   },
   env: {
     NEXTAUTH_URL: process.env.NEXTAUTH_URL, // TODO: Remove this once we have a proper solution for the base path

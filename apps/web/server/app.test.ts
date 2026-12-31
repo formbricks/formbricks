@@ -1,0 +1,381 @@
+// @vitest-environment node
+import { type IncomingMessage, type Server, createServer, request as httpRequest } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterResponse, getRequestCookies, getRequestHeaders } from "@/lib/request-scope";
+import { type TApiAppOptions, type TMountedRoute, createApiApp } from "./app";
+import { ROUTE_GROUPS } from "./config";
+import { createUpstream } from "./next-upstream";
+import { type TRouteModule, toRouteDefinition } from "./route-table";
+
+vi.mock("@/lib/utils/client-ip", () => ({ FORMBRICKS_CLIENT_IP_HEADER: "x-formbricks-client-ip" }));
+
+const closers: (() => Promise<unknown>)[] = [];
+afterEach(async () => {
+  for (const close of closers.splice(0).reverse()) await close();
+});
+
+const route = (file: string, module: TRouteModule): TMountedRoute => {
+  const definition = toRouteDefinition(file);
+  if (!definition) throw new Error(`${file} is not a route`);
+  return { ...definition, load: () => Promise.resolve(module) };
+};
+
+/** A stand-in for Next.js on a Unix socket: it answers with what it received. */
+const startNext = async () => {
+  const socketPath = join(tmpdir(), `fb-next-${process.pid}-${Math.random().toString(36).slice(2)}.sock`);
+  const seen: IncomingMessage[] = [];
+  const server: Server = createServer((request, response) => {
+    seen.push(request);
+    response.writeHead(request.url?.startsWith("/health/ready") ? 200 : 299, {
+      "x-from": "next",
+      "set-cookie": ["a=1", "b=2"],
+    });
+    response.end(`next:${request.method}:${request.url}`);
+  });
+  await new Promise<void>((resolve) => server.listen(socketPath, resolve));
+  closers.push(() => new Promise((resolve) => server.close(resolve)));
+  return { socketPath, seen };
+};
+
+const start = async (routes: TMountedRoute[], overrides: Partial<TApiAppOptions> = {}) => {
+  const next = await startNext();
+  const upstream = createUpstream({ socketPath: next.socketPath });
+  const onHandlerError = vi.fn();
+  const app = await createApiApp({
+    routes,
+    groups: new Set(ROUTE_GROUPS),
+    basePath: "",
+    listenHost: "0.0.0.0",
+    listenPort: 3000,
+    upstream,
+    isReady: () => true,
+    stampRequestHeaders: (headers) => {
+      headers.set("x-request-id", "request-1");
+      headers.delete("x-formbricks-client-ip");
+    },
+    isAllowedForDomain: () => true,
+    onHandlerError,
+    onAfterTaskError: vi.fn(),
+    ...overrides,
+  });
+  await app.listen({ port: 0, host: "127.0.0.1" });
+  closers.push(
+    () => app.close(),
+    () => Promise.resolve(upstream.close())
+  );
+  const port = (app.server.address() as AddressInfo).port;
+  return { app, next, onHandlerError, port, url: (path: string) => `http://127.0.0.1:${port}${path}` };
+};
+
+describe("answering a mounted route", () => {
+  test("calls the handler with the URL, parameters and headers a Next.js route handler gets", async () => {
+    const seen: Record<string, unknown> = {};
+    const { url, next } = await start([
+      route("api/v3/surveys/[surveyId]/route.ts", {
+        GET: async (request, { params }) => {
+          seen.url = request.url;
+          seen.params = await params;
+          seen.headers = Object.fromEntries(await getRequestHeaders());
+          return Response.json({ ok: true });
+        },
+      }),
+    ]);
+
+    const response = await fetch(url("/api/v3/surveys/abc%20d?x=1"), {
+      headers: { "x-formbricks-client-ip": "6.6.6.6", "x-forwarded-proto": "https" },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(seen.url).toBe("https://0.0.0.0:3000/api/v3/surveys/abc%20d?x=1");
+    expect(seen.params).toEqual({ surveyId: "abc d" });
+    expect(seen.headers).toMatchObject({
+      "x-request-id": "request-1",
+      "x-forwarded-for": "127.0.0.1",
+      "x-forwarded-port": "3000",
+      "x-forwarded-proto": "https",
+    });
+    expect(seen.headers).not.toHaveProperty("x-formbricks-client-ip");
+    expect(next.seen).toHaveLength(0);
+  });
+
+  test("gives a catch-all its segments as a list, and an optional one nothing when empty", async () => {
+    const seen: unknown[] = [];
+    const handler: TRouteModule["GET"] = async (_request, { params }) => {
+      seen.push(await params);
+      return new Response(null, { status: 204 });
+    };
+    const { url } = await start([
+      route("api/auth/[...all]/route.ts", { GET: handler }),
+      route("storage/[workspaceId]/[[...path]]/route.ts", { GET: handler }),
+    ]);
+
+    await fetch(url("/api/auth/callback/google"));
+    await fetch(url("/storage/w1"));
+    await fetch(url("/storage/w1/public/a.png"));
+
+    expect(seen).toEqual([
+      { all: ["callback", "google"] },
+      { workspaceId: "w1" },
+      { workspaceId: "w1", path: ["public", "a.png"] },
+    ]);
+  });
+
+  test("fills in HEAD, OPTIONS and 405 the way Next.js does for a route file", async () => {
+    const { url } = await start([
+      route("api/v3/things/route.ts", {
+        GET: () => new Response("body", { headers: { "x-a": "1" } }),
+        POST: () => new Response("made"),
+      }),
+    ]);
+
+    const head = await fetch(url("/api/v3/things"), { method: "HEAD" });
+    expect([head.status, head.headers.get("x-a"), await head.text()]).toEqual([200, "1", ""]);
+
+    const options = await fetch(url("/api/v3/things"), { method: "OPTIONS" });
+    expect([options.status, options.headers.get("allow")]).toEqual([204, "GET, HEAD, OPTIONS, POST"]);
+
+    const put = await fetch(url("/api/v3/things"), { method: "PUT" });
+    expect([put.status, await put.text()]).toEqual([405, ""]);
+  });
+
+  test("adds the configured response headers, replacing a handler's own", async () => {
+    const { url } = await start([
+      route("api/v1/client/[workspaceId]/environment/route.ts", {
+        GET: () =>
+          new Response("x", {
+            headers: {
+              "x-content-type-options": "handler",
+              "access-control-allow-origin": "https://a.example",
+            },
+          }),
+      }),
+    ]);
+
+    const response = await fetch(url("/api/v1/client/w1/environment"));
+
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+    expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+  });
+
+  test("reads and writes cookies through the request scope, and runs after-response tasks once the response is out", async () => {
+    const order: string[] = [];
+    const { url, app } = await start([
+      route("api/internal/session/route.ts", {
+        POST: async () => {
+          const cookies = await getRequestCookies();
+          order.push(`read:${cookies.get("a")?.value}`);
+          cookies.set("b", "2 2", { httpOnly: true, sameSite: "lax" });
+          cookies.delete("a");
+          afterResponse(() => {
+            order.push("after");
+          });
+          return new Response("done", { headers: { "set-cookie": "own=1" } });
+        },
+      }),
+    ]);
+
+    const response = await fetch(url("/api/internal/session"), {
+      method: "POST",
+      headers: { cookie: "a=first; a=last" },
+    });
+    order.push(`response:${await response.text()}`);
+    await app.afterTasksSettled();
+
+    expect(response.headers.getSetCookie()).toEqual([
+      "own=1",
+      "b=2%202; Path=/; HttpOnly; SameSite=lax",
+      "a=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+    ]);
+    expect(order[0]).toBe("read:last");
+    expect(order).toContain("after");
+  });
+
+  test("answers 500 with no body and reports the error when a handler throws", async () => {
+    const failure = new Error("boom");
+    const { url, onHandlerError } = await start([
+      route("api/v3/broken/route.ts", {
+        GET: () => {
+          throw failure;
+        },
+      }),
+    ]);
+
+    const response = await fetch(url("/api/v3/broken"));
+
+    expect([response.status, await response.text()]).toEqual([500, ""]);
+    expect(onHandlerError).toHaveBeenCalledWith(failure, expect.any(Request));
+  });
+
+  test("answers 404 for a path the request's domain may not serve", async () => {
+    const handler = vi.fn(() => new Response("x"));
+    const { url } = await start([route("api/v3/surveys/route.ts", { GET: handler })], {
+      isAllowedForDomain: (path, headers) =>
+        !(path === "/api/v3/surveys" && headers.get("host")?.startsWith("127.")),
+    });
+
+    const response = await fetch(url("/api/v3/surveys"));
+
+    expect([response.status, await response.text()]).toEqual([404, ""]);
+    expect(handler).not.toHaveBeenCalled();
+  });
+});
+
+describe("request bodies", () => {
+  const echo = route("api/v3/echo/route.ts", { POST: async (request) => new Response(await request.text()) });
+
+  test("streams the body to the handler", async () => {
+    const { url } = await start([echo]);
+    const response = await fetch(url("/api/v3/echo"), { method: "POST", body: "x".repeat(200_000) });
+    expect(await response.text()).toHaveLength(200_000);
+  });
+
+  test("refuses a declared length over the limit with 413 before reading it", async () => {
+    const { url } = await start([echo], { bodyLimitBytes: 1024 });
+    const response = await fetch(url("/api/v3/echo"), { method: "POST", body: "x".repeat(2048) });
+    expect([response.status, response.headers.get("connection")]).toEqual([413, "close"]);
+  });
+
+  test("answers 413 without stalling when a chunked body grows past the limit", async () => {
+    const { port } = await start([echo], { bodyLimitBytes: 1024 });
+    const started = Date.now();
+
+    const status = await new Promise<number>((resolve, reject) => {
+      const request = httpRequest({ port, host: "127.0.0.1", path: "/api/v3/echo", method: "POST" });
+      request.on("response", (response) => {
+        resolve(response.statusCode ?? 0);
+        response.resume();
+      });
+      request.on("error", reject);
+      // No Content-Length: the server only learns the size by reading. The client never ends the body.
+      const timer = setInterval(() => request.write(Buffer.alloc(512, 120)), 5);
+      request.on("close", () => clearInterval(timer));
+    });
+
+    expect(status).toBe(413);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  test("aborts the request's signal when the client goes away", async () => {
+    let aborted: (() => void) | undefined;
+    const wasAborted = new Promise<void>((resolve) => (aborted = resolve));
+    const { url } = await start([
+      route("api/v3/slow/route.ts", {
+        GET: (request) => {
+          request.signal.addEventListener("abort", () => aborted?.());
+          return new Promise<Response>(() => undefined);
+        },
+      }),
+    ]);
+
+    const controller = new AbortController();
+    const pending = fetch(url("/api/v3/slow"), { signal: controller.signal }).catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    controller.abort();
+    await pending;
+
+    await expect(wasAborted).resolves.toBeUndefined();
+  });
+
+  test("cuts the connection when a response body fails part-way, so a short body cannot pass for a whole one", async () => {
+    const { url } = await start([
+      route("api/v3/stream/route.ts", {
+        GET: () =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode("partial"));
+              },
+              pull(controller) {
+                controller.error(new Error("source failed"));
+              },
+            })
+          ),
+      }),
+    ]);
+
+    // The cut can land before or after the status line reaches the client; either way the read fails.
+    await expect(fetch(url("/api/v3/stream")).then((response) => response.text())).rejects.toThrow(
+      /terminated|fetch failed/
+    );
+  });
+});
+
+describe("what goes to Next.js", () => {
+  const surveys = route("api/v3/surveys/route.ts", { GET: () => new Response("api") });
+
+  test("a route whose group is not mounted, with the client's address filled in and its copy of the internal header removed", async () => {
+    const { url, next } = await start([surveys], { groups: new Set(["internal"]) });
+
+    const response = await fetch(url("/api/v3/surveys?x=1"), {
+      headers: { "x-formbricks-client-ip": "6.6.6.6" },
+    });
+
+    expect([response.status, await response.text()]).toEqual([299, "next:GET:/api/v3/surveys?x=1"]);
+    expect(response.headers.getSetCookie()).toEqual(["a=1", "b=2"]);
+    expect(next.seen[0].headers["x-forwarded-for"]).toBe("127.0.0.1");
+    expect(next.seen[0].headers).not.toHaveProperty("x-formbricks-client-ip");
+  });
+
+  test("pages, a trailing slash and a path outside the base path", async () => {
+    const { url } = await start([surveys], { basePath: "/fb" });
+
+    expect(await (await fetch(url("/fb/api/v3/surveys"))).text()).toBe("api");
+    expect(await (await fetch(url("/fb/api/v3/surveys/"))).text()).toBe("next:GET:/fb/api/v3/surveys/");
+    expect(await (await fetch(url("/fb/workspaces/w1"))).text()).toBe("next:GET:/fb/workspaces/w1");
+    expect(await (await fetch(url("/api/v3/surveys"))).text()).toBe("next:GET:/api/v3/surveys");
+    expect(await (await fetch(url("/fbx/api/v3/surveys"))).text()).toBe("next:GET:/fbx/api/v3/surveys");
+  });
+
+  test("answers 502 when Next.js cannot be reached", async () => {
+    const { url } = await start([surveys], {
+      upstream: createUpstream({ socketPath: join(tmpdir(), "fb-missing.sock") }),
+    });
+    expect((await fetch(url("/workspaces/w1"))).status).toBe(502);
+  });
+});
+
+describe("redirects, rewrites and health", () => {
+  test("redirects an old API path itself when its group is mounted, and leaves it to Next.js otherwise", async () => {
+    const mounted = await start([], { basePath: "/fb" });
+    const redirected = await fetch(mounted.url("/fb/api/v1/me?a=1"), { redirect: "manual" });
+    expect([
+      redirected.status,
+      redirected.headers.get("location"),
+      redirected.headers.get("refresh"),
+    ]).toEqual([308, "/fb/api/v1/management/me?a=1", "0;url=/fb/api/v1/management/me?a=1"]);
+
+    const unmounted = await start([], { groups: new Set(["internal"]) });
+    expect((await fetch(unmounted.url("/api/v1/me"), { redirect: "manual" })).status).toBe(299);
+  });
+
+  test("serves a rewritten path from its target route, with the URL the client asked for", async () => {
+    const { url } = await start([
+      route("api/v2/organizations/[organizationId]/workspace-teams/route.ts", {
+        GET: async (request, { params }) =>
+          Response.json({ url: new URL(request.url).pathname, ...(await params) }),
+      }),
+    ]);
+
+    const response = await fetch(url("/api/v2/organizations/o1/project-teams"));
+
+    expect(await response.json()).toEqual({
+      url: "/api/v2/organizations/o1/project-teams",
+      organizationId: "o1",
+    });
+  });
+
+  test("is alive on its own, and ready only when it says so and Next.js agrees", async () => {
+    let ready = false;
+    const { url } = await start([], { isReady: () => ready });
+
+    expect(await (await fetch(url("/health"))).json()).toEqual({ status: "ok" });
+    expect((await fetch(url("/health/ready"))).status).toBe(503);
+    ready = true;
+    expect((await fetch(url("/health/ready"))).status).toBe(200);
+  });
+});

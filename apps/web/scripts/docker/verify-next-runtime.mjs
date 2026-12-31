@@ -21,6 +21,8 @@ export function runtimeInventory(root) {
     }
   };
   for (const directory of [".next", "public"]) visit(join(web, directory));
+  // The API server bundle is built with the Next.js output and must move with it.
+  if (existsSync(join(web, "dist/api-server"))) visit(join(web, "dist/api-server"));
   const sortedFiles = files.toSorted((left, right) => left.localeCompare(right, "en"));
   return Object.fromEntries(sortedFiles.map((file) => [file, hash(join(web, file))]));
 }

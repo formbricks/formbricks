@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { v4 as uuidv4 } from "uuid";
 import { logger } from "@formbricks/logger";
 import { isPublicDomainConfigured, isRequestFromPublicDomain } from "@/app/middleware/domain-utils";
 import { isAuthProtectedRoute, isRouteAllowedForDomain } from "@/app/middleware/endpoint-validator";
 import { getUnauthenticatedRootRedirectPath } from "@/app/middleware/root-redirect";
-import { TRUSTED_PROXY_HOP_COUNT, WEBAPP_URL } from "@/lib/constants";
+import { WEBAPP_URL } from "@/lib/constants";
 import { CSP_HEADER, CSP_NONCE_HEADER, CSP_REPORT_ONLY_HEADER } from "@/lib/csp/content-security-policy";
 import { type TRequestCsp, getRequestCsp } from "@/lib/csp/request-csp";
+import { stampTrustedRequestHeaders } from "@/lib/front-door/request-headers";
 import { FORMBRICKS_ORGANIZATION_ID_COOKIE, FORMBRICKS_WORKSPACE_ID_COOKIE } from "@/lib/localStorage";
-import { FORMBRICKS_CLIENT_IP_HEADER, resolveClientIp } from "@/lib/utils/client-ip";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getValidatedCallbackUrl } from "@/lib/utils/url";
 import { getProxySession, getSessionTokenFromRequest } from "@/modules/auth/lib/proxy-session";
@@ -156,14 +155,7 @@ const handleRequest = async (
     headers: new Headers(originalRequest.headers),
   });
 
-  const clientIp = resolveClientIp(request.headers, TRUSTED_PROXY_HOP_COUNT);
-  if (clientIp) {
-    request.headers.set(FORMBRICKS_CLIENT_IP_HEADER, clientIp);
-  } else {
-    // A caller may send this private header directly. Removing it on failure is what makes Proxy the
-    // trust boundary; downstream code must never see an identity Proxy did not establish itself.
-    request.headers.delete(FORMBRICKS_CLIENT_IP_HEADER);
-  }
+  stampTrustedRequestHeaders(request.headers);
 
   // Next reads the nonce from the request's policy and puts it on the scripts and styles it renders;
   // server components read it from CSP_NONCE_HEADER. Set (or cleared) here so a caller cannot choose it.
@@ -172,9 +164,6 @@ const handleRequest = async (
   else request.headers.delete(CSP_HEADER);
   // Next falls back to this header for the nonce.
   request.headers.delete(CSP_REPORT_ONLY_HEADER);
-
-  request.headers.set("x-request-id", uuidv4());
-  request.headers.set("x-start-time", Date.now().toString());
 
   // Create a new NextResponse object to forward the new request with headers
   const nextResponseWithCustomHeader = NextResponse.next({

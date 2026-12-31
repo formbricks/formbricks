@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { env } from "@/lib/env";
 
 /**
@@ -21,7 +20,7 @@ export const isPublicDomainConfigured = (): boolean => {
 /**
  * Check if the current request is coming from the public domain
  */
-export const isRequestFromPublicDomain = (request: NextRequest): boolean => {
+export const isRequestFromPublicDomain = (request: { headers: Headers }): boolean => {
   const host = request.headers.get("host");
   const publicDomainHost = getPublicDomainHost();
 

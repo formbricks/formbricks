@@ -127,6 +127,11 @@ x-environment: &environment
     # Note 26.
     EMAIL_VERIFICATION_DISABLED: ${EMAIL_VERIFICATION_DISABLED:-1}
 
+    # How the container runs its backend: "single" (default) or "split". See the environment variables page.
+    # FORMBRICKS_SERVER_MODE: single
+    # FORMBRICKS_API_ROUTE_GROUPS: all
+    # KEEP_ALIVE_TIMEOUT: 70000
+
     # Formbricks Cloud only. Ignored on self-hosted instances.
     # SIGNUP_BLOCKED_DOMAINS: ""
 

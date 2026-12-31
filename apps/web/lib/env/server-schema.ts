@@ -296,6 +296,11 @@ export const SERVER_ENV_SCHEMA = {
   UNSPLASH_ACCESS_KEY: z.string().optional(),
   NODE_ENV: z.enum(["development", "production", "test"]).optional(),
   PROMETHEUS_EXPORTER_PORT: z.string().optional(),
+  // ADR 0130, 0132: how the container runs its backend, and which API route groups the API server answers.
+  // The names are checked where they are used (server/config.ts), so the two cannot drift.
+  FORMBRICKS_SERVER_MODE: z.enum(["single", "split"]).optional(),
+  FORMBRICKS_API_ROUTE_GROUPS: z.string().optional(),
+  KEEP_ALIVE_TIMEOUT: z.coerce.number().int().positive().optional(),
   PROMETHEUS_ENABLED: z.enum(["1", "0"]).optional(),
   USER_MANAGEMENT_MINIMUM_ROLE: z.enum(["owner", "manager", "disabled"]).optional(),
   AUDIT_LOG_ENABLED: z.enum(["1", "0"]).optional(),
