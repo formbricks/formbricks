@@ -92,12 +92,12 @@ describe("getAuditRequestMetadata", () => {
   });
 
   test.each([true, false])(
-    "keeps fallback metadata when request headers fail and capture=%s",
+    "records unknown metadata, not a client address, when there is no request and capture=%s",
     async (captureIp) => {
       flags.captureIp = captureIp;
       vi.mocked(headers).mockRejectedValue(new Error("request has ended"));
       await expect(getAuditRequestMetadata()).resolves.toEqual({
-        ipAddress: captureIp ? UNTRUSTED_CLIENT_IP : "unknown",
+        ipAddress: "unknown",
         userAgent: "unknown",
       });
     }

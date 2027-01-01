@@ -41,6 +41,18 @@ const SERVED_CODE_RESTRICTED_IMPORTS = [
 
 // The contact directory save is internal to the directory service (ENG-7746): everything else changes
 // a directory through its wrappers.
+/*
+ * API code runs without Next.js in the API server (ADR 0131). This catches a direct import in a route
+ * folder or in the server itself; `pnpm build:api-server` checks everything those import in turn
+ * (server/framework-imports.ts holds the list of what is still allowed).
+ */
+const FRAMEWORK_IMPORT_RESTRICTION = {
+  group: ["next", "next/*", "@sentry/nextjs", "@sentry/nextjs/*", "better-auth/next-js"],
+  allowTypeImports: true,
+  message:
+    "API code runs without Next.js. Read the request through @/lib/request-scope and answer with a standard Response.",
+};
+
 const DIRECTORY_SAVE_IMPORT_RESTRICTION = {
   group: ["**/directory-save"],
   message:
@@ -109,6 +121,8 @@ const PROCESS_ENV_EXEMPT_FILES = [
   "next.config.mjs",
   "instrumentation.ts",
   "instrumentation-*.ts",
+  // The API server's entry point: it sets the pool size and process role before the env module loads.
+  "server/main.ts",
   "sentry.*.config.ts",
   "vitestRunner.ts",
   "scripts/**",
@@ -268,6 +282,36 @@ export default defineConfig(
                 {
                   paths: SERVED_CODE_RESTRICTED_IMPORTS,
                   patterns: [prismaClientRestriction, DIRECTORY_SAVE_IMPORT_RESTRICTION],
+                },
+              ],
+            },
+          },
+          {
+            // The framework boundary for API routes and the API server (ENG-8712). A later override
+            // replaces an earlier one's options, so it repeats the served-code paths, the Prisma
+            // client ban and the directory-save pattern. The three excluded files are on the
+            // shrink-only list in server/framework-imports.ts.
+            files: ["server/**", "app/api/**", "app/storage/**", "app/v1/**", "app/.well-known/**"],
+            excludeFiles: [
+              ...TEST_FILES,
+              "app/api/auth/sso/recovery/complete/route.ts",
+              "app/api/internal/responses/lib/operations.ts",
+              String.raw`app/api/internal/surveys/\[surveyId\]/lib/operations.ts`,
+              // Test support, and the one route that stays in Next.js (ADR 0132).
+              "**/test-utils.ts",
+              "**/*.mock.ts",
+              "app/api/v1/client/og/**",
+            ],
+            rules: {
+              "no-restricted-imports": [
+                "error",
+                {
+                  paths: SERVED_CODE_RESTRICTED_IMPORTS,
+                  patterns: [
+                    prismaClientRestriction,
+                    DIRECTORY_SAVE_IMPORT_RESTRICTION,
+                    FRAMEWORK_IMPORT_RESTRICTION,
+                  ],
                 },
               ],
             },

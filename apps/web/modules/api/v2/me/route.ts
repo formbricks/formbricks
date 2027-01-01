@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { prisma } from "@formbricks/database";
 import { OrganizationAccessType } from "@formbricks/types/api-key";
 import { can } from "@/lib/authorization";
@@ -9,7 +8,7 @@ import { responses } from "@/modules/api/v2/lib/response";
 import { handleApiError } from "@/modules/api/v2/lib/utils";
 import type { TMeResponse } from "@/modules/api/v2/me/types/me";
 
-export const GET = async (request: NextRequest) =>
+export const GET = async (request: Request) =>
   authenticatedApiClient({
     request,
     allowOrganizationOnlyApiKey: true,

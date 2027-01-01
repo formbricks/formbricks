@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { authenticateRequest } from "@/app/api/v1/auth";
 import { type TAuthorizationActor, can } from "@/lib/authorization";
@@ -31,7 +30,7 @@ const canReachSurveyFile = async (
 };
 
 export const authorizePrivateDownload = async (
-  request: NextRequest,
+  request: Request,
   workspaceId: string,
   action: "GET" | "DELETE",
   filePath: ReadonlyArray<string>

@@ -11,6 +11,7 @@
     "lib/**/*.ts",
     "lib/**/*.tsx",
     "scripts/**/*.ts",
+    "server/**/*.ts",
     "scripts/**/*.mts",
     "../../packages/types/*.d.ts"
   ]

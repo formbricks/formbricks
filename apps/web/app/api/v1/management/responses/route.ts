@@ -11,6 +11,7 @@ import { sendToPipeline } from "@/app/lib/pipelines";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { RESPONSES_PER_PAGE } from "@/lib/constants";
+import { getRequestSearchParams } from "@/lib/request-scope/path";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
 import { keepCountryCode } from "@/lib/response/country";
 import { buildDataByQuestionCode } from "@/lib/response/data-by-question-code";
@@ -38,7 +39,7 @@ export const GET = withV1ApiWrapper({
       return { response: responses.notAuthenticatedResponse() };
     }
 
-    const searchParams = req.nextUrl.searchParams;
+    const searchParams = getRequestSearchParams(req);
     const surveyId = searchParams.get("surveyId");
 
     try {

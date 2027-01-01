@@ -1,11 +1,11 @@
 import "server-only";
-import { cookies } from "next/headers";
 import { logger } from "@formbricks/logger";
 import { SETUP_TOKEN_INVALID_ERROR_CODE } from "@formbricks/types/errors";
 import type { TRequestMeta } from "@/app/api/internal/lib/types";
 import { applyIPRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import { noContentResponse, problemUnprocessableContent } from "@/app/api/v3/lib/response";
 import { getIsFreshInstance } from "@/lib/instance/service";
+import { getRequestCookies } from "@/lib/request-scope";
 import {
   SETUP_PROOF_COOKIE_NAME,
   SETUP_PROOF_COOKIE_OPTIONS,
@@ -42,6 +42,6 @@ export async function verifySetupTokenOperation({
     });
   }
 
-  (await cookies()).set(SETUP_PROOF_COOKIE_NAME, proof, SETUP_PROOF_COOKIE_OPTIONS);
+  (await getRequestCookies()).set(SETUP_PROOF_COOKIE_NAME, proof, SETUP_PROOF_COOKIE_OPTIONS);
   return noContentResponse({ requestId });
 }

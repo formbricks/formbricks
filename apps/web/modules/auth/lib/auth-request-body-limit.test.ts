@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test, vi } from "vitest";
@@ -315,23 +314,6 @@ describe("withAuthRequestBodyLimit", () => {
     controller.abort();
     expect(forwarded.signal.aborted).toBe(true);
   });
-
-  test("keeps a NextRequest a NextRequest when it rebuilds the body", async () => {
-    const seen = vi.fn((request: NextRequest) =>
-      Promise.resolve(Response.json({ path: request.nextUrl.pathname }))
-    );
-    const request = new NextRequest("http://localhost/api/auth/saml/token?x=1", {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded" },
-      body: "grant_type=authorization_code",
-    });
-
-    const response = await withAuthRequestBodyLimit(seen)(request);
-
-    expect(await response.json()).toEqual({ path: "/api/auth/saml/token" });
-    expect(seen.mock.calls[0][0]).toBeInstanceOf(NextRequest);
-  });
-
   test("lets an error thrown by the handler propagate unchanged", async () => {
     const boom = new Error("boom");
     const request = new Request("http://localhost/api/auth/x", {

@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { z } from "zod";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
@@ -39,10 +38,7 @@ const authorizeKey = async (
   return workspaceId ? { workspaceId, key: withCallerWorkspace(key, workspaceId) } : null;
 };
 
-export const GET = async (
-  request: NextRequest,
-  props: { params: Promise<{ contactAttributeKeyId: string }> }
-) =>
+export const GET = async (request: Request, props: { params: Promise<{ contactAttributeKeyId: string }> }) =>
   authenticatedApiClient({
     request,
     schemas: {
@@ -75,10 +71,7 @@ export const GET = async (
     },
   });
 
-export const PUT = async (
-  request: NextRequest,
-  props: { params: Promise<{ contactAttributeKeyId: string }> }
-) =>
+export const PUT = async (request: Request, props: { params: Promise<{ contactAttributeKeyId: string }> }) =>
   authenticatedApiClient({
     request,
     schemas: {
@@ -159,7 +152,7 @@ export const PUT = async (
   });
 
 export const DELETE = async (
-  request: NextRequest,
+  request: Request,
   props: { params: Promise<{ contactAttributeKeyId: string }> }
 ) =>
   authenticatedApiClient({

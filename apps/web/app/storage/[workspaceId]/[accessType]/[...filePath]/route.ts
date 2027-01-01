@@ -1,10 +1,10 @@
-import { type NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { ZDeleteFileRequest, ZDownloadFileRequest, getMimeTypeForFileName } from "@formbricks/types/storage";
 import { isRequestRateLimitedByEnvoy } from "@/app/lib/api/client-rate-limit";
 import { responses } from "@/app/lib/api/response";
 import { transformErrorToDetails } from "@/app/lib/api/validator";
 import { authorizePrivateDownload } from "@/app/storage/[workspaceId]/[accessType]/[...filePath]/lib/auth";
+import { withRequestScope } from "@/lib/request-scope";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { getSession } from "@/modules/auth/lib/session";
 import { isBrandKitImageFile, isBrandKitStorageId } from "@/modules/brand-kits/lib/kit-storage";
@@ -23,8 +23,8 @@ const safeDecode = (value: string): string => {
   }
 };
 
-export const GET = async (
-  request: NextRequest,
+const handleGet = async (
+  request: Request,
   props: { params: Promise<{ workspaceId: string; accessType: string; filePath: string[] }> }
 ): Promise<Response> => {
   const params = await props.params;
@@ -169,8 +169,8 @@ const respondToFailedDelete = async (
   return errorResponse;
 };
 
-export const DELETE = async (
-  request: NextRequest,
+const handleDelete = async (
+  request: Request,
   props: { params: Promise<{ workspaceId: string; accessType: string; filePath: string[] }> }
 ): Promise<Response> => {
   const params = await props.params;
@@ -256,3 +256,7 @@ export const DELETE = async (
 
   return responses.successResponse("File deleted successfully");
 };
+
+export const GET = withRequestScope(handleGet);
+
+export const DELETE = withRequestScope(handleDelete);

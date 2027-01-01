@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { type ApiErrorResult, handleApiError } from "@/app/lib/api/handle-api-error";
 import { responses } from "@/app/lib/api/response";
@@ -8,7 +7,7 @@ import {
 } from "@/modules/api/lib/api-key-auth";
 
 export const authenticateRequest = async (
-  request: NextRequest,
+  request: Request,
   options: AuthenticateApiKeyOptions = {}
 ): Promise<TAuthenticationApiKey | null> => {
   return await authenticateApiKeyFromHeaders(request.headers, options);

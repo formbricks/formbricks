@@ -1,4 +1,5 @@
 import { logger } from "@formbricks/logger";
+import { withRequestScope } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { settleAccountDeletionWithoutHook } from "@/modules/account/lib/better-auth-account-deletion";
 import { auth, getDeclaredAuthPaths } from "@/modules/auth/lib/auth";
@@ -225,6 +226,6 @@ const handler = async (request: Request): Promise<Response> => {
 
 // Bounded before anything above reads the body: the DCR parse, Better Auth's own reads, and every
 // other `/api/auth/*` route (the SAML bridge, SSO recovery) go through the same guard (ENG-3846).
-const limitedHandler = withAuthRequestBodyLimit(handler);
+const limitedHandler = withAuthRequestBodyLimit(withRequestScope(handler));
 
 export { limitedHandler as GET, limitedHandler as POST };

@@ -36,7 +36,7 @@ vi.mock("@/modules/api/lib/api-key-auth", () => ({
 }));
 
 vi.mock("@/modules/auth/lib/proxy-session", () => ({
-  getProxySession: mockGetProxySession,
+  getProxySessionFromCookieHeader: mockGetProxySession,
 }));
 
 vi.mock("@/modules/core/rate-limit/helpers", () => ({

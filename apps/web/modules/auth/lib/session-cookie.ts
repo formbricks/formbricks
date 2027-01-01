@@ -70,16 +70,13 @@ const verifyAndExtractSessionToken = (signedValue: string | null): string | null
 export const getCookieValueFromHeader = (cookieHeader: string, cookieName: string): string | null => {
   const cookies = cookieHeader.split(";").map((cookie) => cookie.trim());
 
-  for (const cookie of cookies) {
-    if (!cookie.startsWith(`${cookieName}=`)) {
-      continue;
-    }
+  // When a name is sent twice the last one counts, as in the cookie store Next.js and Better Auth build
+  // from the same header. Reading the first here would let the two readers disagree on who is signed in.
+  const cookie = cookies.findLast((candidate) => candidate.startsWith(`${cookieName}=`));
+  if (cookie === undefined) return null;
 
-    const cookieValue = cookie.slice(cookieName.length + 1);
-    return cookieValue.length > 0 ? decode(cookieValue) : null;
-  }
-
-  return null;
+  const cookieValue = cookie.slice(cookieName.length + 1);
+  return cookieValue.length > 0 ? decode(cookieValue) : null;
 };
 
 /** The verified, unsigned Better Auth session token from a cookie store, or null. */

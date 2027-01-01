@@ -1,10 +1,10 @@
 import "server-only";
 import { BASE_ERROR_CODES } from "@better-auth/core/error";
 import { isAPIError } from "better-auth/api";
-import { headers } from "next/headers";
 import { logger } from "@formbricks/logger";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { noContentResponse } from "@/app/api/v3/lib/response";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { verifyUserPassword } from "@/lib/user/password";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { auth } from "@/modules/auth/lib/auth";
@@ -64,9 +64,12 @@ const verifySecondFactor = async (
 ): Promise<Response | null> => {
   try {
     if ("code" in body) {
-      await auth.api.verifyTOTP({ body: { code: body.code }, headers: await headers() });
+      await auth.api.verifyTOTP({ body: { code: body.code }, headers: await getRequestHeaders() });
     } else {
-      await auth.api.verifyBackupCode({ body: { code: body.backupCode }, headers: await headers() });
+      await auth.api.verifyBackupCode({
+        body: { code: body.backupCode },
+        headers: await getRequestHeaders(),
+      });
     }
     return null;
   } catch (error) {
@@ -85,7 +88,7 @@ const proveSecondFactor = async (
   context: TRequestContext
 ): Promise<{ refused: Response } | { proofDigest: string | null }> => {
   const sessionToken =
-    "backupCode" in body ? getSessionTokenFromCookieHeader((await headers()).get("cookie")) : null;
+    "backupCode" in body ? getSessionTokenFromCookieHeader((await getRequestHeaders()).get("cookie")) : null;
   const proofDigest =
     "backupCode" in body && sessionToken ? removalProofDigest(userId, sessionToken, body.backupCode) : null;
   if (proofDigest && (await takeRemovalProof(userId, proofDigest))) {
@@ -109,7 +112,7 @@ const disableWithBetterAuth = async (
   try {
     const { headers: setCookies } = await auth.api.disableTwoFactor({
       body: { password },
-      headers: await headers(),
+      headers: await getRequestHeaders(),
       returnHeaders: true,
     });
     return setCookies;

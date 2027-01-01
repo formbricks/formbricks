@@ -45,7 +45,7 @@ describe("POST /management/webhooks", () => {
     handleWithBody({ ...webhookFields, workspaceId, environmentId: "legacy-environment-id" });
     mocks.createWebhook.mockResolvedValueOnce({ ok: true, data: { id: "webhook-1" } });
 
-    const response = await POST(request as never);
+    const response = await POST(request);
 
     expect(response.status).toBe(201);
     expect(mocks.createWebhook).toHaveBeenCalledWith({ ...webhookFields, workspaceId });
@@ -54,7 +54,7 @@ describe("POST /management/webhooks", () => {
   test("rejects a missing workspaceId before creating", async () => {
     handleWithBody(webhookFields);
 
-    const response = await POST(request as never);
+    const response = await POST(request);
 
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({

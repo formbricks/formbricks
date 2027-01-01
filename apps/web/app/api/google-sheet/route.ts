@@ -1,5 +1,4 @@
 import { google } from "googleapis";
-import { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { responses } from "@/app/lib/api/response";
 import {
@@ -8,6 +7,7 @@ import {
   GOOGLE_SHEETS_REDIRECT_URL,
 } from "@/lib/constants";
 import { createIntegrationOAuthState } from "@/lib/oauth/integration-state";
+import { withRequestScope } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { canUserWriteWorkspaceIntegrations } from "@/lib/workspace/auth";
 import { getSession } from "@/modules/auth/lib/session";
@@ -17,7 +17,7 @@ const scopes = [
   "https://www.googleapis.com/auth/userinfo.email",
 ];
 
-export const GET = async (req: NextRequest) => {
+const handleGet = async (req: Request) => {
   const workspaceId = req.headers.get("workspaceId");
   const session = await getSession();
 
@@ -65,3 +65,5 @@ export const GET = async (req: NextRequest) => {
 
   return responses.successResponse({ authUrl });
 };
+
+export const GET = withRequestScope(handleGet);

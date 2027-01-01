@@ -1,9 +1,9 @@
 import "server-only";
 import { isAPIError } from "better-auth/api";
-import { headers } from "next/headers";
 import { cache } from "react";
 import { logger } from "@formbricks/logger";
 import type { Session } from "@formbricks/types/auth";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { auth } from "@/modules/auth/lib/auth";
 import { getActiveSessionByToken } from "@/modules/auth/lib/proxy-session";
 
@@ -56,7 +56,7 @@ const isVanishedSessionError = (error: unknown): boolean =>
 
 const getBetterAuthSession = async () => {
   try {
-    return await auth.api.getSession({ headers: await headers() });
+    return await auth.api.getSession({ headers: await getRequestHeaders() });
   } catch (error) {
     if (!isVanishedSessionError(error)) throw error;
     logger.warn("Better Auth could not refresh a session missing from the database; treating as signed out");

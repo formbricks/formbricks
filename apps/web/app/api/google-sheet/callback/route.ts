@@ -15,6 +15,7 @@ import {
   getSafeOAuthCallbackError,
 } from "@/lib/oauth/integration-state";
 import { capturePostHogEvent } from "@/lib/posthog";
+import { withRequestScope } from "@/lib/request-scope";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { canUserWriteWorkspaceIntegrations } from "@/lib/workspace/auth";
@@ -84,7 +85,7 @@ const captureGoogleSheetsConnectedEvent = async (userId: string, workspaceId: st
   }
 };
 
-export const GET = async (req: Request) => {
+const handleGet = async (req: Request) => {
   const url = new URL(req.url);
   const state = url.searchParams.get("state");
   const code = url.searchParams.get("code");
@@ -164,3 +165,5 @@ export const GET = async (req: Request) => {
   await captureGoogleSheetsConnectedEvent(session.user.id, workspaceId);
   return Response.redirect(redirectUrl);
 };
+
+export const GET = withRequestScope(handleGet);

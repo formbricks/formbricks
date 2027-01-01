@@ -152,7 +152,7 @@ const update = async (workspaceId: string, responseId: string, body: Record<stri
         body: JSON.stringify(body),
       }),
       props: { params: Promise.resolve({ workspaceId, responseId }) },
-    } as never)
+    })
   ).response;
 
 const createdId = async (res: Response) => {

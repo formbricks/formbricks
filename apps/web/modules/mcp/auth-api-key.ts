@@ -1,10 +1,10 @@
 import "server-only";
-import type { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { isStoredFlagEnabled } from "@formbricks/types/stored-flag";
 import { problemTooManyRequests } from "@/app/api/v3/lib/response";
+import { getRequestPathname } from "@/lib/request-scope/path";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { authenticateApiKeyFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { MCP_READ_SCOPES, MCP_WRITE_SCOPES } from "@/modules/auth/lib/oauth-urls";
@@ -64,11 +64,11 @@ function createApiKeyMcpAuthInfo(authentication: TAuthenticationApiKey, requestI
 }
 
 export async function authenticateMcpApiKey(
-  request: NextRequest,
+  request: Request,
   requestId: string,
   log: ReturnType<typeof logger.withContext>
 ): Promise<TMcpAuthenticationResult> {
-  const instance = request.nextUrl.pathname;
+  const instance = getRequestPathname(request);
   const authentication = await authenticateApiKeyFromHeaders(request.headers, {
     allowKnowledgeGraphOnlyApiKey: true,
     allowOrganizationOnlyApiKey: true,

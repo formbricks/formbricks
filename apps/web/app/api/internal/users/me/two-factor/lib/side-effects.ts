@@ -1,9 +1,9 @@
 import "server-only";
-import { after } from "next/server";
 import { enqueueTwoFactorSessionRevocationJob } from "@formbricks/jobs";
 import { logger } from "@formbricks/logger";
 import type { TUserLocale } from "@formbricks/types/user";
 import { getJobsQueueingConfig } from "@/lib/jobs/config";
+import { afterResponse } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { hashSessionToken, revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
 import { sendTwoFactorChangedEmail } from "@/modules/email/lib/account-security-emails";
@@ -34,7 +34,7 @@ export const afterTwoFactorChange = async ({
 
   // The email goes out after the response: the confirmation's answer carries the only copy of the backup
   // codes, and a slow mail server must not hold it until a proxy or the client gives up.
-  after(() => notifyTwoFactorChange(user, change, otherSessionsSignedOut));
+  afterResponse(() => notifyTwoFactorChange(user, change, otherSessionsSignedOut));
 };
 
 /**

@@ -1,5 +1,3 @@
-import { headers } from "next/headers";
-import { NextRequest } from "next/server";
 import { prisma } from "@formbricks/database";
 import { loggableError } from "@formbricks/logger/loggable-error";
 import { getSessionUser } from "@/app/api/v1/management/me/lib/utils";
@@ -10,6 +8,7 @@ import {
 } from "@/app/lib/api/client-rate-limit";
 import { responses } from "@/app/lib/api/response";
 import { hashSha256, isApiKeyLookupHashMatch, parseApiKeyV2 } from "@/lib/crypto";
+import { getRequestHeaders, withRequestScope } from "@/lib/request-scope";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { touchApiKeyLastUsed } from "@/modules/organization/settings/api-keys/lib/api-key-usage";
@@ -114,7 +113,7 @@ const checkRateLimit = async (userId: string) => {
   return null;
 };
 
-const checkApiKeyRateLimit = async (request: NextRequest, apiKeyId: string): Promise<Response | null> => {
+const checkApiKeyRateLimit = async (request: Request, apiKeyId: string): Promise<Response | null> => {
   // Next.js also uses this handler for HEAD. Only GET requests use the v1 API-key budget here.
   if (request.method !== "GET" || isRequestRateLimitedByEnvoy(request, "apiKey")) return null;
 
@@ -160,7 +159,7 @@ const isValidApiKeyEnvironment = (apiKeyData: ApiKeyData): boolean => {
   );
 };
 
-const handleApiKeyAuthentication = async (request: NextRequest, apiKey: string) => {
+const handleApiKeyAuthentication = async (request: Request, apiKey: string) => {
   const apiKeyData = await validateApiKey(apiKey);
 
   if (!apiKeyData) {
@@ -215,8 +214,8 @@ const handleSessionAuthentication = async () => {
   return Response.json(user);
 };
 
-export const GET = async (request: NextRequest) => {
-  const headersList = await headers();
+const handleGet = async (request: Request) => {
+  const headersList = await getRequestHeaders();
   const apiKey = headersList.get("x-api-key");
 
   if (apiKey) {
@@ -225,3 +224,5 @@ export const GET = async (request: NextRequest) => {
 
   return handleSessionAuthentication();
 };
+
+export const GET = withRequestScope(handleGet);

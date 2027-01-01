@@ -1,5 +1,4 @@
 import "server-only";
-import { NextRequest } from "next/server";
 import { RequestBodyTooLargeError, readRequestBytesWithLimit } from "@/app/lib/api/request-body";
 import {
   AUTH_REQUEST_MAX_DEPTH,
@@ -86,8 +85,8 @@ const unsupportedMediaTypeResponse = (): Response =>
   );
 
 /**
- * The bytes were already read, so hand the handler a request that carries them. A `NextRequest` stays
- * one: a handler that reads `nextUrl` or cookies must not find a bare `Request` where it expected one.
+ * The bytes were already read, so hand the handler a request that carries them. Handlers take a
+ * standard `Request`: none reads `nextUrl` or the Next.js cookie store.
  */
 const withBody = <R extends Request>(request: R, body: Uint8Array): R => {
   // The framing headers described the stream that was just consumed; the new body carries its own.
@@ -100,9 +99,7 @@ const withBody = <R extends Request>(request: R, body: Uint8Array): R => {
     body: body as BodyInit,
     signal: request.signal,
   };
-  return (
-    request instanceof NextRequest ? new NextRequest(request.url, init) : new Request(request.url, init)
-  ) as R;
+  return new Request(request.url, init) as R;
 };
 
 /**

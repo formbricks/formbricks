@@ -1,5 +1,4 @@
 import "server-only";
-import { after } from "next/server";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
@@ -9,6 +8,7 @@ import {
   THubFieldType,
 } from "@formbricks/types/feedback-source";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
+import { afterResponse } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "../utils/validate";
 import { getFeedbackSourcesToReconcile } from "./service";
@@ -397,7 +397,7 @@ export const scheduleFeedbackSourceReconciliation = async (
   blocks: TSurveyBlock[]
 ): Promise<void> => {
   try {
-    after(async () => {
+    afterResponse(async () => {
       try {
         const persisted = await readPersistedSurveyBlocks(surveyId, workspaceId);
         // Null means the survey is gone — deleted between the save and this callback — or that the id

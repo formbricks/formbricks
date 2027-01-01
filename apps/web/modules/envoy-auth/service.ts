@@ -1,10 +1,9 @@
 import "server-only";
-import { NextRequest } from "next/server";
 import { gatewayRequestAuthorizers } from "@/modules/gateway-auth/lib/authorizers";
 import { authorizeGatewayRequest } from "@/modules/gateway-auth/lib/request";
 import { buildEnvoyAllowResponse, parseEnvoyRequestMetadata } from "./shared";
 
-export const authorizeEnvoyRequest = async (request: NextRequest): Promise<Response> => {
+export const authorizeEnvoyRequest = async (request: Request): Promise<Response> => {
   const requestMetadata = parseEnvoyRequestMetadata(request);
   if ("errorResponse" in requestMetadata) {
     return requestMetadata.errorResponse;

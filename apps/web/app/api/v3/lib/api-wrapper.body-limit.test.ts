@@ -101,7 +101,7 @@ describe("per-route body limit (bodyLimitBytes)", () => {
   });
 
   test("applies to a route without a body schema too", async () => {
-    const handler = vi.fn(async ({ req }: { req: NextRequest }) =>
+    const handler = vi.fn(async ({ req }: { req: Request }) =>
       Response.json({ size: (await req.text()).length })
     );
     const body = jsonBodyOfSize(DEFAULT_REQUEST_BODY_LIMIT_BYTES + 1024);
@@ -178,7 +178,7 @@ describe("per-route concurrency limit", () => {
       concurrency: {
         limiter,
         retryAfterSeconds: 7,
-        appliesTo: (req) => req.nextUrl.searchParams.get("cheap") !== "true",
+        appliesTo: (req) => new URL(req.url).searchParams.get("cheap") !== "true",
       },
       handler,
     });

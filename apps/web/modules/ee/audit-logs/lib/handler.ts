@@ -1,6 +1,6 @@
-import { after } from "next/server";
 import { logger } from "@formbricks/logger";
 import { AUDIT_LOG_ENABLED, AUDIT_LOG_GET_USER_IP } from "@/lib/constants";
+import { afterResponse } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { deepDiff, redactPII } from "@/lib/utils/logger-helpers";
 import { sanitizeAuditApiUrl } from "@/modules/ee/audit-logs/lib/api-url";
@@ -120,12 +120,13 @@ export const queueAuditEventBackground = async (input: TAuditEventInput): Promis
 };
 
 /**
- * Log after the response without delaying it on a licence lookup. Next.js keeps headers readable in
- * after() for Route Handlers and Server Functions. Outside a request, return a rejection to the caller.
+ * Log after the response without delaying it on a licence lookup. The request headers stay readable in
+ * the deferred task: Next.js keeps them for `after()` in Route Handlers and Server Functions, and a
+ * request scope is carried into it. Outside a request, return a rejection to the caller.
  */
 export const queueAuditEvent = (input: TAuditEventInput): Promise<void> => {
   const timestamp = new Date().toISOString();
-  return Promise.try(() => after(() => logRequestAuditEvent(input, timestamp)));
+  return Promise.try(() => afterResponse(() => logRequestAuditEvent(input, timestamp)));
 };
 
 /** Workers never read request headers. Deferred user work must pass its captured metadata explicitly. */

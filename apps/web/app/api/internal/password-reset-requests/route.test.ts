@@ -29,7 +29,7 @@ vi.mock("@/modules/ee/audit-logs/lib/request-metadata", () => ({
   getAuditRequestMetadata: mocks.getAuditRequestMetadata,
 }));
 vi.mock("next/headers", () => ({
-  headers: vi.fn(() => Promise.resolve(new Headers({ "user-agent": "vitest" }))),
+  headers: vi.fn(() => Promise.resolve(new Headers({ "user-agent": "host-ambient" }))),
 }));
 vi.mock("next/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/server")>()),
@@ -61,7 +61,8 @@ const request = (
   POST(
     new NextRequest("http://localhost/api/internal/password-reset-requests", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...headers },
+      // The wrapper opens the request scope, so the operation reads the headers of the request itself.
+      headers: { "Content-Type": "application/json", "user-agent": "vitest", ...headers },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
     {}

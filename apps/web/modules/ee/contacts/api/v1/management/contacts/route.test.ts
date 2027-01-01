@@ -20,7 +20,7 @@ vi.mock("@formbricks/database", () => ({ prisma: { workspace: { findUnique: vi.f
 const get = (workspaceIds: string[]) =>
   (GET as unknown as (params: Record<string, unknown>) => Promise<{ response: Response }>)({
     props: {},
-    req: { nextUrl: new URL("http://localhost/api/v1/management/contacts") },
+    req: new Request("http://localhost/api/v1/management/contacts"),
     authentication: {
       type: "apiKey",
       apiKeyId: "apiKey123",

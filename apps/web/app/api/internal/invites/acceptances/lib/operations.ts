@@ -1,5 +1,4 @@
 import "server-only";
-import { after } from "next/server";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import type { TMembership } from "@formbricks/types/memberships";
@@ -17,6 +16,7 @@ import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { verifyInviteToken } from "@/lib/jwt";
 import { createMembership } from "@/lib/membership/service";
+import { afterResponse } from "@/lib/request-scope";
 import { getUser, updateUser } from "@/lib/user/service";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getInvite } from "@/modules/auth/invite/lib/invite";
@@ -248,7 +248,7 @@ export async function acceptInviteOperation({
   if (auditLog) auditLog.newObject = { ...membership, teamIds };
 
   await projectAcceptance(invite.organizationId, user.id, teamIds);
-  after(() => notifyAcceptance(invite, user));
+  afterResponse(() => notifyAcceptance(invite, user));
 
   return successResponse(serializeInviteAcceptance(membership), { requestId, status: 201 });
 }

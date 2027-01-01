@@ -1,7 +1,7 @@
 import "server-only";
-import { after } from "next/server";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { cache as reactCache } from "react";
+import { afterResponse } from "@/lib/request-scope";
 import { recordAuthorizationChecksPerRequest } from "./metrics";
 
 /**
@@ -159,7 +159,7 @@ const assertNestedMcpIdentity = (context: TAuthorizationContext, options: TAutho
  */
 const scheduleChecksPerRequestObservation = (context: TAuthorizationContext): void => {
   try {
-    after(() => {
+    afterResponse(() => {
       try {
         recordAuthorizationChecksPerRequest(context.checksIssued, context.surface);
       } catch {

@@ -4,6 +4,7 @@ import { logger } from "@formbricks/logger";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { err, ok } from "@formbricks/types/error-handlers";
 import { DEFAULT_REQUEST_BODY_LIMIT_BYTES } from "@/app/lib/api/request-body";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { apiWrapper } from "@/modules/api/v2/auth/api-wrapper";
 import { authenticateRequest } from "@/modules/api/v2/auth/authenticate-request";
 import { handleApiError } from "@/modules/api/v2/lib/utils";
@@ -64,6 +65,21 @@ describe("apiWrapper", () => {
 
     expect(response.status).toBe(200);
     expect(handler).toHaveBeenCalled();
+  });
+
+  test("opens a request scope, so code under the handler reads this request's headers", async () => {
+    const request = new Request("http://localhost", {
+      headers: { "x-api-key": "valid-api-key", "x-scope-probe": "from-request" },
+    });
+
+    vi.mocked(authenticateRequest).mockResolvedValue(ok(mockAuthentication));
+    vi.mocked(checkRateLimit).mockResolvedValue(ok({ allowed: true }));
+
+    // The host's ambient headers (mocked in vitestSetup) carry no such header.
+    const handler = vi.fn(async () => new Response((await getRequestHeaders()).get("x-scope-probe")));
+    const response = await apiWrapper({ request, handler });
+
+    expect(await response.text()).toBe("from-request");
   });
 
   test("should handle errors and return error response", async () => {

@@ -4,6 +4,7 @@ import { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { RequestBodyTooLargeError, parseJsonBodyWithLimit } from "@/app/lib/api/request-body";
 import { TApiAuditLog } from "@/app/lib/api/with-api-logging";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
+import { runWithRequestScope } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { isJsonObject } from "@/lib/utils/object";
@@ -124,7 +125,7 @@ const checkRateLimit = async (request: Request, apiKeyId: string): Promise<Respo
   }
 };
 
-export const apiWrapper = async <S extends ExtendedSchemas>({
+const handleApiRequest = async <S extends ExtendedSchemas>({
   request,
   schemas,
   externalParams,
@@ -210,3 +211,9 @@ export const apiWrapper = async <S extends ExtendedSchemas>({
     })
   );
 };
+
+/** Authenticates, rate limits and validates a v2 management request, then runs `handler`. */
+export const apiWrapper = <S extends ExtendedSchemas>(
+  params: Parameters<typeof handleApiRequest<S>>[0]
+): Promise<Response> =>
+  runWithRequestScope({ headers: params.request.headers }, () => handleApiRequest(params));

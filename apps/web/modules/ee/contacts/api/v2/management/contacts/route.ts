@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
@@ -13,7 +12,7 @@ import {
 import { checkContactDirectoryApiV2 } from "@/modules/ee/license-check/lib/contacts-api-guard";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 
-export const POST = async (request: NextRequest) =>
+export const POST = async (request: Request) =>
   authenticatedApiClient({
     request,
     schemas: {

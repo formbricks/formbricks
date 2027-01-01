@@ -13,6 +13,7 @@ import { transformErrorToDetails } from "@/app/lib/api/validator";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
+import { getRequestSearchParams } from "@/lib/request-scope/path";
 import {
   SURVEYS_NOT_FOUND_IN_WORKSPACE_MESSAGE,
   SURVEY_NOT_WORKSPACE_VISIBLE_MESSAGE,
@@ -27,7 +28,7 @@ export const GET = withV1ApiWrapper({
     }
 
     try {
-      const { limit, offset } = parseV1Pagination(req.nextUrl.searchParams);
+      const { limit, offset } = parseV1Pagination(getRequestSearchParams(req));
       const workspaceIds = [
         ...new Set(authentication.workspacePermissions.map((permission) => permission.workspaceId)),
       ];

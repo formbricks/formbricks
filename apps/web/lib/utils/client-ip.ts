@@ -1,7 +1,6 @@
 import { isValidIP, normalizeIP } from "@better-auth/core/utils/ip";
-import { headers } from "next/headers";
 import { logger } from "@formbricks/logger";
-import { loggableError } from "@/lib/utils/loggable-error";
+import { getRequestHeaders } from "@/lib/request-scope";
 
 /** Private request header written by Proxy after the trusted forwarding hop has been resolved. */
 export const FORMBRICKS_CLIENT_IP_HEADER = "x-formbricks-client-ip";
@@ -127,15 +126,15 @@ export const resolveClientIp = (headersList: Headers, hopCount: number): string 
   return clientIp;
 };
 
-/** Read only the private identity established by Proxy; raw forwarding headers are never fallbacks. */
+/**
+ * Read only the private identity established by Proxy; raw forwarding headers are never fallbacks.
+ *
+ * Rejects when there is no request to read (a job, a script): a caller that asks for a client address
+ * there has a bug, and answering with the shared untrusted identity would put every such caller in one
+ * rate-limit bucket and write a made-up address to the audit log.
+ */
 export async function getClientIpFromHeaders(requestHeaders?: Headers): Promise<string> {
-  let headersList: Headers;
-  try {
-    headersList = requestHeaders ?? (await headers());
-  } catch (error) {
-    logger.error(loggableError(error), "Failed to get headers in getClientIpFromHeaders");
-    return UNTRUSTED_CLIENT_IP;
-  }
+  const headersList = requestHeaders ?? (await getRequestHeaders());
 
   const internalClientIp = headersList.get(FORMBRICKS_CLIENT_IP_HEADER);
   if (!internalClientIp) return UNTRUSTED_CLIENT_IP;

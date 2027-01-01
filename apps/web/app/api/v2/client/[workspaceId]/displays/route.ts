@@ -7,6 +7,7 @@ import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { withClientRateLimit } from "@/app/lib/api/client-rate-limit";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
 import { responses } from "@/app/lib/api/response";
+import { withRequestScope } from "@/lib/request-scope";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
@@ -104,4 +105,4 @@ const handlePost = async (request: Request, context: Context): Promise<Response>
   }
 };
 
-export const POST = withClientRateLimit(handlePost);
+export const POST = withRequestScope(withClientRateLimit(handlePost));

@@ -156,9 +156,9 @@ describe("getClientIpFromHeaders", () => {
     await expect(getClientIpFromHeaders()).resolves.toBe(UNTRUSTED_CLIENT_IP);
   });
 
-  test("returns the stable untrusted identity when headers() fails", async () => {
-    vi.mocked(nextHeaders.headers).mockRejectedValue(new Error("Failed to get headers"));
-    await expect(getClientIpFromHeaders()).resolves.toBe(UNTRUSTED_CLIENT_IP);
+  test("rejects when there is no request to read, and does not answer with the shared identity", async () => {
+    vi.mocked(nextHeaders.headers).mockRejectedValue(new Error("headers() was called outside a request"));
+    await expect(getClientIpFromHeaders()).rejects.toThrow("outside a request");
   });
 });
 

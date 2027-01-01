@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { z } from "zod";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
@@ -18,7 +17,7 @@ import {
   ZWebhookUpdateSchema,
 } from "@/modules/api/v2/management/webhooks/[webhookId]/types/webhooks";
 
-export const GET = async (request: NextRequest, props: { params: Promise<{ webhookId: string }> }) =>
+export const GET = async (request: Request, props: { params: Promise<{ webhookId: string }> }) =>
   authenticatedApiClient({
     request,
     schemas: {
@@ -58,7 +57,7 @@ export const GET = async (request: NextRequest, props: { params: Promise<{ webho
     },
   });
 
-export const PUT = async (request: NextRequest, props: { params: Promise<{ webhookId: string }> }) =>
+export const PUT = async (request: Request, props: { params: Promise<{ webhookId: string }> }) =>
   authenticatedApiClient({
     request,
     schemas: {
@@ -154,7 +153,7 @@ export const PUT = async (request: NextRequest, props: { params: Promise<{ webho
     targetType: "webhook",
   });
 
-export const DELETE = async (request: NextRequest, props: { params: Promise<{ webhookId: string }> }) =>
+export const DELETE = async (request: Request, props: { params: Promise<{ webhookId: string }> }) =>
   authenticatedApiClient({
     request,
     schemas: {

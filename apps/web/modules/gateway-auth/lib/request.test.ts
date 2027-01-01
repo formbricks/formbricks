@@ -30,7 +30,7 @@ vi.mock("@/modules/api/lib/api-key-auth", () => ({
 }));
 
 vi.mock("@/modules/auth/lib/proxy-session", () => ({
-  getProxySession: mockGetProxySession,
+  getProxySessionFromCookieHeader: mockGetProxySession,
 }));
 
 vi.mock("@/modules/core/rate-limit/helpers", () => ({
@@ -52,6 +52,8 @@ vi.mock("@formbricks/logger", () => ({
     error: vi.fn(),
   },
 }));
+
+const SESSION_COOKIE_HEADER = "better-auth.session_token=signed-token.signature";
 
 describe("authenticateGatewayRequest", () => {
   beforeEach(() => {
@@ -150,7 +152,9 @@ describe("authorizeGatewayRequest", () => {
     gatewayToken?: TGatewayRequestAuthorizer["gatewayToken"];
   } = {}) =>
     authorizeGatewayRequest({
-      request: new NextRequest("http://localhost:3000/api/v3/feedbackRecords?tenant_id=dir_1"),
+      request: new NextRequest("http://localhost:3000/api/v3/feedbackRecords?tenant_id=dir_1", {
+        headers: { cookie: SESSION_COOKIE_HEADER },
+      }),
       originalRequest: {
         method: "GET",
         url: new URL("http://localhost:3000/api/v3/feedbackRecords?tenant_id=dir_1"),
@@ -191,6 +195,8 @@ describe("authorizeGatewayRequest", () => {
     expect(response.status).toBe(200);
     expect(mockApplyRateLimit).toHaveBeenCalledWith(rateLimitConfigs.api.v3, "user-session-1");
     expect(authorize).toHaveBeenCalledOnce();
+    // The session is looked up from the request's own Cookie header.
+    expect(mockGetProxySession).toHaveBeenCalledWith(SESSION_COOKIE_HEADER);
   });
 
   test("counts a gateway JWT against the same user bucket as a session", async () => {

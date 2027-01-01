@@ -1,6 +1,5 @@
 import "server-only";
 import { type Attributes, type Counter, type Histogram, metrics } from "@opentelemetry/api";
-import type { NextRequest } from "next/server";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { type TV3RequestVia, resolveV3RequestVia } from "@/app/api/v3/lib/request-via";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
@@ -245,8 +244,8 @@ const presentedVia = (headers: Headers): TV3RequestVia => {
 export const withV3ResponsesReadMetrics =
   <TProps>(
     operation: TV3ResponsesReadOperation,
-    route: (req: NextRequest, props: TProps) => Promise<Response>
-  ): ((req: NextRequest, props: TProps) => Promise<Response>) =>
+    route: (req: Request, props: TProps) => Promise<Response>
+  ): ((req: Request, props: TProps) => Promise<Response>) =>
   async (req, props) => {
     const context: TV3ResponsesReadContext = {
       operation,

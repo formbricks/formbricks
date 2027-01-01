@@ -1,5 +1,4 @@
 import "server-only";
-import { NextRequest } from "next/server";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
@@ -188,7 +187,7 @@ const parseTenantId = (tenantId: string | null): string | null => {
  * refuse such bodies too; this gate is what protects deployments still running an older one.
  */
 const parseJsonBody = async (
-  request: NextRequest,
+  request: Request,
   route: TParsedGatewayRoute,
   requestId: string
 ): Promise<
@@ -255,7 +254,7 @@ const resolveQueryTenantId = (
 };
 
 const resolveBodyTenantId = async (
-  request: NextRequest,
+  request: Request,
   route: TParsedGatewayRoute,
   requestId: string
 ): Promise<TTenantResolution> => {
@@ -278,7 +277,7 @@ const resolveBodyTenantId = async (
 };
 
 const resolveTenantId = async (
-  request: NextRequest,
+  request: Request,
   route: TParsedGatewayRoute,
   originalUrl: URL,
   requestId: string

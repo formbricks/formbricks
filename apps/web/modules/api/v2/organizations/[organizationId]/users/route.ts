@@ -1,4 +1,3 @@
-import { NextRequest } from "next/server";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { OrganizationAccessType } from "@formbricks/types/api-key";
@@ -28,7 +27,7 @@ import {
 } from "@/modules/api/v2/organizations/[organizationId]/users/types/users";
 import { UNKNOWN_DATA } from "@/modules/ee/license-check/lib/audit-logs-contract";
 
-export const GET = async (request: NextRequest, props: { params: Promise<{ organizationId: string }> }) =>
+export const GET = async (request: Request, props: { params: Promise<{ organizationId: string }> }) =>
   authenticatedApiClient({
     request,
     allowOrganizationOnlyApiKey: true,

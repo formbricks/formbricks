@@ -1,46 +1,44 @@
 import { NextRequest, NextResponse } from "next/server";
-import { v4 as uuidv4 } from "uuid";
-import { logger } from "@formbricks/logger";
-import { isPublicDomainConfigured, isRequestFromPublicDomain } from "@/app/middleware/domain-utils";
-import { isAuthProtectedRoute, isRouteAllowedForDomain } from "@/app/middleware/endpoint-validator";
+import { isRequestAllowedForDomain } from "@/app/middleware/domain-routing";
+import { isAuthProtectedRoute } from "@/app/middleware/endpoint-validator";
 import { getUnauthenticatedRootRedirectPath } from "@/app/middleware/root-redirect";
-import { TRUSTED_PROXY_HOP_COUNT, WEBAPP_URL } from "@/lib/constants";
+import { WEBAPP_URL } from "@/lib/constants";
 import { CSP_HEADER, CSP_NONCE_HEADER, CSP_REPORT_ONLY_HEADER } from "@/lib/csp/content-security-policy";
 import { type TRequestCsp, getRequestCsp } from "@/lib/csp/request-csp";
+import { INVALID_CALLBACK_URL_BODY, decideCallbackUrl } from "@/lib/front-door/callback-url";
+import { stampTrustedRequestHeaders } from "@/lib/front-door/request-headers";
 import { FORMBRICKS_ORGANIZATION_ID_COOKIE, FORMBRICKS_WORKSPACE_ID_COOKIE } from "@/lib/localStorage";
-import { FORMBRICKS_CLIENT_IP_HEADER, resolveClientIp } from "@/lib/utils/client-ip";
-import { loggableError } from "@/lib/utils/loggable-error";
-import { getValidatedCallbackUrl } from "@/lib/utils/url";
 import { getProxySession, getSessionTokenFromRequest } from "@/modules/auth/lib/proxy-session";
 import { MARKETING_LINKS_ROUTE, isMarketingLinkPath } from "@/modules/settings/lib/marketing-redirects";
 
 const handleAuth = async (request: NextRequest): Promise<NextResponse | null> => {
   const isProtectedRoute = isAuthProtectedRoute(request.nextUrl.pathname);
   const isRootPath = request.nextUrl.pathname === "/";
-  const callbackUrl = request.nextUrl.searchParams.get("callbackUrl");
-  const validatedCallbackUrl = getValidatedCallbackUrl(callbackUrl, WEBAPP_URL);
 
   // ENG-3788: the lookup is a database query, and Proxy runs on every matched request (API calls, link
-  // surveys, prefetches). Only the three checks below that read `session` need it; anywhere else the
-  // page or route handler checks the session itself. A new check that reads `session` must join here.
-  const needsSession = isProtectedRoute || isRootPath || validatedCallbackUrl !== null;
-  const session = needsSession ? await getProxySession(request) : null;
+  // surveys, prefetches). It is made at most once, and only by a check below that reads the session;
+  // anywhere else the page or route handler checks the session itself.
+  let lookup: ReturnType<typeof getProxySession> | undefined;
+  const hasSession = async (): Promise<boolean> => {
+    lookup ??= getProxySession(request);
+    return (await lookup) !== null;
+  };
 
-  if (isProtectedRoute && !session) {
+  if (isProtectedRoute && !(await hasSession())) {
     const loginUrl = `${WEBAPP_URL}/auth/login?callbackUrl=${encodeURIComponent(WEBAPP_URL + request.nextUrl.pathname + request.nextUrl.search)}`;
     return NextResponse.redirect(loginUrl);
   }
 
-  if (callbackUrl && !validatedCallbackUrl) {
-    return NextResponse.json({ error: "Invalid callback URL" }, { status: 400 });
+  const callbackUrl = await decideCallbackUrl(request.nextUrl.searchParams.get("callbackUrl"), hasSession);
+  if (callbackUrl.kind === "invalid") {
+    return NextResponse.json(INVALID_CALLBACK_URL_BODY, { status: 400 });
   }
-
-  if (session && validatedCallbackUrl) {
-    return NextResponse.redirect(validatedCallbackUrl);
+  if (callbackUrl.kind === "redirect") {
+    return NextResponse.redirect(callbackUrl.url);
   }
 
   // `/` without a session only ever redirects; doing it here keeps the 307 free of a rendered body.
-  if (isRootPath && !session) {
+  if (isRootPath && !(await hasSession())) {
     return NextResponse.redirect(`${WEBAPP_URL}${await getUnauthenticatedRootRedirectPath()}`);
   }
 
@@ -50,30 +48,10 @@ const handleAuth = async (request: NextRequest): Promise<NextResponse | null> =>
 /**
  * Handle domain-aware routing based on PUBLIC_URL and WEBAPP_URL
  */
-const handleDomainAwareRouting = (request: NextRequest): NextResponse | null => {
-  try {
-    const publicDomainConfigured = isPublicDomainConfigured();
-
-    // When PUBLIC_URL is not configured, admin domain allows all routes (backward compatibility)
-    if (!publicDomainConfigured) return null;
-
-    const isPublicDomain = isRequestFromPublicDomain(request);
-
-    const pathname = request.nextUrl.pathname;
-
-    // Check if the route is allowed for the current domain
-    const isAllowed = isRouteAllowedForDomain(pathname, isPublicDomain);
-
-    if (!isAllowed) {
-      return new NextResponse(null, { status: 404 });
-    }
-
-    return null; // Allow the request to continue
-  } catch (error) {
-    logger.error(loggableError(error), "Error handling domain-aware routing");
-    return new NextResponse(null, { status: 404 });
-  }
-};
+const handleDomainAwareRouting = (request: NextRequest): NextResponse | null =>
+  isRequestAllowedForDomain(request.nextUrl.pathname, request)
+    ? null
+    : new NextResponse(null, { status: 404 });
 
 /**
  * Largest body the PostHog `/ingest` rewrite will forward: the size Next cut these bodies off at before
@@ -156,14 +134,7 @@ const handleRequest = async (
     headers: new Headers(originalRequest.headers),
   });
 
-  const clientIp = resolveClientIp(request.headers, TRUSTED_PROXY_HOP_COUNT);
-  if (clientIp) {
-    request.headers.set(FORMBRICKS_CLIENT_IP_HEADER, clientIp);
-  } else {
-    // A caller may send this private header directly. Removing it on failure is what makes Proxy the
-    // trust boundary; downstream code must never see an identity Proxy did not establish itself.
-    request.headers.delete(FORMBRICKS_CLIENT_IP_HEADER);
-  }
+  stampTrustedRequestHeaders(request.headers);
 
   // Next reads the nonce from the request's policy and puts it on the scripts and styles it renders;
   // server components read it from CSP_NONCE_HEADER. Set (or cleared) here so a caller cannot choose it.
@@ -172,9 +143,6 @@ const handleRequest = async (
   else request.headers.delete(CSP_HEADER);
   // Next falls back to this header for the nonce.
   request.headers.delete(CSP_REPORT_ONLY_HEADER);
-
-  request.headers.set("x-request-id", uuidv4());
-  request.headers.set("x-start-time", Date.now().toString());
 
   // Create a new NextResponse object to forward the new request with headers
   const nextResponseWithCustomHeader = NextResponse.next({

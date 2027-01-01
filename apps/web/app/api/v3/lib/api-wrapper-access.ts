@@ -1,4 +1,3 @@
-import { type NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { authenticateRequest } from "@/app/api/v1/auth";
@@ -37,7 +36,7 @@ export function getUnauthenticatedDetail(authMode: TV3AuthMode): string {
 }
 
 async function authenticateV3Request(
-  req: NextRequest,
+  req: Request,
   authMode: TV3AuthMode,
   allowKnowledgeGraphOnlyApiKey: boolean,
   allowOrganizationOnlyApiKey: boolean
@@ -88,7 +87,7 @@ function carriesAmbientCredential(authMode: TV3AuthMode, authentication: TV3Auth
 
 /** A 403 for a cross-origin request that carries the browser's credentials; null for any other request. */
 export function refuseCrossOriginOrContinue(params: {
-  req: NextRequest;
+  req: Request;
   authMode: TV3AuthMode;
   authentication: TV3Authentication;
   requestId: string;
@@ -114,7 +113,7 @@ export function refuseCrossOriginOrContinue(params: {
  * API-key callers are exempt, as they are from the origin check.
  */
 export function refuseNonJsonSessionBody(
-  req: NextRequest,
+  req: Request,
   authentication: TV3Authentication,
   schemas: TV3Schemas | undefined,
   { requestId, instance }: { requestId: string; instance?: string }
@@ -129,7 +128,7 @@ export function refuseNonJsonSessionBody(
 }
 
 export async function authenticateV3RequestOrRespond(
-  req: NextRequest,
+  req: Request,
   authMode: TV3AuthMode,
   requestId: string,
   instance: string,
@@ -246,7 +245,7 @@ type TSlotAcquisition = { refusal: Response } | { release: TReleaseSlot | undefi
  * to return as-is, or the release for the slot held (undefined when the route takes none).
  */
 export function acquireConcurrencySlot(
-  req: NextRequest,
+  req: Request,
   authentication: TV3Authentication,
   concurrency: TConcurrencyConfig | undefined,
   refusalContext: Parameters<typeof refuseOverConcurrency>[2]

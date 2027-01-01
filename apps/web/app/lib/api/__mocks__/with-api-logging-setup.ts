@@ -84,13 +84,11 @@ export function createMockRequest({
 
   return {
     method,
-    url,
+    // A request's URL is always absolute.
+    url: parsedUrl.href,
     headers: {
       // `Headers.get` answers null, not undefined, for a missing header.
       get: (key: string) => headers.get(key) ?? null,
-    },
-    nextUrl: {
-      pathname: parsedUrl.pathname,
     },
   } as unknown as NextRequest;
 }

@@ -28,6 +28,7 @@
     "authzed:upgrade": "dotenv -e .env -v NODE_OPTIONS=--conditions=react-server -v LOG_LEVEL=fatal -- tsx --tsconfig apps/web/tsconfig.json ./apps/web/scripts/authzed-upgrade.ts",
     "go": "pnpm db:up && pnpm dev:authzed && turbo run go --concurrency 20",
     "dev": "turbo run dev --parallel",
+    "dev:split": "pnpm --filter @formbricks/web dev:split",
     "pre-commit": "lint-staged",
     "start": "turbo run start --parallel",
     "format": "prettier --write .",

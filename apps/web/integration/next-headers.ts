@@ -21,6 +21,7 @@ export const nextHeadersMock = {
     get: () => undefined,
     getAll: () => [],
     has: () => false,
+    set: () => undefined,
     delete: () => undefined,
   }),
 };

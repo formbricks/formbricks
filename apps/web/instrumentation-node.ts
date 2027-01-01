@@ -1,5 +1,6 @@
 // OpenTelemetry instrumentation for Next.js - loaded via instrumentation.ts hook
 // Pattern based on: ee/src/opentelemetry.ts (license server)
+import { metrics } from "@opentelemetry/api";
 import { getNodeAutoInstrumentations } from "@opentelemetry/auto-instrumentations-node";
 import { OTLPMetricExporter } from "@opentelemetry/exporter-metrics-otlp-http";
 import { PrometheusExporter } from "@opentelemetry/exporter-prometheus";
@@ -19,6 +20,8 @@ import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from "@opentelemetry/semantic
 import { PrismaInstrumentation } from "@prisma/instrumentation";
 import { logger } from "@formbricks/logger";
 import { getMetricExportIntervalMs, nodeAutoInstrumentationConfig } from "./instrumentation-node-config";
+import { registerDatabasePoolMetrics } from "./lib/telemetry/database-pool-metrics";
+import { getProcessIdentityAttributes, getProcessRole } from "./lib/telemetry/process-identity";
 import { loggableError } from "./lib/utils/loggable-error";
 import { createWebhookTokenRedactingExporter } from "./lib/utils/redact-webhook-token-span-exporter";
 
@@ -87,6 +90,7 @@ const resourceAttributes: Record<string, string> = {
   [ATTR_SERVICE_NAME]: serviceName,
   [ATTR_SERVICE_VERSION]: serviceVersion,
   "deployment.environment": environment,
+  ...getProcessIdentityAttributes(getProcessRole()),
 };
 
 // --- Configure sampler ---
@@ -156,6 +160,14 @@ const sdk = new NodeSDK({
 
 // Start the SDK
 sdk.start();
+
+// Registered after the SDK start, so the gauges land on the SDK's meter provider.
+// The database package is loaded when the first collection runs, not here: this module loads before the
+// `pg` instrumentation has patched `pg`, and importing the pool now would load `pg` unpatched.
+registerDatabasePoolMetrics(metrics.getMeter("formbricks.database"), async () => {
+  const { getPostgresPoolStats } = await import("@formbricks/database/prisma-adapter");
+  return getPostgresPoolStats();
+});
 
 // --- Log initialization status ---
 const enabledFeatures: string[] = [];

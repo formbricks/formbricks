@@ -1,12 +1,12 @@
 import "server-only";
 import { BASE_ERROR_CODES } from "@better-auth/core/error";
 import { isAPIError } from "better-auth/api";
-import { headers } from "next/headers";
 import qrcode from "qrcode";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { problemInternalError, successResponse } from "@/app/api/v3/lib/response";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { auth } from "@/modules/auth/lib/auth";
 import {
@@ -51,7 +51,7 @@ const startSetup = async (
   retried = false
 ): Promise<string | Response> => {
   try {
-    const result = await auth.api.enableTwoFactor({ body: { password }, headers: await headers() });
+    const result = await auth.api.enableTwoFactor({ body: { password }, headers: await getRequestHeaders() });
     if (!("totpURI" in result) || !result.totpURI) {
       throw new Error("Better Auth started a two-factor setup without a TOTP URI");
     }
@@ -125,7 +125,7 @@ const confirmPendingSetup = async (
   try {
     const { headers: setCookies } = await auth.api.verifyTOTP({
       body: { code },
-      headers: await headers(),
+      headers: await getRequestHeaders(),
       returnHeaders: true,
     });
     return setCookies;
@@ -252,7 +252,7 @@ const refuseAfterReclaim = async (
   const { authCookies } = await auth.$context;
   // The names the request carried and the ones Better Auth just set (a new cache cookie may come in chunks).
   const cookieNames = [
-    (await headers()).get("cookie"),
+    (await getRequestHeaders()).get("cookie"),
     ...setCookies.getSetCookie().map((cookie) => cookie.split(";", 1)[0]),
   ];
   const expired = expiredSessionCookiesFor(cookieNames.filter(Boolean).join("; "), {

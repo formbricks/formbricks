@@ -1,13 +1,15 @@
-import type { AttributeValue, Attributes } from "@opentelemetry/api";
+import type { Attributes } from "@opentelemetry/api";
 import type { ReadableSpan, SpanExporter } from "@opentelemetry/sdk-trace-base";
 import { redactWebhookTokens } from "./redact-webhook-token";
 
-const redactValue = (value: AttributeValue | undefined): AttributeValue | undefined => {
+type TAttributeValue = Attributes[string];
+
+const redactValue = (value: TAttributeValue): TAttributeValue => {
   if (typeof value === "string") return redactWebhookTokens(value);
   if (Array.isArray(value)) {
-    return value.map((item) =>
+    return value.map((item: unknown) =>
       typeof item === "string" ? redactWebhookTokens(item) : item
-    ) as AttributeValue;
+    ) as TAttributeValue;
   }
   return value;
 };

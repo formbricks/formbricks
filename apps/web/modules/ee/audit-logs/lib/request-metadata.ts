@@ -1,7 +1,7 @@
 import "server-only";
-import { headers } from "next/headers";
 import { logger } from "@formbricks/logger";
 import { AUDIT_LOG_GET_USER_IP } from "@/lib/constants";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { UNTRUSTED_CLIENT_IP, getClientIpFromHeaders } from "@/lib/utils/client-ip";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
@@ -25,13 +25,11 @@ export const sanitizeAuditUserAgent = (value: string | null): string =>
 export const getAuditRequestMetadata = async (requestHeaders?: Headers): Promise<TAuditRequestMetadata> => {
   let headersList: Headers;
   try {
-    headersList = requestHeaders ?? (await headers());
+    headersList = requestHeaders ?? (await getRequestHeaders());
   } catch (err) {
     logger.warn({ err: loggableError(err) }, "Failed to read request metadata for audit logging");
-    return {
-      ipAddress: AUDIT_LOG_GET_USER_IP ? UNTRUSTED_CLIENT_IP : UNKNOWN_DATA,
-      userAgent: UNKNOWN_DATA,
-    };
+    // No request, so no client: the event is still recorded, with no address made up for it.
+    return { ipAddress: UNKNOWN_DATA, userAgent: UNKNOWN_DATA };
   }
 
   let ipAddress = UNKNOWN_DATA;

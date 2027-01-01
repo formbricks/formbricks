@@ -1,5 +1,4 @@
 import "server-only";
-import { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { HUB_API_KEY, HUB_API_URL, IS_PRODUCTION } from "@/lib/constants";
 import { authorizeGatewayRequest } from "@/modules/gateway-auth/lib/request";
@@ -82,7 +81,7 @@ const buildHubRequestInit = (request: Request, signal: AbortSignal): RequestInit
 
 const buildAllowResponse = (): Response => new Response(null, { status: 200 });
 
-export const proxyFeedbackRecordsRequest = async (request: NextRequest): Promise<Response> => {
+export const proxyFeedbackRecordsRequest = async (request: Request): Promise<Response> => {
   if (IS_PRODUCTION) {
     return new Response(null, { status: 404 });
   }
@@ -94,7 +93,7 @@ export const proxyFeedbackRecordsRequest = async (request: NextRequest): Promise
     return new Response("Unsupported FeedbackRecords proxy route", { status: 400 });
   }
 
-  // `request` is not a plain NextRequest: Next's app-route runtime wraps every handler's request in a
+  // `request` is not a plain Request: Next's app-route runtime wraps every handler's request in a
   // Proxy, and `clone()` returns another one. Fetch objects keep their state in private fields a Proxy
   // cannot carry, so neither may become a Request constructor's `input` (nodejs/undici#4290).
   // Reading through the Proxy is fine.

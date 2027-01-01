@@ -1,11 +1,11 @@
 import "server-only";
-import { revalidatePath } from "next/cache";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TResponse } from "@formbricks/types/responses";
 import { type TResponseAction, requireResponseActionAccess } from "@/app/api/internal/lib/response-access";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { applyRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import { noContentResponse, problemForbidden, successResponse } from "@/app/api/v3/lib/response";
+import { revalidatePage } from "@/lib/request-scope";
 import { deleteResponse, getResponse, getResponseWithQuotas } from "@/lib/response/service";
 import { addTagToRespone, deleteTagOnResponse } from "@/lib/tagOnResponse/service";
 import { getOrganizationIdFromWorkspaceId, getWorkspaceIdFromSurveyId } from "@/lib/utils/helper";
@@ -39,7 +39,7 @@ const findResponseScope = async (responseId: string): Promise<TResponseScope | n
 
 /** The survey's results pages, which a change to one of its responses makes stale. */
 const revalidateSurveyPages = ({ workspaceId, surveyId }: Pick<TResponseScope, "workspaceId" | "surveyId">) =>
-  revalidatePath(`/workspaces/${workspaceId}/surveys/${surveyId}`);
+  revalidatePage(`/workspaces/${workspaceId}/surveys/${surveyId}`);
 
 /**
  * Authorize a write on the response, then charge the workspace's state-mutation budget, as the server

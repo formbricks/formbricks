@@ -1,6 +1,5 @@
 import "server-only";
 import { isAPIError } from "better-auth/api";
-import { headers } from "next/headers";
 import { isUniqueConstraintError } from "@formbricks/database/errors";
 import { logger } from "@formbricks/logger";
 import {
@@ -16,6 +15,7 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { PASSWORD_RESET_DISABLED } from "@/lib/constants";
+import { getRequestHeaders } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { auth } from "@/modules/auth/lib/auth";
 import { isPasswordCompromisedError } from "@/modules/auth/lib/better-auth-hibp";
@@ -44,7 +44,7 @@ export async function completePasswordResetOperation({
   const limited = await applyIPRateLimitOrRespond(rateLimitConfigs.auth.resetPassword, context);
   if (limited) return limited;
 
-  const requestHeaders = await headers();
+  const requestHeaders = await getRequestHeaders();
   const outcome = await trackPostCommit(() =>
     auth.api.resetPassword({
       body: { token: body.token, newPassword: body.password },

@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 // `isExternalImageSrc` check in lib/image-hosts.ts so remotePatterns and the per-<Image>
 // `unoptimized` decision can never drift apart.
 import { LOOPBACK_HOSTS, OPTIMIZABLE_IMAGE_HOSTS } from "./lib/optimizable-image-hosts.mjs";
+import { API_REDIRECTS, API_REWRITES } from "./next-config/api-routes.mjs";
 import { getHeaders } from "./next-config/headers.mjs";
+import { UNTRACED_PACKAGES } from "./next-config/untraced-packages.mjs";
 
 const jiti = createJiti(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -51,6 +53,9 @@ const nextConfig = {
     "@grpc/grpc-js",
     "@opentelemetry/api",
     "@opentelemetry/auto-instrumentations-node",
+    // Sentry loads it with `require`. Since @opentelemetry/api 1.10 ships an ES module entry, bundling this
+    // package makes it an async module, and a `require` of one returns before its exports exist.
+    "@opentelemetry/core",
     "@opentelemetry/exporter-metrics-otlp-http",
     "@opentelemetry/exporter-prometheus",
     "@opentelemetry/exporter-trace-otlp-http",
@@ -71,10 +76,9 @@ const nextConfig = {
     "posthog-node",
     "typeorm",
   ],
-  // Jackson is configured exclusively with PostgreSQL (modules/ee/auth/saml/lib/jackson.ts).
-  // TypeORM's lazy SQL Server driver traces unused mssql/tedious code and vulnerable sprintf-js.
+  // The API server's trace leaves out the same packages (scripts/docker/build-next-runtime.mjs).
   outputFileTracingExcludes: {
-    "/*": ["../../**/node_modules/{mssql,tedious,sprintf-js}/**/*"],
+    "/*": [`../../**/node_modules/{${UNTRACED_PACKAGES.join(",")}}/**/*`],
   },
   outputFileTracingIncludes: {
     "/api/auth/**/*": ["../../node_modules/jose/**/*"],
@@ -127,21 +131,7 @@ const nextConfig = {
   },
   async redirects() {
     return [
-      {
-        source: "/api/v1/surveys",
-        destination: "/api/v1/management/surveys",
-        permanent: true,
-      },
-      {
-        source: "/api/v1/responses",
-        destination: "/api/v1/management/responses",
-        permanent: true,
-      },
-      {
-        source: "/api/v1/me",
-        destination: "/api/v1/management/me",
-        permanent: true,
-      },
+      ...API_REDIRECTS,
       // Response emails, including ones already sent, carry the opt-out in the query.
       // Keep plain notification settings in the desktop shell.
       ...["type", "elementId"].map((key) => ({
@@ -206,13 +196,7 @@ const nextConfig = {
           },
         ]
       : [];
-    return [
-      ...posthogRewrites,
-      {
-        source: "/api/v2/organizations/:organizationId/project-teams",
-        destination: "/api/v2/organizations/:organizationId/workspace-teams",
-      },
-    ];
+    return [...posthogRewrites, ...API_REWRITES];
   },
   env: {
     NEXTAUTH_URL: process.env.NEXTAUTH_URL, // TODO: Remove this once we have a proper solution for the base path

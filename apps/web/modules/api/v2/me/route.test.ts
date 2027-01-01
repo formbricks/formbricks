@@ -57,7 +57,7 @@ describe("GET /api/v2/me", () => {
     ] as never);
 
     const { GET } = await import("./route");
-    const response = await GET(request as never);
+    const response = await GET(request);
     const body = await response.json();
 
     expect(lookupAuthorizedWorkspaceIds).toHaveBeenCalledExactlyOnceWith({
@@ -97,7 +97,7 @@ describe("GET /api/v2/me", () => {
     vi.mocked(lookupAuthorizedWorkspaceIds).mockRejectedValue(unavailable);
 
     const { GET } = await import("./route");
-    await expect(GET(request as never)).rejects.toBe(unavailable);
+    await expect(GET(request)).rejects.toBe(unavailable);
     expect(prisma.workspace.findMany).not.toHaveBeenCalled();
   });
 });

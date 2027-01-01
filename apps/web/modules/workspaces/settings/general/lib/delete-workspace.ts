@@ -1,8 +1,8 @@
 import "server-only";
-import { cookies } from "next/headers";
 import { logger } from "@formbricks/logger";
 import type { TWorkspace } from "@formbricks/types/workspace";
 import { FORMBRICKS_WORKSPACE_ID_COOKIE } from "@/lib/localStorage";
+import { getRequestCookies } from "@/lib/request-scope";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getWorkspaces } from "@/lib/workspace/service";
 import {
@@ -24,7 +24,7 @@ const FALLBACK_DESTINATION: TPostWorkspaceDeletionDestination = {
  * organization, the exact multi-organization mis-routing this flow exists to prevent.
  */
 const rememberActiveWorkspace = async (workspaceId: string | null) => {
-  const cookieStore = await cookies();
+  const cookieStore = await getRequestCookies();
 
   if (workspaceId) {
     cookieStore.set(FORMBRICKS_WORKSPACE_ID_COOKIE, workspaceId, {

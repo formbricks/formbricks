@@ -1,4 +1,3 @@
-import { headers } from "next/headers";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
@@ -51,14 +50,16 @@ const keyRow = (lookupHash: string | null) => ({
   apiKeyWorkspaces: [{ permission: "read", workspace }],
 });
 
-const sendKey = (key: string) =>
-  vi.mocked(headers).mockResolvedValue({ get: (n: string) => (n === "x-api-key" ? key : null) } as never);
+let sentKey = "fbk_test";
+const sendKey = (key: string) => {
+  sentKey = key;
+};
 
-// The route reads the key through `headers()`; Envoy, and the app's mirror of it, read the request's own header.
+// The route, Envoy and the app's mirror of it all read the key from the request's own header.
 const meRequest = () =>
   new NextRequest("http://localhost/api/v1/management/me", {
     method: "GET",
-    headers: { "x-api-key": "fbk_test" },
+    headers: { "x-api-key": sentKey },
   });
 
 describe("GET /api/v1/management/me with a v2 (fbk_) API key", () => {
@@ -147,7 +148,10 @@ describe("GET /api/v1/management/me API-key rate limiting", () => {
 
   test("preserves HEAD behavior when Next routes it through GET", async () => {
     constants.ENVOY_RATE_LIMITING_ENABLED = true;
-    const request = new NextRequest("http://localhost/api/v1/management/me", { method: "HEAD" });
+    const request = new NextRequest("http://localhost/api/v1/management/me", {
+      method: "HEAD",
+      headers: { "x-api-key": sentKey },
+    });
 
     expect((await GET(request)).status).toBe(200);
     expect(applyRateLimit).not.toHaveBeenCalled();

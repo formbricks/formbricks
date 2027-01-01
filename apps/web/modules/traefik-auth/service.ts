@@ -1,10 +1,9 @@
 import "server-only";
-import { NextRequest } from "next/server";
 import { gatewayRequestAuthorizers } from "@/modules/gateway-auth/lib/authorizers";
 import { authorizeGatewayRequest } from "@/modules/gateway-auth/lib/request";
 import { buildTraefikAllowResponse, parseTraefikRequestMetadata } from "./shared";
 
-export const authorizeTraefikRequest = async (request: NextRequest): Promise<Response> => {
+export const authorizeTraefikRequest = async (request: Request): Promise<Response> => {
   const requestMetadata = parseTraefikRequestMetadata(request);
   if ("errorResponse" in requestMetadata) {
     return requestMetadata.errorResponse;

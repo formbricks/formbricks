@@ -8,6 +8,7 @@ import { transformErrorToDetails } from "@/app/lib/api/validator";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
+import { getRequestSearchParams } from "@/lib/request-scope/path";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { requireWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
@@ -30,7 +31,7 @@ export const GET = withV1ApiWrapper({
         };
       }
 
-      const { limit, offset } = parseV1Pagination(req.nextUrl.searchParams);
+      const { limit, offset } = parseV1Pagination(getRequestSearchParams(req));
       const workspaceIds = [
         ...new Set(authentication.workspacePermissions.map((permission) => permission.workspaceId)),
       ];

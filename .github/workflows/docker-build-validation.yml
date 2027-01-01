@@ -788,6 +788,13 @@ jobs:
           GITHUB_SHA: ${{ github.sha }}
         run: bash docker/contact-directory-compat-smoke.sh "formbricks-test:$GITHUB_SHA"
 
+      # The image runs in both server modes (ADR 0130) and must answer the same way in each. Delete
+      # this step and its two scripts in the release that removes single mode.
+      - name: Check split mode behaves as single mode
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+        run: bash docker/server-modes-smoke.sh "formbricks-test:$GITHUB_SHA"
+
       - name: Remove PR image from the runner cache
         if: ${{ always() && env.BLACKSMITH_BUILD == 'true' && steps.build.outcome == 'success' }}
         run: docker image rm "formbricks-test:$GITHUB_SHA"

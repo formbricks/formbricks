@@ -64,7 +64,7 @@ const toMillis = (seconds: number | undefined): number | undefined =>
 // pg's own default is a hardcoded 10, which silently halves pool capacity on
 // 8+ core hosts. Compute once at module load; cpu count is fixed for the
 // process lifetime.
-const DEFAULT_CONNECTION_LIMIT = Math.max(2 * cpus().length + 1, 2);
+export const DEFAULT_CONNECTION_LIMIT = Math.max(2 * cpus().length + 1, 2);
 const POSTGRES_POOL_CONNECTION_FAILED_EVENT = "postgres_pool_connection_failed";
 
 type TConnectionFailurePhase = "acquired_connection" | "connection_establishment" | "idle_connection";
@@ -121,12 +121,55 @@ const logConnectionFailure = (
   );
 };
 
+/** How many connections the process's PostgreSQL pools hold, and how many requests wait for one. */
+export interface TPostgresPoolStats {
+  /** Connections open, in use or idle. */
+  total: number;
+  /** Open connections no query is using. */
+  idle: number;
+  /** Requests queued for a connection because every one is in use and the pool is at its limit. */
+  waiting: number;
+  /** The most connections the pools may open. */
+  max: number;
+}
+
+// One registry per process, whichever build of this package (ESM or CJS) created the pool.
+const POOL_REGISTRY_KEY = Symbol.for("formbricks.database.postgres-pools");
+const getPoolRegistry = (): Set<Pool> => {
+  const holder = globalThis as { [POOL_REGISTRY_KEY]?: Set<Pool> };
+  holder[POOL_REGISTRY_KEY] ??= new Set<Pool>();
+  return holder[POOL_REGISTRY_KEY];
+};
+
+/**
+ * The state of every PostgreSQL pool this process has open, added up. Reads counters pg-pool already
+ * keeps, so it is safe to call on every metrics collection.
+ */
+export const getPostgresPoolStats = (): TPostgresPoolStats => {
+  const stats: TPostgresPoolStats = { total: 0, idle: 0, waiting: 0, max: 0 };
+  for (const pool of getPoolRegistry()) {
+    stats.total += pool.totalCount;
+    stats.idle += pool.idleCount;
+    stats.waiting += pool.waitingCount;
+    stats.max += pool.options.max;
+  }
+  return stats;
+};
+
 class InstrumentedPool extends Pool {
   constructor(
     config: PoolConfig,
     private readonly connectionTimeoutMillis: number
   ) {
     super(config);
+    getPoolRegistry().add(this);
+  }
+
+  override end(): Promise<void>;
+  override end(callback: () => void): void;
+  override end(callback?: () => void): Promise<void> | void {
+    getPoolRegistry().delete(this);
+    return callback ? super.end(callback) : super.end();
   }
 
   connect(): Promise<PoolClient>;

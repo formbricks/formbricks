@@ -169,6 +169,7 @@
         "self-hosting/setup/cluster-setup",
         "self-hosting/setup/monitoring",
         "self-hosting/configuration/job-runner",
+        "self-hosting/configuration/server-modes",
         "self-hosting/configuration/authzed-operations",
         "self-hosting/operate/backup-restore",
         "self-hosting/advanced/migrating-surveys",

@@ -1,4 +1,3 @@
-import { type NextRequest } from "next/server";
 import { z } from "zod";
 import {
   REQUEST_BODY_READ_DEADLINE_MS,
@@ -8,6 +7,7 @@ import {
   parseFormDataWithLimit,
   readRequestBytesWithLimit,
 } from "@/app/lib/api/request-body";
+import { getRequestSearchParams } from "@/lib/request-scope/path";
 import { type TV3ParsedInput, type TV3Schema, type TV3Schemas } from "./api-wrapper-types";
 import {
   type TArrayBudget,
@@ -264,7 +264,7 @@ async function readV3JsonBody(
 
 /** The body step of `parseV3Input`: read within the byte limit, check the array budget, then parse. */
 async function parseV3Body(
-  req: NextRequest,
+  req: Request,
   schema: TV3Schema,
   context: TV3ParseContext
 ): Promise<{ ok: true; body: unknown } | TV3InputParseFailure> {
@@ -304,7 +304,7 @@ async function parseV3Body(
  * cancelled: the source is cancelled only once both are, and a client may keep the body open (ENG-6948).
  */
 async function preflightUndeclaredBody(
-  req: NextRequest,
+  req: Request,
   context: TV3ParseContext
 ): Promise<TV3InputParseFailure | null> {
   if (req.method === "GET" || req.method === "HEAD" || req.body === null) {
@@ -341,7 +341,7 @@ const mediaTypeOf = (contentType: string | null): string =>
  * stays an ordinary key. A repeated name is an array, which a schema expecting one value refuses.
  */
 async function parseV3FormData(
-  req: NextRequest,
+  req: Request,
   schema: TV3Schema,
   { requestId, instance, bodyLimitBytes, bodyReadSignal }: TV3ParseContext
 ): Promise<{ ok: true; formData: unknown } | TV3InputParseFailure> {
@@ -390,7 +390,7 @@ async function parseV3FormData(
 }
 
 export async function parseV3Input<S extends TV3Schemas | undefined>(
-  req: NextRequest,
+  req: Request,
   props: unknown,
   schemas: S | undefined,
   context: TV3ParseContext
@@ -420,7 +420,7 @@ export async function parseV3Input<S extends TV3Schemas | undefined>(
   }
 
   if (schemas?.query) {
-    const queryResult = schemas.query.safeParse(searchParamsToObject(req.nextUrl.searchParams));
+    const queryResult = schemas.query.safeParse(searchParamsToObject(getRequestSearchParams(req)));
     if (!queryResult.success) {
       const invalidParams = formatZodIssues(queryResult.error, "query");
       return {

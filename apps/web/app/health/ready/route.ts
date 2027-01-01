@@ -1,6 +1,6 @@
 import { prisma } from "@formbricks/database";
 import { env } from "@/lib/env";
-import { getJobsWorkerBootstrapConfig } from "@/lib/jobs/config";
+import { getWorkerReadinessProblem, workersRunInAnotherProcess } from "@/lib/health/worker-readiness";
 import { ONLINE_UPGRADE_RELEASE } from "@/lib/upgrade/compatibility";
 
 export const dynamic = "force-dynamic";
@@ -8,16 +8,13 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   const runtime = globalThis as typeof globalThis & {
     formbricksServerLifecycle?: { draining: boolean };
-    formbricksJobsRuntime?: unknown;
-    formbricksOnlinePauseDelivery?: unknown;
   };
   try {
     if (runtime.formbricksServerLifecycle?.draining) throw new Error("draining");
-    if (getJobsWorkerBootstrapConfig().enabled && !runtime.formbricksJobsRuntime) {
-      throw new Error("worker_starting");
-    }
+    // Behind the API server the workers run there, and it checks them before it asks here.
+    const workerProblem = workersRunInAnotherProcess() ? undefined : getWorkerReadinessProblem();
+    if (workerProblem) throw new Error(workerProblem);
     if (env.FORMBRICKS_UPGRADE_MODE === "online") {
-      if (!runtime.formbricksOnlinePauseDelivery) throw new Error("pause_delivery_starting");
       const state = await prisma.onlineUpgradeState.findUnique({
         where: { release: ONLINE_UPGRADE_RELEASE },
         select: { completedPhases: true },

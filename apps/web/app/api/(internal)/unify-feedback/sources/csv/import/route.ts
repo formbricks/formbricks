@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { logger } from "@formbricks/logger";
 import {
   AuthenticationError,
@@ -15,6 +14,7 @@ import { assertCan } from "@/lib/authorization";
 import { assertFeedbackSourceDirectoryAccess } from "@/lib/feedback-source/access";
 import { CsvImportValidationError, importCsvFile } from "@/lib/feedback-source/csv-file-import";
 import { getFeedbackSourceWithMappingsById } from "@/lib/feedback-source/service";
+import { withRequestScope } from "@/lib/request-scope";
 import { getUser } from "@/lib/user/service";
 import { getSession } from "@/modules/auth/lib/session";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
@@ -50,7 +50,7 @@ const buildCsvImportErrorResponse = (
   error: string,
   status: number,
   details: { row?: number; max?: number } = {}
-) => NextResponse.json({ error, ...details }, { status });
+) => Response.json({ error, ...details }, { status });
 
 const buildFileTooLargeResponse = () =>
   buildCsvImportErrorResponse(CSV_FILE_TOO_LARGE_ERROR_CODE, 413, { max: MAX_CSV_VALUES.FILE_SIZE });
@@ -148,7 +148,7 @@ const mapImportError = (error: unknown, requestId: string): Response => {
  * refusals this route adds (403, 429) use the house RFC 9457 problem shape; the import's own result and
  * validation errors keep their `{ error, row, max }` body, which the CSV modal reads.
  */
-export const POST = async (request: Request) => {
+const handlePost = async (request: Request) => {
   const requestId = request.headers.get("x-request-id") ?? crypto.randomUUID();
   try {
     const refusal = getCrossOriginRefusal(request);
@@ -167,8 +167,10 @@ export const POST = async (request: Request) => {
     const { workspaceId, feedbackSourceId, file } = await readUpload(request);
     await assertCanImport(user.id, workspaceId, feedbackSourceId);
 
-    return NextResponse.json(await importCsvFile({ feedbackSourceId, workspaceId, file }));
+    return Response.json(await importCsvFile({ feedbackSourceId, workspaceId, file }));
   } catch (error) {
     return mapImportError(error, requestId);
   }
 };
+
+export const POST = withRequestScope(handlePost);

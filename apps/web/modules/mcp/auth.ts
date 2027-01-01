@@ -1,10 +1,10 @@
 import "server-only";
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import type { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { problemBadRequest, problemForbidden, problemInternalError } from "@/app/api/v3/lib/response";
 import { type TAuthorizationMcpCredential, withAuthorizationSurface } from "@/lib/authorization/context";
 import { parseApiKeyV2 } from "@/lib/crypto";
+import { getRequestPathname, getRequestSearchParams } from "@/lib/request-scope/path";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getBearerTokenFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { getMcpOrigin } from "@/modules/auth/lib/oauth-urls";
@@ -39,7 +39,7 @@ const QUERY_CREDENTIAL_PARAMS = new Set([
   "authorization",
 ]);
 
-function getRequestId(request: NextRequest): string {
+function getRequestId(request: Request): string {
   return request.headers.get("x-request-id") ?? crypto.randomUUID();
 }
 
@@ -51,7 +51,7 @@ function hasQueryCredentials(searchParams: URLSearchParams): boolean {
   return Array.from(searchParams.keys()).some((param) => QUERY_CREDENTIAL_PARAMS.has(param.toLowerCase()));
 }
 
-function isOriginAllowed(request: NextRequest): boolean {
+function isOriginAllowed(request: Request): boolean {
   const origin = request.headers.get("origin");
   if (!origin) {
     return true;
@@ -64,12 +64,12 @@ function isOriginAllowed(request: NextRequest): boolean {
   }
 }
 
-export async function authenticateMcpRequest(request: NextRequest): Promise<TMcpAuthenticationResult> {
+export async function authenticateMcpRequest(request: Request): Promise<TMcpAuthenticationResult> {
   const requestId = getRequestId(request);
-  const instance = request.nextUrl.pathname;
+  const instance = getRequestPathname(request);
   const log = logger.withContext({ requestId, path: instance, method: request.method });
 
-  if (hasQueryCredentials(request.nextUrl.searchParams)) {
+  if (hasQueryCredentials(getRequestSearchParams(request))) {
     log.warn({ statusCode: 400 }, "MCP API key supplied in query parameters");
     return {
       ok: false,
@@ -144,7 +144,7 @@ const getAuthorizationMcpCredential = (authInfo: TMcpAuthInfo): TAuthorizationMc
 };
 
 export async function handleAuthenticatedMcpRequest(
-  request: NextRequest,
+  request: Request,
   handler: (request: Request) => Promise<Response>
 ): Promise<Response> {
   const authResult = await authenticateMcpRequest(request);

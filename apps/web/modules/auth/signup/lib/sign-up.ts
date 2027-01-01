@@ -1,6 +1,4 @@
 import "server-only";
-import { cookies, headers } from "next/headers";
-import { after } from "next/server";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import {
@@ -33,6 +31,7 @@ import {
   groupIdentifyPostHog,
   identifyPostHogPerson,
 } from "@/lib/posthog";
+import { afterResponse, getRequestCookies, getRequestHeaders } from "@/lib/request-scope";
 import { getUserByEmail } from "@/lib/user/service";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { DEFAULT_WORKSPACE_NAME } from "@/lib/workspace/constants";
@@ -132,7 +131,7 @@ async function signUpUserSafely(email: string, name: string, password: string): 
     // legacy verification-token email.
     const signUpResult = await auth.api.signUpEmail({
       body: { email: normalizedEmail, password, name },
-      headers: await headers(),
+      headers: await getRequestHeaders(),
     });
     signedUpUserId = signUpResult.user.id;
   } catch (error) {
@@ -572,7 +571,7 @@ async function issueSignupIntentCookie(outcome: TSignUpOutcome): Promise<void> {
       outcome.status === "created"
         ? createSignupIntentToken(outcome.user.id)
         : createDecoySignupIntentToken();
-    (await cookies()).set(SIGNUP_INTENT_COOKIE_NAME, value, SIGNUP_INTENT_COOKIE_OPTIONS);
+    (await getRequestCookies()).set(SIGNUP_INTENT_COOKIE_NAME, value, SIGNUP_INTENT_COOKIE_OPTIONS);
   } catch (error) {
     logger.error(
       { err: loggableError(error) },
@@ -628,7 +627,7 @@ export async function createSignup(
   // Read while the request is live, and cleared on both paths alike: the marketing first-touch cookie
   // is consumed by this sign-up attempt whatever its outcome. Clearing it only for a created account
   // would put a `Set-Cookie` on that path alone.
-  const cookieStore = await cookies();
+  const cookieStore = await getRequestCookies();
   const attributionProperties = getAttributionPropertiesFromCookies(cookieStore);
   if (cookieStore.get(ATTRIBUTION_COOKIE_NAME) !== undefined) {
     try {
@@ -660,5 +659,5 @@ export async function createSignup(
     requestMetadata,
     apiUrl,
   };
-  after(() => completeSignUp(completion));
+  afterResponse(() => completeSignUp(completion));
 }
