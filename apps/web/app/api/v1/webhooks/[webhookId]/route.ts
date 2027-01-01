@@ -9,6 +9,7 @@ import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 
 export const GET = withV1ApiWrapper({
   handler: async ({ props, authentication }: THandlerParams<{ params: Promise<{ webhookId: string }> }>) => {
@@ -88,7 +89,10 @@ export const DELETE = withV1ApiWrapper({
       if (auditLog) {
         auditLog.status = "failure";
       }
-      logger.error({ error: loggableError(e), url: req.url }, "Error deleting webhook");
+      logger.error(
+        { error: loggableError(e), url: sanitizeUrlForLogging(req.url) },
+        "Error deleting webhook"
+      );
       return {
         response: responses.notFoundResponse("Webhook", params.webhookId),
       };

@@ -16,6 +16,29 @@ vi.mock("@formbricks/database", () => ({
   },
 }));
 
+describe("findWorkspaceByIdOrLegacyEnvId", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // ENG-8286: Prisma reads an object in `where` as a filter, so a value an unchecked caller passes through
+  // must never reach the query.
+  test.each([
+    ["a filter object", { startsWith: "c" }],
+    ["a match-anything filter", { not: "x" }],
+    ["a number", 123],
+    ["an array", ["a"]],
+    ["a boolean", true],
+    ["null", null],
+    ["an empty string", ""],
+  ])("finds nothing for %s, without a query", async (_label, value) => {
+    const result = await findWorkspaceByIdOrLegacyEnvId(value as unknown as string);
+
+    expect(result).toBeNull();
+    expect(prisma.workspace.findFirst).not.toHaveBeenCalled();
+  });
+});
+
 describe("resolveClientApiIds", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -33,7 +56,7 @@ describe("resolveClientApiIds", () => {
     });
     expect(prisma.workspace.findFirst).toHaveBeenCalledWith({
       where: { OR: [{ id: "ws-456" }, { legacyEnvironmentId: "ws-456" }] },
-      select: { id: true, organizationId: true },
+      select: { id: true, organizationId: true, contactDirectoryId: true },
     });
   });
 
@@ -46,7 +69,7 @@ describe("resolveClientApiIds", () => {
     expect(prisma.workspace.findFirst).toHaveBeenCalledTimes(1);
     expect(prisma.workspace.findFirst).toHaveBeenCalledWith({
       where: { OR: [{ id: "env-old-123" }, { legacyEnvironmentId: "env-old-123" }] },
-      select: { id: true, organizationId: true },
+      select: { id: true, organizationId: true, contactDirectoryId: true },
     });
   });
 

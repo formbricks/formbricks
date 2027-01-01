@@ -2,15 +2,10 @@ import "server-only";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { loggableAIError, mapV3AIError } from "@/app/api/v3/lib/ai-errors";
-import {
-  getV3AuthorizationActor,
-  getV3SessionUserId,
-  requireSessionWorkspaceAccess,
-} from "@/app/api/v3/lib/auth";
+import { getV3SessionUserId, requireSessionWorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import {
   problemBadGateway,
-  problemForbidden,
   problemUnauthorized,
   problemUnprocessableContent,
   successResponse,
@@ -18,8 +13,6 @@ import {
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { RedactedAIError } from "@/lib/ai/loggable-error";
 import { assertOrganizationAIConfigured, getOrganizationAIConfig } from "@/lib/ai/service";
-import { can } from "@/lib/authorization";
-import { getOrganizationIdFromSurveyId } from "@/lib/utils/helper";
 import {
   AI_TRANSLATION_BATCH_TOO_LARGE,
   AI_TRANSLATION_OUTPUT_TOO_LONG,
@@ -30,7 +23,7 @@ import type { TAITranslationBody } from "../schemas";
 import type { TAITranslationAvailabilityResource, TAITranslationResource } from "../serializers";
 
 /**
- * AI translation for the survey editor's Manage translations dialog: whether it is available, and the
+ * AI translation for the Language tab of the survey and creative editors: whether it is available, and the
  * translation itself. Nothing is saved — the editor merges the texts into its draft — so neither call is
  * audited. The AI gates (plan, organization toggle, instance configuration) are checked after
  * authorization, so an unauthorized caller learns nothing about the organization.
@@ -45,24 +38,27 @@ type TRequestContext = {
 const operationLog = ({ requestId }: TRequestContext) => logger.withContext({ requestId });
 
 /**
- * `GET /api/internal/ai-translations/availability?surveyId=`: whether the survey's organization may use
- * AI translation, and if not, why. For anyone who may read the survey (`survey.read`); an unknown survey
- * answers the same 403 as one the caller can't read.
+ * `GET /api/internal/ai-translations/availability?workspaceId=`: whether the workspace's organization may
+ * use AI translation, and if not, why. Asks for the same access as the translation itself
+ * (`workspace.write`), so the editor never offers what the POST would refuse.
  */
 export async function getAITranslationAvailabilityOperation({
-  surveyId,
+  workspaceId,
   ...context
-}: TRequestContext & { surveyId: string }): Promise<Response> {
+}: TRequestContext & { workspaceId: string }): Promise<Response> {
   const { authentication, requestId, instance } = context;
-  const actor = getV3AuthorizationActor(authentication);
-  if (actor?.type !== "user") return problemUnauthorized(requestId, "Session required", instance);
+
+  const access = await requireSessionWorkspaceAccess(
+    authentication,
+    workspaceId,
+    "readWrite",
+    requestId,
+    instance
+  );
+  if (access instanceof Response) return access;
 
   try {
-    if (!(await can(actor, "survey.read", { type: "survey", id: surveyId }))) {
-      return problemForbidden(requestId, undefined, instance);
-    }
-
-    const aiConfig = await getOrganizationAIConfig(await getOrganizationIdFromSurveyId(surveyId));
+    const aiConfig = await getOrganizationAIConfig(access.organizationId);
     let availability: TAITranslationAvailabilityResource = { available: true };
     if (!aiConfig.isAISmartToolsEntitled) {
       availability = { available: false, reason: "not_in_plan" };
@@ -74,7 +70,7 @@ export async function getAITranslationAvailabilityOperation({
 
     return successResponse(availability, { requestId });
   } catch (error) {
-    // A survey or organization deleted between the check and the lookup reads as the same 403.
+    // An organization deleted between the check and the lookup reads as the same 403.
     return mapV3ThrownError(error, {
       log: operationLog(context),
       requestId,
@@ -85,17 +81,17 @@ export async function getAITranslationAvailabilityOperation({
 }
 
 /**
- * `POST /api/internal/ai-translations?workspaceId=`: translate a survey's default-language texts into
- * another language. Needs `workspace.write` and AI smart tools for the organization.
+ * `POST /api/internal/ai-translations?workspaceId=`: translate default-language texts of a survey or a
+ * creative into another language. Needs `workspace.write` and AI smart tools for the organization.
  *
  * - AI not in the plan or switched off → 403, AI not configured on the instance → 503, each with the
  *   code the editor's message is chosen by; provider quota exhausted → 429
  * - more text than one answer can hold → 422 `ai_output_too_long`, so the editor can say to translate
  *   in parts rather than retry; more batches than one request may run → 422 `ai_translation_batch_too_large`
  * - some batches failed and others translated → 200 with what translated and the failure's `errorCode`
- * - any other provider failure → 502, logged without its message, which can carry the survey's text
+ * - any other provider failure → 502, logged without its message, which can carry the customer's text
  */
-export async function translateSurveyFieldsOperation({
+export async function translateFieldsOperation({
   workspaceId,
   body,
   ...context
@@ -167,8 +163,8 @@ const translateFailure = (
   if (aiResponse) return aiResponse;
 
   if (error instanceof RedactedAIError) {
-    // Name, frames and provider status only: the message can repeat the survey's text or the model's output.
-    log.error({ ...loggableAIError(error) }, "Failed to translate survey fields");
+    // Name, frames and provider status only: the message can repeat the customer's text or the model's output.
+    log.error({ ...loggableAIError(error) }, "Failed to translate fields");
     return problemBadGateway(
       requestId,
       "The AI provider could not translate these texts. Try again.",

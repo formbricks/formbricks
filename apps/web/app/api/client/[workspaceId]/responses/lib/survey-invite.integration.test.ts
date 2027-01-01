@@ -44,7 +44,7 @@ const json = async (res: Response) => ({
 const create = async (fixture: TInviteFixture, body: Record<string, unknown>) =>
   json(
     await postV2(
-      new Request(`http://localhost/api/v2/client/${fixture.workspaceId}/responses`, {
+      new NextRequest(`http://localhost/api/v2/client/${fixture.workspaceId}/responses`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ surveyId: fixture.surveyId, finished: false, data: {}, ...body }),

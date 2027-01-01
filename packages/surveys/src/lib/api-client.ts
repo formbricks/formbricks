@@ -10,6 +10,7 @@ import {
   type TStorageApiErrorDetails,
 } from "@formbricks/types/storage-error-codes";
 import { makeRequest } from "@/lib/utils";
+import { type SurveyApiError, retryRateLimited } from "./survey-rate-limit";
 
 type TResponseCreateResponseQuotaFull = {
   quotaFull: true;
@@ -24,6 +25,8 @@ type TResponseQuota = TResponseCreateResponseQuotaFull | TResponseCreateResponse
 
 type TResponseCreateResponse = {
   id: string;
+  /** Only when the create asked for one and the server gives one; see `requestContinueKey`. */
+  continueKey?: string;
 } & TResponseQuota;
 
 type TResponseUpdateResponse = Record<string, unknown> & TResponseQuota;
@@ -55,12 +58,8 @@ export class ApiClient {
   ): Promise<Result<{ id: string }, ApiErrorResponse>> {
     const fromV1 = !!displayInput.userId;
 
-    return makeRequest(
-      this.appUrl,
-      `/api/${fromV1 ? "v1" : "v2"}/client/${this.workspaceId}/displays`,
-      "POST",
-      displayInput
-    );
+    const endpoint = `/api/${fromV1 ? "v1" : "v2"}/client/${this.workspaceId}/displays`;
+    return retryRateLimited(() => makeRequest<{ id: string }>(this.appUrl, endpoint, "POST", displayInput));
   }
 
   async getResponseIdByDisplayId(
@@ -78,7 +77,7 @@ export class ApiClient {
       contactId: string | null;
       recaptchaToken?: string;
     }
-  ): Promise<Result<TResponseCreateResponse, ApiErrorResponse>> {
+  ): Promise<Result<TResponseCreateResponse, SurveyApiError>> {
     const fromV1 = !!responseInput.userId;
 
     return makeRequest(
@@ -87,6 +86,14 @@ export class ApiClient {
       "POST",
       responseInput
     );
+  }
+
+  /** Restart in a mobile app (ADR 0123): nobody gets the response's answers back with this key any more. */
+  async endContinueKey(input: {
+    surveyId: string;
+    key: string;
+  }): Promise<Result<Record<string, never>, ApiErrorResponse>> {
+    return makeRequest(this.appUrl, `/api/v2/client/${this.workspaceId}/survey-restarts`, "POST", input);
   }
 
   async updateResponse({
@@ -103,8 +110,9 @@ export class ApiClient {
     markLowQuality,
     notShown,
     choiceIds,
+    linkAnswers,
   }: TClientResponseUpdateInput & { responseId: string }): Promise<
-    Result<TResponseUpdateResponse, ApiErrorResponse>
+    Result<TResponseUpdateResponse, SurveyApiError>
   > {
     return makeRequest(this.appUrl, `/api/v1/client/${this.workspaceId}/responses/${responseId}`, "PUT", {
       finished,
@@ -119,6 +127,7 @@ export class ApiClient {
       markLowQuality,
       notShown,
       choiceIds,
+      linkAnswers,
     });
   }
 

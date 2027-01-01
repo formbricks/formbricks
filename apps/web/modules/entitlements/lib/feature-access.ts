@@ -151,7 +151,7 @@ const isIncluded = (input: TEntitlementDecisionInput, feature: TFeature): boolea
   return hasLicenseFlag(input, feature);
 };
 
-const resolveFeatureAccess = (input: TEntitlementDecisionInput, feature: TFeature): TFeatureAccess => {
+export const resolveFeatureAccess = (input: TEntitlementDecisionInput, feature: TFeature): TFeatureAccess => {
   if (isIncluded(input, feature)) return "on";
   if (isContract(input)) return "hidden";
   const rules: TFeatureAccessRules = FEATURE_ACCESS_RULES[input.source];

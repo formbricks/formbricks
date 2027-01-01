@@ -21,6 +21,7 @@ import {
   getApiKeyVisibleSurveyWhere,
 } from "@/lib/survey/visibility/api-key";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
 import { formatValidationErrorsForV1Api, validateResponseData } from "@/modules/api/lib/validation";
 import { resolveStorageUrlsInObject, validateClientFileUploads } from "@/modules/storage/utils";
@@ -135,7 +136,10 @@ const parseResponseBody = async (
       };
     }
 
-    logger.error({ error: loggableError(error), url: req.url }, "Error parsing JSON input");
+    logger.error(
+      { error: loggableError(error), url: sanitizeUrlForLogging(req.url) },
+      "Error parsing JSON input"
+    );
     return {
       response: responses.badRequestResponse("Malformed JSON input, please check your request body"),
     };

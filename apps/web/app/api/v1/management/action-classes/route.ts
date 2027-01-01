@@ -11,6 +11,7 @@ import { createActionClass } from "@/lib/actionClass/service";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { getActionClasses } from "./lib/action-classes";
 
 export const GET = withV1ApiWrapper({
@@ -53,7 +54,10 @@ export const POST = withV1ApiWrapper({
           };
         }
 
-        logger.error({ error: loggableError(error), url: req.url }, "Error parsing JSON input");
+        logger.error(
+          { error: loggableError(error), url: sanitizeUrlForLogging(req.url) },
+          "Error parsing JSON input"
+        );
         return {
           response: responses.badRequestResponse("Malformed JSON input, please check your request body"),
         };

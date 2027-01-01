@@ -1,13 +1,12 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import http from "node:http";
-import type { AddressInfo } from "node:net";
 import { prisma } from "@formbricks/database";
 import { ZClientResponseUpdateInput } from "@formbricks/types/responses";
 import { test } from "./lib/fixtures";
 import { createUserWithApiKey } from "./utils/api-key";
 import { waitForAuthzedOutbox } from "./utils/authzed";
+import { serveFramingPage } from "./utils/framing-page";
 import { i18nValue } from "./utils/kitchen-sink";
 import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
@@ -45,22 +44,6 @@ const openText = (headline: string) => ({
 
 /** The renderer's card of the block at `index` (`#questionCard--1` is the welcome card). */
 const card = (page: Page, index: number) => page.locator(`#questionCard-${String(index)}`);
-
-/** Another site: a page on its own origin that shows `url` in an iframe. */
-const serveFramingPage = async (url: string): Promise<{ origin: string; close: () => Promise<void> }> => {
-  const server = http.createServer((_request, response) => {
-    response.writeHead(200, { "Content-Type": "text/html" });
-    response.end(
-      `<!doctype html><html><head><title>Customer site</title></head><body>` +
-        `<iframe title="survey" src="${url}" width="800" height="700"></iframe></body></html>`
-    );
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return {
-    origin: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
-  };
-};
 
 /** The invite's response once the survey has saved it, polled: saves are queued in the browser. */
 const waitForResponse = async (inviteId: string, matches: (data: Record<string, unknown>) => boolean) => {

@@ -34,6 +34,19 @@ export const recordEdit = <T>(history: TEditorHistory<T>, previous: T, now: numb
   return { past, future: [], lastRecordedAt: now };
 };
 
+/** Records a change as part of the last step, however long ago that step was. */
+export const extendStep = <T>(history: TEditorHistory<T>, now: number): TEditorHistory<T> => ({
+  past: history.past,
+  future: [],
+  lastRecordedAt: now,
+});
+
+/** Closes the last step, so the next change starts a new one even within the coalesce window. */
+export const withNewStep = <T>(history: TEditorHistory<T>): TEditorHistory<T> => ({
+  ...history,
+  lastRecordedAt: 0,
+});
+
 /** Steps back: returns the document to restore and the history after it, or null if nothing is left. */
 export const undoStep = <T>(
   history: TEditorHistory<T>,

@@ -16,10 +16,8 @@ import { POST as TRANSLATE } from "./route";
 
 const mocks = vi.hoisted(() => ({
   assertCan: vi.fn(),
-  can: vi.fn(),
   getSession: vi.fn(),
   resolveWorkspace: vi.fn(),
-  getOrganizationIdFromSurveyId: vi.fn(),
   getOrganizationAIConfig: vi.fn(),
   assertOrganizationAIConfigured: vi.fn(),
   translateFields: vi.fn(),
@@ -28,9 +26,8 @@ const mocks = vi.hoisted(() => ({
   logError: vi.fn(),
 }));
 
-vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan, can: mocks.can }));
+vi.mock("@/lib/authorization", () => ({ assertCan: mocks.assertCan }));
 vi.mock("@/app/api/v3/lib/workspace-context", () => ({ resolveV3WorkspaceContext: mocks.resolveWorkspace }));
-vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromSurveyId: mocks.getOrganizationIdFromSurveyId }));
 vi.mock("@/lib/ai/service", () => ({
   AI_ERROR_CODES: {
     FEATURES_NOT_ENABLED: "ai_features_not_enabled",
@@ -84,9 +81,9 @@ type TRequestOptions = { headers?: Record<string, string> };
 
 const noProps = { params: Promise.resolve({}) } as never;
 
-const availability = (surveyId = SURVEY_ID) =>
+const availability = (workspaceId = WORKSPACE_ID) =>
   AVAILABILITY(
-    new NextRequest(`http://localhost/api/internal/ai-translations/availability?surveyId=${surveyId}`, {
+    new NextRequest(`http://localhost/api/internal/ai-translations/availability?workspaceId=${workspaceId}`, {
       method: "GET",
       headers: SAME_ORIGIN_HEADERS,
     }),
@@ -115,14 +112,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.assertCan.mockResolvedValue(undefined);
-  mocks.can.mockResolvedValue(true);
   mocks.resolveWorkspace.mockImplementation((workspaceId: string) =>
     Promise.resolve({
       workspaceId,
       organizationId: ORG_ID,
     })
   );
-  mocks.getOrganizationIdFromSurveyId.mockResolvedValue(ORG_ID);
   mocks.getOrganizationAIConfig.mockResolvedValue(AI_CONFIG);
   mocks.assertOrganizationAIConfigured.mockResolvedValue(AI_CONFIG);
   mocks.translateFields.mockResolvedValue({
@@ -135,26 +130,28 @@ beforeEach(() => {
 });
 
 describe("GET /api/internal/ai-translations/availability", () => {
-  test("asks for survey.read on the survey, as the server action did, and answers available", async () => {
+  test("asks for workspace.write, as the translation itself does, and answers available", async () => {
     const response = await availability();
 
     expect(response.status).toBe(200);
     expect((await response.json()).data).toEqual({ available: true });
-    expect(mocks.can).toHaveBeenCalledWith(actor, "survey.read", { type: "survey", id: SURVEY_ID });
+    expect(mocks.assertCan).toHaveBeenCalledWith(actor, "workspace.write", {
+      type: "workspace",
+      id: WORKSPACE_ID,
+    });
     expect(mocks.getOrganizationAIConfig).toHaveBeenCalledWith(ORG_ID);
   });
 
-  test("refuses a survey the caller can't read with 403, before reading anything about its organization", async () => {
-    mocks.can.mockResolvedValue(false);
+  test("refuses a workspace the caller can't write to with 403, before reading its AI settings", async () => {
+    mocks.assertCan.mockRejectedValue(new AuthorizationError("Not authorized"));
 
-    expect((await availability()).status).toBe(403);
-    expect(mocks.getOrganizationIdFromSurveyId).not.toHaveBeenCalled();
+    expect((await availability(OTHER_WORKSPACE_ID)).status).toBe(403);
     expect(mocks.getOrganizationAIConfig).not.toHaveBeenCalled();
   });
 
-  test("answers a survey deleted mid-request with 403, not 404", async () => {
-    mocks.getOrganizationIdFromSurveyId.mockRejectedValue(new ResourceNotFoundError("survey", SURVEY_ID));
-    expect((await availability()).status).toBe(403);
+  test("answers a workspace that doesn't exist with 403, not 404", async () => {
+    mocks.resolveWorkspace.mockRejectedValue(new ResourceNotFoundError("workspace", OTHER_WORKSPACE_ID));
+    expect((await availability(OTHER_WORKSPACE_ID)).status).toBe(403);
   });
 
   test.each([
@@ -170,9 +167,9 @@ describe("GET /api/internal/ai-translations/availability", () => {
     expect((await response.json()).data).toEqual({ available: false, reason });
   });
 
-  test("answers 400 for a malformed survey id", async () => {
+  test("answers 400 for a malformed workspace id", async () => {
     expect((await availability("not a cuid")).status).toBe(400);
-    expect(mocks.can).not.toHaveBeenCalled();
+    expect(mocks.assertCan).not.toHaveBeenCalled();
   });
 
   test("answers 401 without a session", async () => {

@@ -17,12 +17,17 @@ import { enqueueResponseOutcomeCleanups } from "@/modules/deletion-cleanup/lib/e
 export const enqueueOutcomeCleanup = async (
   tx: Prisma.TransactionClient,
   workspaceId: string,
-  changes: { id: string; surveyId: string }[]
+  changes: { id: string; surveyId: string }[],
+  loadedOrganizationId?: string
 ): Promise<{ drainNowIds: string[]; organizationId: string }> => {
-  const { organizationId } = await tx.workspace.findUniqueOrThrow({
-    where: { id: workspaceId },
-    select: { organizationId: true },
-  });
+  const organizationId =
+    loadedOrganizationId ??
+    (
+      await tx.workspace.findUniqueOrThrow({
+        where: { id: workspaceId },
+        select: { organizationId: true },
+      })
+    ).organizationId;
   const { drainNowIds } = await enqueueResponseOutcomeCleanups(tx, { organizationId, workspaceId, changes });
   return { drainNowIds, organizationId };
 };
@@ -57,7 +62,10 @@ export async function writeResponsesOutcomeInTx(
   ids: string[],
   outcome: TResponseOutcome | null,
   scope: TOutcomeScope,
-  { onlyWhenUnset = false }: { onlyWhenUnset?: boolean } = {}
+  {
+    onlyWhenUnset = false,
+    organizationId: loadedOrganizationId,
+  }: { onlyWhenUnset?: boolean; organizationId?: string } = {}
 ): Promise<{
   matched: number;
   changes: TV3OutcomeChange[];
@@ -88,7 +96,8 @@ export async function writeResponsesOutcomeInTx(
   const { drainNowIds, organizationId } = await enqueueOutcomeCleanup(
     tx,
     scope.workspaceId,
-    changes.map(({ id, surveyId }) => ({ id, surveyId }))
+    changes.map(({ id, surveyId }) => ({ id, surveyId })),
+    loadedOrganizationId
   );
   return { matched: inScope.length, changes, drainNowIds, organizationId };
 }

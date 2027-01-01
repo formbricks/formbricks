@@ -88,7 +88,7 @@ if (process.argv.includes("--dependencies")) {
   // Inspect nested copies too: a safe hoisted version does not fix an older transitive install.
   const minimumVersions = {
     next: "16.4.5",
-    "@grpc/grpc-js": "1.14.5",
+    "@grpc/grpc-js": "1.14.6",
     sharp: "0.35.5",
     "ip-address": "10.7.1",
     mysql2: "3.25.0",

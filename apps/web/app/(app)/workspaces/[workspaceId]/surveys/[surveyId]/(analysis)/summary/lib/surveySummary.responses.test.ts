@@ -79,6 +79,8 @@ describe("getResponsesForSummary", () => {
       displayId: "display-1",
       endingId: null,
       distributionId: null,
+      continueKeyHash: null,
+      lastAnsweredAt: null,
     };
 
     vi.mocked(getSurvey).mockResolvedValue(mockSurvey);
@@ -129,6 +131,8 @@ describe("getResponsesForSummary", () => {
       displayId: "display-1",
       endingId: null,
       distributionId: null,
+      continueKeyHash: null,
+      lastAnsweredAt: null,
     };
 
     vi.mocked(getSurvey).mockResolvedValue(mockSurvey);
@@ -174,6 +178,8 @@ describe("getResponsesForSummary", () => {
       displayId: "display-1",
       endingId: null,
       distributionId: null,
+      continueKeyHash: null,
+      lastAnsweredAt: null,
     };
 
     vi.mocked(getSurvey).mockResolvedValue(mockSurvey);
@@ -387,6 +393,8 @@ describe("getResponsesForSummary", () => {
       displayId: "display-1",
       endingId: null,
       distributionId: null,
+      continueKeyHash: null,
+      lastAnsweredAt: null,
     };
 
     vi.mocked(getSurvey).mockResolvedValue(mockSurvey);

@@ -5,7 +5,9 @@ import { getOrganizationBillingByWorkspaceId } from "@/app/api/v2/client/[worksp
 import { verifyRecaptchaToken } from "@/app/api/v2/client/[workspaceId]/responses/lib/recaptcha";
 import { responses } from "@/app/lib/api/response";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
+import type { TResolvedClientWorkspace } from "@/lib/utils/resolve-client-id";
 import { getIsSpamProtectionEnabled } from "@/modules/ee/license-check/lib/utils";
+import type { TOrganizationEntitlementsContext } from "@/modules/entitlements/lib/types";
 
 export const RECAPTCHA_VERIFICATION_ERROR_CODE = "recaptcha_verification_failed";
 
@@ -25,12 +27,14 @@ export const RECAPTCHA_VERIFICATION_ERROR_CODE = "recaptcha_verification_failed"
  */
 export const verifyResponseRecaptcha = async ({
   survey,
-  workspaceId,
+  workspace,
   recaptchaToken,
+  entitlements,
 }: {
   survey: TSurvey;
-  workspaceId: string;
+  workspace: string | TResolvedClientWorkspace;
   recaptchaToken?: string | null;
+  entitlements?: TOrganizationEntitlementsContext;
 }): Promise<Response | null> => {
   if (!survey.recaptcha?.enabled) {
     return null;
@@ -48,7 +52,7 @@ export const verifyResponseRecaptcha = async ({
     );
   }
 
-  const billing = await getOrganizationBillingByWorkspaceId(workspaceId);
+  const billing = await getOrganizationBillingByWorkspaceId(workspace);
   if (!billing) {
     // `cors: true` to match every other response this function returns. `notFoundResponse` defaults it
     // to false, so without it this one branch of a public, browser-called endpoint would answer without
@@ -56,8 +60,11 @@ export const verifyResponseRecaptcha = async ({
     return responses.notFoundResponse("Organization", null, true);
   }
 
-  const organizationId = await getOrganizationIdFromWorkspaceId(workspaceId);
-  const isSpamProtectionEnabled = await getIsSpamProtectionEnabled(organizationId);
+  const isSpamProtectionEnabled = await getIsSpamProtectionEnabled(
+    typeof workspace === "string"
+      ? await getOrganizationIdFromWorkspaceId(workspace)
+      : { workspace, entitlements }
+  );
   if (!isSpamProtectionEnabled) {
     // Deliberately does not gate: the token is still verified below, so an organization without the
     // entitlement gets the stricter behaviour, not a bypass. Logged at warn because it reports a

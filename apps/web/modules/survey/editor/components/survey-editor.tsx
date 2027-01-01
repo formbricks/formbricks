@@ -76,6 +76,7 @@ import { StylingView } from "@/modules/survey/editor/components/styling-view";
 import { SurveyEditorTabs } from "@/modules/survey/editor/components/survey-editor-tabs";
 import { SurveyMenuBar } from "@/modules/survey/editor/components/survey-menu-bar";
 import { useSurveyEditorHistory } from "@/modules/survey/editor/hooks/use-survey-editor-history";
+import { useTranslationStepToast } from "@/modules/survey/editor/hooks/use-translation-step-toast";
 import { isCustomCssBlockingManualSave } from "@/modules/survey/editor/lib/custom-css-autosave";
 import { describeRuleSummary } from "@/modules/survey/editor/lib/flow-outline-text";
 import { hasSeenFlowTab, markFlowTabSeen } from "@/modules/survey/editor/lib/flow-tab-notice";
@@ -305,6 +306,8 @@ export const SurveyEditor = ({
   const [validationPass, setValidationPass] = useState(0);
   const flowHandledPassRef = useRef(0);
   const [hasIncompleteTranslations, setHasIncompleteTranslations] = useState(false);
+  // The language an error in the list is about: the Language tab opens its missing texts.
+  const [translationsToFix, setTranslationsToFix] = useState<string | null>(null);
   // Held here rather than in the targeting card, which unmounts with the Settings tab (ENG-6957).
   const [sharedSegmentEdit, setSharedSegmentEdit] = useState<TSharedSegmentEdit | null>(null);
 
@@ -349,7 +352,12 @@ export const SurveyEditor = ({
   const [isSurveyWritePending, setIsSurveyWritePending] = useState(false);
   // ENG-7425. Undo and redo over `localSurvey`, off while a manual save or publish is in flight: its
   // answer replaces the working copy.
-  const history = useSurveyEditorHistory({ localSurvey, setLocalSurvey, canEdit: !isSurveyWritePending });
+  const history = useSurveyEditorHistory({
+    localSurvey,
+    setLocalSurvey,
+    canEdit: !isSurveyWritePending,
+    onStepApplied: useTranslationStepToast(locale),
+  });
   // ENG-7503. "Changes saved." shows when the save answers, but `survey` only follows once the refresh
   // that save starts has landed, so every reader of the stored survey takes the save's own answer until
   // then. The ref names the server survey when the answer lands, not when Save was clicked.
@@ -626,6 +634,14 @@ export const SurveyEditor = ({
   const goToIssue = (issue: TEditorIssue) => {
     setActiveView(issue.tab);
 
+    // The list trails the survey a little: the language may be gone already.
+    if (
+      issue.tab === "language" &&
+      localSurvey.languages.some(({ language }) => language.code === issue.languageCode)
+    ) {
+      setTranslationsToFix(issue.languageCode ?? null);
+      return;
+    }
     if (!issue.targetId) {
       // A Settings problem about one input (the response limit) lands on it.
       if (issue.tab === "settings" && focusSettingsField(issue.field)) return;
@@ -809,12 +825,18 @@ export const SurveyEditor = ({
               persistedSurvey={persistedSurvey}
               responseCount={responseCount}
               setLocalSurvey={setLocalSurveyNonNull}
+              history={history}
               workspaceLanguages={localWorkspaceLanguages}
               canManageWorkspace={canManageWorkspace}
               onWorkspaceLanguageCreated={handleWorkspaceLanguageCreated}
               isWritePending={isSurveyWritePending}
               locale={locale}
               setHasIncompleteTranslations={setHasIncompleteTranslations}
+              blockingCodes={issues.flatMap(({ tab, languageCode }) =>
+                tab === "language" && languageCode ? [languageCode] : []
+              )}
+              requestedCode={translationsToFix}
+              onRequestClosed={() => setTranslationsToFix(null)}
             />
           )}
 

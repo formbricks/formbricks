@@ -2,7 +2,7 @@ type: object
 description: >
   A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet
   until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email
-  verification, no reCAPTCHA, the survey's own share card, no pretty URL.
+  verification, no reCAPTCHA, respondents can finish later for one week, the survey's own share card, no pretty URL.
 required:
   - name
   - type
@@ -28,6 +28,11 @@ properties:
     anyOf:
       - $ref: ./DistributionRecaptcha.yml
       - type: "null"
+  finishLater:
+    anyOf:
+      - $ref: ./FinishLater.yml
+      - type: "null"
+    description: On for one week when left out; `null` switches it off.
   shareCard:
     $ref: ./DistributionShareCard.yml
   slug:

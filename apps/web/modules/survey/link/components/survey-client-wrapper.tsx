@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Workspace } from "@formbricks/database/prisma-browser";
+import { getContinuedLanguage } from "@formbricks/i18n-utils/survey-language-match";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-fields";
 import type { TSurveyContinuedResponse } from "@formbricks/types/formbricks-surveys";
@@ -14,19 +15,21 @@ import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
 import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
 import { getSurveyCardLogo } from "@/modules/brand-kits/lib/logo-placement";
+import { canLinkContinue } from "@/modules/finish-later/lib/in-progress";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { hasVisibleSurveyLogo } from "@/modules/survey/lib/survey-look";
 import { CustomScriptsInjector } from "@/modules/survey/link/components/custom-scripts-injector";
 import { LinkSurveyWrapper } from "@/modules/survey/link/components/link-survey-wrapper";
 import { OfflineAlert } from "@/modules/survey/link/components/offline-alert";
 import { useAppLocale } from "@/modules/survey/link/hooks/use-app-locale";
+import { useFinishLater } from "@/modules/survey/link/hooks/use-finish-later";
 import { buildSurveyDocumentTitle } from "@/modules/survey/link/lib/document-title";
 import {
   getHiddenFieldsFromSearchParams,
   warnOnMissingEmbeddedDataJoin,
 } from "@/modules/survey/link/lib/hidden-fields";
-import { getPrefillValue } from "@/modules/survey/link/lib/prefill";
-import { removeStartAtFromUrl } from "@/modules/survey/link/lib/start-at";
+import { getFirstOpeningParams, getLinkAnswers, getPrefillValue } from "@/modules/survey/link/lib/prefill";
+import { removeParamsFromUrl, removeStartAtFromUrl } from "@/modules/survey/link/lib/start-at";
 import { getUserIdFromSearchParams } from "@/modules/survey/link/lib/user-id";
 import { getSurveyLanguageTag, getWebAppLocale, isRTLLanguage } from "@/modules/survey/link/lib/utils";
 import { SurveyInline } from "@/modules/ui/components/survey";
@@ -62,10 +65,18 @@ export interface SurveyClientWrapperProps {
    */
   readonly inviteEmbeddedData?: TResponseHiddenFieldValue;
   /**
-   * An unfinished invite's earlier answers, from the call that opened it (ADR 0090). The survey opens
-   * where they stop, in the response's language, and ignores the link's `startAt` and prefill.
+   * On a survey link continued in the same browser (ADR 0124), the Embedded Data its response started with.
+   * It replaces the link's own parameters, which are then ignored.
+   */
+  readonly continuedEmbeddedData?: TResponseHiddenFieldValue;
+  /**
+   * An unfinished response's earlier answers, from the call that opened it (ADR 0090, 0124). The survey opens
+   * where they stop, in the response's language, and ignores the link's `startAt`, and its prefill unless
+   * `applyLinkAnswers`.
    */
   readonly continuedResponse?: TSurveyContinuedResponse;
+  /** The link is a new click in the same email, so its answers replace the earlier ones (ADR 0124). */
+  readonly applyLinkAnswers?: boolean;
   /** Compiled workspace + survey custom CSS, resolved server-side (ENG-3552). Never the source. */
   readonly customCss?: TRendererCustomCss;
   /** The creative that opened this survey, already checked server-side from `?creativeId=` (ENG-4001). */
@@ -75,6 +86,8 @@ export interface SurveyClientWrapperProps {
    * server checks it on each and refuses them once it isn't open.
    */
   readonly distributionId?: string;
+  /** The distribution's Finish later setting. While it is off the survey asks for no key (ADR 0124). */
+  readonly isFinishLaterOn?: boolean;
   /** The app's release version, which the survey renderer is loaded under. */
   readonly rendererVersion?: string;
 }
@@ -103,10 +116,13 @@ export const SurveyClientWrapper = ({
   pinAuthToken,
   inviteToken,
   inviteEmbeddedData,
+  continuedEmbeddedData,
   continuedResponse,
+  applyLinkAnswers = false,
   customCss,
   creativeId,
   distributionId,
+  isFinishLaterOn = false,
   rendererVersion,
 }: SurveyClientWrapperProps) => {
   const { t } = useTranslation();
@@ -128,6 +144,12 @@ export const SurveyClientWrapper = ({
   // An invite link ignores offline support (spec 5.1): the offline store is per survey and browser, so two
   // invites would share it, and its queue would keep the token where scripts can read it.
   const offlineSupport = !inviteToken && searchParams.get("offlineSupport") === "true";
+  // Finish later is for a distribution's own link (ADR 0124): an invite and a single-use link continue without
+  // it, and offline support keeps its own copy in the browser.
+  const requestContinueKey =
+    Boolean(distributionId) &&
+    !inviteToken &&
+    canLinkContinue({ isFinishLaterOn, isPreview, singleUseId, offlineSupport });
   const userId = canReadUserIdFromUrl ? getUserIdFromSearchParams(searchParams) : undefined;
   const elements = useMemo(() => getElementsFromBlocks(survey.blocks), [survey.blocks]);
 
@@ -157,7 +179,16 @@ export const SurveyClientWrapper = ({
     return isValid;
   }, [welcomeCardEnabled, startAtElementId, startAt]);
 
-  const prefillValue = getPrefillValue(survey, searchParams, languageCode);
+  // Choice answers are stored as labels, so a new click's answers take the language the survey continues in.
+  const prefillLanguage = continuedResponse
+    ? getContinuedLanguage(survey.languages, continuedResponse.language, languageCode)
+    : languageCode;
+  const prefillValue = getPrefillValue(survey, searchParams, prefillLanguage);
+  // As the page opened: Restart takes them out of the URL, and the next response still counts them as seen, for
+  // an embed that loads with the original link again.
+  const [linkAnswers] = useState(() =>
+    skipPrefilled && requestContinueKey ? getLinkAnswers(survey, searchParams) : undefined
+  );
   const [autoFocus, setAutoFocus] = useState(false);
 
   // Enable autofocus only when not in iframe
@@ -199,6 +230,15 @@ export const SurveyClientWrapper = ({
     }
     return null;
   }, [survey.isVerifyEmailEnabled, verifiedEmail]);
+
+  const finishLater = useFinishLater({
+    distributionId,
+    inviteToken,
+    requestContinueKey,
+    continuedResponse,
+    hiddenFieldsRecord: { ...hiddenFieldsRecord, ...getVerifiedEmail },
+    onRestarted: () => removeParamsFromUrl(globalThis.window, getFirstOpeningParams(survey, searchParams)),
+  });
 
   // Position label for the card the respondent is on, reported by the survey renderer and already
   // localized in the survey's active language (see SurveyBaseProps.onPageChange).
@@ -327,6 +367,9 @@ export const SurveyClientWrapper = ({
           customCss={customCss}
           creativeId={creativeId}
           distributionId={distributionId}
+          requestContinueKey={requestContinueKey}
+          linkAnswers={linkAnswers}
+          applyLinkAnswers={applyLinkAnswers}
           rendererVersion={rendererVersion}
           languageCode={previewRun.count > 0 ? previewRun.languageCode : languageCode}
           onLanguageChange={setCurrentLanguageCode}
@@ -341,7 +384,7 @@ export const SurveyClientWrapper = ({
           startAtQuestionId={startAt && isStartAtValid ? (startAtElementId ?? startAt) : undefined}
           fullSizeCards={isEmbed}
           hiddenFieldsRecord={{
-            ...hiddenFieldsRecord,
+            ...(continuedEmbeddedData ?? hiddenFieldsRecord),
             ...getVerifiedEmail,
             ...inviteEmbeddedData,
           }}
@@ -350,6 +393,7 @@ export const SurveyClientWrapper = ({
           pinAuthToken={pinAuthToken}
           inviteToken={inviteToken}
           continuedResponse={continuedResponse}
+          {...finishLater}
           getSetIsResponseSendingFinished={(_f: (value: boolean) => void) => {}}
           contactId={contactId}
           userId={userId}

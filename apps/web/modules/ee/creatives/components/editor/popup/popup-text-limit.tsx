@@ -17,7 +17,7 @@ export const PopupTextLimit = ({
   id,
   length,
   max,
-}: Readonly<{ id: string; length: number; max: number }>) => {
+}: Readonly<{ id?: string; length: number; max: number }>) => {
   const { t } = useTranslation();
   if (!showsPopupTextLimit(length, max)) return null;
   const isAtLimit = length >= max;

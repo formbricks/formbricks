@@ -3748,6 +3748,9 @@ paths:
                         recaptcha:
                           enabled: false
                           threshold: 0.1
+                        finishLater:
+                          enabled: true
+                          duration: 1w
                         shareCard: {}
                         slug: null
                         stats:
@@ -3918,6 +3921,9 @@ paths:
                       hasPin: false
                       isVerifyEmailEnabled: false
                       recaptcha: null
+                      finishLater:
+                        enabled: true
+                        duration: 1w
                       shareCard: {}
                       slug: null
                       stats:
@@ -10866,6 +10872,11 @@ paths:
       responses:
         '200':
           description: The workspace
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
           content:
             application/json:
               schema:
@@ -10924,6 +10935,11 @@ paths:
       responses:
         '200':
           description: The workspace
+          headers:
+            X-Request-Id:
+              $ref: '#/components/headers/V3RequestId'
+            Cache-Control:
+              $ref: '#/components/headers/V3PrivateNoStore'
           content:
             application/json:
               schema:
@@ -18574,6 +18590,24 @@ components:
               - $ref: '#/components/schemas/SurveyShowCondition'
               - $ref: '#/components/schemas/SurveyShowConditionGroup'
       additionalProperties: false
+    FinishLater:
+      type: object
+      description: '"Allow respondents to finish later": a respondent who leaves an unfinished survey can continue it in the same browser or app. Each distribution of a link survey has its own, and an app survey has one in its `distribution` object. Survey invites can always be continued until they expire, whatever this says.'
+      required:
+        - enabled
+        - duration
+      properties:
+        enabled:
+          type: boolean
+        duration:
+          type: string
+          enum:
+            - browserClose
+            - 24h
+            - 1w
+            - 1m
+          description: 'How long a response stays in progress, counted from the respondent''s last answer: 24 hours, 1 week, 1 month, or until the browser closes (24 hours at the latest). In mobile apps, `browserClose` means off.'
+      additionalProperties: false
     SurveyTrigger:
       type: object
       description: |
@@ -18657,6 +18691,13 @@ components:
           default: null
           description: |
             Conditions on the page, the visit and the device, checked in the visitor's browser when a trigger fires and again when `delay` ends. The survey shows only if they hold. `null` (or an empty group) means no conditions. Available on every plan. At most 20 conditions, one nested group, 200 entries per list and 10 KB in total. Mobile SDKs ignore them.
+        finishLater:
+          anyOf:
+            - $ref: '#/components/schemas/FinishLater'
+            - type: 'null'
+          default: null
+          description: |
+            Whether a website visitor or app user can continue an unfinished survey. `null` means off, which is how every survey starts. While a response is in progress, the survey can show again despite `displayOption` and `recontactDays`. On websites it needs the new website script. In mobile apps, `browserClose` counts as off.
         triggers:
           type: array
           default: []
@@ -20850,6 +20891,7 @@ components:
         - hasPin
         - isVerifyEmailEnabled
         - recaptcha
+        - finishLater
         - shareCard
         - slug
         - stats
@@ -20887,6 +20929,11 @@ components:
           anyOf:
             - $ref: '#/components/schemas/DistributionRecaptcha'
             - type: 'null'
+        finishLater:
+          anyOf:
+            - $ref: '#/components/schemas/FinishLater'
+            - type: 'null'
+          description: Null, as on distributions from before the setting, means off.
         shareCard:
           $ref: '#/components/schemas/DistributionShareCard'
         slug:
@@ -20921,7 +20968,7 @@ components:
     CreateDistributionRequest:
       type: object
       description: |
-        A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, the survey's own share card, no pretty URL.
+        A new distribution of a link survey. It starts as a `draft`: its link shows the survey as not open yet until it is published. Settings left out take their defaults: anyone may answer, no PIN, no email verification, no reCAPTCHA, respondents can finish later for one week, the survey's own share card, no pretty URL.
       required:
         - name
         - type
@@ -20947,6 +20994,11 @@ components:
           anyOf:
             - $ref: '#/components/schemas/DistributionRecaptcha'
             - type: 'null'
+        finishLater:
+          anyOf:
+            - $ref: '#/components/schemas/FinishLater'
+            - type: 'null'
+          description: On for one week when left out; `null` switches it off.
         shareCard:
           $ref: '#/components/schemas/DistributionShareCard'
         slug:
@@ -20979,6 +21031,11 @@ components:
           anyOf:
             - $ref: '#/components/schemas/DistributionRecaptcha'
             - type: 'null'
+        finishLater:
+          anyOf:
+            - $ref: '#/components/schemas/FinishLater'
+            - type: 'null'
+          description: '`null` switches it off.'
         shareCard:
           $ref: '#/components/schemas/DistributionShareCard'
         slug:

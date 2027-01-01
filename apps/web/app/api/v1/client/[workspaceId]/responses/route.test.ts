@@ -4,7 +4,7 @@ import {
   postRawBody,
   responseId,
   surveyId,
-  workspaceId,
+  workspace,
 } from "./__mocks__/route-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { MAX_INGESTED_VALUE_BYTES } from "@formbricks/types/embedded-data-ingest";
@@ -32,7 +32,7 @@ describe("POST /api/v1/client/[workspaceId]/responses — Embedded Data ingest c
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
+    mocks.resolveClientWorkspace.mockResolvedValue(workspace);
     mocks.getSurvey.mockResolvedValue(getSurveyWithFields([]));
     mocks.verifyLinkSurveyPinToken.mockReturnValue(true);
     mocks.enforceVerifiedEmailGate.mockReturnValue(null);
@@ -122,9 +122,8 @@ describe("POST /api/v1/client/[workspaceId]/responses — duplicate submissions 
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
-    mocks.getOrganizationIdFromWorkspaceId.mockResolvedValue("org_1");
-    mocks.getIsContactsEnabled.mockResolvedValue(true);
+    mocks.resolveClientWorkspace.mockResolvedValue(workspace);
+    mocks.resolveFeatureAccess.mockReturnValue("on");
     mocks.getSurvey.mockResolvedValue({ ...getSurveyWithFields([]), type: "link" });
     mocks.verifyLinkSurveyPinToken.mockReturnValue(true);
     mocks.enforceVerifiedEmailGate.mockReturnValue(null);
@@ -134,7 +133,6 @@ describe("POST /api/v1/client/[workspaceId]/responses — duplicate submissions 
     mocks.validateResponseData.mockReturnValue(null);
     mocks.createQuotaFullObject.mockReturnValue({ quotaFull: false });
     mocks.getContactByUserId.mockResolvedValue({ id: contactId, attributes: { userId: "customer-1" } });
-    mocks.getWorkspaceContactDirectory.mockResolvedValue({ id: "directory-1", matchingKey: "email" });
     mocks.createResponseWithQuotaEvaluation.mockResolvedValue({
       id: responseId,
       surveyId,
@@ -180,7 +178,7 @@ describe("POST /api/v1/client/[workspaceId]/responses — duplicate submissions 
 
   // Decision 13: a userId names a contact, and a workspace with no contact directory has none.
   test("refuses a userId for a workspace with no contact directory before reading or writing", async () => {
-    mocks.getWorkspaceContactDirectory.mockResolvedValue(null);
+    mocks.resolveClientWorkspace.mockResolvedValue({ ...workspace, contactDirectoryId: null });
 
     const result = await postRawBody({ q1: 5 }, { userId: "customer-1", finished: true });
 
@@ -189,18 +187,16 @@ describe("POST /api/v1/client/[workspaceId]/responses — duplicate submissions 
       code: "forbidden",
       message: CONTACT_DIRECTORY_MISSING_MESSAGE,
     });
-    expect(mocks.getWorkspaceContactDirectory).toHaveBeenCalledWith(workspaceId);
     expect(mocks.getContactByUserId).not.toHaveBeenCalled();
     expect(mocks.createResponseWithQuotaEvaluation).not.toHaveBeenCalled();
   });
 
   test("does not need a contact directory for a submission without a userId", async () => {
-    mocks.getWorkspaceContactDirectory.mockResolvedValue(null);
+    mocks.resolveClientWorkspace.mockResolvedValue({ ...workspace, contactDirectoryId: null });
 
     const result = await postRawBody({ q1: 5 }, { finished: true });
 
     expect(result.response.status).toBe(200);
-    expect(mocks.getWorkspaceContactDirectory).not.toHaveBeenCalled();
     expect(mocks.createResponseWithQuotaEvaluation).toHaveBeenCalledTimes(1);
   });
 

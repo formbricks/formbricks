@@ -1,5 +1,5 @@
 import { Result, err, ok } from "@formbricks/types/error-handlers";
-import { ApiErrorResponse } from "@formbricks/types/errors";
+import type { TSurveyResponseSave } from "@formbricks/types/formbricks-surveys";
 import { TQuotaFullResponse } from "@formbricks/types/quota";
 import { TResponseUpdate } from "@formbricks/types/responses";
 import { TResponseErrorCodesEnum } from "@/types/response-error-codes";
@@ -24,7 +24,6 @@ import {
 import {
   type QueueConfig,
   type ReplayEntry,
-  delay,
   getProcessedDbIdsPendingRemoval,
   pendingDbIdsByDisplay,
   prepareReplay,
@@ -33,11 +32,22 @@ import {
   removeProcessedQueueItemsByDbId,
   requestInProgressBySurvey,
   sendPersistedEntry,
+  setRequestInProgress,
   shareLinkResponse,
   sharedFor,
   syncingBySurvey,
 } from "./response-queue-state";
+import { type SurveyApiError, delay, retryDelayMs } from "./survey-rate-limit";
 import { SurveyState } from "./survey-state";
+
+/** Includes the ordinary backoff (15 seconds). Allow extra time for server-directed waits. */
+const WAIT_UNTIL_SENT_TIMEOUT_MS = 30_000;
+
+type ReplayResult = {
+  outcome: "synced" | "skipped" | "stop";
+  accepted: boolean;
+  error?: SurveyApiError;
+};
 
 export class ResponseQueue {
   private readonly ownQueue: TResponseUpdate[] = [];
@@ -81,13 +91,11 @@ export class ResponseQueue {
   }
 
   private get isRequestInProgress(): boolean {
-    return this.config.surveyId ? (requestInProgressBySurvey.get(this.config.surveyId) ?? false) : false;
+    return Boolean(this.config.surveyId && requestInProgressBySurvey.has(this.config.surveyId));
   }
 
   private set isRequestInProgress(value: boolean) {
-    if (this.config.surveyId) {
-      requestInProgressBySurvey.set(this.config.surveyId, value);
-    }
+    if (this.config.surveyId) setRequestInProgress(this.config.surveyId, value);
   }
 
   setResponseRecaptchaToken(token?: string) {
@@ -193,6 +201,7 @@ export class ResponseQueue {
     }
     // add response to queue
     this.queue.push(responseUpdate);
+    this.config.onUnsentChange?.(true);
 
     // persist to IndexedDB if offline persistence is enabled,
     // then start processing only after the DB write completes
@@ -216,6 +225,34 @@ export class ResponseQueue {
     } else {
       this.processQueueInBackground("Failed to process queue after adding response");
     }
+  }
+
+  /**
+   * Resolves once nothing is being sent: every queued page has arrived, or sending them failed. Rejects when a
+   * request hangs, which nothing else ends.
+   */
+  async waitUntilSent(): Promise<void> {
+    const { surveyId } = this.config;
+    if (!surveyId) return;
+    let request = requestInProgressBySurvey.get(surveyId);
+    while (request) {
+      const deadline = Date.now() + WAIT_UNTIL_SENT_TIMEOUT_MS;
+      while (requestInProgressBySurvey.get(surveyId) === request) {
+        if (Date.now() >= deadline + request.retryWaitMs)
+          throw new Error("The last save got no answer in time");
+        await delay(50);
+      }
+      request = requestInProgressBySurvey.get(surveyId);
+    }
+  }
+
+  /** Manual Retry also reaches a restored answer that only exists in IndexedDB. */
+  async retry(): Promise<{ success: boolean }> {
+    const pending = await this.getPendingCount();
+    if (pending > 1 || (pending === 1 && this.queue.length === 0)) {
+      return this.syncPersistedResponses(undefined, { manualRetry: true });
+    }
+    return this.processQueue();
   }
 
   async processQueue(): Promise<{ success: boolean }> {
@@ -350,7 +387,8 @@ export class ResponseQueue {
    * forward within the replay, even when multiple pages were saved before the first create succeeded.
    */
   async syncPersistedResponses(
-    onProgress?: (synced: number, total: number) => void
+    onProgress?: (synced: number, total: number) => void,
+    { manualRetry = false } = {}
   ): Promise<{ success: boolean; syncedCount: number }> {
     if (!this.config.persistOffline || !this.config.surveyId) {
       return { success: true, syncedCount: 0 };
@@ -384,12 +422,14 @@ export class ResponseQueue {
       );
       const linkStates = [this.surveyState, ...replay.map(({ state }) => state)];
       for (const page of replay) {
-        const { outcome, accepted } = await this.syncPersistedEntry(page, processedDbIds);
+        const result = await this.syncPersistedEntry(page, processedDbIds);
+        const { outcome, accepted } = result;
         if (accepted) shareLinkResponse(page.state, linkStates);
         finishedLiveResponse ||=
           accepted && page.state === this.surveyState && page.entry.responseUpdate.finished;
-        if (outcome === "stop") {
+        if (this.shouldStopReplay(result, page, manualRetry)) {
           removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
+          this.reportReplayFailure(result, replay, page);
           return { success: false, syncedCount };
         }
         if (outcome === "synced") {
@@ -399,6 +439,7 @@ export class ResponseQueue {
       }
 
       removeProcessedQueueItemsByDbId(this.queue, this.pendingDbIds, processedDbIds);
+      this.reportIfAllSent();
     } catch (error) {
       this.logOfflinePersistenceError("Failed to sync persisted responses from IndexedDB", error);
       return { success: false, syncedCount };
@@ -415,6 +456,23 @@ export class ResponseQueue {
     return { success: true, syncedCount };
   }
 
+  private shouldStopReplay({ outcome }: ReplayResult, page: ReplayEntry, manualRetry: boolean) {
+    // Dropping a stale page is normal during background sync. A rejected manual Retry must stay visible.
+    return outcome === "stop" || (manualRetry && outcome === "skipped" && page.state === this.surveyState);
+  }
+
+  private reportReplayFailure({ error, outcome }: ReplayResult, replay: ReplayEntry[], page: ReplayEntry) {
+    if (outcome === "stop" && (error?.status === 429 || error?.retriedAfterRateLimit)) {
+      // An older display can block this one's answers. Only offer Retry for an unsent live answer.
+      const start = replay.indexOf(page);
+      const live = replay.find((item, index) => index >= start && item.state === this.surveyState);
+      const update = live?.entry.responseUpdate ?? this.queue[0];
+      if (update) this.config.onResponseSendingFailed?.(update, TResponseErrorCodesEnum.ResponseSendingError);
+    } else if (outcome === "skipped" && error) {
+      this.config.onResponseSendingFailed?.(page.entry.responseUpdate, getTerminalClientErrorCode(error));
+    }
+  }
+
   /**
    * Syncs one persisted entry and removes it from IndexedDB: "synced" when sent, "skipped" when the
    * server rejected it for good (a permanent 4xx such as 400 "already finished" or 409 stale, which
@@ -425,7 +483,7 @@ export class ResponseQueue {
   private async syncPersistedEntry(
     { entry, state, nextPageId, ownerUnproven }: ReplayEntry,
     processedDbIds: Set<number>
-  ): Promise<{ outcome: "synced" | "skipped" | "stop"; accepted: boolean }> {
+  ): Promise<ReplayResult> {
     const acknowledgeFinished = !ownerUnproven;
     const result = await sendPersistedEntry(this, entry, state, acknowledgeFinished);
     if (result.ok && acknowledgeFinished && entry.responseUpdate.finished && state === this.surveyState) {
@@ -433,7 +491,9 @@ export class ResponseQueue {
     }
 
     const isTerminal = !result.ok && Boolean(result.error) && isTerminalClientError(result.error);
-    if (!result.ok && (entry.id === undefined || !isTerminal)) return { outcome: "stop", accepted: false };
+    if (!result.ok && (entry.id === undefined || !isTerminal)) {
+      return { outcome: "stop", accepted: false, error: result.error };
+    }
     if (entry.id === undefined) return { outcome: "synced", accepted: true };
 
     // A different tab may have finished this response. The survey can already have
@@ -458,7 +518,26 @@ export class ResponseQueue {
     );
     processedDbIds.add(entry.id);
     if (!removed) return { outcome: "stop", accepted: result.ok };
-    return { outcome: result.ok ? "synced" : "skipped", accepted: result.ok };
+    return result.ok
+      ? { outcome: "synced", accepted: true }
+      : { outcome: "skipped", accepted: false, error: result.error };
+  }
+
+  private async waitForRetry(
+    error: SurveyApiError,
+    attempt: number,
+    waitedMs: number
+  ): Promise<number | null> {
+    const waitMs = retryDelayMs(error, attempt, waitedMs);
+    if (waitMs === null) return null;
+    const totalMs = waitedMs + waitMs;
+    if (error.retryAfterMs !== undefined) {
+      if (attempt + 1 === this.config.retryAttempts) return null;
+      const request = this.config.surveyId && requestInProgressBySurvey.get(this.config.surveyId);
+      if (request) request.retryWaitMs = totalMs;
+    }
+    await delay(waitMs);
+    return totalMs;
   }
 
   private async sendResponseWithRetry(responseUpdate: TResponseUpdate): Promise<{
@@ -469,6 +548,7 @@ export class ResponseQueue {
     errorCode?: TResponseErrorCodesEnum;
   }> {
     let attempts = 0;
+    let waitedMs = 0;
     let quotaFullResponse: TQuotaFullResponse | null = null;
 
     while (attempts < this.config.retryAttempts) {
@@ -519,9 +599,9 @@ export class ResponseQueue {
         queueLength: this.queue.length,
       });
 
-      // Exponential backoff: 1s, 2s, 4s, 8s
-      const backoffMs = 1000 * Math.pow(2, attempts);
-      await delay(backoffMs);
+      const totalMs = await this.waitForRetry(res.error, attempts, waitedMs);
+      if (totalMs === null) return { success: false };
+      waitedMs = totalMs;
       attempts++;
     }
 
@@ -541,6 +621,7 @@ export class ResponseQueue {
     }
 
     this.isRequestInProgress = false;
+    this.reportIfAllSent();
 
     if (quotaFullResponse) {
       // A full endSurvey quota finishes the response on the server, whatever this page sent.
@@ -549,6 +630,10 @@ export class ResponseQueue {
     }
 
     this.processQueueInBackground("Failed to process next queued response");
+  }
+
+  private reportIfAllSent() {
+    if (this.queue.length === 0) this.config.onUnsentChange?.(false);
   }
 
   private acknowledgeFinishedResponse() {
@@ -578,13 +663,16 @@ export class ResponseQueue {
     responseUpdate: TResponseUpdate,
     state = this.surveyState,
     { acknowledgeFinished = true }: { acknowledgeFinished?: boolean } = {}
-  ): Promise<Result<boolean | TQuotaFullResponse, ApiErrorResponse>> {
+  ): Promise<Result<boolean | TQuotaFullResponse, SurveyApiError>> {
     try {
       let response;
-      if (state.responseId !== null) {
+      let { responseId } = state;
+      let continueKey: string | undefined;
+      let { finished } = responseUpdate;
+      if (responseId !== null) {
         response = await this.api.updateResponse({
           ...responseUpdate,
-          responseId: state.responseId,
+          responseId,
           // eslint-disable-next-line typescript/prefer-nullish-coalescing -- an empty value is sent as null
           pinAuthToken: state.pinAuthToken || null,
           inviteToken: state.inviteToken ?? undefined,
@@ -610,6 +698,8 @@ export class ResponseQueue {
           pinAuthToken: state.pinAuthToken || null,
           inviteToken: state.inviteToken ?? undefined,
           distributionId: state.distributionId ?? undefined,
+          requestContinueKey: state.requestContinueKey || undefined,
+          continueSecret: state.continueSecret,
           recaptchaToken: this.responseRecaptchaToken ?? undefined,
         });
 
@@ -617,7 +707,11 @@ export class ResponseQueue {
           return err(response.error);
         }
 
-        state.updateResponseId(response.data.id);
+        // A bootstrap create sends the accumulated `finished`, which can be true while this update's is false.
+        finished = createPayload.finished;
+        continueKey = response.data.continueKey;
+        responseId = response.data.id;
+        state.updateResponseId(responseId);
         // A response created for a page whose owner is unproven stays unproven for every later save.
         state.responseOwnerUnproven = !acknowledgeFinished;
         state.disableBootstrapResponseCreate();
@@ -627,11 +721,11 @@ export class ResponseQueue {
             displayId: state.displayId,
           });
           this.config.setSurveyState?.(state);
-          // A bootstrap create sends the accumulated `finished`, which can be true while this
-          // update's own flag is false: the server has then accepted the finished write.
-          if (acknowledgeFinished && createPayload.finished) this.acknowledgeFinishedResponse();
+          if (acknowledgeFinished && finished) this.acknowledgeFinishedResponse();
         }
       }
+
+      this.reportSave(state, { responseId, finished, continueKey }, response.data);
 
       // Check for quota-full response
       if (response.ok && response.data.quotaFull) {
@@ -654,6 +748,25 @@ export class ResponseQueue {
     }
   }
 
+  /** Tells the host a save of the live response was stored. Its own failure never makes the save look failed. */
+  private reportSave(
+    state: SurveyState,
+    { responseId, finished, continueKey }: TSurveyResponseSave,
+    saved: { quotaFull: false } | { quotaFull: true; quota: { action: TQuotaFullResponse["action"] } }
+  ): void {
+    if (state !== this.surveyState) return;
+    const isEndedByQuota = saved.quotaFull && saved.quota.action === "endSurvey";
+    try {
+      this.config.onResponseSaved?.({
+        responseId,
+        ...(continueKey && { continueKey }),
+        finished: finished || isEndedByQuota,
+      });
+    } catch (error) {
+      console.error("Formbricks: onResponseSaved handler threw", error);
+    }
+  }
+
   // update surveyState
   updateSurveyState(surveyState: SurveyState) {
     this.surveyState = surveyState;
@@ -665,4 +778,5 @@ export class ResponseQueue {
   }
 }
 
-export { delay, _syncLocks } from "./response-queue-state";
+export { delay } from "./survey-rate-limit";
+export { _syncLocks } from "./response-queue-state";

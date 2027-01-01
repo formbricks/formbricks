@@ -7,7 +7,7 @@ import { FORMBRICKS_EVENTS, emitFormbricksEvent } from "@/lib/common/events";
 import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
-import { filterSurveys, shouldDisplayBasedOnPercentage } from "@/lib/common/utils";
+import { filterSurveys, isSampled } from "@/lib/common/utils";
 import { chooseSurveyLanguage } from "@/lib/survey/language";
 import {
   closeOpenShows,
@@ -71,7 +71,8 @@ export const triggerSurvey = async (
   const logger = Logger.getInstance();
 
   // ENG-7620 #6: one survey at a time. While one is open or waiting out its delay, a new match is
-  // ignored and logged, before any other check spends a roll on it.
+  // ignored and logged, before any other check spends a roll on it. `letThroughId`
+  // (`finish-later.ts`) relies on it: it remembers one trigger.
   if (isSurveyRunning) {
     logger.debug("A survey is already running. Skipping.");
     emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "anotherSurveyOpen" });
@@ -82,8 +83,8 @@ export const triggerSurvey = async (
   // before `renderWidget` takes `isSurveyRunning`, so a survey that fails here never blocks the next one.
   if (!passesShowConditions(survey, action, "trigger")) return;
 
-  // ENG-7620 #2: `null` means no check, and a 0 never shows. The old JS Core treated 0 as "no check".
-  if (survey.displayPercentage !== null && !shouldDisplayBasedOnPercentage(survey.displayPercentage)) {
+  // An unfinished survey was already sampled when it first showed.
+  if (getExtensions().getUnfinishedState?.(survey.id) !== "unfinished" && !isSampled(survey)) {
     logger.debug(`Survey display of "${survey.id}" skipped based on displayPercentage.`);
     emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "notSampled" });
     return;
@@ -233,7 +234,10 @@ export const receiveSurveyEnd = (message: {
   openShows.delete(message.id);
   // A failed show never reached the respondent, so nothing can finish on it. A finished one is kept too:
   // its display can still return late, since the renderer doesn't wait for it before the response.
-  if (message.type === "survey.closed") rememberClosedShow(message.id, show);
+  if (message.type === "survey.closed") {
+    rememberClosedShow(message.id, show);
+    getExtensions().onSurveyClosed?.(show.surveyId);
+  }
   if (message.type === "survey.failed") {
     Logger.getInstance().warn(
       `Survey "${show.surveyId}" could not be shown: ${typeof message.reason === "string" ? message.reason : "unknown reason"}`

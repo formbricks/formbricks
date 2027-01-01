@@ -11,6 +11,7 @@ import { forOldSdk, readSdkClient } from "@/app/api/v1/client/[workspaceId]/envi
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 
 export const OPTIONS = (): Response => {
   return responses.successResponse(
@@ -42,7 +43,7 @@ export const GET = withV1ApiWrapper({
         logger.warn(
           {
             workspaceId: params.workspaceId,
-            url: req.url,
+            url: sanitizeUrlForLogging(req.url),
             validationError: cuidValidation.error.issues[0]?.message,
           },
           "Invalid CUID format detected"
@@ -66,7 +67,7 @@ export const GET = withV1ApiWrapper({
       // Guard against unexpected empty state before destructuring.
       if (!workspace?.data) {
         logger.error(
-          { workspaceId, url: req.url },
+          { workspaceId, url: sanitizeUrlForLogging(req.url) },
           "getWorkspaceState returned unexpected null/empty payload"
         );
         return {
@@ -115,7 +116,7 @@ export const GET = withV1ApiWrapper({
       logger.error(
         {
           error: loggableError(err),
-          url: req.url,
+          url: sanitizeUrlForLogging(req.url),
           workspaceId: params.workspaceId,
         },
         "Error in GET /api/v1/client/[workspaceId]/environment"

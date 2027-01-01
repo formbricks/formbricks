@@ -12,7 +12,7 @@ import { APP_URL, type TUserState, type TWorkspaceState, WORKSPACE_ID, createFak
 export type TEventHandler<E extends keyof TFormbricksEventPayloads> = (
   payload: TFormbricksEventPayloads[E]
 ) => void;
-type TFakeRenderer = ReturnType<typeof createFakeRenderer>;
+export type TFakeRenderer = ReturnType<typeof createFakeRenderer>;
 
 /** Stands in for `/js/surveys.umd.cjs` once loaded: it mounts the container like the real one. */
 export const createFakeRenderer = () => ({
@@ -35,6 +35,13 @@ export const lastRender = (renderer: TFakeRenderer) => {
     onDisplayCreated: () => void;
     onResponseCreated: (responseId?: string) => void;
     onFinished: (responseId?: string) => void;
+    onResponseSaved: (save: {
+      responseId: string;
+      continueKey?: string;
+      finished: boolean;
+    }) => Promise<boolean>;
+    onClosing: () => void;
+    onRestart?: () => Promise<{ hiddenFieldsRecord?: Record<string, unknown> }>;
     onClose: () => void;
   };
 };
@@ -69,6 +76,8 @@ export const resetPage = (): void => {
   vi.unstubAllGlobals();
   localStorage.clear();
   sessionStorage.clear();
+  for (const cookie of document.cookie.split("; "))
+    document.cookie = `${cookie.split("=")[0]}=; Max-Age=0; Path=/`;
   document.head.replaceChildren();
   document.body.replaceChildren();
   delete window.formbricksSurveys;
@@ -82,13 +91,17 @@ export const openPage = async ({
   user,
   saved = null,
   hasTargetingList = false,
+  continuation,
+  restartStatus,
 }: {
   workspace: TWorkspaceState;
   user?: TUserState;
   saved?: string | null;
   hasTargetingList?: boolean;
+  continuation?: Record<string, unknown>;
+  restartStatus?: number;
 }) => {
-  const server = createFakeServer({ workspace, user, hasTargetingList });
+  const server = createFakeServer({ workspace, user, hasTargetingList, continuation, restartStatus });
   vi.stubGlobal("fetch", vi.fn<typeof server.fetch>(server.fetch));
   if (saved !== null) localStorage.setItem("formbricks-js", saved);
 

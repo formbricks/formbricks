@@ -30,6 +30,8 @@ const settingDescriptions = {
   pin: "A four-digit PIN the link asks for, or null for none. Never returned: reads say hasPin.",
   isVerifyEmailEnabled: "Ask for an email address and send a verification link before the survey.",
   recaptcha: "reCAPTCHA spam protection on the link, or null. Turning it on needs spam protection.",
+  finishLater:
+    "Whether respondents can leave and continue in the same browser, and how long after their last answer: browserClose (24 hours at the latest), 24h, 1w or 1m. Null is off; a new distribution starts on with 1w. Invites can always be continued.",
   shareCard:
     "The link preview: title and description keyed by the survey's language codes (the default language required), and an ogImage URL. Replaces the stored card as a whole.",
   slug: "A pretty URL for a link distribution, unique on the instance. Self-hosted instances only.",
@@ -88,6 +90,7 @@ export const ZMcpCreateSurveyDistributionInput = zCreateDistributionRequest
       settingDescriptions.isVerifyEmailEnabled
     ),
     recaptcha: zCreateDistributionRequest.shape.recaptcha.describe(settingDescriptions.recaptcha),
+    finishLater: zCreateDistributionRequest.shape.finishLater.describe(settingDescriptions.finishLater),
     shareCard: zCreateDistributionRequest.shape.shareCard.describe(settingDescriptions.shareCard),
     slug: zCreateDistributionRequest.shape.slug.describe(settingDescriptions.slug),
   })
@@ -106,6 +109,7 @@ export const ZMcpUpdateSurveyDistributionInput = zPatchDistributionRequest
       settingDescriptions.isVerifyEmailEnabled
     ),
     recaptcha: zPatchDistributionRequest.shape.recaptcha.describe(settingDescriptions.recaptcha),
+    finishLater: zPatchDistributionRequest.shape.finishLater.describe(settingDescriptions.finishLater),
     shareCard: zPatchDistributionRequest.shape.shareCard.describe(settingDescriptions.shareCard),
     slug: zPatchDistributionRequest.shape.slug.describe(settingDescriptions.slug),
   })

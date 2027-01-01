@@ -1,4 +1,4 @@
-import type { TSurveyProps } from "@formbricks/sdk-core/web";
+import type { TSurveyProps, TWebToCore, TWebToShell } from "@formbricks/sdk-core/web";
 import { log } from "@/lib/logger";
 import { executeRecaptcha, loadRecaptchaScript } from "@/lib/recaptcha";
 import { loadRenderer, removeSurveyFromPage, setRendererAppearance } from "@/lib/renderer";
@@ -10,7 +10,32 @@ import { loadRenderer, removeSurveyFromPage, setRendererAppearance } from "@/lib
 export type TSurveyAnswer =
   | { type: "survey.displayCreated" | "survey.closed"; id: string }
   | { type: "survey.responseCreated" | "survey.finished"; id: string; responseId?: string }
-  | { type: "survey.failed"; id: string; reason: string };
+  | { type: "survey.failed"; id: string; reason: string }
+  | Extract<
+      TWebToCore,
+      { type: "survey.continued" | "survey.closing" | "survey.responseSaved" | "survey.restart" }
+    >;
+
+type TSavedMessage = Extract<TWebToCore, { type: "survey.responseSaved" }>;
+type TRestartedMessage = Extract<TWebToShell, { type: "survey.restarted" }>;
+
+/** The renderer's saves waiting for SDK Core's `survey.keyKept`, by show. SDK Core answers them in order. */
+const waitingSaves = new Map<string, ((isKept: boolean) => void)[]>();
+
+/** `survey.keyKept`: tells the renderer whether this browser can continue the response later. */
+export const settleKeyKept = (id: string, isKept: boolean): void => {
+  const waiting = waitingSaves.get(id);
+  waiting?.shift()?.(isKept);
+  if (!waiting?.length) waitingSaves.delete(id);
+};
+
+/** The renderer's Restart waiting for SDK Core's `survey.restarted`, by show. */
+const waitingRestarts = new Map<string, (message: TRestartedMessage) => void>();
+
+export const settleRestart = (message: TRestartedMessage): void => {
+  waitingRestarts.get(message.id)?.(message);
+  waitingRestarts.delete(message.id);
+};
 
 /**
  * The survey renderer, with reCAPTCHA first for a spam-protected survey: without it no response could be
@@ -40,6 +65,26 @@ export const getSurveyAnswerCallbacks = (
   onFinished: (responseId?: string) => {
     answer({ type: "survey.finished", id, responseId });
   },
+  onResponseSaved: (save: Omit<TSavedMessage, "type" | "id">) =>
+    new Promise<boolean>((resolve) => {
+      waitingSaves.set(id, [...(waitingSaves.get(id) ?? []), resolve]);
+      answer({ type: "survey.responseSaved", id, ...save });
+    }),
+  onClosing: () => {
+    answer({ type: "survey.closing", id });
+  },
+  // Only a survey with Finish later on asks for a key, and one that continues a response has it stored.
+  ...(props.requestContinueKey === true && {
+    isProgressSaved: Boolean(props.continuedResponse),
+    onRestart: () =>
+      new Promise<Pick<TRestartedMessage, "hiddenFieldsRecord">>((resolve, reject) => {
+        waitingRestarts.set(id, ({ isRestarted, hiddenFieldsRecord }) => {
+          if (isRestarted) resolve({ hiddenFieldsRecord });
+          else reject(new Error("the response could not be ended"));
+        });
+        answer({ type: "survey.restart", id });
+      }),
+  }),
   getSetIsResponseSendingFinished: () => undefined,
   getRecaptchaToken: () => executeRecaptcha(props.recaptchaSiteKey),
 });
@@ -115,6 +160,7 @@ export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) =>
           end(id, { type: "survey.closed", id });
         },
       });
+      if (props.continuedResponse) answer({ type: "survey.continued", id });
     } catch (error) {
       log("error", `The Formbricks survey renderer failed: ${String(error)}`);
       removeSurveyFromPage();

@@ -26,6 +26,7 @@ const selectLinkEntryDistribution = {
   pin: true,
   isVerifyEmailEnabled: true,
   recaptcha: true,
+  finishLater: true,
   metadata: true,
   slug: true,
 } satisfies Prisma.DistributionSelect;

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ZId } from "@formbricks/types/common";
 import { ZResponseFilterCriteriaBody } from "@/app/api/internal/lib/response-filter-criteria";
+import { IN_PROGRESS_CHECK_MAX_RESPONSES } from "@/modules/finish-later/lib/limits";
 
 /**
  * Most responses one query may ask for. The Responses page asks for 25 at a time; this is the public
@@ -31,4 +32,9 @@ export const ZSurveyResponsesQueryBody = z
 /** `POST /api/internal/surveys/{surveyId}/responses/counts` body: how many of its responses match. */
 export const ZSurveyResponseCountBody = z
   .object({ filterCriteria: ZResponseFilterCriteriaBody.optional() })
+  .strict();
+
+/** `POST /api/internal/surveys/{surveyId}/responses/in-progress-checks` body: the responses to check. */
+export const ZSurveyResponsesInProgressCheckBody = z
+  .object({ responseIds: z.array(ZId).min(1).max(IN_PROGRESS_CHECK_MAX_RESPONSES) })
   .strict();

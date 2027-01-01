@@ -26,6 +26,11 @@ const event = (overrides: Partial<TDebugSurveyEvent>): TDebugSurveyEvent => ({
 describe("debug panel text", () => {
   test.each([
     [event({ outcome: "shown" }), "Shown"],
+    [event({ outcome: "shown", isUnfinished: true }), "Shown again: this visitor has not finished it"],
+    [
+      event({ outcome: "excluded", exclusion: "closedUnfinished" }),
+      "Not shown: the visitor closed it before finishing it, in this visit",
+    ],
     [
       event({ outcome: "excluded", exclusion: "cooldown" }),
       "Not shown: inside the cooldown period after the last survey",

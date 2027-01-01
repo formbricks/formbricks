@@ -116,8 +116,9 @@ export async function buildV3AppSurveyPatchWrites(params: {
     : await getActionClasses(currentSurvey.workspaceId);
   const resolvedTriggers = resolveV3SurveyTriggers(distribution.triggers, actionClasses);
 
-  const { showConditions, ...scalars } = v3DistributionToScalars(distribution);
-  Object.assign(data, scalars);
+  const { showConditions, finishLater, ...scalars } = v3DistributionToScalars(distribution);
+  // A nullable JSON column takes `Prisma.DbNull`, not `null`.
+  Object.assign(data, scalars, { finishLater: finishLater ?? Prisma.DbNull });
   // The stored conditions were read without a draft's unfinished rows. A patch that does not send
   // `distribution` keeps them while the survey stays a draft. One that sends it, or that takes the
   // survey live, writes what was validated: a live survey must not keep a row that can never pass.

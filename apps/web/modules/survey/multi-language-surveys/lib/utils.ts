@@ -1,18 +1,24 @@
 import { type TFunction } from "i18next";
+import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { TSurvey, TSurveyLanguage } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import {
   type TSurveyText,
   type TSurveyTextOwner,
+  type TSurveyTextProperty,
+  type TSurveyTextSubField,
   getSurveyTextFieldLabel,
   hasDefaultText,
+  isRichTextProperty,
   walkSurveyTexts,
 } from "@/modules/survey/lib/survey-texts";
+import { isBlankTranslation } from "@/modules/translations/lib/translation-texts";
+import { describeQuestion } from "./translations-display";
 import type { TranslatableString, TranslationProgress } from "./types";
 
 const DISPLAY_ID_WELCOME_CARD = "W";
 
-/** The short position the Manage translations modal shows: "W", "2" (a block), "2.1" (an element), "E1". */
+/** The short position the Translations dialog shows: "W", "2" (a block), "2.1" (an element), "E1". */
 const getDisplayId = (owner: TSurveyTextOwner): string => {
   switch (owner.kind) {
     case "welcomeCard":
@@ -41,11 +47,53 @@ const getOwnerId = (owner: TSurveyTextOwner): string => {
   throw new Error("Unhandled survey text owner", { cause: owner satisfies never });
 };
 
+/** What the Translations dialog puts an owner's texts under: a question's headline, a block's name. */
+const getOwnerLabel = (owner: TSurveyTextOwner, survey: TSurvey, t: TFunction): string => {
+  switch (owner.kind) {
+    case "welcomeCard":
+      return t("common.welcome_card");
+    case "block":
+      return survey.blocks[owner.blockIndex]?.name ?? "";
+    case "element":
+      return describeQuestion(owner.element, survey, t);
+    case "ending":
+      return t("common.ending_card");
+  }
+  throw new Error("Unhandled survey text owner", { cause: owner satisfies never });
+};
+
+const OPTIONAL_ELEMENT_PROPERTIES = new Set<TSurveyTextProperty>([
+  "lowerLabel",
+  "upperLabel",
+  "html",
+  "otherOptionPlaceholder",
+]);
+
 const isOtherOptionPlaceholder = (text: TSurveyText): boolean =>
   text.field.kind === "property" && text.field.property === "otherOptionPlaceholder";
 
 /**
- * The texts the Manage translations modal lists: every text of {@link walkSurveyTexts} with a default to
+ * Whether the survey schema refuses a shown language that lacks this text. The rest may stay empty: the
+ * respondent then sees the default language's. `utils.required-texts.test.ts` holds this to the schema.
+ */
+const isRequiredToSave = ({ owner, field }: TSurveyText): boolean => {
+  if (owner.kind === "block") return false;
+  if (owner.kind !== "element") return true;
+  const { element } = owner;
+  if (field.kind === "subField") {
+    // An address or contact field the question doesn't show.
+    const subFields = element as unknown as Partial<Record<TSurveyTextSubField, { show: boolean }>>;
+    return subFields[field.subField]?.show === true;
+  }
+  if (field.kind !== "property") return true;
+  if (field.property === "ctaButtonLabel") {
+    return element.type === TSurveyElementTypeEnum.CTA && element.buttonExternal;
+  }
+  return !OPTIONAL_ELEMENT_PROPERTIES.has(field.property);
+};
+
+/**
+ * The texts the Translations dialog lists: every text of {@link walkSurveyTexts} with a default to
  * translate. An "Other" placeholder is always listed, falling back to the default respondents see when
  * none is stored, so it can be translated before anyone sets one.
  */
@@ -65,9 +113,11 @@ export const extractTranslatableStrings = (survey: TSurvey, t: TFunction): Trans
       {
         path: text.path,
         displayId: getDisplayId(text.owner),
+        ownerLabel: getOwnerLabel(text.owner, survey, t),
         fieldLabel: getSurveyTextFieldLabel(text.field, t),
         value,
         isRichText: text.isRichText,
+        isRequired: isRequiredToSave(text),
         elementId: getOwnerId(text.owner),
       },
     ];
@@ -89,45 +139,40 @@ export const computeTranslationProgress = (
   return { translated, total, percentage };
 };
 
-export const getProgressColor = (percentage: number): string => {
-  if (percentage < 10) return "bg-red-500";
-  if (percentage < 25) return "bg-orange-700";
-  if (percentage <= 45) return "bg-orange-500";
-  if (percentage <= 75) return "bg-green-400";
-  return "bg-green-600";
-};
-
-export const getProgressTextColor = (percentage: number): string => {
-  if (percentage < 10) return "text-red-600";
-  if (percentage < 25) return "text-orange-700";
-  if (percentage <= 45) return "text-orange-500";
-  if (percentage <= 75) return "text-green-500";
-  return "text-green-600";
+/** Calls `visit` with every text the survey stores per language, whatever its default holds, and its field. */
+const visitTexts = (
+  node: unknown,
+  visit: (text: Record<string, unknown>, property: string) => void,
+  property = ""
+): void => {
+  if (Array.isArray(node)) {
+    node.forEach((item) => visitTexts(item, visit, property));
+  } else if (node && typeof node === "object") {
+    const record = node as Record<string, unknown>;
+    if (typeof record.default === "string") visit(record, property);
+    else Object.entries(record).forEach(([key, value]) => visitTexts(value, visit, key));
+  }
 };
 
 export const removeLanguageKeysFromSurvey = (survey: TSurvey, languageCode: string): TSurvey => {
   const clone = structuredClone(survey);
-
-  function processObject(obj: unknown) {
-    if (Array.isArray(obj)) {
-      obj.forEach(processObject);
-    } else if (obj && typeof obj === "object") {
-      const record = obj as Record<string, unknown>;
-      for (const key in record) {
-        if (Object.hasOwn(record, key)) {
-          if (key === "default" && typeof record[key] === "string") {
-            delete record[languageCode];
-            return;
-          } else {
-            processObject(record[key]);
-          }
-        }
-      }
-    }
-  }
-
-  processObject(clone);
+  visitTexts(clone, (text) => {
+    delete text[languageCode];
+  });
   return clone;
+};
+
+/**
+ * Whether `removeLanguageKeysFromSurvey` would delete anything the author wrote. The languages table
+ * lists fewer texts: not a disabled welcome card's, the link preview's, or one whose default is blank.
+ */
+export const hasTextInLanguage = (survey: TSurvey, languageCode: string): boolean => {
+  let hasText = false;
+  visitTexts(survey, (text, property) => {
+    const value = text[languageCode];
+    if (typeof value === "string" && !isBlankTranslation(value, isRichTextProperty(property))) hasText = true;
+  });
+  return hasText;
 };
 
 /**

@@ -10,11 +10,8 @@ import {
   type SurveyClientWrapperProps,
 } from "@/modules/survey/link/components/survey-client-wrapper";
 import { openSurveyInvite } from "@/modules/survey/link/lib/api-client";
-import { getSurveyInviteHiddenFields } from "@/modules/survey/link/lib/hidden-fields";
-import {
-  type TSurveyInviteOpenOutcome,
-  openSurveyInviteWithRetry,
-} from "@/modules/survey/link/lib/invite-open";
+import { getStoredHiddenFields } from "@/modules/survey/link/lib/hidden-fields";
+import { type TOpenOutcome, openWithRetry } from "@/modules/survey/link/lib/open-with-retry";
 
 interface InviteSurveyProps {
   /** The token of the page's invite link. */
@@ -49,7 +46,7 @@ interface InviteSurveyProps {
  */
 export const InviteSurvey = ({ inviteToken, ...props }: Readonly<InviteSurveyProps>) => {
   const router = useRouter();
-  const [outcome, setOutcome] = useState<TSurveyInviteOpenOutcome<TSurveyInviteOpenResource>>();
+  const [outcome, setOutcome] = useState<TOpenOutcome<TSurveyInviteOpenResource>>();
   // One open per page: a re-run of the effect (StrictMode) would only repeat a call that changes nothing.
   const requested = useRef(false);
 
@@ -58,7 +55,7 @@ export const InviteSurvey = ({ inviteToken, ...props }: Readonly<InviteSurveyPro
     requested.current = true;
     // A refusal re-renders the page, which shows what a fresh load would: the screen of a link that can't be
     // answered right now. A failed call is repeated once, then shown.
-    void openSurveyInviteWithRetry(() => openSurveyInvite({ token: inviteToken })).then((result) => {
+    void openWithRetry(() => openSurveyInvite({ token: inviteToken })).then((result) => {
       if (result.kind === "gone") router.refresh();
       else setOutcome(result);
     });
@@ -76,7 +73,7 @@ export const InviteSurvey = ({ inviteToken, ...props }: Readonly<InviteSurveyPro
       customCss={opened.customCss}
       inviteToken={inviteToken}
       distributionId={opened.distributionId}
-      inviteEmbeddedData={getSurveyInviteHiddenFields(opened.embeddedData)}
+      inviteEmbeddedData={getStoredHiddenFields(opened.embeddedData)}
       continuedResponse={opened.continuedResponse}
     />
   );

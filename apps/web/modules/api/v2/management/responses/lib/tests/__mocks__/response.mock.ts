@@ -23,6 +23,8 @@ export const responseInput = {
   distributionId: null,
   notShown: null,
   outcome: null,
+  lastAnsweredAt: null,
+  continueKeyHash: null,
 } satisfies Omit<Response, "id">;
 
 export const responseInputNotFinished = {
@@ -46,6 +48,8 @@ export const responseInputNotFinished = {
   distributionId: null,
   notShown: null,
   outcome: null,
+  lastAnsweredAt: null,
+  continueKeyHash: null,
 } satisfies Omit<Response, "id">;
 
 export const responseInputWithoutTtc = {
@@ -68,6 +72,8 @@ export const responseInputWithoutTtc = {
   distributionId: null,
   notShown: null,
   outcome: null,
+  lastAnsweredAt: null,
+  continueKeyHash: null,
 } satisfies Omit<Response, "id" | "ttc">;
 
 export const responseInputWithoutDisplay = {
@@ -91,6 +97,8 @@ export const responseInputWithoutDisplay = {
   distributionId: null,
   notShown: null,
   outcome: null,
+  lastAnsweredAt: null,
+  continueKeyHash: null,
 } satisfies Omit<Response, "id">;
 
 export const response = {

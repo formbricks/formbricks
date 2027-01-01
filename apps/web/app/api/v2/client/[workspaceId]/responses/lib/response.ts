@@ -23,6 +23,7 @@ import { withoutNotShownAnswers } from "@/lib/response/not-shown-answers";
 import { calculateTtcTotal } from "@/lib/response/utils";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { validateInputs } from "@/lib/utils/validate";
+import { getRespondentSaveColumns } from "@/modules/finish-later/lib/respondent-save";
 import { recordSurveyInviteProgress } from "@/modules/survey-invites/lib/link";
 import { claimSurveyInviteForCreate } from "@/modules/survey-invites/lib/response-writes";
 import { getContact } from "./contact";
@@ -142,6 +143,7 @@ export const createResponse = async (
         ...(responseInput.distributionId && {
           distribution: { connect: { id: responseInput.distributionId } },
         }),
+        ...getRespondentSaveColumns(responseInput.respondentSave),
       },
       select: responseSelection,
     });

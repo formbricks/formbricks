@@ -59,7 +59,7 @@ const getLanguageColumns = (
 };
 
 /**
- * The rows the file lists: the texts Manage translations shows, with the "Other" fallback, except options
+ * The rows the file lists: the texts the Translations dialog shows, with the "Other" fallback, except options
  * carried forward from an earlier question, which are translated on that question.
  */
 const getTextRows = (survey: TSurvey, t: TFunction, columns: TTranslationsColumn[]): string[][] => {

@@ -120,23 +120,23 @@ export const waitAndFetch = (
   timeoutStack.add(event, timeoutId);
 
   if (survey && needsFetch) {
-    void new ApiClient({ appUrl: config.appUrl, workspaceId: config.workspaceId, isDebug: isDebugEnabled() })
-      .getSurvey(survey.id)
-      .then((fetched) => {
-        // Called off while the fetch was out: the entry left the stack, and whoever called it off
-        // released what it held.
-        if (!isScheduled(timeoutId)) {
-          onCalledOff?.();
-          return;
-        }
-        if (!fetched.ok) {
-          timeoutStack.remove(timeoutId);
-          onFetchFailed(fetched.error);
-          return;
-        }
-        fullSurvey = fetched.data;
-        readyIfDone();
-      });
+    const { appUrl, workspaceId } = config;
+    const fetching = new ApiClient({ appUrl, workspaceId, isDebug: isDebugEnabled() }).getSurvey(survey.id);
+    void (getExtensions().onSurveyFetch?.(survey.id, fetching) ?? fetching).then((fetched) => {
+      // Called off while the fetch was out: the entry left the stack, and whoever called it off
+      // released what it held.
+      if (!isScheduled(timeoutId)) {
+        onCalledOff?.();
+        return;
+      }
+      if (!fetched.ok) {
+        timeoutStack.remove(timeoutId);
+        onFetchFailed(fetched.error);
+        return;
+      }
+      fullSurvey = fetched.data;
+      readyIfDone();
+    });
   }
   return timeoutId;
 };
@@ -186,8 +186,8 @@ export const startShow = (
     // values, snapshotted here at the moment the survey shows.
     hiddenFieldsRecord: buildDisplayHiddenFields(hiddenFieldsObject),
   };
-  // Web build: the props only the web renderer takes (the action, the visit, reCAPTCHA, page font, the
-  // creative that opened it or the Pop-up that holds it).
+  // The build's own props. Web: the action, the visit, reCAPTCHA, page font, the creative that opened it or the
+  // Pop-up that holds it. Mobile: what Finish later needs.
   const props = getExtensions().extendSurveyProps?.(sharedProps, fullSurvey, action) ?? sharedProps;
 
   // After the props are built, so a survey whose props can't be built reports neither event.
@@ -197,7 +197,14 @@ export const startShow = (
   // cannot drift (a show the shell refuses closes too). Not gated on the display POST: what was
   // persisted is the dashboard's Displays count; this event is what the respondent saw.
   emitFormbricksEvent(FORMBRICKS_EVENTS.surveyShown, { surveyId: survey.id });
-  emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "shown" });
+  const isUnfinished = getExtensions().getUnfinishedState?.(survey.id) === "unfinished";
+  emitDebugSurveyEvent({
+    surveyId: survey.id,
+    action,
+    stage: "trigger",
+    outcome: "shown",
+    ...(isUnfinished && { isUnfinished }),
+  });
 
   // Both `responseCreated` and `finished` record the response, since after a close a shell may forward
   // only `finished` (Android). Once per show, so getting both stores it once.
@@ -252,6 +259,7 @@ export const startShow = (
       refreshSegmentsAfterInteraction(previousConfig.user.data.userId, survey, "onDisplay");
     },
     onResponseCreated: (responseId?: string) => {
+      getExtensions().onResponseCreated?.(survey.id, props, responseId);
       recordResponse();
 
       // A created response flips "have started responding to X" segments.
@@ -266,6 +274,7 @@ export const startShow = (
       });
     },
     onFinished: (responseId?: string) => {
+      getExtensions().onResponseFinished?.(survey.id, responseId);
       recordResponse();
 
       // Survey completion flips "have completed X" (and clears "have not completed X") segments.
@@ -328,6 +337,10 @@ export const forgetClosedShows = (): void => {
 
 /** Whether a show that ended may still report back: a logout or user switch forgets them all. */
 export const isClosedShow = (id: string): boolean => closedShows.has(id);
+
+/** The survey of a show that is open, or closed but may still report back. */
+export const getShowSurveyId = (id: string): string | undefined =>
+  (openShows.get(id) ?? closedShows.get(id))?.surveyId;
 
 export const hasOpenShows = (): boolean => openShows.size > 0;
 

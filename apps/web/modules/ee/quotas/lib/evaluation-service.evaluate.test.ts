@@ -37,6 +37,8 @@ describe("Quota Evaluation Service", () => {
     distributionId: null,
     notShown: null,
     outcome: null,
+    lastAnsweredAt: null,
+    continueKeyHash: null,
     variables: mockVariablesData,
     meta: {},
     contactId: null,

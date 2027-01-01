@@ -6,6 +6,7 @@ import { transformErrorToDetails } from "@/app/lib/api/validator";
 import { TApiKeyAuthentication, THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { sanitizeUrlForLogging } from "@/lib/utils/logger-helpers";
 import { findApiKeyWorkspaceOnDirectory } from "@/modules/ee/contacts/lib/api-key-directory-access";
 import {
   ContactAttributeKeyInUseError,
@@ -177,7 +178,10 @@ export const PUT = withV1ApiWrapper({
           };
         }
 
-        logger.error({ ...loggableError(error), url: req.url }, "Error parsing JSON input");
+        logger.error(
+          { ...loggableError(error), url: sanitizeUrlForLogging(req.url) },
+          "Error parsing JSON input"
+        );
         return {
           response: responses.badRequestResponse("Malformed JSON input, please check your request body"),
         };

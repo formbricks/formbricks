@@ -35,6 +35,7 @@ import { EmailEmbedPreview } from "../embed-preview/email-embed-preview";
 import { WebsiteEmbedPreview } from "../embed-preview/website-embed-preview";
 import { QrCodeCard } from "../qr-code-card";
 import { AutosaveNote } from "./autosave-note";
+import { FinishLaterPanel } from "./finish-later-panel";
 import { PrettyUrlPanel } from "./pretty-url-panel";
 import { ProtectionPanel } from "./protection-panel";
 import { ShareCardPanel } from "./share-card-panel";
@@ -319,6 +320,13 @@ export const LinkEditor = ({
               open={isProtectionOpen}
               onOpenChange={setIsProtectionOpen}
               isSpamProtectionAllowed={isSpamProtectionAllowed}
+              disabled={!canSave}
+            />
+            <FinishLaterPanel
+              value={form.finishLater}
+              onChange={(finishLater) => update({ finishLater })}
+              hasInvites={layout.whoMayAnswer}
+              isInviteOnly={form.access === "invite_only"}
               disabled={!canSave}
             />
             {layout.shareCard && (

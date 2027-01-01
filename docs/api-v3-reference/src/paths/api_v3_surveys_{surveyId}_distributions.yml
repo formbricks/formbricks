@@ -105,6 +105,9 @@ get:
                     recaptcha:
                       enabled: false
                       threshold: 0.1
+                    finishLater:
+                      enabled: true
+                      duration: 1w
                     shareCard: {}
                     slug: null
                     stats:

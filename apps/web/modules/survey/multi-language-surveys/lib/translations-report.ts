@@ -22,7 +22,7 @@ const languageNotInWorkspaceLine = (
   }
 };
 
-// A copy's translation is unlocked in Manage translations; its source text has no unlock of its own there.
+// A copy's translation is unlocked in the Translations dialog; its source text has no unlock of its own there.
 const translationLockedLine = (
   issue: TTranslationsIssue,
   row: string,

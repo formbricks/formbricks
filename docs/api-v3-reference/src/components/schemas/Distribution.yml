@@ -18,6 +18,7 @@ required:
   - hasPin
   - isVerifyEmailEnabled
   - recaptcha
+  - finishLater
   - shareCard
   - slug
   - stats
@@ -58,6 +59,11 @@ properties:
     anyOf:
       - $ref: ./DistributionRecaptcha.yml
       - type: "null"
+  finishLater:
+    anyOf:
+      - $ref: ./FinishLater.yml
+      - type: "null"
+    description: Null, as on distributions from before the setting, means off.
   shareCard:
     $ref: ./DistributionShareCard.yml
   slug:

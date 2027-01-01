@@ -80,27 +80,27 @@ test.describe("Survey authoring", () => {
       surveyId = await createSurvey(page, params);
     });
 
-    await test.step("turn on translations and translate it into German", async () => {
+    await test.step("add German and translate the survey into it", async () => {
       await page.getByText("Language").click();
-      const translationsToggle = page.locator("#activate-translations-toggle");
-      await expect(translationsToggle).toBeVisible();
-      if ((await translationsToggle.getAttribute("aria-checked")) !== "true") {
-        await translationsToggle.click();
-        await expect(translationsToggle).toHaveAttribute("aria-checked", "true");
-      }
       // A survey without a default language asks for one first.
-      const defaultLanguageSelect = page.locator("button", { hasText: "Select language" });
-      if (await defaultLanguageSelect.isVisible()) {
-        await defaultLanguageSelect.click();
-        await page.getByText("English (en)", { exact: true }).click();
-        await page.getByRole("button", { name: "Set default language" }).click();
+      const addLanguage = page.getByRole("button", { name: "Add language" });
+      const defaultLanguage = page.getByRole("combobox", { name: "Default language" });
+      await expect(addLanguage.or(defaultLanguage)).toBeVisible();
+      if (await defaultLanguage.isVisible()) {
+        await defaultLanguage.click();
+        await page.getByRole("option", { name: /^English/ }).click();
       }
-      await page
-        .getByRole("row", { name: /German/ })
-        .getByRole("switch")
-        .click();
+      await addLanguage.click();
+      await page.getByRole("menuitem", { name: /^German/ }).click();
 
-      await page.getByRole("cell", { name: "German", exact: true }).click();
+      // Adding only adds the row; clicking it opens the texts.
+      const germanRow = page.getByRole("row", { name: /German/ });
+      await expect(germanRow.getByRole("switch")).toBeChecked();
+      const missing = germanRow.getByText(/^\d+ missing$/);
+      await expect(missing).toBeVisible();
+      const missingBefore = await missing.innerText();
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await germanRow.getByText("German").click();
       await expect(page.getByRole("dialog")).toBeVisible();
       await helper.fillModalRichTranslation(page, "welcomeCard.headline", german.welcomeCard.headline);
       await helper.fillModalTranslation(page, "welcomeCard.buttonLabel", german.welcomeCard.buttonLabel);
@@ -133,7 +133,17 @@ test.describe("Survey authoring", () => {
           await helper.fillModalTranslation(page, path, `DE ${path}`);
         }
       }
-      await page.getByRole("button", { name: "Save" }).click();
+      // Every edit is already in the draft, so Escape keeps them; one Undo takes the whole session back.
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await expect(germanRow.getByRole("button")).toBeFocused();
+      await expect(germanRow.getByText("Complete")).toBeVisible();
+      await page.getByRole("button", { name: "Undo" }).click();
+      await expect(missing).toHaveText(missingBefore);
+      // The step holds more than the author sees, so a toast says what went and offers it back.
+      const undone = page.getByRole("status").filter({ hasText: /^Undid: \d+ German translations/ });
+      await undone.getByRole("button", { name: "Redo" }).click();
+      await expect(germanRow.getByText("Complete")).toBeVisible();
     });
 
     // ENG-8354: a published link survey lands on its Distributions tab, whose Survey link is its address.

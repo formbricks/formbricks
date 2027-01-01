@@ -104,8 +104,24 @@ import { buildPopupDrawingFile, buildWebShellFile } from "@/tests/build";
  * Raised to 37,800 by Identify conflict recovery (ENG-3728; 37,686 B gz, same margin, to the next 100): the
  * SDK reports conflicts to the website and doesn't replay attribute writes whose outcome it can't confirm
  * (~470 B).
+ *
+ * Raised to 39,300 by Finish later on websites (ENG-8577; 39,248 B gz, same margin, to the next 100): keeping
+ * a response's key in the browser, moving its end, and fetching the earlier answers
+ * beside the survey (~1,550 B).
+ *
+ * Raised to 40,100 by showing an unfinished survey again (ENG-8578; 40,042 B gz, same margin, to the next
+ * 100): skipping its display rules while this browser can continue it, keeping it away once closed, and
+ * Restart (~800 B).
+ *
+ * Kept there by the Finish later review fixes (40,004 B gz on CI, same margin, to the next 100): the key has one
+ * entry per survey, written the same way in localStorage and in a session cookie. Measure on Linux: macOS
+ * gzips this file ~70 B smaller.
+ *
+ * Raised to 40,400 by the two-tab fixes of Finish later (40,279 B gz, same margin, to the next 100): a save that
+ * returns late, or a Restart, leaves the key of a newer response another tab started, and a logout in another
+ * tab keeps this one from storing a key again (~170 B).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 37_800;
+const WEB_SHELL_MAX_GZIP_BYTES = 40_400;
 
 /**
  * `/js/sdk/web-popup.js`, the Pop-up's drawing code (ADR 0110): 4,444 B gz when it moved out of the shell,

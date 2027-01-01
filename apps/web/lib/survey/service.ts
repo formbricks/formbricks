@@ -230,6 +230,7 @@ export const selectSurvey = {
   displayPercentage: true,
   showConditions: true,
   startLogic: true,
+  finishLater: true,
   autoComplete: true,
   publishOn: true,
   closeOn: true,
@@ -705,6 +706,7 @@ const SURVEY_SAVE_KEYS = {
   customHeadScriptsMode: "column",
   showConditions: "column",
   startLogic: "column",
+  finishLater: "column",
   type: "column",
   questions: "handler",
   triggers: "handler",
@@ -1445,6 +1447,9 @@ const buildSurveyWriteData = ({
   }
   if (writeData.startLogic === null) {
     writeData.startLogic = Prisma.DbNull;
+  }
+  if (writeData.finishLater === null) {
+    writeData.finishLater = Prisma.DbNull;
   }
 
   return writeData;
@@ -2420,6 +2425,7 @@ export const createSurvey = async (
       styling: styling === null ? Prisma.JsonNull : styling,
       showConditions: toNullableJsonColumn(restSurveyBody.showConditions),
       startLogic: toNullableJsonColumn(restSurveyBody.startLogic),
+      finishLater: toNullableJsonColumn(restSurveyBody.finishLater),
       ...normalizeSurveyScheduling({
         closeOn: normalizedCloseOn,
         publishOn: normalizedPublishOn,

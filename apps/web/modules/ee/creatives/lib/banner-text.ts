@@ -53,7 +53,10 @@ const toRunHtml = (run: TCreativeTextRun, text: string): string => {
   return html;
 };
 
-/** The runs as markup the editor imports: one paragraph per line. */
+/**
+ * The runs as markup the editor imports: one paragraph per line. An empty line holds a `<br>`, as the
+ * editor's own export has it: without one `bannerHtmlToRuns` would read the line as nothing.
+ */
 export const bannerRunsToHtml = (runs: TCreativeTextRun[]): string => {
   let paragraph: string[] = [];
   const paragraphs = [paragraph];
@@ -66,7 +69,8 @@ export const bannerRunsToHtml = (runs: TCreativeTextRun[]): string => {
       if (part) paragraph.push(toRunHtml(run, part));
     });
   }
-  return paragraphs.map((parts) => `<p>${parts.join("")}</p>`).join("");
+  const emptyLine = paragraphs.length > 1 ? "<br>" : "";
+  return paragraphs.map((parts) => `<p>${parts.join("") || emptyLine}</p>`).join("");
 };
 
 const isAllowedHref = (href: string): boolean =>

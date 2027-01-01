@@ -2,6 +2,7 @@ import type {
   DistributionShareCardZodType,
   PatchDistributionRequestZodType,
 } from "@formbricks/api-v3-schemas";
+import { FINISH_LATER_OFF, type TFinishLater } from "@formbricks/types/surveys/finish-later";
 import type { TDistribution } from "./api-client";
 import { isValidDistributionPin } from "./limits";
 
@@ -21,6 +22,7 @@ export type TLinkEditorForm = {
   pin: string;
   isVerifyEmailEnabled: boolean;
   recaptcha: { enabled: boolean; threshold: number };
+  finishLater: TFinishLater;
   /** Texts keyed by language code, as the API takes them. */
   shareCard: { title: Record<string, string>; description: Record<string, string>; ogImage: string };
   /** "" for no pretty URL. */
@@ -40,9 +42,11 @@ const settingsKey = ({
   hasPin,
   isVerifyEmailEnabled,
   recaptcha,
+  finishLater,
   shareCard,
   slug,
-}: TDistribution) => toKey({ name, access, hasPin, isVerifyEmailEnabled, recaptcha, shareCard, slug });
+}: TDistribution) =>
+  toKey({ name, access, hasPin, isVerifyEmailEnabled, recaptcha, finishLater, shareCard, slug });
 
 /**
  * What the next save is measured against once Publish has answered. Publish sends no settings, so an answer
@@ -63,6 +67,7 @@ export const toLinkEditorForm = ({ distribution, savedPin }: TLinkEditorBaseline
   pin: savedPin ?? "",
   isVerifyEmailEnabled: distribution.isVerifyEmailEnabled,
   recaptcha: distribution.recaptcha ?? DEFAULT_RECAPTCHA,
+  finishLater: distribution.finishLater ?? FINISH_LATER_OFF,
   shareCard: {
     title: { ...distribution.shareCard.title },
     description: { ...distribution.shareCard.description },
@@ -133,6 +138,13 @@ export const buildLinkPatch = (
     form.recaptcha.threshold !== storedRecaptcha.threshold
   ) {
     patch.recaptcha = form.recaptcha;
+  }
+  const storedFinishLater = distribution.finishLater ?? FINISH_LATER_OFF;
+  if (
+    form.finishLater.enabled !== storedFinishLater.enabled ||
+    form.finishLater.duration !== storedFinishLater.duration
+  ) {
+    patch.finishLater = form.finishLater;
   }
   const shareCard = toShareCard(form.shareCard, defaultLanguage);
   if (toKey(shareCard) !== toKey(toShareCard(distribution.shareCard, defaultLanguage))) {

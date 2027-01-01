@@ -7,6 +7,9 @@ import {
   getZSurveyWithEditedSegment,
 } from "@formbricks/types/surveys/types";
 import { withPageDates } from "@/modules/survey/editor/lib/survey-dates";
+import { toTranslationTexts } from "@/modules/survey/multi-language-surveys/lib/translation-texts";
+import { extractTranslatableStrings } from "@/modules/survey/multi-language-surveys/lib/utils";
+import { getMissingTexts } from "@/modules/translations/lib/translation-texts";
 import { describeCodeIssueAtPath } from "./code-messages";
 import { isConditionalLogicMessage, toFlowTabMessage, withoutFlowPrefix } from "./flow-error-message";
 import { getLogicDestinationErrorMessage } from "./logic-destination-error";
@@ -440,7 +443,11 @@ export const getSchemaIssues = (
     }
   }
 
-  for (const [languageCode, count] of missingByLanguage) {
+  // The Language tab's own count, so both places name one number. The schema's is lower: it skips the texts
+  // that may stay empty, and names one language when several lack the same text.
+  const texts = missingByLanguage.size > 0 ? toTranslationTexts(extractTranslatableStrings(survey, t)) : [];
+  for (const [languageCode, schemaCount] of missingByLanguage) {
+    const count = getMissingTexts(texts, languageCode).length || schemaCount;
     issues.push(
       withKey({
         tab: "language",

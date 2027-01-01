@@ -11,6 +11,7 @@ import {
 import { findRecentDuplicateResponse } from "@/app/api/client/[workspaceId]/responses/lib/duplicate-response";
 import { checkSurveyValidity } from "@/app/api/v2/client/[workspaceId]/responses/lib/utils";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
+import { withClientRateLimit } from "@/app/lib/api/client-rate-limit";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
 import { responses } from "@/app/lib/api/response";
 import { sendToPipeline } from "@/app/lib/pipelines";
@@ -32,6 +33,8 @@ import {
 import { getOpenedByCreativeMeta } from "@/modules/ee/creatives/lib/attribution";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { createQuotaFullObject } from "@/modules/ee/quotas/lib/helpers";
+import { prepareLinkCreate } from "@/modules/finish-later/lib/link-saves";
+import { prepareWebsiteCreate } from "@/modules/finish-later/lib/website-saves";
 import { validateClientFileUploads } from "@/modules/storage/utils";
 import {
   checkSurveyInviteCreate,
@@ -369,7 +372,7 @@ export const OPTIONS = (): Response => {
   );
 };
 
-export const POST = async (request: Request, context: Context): Promise<Response> => {
+const handlePost = async (request: Request, context: Context): Promise<Response> => {
   const params = await context.params;
   // Resolve: accepts either an environmentId (old SDK) or a workspaceId (new SDK)
   const resolved = await resolveClientApiIds(params.workspaceId);
@@ -465,10 +468,15 @@ export const POST = async (request: Request, context: Context): Promise<Response
       : await foldDuplicateSubmission(survey, responseInputData);
     if (earlyResponse) return earlyResponse;
 
+    const { save, giveKey } = prepareLinkCreate(request, {
+      distributionCheck,
+      input: responseInputData,
+    });
+    const websiteCreate = prepareWebsiteCreate(survey, responseInputData);
     const createdResponse = await createResponseForRequest({
       request,
       survey,
-      responseInputData,
+      responseInputData: { ...responseInputData, respondentSave: { ...save, ...websiteCreate.save } },
       country,
       location,
       ingestFlags: embedded.flags,
@@ -505,9 +513,10 @@ export const POST = async (request: Request, context: Context): Promise<Response
     const responseDataWithQuota = {
       id: responseData.id,
       ...quotaObj,
+      ...websiteCreate.getAnswerFields(createdResponse),
     };
 
-    return responses.successResponse(responseDataWithQuota, true);
+    return giveKey(responses.successResponse(responseDataWithQuota, true), createdResponse);
   } catch (error) {
     const response = getUnexpectedPublicErrorResponse();
     reportApiError({
@@ -518,3 +527,5 @@ export const POST = async (request: Request, context: Context): Promise<Response
     return response;
   }
 };
+
+export const POST = withClientRateLimit(handlePost);

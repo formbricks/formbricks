@@ -68,7 +68,7 @@ describe("sanitizeTranslationCell", () => {
   });
 
   test("keeps entity-encoded markup literal, so it cannot become markup", () => {
-    // `&lt;img&gt;` would become a real image, which the Manage translations reader sanitizes with a
+    // `&lt;img&gt;` would become a real image, which the Translations dialog sanitizes with a
     // different profile and would fetch; inside a paragraph the escaped form stays the text it was.
     const bold = rich("&lt;b&gt;bold&lt;/b&gt;");
     if ("tooLong" in bold) throw new Error("unexpected tooLong");

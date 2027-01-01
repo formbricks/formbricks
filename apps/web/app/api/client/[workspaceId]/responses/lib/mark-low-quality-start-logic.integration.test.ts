@@ -1,3 +1,4 @@
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
@@ -134,7 +135,7 @@ const seed = async () => {
 
 const create = (workspaceId: string, body: Record<string, unknown>) =>
   postV2(
-    new Request(`http://localhost/api/v2/client/${workspaceId}/responses`, {
+    new NextRequest(`http://localhost/api/v2/client/${workspaceId}/responses`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),

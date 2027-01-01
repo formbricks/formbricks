@@ -46,6 +46,12 @@ You can skip prefilled questions by adding the `skipPrefilled` parameter in the 
 app.formbricks.com/s/clin3dxj?age=34&skipPrefilled=true
 ```
 
+<Note>
+  When a respondent [continues an unfinished survey](/surveys/general-features/finish-later), prefilled answers in the
+  link are ignored. With `skipPrefilled=true`, a link with other answers than before replaces the earlier ones, except
+  on an [invite link](/surveys/link-surveys/invite-links).
+</Note>
+
 ### Prefilling multiple values
 
 Formbricks lets you prefill as many values as you want. Combine multiple values in the URL using `&`, for example: `name=Bernadette&age=18`. The order of query parameters doesn’t matter, so you can move questions around or add new ones without worrying about the parameter order.

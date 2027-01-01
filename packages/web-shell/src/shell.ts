@@ -24,6 +24,7 @@ import {
 import { loadDebugPanel } from "@/lib/debug-panel";
 import { dispatchCoreEvent, offFormbricksEvent, onFormbricksEvent } from "@/lib/events";
 import { sendHttpRequest } from "@/lib/http";
+import { clearInProgress, isKeyStored, readInProgress, writeInProgress } from "@/lib/in-progress";
 import { log, setLogLevel } from "@/lib/logger";
 import { setClickActions } from "@/lib/no-code";
 import { getDevice, getIsDebug, getPageFacts, getPreferredLanguages } from "@/lib/page";
@@ -31,7 +32,7 @@ import { addPageListeners } from "@/lib/page-listeners";
 import { createPopupDisplay } from "@/lib/popup";
 import { addLiveRegion, prefetchRenderer, setRendererNonce } from "@/lib/renderer";
 import { readSaved, removeSaved, writeSaved } from "@/lib/storage";
-import { type TSurveyAnswer, createSurveyDisplay } from "@/lib/survey-display";
+import { type TSurveyAnswer, createSurveyDisplay, settleKeyKept, settleRestart } from "@/lib/survey-display";
 import { addVisitListeners } from "@/lib/visit";
 import { readStoredVisit, readWebStorage, writeWebStorage } from "@/lib/web-storage";
 
@@ -96,6 +97,9 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     isDrainScheduled = false;
     let json = inbox.shift();
     while (json !== undefined) {
+      core.receive(
+        JSON.stringify({ type: "inProgress.entries", entries: readInProgress() } satisfies TWebToCore)
+      );
       core.receive(json);
       json = inbox.shift();
     }
@@ -187,6 +191,18 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
       case "popup.update":
         popupDisplay.translate(message.view);
         return;
+      case "survey.keyKept":
+        settleKeyKept(message.id, message.key !== null && isKeyStored(message.key));
+        return;
+      case "survey.restarted":
+        settleRestart(message);
+        return;
+      case "inProgress.save":
+        writeInProgress(message.surveyId, message.value, message.isSession);
+        return;
+      case "inProgress.clear":
+        clearInProgress();
+        return;
       default:
       // A message this shell doesn't know: ignored (ADR 0070).
     }
@@ -214,7 +230,12 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     preferredLanguages: getPreferredLanguages(),
   });
   let lastPageFacts = JSON.stringify(getPageFacts());
-  toCore({ type: "web.start", device: getDevice(), page: getPageFacts(), stored: readWebStorage() });
+  toCore({
+    type: "web.start",
+    device: getDevice(),
+    page: getPageFacts(),
+    stored: readWebStorage(),
+  });
 
   /** The page as SDK Core last heard of it, sent again only when it changed. */
   const syncPageFacts = (): void => {

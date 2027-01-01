@@ -529,4 +529,84 @@ describe("Response ID on endings", () => {
 
     expect(await screen.findByText("Your ID: from-the-url")).toBeTruthy();
   });
+
+  describe("with Finish later (ADR 0124)", () => {
+    const earlier = { id: "response-earlier", data: { how: "great" }, ttc: { how: 5 }, language: null };
+    const canRestart = (
+      onRestart: SurveyContainerProps["onRestart"],
+      overrides: Partial<SurveyContainerProps> = {}
+    ) =>
+      live({
+        getSetIsResponseSendingFinished: undefined,
+        continuedResponse: earlier,
+        isProgressSaved: true,
+        onRestart,
+        ...overrides,
+      });
+
+    const restartSurvey = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "common.restart_survey" }));
+      fireEvent.click(screen.getByRole("button", { name: /^common\.confirm\. / }));
+      await waitFor(() => navButton("common.next"));
+    };
+
+    /** Finishes the survey while the final save is on its way; returns what lets it arrive. */
+    const finishWithSlowSave = async () => {
+      const update = deferred<Awaited<ReturnType<typeof api.updateResponse>>>();
+      api.updateResponse.mockReturnValueOnce(update.promise);
+      await answerLastPageAndFinish();
+      expect(await screen.findByText("Your ID: none")).toBeTruthy();
+      return () => update.resolve({ ok: true, data: { quotaFull: false } });
+    };
+
+    test("a continued response shows its own ID once it is finished", async () => {
+      renderSurvey(twoQuestions(endScreenEnding), canRestart(undefined));
+
+      const acknowledge = await finishWithSlowSave();
+      acknowledge();
+
+      expect(await screen.findByText("Your ID: response-earlier")).toBeTruthy();
+      expect(api.createResponse).not.toHaveBeenCalled();
+    });
+
+    // The web shell's Restart hands back the page's hidden fields, a survey link's nothing.
+    test.each([
+      ["survey link", "link", {}],
+      ["website survey", "app", { hiddenFieldsRecord: {} }],
+    ])("after Restart, a %s shows the new response's ID and never the old one", async (_, type, result) => {
+      const onResponseCreated = vi.fn<NonNullable<SurveyContainerProps["onResponseCreated"]>>();
+      const survey = { ...twoQuestions(endScreenEnding), type: type as "link" | "app" };
+      const props = canRestart(() => Promise.resolve(result), {
+        onResponseCreated,
+        onResponseSaved: () => Promise.resolve(true),
+      });
+      renderSurvey(survey, props);
+      await restartSurvey();
+      await answerFirstPage(props);
+
+      const acknowledge = await finishWithSlowSave();
+      acknowledge();
+
+      expect(await screen.findByText("Your ID: response-created")).toBeTruthy();
+      expect(screen.queryByText("Your ID: response-earlier")).toBeNull();
+    });
+
+    test("after Restart, an invite keeps the ID of its one response", async () => {
+      const emptied = { ...earlier, data: {}, ttc: {} };
+      renderSurvey(
+        twoQuestions(endScreenEnding),
+        canRestart(() => Promise.resolve({ continuedResponse: emptied }), { inviteToken: "invite-token" })
+      );
+      await restartSurvey();
+      fireEvent.input(await field(QUESTION), { target: { value: "again" } });
+      fireEvent.click(navButton("common.next"));
+      await waitFor(() => expect(api.updateResponse).toHaveBeenCalledTimes(1));
+
+      const acknowledge = await finishWithSlowSave();
+      acknowledge();
+
+      expect(await screen.findByText("Your ID: response-earlier")).toBeTruthy();
+      expect(api.createResponse).not.toHaveBeenCalled();
+    });
+  });
 });

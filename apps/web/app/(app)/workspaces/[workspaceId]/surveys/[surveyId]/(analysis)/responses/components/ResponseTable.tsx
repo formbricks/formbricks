@@ -25,6 +25,7 @@ import { readLocalStorage, writeLocalStorage } from "@/lib/localStorage";
 import { deleteResponses } from "@/modules/analysis/components/SingleResponseCard/lib/delete-responses";
 import { BulkOutcomeActions } from "@/modules/analysis/response-outcome/components/bulk-outcome-actions";
 import type { TOutcomeActions } from "@/modules/analysis/response-outcome/lib/outcome";
+import { useInProgressWarning } from "@/modules/finish-later/hooks/use-in-progress-warning";
 import { SelectedRowSettings } from "@/modules/ui/components/data-table/components/selected-row-settings";
 import { ListTable } from "@/modules/ui/components/table-toolbar";
 import { useColumnSizing } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
@@ -106,6 +107,12 @@ export const ResponseTable = ({
   // Set while the Export modal is open for a selection of rows.
   const [exportResponseIds, setExportResponseIds] = useState<string[] | null>(null);
   const [columnOrder, setColumnOrder] = useState<string[]>([]);
+  // The rows of the bulk delete dialog, kept after it closes so its warning stays while it fades out.
+  const [bulkDelete, setBulkDelete] = useState<{ isOpen: boolean; responseIds: string[] }>({
+    isOpen: false,
+    responseIds: [],
+  });
+  const deleteWarning = useInProgressWarning({ surveyId: survey.id, ...bulkDelete });
 
   const showQuotasColumn = isQuotasAllowed && quotas.length > 0;
   const timeZone = useViewerTimeZone();
@@ -252,6 +259,11 @@ export const ResponseTable = ({
               updateRowList={updateResponseList}
               type="response"
               deleteRowsAction={deleteSelectedResponses}
+              deleteWarning={deleteWarning.text}
+              isDeleteCheckPending={deleteWarning.isChecking}
+              onDeleteDialogOpenChange={(isOpen, responseIds) =>
+                setBulkDelete((current) => (isOpen ? { isOpen, responseIds } : { ...current, isOpen }))
+              }
               downloadRowsAction={openExportForSelection}
               isQuotasAllowed={isQuotasAllowed}
               renderExtraActions={(selectionTable) =>

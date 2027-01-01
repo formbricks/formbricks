@@ -15,6 +15,13 @@ describe("redactPII", () => {
       label: "CI",
     });
   });
+  test("redacts Finish later's key and hash (ADR 0124)", () => {
+    expect(redactPII({ surveyId: "s1", continueKey: "r1.secret", continueKeyHash: "abc" })).toEqual({
+      surveyId: "s1",
+      continueKey: "********",
+      continueKeyHash: "********",
+    });
+  });
   test("redacts nested sensitive keys", () => {
     const input = { user: { password: "secret", profile: { address: "123 St" } } };
     expect(redactPII(input)).toEqual({ user: { password: "********", profile: { address: "********" } } });
@@ -219,6 +226,27 @@ describe("sanitizeUrlForLogging", () => {
 
   test("returns sanitized URL without query params", () => {
     expect(sanitizeUrlForLogging("https://example.com")).toBe("https://example.com/");
+  });
+
+  test("masks a repeated sensitive key once, at its first position", () => {
+    expect(sanitizeUrlForLogging("https://example.com/p?token=a&page=2&token=b&q=x")).toBe(
+      "https://example.com/p?token=********&page=2&q=x"
+    );
+  });
+
+  test("leaves a query with no sensitive key exactly as it arrived", () => {
+    expect(sanitizeUrlForLogging("https://example.com/p?q=a%20b&page=2")).toBe(
+      "https://example.com/p?q=a%20b&page=2"
+    );
+  });
+
+  test("masks thousands of distinct sensitive keys in linear time", () => {
+    const count = 20_000;
+    const query = Array.from({ length: count }, (_, i) => `token${i}=x`).join("&");
+    const sanitized = sanitizeUrlForLogging(`https://example.com/p?${query}`);
+    // Quadratic masking takes tens of seconds at this size; one pass takes milliseconds.
+    expect(sanitized.split("=********").length - 1).toBe(count);
+    expect(sanitized).not.toContain("=x");
   });
 
   test("returns sanitized URL with invalid URL", () => {

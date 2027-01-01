@@ -4,6 +4,7 @@ import {
   postRawBody,
   responseId,
   surveyId,
+  workspace,
   workspaceId,
 } from "./__mocks__/route-setup";
 import { assert, beforeEach, describe, expect, test, vi } from "vitest";
@@ -16,7 +17,7 @@ describe("POST /api/v1/client/[workspaceId]/responses — opened by creative (EN
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
+    mocks.resolveClientWorkspace.mockResolvedValue(workspace);
     mocks.getSurvey.mockResolvedValue({ ...getSurveyWithFields([]), isAnonymizeResponsesEnabled: true });
     mocks.verifyLinkSurveyPinToken.mockReturnValue(true);
     mocks.enforceVerifiedEmailGate.mockReturnValue(null);
@@ -79,7 +80,7 @@ describe("POST /api/v1/client/[workspaceId]/responses — country and location",
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
+    mocks.resolveClientWorkspace.mockResolvedValue(workspace);
     mocks.getSurvey.mockResolvedValue(getSurveyWithFields([]));
     mocks.verifyLinkSurveyPinToken.mockReturnValue(true);
     mocks.enforceVerifiedEmailGate.mockReturnValue(null);
@@ -159,7 +160,7 @@ describe("POST /api/v1/client/[workspaceId]/responses — Cal booking details", 
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mocks.resolveClientApiIds.mockResolvedValue({ workspaceId });
+    mocks.resolveClientWorkspace.mockResolvedValue(workspace);
     mocks.getSurvey.mockResolvedValue(calSurvey());
     mocks.verifyLinkSurveyPinToken.mockReturnValue(true);
     mocks.enforceVerifiedEmailGate.mockReturnValue(null);

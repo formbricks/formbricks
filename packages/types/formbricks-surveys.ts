@@ -34,6 +34,14 @@ export type TSurveyContinuedResponse = {
   language: string | null;
 };
 
+/** What a survey goes on with after a Restart its host carried out. */
+export type TSurveyRestartResult = {
+  /** The same response, emptied, when the survey goes on in it. Without it the next answer creates a new one. */
+  continuedResponse?: TSurveyContinuedResponse;
+  /** The hidden fields to start with, when they differ from the ones the survey was opened with. */
+  hiddenFieldsRecord?: TResponseHiddenFieldValue;
+};
+
 /**
  * Marks a trusted, contained box in a dashboard preview (ENG-3552). An inline survey rendered in
  * preview mode mounts its dropdown portals in the closest ancestor carrying this attribute instead of
@@ -88,6 +96,8 @@ export interface SurveyBaseProps {
    */
   onFinished?: (responseId?: string) => void;
   onClose?: () => void;
+  /** The survey starts to close, by the respondent or by itself. `onClose` follows once it has animated out. */
+  onClosing?: () => void;
   onRetry?: () => void;
   autoFocus?: boolean;
   isRedirectDisabled?: boolean;
@@ -143,6 +153,15 @@ export interface SurveyModalProps extends SurveyBaseProps {
   placement: "bottomLeft" | "bottomRight" | "topLeft" | "topRight" | "center";
 }
 
+/** One stored save, as `onResponseSaved` reports it. */
+export interface TSurveyResponseSave {
+  responseId: string;
+  /** Only from the save that created the response, when the server gave a key. Never log it. */
+  continueKey?: string;
+  /** This save finished the response, or a quota it filled ended the survey. */
+  finished: boolean;
+}
+
 export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUpload"> {
   appUrl?: string;
   workspaceId?: string;
@@ -158,6 +177,12 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
    * session replays); in preview mode it fires at submit time with no id, since nothing is stored.
    */
   onResponseCreated?: (responseId?: string) => void | Promise<void>;
+  /**
+   * Fires on every save the server stored, for a host that keeps this browser's key (Finish later, ADR
+   * 0124). Never in preview mode. The promise says whether the browser holds the key for this response now;
+   * a host that keeps none returns nothing.
+   */
+  onResponseSaved?: (save: TSurveyResponseSave) => void | Promise<boolean>;
   onFileUpload?: (file: TJsFileUploadParams["file"], config?: TUploadFileConfig) => Promise<string>;
   onOpenExternalURL?: (url: string) => void | Promise<void>;
   /** Notifies the host where the survey card is, and `null` once no card is on screen (while it
@@ -223,13 +248,43 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
    */
   distributionId?: string;
   /**
-   * An unfinished response to continue (ADR 0090): a survey invite's earlier answers. Before the first
-   * block is drawn the survey replays itself from the start over them, with the function the Next
-   * button uses, and opens on the first block on that path that was never submitted, without the
-   * welcome card. `startAtQuestionId`, `prefillResponseData` and `skipPrefilled` are then ignored. Only
-   * the `/i/` page sets it.
+   * The page can keep the key that lets this browser continue the response later (Finish later, ADR 0124), so
+   * the create asks for one. The server decides whether it gives one.
+   */
+  requestContinueKey?: boolean;
+  /**
+   * Finish later in a mobile app (ADR 0123): the secret half of this survey's key, which SDK Core got before the
+   * survey opened. The create sends it, and the survey itself carries out Restart, so the host passes no
+   * `onResponseSaved` or `onRestart`. Never log it.
+   */
+  continueSecret?: string;
+  /** With `continueSecret`: the hidden fields a Restart goes on with, instead of the continued response's. */
+  restartHiddenFieldsRecord?: TResponseHiddenFieldValue;
+  /**
+   * The answers the link itself brought, as it spells them, on a link with `skipPrefilled` that can be continued
+   * (ADR 0124). The save that stores one of them sends it, and so does the first save after a Restart, which
+   * applies none of them. The server remembers its fingerprint.
+   */
+  linkAnswers?: string;
+  /** With `continuedResponse`: the link is a new click, so `prefillResponseData` replaces the earlier answers. */
+  applyLinkAnswers?: boolean;
+  /**
+   * An unfinished response to continue (ADR 0090): the earlier answers of a survey invite, or of the response
+   * this browser has in progress (ADR 0124). The survey opens on the first block that was never submitted, and
+   * creates no Display (ADR 0121). `startAtQuestionId` is then ignored, and so are `prefillResponseData` and
+   * `skipPrefilled` unless `applyLinkAnswers` is set. One without answers opens like a new survey.
    */
   continuedResponse?: TSurveyContinuedResponse;
+  /**
+   * The host knows that the respondent can come back to the answers saved so far (Finish later), so the survey
+   * may say "Progress saved". The line shows only together with `onRestart`, from the second page on.
+   */
+  isProgressSaved?: boolean;
+  /**
+   * Ends the response in progress, or empties it. The survey calls it once its last save has arrived, starts
+   * over when it resolves, and stays as it is, with a message, when it rejects.
+   */
+  onRestart?: () => Promise<TSurveyRestartResult>;
   isWebEnvironment?: boolean;
   isSpamProtectionEnabled?: boolean;
   recaptchaSiteKey?: string;

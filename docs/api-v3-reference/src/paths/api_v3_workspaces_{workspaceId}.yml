@@ -10,6 +10,11 @@ get:
   responses:
     "200":
       description: The workspace
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
       content:
         application/json:
           schema:
@@ -71,6 +76,11 @@ patch:
   responses:
     "200":
       description: The workspace
+      headers:
+        X-Request-Id:
+          $ref: ../components/headers/V3RequestId.yml
+        Cache-Control:
+          $ref: ../components/headers/V3PrivateNoStore.yml
       content:
         application/json:
           schema:
