@@ -95,9 +95,14 @@ if ! grep -Fq "Starting the API server" <<<"$split_logs"; then
   exit 1
 fi
 # Next.js is behind the API server on a Unix socket: one process listens on TCP, and it is PID 1.
-listeners="$(docker exec "$prefix-split" sh -c 'cat /proc/net/tcp /proc/net/tcp6 2>/dev/null | awk "\$4 == \"0A\"" | wc -l')"
-if [ "$listeners" -ne 1 ]; then
-  echo "Expected one listening TCP socket in split mode, found $listeners" >&2
+# Column 2 of /proc/net/tcp is the local address and port in hex, column 4 the state (0A is LISTEN).
+# Docker's own DNS resolver listens on 127.0.0.11 (0B00007F) inside every container on a user-defined
+# network, so it is left out.
+listeners="$(docker exec "$prefix-split" sh -c 'cat /proc/net/tcp /proc/net/tcp6 2>/dev/null; true' |
+  awk '$4 == "0A" && $2 !~ /^0B00007F:/ { print $2 }')"
+# Port 3000 is 0BB8.
+if [ "$(wc -l <<<"$listeners")" -ne 1 ] || [[ "$listeners" != *:0BB8 ]]; then
+  echo "Expected one listening TCP socket in split mode, on port 3000, found: ${listeners:-none}" >&2
   exit 1
 fi
 
