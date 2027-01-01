@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { LOOPBACK_HOSTS, OPTIMIZABLE_IMAGE_HOSTS } from "./lib/optimizable-image-hosts.mjs";
 import { API_REDIRECTS, API_REWRITES } from "./next-config/api-routes.mjs";
 import { getHeaders } from "./next-config/headers.mjs";
+import { UNTRACED_PACKAGES } from "./next-config/untraced-packages.mjs";
 
 const jiti = createJiti(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -75,10 +76,9 @@ const nextConfig = {
     "posthog-node",
     "typeorm",
   ],
-  // Jackson is configured exclusively with PostgreSQL (modules/ee/auth/saml/lib/jackson.ts).
-  // TypeORM's lazy SQL Server driver traces unused mssql/tedious code and vulnerable sprintf-js.
+  // The API server's trace leaves out the same packages (scripts/docker/build-next-runtime.mjs).
   outputFileTracingExcludes: {
-    "/*": ["../../**/node_modules/{mssql,tedious,sprintf-js}/**/*"],
+    "/*": [`../../**/node_modules/{${UNTRACED_PACKAGES.join(",")}}/**/*`],
   },
   outputFileTracingIncludes: {
     "/api/auth/**/*": ["../../node_modules/jose/**/*"],

@@ -14,6 +14,7 @@ import {
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isUntracedPackageFile } from "../../next-config/untraced-packages.mjs";
 import { runtimeInventory, verifyNextAssets, verifyNextRuntime } from "./verify-next-runtime.mjs";
 
 const API_SERVER = "dist/api-server";
@@ -30,7 +31,12 @@ export async function traceApiServer(web) {
     .filter((file) => file.isFile() && file.name.endsWith(".mjs"))
     .map((file) => join(file.parentPath, file.name));
   const { nodeFileTrace } = createRequire(import.meta.url)("next/dist/compiled/@vercel/nft");
-  const { fileList } = await nodeFileTrace(entries, { base: repository, processCwd: repository });
+  const { fileList } = await nodeFileTrace(entries, {
+    base: repository,
+    processCwd: repository,
+    // What Next.js leaves out of its own trace (outputFileTracingExcludes) stays out of this one.
+    ignore: isUntracedPackageFile,
+  });
   return [...fileList].toSorted((left, right) => left.localeCompare(right, "en"));
 }
 

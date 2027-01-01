@@ -30,6 +30,7 @@ const startNext = async () => {
   const server: Server = createServer((request, response) => {
     seen.push(request);
     response.writeHead(request.url?.startsWith("/health/ready") ? 200 : 299, {
+      "content-type": "text/plain; charset=utf-8",
       "x-from": "next",
       "set-cookie": ["a=1", "b=2"],
     });
