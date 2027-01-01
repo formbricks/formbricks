@@ -11,7 +11,7 @@ import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/q
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
 
 /**
- * What a chart type's builder form can hold. A Response table's query is its own (ADR-0121), and Key drivers
+ * What a chart type's builder form can hold. A Response table's query is its own (ADR-0128), and Key drivers
  * holds one score by topic; every other type shares one form.
  */
 export type TQueryShape = "cube" | "responseTable" | "keyDrivers";

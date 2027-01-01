@@ -51,7 +51,7 @@ import {
 import type { TV3ChartData, TV3ResponseTable } from "./resources";
 
 /**
- * A Response table's read (ENG-8564, ADR-0121), the counterpart of the one Cube query every other chart runs
+ * A Response table's read (ENG-8564, ADR-0128), the counterpart of the one Cube query every other chart runs
  * (`runV3ChartQuery`, which has checked the caller and hands over here). Same order: validate the query, the
  * date range and the picks, apply them, run. Each query holds an in-flight slot of its own.
  */

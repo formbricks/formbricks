@@ -1,6 +1,6 @@
 type: object
 description: >-
-  What a `response_table` chart shows: one row per response, with the columns named here (ADR 0121).
+  What a `response_table` chart shows: one row per response, with the columns named here (ADR 0128).
   It has its own shape because a chart query groups and counts, while a Response table lists
   responses. Filters and the date range choose the responses: a response is listed when one of its
   records matches, and its row then shows all of its columns, not only the matching cell. A

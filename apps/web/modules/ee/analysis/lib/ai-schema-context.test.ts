@@ -91,7 +91,7 @@ describe("AI schema context", () => {
     for (const id of GENERATED_CHART_TYPE_IDS) {
       expect(guideline).toContain(`\`${id}\``);
     }
-    // Its query is not a Cube query, so it is built by hand (ADR-0121).
+    // Its query is not a Cube query, so it is built by hand (ADR-0128).
     expect(guideline).not.toContain("`response_table`");
     // Its query holds to rules of its own, so it is built by hand too.
     expect(guideline).not.toContain("`key_drivers`");

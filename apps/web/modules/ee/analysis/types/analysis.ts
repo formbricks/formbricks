@@ -13,7 +13,7 @@ import type { TBuilderChartData } from "@/modules/ee/analysis/lib/chart-resource
 /** The chart types "Describe it" may generate. */
 export const GENERATED_CHART_TYPE_IDS = ["area", "bar", "pie", "big_number", "matrix"] as const;
 /**
- * A Response table's query is its own (ADR-0121), so check the type before reading a query as Cube's. A Key
+ * A Response table's query is its own (ADR-0128), so check the type before reading a query as Cube's. A Key
  * drivers query is Cube's, held to one score by topic; "Describe it" generates neither yet.
  */
 export const CHART_TYPE_IDS = [...GENERATED_CHART_TYPE_IDS, "response_table", "key_drivers"] as const;
