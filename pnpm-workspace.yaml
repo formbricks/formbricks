@@ -57,7 +57,7 @@ catalog:
   cross-env: 10.1.0
   glob: 14.0.6
   # Read by scripts/check-catalog.mjs; also a packages/workflows dev dep.
-  js-yaml: 4.3.2
+  js-yaml: 4.3.3
   "@playwright/test": 1.60.0
   "@testing-library/react": 16.3.2
   # --- lint & format ---
@@ -263,12 +263,15 @@ overrides:
   uuid@8: 11.1.1
   # ENG-1111 / GHSA-58qx-3vcg-4xpx: ws is patched in 8.20.1+. GHSA-96hv-2xvq-fx4p raises that to 8.21.0.
   # GHSA-37g9-w4hg-h9qr (CVE-2026-140009): unbounded automatic pong responses exhaust memory; patched in
-  # 8.23.0. Not exercised at runtime: ws is reached through socket.io in react-email's
-  # `email dev` preview CLI (react-email is a runtime dependency of packages/email, so ws is installed, but only
-  # that CLI uses it), storybook and happy-dom; no production process opens a WebSocket.
+  # 8.23.0. ENG-8692 / GHSA-w7p6-25gg-jppr (CVE-2026-162252, Dependabot #1114): a peer can crash the process with
+  # timed frames that raise an uncaught TypeError; patched in 8.23.2. GHSA-8862-65x6-997w (decompression goes on
+  # after the payload limit) and GHSA-25qv-j4h4-x525 (frame parsing blocks the event loop) cover <8.23.4, so 8.23.4
+  # is the lowest version that closes all three. Not exercised at runtime: ws is reached through socket.io in
+  # react-email's `email dev` preview CLI (react-email is a runtime dependency of packages/email, so ws is
+  # installed, but only that CLI uses it), storybook and happy-dom; no production process opens a WebSocket.
   # load-bearing: socket.io-adapter resolves 8.17.1 and engine.io resolves 8.18.3. No ws 7 is left in the tree:
   # its only consumer was @redocly/cli 1.x (ENG-7822).
-  ws@8: 8.23.0
+  ws@8: 8.23.4
   # ENG-7821 / GHSA-c8pq-854x-25q2 (CVE-2026-144306, Dependabot #1053): Engine.IO buffers a chunked polling POST
   # without bound, so many tiny chunks exhaust memory; covers <6.6.13 and is patched in 6.6.13, the lowest fixed
   # version (inside socket.io's `~6.6.0`). Like ws above, only react-email's `email dev` preview server runs it.
@@ -305,9 +308,12 @@ overrides:
   # bound CPU work for a mapping with no keys of its own (an empty `<<:` merge source), so a document
   # built from many such empty merges still costs quadratic time; patched in 4.3.2. Raises the 4.x pin
   # from 4.3.1 to 4.3.2 (still <5).
+  # ENG-8695 / GHSA-2xrw-5p2q-h55j (CVE-2026-162278, Dependabot #1110): js-yaml 4.0.0-4.3.2 joins a sequence used
+  # as a mapping key into a string, so aliases repeated inside that sequence cost quadratic CPU and memory; patched
+  # in 4.3.3. Raises the 4.x pin from 4.3.2 to 4.3.3 (still <5).
   # load-bearing: dev-only — @hey-api/json-schema-ref-parser (via @hey-api/openapi-ts in
   # packages/api-v3-schemas) pins 4.2.0.
-  js-yaml@4: 4.3.2
+  js-yaml@4: 4.3.3
   # ENG-2433 / ENG-2430 / GHSA-ggr8-5vv4-36mx (CVE-2026-40345): deepmerge-ts <8.0.0 has no cycle
   # detection in its recursive record-merge routine, so two recursive object graphs sharing a
   # property path exhaust the call stack (DoS); patched in 8.0.0. Pinned to 8.0.1 (lowest patched
