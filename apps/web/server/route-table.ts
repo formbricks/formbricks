@@ -148,7 +148,10 @@ export const resolveMethod = (module: TRouteModule, method: string): TResolvedMe
     if (implemented.has("GET")) allow.add("HEAD");
     return {
       kind: "response",
-      response: new Response(null, { status: 204, headers: { Allow: [...allow].sort().join(", ") } }),
+      response: new Response(null, {
+        status: 204,
+        headers: { Allow: [...allow].sort((a, b) => a.localeCompare(b, "en")).join(", ") },
+      }),
     };
   }
   return { kind: "response", response: new Response(null, { status: 405 }) };

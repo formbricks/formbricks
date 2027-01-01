@@ -134,6 +134,7 @@ const start = async (): Promise<void> => {
         process.exit(1);
       }, SHUTDOWN_DEADLINE_MS);
       deadline.unref();
+      let code = exitCode;
       try {
         // Stop accepting and let the requests in flight finish, then the work they left behind.
         await built.app?.drainAndClose();
@@ -143,9 +144,9 @@ const start = async (): Promise<void> => {
         await next.stop();
       } catch (error) {
         logger.error({ err: loggableError(error) }, "Shutdown failed");
-        exitCode = 1;
+        code = 1;
       }
-      process.exit(exitCode);
+      process.exit(code);
     })());
 
   // Assigned once the application is built; a signal can arrive before that.

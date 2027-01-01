@@ -403,7 +403,7 @@ export const createApiApp = async (options: TApiAppOptions): Promise<FastifyInst
 
   /** Resolves when every after-response task that has started is done; shutdown waits for it. */
   app.decorate("afterTasksSettled", async () => {
-    while (pendingAfterTasks.size > 0) await Promise.allSettled([...pendingAfterTasks]);
+    while (pendingAfterTasks.size > 0) await Promise.allSettled(pendingAfterTasks);
   });
 
   /**

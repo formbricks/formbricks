@@ -40,7 +40,7 @@ export default defineConfig({
         for (const id of this.getModuleIds()) {
           if (!id.startsWith(`${appRoot}/`) || id.includes("/node_modules/")) continue;
           const info = this.getModuleInfo(id);
-          const path = id.replace(`${appRoot}/`, "").replace(/\?.*$/, "");
+          const [path] = id.replace(`${appRoot}/`, "").split("?", 1);
           if (info && !info.isExternal && isFrontendModule(path, info.code)) frontend.push(path);
         }
         // Read by scripts/api-server/check-externals.mjs, which loads each one as Node will.

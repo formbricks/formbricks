@@ -43,14 +43,15 @@ unset FORMBRICKS_BEHIND_API_SERVER FORMBRICKS_NEXT_SOCKET
 # split mode, so each gets half (at least 64 MB): the API server from here, and Next.js inherits it.
 # heap-split:start
 halve_heap_option() {
-  _heap_megabytes=$(printf '%s' "$1" | sed -n 's/.*--max[-_]old[-_]space[-_]size=\([0-9][0-9]*\).*/\1/p')
+  _node_options=$1
+  _heap_megabytes=$(printf '%s' "$_node_options" | sed -n 's/.*--max[-_]old[-_]space[-_]size=\([0-9][0-9]*\).*/\1/p')
   if [ -z "$_heap_megabytes" ]; then
-    printf '%s' "$1"
+    printf '%s' "$_node_options"
     return
   fi
   _heap_half=$((_heap_megabytes / 2))
   if [ "$_heap_half" -lt 64 ]; then _heap_half=64; fi
-  printf '%s' "$1" | sed "s/--max[-_]old[-_]space[-_]size=[0-9][0-9]*/--max-old-space-size=$_heap_half/"
+  printf '%s' "$_node_options" | sed "s/--max[-_]old[-_]space[-_]size=[0-9][0-9]*/--max-old-space-size=$_heap_half/"
 }
 # heap-split:end
 

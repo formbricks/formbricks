@@ -19,7 +19,10 @@ const handleAuth = async (request: NextRequest): Promise<NextResponse | null> =>
   // surveys, prefetches). It is made at most once, and only by a check below that reads the session;
   // anywhere else the page or route handler checks the session itself.
   let lookup: ReturnType<typeof getProxySession> | undefined;
-  const hasSession = async (): Promise<boolean> => (await (lookup ??= getProxySession(request))) !== null;
+  const hasSession = async (): Promise<boolean> => {
+    lookup ??= getProxySession(request);
+    return (await lookup) !== null;
+  };
 
   if (isProtectedRoute && !(await hasSession())) {
     const loginUrl = `${WEBAPP_URL}/auth/login?callbackUrl=${encodeURIComponent(WEBAPP_URL + request.nextUrl.pathname + request.nextUrl.search)}`;
