@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { MAX_DASHBOARD_FILTERS } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { getDashboard, getDashboardChartData, listDashboardFilterValues } from "./dashboard-reads";
 
 const stubRead = (data: unknown) => {
@@ -43,6 +44,20 @@ describe("dashboard reads", () => {
     expect(searchParams.get("filter[f1]")).toBe("equals:FeedbackRecords.sourceName");
     expect(searchParams.get("filter[f2]")).toBe("equals:FeedbackRecords.metadataDevice");
     expect(searchParams.getAll("picks[f2]")).toEqual(["Web", "App"]);
+  });
+
+  test("counts the listed filter towards the limit of a read, so a full filter bar still lists values", async () => {
+    const request = stubRead({ values: [], hasMore: false });
+    const filters = Array.from({ length: MAX_DASHBOARD_FILTERS }, (_, index) => ({
+      field: "FeedbackRecords.metadataDevice",
+      operator: "equals" as const,
+      values: [`v${index}`],
+    }));
+
+    await listDashboardFilterValues({ ...field, filters });
+
+    const rules = [...request().searchParams.keys()].filter((key) => key.startsWith("filter["));
+    expect(rules).toHaveLength(MAX_DASHBOARD_FILTERS);
   });
 
   test("keeps View as on a date-scoped chart read without any filter picks", async () => {

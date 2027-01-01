@@ -3,7 +3,7 @@
  * Derived from FEEDBACK_FIELDS to keep schema and prompt in sync.
  */
 import { DATE_RANGE_PRESETS } from "@/lib/date-ranges";
-import { CHART_TYPE_IDS } from "@/modules/ee/analysis/types/analysis";
+import { GENERATED_CHART_TYPE_IDS } from "@/modules/ee/analysis/types/analysis";
 import { ANSWER_MEMBER, MAX_ANSWER_RULES, type TAnswerQuestion } from "./answer-filter";
 import { MAX_TOKEN_EMBEDDED_KEYS } from "./embedded-data-fields";
 import type { TDatasetChartFields } from "./field-catalog";
@@ -35,12 +35,12 @@ function formatDimension(d: FieldDefinition): string {
 }
 
 /**
- * Read off CHART_TYPE_IDS rather than spelled out, so the prompt cannot offer the model a type
- * ZChartType would reject — which is exactly how it kept offering `line` after that type merged
+ * Read off GENERATED_CHART_TYPE_IDS rather than spelled out, so the prompt cannot offer the model a type
+ * `ZGeneratedChartType` would reject — which is exactly how it kept offering `line` after that type merged
  * into `area`.
  */
 function formatChartTypes(): string {
-  const ids = CHART_TYPE_IDS.map((id) => `\`${id}\``);
+  const ids = GENERATED_CHART_TYPE_IDS.map((id) => `\`${id}\``);
   return `${ids.slice(0, -1).join(", ")}, or ${ids.at(-1)}`;
 }
 
@@ -171,6 +171,9 @@ like \`start/end\` in any of these fields.
 - "NPS score" or "net promoter score" means \`${CUBE_NAME}.npsScore\`.
 - "NPS value", "NPS average", or "NPS average rating" means \`${CUBE_NAME}.npsAverage\`.
 - "CSAT score" means \`${CUBE_NAME}.csatScore\`; "CSAT average" means \`${CUBE_NAME}.csatAverage\`.
+- "% promoters" means \`${CUBE_NAME}.npsPromoterPercent\`, "% passives" means \`${CUBE_NAME}.npsPassivePercent\`, "% detractors" means \`${CUBE_NAME}.npsDetractorPercent\`.
+- "% satisfied" means \`${CUBE_NAME}.csatSatisfiedPercent\` (the same number as the CSAT score), "% neutral" for CSAT means \`${CUBE_NAME}.csatNeutralPercent\`, "% dissatisfied" means \`${CUBE_NAME}.csatDissatisfiedPercent\`.
+- Each of these percentages is 0–100, a share of the answered questions of that type. CES has none.
 - "how many NPS answers" or "NPS responses" means \`${CUBE_NAME}.npsCount\`.
 - "NPS breakdown" or "promoters vs passives vs detractors" means measure \`${CUBE_NAME}.npsCount\`, dimension \`${CUBE_NAME}.valueBand\`, filter \`${CUBE_NAME}.fieldType\` equals ["nps"], chart type \`pie\`.
 - "CSAT breakdown" or "satisfied vs neutral vs dissatisfied" means measure \`${CUBE_NAME}.csatCount\`, dimension \`${CUBE_NAME}.valueBand\`, filter \`${CUBE_NAME}.fieldType\` equals ["csat"], chart type \`pie\`.

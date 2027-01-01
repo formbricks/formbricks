@@ -2,7 +2,7 @@ import type { TChartQuery, TMemberFilter } from "@formbricks/types/analysis";
 import { DATE_RANGE_PRESETS, isSubDayDateRangePreset, resolveDateRangePreset } from "@/lib/date-ranges";
 import { formatLocalDay } from "@/lib/utils/datetime";
 import { isUnknownArray } from "@/lib/utils/object";
-import { writeDashboardCookie } from "./dashboard-cookies";
+import { type TDashboardCookieOwner, dashboardCookieName, writeDashboardCookie } from "./dashboard-cookies";
 
 // The dashboard-level date filter sets the range of the "Collected at" time dimension, in place of the one
 // saved on the chart (ADR-0026). Other time dimensions (e.g. createdAt) are left untouched.
@@ -173,8 +173,8 @@ export const parseDashboardDateFilter = (
 // filtered widgets directly instead of running every widget query unfiltered and then again after a
 // client round trip. Scoped per dashboard so a custom range on one dashboard does not leak into
 // another; underscores because cookie-name tokens cannot contain colons.
-export const getDateFilterCookieName = (dashboardId: string): string =>
-  `fb_dashboard_date_filter_${dashboardId}`;
+export const getDateFilterCookieName = (owner: TDashboardCookieOwner): string =>
+  dashboardCookieName("date_filter", owner);
 
 // Persisted filters live for 30 days, refreshed on every change.
 const DATE_FILTER_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
@@ -237,9 +237,12 @@ export const readStoredDateFilterFromCookie = (
  * page. Client-only and defensive: no-ops during SSR. `SameSite=Lax` keeps the cookie on top-level
  * navigations (shared links) without exposing it cross-site.
  */
-export const writeStoredDateFilter = (dashboardId: string, filter: TDashboardDateFilter | null): void =>
+export const writeStoredDateFilter = (
+  owner: TDashboardCookieOwner,
+  filter: TDashboardDateFilter | null
+): void =>
   writeDashboardCookie(
-    getDateFilterCookieName(dashboardId),
+    getDateFilterCookieName(owner),
     filter ? encodeURIComponent(JSON.stringify(filter)) : null,
     DATE_FILTER_COOKIE_MAX_AGE_SECONDS
   );

@@ -282,6 +282,34 @@ describe("set_dashboard_filters (MCP locked filters)", () => {
     expect((await snapshot()).widgets).toEqual(before.widgets);
   });
 
+  test("keeps the Open filters beside the locked ones, and renews the id of one that changed meaning", async () => {
+    const write = async (lists: { filters?: (typeof SOURCE)[]; openFilters?: (typeof SOURCE)[] }) => {
+      const response = await setV3DashboardFilters({
+        dashboardId,
+        body: { expectedUpdatedAt: await currentUpdatedAt(), ...lists },
+        ...context(),
+      });
+      expect(response.status).toBe(200);
+      return prisma.dashboard.findUniqueOrThrow({
+        where: { id: dashboardId },
+        select: { filters: true, openFilters: true },
+      });
+    };
+    const pinned = { ...SOURCE, id: "clof000000000000000000001" };
+
+    await write({ openFilters: [pinned] });
+    expect(await write({ filters: [SOURCE] })).toEqual({ filters: [SOURCE], openFilters: [pinned] });
+
+    // New defaults keep the filter; another operator makes it one nobody has picked in yet.
+    const redefaulted = { ...pinned, values: ["Email"] };
+    expect((await write({ openFilters: [redefaulted] })).openFilters).toEqual([redefaulted]);
+    const { openFilters } = await write({
+      openFilters: [{ ...redefaulted, operator: "notEquals" as never }],
+    });
+    expect(openFilters).toEqual([{ ...redefaulted, operator: "notEquals", id: expect.any(String) }]);
+    expect(openFilters).not.toEqual([expect.objectContaining({ id: pinned.id })]);
+  });
+
   test("refuses a stale read with 409, a read-only member with 403, and writes nothing", async () => {
     const before = await snapshot();
     const stale = await setV3DashboardFilters({

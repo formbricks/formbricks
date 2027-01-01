@@ -50,6 +50,7 @@ const DASHBOARD: TAppDashboard = {
   name: "Matchday",
   updatedAt: "2026-01-01T00:00:00.000Z",
   filters: [],
+  openFilters: [],
   pages: [page("p1", "Overview")],
   widgets: [chart("a")],
 };

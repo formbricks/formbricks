@@ -296,6 +296,15 @@ describe("duplicateDashboardRow", () => {
     }));
   };
 
+  test("copies the Open filters (ENG-8563)", async () => {
+    const openFilters = [{ ...filters[0], values: [] }];
+    tx.dashboard.findUnique.mockResolvedValue({ ...source, openFilters });
+
+    await duplicateDashboardRow({ sourceId: DASHBOARD_ID, name: "Copy", createdBy: "user_1" });
+
+    expect(tx.dashboard.create.mock.calls[0][0].data).toMatchObject({ openFilters });
+  });
+
   test("copies into the source's workspace with its filters, then each page with its team limit and widgets", async () => {
     tx.dashboard.findUnique.mockResolvedValue(source);
 
@@ -308,6 +317,7 @@ describe("duplicateDashboardRow", () => {
       workspaceId: WORKSPACE_ID,
       createdBy: "user_1",
       filters,
+      openFilters: [],
     });
     // One bulk write per table, whatever the number of pages.
     expect(tx.dashboardPage.createMany).toHaveBeenCalledTimes(1);

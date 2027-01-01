@@ -1,25 +1,32 @@
 "use client";
 
-import type { TFunction } from "i18next";
+import type { TFunction, i18n } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
-import { cn } from "@/lib/cn";
+import type { TV3ChartComparison, TV3KeyDrivers } from "@/app/api/v3/charts/lib/resources";
 import { AreaChartView } from "@/modules/ee/analysis/charts/components/area-chart-view";
 import { BarChartView } from "@/modules/ee/analysis/charts/components/bar-chart-view";
 import { BreakdownBars } from "@/modules/ee/analysis/charts/components/breakdown-bars";
 import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-empty-state";
+import { ComparisonBadge, ComparisonLine } from "@/modules/ee/analysis/charts/components/comparison-line";
+import { KeyDriversChart } from "@/modules/ee/analysis/charts/components/key-drivers-chart";
 import { MatrixChart } from "@/modules/ee/analysis/charts/components/matrix-chart";
 import { PieChartView } from "@/modules/ee/analysis/charts/components/pie-chart-view";
 import { ResponseBaseFooter } from "@/modules/ee/analysis/charts/components/response-base-footer";
+import { ShareBars } from "@/modules/ee/analysis/charts/components/share-bars";
+import { useTopicPicks } from "@/modules/ee/analysis/charts/components/topic-pick";
 import { computeBigNumberValue } from "@/modules/ee/analysis/charts/lib/big-number";
 import { resolveChartDisplay } from "@/modules/ee/analysis/charts/lib/chart-display";
 import { isChartResultEmpty } from "@/modules/ee/analysis/charts/lib/chart-emptiness";
 import {
-  canStackSeries,
+  type TChartGrouping,
+  canStackBars,
   getChartGrouping,
+  getShareBarsFamily,
   prepareGroupedRows,
   stripSharedLabelPrefix,
 } from "@/modules/ee/analysis/charts/lib/chart-series";
+import { NO_DATA_PLACEHOLDER } from "@/modules/ee/analysis/charts/lib/matrix-pivot";
 import {
   formatMeasureAxisTick,
   formatMeasureValue,
@@ -41,17 +48,12 @@ import {
 } from "@/modules/ee/analysis/charts/lib/series-model";
 import { formatTimeBucket, getTimeGranularityFromKey } from "@/modules/ee/analysis/charts/lib/time-axis";
 import {
-  type TResponseBaseFamily,
   formatCubeColumnHeader,
   getMeasureAxisLabel,
-  getResponseBaseFamily,
   getResponseBaseMeasureId,
 } from "@/modules/ee/analysis/lib/schema-definition";
 import type { TChartDataRow, TChartType } from "@/modules/ee/analysis/types/analysis";
 import type { ChartConfig } from "@/modules/ui/components/chart";
-
-/** Shown instead of a number when a measure had nothing to compute (an en dash, not a zero). */
-const NO_DATA_PLACEHOLDER = "\u2013";
 
 interface ChartRendererProps {
   chartType: TChartType;
@@ -66,35 +68,54 @@ interface ChartRendererProps {
   /** Saved display settings. Charts saved before these existed have an empty config and keep
    * the previous behavior (vertical bars). */
   config?: TChartConfig;
+  /** The value over an earlier period, which a big number shows its change against. */
+  comparison?: TV3ChartComparison;
+  /** How to read the rows of a Key drivers chart; there on no other. */
+  keyDrivers?: TV3KeyDrivers;
+  /** This person may generate Topics, so a Key drivers chart without any links to where. */
+  canGenerateTopics?: boolean;
 }
 
-type TResponseBase = { key: string; family: TResponseBaseFamily; count: number };
+type TResponseBase = { key: string; count: number };
 
 /**
  * A single measure value. A measure with nothing to compute comes back as NULL (see
  * restoreNullMeasures in cube-client, which maps the pivot's sentinel back to null); printing it as 0
  * would be a confident "0" for "never asked", so it shows a no-data glyph instead. The value is
  * formatted by its measure — NPS whole, CSAT percent, averages one decimal, counts grouped — the same
- * as the measure's bar labels and tooltips.
+ * as the measure's bar labels and tooltips. What it measures is the title's to say, not the tile's.
  */
 function BigNumberView({
   value,
   formatted,
-  label,
-}: Readonly<{ value: number | null; formatted: string; label: string }>) {
-  const hasValue = value !== null;
-  return (
-    <div className="flex h-full items-center justify-center p-4">
-      <div className="text-center">
-        <div
-          className={cn(
-            "text-5xl font-semibold tracking-tight tabular-nums",
-            hasValue ? "text-foreground" : "text-muted-foreground"
-          )}>
-          {hasValue ? formatted : NO_DATA_PLACEHOLDER}
-        </div>
-        <div className="text-muted-foreground mt-2 text-sm">{label}</div>
+  measureId,
+  comparison,
+  locale,
+}: Readonly<{
+  value: number | null;
+  formatted: string;
+  measureId: string;
+  comparison?: TV3ChartComparison;
+  locale: string;
+}>) {
+  if (value === null) {
+    return (
+      <div className="text-muted-foreground text-5xl leading-none font-semibold tracking-tight">
+        {NO_DATA_PLACEHOLDER}
       </div>
+    );
+  }
+  return (
+    <div className="flex h-full flex-col items-start gap-1.5">
+      <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-foreground text-5xl leading-none font-semibold tracking-tight tabular-nums">
+          {formatted}
+        </span>
+        {comparison && (
+          <ComparisonBadge measureId={measureId} value={value} comparison={comparison} locale={locale} />
+        )}
+      </div>
+      {comparison && <ComparisonLine measureId={measureId} comparison={comparison} locale={locale} />}
     </div>
   );
 }
@@ -107,6 +128,7 @@ function SeriesChartRenderer({
   optionLabels,
   memberLabels,
   config,
+  comparison,
 }: Readonly<Omit<ChartRendererProps, "fieldLabels">>) {
   // Empty groups go before anything is counted, so the response base matches the bars on screen.
   const { showEmptyValues } = resolveChartDisplay(config);
@@ -121,6 +143,7 @@ function SeriesChartRenderer({
       optionLabels={optionLabels}
       memberLabels={memberLabels}
       config={config}
+      comparison={comparison}
       responseBase={responseBase}
     />
   );
@@ -129,7 +152,7 @@ function SeriesChartRenderer({
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1">{chart}</div>
-      <ResponseBaseFooter family={responseBase.family} count={responseBase.count} />
+      <ResponseBaseFooter count={responseBase.count} />
     </div>
   );
 }
@@ -142,11 +165,16 @@ const resolveResponseBase = (query: TChartQuery, data: TChartDataRow[]): TRespon
   // A response in two topics is a row under each, so the base summed over the rows would count it twice.
   if (isResponseBaseMisleading(query)) return undefined;
   const key = getResponseBaseMeasureId(query.measures ?? []);
-  const family = key ? getResponseBaseFamily(key) : undefined;
-  if (!key || !family) return undefined;
+  if (!key) return undefined;
   const count = computeResponseBase(data ?? [], key);
-  return count === null ? undefined : { key, family, count };
+  return count === null ? undefined : { key, count };
 };
+
+const resolveLocale = ({ resolvedLanguage, language }: i18n): string =>
+  resolvedLanguage ?? language ?? "en-US";
+
+const drawsGroupsAsSeries = (chartType: TChartType, { categoryKey, groupKeys }: TChartGrouping): boolean =>
+  groupKeys.length > 0 && Boolean(categoryKey) && (chartType === "bar" || chartType === "area");
 
 function SeriesChart({
   chartType,
@@ -155,18 +183,20 @@ function SeriesChart({
   optionLabels,
   memberLabels,
   config,
+  comparison,
   responseBase,
 }: Readonly<Omit<ChartRendererProps, "fieldLabels"> & { responseBase?: TResponseBase }>) {
   const responseBaseKey = responseBase?.key;
   const { t, i18n } = useTranslation();
+  const grouping = getChartGrouping(query);
+  const { categoryPick, getSeriesPick } = useTopicPicks(grouping);
   const { barOrientation, pieDisplay, areaDisplay, stacked } = resolveChartDisplay(config);
-  if (!data || data.length === 0) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+  if (data.length === 0) {
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
 
-  const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
+  const locale = resolveLocale(i18n);
   const rowKeys = Object.keys(data[0] ?? {});
-  const grouping = getChartGrouping(query);
   const timeDimKey = grouping.isTimeCategory ? grouping.categoryKey : undefined;
 
   const xAxisKey = grouping.categoryKey ?? rowKeys[0] ?? "key";
@@ -195,7 +225,7 @@ function SeriesChart({
   );
 
   if (measureKeys.length === 0) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
 
   // Labels for the measures, without a "NPS: " / "Emotion: " family prefix they all share.
@@ -206,13 +236,13 @@ function SeriesChart({
 
   // A grouping on top of the category axis is drawn as one series per group value instead of one
   // x tick per (category, group) row. Pie and big number fold their rows themselves.
-  const isGrouped =
-    grouping.groupKeys.length > 0 && hasCategoryAxis && (chartType === "bar" || chartType === "area");
+  const isGrouped = drawsGroupsAsSeries(chartType, grouping);
 
   const {
     rows: chartRows,
     dataKeys,
     seriesMeasure,
+    seriesGroups,
     seriesConfig,
   } = buildSeriesModel({
     data,
@@ -226,6 +256,7 @@ function SeriesChart({
     formatGroupValue,
   });
   const chartConfig: ChartConfig = seriesConfig;
+  const seriesPick = getSeriesPick(seriesGroups);
 
   const seriesLabels = Object.fromEntries(
     Object.entries(chartConfig).map(([key, entry]) => [
@@ -241,7 +272,8 @@ function SeriesChart({
 
   const dataKey = dataKeys[0];
   const isMultiSeries = dataKeys.length > 1;
-  const isStacked = stacked && isMultiSeries && canStackSeries(measureKeys);
+  const isStacked = stacked && isMultiSeries && canStackBars(measureKeys, grouping.groupKeys);
+  const shareFamily = getShareBarsFamily(chartType, query, isStacked);
   const { barScale, areaScale } = getSeriesValueScales({
     data,
     rows: chartRows,
@@ -250,6 +282,20 @@ function SeriesChart({
     isGrouped,
     isStacked,
   });
+
+  if (shareFamily) {
+    return (
+      <ShareBars
+        rows={chartRows}
+        family={shareFamily}
+        xAxisKey={xAxisKey}
+        formatDimensionValue={formatDimensionValue}
+        responseBaseKey={responseBaseKey}
+        categoryPick={categoryPick}
+        locale={locale}
+      />
+    );
+  }
 
   switch (chartType) {
     case "bar":
@@ -268,6 +314,8 @@ function SeriesChart({
           isStacked={isStacked}
           yAxisScale={barScale}
           timeAxis={timeAxis}
+          categoryPick={categoryPick}
+          seriesPick={seriesPick}
           responseBaseKey={isGrouped ? undefined : responseBaseKey}
           seriesLabels={seriesLabels}
           tooltipValueFormatter={tooltipValueFormatter}
@@ -289,6 +337,8 @@ function SeriesChart({
           hasCategoryAxis={hasCategoryAxis}
           formatDimensionValue={formatDimensionValue}
           timeAxis={timeAxis}
+          categoryPick={categoryPick}
+          seriesPick={seriesPick}
           responseBaseKey={isGrouped ? undefined : responseBaseKey}
           seriesLabels={seriesLabels}
           tooltipValueFormatter={tooltipValueFormatter}
@@ -315,6 +365,8 @@ function SeriesChart({
             xAxisKey={xAxisKey}
             formatDimensionValue={formatDimensionValue}
             responseBaseKey={responseBaseKey}
+            formatValue={formatValue}
+            categoryPick={categoryPick}
           />
         );
       }
@@ -332,16 +384,21 @@ function SeriesChart({
           responseBaseKey={responseBaseKey}
           formatValue={formatValue}
           measureLabels={measureLabels}
+          categoryPick={categoryPick}
         />
       );
-    case "big_number":
+    case "big_number": {
+      const value = computeBigNumberValue(data, dataKey);
       return (
         <BigNumberView
-          value={computeBigNumberValue(data, dataKey)}
-          formatted={formatValue(dataKey, computeBigNumberValue(data, dataKey))}
-          label={formatCubeColumnHeader(dataKey, t, memberLabels)}
+          value={value}
+          formatted={formatValue(dataKey, value)}
+          measureId={dataKey}
+          comparison={comparison}
+          locale={locale}
         />
       );
+    }
     default:
       return (
         <div className="text-muted-foreground flex h-full min-h-64 items-center justify-center">
@@ -358,12 +415,28 @@ const measureAxisLabelsFor = (measureKeys: string[], t: TFunction): Record<strin
   return Object.fromEntries(measureKeys.map((key, i) => [key, labels[i]]));
 };
 
-export function ChartRenderer({ fieldLabels, ...props }: Readonly<ChartRendererProps>) {
+export function ChartRenderer({
+  fieldLabels,
+  keyDrivers,
+  canGenerateTopics,
+  ...props
+}: Readonly<ChartRendererProps>) {
   const { t } = useTranslation();
+  // Before the shared empty state: its own names the minimum that left every Topic out.
+  if (keyDrivers) {
+    return (
+      <KeyDriversChart
+        data={props.data}
+        query={props.query}
+        keyDrivers={keyDrivers}
+        canGenerateTopics={canGenerateTopics}
+      />
+    );
+  }
   // One empty state for every chart type: a result with nothing in it would otherwise read as a
   // "0" big number or a bar chart with a single zero bar (see isChartResultEmpty for the rule).
   if (isChartResultEmpty(props.data, props.query)) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
   // A matrix lays out two groupings on its own two axes, so none of the single-axis setup applies.
   if (props.chartType === "matrix") {

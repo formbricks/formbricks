@@ -113,6 +113,8 @@ export const ZV3DashboardResource = z
   .object({
     ...dashboardBase,
     filters: z.array(ZV3DashboardFilter),
+    /** Pinned for everyone, each person changing the values for themselves; reads do not apply them. */
+    openFilters: z.array(ZV3DashboardFilter),
     pages: z.array(ZV3DashboardPage),
     widgets: z.array(ZV3DashboardWidget),
     /** Only on `GET /api/v3/dashboards/{dashboardId}`: the reader's Dashboard Viewer access. */

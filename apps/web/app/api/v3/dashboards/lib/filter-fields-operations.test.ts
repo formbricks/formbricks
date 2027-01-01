@@ -3,7 +3,8 @@ import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { getNumericEmbeddedFields } from "@/modules/ee/analysis/dashboards/lib/embedded-field-types";
 import { getDatasetChartFields } from "@/modules/ee/analysis/lib/dataset-chart-fields";
 import { getEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-member-name";
-import { authorizeDashboardRead, refuseUnlessDashboardDatasetReadable } from "./chart-data-operations";
+import { authorizeDashboardRead } from "./chart-data-operations";
+import { refuseUnlessDashboardDatasetReadable } from "./dashboard-read-access";
 import { listV3DashboardFilterFields } from "./filter-fields-operations";
 import { getDashboardChartsRow } from "./service";
 
@@ -18,6 +19,8 @@ vi.mock("./service", () => ({
   keepChartsOnPages: <TRow>(row: TRow) => row,
 }));
 vi.mock("./dashboard-read-access", () => ({
+  keepChartsOfReadableDatasets: vi.fn(<TRow>(row: TRow) => Promise.resolve(row)),
+  refuseUnlessDashboardDatasetReadable: vi.fn(),
   refuseUnlessDashboardOpenable: vi.fn(() => Promise.resolve(null)),
   getReadablePageIdsCached: vi.fn(() => Promise.resolve(new Set(["page"]))),
 }));
@@ -27,7 +30,6 @@ vi.mock("@/modules/ee/dashboard-access/lib/viewer-data-access", () => ({
 
 vi.mock("./chart-data-operations", () => ({
   authorizeDashboardRead: vi.fn(),
-  refuseUnlessDashboardDatasetReadable: vi.fn(),
 }));
 vi.mock("@/app/api/v3/lib/auth", () => ({ getV3AuthorizationActor: vi.fn() }));
 vi.mock("@/modules/ee/analysis/lib/dataset-chart-fields", () => ({ getDatasetChartFields: vi.fn() }));

@@ -25,7 +25,8 @@ type TTooltipProps = Omit<TooltipPrimitive.TooltipProps, "delayDuration">;
 const Tooltip: React.ComponentType<TTooltipProps> = ({ ...props }) => <TooltipPrimitive.Root {...props} />;
 Tooltip.displayName = TooltipPrimitive.Tooltip.displayName;
 
-const TooltipTrigger: React.ComponentType<TooltipPrimitive.TooltipTriggerProps> = TooltipPrimitive.Trigger;
+const TooltipTrigger: React.ComponentType<React.ComponentProps<typeof TooltipPrimitive.Trigger>> =
+  TooltipPrimitive.Trigger;
 
 /**
  * The one look of every tooltip (the Flow editor's): dark, 12px, at most 300px wide, with an arrow

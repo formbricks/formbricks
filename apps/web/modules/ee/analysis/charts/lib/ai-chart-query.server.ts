@@ -18,7 +18,7 @@ import {
   FEEDBACK_TIME_DIMENSION_IDS,
 } from "@/modules/ee/analysis/lib/schema-definition";
 import { TOPIC_DIMENSION_IDS } from "@/modules/ee/analysis/lib/topic-field-definitions";
-import { type TChartType, ZChartType } from "@/modules/ee/analysis/types/analysis";
+import { GENERATED_CHART_TYPE_IDS, type TChartType } from "@/modules/ee/analysis/types/analysis";
 import { resolveAIDateRange } from "./ai-chart-date-range";
 import { AI_CHART_PROMPT_ERROR_CODE } from "./ai-chart-errors";
 import { getAIChartPromptError } from "./ai-chart-errors.server";
@@ -93,6 +93,9 @@ const buildZFilter = (memberIds: readonly string[]) =>
       }
     });
 
+/** The chart types the model may choose: Response tables and Key drivers are built by hand. */
+const ZGeneratedChartType = z.enum(GENERATED_CHART_TYPE_IDS);
+
 /**
  * The structured output the model fills, for one Feedback Dataset: its embedded-data fields are dimensions
  * and filters like any other, and the answer filter is a filter member when the dataset has questions it
@@ -159,7 +162,7 @@ export const buildAIQueryResponseSchema = (dataset?: TDatasetChartFields) => {
         })
       )
       .nullable(),
-    chartType: ZChartType,
+    chartType: ZGeneratedChartType,
     filters: z.array(ZFilter).nullable(),
   });
 };

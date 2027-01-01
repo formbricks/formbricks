@@ -25,7 +25,7 @@ interface RechartsTooltipProps {
   /** Suppress the header entirely for measure-only charts, where the label is a meaningless
    * fallback value (e.g. a stray "1") rather than a real category. */
   hideLabel?: boolean;
-  /** Response base column on the hovered row, printed as "n = …" under the values. */
+  /** Response base column on the hovered row, printed as "N records" under the values. */
   responseBaseKey?: string;
   /** Display label per data key, for series whose key is synthetic (one series per group value). */
   seriesLabels?: Record<string, string>;
@@ -83,7 +83,7 @@ export const PolishedChartTooltip = ({
       </div>
       {showBase && (
         <div className="text-muted-foreground mt-2 border-t border-slate-100 pt-1.5 text-xs tabular-nums">
-          {t("workspace.analysis.charts.tooltip_response_base", { count: baseValue })}
+          {t("workspace.analysis.charts.record_count", { count: baseValue })}
         </div>
       )}
     </div>

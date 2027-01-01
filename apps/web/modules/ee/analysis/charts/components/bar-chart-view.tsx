@@ -6,6 +6,7 @@ import {
   CartesianChart,
   type CartesianChartProps,
 } from "@/modules/ee/analysis/charts/components/cartesian-chart";
+import { getTopicPickShapeProps } from "@/modules/ee/analysis/charts/components/topic-pick";
 import { getStackedBarRadius } from "@/modules/ee/analysis/charts/lib/chart-series";
 import {
   CHART_BRAND_DARK,
@@ -20,7 +21,13 @@ import type { ChartConfig } from "@/modules/ui/components/chart";
 
 interface BarChartViewProps extends Pick<
   CartesianChartProps,
-  "timeAxis" | "responseBaseKey" | "seriesLabels" | "tooltipValueFormatter" | "valueAxisTickFormatter"
+  | "timeAxis"
+  | "categoryPick"
+  | "seriesPick"
+  | "responseBaseKey"
+  | "seriesLabels"
+  | "tooltipValueFormatter"
+  | "valueAxisTickFormatter"
 > {
   sortedData: TChartDataRow[];
   dataKeys: string[];
@@ -62,6 +69,8 @@ export const BarChartView = ({
   formatValue,
   measureAxisLabels,
   locale,
+  categoryPick,
+  seriesPick,
 }: Readonly<BarChartViewProps>) => {
   const { t } = useTranslation();
   // Value labels sit past the end of the bar, which is the top of a vertical bar and the
@@ -111,6 +120,12 @@ export const BarChartView = ({
           CHART_MEASURE_COLORS[index % CHART_MEASURE_COLORS.length],
       }));
 
+  // A bar stands for its category; only where that is no Topic does its series name one.
+  const getBarPick = (key: string) => {
+    if (categoryPick) return (row: TChartDataRow) => categoryPick.onPick(row[xAxisKey]);
+    return seriesPick && (() => seriesPick.field.onPick(seriesPick.values[key]));
+  };
+
   return (
     <CartesianChart
       chart={BarChart}
@@ -125,6 +140,8 @@ export const BarChartView = ({
       horizontal={isHorizontal}
       xAxisTickFormatter={formatDimensionValue}
       timeAxis={timeAxis}
+      categoryPick={categoryPick}
+      seriesPick={seriesPick}
       responseBaseKey={responseBaseKey}
       yAxisScale={yAxisScale}
       seriesLabels={seriesLabels}
@@ -139,7 +156,8 @@ export const BarChartView = ({
           fill={chartConfig[key]?.color}
           // A stack rounds only its outer end, so the segments read as one bar.
           radius={isStacked ? getStackedBarRadius(index === dataKeys.length - 1, isHorizontal) : 4}
-          {...(isStacked ? { stackId: "stack" } : {})}>
+          {...(isStacked ? { stackId: "stack" } : {})}
+          {...getTopicPickShapeProps(getBarPick(key))}>
           {!isMultiMeasure && (
             <LabelList
               dataKey={key}

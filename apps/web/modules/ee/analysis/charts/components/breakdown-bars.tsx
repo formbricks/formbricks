@@ -2,20 +2,23 @@
 
 import { useTranslation } from "react-i18next";
 import { ChartEmptyState } from "@/modules/ee/analysis/charts/components/chart-empty-state";
+import { DistributionSection } from "@/modules/ee/analysis/charts/components/distribution-section";
+import { type TTopicPickField, TopicPickLabel } from "@/modules/ee/analysis/charts/components/topic-pick";
+import { stripSharedLabelPrefix } from "@/modules/ee/analysis/charts/lib/chart-series";
 import {
   type TDistributionEntry,
   buildDistributionSegments,
-  formatCellValue,
   formatPercentShare,
   getSemanticDimensionColor,
   getSemanticMeasureColor,
 } from "@/modules/ee/analysis/charts/lib/chart-utils";
+import { getShareFamily } from "@/modules/ee/analysis/charts/lib/share-family";
 import {
   getMeasureAxisLabel,
   sortMeasureIdsForCategoryAxis,
 } from "@/modules/ee/analysis/lib/schema-definition";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { TooltipProvider } from "@/modules/ui/components/tooltip";
 
 interface BreakdownBarsProps {
   /** Rows in the dimension's display order; sections are re-sorted by share, as the pie's are. */
@@ -25,8 +28,12 @@ interface BreakdownBarsProps {
   hasCategoryAxis: boolean;
   xAxisKey: string;
   formatDimensionValue: (value: unknown) => string;
-  /** Response base column; each grouped section's tooltip prints its own "n = …". */
+  /** Response base column; each grouped section's tooltip prints its own "N records". */
   responseBaseKey?: string;
+  /** Prints a section's value by its measure, so a percentage keeps its sign as it does in a pie. */
+  formatValue: (dataKey: string, value: unknown) => string;
+  /** The sections are Topics a click filters by. */
+  categoryPick?: TTopicPickField;
 }
 
 /**
@@ -49,22 +56,28 @@ export function BreakdownBars({
   xAxisKey,
   formatDimensionValue,
   responseBaseKey,
+  formatValue,
+  categoryPick,
 }: Readonly<BreakdownBarsProps>) {
   const { t, i18n } = useTranslation();
 
   // A section's base, keyed like its entry. Not shown when the base is the plotted measure itself.
   const baseBySection = new Map<string, number>();
+  /** The category behind a section, for its click. */
+  const categoryBySection = new Map<string, unknown>();
   let entries: TDistributionEntry[];
   if (hasCategoryAxis) {
+    const toSectionKey = (row: TChartDataRow, index: number) => `${String(row[xAxisKey] ?? "")}-${index}`;
+    sortedData.forEach((row, index) => categoryBySection.set(toSectionKey(row, index), row[xAxisKey]));
     if (responseBaseKey && responseBaseKey !== dataKey) {
       sortedData.forEach((row, index) => {
         const base = Number(row[responseBaseKey] ?? Number.NaN);
-        if (Number.isFinite(base)) baseBySection.set(`${String(row[xAxisKey] ?? "")}-${index}`, base);
+        if (Number.isFinite(base)) baseBySection.set(toSectionKey(row, index), base);
       });
     }
     // Grouped query: one section per row, the first measure supplying the size.
     entries = sortedData.map((row, index) => ({
-      key: `${String(row[xAxisKey] ?? "")}-${index}`,
+      key: toSectionKey(row, index),
       label: formatDimensionValue(row[xAxisKey]),
       value: row[dataKey],
       color: getSemanticDimensionColor(xAxisKey, row[xAxisKey]),
@@ -72,9 +85,11 @@ export function BreakdownBars({
   } else {
     // Measure-only query: each measure is its own section. Sorted into the sentiment scale order
     // first so that measures with an equal count still come out in a meaningful order.
-    entries = sortMeasureIdsForCategoryAxis(dataKeys).map((key) => ({
+    const sectionKeys = sortMeasureIdsForCategoryAxis(dataKeys);
+    const labels = stripSharedLabelPrefix(sectionKeys.map((key) => getMeasureAxisLabel(key, t)));
+    entries = sectionKeys.map((key, index) => ({
       key,
-      label: getMeasureAxisLabel(key, t),
+      label: labels[index],
       value: sortedData.reduce((sum, row) => sum + (Number(row[key]) || 0), 0),
       color: getSemanticMeasureColor(key),
     }));
@@ -83,18 +98,23 @@ export function BreakdownBars({
   const result = buildDistributionSegments(entries);
   // Every section is zero: there is no whole to take a share of.
   if (!result) {
-    return <ChartEmptyState message={t("workspace.analysis.charts.no_data_available")} />;
+    return <ChartEmptyState fitContainer message={t("workspace.analysis.charts.no_data_available")} />;
   }
 
   // Formatted once per section and shared by the bar and the legend. The `value (share)` and
   // `label: value (share)` templates are translated, so a locale controls its own punctuation and
   // the order of the two numbers.
+  const isShareFamily = !hasCategoryAxis && getShareFamily(dataKeys) !== undefined;
   const formattedSegments = result.segments.map((segment) => {
-    const value = formatCellValue(segment.value);
+    const value = formatValue(hasCategoryAxis ? dataKey : segment.key, segment.value);
     const percent = formatPercentShare(segment.percent, i18n.language);
     return {
       ...segment,
-      valueShare: t("workspace.analysis.charts.distribution_value_share", { value, percent }),
+      category: categoryBySection.get(segment.key),
+      // A share of the answers is its own share of the bar: "50%", not "50% (50.0%)".
+      valueShare: isShareFamily
+        ? value
+        : t("workspace.analysis.charts.distribution_value_share", { value, percent }),
       ariaLabel: t("workspace.analysis.charts.distribution_segment_label", {
         label: segment.label,
         value,
@@ -112,34 +132,14 @@ export function BreakdownBars({
             the shares happen to fall. */}
         <div className="flex w-full gap-0.5">
           {formattedSegments.map((segment) => (
-            <Tooltip key={segment.key}>
-              {/* The section is the tooltip's trigger, so it is a real button rather than a
-                  focusable div: keyboard users reach it natively and its label is announced as
-                  the control it is. Shrink (never grow) so the gaps come out of the sections
-                  proportionally and the widths stay a faithful read of each share. */}
-              <TooltipTrigger
-                className="h-8 min-w-[3px] shrink grow-0 cursor-default rounded-sm focus-visible:ring-2 focus-visible:ring-brand-dark focus-visible:ring-offset-1 focus-visible:outline-hidden"
-                style={{ flexBasis: `${segment.percent * 100}%`, backgroundColor: segment.color }}
-                aria-label={segment.ariaLabel}
-              />
-              <TooltipContent>
-                <div className="flex items-center gap-2">
-                  <div
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: segment.color }}
-                  />
-                  <span className="font-medium">{segment.label}</span>
-                  <span className="text-slate-300 tabular-nums">{segment.valueShare}</span>
-                </div>
-                {baseBySection.has(segment.key) && (
-                  <div className="mt-1 text-slate-300 tabular-nums">
-                    {t("workspace.analysis.charts.tooltip_response_base", {
-                      count: baseBySection.get(segment.key),
-                    })}
-                  </div>
-                )}
-              </TooltipContent>
-            </Tooltip>
+            <DistributionSection
+              key={segment.key}
+              segment={segment}
+              detail={segment.valueShare}
+              count={baseBySection.get(segment.key)}
+              pick={categoryPick && { field: categoryPick, value: segment.category }}
+              className="h-8"
+            />
           ))}
         </div>
       </TooltipProvider>
@@ -152,7 +152,17 @@ export function BreakdownBars({
               style={{ backgroundColor: segment.color }}
               aria-hidden="true"
             />
-            <span className="text-foreground">{segment.label}</span>
+            {categoryPick ? (
+              <TopicPickLabel
+                field={categoryPick}
+                value={segment.category}
+                label={segment.label}
+                className="text-foreground">
+                {segment.label}
+              </TopicPickLabel>
+            ) : (
+              <span className="text-foreground">{segment.label}</span>
+            )}
             <span className="text-muted-foreground tabular-nums">{segment.valueShare}</span>
           </li>
         ))}

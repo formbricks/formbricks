@@ -10,6 +10,7 @@ import {
   rowWith,
 } from "./__mocks__/filter-values-operations-setup";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { requireDashboardsAccess } from "@/app/api/v3/lib/dashboards-access";
 import { cache } from "@/lib/cache";
 import { executeTenantScopedQuery } from "@/modules/ee/analysis/api/lib/cube-client";
 import { resolveDatasetValueLabels } from "@/modules/ee/analysis/charts/lib/option-grouping";
@@ -17,7 +18,7 @@ import { MAX_DASHBOARD_FILTER_PICKS_CHARS } from "@/modules/ee/analysis/dashboar
 import { encodeFilterRule } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-rules";
 import type { TDashboardFilter } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { getDatasetFieldMatcher } from "@/modules/ee/analysis/dashboards/lib/dataset-fields";
-import { refuseUnlessDashboardDatasetReadable } from "./chart-data-operations";
+import { refuseUnlessDashboardDatasetReadable } from "./dashboard-read-access";
 import { MAX_FILTER_VALUE_QUERIES } from "./filter-values-operations";
 import { getDashboardChartsRow } from "./service";
 
@@ -94,6 +95,28 @@ describe("the dashboard's locked filters", () => {
     expect(response.status).toBe(500);
     expect(((await response.json()) as { detail: string }).detail).toContain("cldb000000000000000000001");
     expect(executeTenantScopedQuery).not.toHaveBeenCalled();
+  });
+
+  test("the lock on the very filter a list is for binds everyone but an editor, who is changing it", async () => {
+    vi.mocked(getDashboardChartsRow).mockResolvedValue(
+      rowWith(
+        [chartOf(1, { measures: [COUNT] })],
+        [
+          { ...SOURCE_FILTER, id: "clfi000000000000000000001", values: ["Trip survey"] },
+          { ...SCORE_FILTER, id: "clfi000000000000000000002", values: ["7"] },
+        ]
+      ) as never
+    );
+    const lockedValuesRead = async (access: unknown) => {
+      vi.mocked(requireDashboardsAccess).mockResolvedValue(access as never);
+      vi.mocked(executeTenantScopedQuery).mockClear();
+      expect((await list(SOURCE_FILTER.id)).status).toBe(200);
+      const sent = JSON.stringify(vi.mocked(executeTenantScopedQuery).mock.calls[0][0].query.filters);
+      return [sent.includes("Trip survey"), sent.includes('"7"')];
+    };
+    expect(await lockedValuesRead(new Response(null, { status: 403 }))).toEqual([true, true]);
+    expect(await lockedValuesRead({ workspaceId: "clws000000000000000000001" })).toEqual([false, true]);
+    expect(vi.mocked(requireDashboardsAccess).mock.calls[0][2]).toBe("readWrite");
   });
 });
 

@@ -10,6 +10,7 @@ import { toTopicFilterFields } from "@/modules/ee/analysis/charts/lib/topic-fiel
 import type { TAnswerQuestion } from "@/modules/ee/analysis/lib/answer-filter";
 import type { TEmbeddedChartField } from "@/modules/ee/analysis/lib/field-catalog";
 import type { TDatasetQuestion } from "@/modules/ee/analysis/lib/question-filter";
+import type { TResponseTableQuestion } from "@/modules/ee/analysis/lib/response-table/query";
 import { type TDatasetFieldsStatus, chartFieldCatalogQuery } from "./chart-field-catalog-query";
 
 export type TDatasetBuilderFields = TDatasetFieldsStatus & {
@@ -19,6 +20,8 @@ export type TDatasetBuilderFields = TDatasetFieldsStatus & {
   answerQuestions: TAnswerQuestion[];
   /** The questions a question filter (`FeedbackRecords.fieldId`) may name, picked by label (ENG-7323). */
   questions: TDatasetQuestion[];
+  /** The questions an answer column of a Response table may show (ENG-8567). */
+  responseTableQuestions: TResponseTableQuestion[];
   /** The topic fields, listed only for a dataset with an active taxonomy the organization may read (ENG-6990). */
   topicFields: TTopicFilterField[];
   /** Why `topicFields` is empty, when it is: no taxonomy yet, or its topics could not be loaded. Unknown until loaded. */
@@ -43,6 +46,7 @@ export const useDatasetChartFields = (
     [catalog.data]
   );
   const questions = useMemo(() => catalog.data?.questions ?? [], [catalog.data]);
+  const responseTableQuestions = useMemo(() => catalog.data?.responseTableQuestions ?? [], [catalog.data]);
   const topicFields = useMemo(() => toTopicFilterFields(catalog.data?.fields), [catalog.data]);
   const { refetch } = catalog;
 
@@ -50,6 +54,7 @@ export const useDatasetChartFields = (
     embeddedFields,
     answerQuestions,
     questions,
+    responseTableQuestions,
     topicFields,
     topicsStatus: catalog.data?.topicsStatus,
     isLoading: catalog.isLoading,

@@ -18,6 +18,10 @@ export const getDefaultWidgetLayout = (chartType: TChartType): TWidgetLayout => 
   if (chartType === "big_number") return { x: 0, y: 0, w: 3, h: 8 };
   // A grid of statements needs the width for its labels and the height for its rows.
   if (chartType === "matrix") return { x: 0, y: 0, w: 6, h: 20 };
+  // A row per response needs the width for its columns.
+  if (chartType === "response_table") return { x: 0, y: 0, w: 12, h: 20 };
+  // Topic names beside bars either side of zero need twice the width of one-sided bars.
+  if (chartType === "key_drivers") return { x: 0, y: 0, w: 6, h: 16 };
   return { x: 0, y: 0, w: 4, h: 16 };
 };
 

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { MAX_KEY_DRIVERS_MINIMUM_ANSWERS, ZChartConfig } from "@formbricks/types/analysis";
 import {
   hasChartDisplaySettings,
   resolveChartDisplay,
@@ -68,6 +69,18 @@ describe("sanitizeChartDisplay", () => {
   test("returns an empty config when nothing is set", () => {
     expect(sanitizeChartDisplay(undefined, "bar")).toEqual({});
     expect(sanitizeChartDisplay({}, "bar")).toEqual({});
+  });
+});
+
+describe("a Big number's comparison", () => {
+  const config = { compareWith: "previousPeriod" as const };
+
+  test("is kept, date range or not, since the dashboard's range can make it compare", () => {
+    expect(sanitizeChartDisplay(config, "big_number")).toEqual(config);
+  });
+
+  test("goes with the chart type", () => {
+    expect(sanitizeChartDisplay(config, "bar")).toEqual({});
   });
 });
 
@@ -159,6 +172,10 @@ describe("supportsTimeGrouping", () => {
     expect(supportsTimeGrouping("pie")).toBe(false);
   });
 
+  test("a table has a row per response, which no time bucket groups", () => {
+    expect(supportsTimeGrouping("response_table")).toBe(false);
+  });
+
   test("bar and area/line can show a trend over time", () => {
     expect(supportsTimeGrouping("bar")).toBe(true);
     expect(supportsTimeGrouping("area")).toBe(true);
@@ -175,9 +192,24 @@ describe("hasChartDisplaySettings", () => {
     expect(hasChartDisplaySettings("pie")).toBe(true);
     // No "line" case: main folded line into area, toggled through areaDisplay.
     expect(hasChartDisplaySettings("area")).toBe(true);
-    expect(hasChartDisplaySettings("big_number")).toBe(false);
+    expect(hasChartDisplaySettings("big_number")).toBe(true);
     expect(hasChartDisplaySettings(undefined)).toBe(false);
   });
+});
+
+test("keeps the minimum of a Key drivers chart, and drops it for any other type (ENG-8565)", () => {
+  const config = { minimumAnswers: 50 };
+  expect(sanitizeChartDisplay(config, "key_drivers")).toEqual(config);
+  expect(sanitizeChartDisplay(config, "bar")).toEqual({});
+});
+
+test.each([
+  [0, false],
+  [1, true],
+  [MAX_KEY_DRIVERS_MINIMUM_ANSWERS, true],
+  [MAX_KEY_DRIVERS_MINIMUM_ANSWERS + 1, false],
+])("a Key drivers minimum of %s is accepted: %s", (minimumAnswers, isAccepted) => {
+  expect(ZChartConfig.safeParse({ minimumAnswers }).success).toBe(isAccepted);
 });
 
 describe("matrix display", () => {
@@ -195,6 +227,8 @@ describe("matrix display", () => {
 
   test("keeps its settings, including an explicit false, and drops them for any other type", () => {
     expect(sanitizeChartDisplay(matrixConfig, "matrix")).toEqual(matrixConfig);
-    expect(sanitizeChartDisplay({ ...matrixConfig, showGrid: true }, "bar")).toEqual({ showGrid: true });
+    expect(sanitizeChartDisplay({ ...matrixConfig, showGrid: true }, "bar")).toEqual({
+      showGrid: true,
+    });
   });
 });

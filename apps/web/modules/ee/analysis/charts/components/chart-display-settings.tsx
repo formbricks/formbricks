@@ -25,16 +25,26 @@ import {
   supportsAreaDisplay,
   supportsBarLayout,
   supportsBarOrientation,
+  supportsComparison,
   supportsEmptyValues,
   supportsMatrixDisplay,
   supportsPieDisplay,
 } from "@/modules/ee/analysis/charts/lib/chart-display";
-import { getChartGrouping, hasStackableSeries } from "@/modules/ee/analysis/charts/lib/chart-series";
+import {
+  drawsShareBars,
+  getChartGrouping,
+  hasStackableSeries,
+} from "@/modules/ee/analysis/charts/lib/chart-series";
 import { type TMatrixCellValue, resolveMatrixDisplay } from "@/modules/ee/analysis/charts/lib/matrix-pivot";
+import { type TCompareWith, canCompare } from "@/modules/ee/analysis/lib/comparison-period";
+import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import type { TChartType } from "@/modules/ee/analysis/types/analysis";
-import { ControlBar, type TControlBarItem } from "@/modules/ui/components/control-bar";
 import { Label } from "@/modules/ui/components/label";
 import { OptionsSwitch } from "@/modules/ui/components/options-switch";
+import { Switch } from "@/modules/ui/components/switch";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+
+const NO_COMPARISON = "none";
 
 interface ChartDisplaySettingsProps {
   chartType: TChartType | undefined;
@@ -45,7 +55,79 @@ interface ChartDisplaySettingsProps {
   query?: TChartQuery;
 }
 
-/** What a matrix cell prints; its on/off settings live in the shared control bar. */
+/** Whether a query can have something without a value: a group, or a response to a table's questions. */
+const canLeaveOutEmptyValues = (query: TChartQuery): boolean =>
+  isResponseTableQuery(query)
+    ? query.columns.some(({ type }) => type === "answer")
+    : getChartGrouping(query).dimensionKeys.length > 0;
+
+interface TToggleSetting {
+  value: string;
+  label: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}
+
+/** An on/off setting: label then switch, in line with the option settings beside it. */
+function ToggleSetting({ label, checked, onCheckedChange }: Readonly<Omit<TToggleSetting, "value">>) {
+  const id = useId();
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <Label htmlFor={id} className="shrink-0 cursor-pointer text-xs text-slate-500">
+        {label}
+      </Label>
+      <Switch id={id} size="sm" checked={checked} onCheckedChange={onCheckedChange} />
+    </div>
+  );
+}
+
+/** What a Big number is compared with. Disabled until the chart has a date range that can be moved. */
+function ComparisonSetting({
+  config,
+  onChange,
+  query,
+}: Readonly<{ config: TChartConfig; onChange: (config: TChartConfig) => void; query?: TChartQuery }>) {
+  const { t } = useTranslation();
+  const labelId = useId();
+  // Which zone the range is cut in decides its dates, not whether it has any.
+  const isAvailable = canCompare(query);
+  const setCompareWith = (value: string) => {
+    const { compareWith: _compareWith, ...rest } = config;
+    onChange(value === NO_COMPARISON ? rest : { ...rest, compareWith: value as TCompareWith });
+  };
+
+  const { compareWith } = config;
+  const labels: Record<TCompareWith, string> = {
+    previousPeriod: t("workspace.analysis.charts.compare_with_previous_period"),
+    samePeriodLastYear: t("workspace.analysis.charts.compare_with_same_period_last_year"),
+  };
+  // Saved, it waits: a dashboard's date range can still make the chart compare.
+  const unavailableHint = compareWith
+    ? t("workspace.analysis.charts.compare_with_saved_needs_date_range", { comparison: labels[compareWith] })
+    : t("workspace.analysis.charts.compare_with_needs_date_range");
+
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <Label id={labelId} className="shrink-0 text-xs text-slate-500">
+        {t("workspace.analysis.charts.compare_with")}
+      </Label>
+      <TooltipRenderer shouldRender={!isAvailable} focusableTrigger tooltipContent={unavailableHint}>
+        <OptionsSwitch
+          aria-labelledby={labelId}
+          options={[
+            { value: NO_COMPARISON, label: t("workspace.analysis.charts.compare_with_none") },
+            { value: "previousPeriod", label: labels.previousPeriod },
+            { value: "samePeriodLastYear", label: labels.samePeriodLastYear },
+          ].map((option) => ({ ...option, disabled: !isAvailable }))}
+          currentOption={compareWith ?? NO_COMPARISON}
+          handleOptionChange={setCompareWith}
+        />
+      </TooltipRenderer>
+    </div>
+  );
+}
+
+/** What a matrix cell prints; its on/off settings follow as switches. */
 function MatrixDisplaySettings({
   config,
   onChange,
@@ -88,12 +170,12 @@ function MatrixDisplaySettings({
   );
 }
 
-/** The on/off settings a matrix adds to the control bar: tint, totals, and which way round. */
+/** The on/off settings a matrix adds: tint, totals, and which way round. */
 const getMatrixToggleItems = (
   config: TChartConfig,
   onChange: (config: TChartConfig) => void,
   t: TFunction
-): TControlBarItem[] => {
+): TToggleSetting[] => {
   const { colorScale, showTotals, transpose } = resolveMatrixDisplay(config);
   return [
     {
@@ -134,27 +216,31 @@ export function ChartDisplaySettings({
 }: Readonly<ChartDisplaySettingsProps>) {
   const { t } = useTranslation();
   const { barOrientation, pieDisplay, areaDisplay, stacked, showEmptyValues } = resolveChartDisplay(config);
-  const showBarOrientation = supportsBarOrientation(chartType);
   const showPieDisplay = supportsPieDisplay(chartType);
   const showAreaDisplay = supportsAreaDisplay(chartType);
   const showMatrixDisplay = supportsMatrixDisplay(chartType);
+  const showComparison = supportsComparison(chartType);
   // Without a query (callers that predate it) both are offered whenever the type supports them.
   const showBarLayout = supportsBarLayout(chartType) && (!query || hasStackableSeries(query));
-  const showEmptyValuesToggle =
-    supportsEmptyValues(chartType) && (!query || getChartGrouping(query).dimensionKeys.length > 0);
+  // One 100% bar per category lies flat, whichever direction the chart's other bars would take.
+  const showBarOrientation = supportsBarOrientation(chartType) && !(stacked && drawsShareBars(query));
+  const showEmptyValuesToggle = supportsEmptyValues(chartType) && (!query || canLeaveOutEmptyValues(query));
   // Generated rather than hardcoded: two of these panels on one page would otherwise share ids.
   const barOrientationLabelId = useId();
   const barLayoutLabelId = useId();
   const pieDisplayLabelId = useId();
   const areaDisplayLabelId = useId();
 
-  const toggleItems: TControlBarItem[] = [
+  const toggleItems: TToggleSetting[] = [
     ...(showMatrixDisplay ? getMatrixToggleItems(config, onChange, t) : []),
     ...(showEmptyValuesToggle
       ? [
           {
             value: "showEmptyValues",
-            label: t("workspace.analysis.charts.show_empty_values"),
+            label:
+              chartType === "response_table"
+                ? t("workspace.analysis.charts.response_table_show_empty")
+                : t("workspace.analysis.charts.show_empty_values"),
             checked: showEmptyValues,
             onCheckedChange: (checked: boolean) => onChange({ ...config, showEmptyValues: checked }),
           },
@@ -169,12 +255,14 @@ export function ChartDisplaySettings({
     !showAreaDisplay &&
     !showMatrixDisplay &&
     !showBarLayout &&
-    !showEmptyValuesToggle
+    !showEmptyValuesToggle &&
+    !showComparison
   )
     return null;
 
   return (
     <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      {showComparison && <ComparisonSetting config={config} onChange={onChange} query={query} />}
       {showMatrixDisplay && <MatrixDisplaySettings config={config} onChange={onChange} />}
       {showAreaDisplay && (
         <div className="flex min-w-0 items-center gap-3">
@@ -286,7 +374,9 @@ export function ChartDisplaySettings({
           </div>
         </div>
       )}
-      <ControlBar items={toggleItems} />
+      {toggleItems.map(({ value, ...item }) => (
+        <ToggleSetting key={value} {...item} />
+      ))}
     </div>
   );
 }

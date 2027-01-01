@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { EmbeddedFieldRenameButton } from "@/modules/ee/analysis/charts/components/embedded-field-rename-button";
 import { TopicPairingHints } from "@/modules/ee/analysis/charts/components/topic-pairing-hint";
+import { TopicsAvailabilityAlert } from "@/modules/ee/analysis/charts/components/topics-availability-alert";
 import type { TTopicFilterField } from "@/modules/ee/analysis/charts/lib/filter-conditions";
 import {
   getListedTopicFieldNames,
@@ -19,12 +19,10 @@ import {
   getTranslatedFieldDescription,
   getTranslatedFieldLabel,
 } from "@/modules/ee/analysis/lib/schema-definition";
-import { getUnifySectionHref } from "@/modules/ee/unify-feedback/lib/unify-hrefs";
 import { AiIcon } from "@/modules/ui/components/ai";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Label } from "@/modules/ui/components/label";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
-import { useOptionalFeatureAccess } from "@/modules/upsell/components/feature-upsell-context";
 
 interface DimensionsPanelProps {
   selectedDimensions: string[];
@@ -65,8 +63,6 @@ export function DimensionsPanel({
   onEmbeddedFieldRenamed,
 }: Readonly<DimensionsPanelProps>) {
   const { t } = useTranslation();
-  // The Topics & Subtopics page exists only for an organization with topic labeling; others would be sent to a 404.
-  const canGenerateTopics = useOptionalFeatureAccess("topic-labeling") === "on";
 
   // Grouping a choice question by its answer text is the trap this hint exists for: it looks like
   // the natural pick, then splits one option into several buckets as soon as a translated label, an
@@ -148,23 +144,11 @@ export function DimensionsPanel({
           context="grouping"
           hints={getTopicPairingHints(selectedMeasures, selectedDimensions)}
         />
-        {topicsUnavailable && (
-          <Alert variant="warning" alertRole="status">
-            <AlertDescription>{t("workspace.unify.taxonomy_assignment_unavailable")}</AlertDescription>
-          </Alert>
-        )}
-        {canGenerateTopics && showTopicsEmptyState && topicFields.length === 0 && (
-          <Alert variant="info" alertRole="status">
-            <AlertDescription>
-              {t("workspace.analysis.charts.topics_empty_state")}{" "}
-              {workspaceId && (
-                <Link className="font-medium underline" href={getUnifySectionHref(workspaceId, "taxonomy")}>
-                  {t("workspace.analysis.charts.topics_empty_state_link")}
-                </Link>
-              )}
-            </AlertDescription>
-          </Alert>
-        )}
+        <TopicsAvailabilityAlert
+          isEmpty={showTopicsEmptyState && topicFields.length === 0}
+          isUnavailable={topicsUnavailable}
+          workspaceId={workspaceId}
+        />
         {suggestsOptionGrouping && (
           // Full size so it wraps: this one is several sentences, and truncated it says nothing.
           <Alert variant="warning" alertRole="status">

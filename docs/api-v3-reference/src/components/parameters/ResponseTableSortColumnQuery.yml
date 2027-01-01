@@ -1,0 +1,9 @@
+in: query
+name: sortColumn
+schema:
+  type: string
+  minLength: 1
+  maxLength: 64
+description: >-
+  Order a Response table by this column id in place of its saved order. Needs `sortDirection`; changes
+  nothing for anyone else. A column that is not `sortable`, or any other chart type, answers 422.

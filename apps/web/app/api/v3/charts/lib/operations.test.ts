@@ -1,4 +1,5 @@
 import {
+  TABLE_QUERY,
   VALID_QUERY,
   access,
   chartId,
@@ -350,6 +351,25 @@ describe("createV3Chart", () => {
 
     vi.mocked(isNewReleaseWorkEnabled).mockResolvedValue(true);
     expect((await create({ type: "matrix" })).status).toBe(201);
+  });
+
+  test("creates a Response table from its own query, and refuses a chart query for one (ENG-8564)", async () => {
+    const created = await create({ type: "response_table", query: TABLE_QUERY });
+    expect(created.status).toBe(201);
+    expect(createChartRow).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "response_table", query: TABLE_QUERY })
+    );
+
+    const refused = await create({ type: "response_table" });
+    expect(refused.status).toBe(422);
+    expect((await create({ query: TABLE_QUERY })).status).toBe(422);
+    expect(createChartRow).toHaveBeenCalledTimes(1);
+
+    // Pods of the previous release cannot read the type back while the upgrade runs.
+    vi.mocked(isNewReleaseWorkEnabled).mockResolvedValue(false);
+    const early = await create({ type: "response_table", query: TABLE_QUERY });
+    expect(early.status).toBe(422);
+    expect((await problemOf(early)).detail).toBe("Response tables are not available yet");
   });
 
   test("answers a name already used in the workspace with 409", async () => {

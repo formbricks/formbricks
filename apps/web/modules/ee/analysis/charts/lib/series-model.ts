@@ -17,6 +17,7 @@ import {
   getSemanticMeasureColor,
 } from "@/modules/ee/analysis/charts/lib/chart-utils";
 import { getChartDimensionValueLabel } from "@/modules/ee/analysis/charts/lib/dimension-value-label";
+import { getShareFamily } from "@/modules/ee/analysis/charts/lib/share-family";
 import { type YAxisScale, computeYAxis } from "@/modules/ee/analysis/charts/lib/y-axis-scale";
 import { FEEDBACK_MEASURE_IDS, VALUE_ID_DIMENSION_ID } from "@/modules/ee/analysis/lib/schema-definition";
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
@@ -44,6 +45,8 @@ export interface TSeriesModel {
   dataKeys: string[];
   /** The measure behind each data key, for formatting its values. */
   seriesMeasure: Record<string, string>;
+  /** The group values behind each data key of a grouped chart, in the order of its groupings. */
+  seriesGroups: Record<string, string[]>;
   /** Legend/tooltip label and color per data key. */
   seriesConfig: Record<string, { label: string; color: string }>;
 }
@@ -102,6 +105,7 @@ const buildMeasureModel = ({
     rows,
     dataKeys: measureKeys,
     seriesMeasure: Object.fromEntries(measureKeys.map((key) => [key, key])),
+    seriesGroups: {},
     seriesConfig: Object.fromEntries(
       measureKeys.map((key, i) => [key, { label: measureLabels[key], color: colors[i] }])
     ),
@@ -147,6 +151,7 @@ const buildGroupedModel = ({
     rows,
     dataKeys: seriesKeys,
     seriesMeasure: Object.fromEntries(grouped.series.map((entry) => [entry.key, entry.measureKey])),
+    seriesGroups: Object.fromEntries(grouped.series.map((entry) => [entry.key, entry.groupValues])),
     seriesConfig: Object.fromEntries(
       grouped.series.map((entry, i) => [
         entry.key,
@@ -222,6 +227,10 @@ export const getSeriesValueScales = ({
 }): { barScale?: YAxisScale; areaScale?: YAxisScale } => {
   const groupedScale = isGrouped ? computeYAxis(data, measureKeys, canStackSeries(measureKeys)) : undefined;
   if (!isStacked) return { barScale: groupedScale, areaScale: groupedScale };
+  // Shares stack up to the whole of their own 0–100 scale; their rounded sum could end just past it.
+  if (getShareFamily(measureKeys)) {
+    return { barScale: computeYAxis(data, measureKeys, true), areaScale: groupedScale };
+  }
   const totals = rows.map((row) => ({ [SERIES_TOTAL_KEY]: sumSeries(row, dataKeys) }));
   return { barScale: computeYAxis(totals, [SERIES_TOTAL_KEY], true), areaScale: groupedScale };
 };

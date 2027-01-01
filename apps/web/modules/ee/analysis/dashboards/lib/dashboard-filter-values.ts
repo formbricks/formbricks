@@ -13,6 +13,8 @@ type TValueListScope = Readonly<{
   dashboardId: string;
   viewAs?: string | null;
   field: string;
+  /** The operator the list is for, "is" unless said: a Dashboard Viewer may name a pinned key with its own only. */
+  operator?: "equals" | "notEquals";
   /** Every filter but this field's own: they narrow which values it offers. */
   otherFilters: readonly TDashboardFilterState[];
   dateRange: TChartDateRangeInput | null;
@@ -20,7 +22,7 @@ type TValueListScope = Readonly<{
 
 /** Where one search of a field's value list is cached: under the chart data keys, so a chart edit refreshes it. */
 const valueListKey = (
-  { dashboardId, viewAs, field, otherFilters, dateRange }: TValueListScope,
+  { dashboardId, viewAs, field, operator = "equals", otherFilters, dateRange }: TValueListScope,
   search: string
 ) =>
   dashboardKeys.forViewer(
@@ -29,7 +31,7 @@ const valueListKey = (
       filters: otherFilters,
       search,
       field,
-      operator: "equals",
+      operator,
     }),
     viewAs
   );
@@ -75,7 +77,7 @@ export const getDashboardFieldValueProperty = ({
       dashboardId: scope.dashboardId,
       viewAs: scope.viewAs,
       field: scope.field,
-      operator: "equals",
+      operator: scope.operator ?? "equals",
       dateRange: scope.dateRange ?? undefined,
       filters: scope.otherFilters,
       search: search || undefined,
@@ -97,7 +99,7 @@ const occurringValues = async (scope: TValueListScope, signal?: AbortSignal): Pr
     dashboardId: scope.dashboardId,
     viewAs: scope.viewAs,
     field: scope.field,
-    operator: "equals",
+    operator: scope.operator ?? "equals",
     dateRange: scope.dateRange ?? undefined,
     filters: scope.otherFilters,
     signal,

@@ -160,54 +160,96 @@ const assertSheetFits = (name: string, header: readonly string[], limits: TLimit
 
 export type TXlsxSheetWriter = { addRow: (cells: readonly TXlsxCell[]) => void };
 
+/** A column fitted to its content shows about this many characters of a long comment. */
+const MAX_FITTED_COLUMN_WIDTH = 60;
+
 export const createXlsxWorkbook = ({ limits = XLSX_LIMITS }: { limits?: TLimits } = {}) => {
-  type TSheet = { name: string; header: readonly string[]; rows: string[] };
+  type TSheet = {
+    name: string;
+    intro: readonly string[];
+    header: readonly string[];
+    rows: string[];
+    /** The characters each column shows, set when columns fit their content. */
+    contentWidths?: number[];
+  };
   const sheets: TSheet[] = [];
   let cells = 0;
 
-  const addSheet = (name: string, header: readonly string[]): TXlsxSheetWriter => {
+  /**
+   * `intro` is lines above the header, one per row, the first one bold: what the sheet is about. A sheet
+   * without a header holds those lines alone. `fitColumns` makes a column as wide as its longest cell, up to
+   * a point; it is otherwise as wide as its title.
+   */
+  const addSheet = (
+    name: string,
+    header: readonly string[],
+    { intro = [], fitColumns = false }: { intro?: readonly string[]; fitColumns?: boolean } = {}
+  ): TXlsxSheetWriter => {
     assertSheetFits(name, header, limits);
-    const sheet: TSheet = { name, header, rows: [] };
+    const sheet: TSheet = { name, intro, header, rows: [], ...(fitColumns ? { contentWidths: [] } : {}) };
     sheets.push(sheet);
-    cells += header.length;
+    cells += intro.length + header.length;
 
     return {
       addRow: (row) => {
-        // +1 for the header row.
-        if (sheet.rows.length + 2 > limits.rows) {
+        // After the lines above the header, and the header itself.
+        const number = intro.length + sheet.rows.length + 2;
+        if (number > limits.rows) {
           throw new XlsxLimitError(`A sheet holds at most ${limits.rows} rows`);
         }
-        const number = sheet.rows.length + 2;
         const cellsXml = row.map((cell, index) => cellXml(`${columnLetters(index)}${number}`, cell)).join("");
         sheet.rows.push(`<row r="${number}">${cellsXml}</row>`);
         cells += row.length;
+        const { contentWidths } = sheet;
+        if (contentWidths) {
+          row.forEach((cell, index) => {
+            contentWidths[index] = Math.max(contentWidths[index] ?? 0, String(cell ?? "").length);
+          });
+        }
       },
     };
   };
 
-  const sheetXml = ({ header, rows }: TSheet): string => {
+  const sheetXml = ({ intro, header, rows, contentWidths }: TSheet): string => {
     const lastColumn = columnLetters(Math.max(header.length, 1) - 1);
-    const lastRow = rows.length + 1;
-    const range = `A1:${lastColumn}${lastRow}`;
-    const widths = header
+    const headerNumber = intro.length + 1;
+    const lastRow = intro.length + rows.length + (header.length > 0 ? 1 : 0);
+    const table = `A${headerNumber}:${lastColumn}${lastRow}`;
+    const range = `A1:${lastColumn}${Math.max(lastRow, 1)}`;
+    const widths = (header.length > 0 ? header : [""])
       .map((title, index) => {
-        const width = Math.min(Math.max(title.length + 2, 10), 40);
+        const titleWidth = Math.min(Math.max(title.length + 2, 10), 40);
+        const width = Math.max(
+          titleWidth,
+          Math.min((contentWidths?.[index] ?? 0) + 2, MAX_FITTED_COLUMN_WIDTH)
+        );
         return `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`;
       })
       .join("");
-    const headerCells = header
-      .map((title, index) => cellXml(`${columnLetters(index)}1`, title, HEADER_STYLE))
+    const introRows = intro
+      .map((line, index) => {
+        const cell = cellXml(`A${index + 1}`, line, index === 0 ? HEADER_STYLE : undefined);
+        return `<row r="${index + 1}">${cell}</row>`;
+      })
       .join("");
-    const headerRow = `<row r="1">${headerCells}</row>`;
+    const headerCells = header
+      .map((title, index) => cellXml(`${columnLetters(index)}${headerNumber}`, title, HEADER_STYLE))
+      .join("");
+    const headerRow = header.length > 0 ? `<row r="${headerNumber}">${headerCells}</row>` : "";
+    const firstRow = `A${headerNumber + 1}`;
+    const view =
+      header.length > 0
+        ? `<sheetView workbookViewId="0"><pane ySplit="${headerNumber}" topLeftCell="${firstRow}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="${firstRow}" sqref="${firstRow}"/></sheetView>`
+        : `<sheetView workbookViewId="0"/>`;
     return (
       XML_HEADER +
       `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
       `<dimension ref="${range}"/>` +
-      `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>` +
+      `<sheetViews>${view}</sheetViews>` +
       `<sheetFormatPr defaultRowHeight="15"/>` +
       `<cols>${widths}</cols>` +
-      `<sheetData>${headerRow}${rows.join("")}</sheetData>` +
-      `<autoFilter ref="${range}"/>` +
+      `<sheetData>${introRows}${headerRow}${rows.join("")}</sheetData>` +
+      (header.length > 0 ? `<autoFilter ref="${table}"/>` : "") +
       `<ignoredErrors><ignoredError sqref="${range}" numberStoredAsText="1"/></ignoredErrors>` +
       `</worksheet>`
     );

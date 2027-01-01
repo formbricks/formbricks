@@ -3,7 +3,7 @@ import { getResponseBaseMeasureId } from "@/modules/ee/analysis/lib/schema-defin
 import type { TChartDataRow } from "@/modules/ee/analysis/types/analysis";
 
 /** Counts every Feedback Record in the query's scope, so it is 0 only when nothing matched. */
-const RECORD_COUNT_MEASURE_ID = "FeedbackRecords.count";
+export const RECORD_COUNT_MEASURE_ID = "FeedbackRecords.count";
 
 const isEmptyCell = (value: unknown): boolean =>
   value === null ||

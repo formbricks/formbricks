@@ -187,6 +187,27 @@ describe("chart and dashboard MCP tools", () => {
     expect(getV3DashboardChartData).not.toHaveBeenCalled();
   });
 
+  test("get_chart_data pages and sorts a Response table, on its own and through a dashboard (ENG-8564)", async () => {
+    vi.mocked(getV3ChartData).mockResolvedValue(successResponse({}, { requestId: "req" }));
+    vi.mocked(getV3DashboardChartData).mockResolvedValue(successResponse({}, { requestId: "req" }));
+    const paging = { sort: { columnId: "nps", direction: "asc" }, cursor: "abc" };
+    const query = { sortColumn: "nps", sortDirection: "asc", cursor: "abc" };
+
+    await call("get_chart_data", { chartId: CHART_ID, ...paging }, [
+      "dashboards:read",
+      "feedbackRecords:read",
+    ]);
+    expect(getV3ChartData).toHaveBeenCalledWith(expect.objectContaining({ query }));
+
+    await call("get_chart_data", { dashboardId: DASHBOARD_ID, chartId: CHART_ID, ...paging }, [
+      "dashboards:read",
+      "feedbackRecords:read",
+    ]);
+    expect(getV3DashboardChartData).toHaveBeenCalledWith(
+      expect.objectContaining({ query: expect.objectContaining(query) })
+    );
+  });
+
   test("get_chart_data through a dashboard still needs feedbackRecords:read from anyone but a Dashboard viewer (S1)", async () => {
     vi.mocked(getV3DashboardChartData).mockResolvedValue(successResponse({}, { requestId: "req" }));
 

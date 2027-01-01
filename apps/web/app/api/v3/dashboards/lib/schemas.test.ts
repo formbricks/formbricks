@@ -84,10 +84,14 @@ describe("ZV3DashboardReplaceBody filters (ENG-7061)", () => {
 
   test("still refuses a filters value that is not a list, or more than the cap, with 400", () => {
     expect(ZV3DashboardReplaceBody.safeParse({ ...body([]), filters: "x" }).success).toBe(false);
-    const tooMany = Array.from({ length: MAX_DASHBOARD_FILTERS + 1 }, (_, index) =>
-      filter({ id: `clfi${String(index).padStart(21, "0")}` })
-    );
-    expect(ZV3DashboardReplaceBody.safeParse({ ...body([]), filters: tooMany }).success).toBe(false);
+    const several = (length: number) =>
+      Array.from({ length }, (_, index) => filter({ id: `clfi${String(index).padStart(21, "0")}` }));
+    for (const list of ["filters", "openFilters"]) {
+      const accepts = (length: number) =>
+        ZV3DashboardReplaceBody.safeParse({ ...body([]), [list]: several(length) }).success;
+      expect(accepts(MAX_DASHBOARD_FILTERS)).toBe(true);
+      expect(accepts(MAX_DASHBOARD_FILTERS + 1)).toBe(false);
+    }
   });
 });
 

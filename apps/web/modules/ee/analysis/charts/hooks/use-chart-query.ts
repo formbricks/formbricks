@@ -2,17 +2,17 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TChartQuery } from "@formbricks/types/analysis";
+import type { TChartConfig, TChartQuery } from "@formbricks/types/analysis";
 import { getChartApiErrorMessage, previewChart } from "@/modules/ee/analysis/lib/api-client";
-import type { TChartDataRow, TChartLabelMaps, TChartType } from "@/modules/ee/analysis/types/analysis";
+import { type TBuilderChartData, toBuilderChartData } from "@/modules/ee/analysis/lib/chart-resources";
+import type { TChartDataRow, TChartType } from "@/modules/ee/analysis/types/analysis";
 
-export interface QueryResult extends TChartLabelMaps {
-  /** The effective (server-rewritten) query used by Cube. May differ from the query the user
-   * built when resolveOptionGrouping rewrote a value dimension (e.g. valueText → valueId for
-   * single-select). Renderers must use this so xAxisKey matches the returned data keys. */
-  query: TChartQuery;
-  data: TChartDataRow[];
-}
+/**
+ * `query` is the effective (server-rewritten) query used by Cube. It may differ from the query the user
+ * built when resolveOptionGrouping rewrote a value dimension (e.g. valueText → valueId for
+ * single-select). Renderers must use this so xAxisKey matches the returned data keys.
+ */
+export type QueryResult = TBuilderChartData;
 
 /** The chart builder's live preview, through `POST /api/v3/charts/preview`. */
 export function useChartQuery(
@@ -48,7 +48,11 @@ export function useChartQuery(
 
   useEffect(() => () => inFlightRef.current?.abort(), []);
 
-  const runQuery = async (cubeQuery: TChartQuery, chartType: TChartType): Promise<QueryResult | null> => {
+  const runQuery = async (
+    cubeQuery: TChartQuery,
+    chartType: TChartType,
+    config?: TChartConfig
+  ): Promise<QueryResult | null> => {
     if (!feedbackDirectoryId) {
       setError(t("workspace.analysis.charts.select_data_source_first"));
       return null;
@@ -67,6 +71,7 @@ export function useChartQuery(
         datasetId: feedbackDirectoryId,
         type: chartType,
         query: cubeQuery,
+        config,
         signal: controller.signal,
       });
       if (seq !== runSeqRef.current) return null;
@@ -75,13 +80,7 @@ export function useChartQuery(
       // columns (e.g. valueText → valueId after a single-select rewrite).
       setChartData(result.rows);
       setQuery(result.query);
-      return {
-        query: result.query,
-        data: result.rows,
-        ...(result.optionLabels ? { optionLabels: result.optionLabels } : {}),
-        ...(result.fieldLabels ? { fieldLabels: result.fieldLabels } : {}),
-        ...(result.memberLabels ? { memberLabels: result.memberLabels } : {}),
-      };
+      return toBuilderChartData(result);
     } catch (err: unknown) {
       if (seq !== runSeqRef.current) return null;
       setError(getChartApiErrorMessage(err, t("workspace.analysis.charts.failed_to_execute_query")));

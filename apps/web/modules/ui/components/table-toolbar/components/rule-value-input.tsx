@@ -27,6 +27,7 @@ export const RuleValueInput = ({
   onValuesChange,
   invalid,
   control: controlOverride,
+  onClear,
 }: Readonly<{
   id: string;
   property: TFilterProperty | undefined;
@@ -37,6 +38,8 @@ export const RuleValueInput = ({
   onValuesChange: (values: string[]) => void;
   invalid: boolean;
   control?: TRuleValueControl;
+  /** Offer to clear a picked date, where no value is a valid choice. */
+  onClear?: () => void;
 }>) => {
   const { t, i18n } = useTranslation();
   const control = controlOverride ?? getRuleValueControl(property, operator);
@@ -80,6 +83,7 @@ export const RuleValueInput = ({
           className="w-full min-w-0"
           triggerClassName="h-10 w-full border-slate-300 px-3"
           onChange={(date) => onChange(formatLocalDay(date))}
+          onClear={onClear}
         />
       );
     case "number":

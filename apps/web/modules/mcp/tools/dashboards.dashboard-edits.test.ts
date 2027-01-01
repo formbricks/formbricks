@@ -191,8 +191,8 @@ describe("chart and dashboard MCP tools", () => {
     await call("set_dashboard_filters", input, DASHBOARD_WRITE_SCOPES);
     const { body } = vi.mocked(setV3DashboardFilters).mock.calls[0][0];
     expect(body.expectedUpdatedAt).toBe(input.expectedUpdatedAt);
-    expect(body.filters[0]).toEqual(kept);
-    expect(body.filters[1]).toEqual({ ...added, id: expect.stringMatching(/^[a-z][a-z0-9]{23}$/) });
+    expect(body.filters?.[0]).toEqual(kept);
+    expect(body.filters?.[1]).toEqual({ ...added, id: expect.stringMatching(/^[a-z][a-z0-9]{23}$/) });
     expect(vi.mocked(setV3DashboardFilters).mock.calls[0][0].dashboardId).toBe(DASHBOARD_ID);
   });
 
@@ -206,6 +206,25 @@ describe("chart and dashboard MCP tools", () => {
     expect(setV3DashboardFilters).toHaveBeenCalledWith(
       expect.objectContaining({ body: { expectedUpdatedAt: "2026-10-22T10:00:00.000Z", filters: [] } })
     );
+  });
+
+  test("set_dashboard_filters sets Open filters on their own, and needs at least one list (ENG-8563)", async () => {
+    vi.mocked(setV3DashboardFilters).mockResolvedValue(successResponse({}, { requestId: "req" }));
+    const open = { field: "FeedbackRecords.sourceName", operator: "equals", label: "Source", values: [] };
+    const base = { dashboardId: DASHBOARD_ID, expectedUpdatedAt: "2026-10-22T10:00:00.000Z" };
+
+    await call("set_dashboard_filters", { ...base, openFilters: [open] }, DASHBOARD_WRITE_SCOPES);
+    const { body } = vi.mocked(setV3DashboardFilters).mock.calls[0][0];
+    expect(body.filters).toBeUndefined();
+    expect(body.openFilters).toEqual([{ ...open, id: expect.stringMatching(/^[a-z][a-z0-9]{23}$/) }]);
+
+    const { inputSchema } = createToolServer().get("set_dashboard_filters")!.config;
+    const accepts = (input: unknown) =>
+      (inputSchema as { safeParse: (value: unknown) => { success: boolean } }).safeParse(input).success;
+    expect(accepts({ ...base, openFilters: [open] })).toBe(true);
+    expect(accepts(base)).toBe(false);
+    expect(accepts({ ...base, openFilters: [{ ...open, operator: "set" }] })).toBe(false);
+    expect(accepts({ ...base, filters: [open] })).toBe(false);
   });
 
   test("duplicate_chart needs dashboards:write and can place the copy in the same call", async () => {

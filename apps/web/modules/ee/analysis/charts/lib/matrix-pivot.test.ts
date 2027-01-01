@@ -199,6 +199,33 @@ describe("toMatrixGrid", () => {
   });
 });
 
+describe("a score without answers (ENG-8561)", () => {
+  const PROMOTERS = "FeedbackRecords.npsPromoterPercent";
+  const share = (row: string, column: string, value: number | null) => ({
+    [ROW]: row,
+    [COL]: column,
+    [PROMOTERS]: value,
+  });
+
+  test("has no value, unlike a measured 0", () => {
+    const pivot = pivotOf(
+      [share("q1__easy", "agree", null), share("q1__easy", "neutral", 0), share("q1__fast", "agree", 50)],
+      { measureKey: PROMOTERS }
+    );
+    expect(pivot.rows.map((r) => r.cells.map((c) => c.value))).toEqual([
+      [0, null],
+      [null, 50],
+    ]);
+    expect(pivot.maxValue).toBe(50);
+  });
+
+  test("prints as a dash and stays untinted", () => {
+    const cell = { value: null, share: null };
+    expect(formatMatrixCell(cell, "percent", String, String)).toBe("–");
+    expect(getMatrixColorStep(cell, { maxValue: 50, maxShare: 0 }, "percent")).toBe(0);
+  });
+});
+
 describe("formatMatrixCell", () => {
   const formatValue = (v: number) => String(v);
   const formatShare = (s: number) => `${Math.round(s * 100)}%`;

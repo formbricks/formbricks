@@ -1,13 +1,8 @@
-import { getContentDispositionFileName } from "@/lib/utils/file-download";
-import { parseV3ApiError } from "@/modules/api/lib/v3-client";
+import { type TApiFile, fetchApiFile } from "@/modules/api/lib/api-file";
 import { SURVEY_EXPORT_FILE_EXTENSIONS, type TSurveyExportFormat } from "./formats";
 
-/**
- * A survey's export, fetched rather than linked: a refusal (a rate limit, a survey the caller can no
- * longer see) is problem JSON, which a plain download link would save as the file. Thrown as a
- * `V3ApiError` then; on success, the body and the file name the server gave it.
- */
-export async function fetchSurveyExport({
+/** A survey's export, as a file to save. */
+export const fetchSurveyExport = ({
   surveyId,
   format,
   signal,
@@ -15,17 +10,8 @@ export async function fetchSurveyExport({
   surveyId: string;
   format: TSurveyExportFormat;
   signal?: AbortSignal;
-}): Promise<{ blob: Blob; fileName: string }> {
-  const response = await fetch(
+}): Promise<TApiFile> =>
+  fetchApiFile(
     `/api/internal/surveys/${encodeURIComponent(surveyId)}/export?${new URLSearchParams({ format })}`,
-    { method: "GET", cache: "no-store", signal }
+    { fallbackFileName: `survey${SURVEY_EXPORT_FILE_EXTENSIONS[format]}`, signal }
   );
-  if (!response.ok) throw await parseV3ApiError(response);
-  return {
-    blob: await response.blob(),
-    fileName:
-      getContentDispositionFileName(response.headers.get("Content-Disposition")) ??
-      // The name a download is saved under when the response doesn't name it.
-      `survey${SURVEY_EXPORT_FILE_EXTENSIONS[format]}`,
-  };
-}

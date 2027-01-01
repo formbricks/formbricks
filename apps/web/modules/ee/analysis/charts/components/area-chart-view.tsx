@@ -19,6 +19,8 @@ interface AreaChartViewProps extends Pick<
   | "chartConfig"
   | "hasCategoryAxis"
   | "timeAxis"
+  | "categoryPick"
+  | "seriesPick"
   | "responseBaseKey"
   | "seriesLabels"
   | "tooltipValueFormatter"

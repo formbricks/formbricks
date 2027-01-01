@@ -8,10 +8,14 @@ import {
   findNonNumericComparisonIssues,
   isEmbeddedComparisonFilter,
   parseStoredDashboardFilters,
+  parseStoredOpenFilters,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { getDatasetFieldMatcher } from "@/modules/ee/analysis/dashboards/lib/dataset-fields";
 import { getNumericEmbeddedFields } from "@/modules/ee/analysis/dashboards/lib/embedded-field-types";
 import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fields";
+
+/** The two lists of filters a dashboard write can carry. */
+export type TDashboardFiltersParam = "filters" | "openFilters";
 
 /**
  * The embedded-data filter fields of a dashboard write that no kept widget's Feedback Dataset has, each
@@ -26,6 +30,7 @@ import { isEmbeddedMemberName } from "@/modules/ee/analysis/lib/embedded-data-fi
  */
 export const findUnknownEmbeddedFilterFields = async ({
   dashboardId,
+  param,
   filters,
   widgetIds,
   access,
@@ -33,6 +38,8 @@ export const findUnknownEmbeddedFilterFields = async ({
   canReadDataset,
 }: {
   dashboardId: string;
+  /** The list of the write the problems are named in. */
+  param: TDashboardFiltersParam;
   filters: readonly TDashboardFilter[];
   /** The widgets the write keeps; every widget of the dashboard when omitted. */
   widgetIds?: readonly string[];
@@ -50,19 +57,25 @@ export const findUnknownEmbeddedFilterFields = async ({
     where: { id: dashboardId, workspaceId: access.workspaceId },
     select: {
       filters: true,
+      openFilters: true,
       widgets: {
         ...(widgetIds ? { where: { id: { in: [...widgetIds] } } } : {}),
         select: { chart: { select: { feedbackDirectoryId: true } } },
       },
     },
   });
-  const savedFilters = parseStoredDashboardFilters(dashboard?.filters);
+  const savedFilters = [
+    ...parseStoredDashboardFilters(dashboard?.filters),
+    ...parseStoredOpenFilters(dashboard?.openFilters),
+  ];
   const saved = new Set(savedFilters.map(({ field }) => field));
   const asked = embedded.filter(({ field }) => !saved.has(field));
   const datasetIds = [
     ...new Set((dashboard?.widgets ?? []).flatMap(({ chart }) => (chart ? [chart.feedbackDirectoryId] : []))),
   ];
-  const nonNumeric = await findNonNumericComparisons(filters, savedFilters, access.workspaceId, datasetIds);
+  const nonNumeric = (
+    await findNonNumericComparisons(filters, savedFilters, access.workspaceId, datasetIds)
+  ).map(({ index, reason }) => ({ name: `${param}[${index}].operator`, reason }));
   if (asked.length === 0) return nonNumeric;
 
   const fields = [...new Set(asked.map(({ field }) => field))];
@@ -81,7 +94,7 @@ export const findUnknownEmbeddedFilterFields = async ({
   const unknown = asked
     .filter(({ field }) => !matchers.some((hasField) => hasField(field)))
     .map(({ index }) => ({
-      name: `filters[${index}].field`,
+      name: `${param}[${index}].field`,
       reason: "No chart on this dashboard reads a Feedback Dataset with this embedded-data key.",
       code: "invalid_reference" as const,
     }));
@@ -91,7 +104,7 @@ export const findUnknownEmbeddedFilterFields = async ({
 /**
  * The filters of a write that compare an embedded-data key with a number (`gt`, `gte`, `lt`, `lte`) where
  * the key is not a number on this dashboard (`getNumericEmbeddedFields`, over the kept widgets' datasets),
- * each named at its operator. A comparison already saved on the dashboard, on the same key, is not asked
+ * each by its position. A comparison already saved on the dashboard, on the same key, is not asked
  * again: it keeps saving should the key stop being a number. The numeric keys are read only when a
  * comparison is new.
  */
@@ -100,15 +113,13 @@ const findNonNumericComparisons = async (
   savedFilters: readonly Pick<TDashboardFilter, "field" | "operator">[],
   workspaceId: string,
   datasetIds: readonly string[]
-): Promise<InvalidParam[]> => {
+): Promise<{ index: number; reason: string }[]> => {
   const isSaved = (filter: Pick<TDashboardFilter, "field" | "operator">) =>
     savedFilters.some((saved) => saved.field === filter.field && saved.operator === filter.operator);
   if (!filters.some((filter) => isEmbeddedComparisonFilter(filter) && !isSaved(filter))) return [];
   const numeric = await getNumericEmbeddedFields(workspaceId, datasetIds);
   return findNonNumericComparisonIssues(filters, numeric).flatMap(({ path, message }) => {
     const index = path[0];
-    return typeof index === "number" && !isSaved(filters[index])
-      ? [{ name: `filters[${index}].operator`, reason: message }]
-      : [];
+    return typeof index === "number" && !isSaved(filters[index]) ? [{ index, reason: message }] : [];
   });
 };

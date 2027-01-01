@@ -13,6 +13,7 @@ import {
   writeStoredWidgetView,
 } from "@/modules/ee/analysis/dashboards/lib/widget-view";
 import type { TChartDateRangeInput } from "@/modules/ee/analysis/lib/api-client";
+import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 import type { TDashboardChartWidget } from "@/modules/ee/analysis/types/analysis";
 
 const MemoizedWidgetContent = memo(function WidgetContent({
@@ -21,12 +22,14 @@ const MemoizedWidgetContent = memo(function WidgetContent({
   filters,
   filterFieldLabel,
   view,
+  canGenerateTopics,
 }: Readonly<{
   widget: TDashboardChartWidget;
   dateRange: TChartDateRangeInput | null;
   filters: readonly TDashboardFilterState[];
   filterFieldLabel: (field: string) => string;
   view: TWidgetView;
+  canGenerateTopics: boolean;
 }>) {
   return (
     <DashboardWidgetData
@@ -40,7 +43,9 @@ const MemoizedWidgetContent = memo(function WidgetContent({
       // carrying a retired value renders as its replacement instead of "not yet supported".
       chartType={resolveChartType(widget.chart.type)}
       config={widget.chart.config}
+      query={widget.chart.query}
       view={view}
+      canGenerateTopics={canGenerateTopics}
     />
   );
 });
@@ -84,11 +89,15 @@ export const DashboardChartWidgetItem = memo(function WidgetItem({
     [widget.id]
   );
 
+  const hasOneView =
+    isResponseTableQuery(widget.chart.query) || resolveChartType(widget.chart.type) === "big_number";
+
   return (
     <DashboardWidget
       title={title}
       isEditing={isEditing}
-      view={view}
+      // A Response table is its own data and a Big number a single one: no other view to switch to.
+      view={hasOneView ? undefined : view}
       onViewChange={handleViewChange}
       onEdit={onEdit}
       onDuplicate={onDuplicate}
@@ -100,6 +109,7 @@ export const DashboardChartWidgetItem = memo(function WidgetItem({
         filters={filters}
         filterFieldLabel={filterFieldLabel}
         view={view}
+        canGenerateTopics={Boolean(onEdit)}
       />
     </DashboardWidget>
   );

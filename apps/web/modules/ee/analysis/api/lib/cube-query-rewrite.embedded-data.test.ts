@@ -334,6 +334,58 @@ describe("cube queryRewrite: Dashboard Viewer access (ADR-0061)", () => {
     }
   });
 
+  test("passes the claim to the subqueries of a Response table, which its filter group does not reach", () => {
+    const key = "Region";
+    const [spec] = cubeConfig.getEmbeddedDimensionSpecs({
+      securityContext: { ...securityContext, edKeys: [key] },
+    });
+    const viewerAccess = {
+      join: "any",
+      conditions: [
+        { member: "FeedbackRecords.metadataCountry", values: [" Germany ", " "] },
+        { member: "FeedbackRecords.language", values: [] },
+        { member: `FeedbackRecords.${spec.name}`, values: ["North"] },
+      ],
+    };
+    const sortedBy = (measure: string, segments?: string[]) =>
+      (
+        queryRewrite(
+          { measures: [measure], filters: [], ...(segments ? { segments } : {}) },
+          { securityContext: { ...securityContext, edKeys: [key], viewerAccess } }
+        ).filters as { member?: string; values?: string[] }[]
+      ).find(({ member }) => member === "FeedbackRecords.sortAccess");
+
+    expect(sortedBy("FeedbackRecords.sortCollectedAt")).toBeUndefined();
+    for (const filter of [
+      sortedBy("FeedbackRecords.sortAnswerRising"),
+      sortedBy("FeedbackRecords.sortAnswerFalling"),
+      sortedBy("FeedbackRecords.sortCollectedAt", ["FeedbackRecords.tableAnswered"]),
+      sortedBy("FeedbackRecords.uniqueResponses", ["FeedbackRecords.tableAnswered"]),
+    ]) {
+      expect(filter).toMatchObject({ operator: "notEquals" });
+      expect(JSON.parse(filter?.values?.[0] ?? "null")).toEqual({
+        join: "any",
+        conditions: [
+          { place: "metadata", name: "country", values: ["germany"] },
+          { place: "column", name: "language", values: [] },
+          { place: "embedded", name: "Region", values: ["north"] },
+        ],
+      });
+    }
+  });
+
+  test("refuses a caller's own access for that subquery", () => {
+    expect(() =>
+      queryRewrite(
+        {
+          measures: ["FeedbackRecords.count"],
+          filters: [{ member: "FeedbackRecords.sortAccess", operator: "notEquals", values: ["{}"] }],
+        },
+        { securityContext }
+      )
+    ).toThrow("reserved member");
+  });
+
   test("no claim leaves the query as before", () => {
     const filters = rewrite(undefined);
     expect(filters).toHaveLength(1);

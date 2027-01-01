@@ -12,9 +12,16 @@ import {
   dashboardUrl,
   filterChips,
   loginOn,
+  setFilterScope,
   setupDashboard,
 } from "./utils/dashboards";
-import { type HubRecord, createHubRecords, deleteHubTenant, isHubAndCubeReachable } from "./utils/hub";
+import {
+  type HubRecord,
+  createHubRecords,
+  deleteHubTenant,
+  isHubAndCubeReachable,
+  seedSentiments,
+} from "./utils/hub";
 import { seedPublishedSurvey } from "./utils/seed";
 
 // ENG-6896 user stories, "Dashboard filters": anyone who can open a dashboard filters it for themselves in
@@ -38,6 +45,7 @@ test.describe("Dashboard filters", () => {
     users,
   }) => {
     const setup = await setupDashboard(users);
+    await seedSentiments(setup.feedbackDirectoryId, ["positive"]);
     await setup.owner.login();
     const url = dashboardUrl(setup.workspaceId, setup.dashboardId);
     await page.goto(url);
@@ -57,7 +65,7 @@ test.describe("Dashboard filters", () => {
     await expect(filterChips(page)).toContainText("Positive");
 
     // Clearing them is remembered too.
-    await filterChips(page).getByRole("button", { name: "Clear all" }).click();
+    await filterChips(page).getByRole("button", { name: "Clear my filters" }).click();
     await expect(filterChips(page)).toHaveCount(0);
     await page.goto("about:blank");
     await page.goto(url);
@@ -75,18 +83,25 @@ test.describe("Dashboard filters", () => {
     browser,
   }) => {
     const setup = await setupDashboard(users);
+    await seedSentiments(setup.feedbackDirectoryId, ["negative"]);
     const viewer = await addDashboardViewer(users, setup);
     await setup.owner.login();
     const url = dashboardUrl(setup.workspaceId, setup.dashboardId);
     await page.goto(url);
 
     await addFilterRule(page, { field: "Sentiment", operator: "is", value: "Negative" });
-    await page.getByRole("button", { name: "Lock for everyone" }).click();
-    await expect(page.getByText("Filters locked for everyone who opens this dashboard")).toBeVisible();
+    await setFilterScope(page, {
+      chip: "Sentiment",
+      scope: "Locked for everyone",
+      confirm: "Lock for everyone",
+    });
+    await expect(page.getByText("Filter locked for everyone")).toBeVisible();
 
-    // Locking moves the filter off the editor's own: one locked chip, and the URL pins nothing.
-    await expect(lockedChip(page, /Sentiment is Negative, locked/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Lock for everyone" })).toHaveCount(0);
+    // Locking moves the filter off the editor's own: one locked chip, which still opens for them.
+    const editorChip = filterChips(page).getByRole("button", {
+      name: /^Edit .*Sentiment is Negative, locked/,
+    });
+    await expect(editorChip).toBeVisible();
     await expect.poll(() => urlFilters(page).rule).toBeNull();
     const stored = await prisma.dashboard.findUniqueOrThrow({ where: { id: setup.dashboardId } });
     expect(stored.filters).toEqual([
@@ -106,20 +121,33 @@ test.describe("Dashboard filters", () => {
       await viewerPage.goto(url);
       await expect(viewerPage.getByText(setup.chartName)).toBeVisible();
       await expect(lockedChip(viewerPage, /Sentiment is Negative, locked/)).toBeVisible();
-      await expect(filterChips(viewerPage).getByRole("button", { name: /^(Unlock|Remove) / })).toHaveCount(0);
+      await expect(filterChips(viewerPage).getByRole("button", { name: /^(Edit|Remove) / })).toHaveCount(0);
     } finally {
       await viewerContext.close();
     }
 
-    // The editor unlocks it, and the dashboard holds no filter again.
+    // The editor pins it instead, so the viewer can change it, then removes it for everyone.
+    await setFilterScope(page, {
+      chip: "Sentiment",
+      scope: "Pinned for everyone",
+      confirm: "Pin for everyone",
+    });
+    await expect
+      .poll(async () => {
+        const dashboard = await prisma.dashboard.findUniqueOrThrow({ where: { id: setup.dashboardId } });
+        return [dashboard.filters, dashboard.openFilters];
+      })
+      .toEqual([[], [expect.objectContaining({ field: SENTIMENT_FIELD, values: ["negative"] })]]);
     await filterChips(page)
-      .getByRole("button", { name: /^Unlock .*Sentiment/ })
+      .getByRole("button", { name: /^Remove .*Sentiment.* for everyone/ })
       .click();
-    await expect(page.getByText("Filter unlocked for everyone")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Remove for everyone" }).click();
+    await expect(page.getByText("Filter removed for everyone")).toBeVisible();
     await expect(filterChips(page)).toHaveCount(0);
     await expect
       .poll(
-        async () => (await prisma.dashboard.findUniqueOrThrow({ where: { id: setup.dashboardId } })).filters
+        async () =>
+          (await prisma.dashboard.findUniqueOrThrow({ where: { id: setup.dashboardId } })).openFilters
       )
       .toEqual([]);
   });

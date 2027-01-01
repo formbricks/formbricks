@@ -266,8 +266,26 @@ export const checkTopics = async (composeJsonPath, baseUrl, postgresContainer) =
     },
     { "(all)": [3, 33.33] }
   );
+  // Shares of the same answers (ENG-8561): NPS 9 and 10 beside 3 is two promoters and one detractor.
+  await expectTable(
+    "NPS shares over responses mentioning Billing or Login",
+    TOPIC_TENANT,
+    {
+      measures: [
+        "FeedbackRecords.npsPromoterPercent",
+        "FeedbackRecords.npsPassivePercent",
+        "FeedbackRecords.npsDetractorPercent",
+      ],
+      filters: [
+        { member: "FeedbackRecords.responseTopic", operator: "equals", values: ["Billing", "Login"] },
+      ],
+    },
+    { "(all)": [66.67, 0, 33.33] }
+  );
   for (const [measure, fieldType] of [
     ["FeedbackRecords.npsScore", "nps"],
+    ["FeedbackRecords.npsPromoterPercent", "nps"],
+    ["FeedbackRecords.csatDissatisfiedPercent", "csat"],
     ["FeedbackRecords.csatScore", "csat"],
     ["FeedbackRecords.cesAverage", "ces"],
   ]) {

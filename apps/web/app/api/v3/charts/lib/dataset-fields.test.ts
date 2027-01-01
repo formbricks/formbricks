@@ -30,14 +30,28 @@ describe("loadDatasetChartFields", () => {
         organizationId: "org-1",
         actor: { type: "user", id: "user-1" },
       },
-      { query, withTopics }
+      { query, withTopics, withResponseTableQuestions: false }
     );
   });
 
   test("leaves the topics out by default", async () => {
     await loadDatasetChartFields(USER, ACCESS, "dir-1", BY_TOPIC);
 
-    expect(vi.mocked(getDatasetChartFields).mock.calls[0][1]).toEqual({ query: BY_TOPIC, withTopics: false });
+    expect(vi.mocked(getDatasetChartFields).mock.calls[0][1]).toEqual({
+      query: BY_TOPIC,
+      withTopics: false,
+      withResponseTableQuestions: false,
+    });
+  });
+
+  test("loads a Response table's questions for a write, which names them, and not for a read (ENG-8564)", async () => {
+    const table = { columns: [] };
+    await loadDatasetChartFields(USER, ACCESS, "dir-1", table, { checkTopics: true });
+    await loadDatasetChartFields(USER, ACCESS, "dir-1", table);
+
+    expect(
+      vi.mocked(getDatasetChartFields).mock.calls.map(([, options]) => options?.withResponseTableQuestions)
+    ).toEqual([true, false]);
   });
 
   test("loads nothing without an actor", async () => {

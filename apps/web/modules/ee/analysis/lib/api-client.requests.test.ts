@@ -38,6 +38,7 @@ describe("analysis api client requests", () => {
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-03T10:00:00.123Z",
     filters: [],
+    openFilters: [],
     pages: [{ id: "clpage000000000000000001", name: "Overview", order: 0, teamIds: [] }],
     widgets: [
       {
@@ -269,6 +270,7 @@ describe("analysis api client requests", () => {
       name: "Matchday",
       updatedAt: "2026-01-03T10:00:00.123Z",
       filters: [],
+      openFilters: [],
       pages: dashboardResource.pages,
       widgets: [
         {

@@ -1,14 +1,23 @@
 import "server-only";
 import type { TV3ChartOperationContext } from "@/app/api/v3/charts/lib/access";
-import { type TDashboardsAccessContext, getDashboardReadSubject } from "@/app/api/v3/lib/dashboards-access";
+import {
+  type TDashboardsAccessContext,
+  getDashboardReadSubject,
+  refuseUnlessFeedbackDatasetAccess,
+} from "@/app/api/v3/lib/dashboards-access";
 import { problemForbidden } from "@/app/api/v3/lib/response";
+import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
 import {
   type TDashboardAccessSubject,
   canReadDashboard,
   filterReadableDashboardIdsInWorkspace,
   filterReadablePageIds,
 } from "@/modules/ee/dashboard-access/lib/spicedb-access";
-import { getDashboardReadPrincipal, withCachedPageDecisions } from "./read-decision-cache";
+import {
+  getDashboardReadPrincipal,
+  withCachedDashboardDecision,
+  withCachedPageDecisions,
+} from "./read-decision-cache";
 import { listDashboardPageScopeRows } from "./service";
 
 /**
@@ -20,6 +29,9 @@ import { listDashboardPageScopeRows } from "./service";
  */
 
 type TReadDashboard = { id: string; updatedAt: Date };
+
+/** How many of a dashboard's Feedback Datasets are decided at once. */
+const DATASET_DECISIONS_CONCURRENCY = 5;
 
 /** A Dashboard Viewer read of a dashboard they cannot open: the same 403 as a dashboard they never could. */
 export const refuseUnlessDashboardOpenable = async (
@@ -67,6 +79,58 @@ export const getReadablePageIdsCached = async (
   return withCachedPageDecisions({ dashboard, principal }, ids, (misses) =>
     filterReadablePageIds(subject, misses)
   );
+};
+
+/**
+ * Read access to a Feedback Dataset a dashboard's chart reads, as a dashboard-bound read: `read`, or
+ * `feedbackDirectoryAssignment.dashboard_read` for a caller `authorizeDashboardRead` admitted as the
+ * workspace's Dashboard viewer; `null` when allowed. Reused like the dashboard's own decision.
+ */
+export const refuseUnlessDashboardDatasetReadable = async (
+  access: TDashboardsAccessContext,
+  datasetId: string,
+  dashboard: TReadDashboard,
+  { authentication, requestId, instance, viewAs }: TV3ChartOperationContext
+): Promise<Response | null> => {
+  const decided = await withCachedDashboardDecision(
+    {
+      dashboard,
+      principal: getDashboardReadPrincipal({ authentication, viewAs }),
+      decision: `dataset:${datasetId}:${access.asDashboardViewer ? "viewer" : "member"}`,
+    },
+    async () =>
+      (await refuseUnlessFeedbackDatasetAccess(
+        authentication,
+        access,
+        datasetId,
+        "read",
+        requestId,
+        instance,
+        { allowDashboardViewer: true }
+      )) ?? { allowed: true as const }
+  );
+  return decided instanceof Response ? decided : null;
+};
+
+/**
+ * `row` with only the charts whose Feedback Dataset the caller may read through the dashboard. What a chart
+ * offers a Dashboard Viewer to filter by comes from what it shows them, and it shows nothing of a dataset they
+ * cannot read. Everyone else's own reads decide that, so nothing is asked of them.
+ */
+export const keepChartsOfReadableDatasets = async <
+  TRow extends TReadDashboard & { widgets: { chart: { feedbackDirectoryId: string } }[] },
+>(
+  row: TRow,
+  access: TDashboardsAccessContext,
+  context: TV3ChartOperationContext
+): Promise<TRow> => {
+  if (!access.asDashboardViewer) return row;
+  const datasetIds = [...new Set(row.widgets.map(({ chart }) => chart.feedbackDirectoryId))];
+  const refusals = await mapWithConcurrency(datasetIds, DATASET_DECISIONS_CONCURRENCY, (datasetId) =>
+    refuseUnlessDashboardDatasetReadable(access, datasetId, row, context)
+  );
+  const readable = new Set(datasetIds.filter((_, index) => refusals[index] === null));
+  return { ...row, widgets: row.widgets.filter(({ chart }) => readable.has(chart.feedbackDirectoryId)) };
 };
 
 /**

@@ -4,6 +4,7 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { getDatasetChartFields } from "@/modules/ee/analysis/lib/dataset-chart-fields";
 import { type TDatasetChartFields, queryNamesTopicField } from "@/modules/ee/analysis/lib/field-catalog";
+import { isResponseTableQuery } from "@/modules/ee/analysis/lib/response-table/query";
 
 /**
  * The chart's Feedback Dataset as the validator judges a query against it: its embedded-data fields and,
@@ -12,7 +13,8 @@ import { type TDatasetChartFields, queryNamesTopicField } from "@/modules/ee/ana
  *
  * `checkTopics` is for a query being written or previewed: when it names a topic field, the dataset's
  * current topic labels are loaded too, so the validator can require an active taxonomy and current
- * labels (ENG-6989). Reading a saved chart leaves it off.
+ * labels (ENG-6989). Reading a saved chart leaves it off. The same goes for the
+ * questions a Response table's answer columns name.
  */
 export const loadDatasetChartFields = async (
   authentication: TV3Authentication,
@@ -25,6 +27,10 @@ export const loadDatasetChartFields = async (
   if (!actor) return undefined;
   return getDatasetChartFields(
     { datasetId, workspaceId: access.workspaceId, organizationId: access.organizationId, actor },
-    { query, withTopics: checkTopics && queryNamesTopicField(query) }
+    {
+      query,
+      withTopics: checkTopics && queryNamesTopicField(query),
+      withResponseTableQuestions: checkTopics && isResponseTableQuery(query),
+    }
   );
 };

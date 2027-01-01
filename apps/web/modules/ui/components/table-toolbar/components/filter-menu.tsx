@@ -1,6 +1,6 @@
 "use client";
 
-import { FilterIcon, ListFilterIcon, LockIcon, PlusIcon, SearchIcon } from "lucide-react";
+import { FilterIcon, ListFilterIcon, LockIcon, PinIcon, PlusIcon, SearchIcon } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
@@ -25,7 +25,7 @@ import {
   toggleQuickFilterValue,
 } from "../lib/filter-state";
 import { groupFilterProperties, isMenuProperty, searchMenuProperties, startsRule } from "../lib/simple-rule";
-import type { TFilterProperty, TLockedFilters, TTableFilter } from "../lib/types";
+import type { TFilterProperty, TLockedFilters, TOpenFilters, TTableFilter } from "../lib/types";
 import { DateFilterEditor } from "./date-filter-editor";
 import { FilterValueList } from "./filter-value-list";
 
@@ -64,6 +64,23 @@ const EmptyPropertyItem = ({
   );
 };
 
+/** How many Open filters on the property hold a value. */
+const countOpenPicks = (openFilters: TOpenFilters | undefined, propertyId?: string): number =>
+  (openFilters?.filters ?? []).filter(
+    ({ filter }) => filter.values.length > 0 && (!propertyId || filter.property === propertyId)
+  ).length;
+
+/** A pin beside a property an editor pinned as an Open filter, whose chip sets it. */
+const PinnedMark = ({
+  openFilters,
+  propertyId,
+}: Readonly<{ openFilters?: TOpenFilters; propertyId: string }>) =>
+  openFilters?.filters.some(({ filter }) => filter.property === propertyId) ? (
+    <TooltipRenderer tooltipContent={openFilters.hint}>
+      <PinIcon className="size-3.5 shrink-0 text-slate-500" aria-label={openFilters.hint} />
+    </TooltipRenderer>
+  ) : null;
+
 /** Whether the property is known to have no values at all, and nothing set on it to take off. */
 const useHasNoValues = (property: TFilterProperty, isSet: boolean): boolean => {
   const available = useAvailableValues(property);
@@ -76,17 +93,19 @@ const QuickFilterSubmenu = ({
   filters,
   onFiltersChange,
   locked,
+  openFilters,
   showIcon,
 }: Readonly<{
   property: TFilterProperty;
   filters: readonly TTableFilter[];
   onFiltersChange: (filters: TTableFilter[]) => void;
   locked?: TLockedFilters;
+  openFilters?: TOpenFilters;
   showIcon?: boolean;
 }>) => {
   const current = getQuickFilter(filters, property.id);
   const lockedValues = getLockedQuickValues(locked?.filters ?? [], property.id);
-  const count = countQuickValues(current, lockedValues);
+  const count = countQuickValues(current, lockedValues) + countOpenPicks(openFilters, property.id);
   const hasNoValues = useHasNoValues(property, count > 0);
   if (hasNoValues) return <EmptyPropertyItem property={property} showIcon={showIcon} />;
   return (
@@ -97,6 +116,7 @@ const QuickFilterSubmenu = ({
           {property.label}
           {count > 0 && <span className="font-semibold text-slate-900">{` (${count})`}</span>}
         </span>
+        <PinnedMark openFilters={openFilters} propertyId={property.id} />
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="max-h-none p-1">
         {property.valueType === "date" ? (
@@ -165,22 +185,25 @@ const PropertySearch = ({
 /**
  * A property that starts a rule on its chip, or lies disabled when it has no values to filter by. Like a
  * quick filter's submenu, it says how many filters already use it, locked ones included, with a lock
- * when an editor locked one: picking it again adds a filter of your own beside them.
+ * when an editor locked one and a pin when one is pinned: picking it again adds a filter of your own beside
+ * them.
  */
 const RulePropertyItem = ({
   property,
   ownCount,
   lockedCount,
   lockedHint,
+  openFilters,
   onPick,
 }: Readonly<{
   property: TFilterProperty;
   ownCount: number;
   lockedCount: number;
   lockedHint?: string;
+  openFilters?: TOpenFilters;
   onPick: (propertyId: string) => void;
 }>) => {
-  const count = ownCount + lockedCount;
+  const count = ownCount + lockedCount + countOpenPicks(openFilters, property.id);
   const hasNoValues = useHasNoValues(property, count > 0);
   if (hasNoValues) return <EmptyPropertyItem property={property} showIcon />;
   return (
@@ -197,6 +220,7 @@ const RulePropertyItem = ({
           <LockIcon className="size-3.5 shrink-0 text-slate-500" aria-label={lockedHint} />
         </TooltipRenderer>
       )}
+      <PinnedMark openFilters={openFilters} propertyId={property.id} />
     </DropdownMenuItem>
   );
 };
@@ -214,6 +238,7 @@ const GroupedProperties = ({
   filters: readonly TTableFilter[];
   onFiltersChange: (filters: TTableFilter[]) => void;
   locked?: TLockedFilters;
+  openFilters?: TOpenFilters;
 }>) => {
   const { t } = useTranslation();
   const groups = groupFilterProperties(
@@ -236,6 +261,7 @@ const GroupedProperties = ({
               (quick.locked?.filters ?? []).filter((filter) => filter.property === property.id).length
             }
             lockedHint={quick.locked?.valueHint ?? quick.locked?.hint}
+            openFilters={quick.openFilters}
             onPick={onPickRuleProperty}
           />
         ) : (
@@ -263,6 +289,7 @@ export const FilterMenu = ({
   open,
   onOpenChange,
   locked,
+  openFilters,
 }: Readonly<{
   properties: readonly TFilterProperty[];
   filters: readonly TTableFilter[];
@@ -275,6 +302,8 @@ export const FilterMenu = ({
   onOpenChange?: (open: boolean) => void;
   /** Filters set for everyone: counted on the button, and shown locked in their quick filter's list. */
   locked?: TLockedFilters;
+  /** Filters pinned for everyone: marked with a pin, and counted while they hold a value. */
+  openFilters?: TOpenFilters;
 }>) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
@@ -282,7 +311,7 @@ export const FilterMenu = ({
   const pickedRuleRef = useRef(false);
   const quickProperties = properties.filter((property) => property.quick);
   const lockedFilters = locked?.filters ?? [];
-  const activeCount = filters.length + lockedFilters.length;
+  const activeCount = filters.length + lockedFilters.length + countOpenPicks(openFilters);
   const isActive = activeCount > 0;
   const isSimple = Boolean(onPickRuleProperty);
   const buttonLabel = isActive
@@ -342,6 +371,7 @@ export const FilterMenu = ({
               filters={filters}
               onFiltersChange={onFiltersChange}
               locked={locked}
+              openFilters={openFilters}
             />
           ) : (
             <>
@@ -355,6 +385,7 @@ export const FilterMenu = ({
                   filters={filters}
                   onFiltersChange={onFiltersChange}
                   locked={locked}
+                  openFilters={openFilters}
                 />
               ))}
             </>

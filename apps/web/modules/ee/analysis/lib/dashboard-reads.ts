@@ -5,20 +5,25 @@ import type {
   TV3DashboardResource,
   TV3DashboardWidget,
 } from "@/app/api/v3/dashboards/lib/resources";
+import { type TApiFile, fetchApiFile } from "@/modules/api/lib/api-file";
 import { getApiData } from "@/modules/api/lib/internal-api-client";
 import {
   type TDashboardFilterState,
   appendFilterParams,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filter-state";
-import type {
-  TDashboardFilter,
-  TLockedDashboardFilter,
+import {
+  MAX_DASHBOARD_FILTERS,
+  type TDashboardFilter,
+  type TLockedDashboardFilter,
+  type TOpenDashboardFilter,
 } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { DEFAULT_IMAGE_CONTENT } from "@/modules/ee/analysis/dashboards/lib/widget-blocks";
 import type { TDashboardPage, TDashboardWidget } from "@/modules/ee/analysis/types/analysis";
 import {
   type TAppChartData,
   type TChartDateRangeInput,
+  type TResponseTablePageInput,
+  appendResponseTablePage,
   dateRangeSearchParams,
   toAppChart,
   toAppChartData,
@@ -43,6 +48,8 @@ export const dashboardPath = (dashboardId: string) => `${DASHBOARDS_PATH}/${enco
  */
 export type TAppDashboard = Pick<TV3DashboardResource, "id" | "workspaceId" | "name" | "updatedAt"> & {
   filters: TLockedDashboardFilter[];
+  /** The filters pinned for everyone, with the defaults each person starts from. The app applies them. */
+  openFilters: TOpenDashboardFilter[];
   /** In tab order. */
   pages: TDashboardPage[];
   widgets: TDashboardWidget[];
@@ -103,6 +110,8 @@ export const toAppDashboard = (resource: TV3DashboardResource): TAppDashboard =>
   name: resource.name,
   updatedAt: resource.updatedAt,
   filters: resource.filters,
+  // A response of the previous release, during a rolling upgrade, has none.
+  openFilters: resource.openFilters ?? [],
   pages: resource.pages,
   viewerAccess: resource.viewerAccess,
   widgets: resource.widgets.flatMap((widget) => {
@@ -143,8 +152,10 @@ export const getDashboardChartData = async ({
   chartId,
   dateRange,
   filters,
+  sort,
+  cursor,
   signal,
-}: {
+}: TResponseTablePageInput & {
   dashboardId: string;
   viewAs?: string | null;
   chartId: string;
@@ -152,11 +163,36 @@ export const getDashboardChartData = async ({
   filters?: readonly TDashboardFilterState[];
   signal?: AbortSignal;
 }): Promise<TAppDashboardChartData> => {
-  const search = dashboardReadParams(dateRange, filters).toString();
+  const search = appendResponseTablePage(dashboardReadParams(dateRange, filters), {
+    sort,
+    cursor,
+  }).toString();
   const base = `${dashboardPath(dashboardId)}/charts/${encodeURIComponent(chartId)}/data`;
   const url = withViewAs(search ? `${base}?${search}` : base, viewAs);
   const data = await getApiData<TV3DashboardChartData>(url, { signal });
   return { ...toAppChartData(data), unfilterableFilters: data.unfilterableFilters };
+};
+
+/** The dashboard's data as an Excel file, read with the date range and filters its charts are read with. */
+export const fetchDashboardExport = ({
+  dashboardId,
+  viewAs,
+  dateRange,
+  filters,
+  signal,
+}: {
+  dashboardId: string;
+  viewAs?: string | null;
+  dateRange?: TChartDateRangeInput;
+  filters?: readonly TDashboardFilterState[];
+  signal?: AbortSignal;
+}): Promise<TApiFile> => {
+  const search = dashboardReadParams(dateRange, filters).toString();
+  const base = `${dashboardPath(dashboardId)}/export`;
+  return fetchApiFile(withViewAs(search ? `${base}?${search}` : base, viewAs), {
+    fallbackFileName: "dashboard.xlsx",
+    signal,
+  });
 };
 
 /**
@@ -182,7 +218,10 @@ export const listDashboardFilterValues = async ({
   search?: string;
   signal?: AbortSignal;
 }): Promise<TV3DashboardFilterValues> => {
-  const params = dashboardReadParams(dateRange, [{ field, operator, values: [] }, ...(filters ?? [])]);
+  // The listed filter counts towards the limit of a read, so with a full bar the last one is left out: the
+  // list is then a little wider, rather than refused.
+  const others = (filters ?? []).slice(0, MAX_DASHBOARD_FILTERS - 1);
+  const params = dashboardReadParams(dateRange, [{ field, operator, values: [] }, ...others]);
   if (search) params.set("search", search);
   const query = params.toString();
   const base = `${dashboardPath(dashboardId)}/filters/f1/values`;

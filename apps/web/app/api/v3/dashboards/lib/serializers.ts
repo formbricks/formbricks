@@ -7,7 +7,10 @@ import {
   ZWidgetLayout,
 } from "@formbricks/types/analysis";
 import { serializeV3Chart } from "@/app/api/v3/charts/lib/serializers";
-import { parseStoredDashboardFilters } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
+import {
+  parseStoredDashboardFilters,
+  parseStoredOpenFilters,
+} from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
 import { DEFAULT_IMAGE_CONTENT } from "@/modules/ee/analysis/dashboards/lib/widget-blocks";
 import type {
   TV3DashboardListItem,
@@ -107,6 +110,7 @@ export const serializeV3Dashboard = (row: TDashboardResourceRow): TV3DashboardRe
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
   filters: parseStoredDashboardFilters(row.filters),
+  openFilters: parseStoredOpenFilters(row.openFilters),
   pages: row.pages.map(serializeV3DashboardPage),
   widgets: row.widgets.map(serializeV3DashboardWidget),
 });

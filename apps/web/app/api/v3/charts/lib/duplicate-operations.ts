@@ -8,7 +8,7 @@ import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { type TV3ChartOperationContext, getSessionUserId, loadAuthorizedChart } from "./access";
 import type { TV3ChartDuplicateBody } from "./duplicate-schemas";
 import { duplicateChartRow } from "./duplicate-service";
-import { chartNameTaken, dashboardFull, dashboardNoSpace, refuseMatrixUntilUpgraded } from "./problems";
+import { chartNameTaken, dashboardFull, dashboardNoSpace, refuseTypeUntilUpgraded } from "./problems";
 import { serializeV3Chart } from "./serializers";
 
 /**
@@ -38,7 +38,7 @@ export async function duplicateV3Chart({
     });
     if (loaded instanceof Response) return loaded;
 
-    const refused = await refuseMatrixUntilUpgraded(loaded.row.type, context);
+    const refused = await refuseTypeUntilUpgraded(loaded.row.type, context);
     if (refused) return refused;
 
     if (body.dashboardId) {

@@ -129,6 +129,7 @@ export const OptionsSwitch = ({
                   // The selected option is otherwise conveyed only by the sliding highlight, which is a
                   // decorative div — nothing tells a screen reader which one is active.
                   aria-pressed={isActive}
+                  aria-disabled={type.disabled ? true : undefined}
                   // An icon-only option still has to say what it is, to the screen reader and on hover.
                   aria-label={showLabel ? undefined : type.label}
                   onClick={(e) => {

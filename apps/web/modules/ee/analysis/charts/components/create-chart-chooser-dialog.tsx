@@ -1,7 +1,7 @@
 "use client";
 
-import { PlusIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { LockIcon, PlusIcon } from "lucide-react";
+import type { ComponentType, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { getAIUnavailableMessage } from "@/lib/ai/availability";
 import type { TAIUnavailableReason } from "@/lib/ai/service";
@@ -10,9 +10,15 @@ import {
   CHART_PRESET_IDS,
   type TChartPresetId,
   getChartPresetCopy,
+  isTopicPreset,
 } from "@/modules/ee/analysis/charts/lib/chart-presets";
-import { CHART_VALUE_BAND_COLORS } from "@/modules/ee/analysis/charts/lib/chart-utils";
+import {
+  CHART_BRAND_DARK,
+  CHART_MEASURE_COLORS,
+  CHART_VALUE_BAND_COLORS,
+} from "@/modules/ee/analysis/charts/lib/chart-utils";
 import { AiIcon } from "@/modules/ui/components/ai";
+import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
   DialogBody,
@@ -28,6 +34,12 @@ interface CreateChartChooserDialogProps {
   onOpenChange: (open: boolean) => void;
   /** The directory the chart will read from, named under the title. */
   directoryName?: string;
+  /** The dataset's questions, embedded data and Topics are on their way; the starters that name them wait. */
+  isDatasetLoading: boolean;
+  /** False once the dataset is known to have no Topics to chart. */
+  hasTopics: boolean;
+  /** Whether the organization has Topics at all; without them their starters are not shown. */
+  offersTopics: boolean;
   onPreset: (presetId: TChartPresetId) => void;
   onBlank: () => void;
   onDescribe: () => void;
@@ -87,6 +99,136 @@ const DonutThumbnail = () => {
   );
 };
 
+const KeyDriversThumbnail = () => (
+  <svg viewBox="0 0 96 48" className="h-12 w-full" aria-hidden="true">
+    <rect x="16" y="6" width="32" height="8" rx="1.5" fill={CHART_VALUE_BAND_COLORS.negative} />
+    <rect x="34" y="20" width="14" height="8" rx="1.5" fill={CHART_VALUE_BAND_COLORS.negative} />
+    <rect x="48" y="34" width="26" height="8" rx="1.5" fill={CHART_VALUE_BAND_COLORS.positive} />
+    <line x1="48" y1="2" x2="48" y2="46" className="stroke-slate-400" strokeWidth="1" />
+  </svg>
+);
+
+const TableThumbnail = () => (
+  <svg viewBox="0 0 96 48" className="h-12 w-full" aria-hidden="true">
+    {[8, 20, 32].map((y) => (
+      <g key={y} className="fill-slate-300">
+        <rect x="8" y={y} width="16" height="6" rx="1.5" />
+        <rect x="30" y={y} width="40" height="6" rx="1.5" />
+        <rect x="76" y={y} width="12" height="6" rx="1.5" fill={CHART_BRAND_DARK} />
+      </g>
+    ))}
+  </svg>
+);
+
+const StackedBarsThumbnail = () => (
+  <svg viewBox="0 0 96 48" className="h-12 w-full" aria-hidden="true">
+    {[
+      { y: 6, parts: [40, 16, 24] },
+      { y: 20, parts: [22, 12, 28] },
+      { y: 34, parts: [26, 8, 10] },
+    ].map(({ y, parts: [positive, neutral, negative] }) => (
+      <g key={y}>
+        <rect x="8" y={y} width={positive} height="8" fill={CHART_VALUE_BAND_COLORS.positive} />
+        <rect x={8 + positive} y={y} width={neutral} height="8" fill={CHART_VALUE_BAND_COLORS.neutral} />
+        <rect
+          x={8 + positive + neutral}
+          y={y}
+          width={negative}
+          height="8"
+          fill={CHART_VALUE_BAND_COLORS.negative}
+        />
+      </g>
+    ))}
+  </svg>
+);
+
+const MatrixThumbnail = () => (
+  <svg viewBox="0 0 96 48" className="h-12 w-full" aria-hidden="true">
+    {[
+      [0.9, 0.35, 0.6],
+      [0.3, 0.75, 0.15],
+      [0.5, 0.2, 0.45],
+    ].map((row, y) =>
+      row.map((opacity, x) => (
+        <rect
+          key={`${x}-${opacity}`}
+          x={14 + x * 23}
+          y={4 + y * 14}
+          width="22"
+          height="13"
+          fill={CHART_BRAND_DARK}
+          fillOpacity={opacity}
+        />
+      ))
+    )}
+  </svg>
+);
+
+const TopicLinesThumbnail = () => (
+  <svg viewBox="0 0 96 48" className="h-12 w-full" aria-hidden="true">
+    {[
+      "4,34 22,28 40,30 58,18 76,20 92,10",
+      "4,16 22,20 40,14 58,24 76,28 92,26",
+      "4,42 22,38 40,40 58,36 76,38 92,34",
+    ].map((points, index) => (
+      <polyline
+        key={points}
+        points={points}
+        fill="none"
+        stroke={CHART_MEASURE_COLORS[index]}
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    ))}
+  </svg>
+);
+
+const PRESET_THUMBNAILS: Record<TChartPresetId, ComponentType> = {
+  nps_over_time: LineThumbnail,
+  nps_breakdown: DonutThumbnail,
+  csat_over_time: LineThumbnail,
+  csat_breakdown: DonutThumbnail,
+  nps_drivers: KeyDriversThumbnail,
+  latest_comments: TableThumbnail,
+  topics_by_sentiment: StackedBarsThumbnail,
+  topics_by_segment: MatrixThumbnail,
+  topics_over_time: TopicLinesThumbnail,
+};
+
+interface PresetCardProps {
+  id: TChartPresetId;
+  name: string;
+  description: string;
+  onClick: () => void;
+  disabled: boolean;
+  /** Cannot be picked at all, as its tooltip says; not only while something loads. */
+  isLocked: boolean;
+}
+
+const PresetCard = ({ id, name, description, onClick, disabled, isLocked }: Readonly<PresetCardProps>) => {
+  const Thumbnail = PRESET_THUMBNAILS[id];
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      onClick={onClick}
+      disabled={disabled}
+      className="size-full flex-col items-start justify-start gap-3 p-3 text-left font-normal whitespace-normal [&_svg]:h-12 [&_svg]:w-full">
+      <span className="w-full rounded-md bg-slate-50 px-2 py-1.5">
+        <Thumbnail />
+      </span>
+      <span>
+        <span className="flex items-center gap-1.5 text-sm font-medium text-slate-800">
+          {isLocked && <LockIcon className="size-3.5! shrink-0" aria-hidden="true" />}
+          {name}
+        </span>
+        <span className="block text-xs text-slate-500">{description}</span>
+      </span>
+    </Button>
+  );
+};
+
 interface WideCardProps {
   icon: ReactNode;
   title: string;
@@ -119,6 +261,9 @@ export function CreateChartChooserDialog({
   open,
   onOpenChange,
   directoryName,
+  isDatasetLoading,
+  hasTopics,
+  offersTopics,
   onPreset,
   onBlank,
   onDescribe,
@@ -160,22 +305,27 @@ export function CreateChartChooserDialog({
                 {t("workspace.analysis.charts.start_from_metric_hint")}
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {CHART_PRESET_IDS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onPreset(id)}
-                  className={cn(CARD_CLASS, "flex-col gap-3 p-3")}>
-                  <span className="rounded-md bg-slate-50 px-2 py-1.5">
-                    {id.endsWith("_over_time") ? <LineThumbnail /> : <DonutThumbnail />}
-                  </span>
-                  <span>
-                    <span className="block text-sm font-medium text-slate-800">{presetCopy[id].name}</span>
-                    <span className="block text-xs text-slate-500">{presetCopy[id].description}</span>
-                  </span>
-                </button>
-              ))}
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              {CHART_PRESET_IDS.filter((id) => offersTopics || !isTopicPreset(id)).map((id) => {
+                const lacksTopics = isTopicPreset(id) && !hasTopics;
+                const waits = isDatasetLoading && (isTopicPreset(id) || id === "latest_comments");
+                return (
+                  <TooltipRenderer
+                    key={id}
+                    shouldRender={lacksTopics}
+                    focusableTrigger
+                    triggerClass="block h-full"
+                    tooltipContent={t("workspace.analysis.charts.key_drivers_no_topics")}>
+                    <PresetCard
+                      id={id}
+                      {...presetCopy[id]}
+                      disabled={lacksTopics || waits}
+                      isLocked={lacksTopics}
+                      onClick={() => onPreset(id)}
+                    />
+                  </TooltipRenderer>
+                );
+              })}
             </div>
           </section>
           <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-5 md:grid-cols-2">

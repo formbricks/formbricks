@@ -4,6 +4,7 @@ import {
   DATE_RANGE_PRESETS,
   getCalendarDayInTimeZone,
   getEndOfDayInTimeZone,
+  getInstantOfWallClock,
   getReportingTimeZone,
   getStartOfDayInTimeZone,
   isSubDayDateRangePreset,
@@ -122,6 +123,23 @@ describe("getStartOfDayInTimeZone / getEndOfDayInTimeZone", () => {
     expect(getStartOfDayInTimeZone(day(2026, 5, 21), "Not/AZone")).toEqual(
       new Date("2026-05-21T00:00:00.000Z")
     );
+  });
+});
+
+describe("getInstantOfWallClock", () => {
+  test.each([
+    ["2026-10-31T20:00:00.000", "America/New_York", "2026-11-01T00:00:00.000Z"],
+    ["2026-11-03T07:28:00.000", "America/New_York", "2026-11-03T12:28:00.000Z"],
+    // The clock went back an hour that night, between the guess and the answer.
+    ["2026-11-01T19:00:00.000", "America/New_York", "2026-11-02T00:00:00.000Z"],
+    ["2026-07-01T09:00:00.000", "Asia/Tokyo", "2026-07-01T00:00:00.000Z"],
+    ["2026-07-01T00:00:00.000", UTC, "2026-07-01T00:00:00.000Z"],
+  ])("%s in %s", (wallClock, zone, instant) => {
+    expect(getInstantOfWallClock(wallClock, zone)?.toISOString()).toBe(instant);
+  });
+
+  test("is null for what is no time", () => {
+    expect(getInstantOfWallClock("soon", UTC)).toBeNull();
   });
 });
 

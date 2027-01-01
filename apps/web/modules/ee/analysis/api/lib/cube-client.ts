@@ -75,6 +75,13 @@ type TScopedCubeQueryInput = {
   embeddedKeys?: readonly string[];
   /** Dashboard Viewer access for this read (ADR-0061), with the embedded keys it matches on. */
   viewerAccess?: { claim: TCubeViewerAccessClaim; embeddedKeys: readonly string[] } | null;
+  /** The moment a relative date range counts from; the time of the read when left out. */
+  now?: Date;
+  /**
+   * Cube writes a time as the wall clock of the query's zone, without naming it. A query that reads times as
+   * instants asks for UTC; left out, it is the organization's reporting zone, which date ranges need.
+   */
+  timeZone?: "UTC";
 };
 
 /**
@@ -290,7 +297,7 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
   let timeZone: string;
   try {
     const organization = await getOrganization(input.organizationId);
-    timeZone = getReportingTimeZone(organization?.displayTimeZone);
+    timeZone = input.timeZone ?? getReportingTimeZone(organization?.displayTimeZone);
   } catch (error) {
     queueCubeQueryAuditEvent({ error, input, requestMetadata, requestId, status: "failure" });
     logger.error(loggableError(error), "Cube query time zone lookup failed");
@@ -305,7 +312,7 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
         : undefined;
     const client = cubejs(token, { apiUrl, signal: deadline, transport });
     // What Cube runs can differ from what the caller asked for: the response base count rides along
-    // (charts show "Based on N answers" without a second round trip) and the NULL value band is
+    // (charts show "N records" without a second round trip) and the NULL value band is
     // dropped. The audit event and the granular time dimension still come from `input.query`,
     // which is the chart as saved.
     const plainQuery = applyValueBandNullGuard(input.query);
@@ -316,7 +323,7 @@ export async function executeTenantScopedQuery(input: TScopedCubeQueryInput) {
     // the response annotates as `number`; string members such as a text answer of "123", and nulls,
     // are left alone.
     const load = (query: TChartQuery) =>
-      client.load(expandPresetDateRanges(query, timeZone) as Query, { castNumerics: true });
+      client.load(expandPresetDateRanges(query, timeZone, input.now) as Query, { castNumerics: true });
     let resultSet: ResultSet;
     try {
       resultSet = await load(executedQuery);

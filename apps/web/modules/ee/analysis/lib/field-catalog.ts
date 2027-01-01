@@ -5,6 +5,7 @@ import {
   isEmbeddedNumberMemberName,
   toEmbeddedNumberMember,
 } from "./embedded-data-fields";
+import type { TResponseTableQuestion } from "./response-table/query";
 import {
   FEEDBACK_FIELDS,
   FILTER_OPERATORS,
@@ -192,6 +193,8 @@ export const TOPICS_UNAVAILABLE_REASONS: Record<Exclude<TDatasetTopicsState["sta
 export type TDatasetChartFields = {
   embeddedFields: readonly TEmbeddedChartField[];
   answerQuestions?: readonly TAnswerQuestion[];
+  /** The questions a Response table's answer column may name; left out where they were not loaded. */
+  responseTableQuestions?: readonly TResponseTableQuestion[];
   topics?: TDatasetTopicsState;
 };
 

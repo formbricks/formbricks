@@ -1,5 +1,6 @@
 import { format, isValid, parseISO } from "date-fns";
 import { EMPTY_GROUP_VALUE } from "@/modules/ee/analysis/charts/lib/chart-series";
+import { withMinusSign } from "@/modules/ee/analysis/charts/lib/measure-format";
 import {
   EMOTIONS_DIMENSION_ID,
   SENTIMENT_DIMENSION_ID,
@@ -47,11 +48,11 @@ export const CHART_NOT_ENRICHED_COLOR = "#a3a3a3"; // neutral-400
 
 /** Red → green steps shared by every scale that runs from bad to good (sentiment, NPS and CSAT
  * bands), so "bad" and "good" read the same on every chart of a dashboard. */
-const CHART_SCALE_RED = "#e34948";
+export const CHART_SCALE_RED = "#e34948";
 const CHART_SCALE_ORANGE = "#eb6834";
 const CHART_SCALE_AMBER = "#eda100";
 const CHART_SCALE_LIGHT_GREEN = "#62b33f";
-const CHART_SCALE_GREEN = "#008300";
+export const CHART_SCALE_GREEN = "#008300";
 
 /**
  * Semantic scale for sentiment buckets, keyed by enum value (never by series index) so each bucket
@@ -132,9 +133,15 @@ const BAND_MEASURE_POLARITY = new Map<string, TValueBandPolarity>([
   ["FeedbackRecords.csatSatisfiedCount", "positive"],
   ["FeedbackRecords.csatNeutralCount", "neutral"],
   ["FeedbackRecords.csatDissatisfiedCount", "negative"],
+  ["FeedbackRecords.npsPromoterPercent", "positive"],
+  ["FeedbackRecords.npsPassivePercent", "neutral"],
+  ["FeedbackRecords.npsDetractorPercent", "negative"],
+  ["FeedbackRecords.csatSatisfiedPercent", "positive"],
+  ["FeedbackRecords.csatNeutralPercent", "neutral"],
+  ["FeedbackRecords.csatDissatisfiedPercent", "negative"],
 ]);
 
-/** Band polarity color for the NPS/CSAT bucket count measures, matching the valueBand dimension. */
+/** Band polarity color for the NPS/CSAT bucket counts and shares, matching the valueBand dimension. */
 export const getBandMeasureColor = (measureId: string): string | undefined => {
   const polarity = BAND_MEASURE_POLARITY.get(measureId);
   return polarity ? CHART_VALUE_BAND_COLORS[polarity] : undefined;
@@ -227,7 +234,7 @@ export const prepareMeasureSliceData = (
   rows: TChartDataRow[],
   measureKeys: string[],
   labelFor: (key: string) => string,
-  /** Column to carry onto every slice, summed like the measures, so the tooltip can print "n = …". */
+  /** Column to carry onto every slice, summed like the measures, so the tooltip can print "N records". */
   responseBaseKey?: string
 ): TChartDataRow[] => {
   const sumColumn = (key: string): number =>
@@ -337,7 +344,7 @@ export function pivotMeasuresToCategories(
   data: TChartDataRow[],
   measureKeys: string[],
   formatLabel: (measureKey: string) => string,
-  /** Column to carry onto every other measure's pivoted row, so the tooltip can still print "n = …"
+  /** Column to carry onto every other measure's pivoted row, so the tooltip can still print "N records"
    * for each bar. */
   responseBaseKey?: string
 ): TChartDataRow[] {
@@ -390,7 +397,9 @@ export function formatXAxisTick(value: unknown): string {
  */
 export function formatCellValue(value: unknown): string {
   if (value == null) return "";
-  if (typeof value === "number") return value.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  if (typeof value === "number") {
+    return withMinusSign(value.toLocaleString(undefined, { maximumFractionDigits: 2 }));
+  }
   if (typeof value === "string") {
     if (!isLikelyIsoDateString(value)) return value;
     const date = parseISO(value);
